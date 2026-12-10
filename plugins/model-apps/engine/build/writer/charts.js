@@ -11,6 +11,7 @@ const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconci
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { chartDef } = require('./view-defs.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
@@ -66,7 +67,7 @@ async function chartsPhase(callInputs, attemptState) {
         });
       }
       // Read through readFresh: this lookup runs outside runner.run, so its failure reaches the build's retry check as it is.
-      const existingId = await readFresh(def.entityLogicalName, () => provision.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
+      const existingId = await readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
       if (existingId) {
         // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached
@@ -96,8 +97,8 @@ async function chartsPhase(callInputs, attemptState) {
             //   PATCH description -> plain GET: old value | RetrieveUnpublished(): new value
             // fetchArtifact only READS (it populates the local workspace); the chart is still never
             // pushed, so its definition is not exposed to a serialize round trip.
-            await provision.fetchArtifact('chart', existingId);
-            const current = await provision.getArtifact('chart', existingId) || {};
+            await familiesOf(provision).session.fetchArtifact('chart', existingId);
+            const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
             if (String(current.description || '') !== wantDescription) {
               await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
               reconciled = true;

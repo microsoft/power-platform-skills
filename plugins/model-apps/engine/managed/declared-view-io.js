@@ -31,6 +31,7 @@ const { solutionMembershipCheck } = require('./managed-restore-report.js');
 const viewReconcile = require('./view-reconcile.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../contract/app-spec.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const FAMILY = 'view';
 // A view's solution component type (Saved Query).
@@ -244,8 +245,8 @@ function createDeclaredViewIo(ports) {
       if (!SETTLED.has(publication.state)) { left('publication-unsettled'); continue; }
       let art;
       try {
-        await sdk.fetchArtifact('view', id, { overwrite: true });
-        art = await sdk.getArtifact('view', id);
+        await familiesOf(sdk).session.fetchArtifact('view', id, { overwrite: true });
+        art = await familiesOf(sdk).session.getArtifact('view', id);
       } catch (e) {
         left(isNotFound(e) ? 'missing' : 'unread');
         continue;

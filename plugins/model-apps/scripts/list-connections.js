@@ -50,7 +50,7 @@ const {
 // The order this script has always given names: the host's locale. It is the collation it hands connection.list (compareNames).
 const byLocale = (a, b) => a.localeCompare(b);
 const sortReadyToBindFirst = (connections, connectionReferences) => sortRows(connections, connectionReferences, byLocale);
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { createNodeEngine } = require('./host/engine-node-core.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 
 // `pac connection list` prints a GRID: after PAC's auth banner, a header row and one row per connection, every column as wide as its widest cell - the header
@@ -378,7 +378,7 @@ async function readConnections(env, deps = {}) {
   return sdkFirst(env, {
     ...connectivity,
     clientDeps: nodeTransport,
-    fromSdk: async (sdk) => (await sdk.listConnections()).map(connectionRowFromSdk),
+    fromSdk: async (sdk) => (await familiesOf(sdk).connectivity.listConnections()).map(connectionRowFromSdk),
     fromPac: async (refusal) => listConnectionsWithPac(env, refusal),
   }, deps);
 }

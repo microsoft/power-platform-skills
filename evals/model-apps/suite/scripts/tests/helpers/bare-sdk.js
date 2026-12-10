@@ -37,6 +37,8 @@ const REQUEST_PORT = 'engine/transport/request-port.js';
 // And the write-outcome reader it binds to each failure it raises (the SDK's typed outcome), with the lost-answer mark it reads.
 const WRITE_OUTCOME = 'engine/transport/write-outcome.js';
 const ANSWER_EVIDENCE = 'engine/transport/answer-evidence.js';
+// And the families it groups each view's members by (the SDK's own placement of each member), which it and the session require at load.
+const SDK_FAMILIES = 'engine/support/sdk-families.js';
 // And the SDK session (the raw client, the worded transport, the lifetime and the views it lays out), which it requires at the first SDK
 // made, with every module the session requires: the decorations it also holds, and theirs.
 const SESSION = [
@@ -121,6 +123,7 @@ function bareSdkRealm() {
       [REQUEST_PORT]: fs.readFileSync(path.join(PLUGIN, REQUEST_PORT), 'utf8'),
       [WRITE_OUTCOME]: fs.readFileSync(path.join(PLUGIN, WRITE_OUTCOME), 'utf8'),
       [ANSWER_EVIDENCE]: fs.readFileSync(path.join(PLUGIN, ANSWER_EVIDENCE), 'utf8'),
+      [SDK_FAMILIES]: fs.readFileSync(path.join(PLUGIN, SDK_FAMILIES), 'utf8'),
       ...Object.fromEntries(SESSION.map((file) => [file, fs.readFileSync(path.join(PLUGIN, file), 'utf8')])),
       'memory-storage.js': MEMORY_STORAGE,
       [SHAPED]: SHAPED_SDK,

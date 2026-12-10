@@ -32,6 +32,7 @@ const { collectionRows } = require('../../managed/app-components.js');
 const { foldPages, nextLinkOf, deferredFold, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
 const reasonOf = (err) => ((err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed');
@@ -40,9 +41,12 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // The association rows of an app, with the role columns in `select` (the navigation property answers role rows).
 const associationPath = (appId, select) => `/appmodules(${appId})/appmoduleroles_association?$select=${select.join(',')}`;
 
-// Resolve the app module id from its unique name, in the published layer. Undefined when there is no such app there.
-async function appIdFor(sdk, appUnique) {
-  const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
+// Resolve the app module id from its unique name, in the published layer. Undefined when there is no such app there. `{ query }`
+// (optional) is the record read to send with - a verify reader's single-flighted read; without it, the SDK's records family's own.
+async function appIdFor(sdk, appUnique, { query } = {}) {
+  const rows = typeof query === 'function'
+    ? await query('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 })
+    : await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
   return rows && rows[0] && rows[0].appmoduleid;
 }
 
@@ -55,9 +59,9 @@ async function appIdFor(sdk, appUnique) {
 // among them is associated, as it was before the later pages were read; verify says the list could not be read in full for one that
 // is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is. Every page is read, and a
 // row whose id cannot be read fails the read only after the last one, as when every page was gathered before an id was looked at.
-async function appRoleIdsFor(sdk, appUnique) {
+async function appRoleIdsFor(sdk, appUnique, { query } = {}) {
   try {
-    const appId = await appIdFor(sdk, appUnique);
+    const appId = await appIdFor(sdk, appUnique, { query });
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
     if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
     // One reader for every page: a read-only session's chain makes them one logical call, the identity its links may be followed by.
@@ -121,8 +125,8 @@ async function appRoleIdsComplete(sdk, appUnique) {
 async function appRolesOf(sdk, appUnique) {
   const unreadable = (reason) => ({ state: 'unreadable', appUnique, reason });
   try {
-    if (typeof sdk.resolveArtifact !== 'function') return unreadable('the SDK has no app lookup');
-    const found = await sdk.resolveArtifact('app', { uniqueName: appUnique });
+    if (typeof familiesOf(sdk).discovery.resolveArtifact !== 'function') return unreadable('the SDK has no app lookup');
+    const found = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: appUnique });
     if (!Array.isArray(found)) return unreadable('the app lookup answered no list');
     if (!found.length) return { state: 'absent', appUnique };
     const appId = found[0] && typeof found[0].id === 'string' ? found[0].id.trim() : '';

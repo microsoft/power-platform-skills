@@ -302,39 +302,10 @@ function gatedMembers(entry, { core, httpClient, apiUrl, send, missing, assertSa
 // the raw client, so the facade can name them without loading the session's module and its decorations, whose load order is pinned
 // (evals/model-apps/suite/scripts/tests/fixtures/entry-load-order.json).
 
-// Where each retired-SDK method the plugin calls lives in the SDK, as the SDK's migration map places it (every one keeps its name).
-const PLACEMENT = {
-  session: [
-    'addElement', 'cleanWorkspace', 'createArtifact', 'deleteAppCascade', 'deleteArtifact', 'deleteRemoteArtifact', 'diffArtifact',
-    'enrichDefaultViews', 'fetchArtifact', 'fetchArtifactList', 'fetchEntityMetadata', 'fetchSolution', 'findElements',
-    'generateGenPageRuntimeTypes', 'getArtifact', 'getDirtyArtifacts', 'getEntityMetadata', 'getFieldMetadata', 'getFormSecurityRoles',
-    'getManifest', 'initWorkspace', 'listArtifacts', 'moveElement', 'preparePush', 'previewPush', 'previewPushAll', 'publishArtifact',
-    'publishArtifacts', 'pushAll', 'pushArtifact', 'pushPrepared', 'queryTree', 'removeElement', 'setAppTheme', 'setFormSecurityRoles', 'updateElement',
-  ],
-  schema: [
-    'createAlternateKey', 'createColumn', 'createColumns', 'createCustomerColumn', 'createGlobalOptionSet', 'createRelationship',
-    'createTable', 'deleteAlternateKey', 'deleteColumn', 'deleteGlobalOptionSet', 'deleteRelationship', 'deleteTable',
-    'getColumnVisualization', 'insertStatusValue', 'setColumnVisualization', 'setEntityIcon', 'updateColumn', 'updateTable',
-  ],
-  records: [
-    'applyDataFix', 'associateRecords', 'createRecord', 'createRecordsBulk', 'deleteRecord', 'disassociateRecords', 'getRecord',
-    'planDataFix', 'queryRecords', 'seedRecordGraph', 'updateRecord', 'upsertRecord',
-  ],
-  security: ['addEntityPrivilegesToRole', 'createPersonaRole', 'createSecurityRole', 'deleteSecurityRole', 'getEntityPrivileges'],
-  webResources: ['createWebResource', 'deleteWebResource', 'getWebResource', 'updateWebResource'],
-  appSettings: [
-    'configureRowSummary', 'getAiReadiness', 'getAppSettings', 'getAppTheme', 'removeRowSummary', 'retrieveSetting', 'saveSettingValue',
-    'setAppAiFeatures', 'setAppSetting', 'setHeaderAndNavigationRefresh',
-  ],
-  solutions: [
-    'addSolutionComponent', 'createPublisher', 'createSolution', 'deleteSolution', 'exportSolution', 'getDeploymentSettingsTemplate',
-    'getSolution', 'importSolution', 'removeSolutionComponent', 'setSolutionVersion',
-  ],
-  discovery: ['findArtifact', 'findColumns', 'findTables', 'getEnvironmentLanguages', 'getSearchSettings', 'resolveArtifact'],
-  connectivity: ['getConnectorOperationSchema', 'getConnectorTableSchema', 'listConnections', 'listConnectorOperations', 'listConnectorTables'],
-  inspection: ['inspectArtifact'],
-  promotion: ['planPromotion'],
-};
+// Where each retired-SDK method the plugin calls lives in the SDK, as the SDK's migration map places it (every one keeps its name): the
+// table is the families' leaf's (engine/support/sdk-families.js), where a read-only binding looks a member up in its declared family,
+// and is named here to the session and the facade, as it always was.
+const { PLACEMENT } = require('../support/sdk-families.js');
 
 // The retired SDK wrote a plain-string label in LCID 1033 when a schema call named no language. The SDK refuses such a call before sending anything
 // (INVALID_ARGUMENT: "writes a plain-string label, so it needs a languageCode"). This entry does NOT restore the hard-coded 1033:

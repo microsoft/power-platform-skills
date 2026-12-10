@@ -16,6 +16,7 @@ const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -44,7 +45,7 @@ function setupFormReconcile(run) {
   } = run;
 
   const reconcileForm = async (formId, def) => {
-    await provision.fetchArtifact('form', formId);
+    await familiesOf(provision).session.fetchArtifact('form', formId);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
     // logical so a missing field is re-added with the same intent the create path would emit.
     const wantCellByLogical = {};
@@ -114,7 +115,7 @@ function setupFormReconcile(run) {
       const wantSet = new Set(want);
       const primary = def.__primaryField ? String(def.__primaryField).toLowerCase() : null;
       const { fenced, authorized, normalizedFormId } = authorizedFormRemovalEntry(opts.authorizedFormRemovals, formId, createdFormsThisRun);
-      for (const logical of formFieldLogicals(await provision.getArtifact('form', formId) || {})) {
+      for (const logical of formFieldLogicals(await familiesOf(provision).session.getArtifact('form', formId) || {})) {
         if (wantSet.has(logical) || logical === primary) continue;
         if (fenced && (!authorized || !authorized.has(logical))) {
           // The preflight gate records the exact live field list the maker approved before this run.
@@ -125,7 +126,7 @@ function setupFormReconcile(run) {
           reportLayoutSkip(`form ${def.name}: kept field '${logical}' because it was not among the removals authorized when this run started. Another maker may have added it; re-run to review it.`);
           continue;
         }
-        const pruneForm = await provision.getArtifact('form', formId) || {};
+        const pruneForm = await familiesOf(provision).session.getArtifact('form', formId) || {};
         const loc = findFieldCellLocation(pruneForm, logical);
         // Pruning can empty a section too, so it feeds the vacated set on the same terms as a move.
         if (loc) {
@@ -173,7 +174,7 @@ function setupFormReconcile(run) {
       // Collected from a single read and removed from the BACK, because removeElement shifts the
       // indices of later siblings - deleting front-first would silently target the wrong section.
       const orphans = [];
-      const live = await provision.getArtifact('form', formId) || {};
+      const live = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const claimedPointers = new Set();
       for (const t of Object.values(sectionTargets || {})) {
         const p = t && resolveSectionPointer(live, t);
@@ -224,8 +225,8 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery) => {
-    await provision.fetchArtifact('view', viewId);
-    const current = await provision.getArtifact('view', viewId) || {};
+    await familiesOf(provision).session.fetchArtifact('view', viewId);
+    const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
     // Dataverse only on CREATE - and the most-read view on a table is the platform's auto-generated
     // "Active <Plural>", which already exists, so the build reconciles onto it and the authored
@@ -295,11 +296,11 @@ function setupFormReconcile(run) {
       if (typeof opts.warn === 'function') opts.warn(`could not make form the default for '${entityLogical}': ${reason} \u2014 the table keeps its previous default form`);
     }
     if (!promoted) return promoted;
-    if (typeof provision.queryRecords === 'function') {
+    if (typeof familiesOf(provision).records.queryRecords === 'function') {
       for (const siblingId of siblingFormIds || []) {
         if (!siblingId || String(siblingId) === String(formId)) continue;
         try {
-          const rows = await provision.queryRecords('systemform', {
+          const rows = await familiesOf(provision).records.queryRecords('systemform', {
             select: ['formid', 'isdefault'],
             filter: `formid eq ${siblingId}`,
             top: 1,
@@ -315,14 +316,14 @@ function setupFormReconcile(run) {
       }
     }
     if (!deactivateOthers) return promoted;
-    if (typeof provision.queryRecords !== 'function') return promoted;
+    if (typeof familiesOf(provision).records.queryRecords !== 'function') return promoted;
     try {
       // Main forms only (systemform.type == 2). Every other ACTIVE main form is deactivated
       // (formactivationstate 1 -> 0); ours is skipped by id. A form already inactive
       // (formactivationstate === 0) is left alone to avoid a redundant write; a row without an
       // explicit state is presumed active and deactivated (the safe assumption).
       // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
-      const forms = await provision.queryRecords('systemform', {
+      const forms = await familiesOf(provision).records.queryRecords('systemform', {
         select: ['formid', 'formactivationstate'],
         filter: `objecttypecode eq '${odataLit(entityLogical)}' and type eq 2`,
         top: 50,
@@ -360,8 +361,8 @@ function setupFormReconcile(run) {
   // `--verify` fails on the order it reads back, but the build goes on.
   // The forms phase's default-form promotion and Main Form Set order read the spec without its declared forms (formOrderSpecOf): the
   // attempt state's orderSpec, which the form-order-spec step projects after web-resources, where it always was.
-  const canOrderForms = () => typeof provision.getFormSecurityRoles === 'function'
-    && typeof provision.setFormSecurityRoles === 'function' && typeof provision.queryRecords === 'function';
+  const canOrderForms = () => typeof familiesOf(provision).session.getFormSecurityRoles === 'function'
+    && typeof provision.setFormSecurityRoles === 'function' && typeof familiesOf(provision).records.queryRecords === 'function';
   const writeFormOrder = async (formId, order, stored) => {
     // The SDK re-attaches an existing <DisplayConditions> and changes only the attributes it is given,
     // so the form's roles and fallback setting are kept. A form with no <DisplayConditions> has nothing
@@ -371,7 +372,7 @@ function setupFormReconcile(run) {
   };
   // The table's ACTIVE Main forms other than `exceptIds`, each with its stored order (undefined: none).
   const otherMainForms = async (entityLogical, exceptIds) => {
-    const rows = await provision.queryRecords('systemform', {
+    const rows = await familiesOf(provision).records.queryRecords('systemform', {
       select: ['formid', 'name'],
       filter: `objecttypecode eq '${odataLit(entityLogical)}' and type eq 2 and formactivationstate eq 1`,
       top: 250,
@@ -380,7 +381,7 @@ function setupFormReconcile(run) {
     for (const r of rows || []) {
       const id = normalizeFormId(r && r.formid);
       if (!id || exceptIds.has(id)) continue;
-      const stored = await provision.getFormSecurityRoles(id);
+      const stored = await familiesOf(provision).session.getFormSecurityRoles(id);
       out.push({ id, name: String((r && r.name) || id), order: stored ? stored.order : undefined });
     }
     return out;
@@ -407,7 +408,7 @@ function setupFormReconcile(run) {
       const more = mains.length - head.length;
       await runBestEffort(runner, 'forms', `form order for ${entityName}: ${head.map(q).join(' > ')}${more ? `, then ${more} more` : ''}`, async () => {
         const stored = new Map();
-        for (const f of mains) stored.set(f, await provision.getFormSecurityRoles(idOfForm.get(f)));
+        for (const f of mains) stored.set(f, await familiesOf(provision).session.getFormSecurityRoles(idOfForm.get(f)));
         const current = new Map(mains.map((f) => [f, stored.get(f) ? stored.get(f).order : undefined]));
         const sequence = plannedMainFormSequence(run.attemptState.orderSpec, entityLogical, current);
         for (let i = 0; i < sequence.length; i += 1) {
@@ -504,7 +505,7 @@ function setupFormReconcile(run) {
     //                                "c": [{ "n": "Everyone", "a": [], "c": [] }] } } ] }
     // Only the Order attribute is added; the node is replaced whole through the generic surface, as the
     // form-events region is (wireFormEvents).
-    const art = await provision.getArtifact('form', formId);
+    const art = await familiesOf(provision).session.getArtifact('form', formId);
     const bag = (art && art.bag && Array.isArray(art.bag.c)) ? art.bag.c : [];
     const at = bag.findIndex((e) => e && e.node && e.node.n === 'DisplayConditions');
     if (at < 0) return;

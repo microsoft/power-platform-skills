@@ -13,6 +13,7 @@ const { PROOF_LOG } = require('./import-job-proof.js');
 const { scrub } = require('../../support/token-scrub.js');
 const { takePorts, portMissing } = require('../../support/required-ports.js');
 const { SETTINGS_PORTS, PORT_REFUSED } = require('../../contract/solution-settings-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The reason pac was asked, as it is shown. The sentence for a feature of pac's that the file holds is the plugin's own: pacOnlyFeatureMessages builds it from the file's KEYS and the SDK's wording, and
 // importRefusal sent the file to pac only because the SDK's error was exactly it. It holds no value, so it is shown as it is; looked at by the sanitizer, "en" would be found in "deployment" and the
 // reason pac was asked withheld, on a successful import too. Any other reason is the SDK's own account of a staging reply it could not read - another party's text - and is sanitized like any other.
@@ -93,10 +94,10 @@ async function runTemplate(request, ports) {
         base64 = (await deps.inspectPackage(request.packagePath, { withBytes: true })).base64;
       } else {
         // Unmanaged: an installed managed solution cannot be exported, and the settings are the same either way.
-        base64 = (await sdk.exportSolution({ solutionName: request.solution, managed: false })).base64;
+        base64 = (await familiesOf(sdk).solutions.exportSolution({ solutionName: request.solution, managed: false })).base64;
         exported = base64;
       }
-      return sdk.getDeploymentSettingsTemplate({ base64 });
+      return familiesOf(sdk).solutions.getDeploymentSettingsTemplate({ base64 });
     },
     // The exported package goes to pac as the base64 the SDK answered: the host makes it the file pac reads.
     fromPac: async (refusal) => deps.templateThroughPac(request.packagePath ? { packagePath: request.packagePath } : { packageBase64: exported }, refusal),

@@ -24,6 +24,7 @@ const { RETRY, refusal } = require('../../transport/retry-policy.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The pages lock (acquireAppPagesLease) lives in host/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
 // still exported from this module, where the build and its callers have always found it.
@@ -119,7 +120,7 @@ function appDef(spec, result, opts = {}) {
 async function applyAppAiDescription(provision, spec, appId) {
   const want = spec.app && spec.app.aiDescription;
   if (typeof want !== 'string' || !want.trim()) return false;
-  const current = (await provision.getArtifact('app', appId)) || {};
+  const current = (await familiesOf(provision).session.getArtifact('app', appId)) || {};
   if (current.aiDescription === want) return false;
   if (current.aiDescription === undefined) await provision.addElement('app', appId, '', { aiDescription: want });
   else await provision.updateElement('app', appId, '/aiDescription', want);
@@ -173,7 +174,7 @@ async function applyAppHeaderText(provision, spec, appId, warn) {
 // which takes them off the copy (see applyAppHeaderText).
 async function editAppHeaderText(provision, spec, appId, warn) {
   const app = (spec && spec.app) || {};
-  const current = (await provision.getArtifact('app', appId)) || {};
+  const current = (await familiesOf(provision).session.getArtifact('app', appId)) || {};
   // Read BEFORE any write: getArtifact can hand back the stored tree itself, which updateElement then changes under `current`.
   const have = { name: current.name, description: current.description };
   const held = ['name', 'description'].filter((key) => typeof have[key] !== 'string').map((key) => ({ key, have: have[key] }));
@@ -233,7 +234,7 @@ async function warnAppIconNotApplied(provision, spec, wantIconId, warn) {
   if (!app.icon || !wantIconId || typeof warn !== 'function') return;
   let have;
   try {
-    const rows = await provision.queryRecords('appmodule', { select: ['webresourceid'], filter: `uniquename eq '${odataLit(appUniqueName(spec))}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('appmodule', { select: ['webresourceid'], filter: `uniquename eq '${odataLit(appUniqueName(spec))}'`, top: 1 });
     have = rows && rows[0] && rows[0].webresourceid;
   } catch {
     return;
@@ -274,7 +275,7 @@ async function haltOnUnpublishedAppHeader(provision, appId, pushed, name) {
   if (code !== 'APP_DRAFT_HEADER_NOT_WRITABLE') return;
   let reset = true;
   try {
-    await provision.fetchArtifact('app', appId, { overwrite: true });
+    await familiesOf(provision).session.fetchArtifact('app', appId, { overwrite: true });
   } catch {
     reset = false;
   }
@@ -334,7 +335,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
       // recovery then stops the build incomplete rather than compare against a guess.
       if (typeof onIntent === 'function' && pinWarningOf(pushed, appId)) {
         try {
-          onIntent(pinIntentOf(await provision.getArtifact('app', appId)));
+          onIntent(pinIntentOf(await familiesOf(provision).session.getArtifact('app', appId)));
         } catch {
           onIntent(undefined);
         }
@@ -404,7 +405,7 @@ async function discardUnrecordedEdits(provision, appId, error, thrown) {
   const code = error && error.code;
   if (code === 'VERSION_CONFLICT' || (!thrown && !code)) return;
   try {
-    await provision.fetchArtifact('app', appId, { overwrite: true });
+    await familiesOf(provision).session.fetchArtifact('app', appId, { overwrite: true });
   } catch { /* see above */ }
 }
 
@@ -416,7 +417,7 @@ async function discardUnrecordedEdits(provision, appId, error, thrown) {
 // unpublished-header halt), and a stale sitemap rewrite was replayed, detaching live pages with no gate. So
 // a run that will push the app refuses such a copy before it applies anything.
 async function refuseUnpushedAppCopy(provision, appId, name) {
-  const listed = (await provision.listArtifacts('app')).find((a) => a && a.id === appId);
+  const listed = (await familiesOf(provision).session.listArtifacts('app')).find((a) => a && a.id === appId);
   if (listed && listed.isDirty) {
     // `retry: NEVER`: the copy stays dirty until the operator resets it, and the app's name is in the message.
     throw new BuildHalt(`app ${name}: the workspace copy holds edits an earlier run did not push (an interrupted build, say), and this run's push of the app would send them too. To reset it, ${RESET_WORKSPACE}, and re-run.`, { phase: 'app-shell', code: 'app-copy-unpushed-edits', recoverable: true, retry: RETRY.NEVER });

@@ -26,6 +26,7 @@ const { incomplete, refusingRunner, boundRunner } = require('../../managed/bound
 // Loaded lazily, by the one accessor below: only a declared dashboard's retained create copy is read through it, and a
 // default build must not load the stable-identity modules creates-local.js depends on (creates-port.test.js).
 const createsLocal = () => require('../../managed/creates-local.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const KIND = 'dashboard';
 
@@ -37,7 +38,7 @@ const KIND = 'dashboard';
 async function localCopy(sdk, id, pendingOnly = false) {
   const local = await createsLocal().readLocalCreateState(sdk, KIND, id);
   if (local.state === 'pending') return local.draft;
-  if (local.state === 'synced' && local.dirty && !pendingOnly) return await sdk.getArtifact(KIND, id);
+  if (local.state === 'synced' && local.dirty && !pendingOnly) return await familiesOf(sdk).session.getArtifact(KIND, id);
   return null;
 }
 

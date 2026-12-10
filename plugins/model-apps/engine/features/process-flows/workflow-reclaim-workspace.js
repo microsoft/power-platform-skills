@@ -1,4 +1,5 @@
 'use strict';
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The private workspace of an engine-route activation reclaim (engine/build/managed-lifecycle.js `reclaim`).
 //
@@ -63,8 +64,8 @@ function reclaimWorkspaceOver(client, env, language, { createMakerSdk, createMem
     async readBody(family, id) {
       const { kind } = recipeOf(family);
       return within(async (sdk) => {
-        await sdk.fetchArtifact(kind, id, { overwrite: true });
-        return await sdk.getArtifact(kind, id);
+        await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
+        return await familiesOf(sdk).session.getArtifact(kind, id);
       });
     },
     // The SDK's own projection of the record its prepared push would send for `draft` laid out at `id` (nothing is pushed).

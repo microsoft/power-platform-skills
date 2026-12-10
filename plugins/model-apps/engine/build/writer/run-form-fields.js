@@ -13,6 +13,7 @@ const {
 } = require('../../features/forms/artifact-intent.js');
 const { isEngineHostSection } = require('../../contract/form-container-match.js');
 const { rowOccupancy, fitsGrid, strandedRows } = require('../../contract/form-occupancy.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -50,13 +51,13 @@ function setupFormFields(run) {
       const wantReadOnly = !!(wantCell.control && wantCell.control.isReadOnly);
       const wantHidden = wantCell.visible === false;
       if (!wantReadOnly && !wantHidden) continue; // nothing asserted for this field
-      let form = (await provision.getArtifact('form', formId)) || {};
+      let form = (await familiesOf(provision).session.getArtifact('form', formId)) || {};
       const cells = findFieldCellLocations(form, logical).length;
       for (let i = 0; i < cells; i++) {
         // Re-read before every cell after the first: each updateElement rewrites the artifact, and a stale pointer
         // would patch whatever now sits at that index. A patch of a cell's own control or visibility moves no cell,
         // so the i-th cell of the field is still the i-th after the earlier writes.
-        if (i > 0) form = (await provision.getArtifact('form', formId)) || {};
+        if (i > 0) form = (await familiesOf(provision).session.getArtifact('form', formId)) || {};
         const loc = findFieldCellLocations(form, logical)[i];
         if (!loc) break;
         if (wantReadOnly) await provision.updateElement('form', formId, `${loc.cellPointer}/control`, { isReadOnly: true });
@@ -66,7 +67,7 @@ function setupFormFields(run) {
       // located again before each write, as the body cells are.
       const outerCells = findFieldOuterCells(form, logical).length;
       for (let i = 0; i < outerCells; i++) {
-        form = (await provision.getArtifact('form', formId)) || {};
+        form = (await familiesOf(provision).session.getArtifact('form', formId)) || {};
         const at = findFieldOuterCells(form, logical)[i];
         if (!at) break;
         if (wantReadOnly) await setRawAttribute(formId, at.controlPointer, at.control, 'disabled', 'true', /^(true|1)$/i);
@@ -107,7 +108,7 @@ function setupFormFields(run) {
   // occupied, not empty) and never looks at a row this departure did not touch, so an empty row that
   // was already on the form stays. Shared by the prune pass and both move paths.
   const removeStrandedRows = async (formId, sectionPointer, rowIndex, span) => {
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const section = run.sectionAt(form, sectionPointer);
     if (!section) return;
     // Bottom-up, so each removal leaves the earlier indexes valid without a re-read.
@@ -122,7 +123,7 @@ function setupFormFields(run) {
   run.departingSpan = departingSpan;
 
   const applyFieldPositions = async (formId, def, vacated, newCells) => {
-    const original = await provision.getArtifact('form', formId) || {};
+    const original = await familiesOf(provision).session.getArtifact('form', formId) || {};
     let planned = JSON.parse(JSON.stringify(original));
     const affected = new Set();
     const departed = new Set();

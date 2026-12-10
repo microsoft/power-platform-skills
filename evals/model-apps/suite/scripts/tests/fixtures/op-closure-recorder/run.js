@@ -36,6 +36,7 @@ const hook = globalThis[KEY] = createRecorder({
     { file: OPS, name: 'inner', op: () => 'op.inner' },
     { file: OPS, name: 'makeReader', op: () => 'op.make', madeHere: true },
     { file: OPS, name: 'check', op: () => 'op.check', hand: ([read], h) => [h.object(read, 'reader')] },
+    { file: OPS, name: 'checkPlaced', op: () => 'op.placed', hand: ([read], h) => [h.object(read, 'reader')] },
     { file: OPS, name: 'control', op: ([name]) => `ctl.${name}` },
   ],
 });
@@ -51,6 +52,10 @@ const again = require('./lib/reexport.js');
   await ops.check(ops.makeReader());
   // A module's own function handed as a reader's member is handed too: its calls are the caller's, not the operation's.
   await ops.check({ get: util.externalOnly });
+  // A handed reader read through its families is handed the same way, under the member's own name.
+  const placed = { get: util.externalOnly };
+  Object.defineProperty(placed, Symbol.for('power-platform-skills.model-apps.sdk-families'), { value: { records: { get: util.externalOnly } }, configurable: true });
+  await ops.checkPlaced(placed);
   for (const name of CONTROLS) await ops.control(name);
   const box = new util.Box(1);
   const identity = {

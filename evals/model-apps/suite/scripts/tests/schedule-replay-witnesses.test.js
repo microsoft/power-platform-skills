@@ -11,6 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { seededChooser } = require('./helpers/schedule-replay.js');
+const { standIn } = require('./helpers/sdk-views.js');
 const { checkInvariants } = require('./helpers/replay-trace.js');
 const { createMakerSdk, ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const {
@@ -154,10 +155,10 @@ test('witness e: a whole-attempt retry halts on the very same error object in ev
     // The build's provisioning SDK is the one made with createRecovery (lifecycle-harness.js); its chart lookup is the one replaced.
     if (options.createRecovery) {
       const find = sdk.findArtifact.bind(sdk);
-      sdk.findArtifact = async (kind, query, ...rest) => {
+      standIn(sdk, { findArtifact: async (kind, query, ...rest) => {
         if (kind === 'chart' && query && query.name === 'Second Kinds') { lookups += 1; throw unavailable; }
         return find(kind, query, ...rest);
-      };
+      } });
     }
     return sdk;
   };

@@ -37,6 +37,7 @@ const { createPassthroughCreates } = require('./creates-passthrough.js');
 const { writeRootOver } = require('./build-write-parts.js');
 const { makeBuildBases } = require('./build-root-bases.js');
 const { makers } = require('../../engine/build/lease-makers.js');
+const { familiesOf } = require('../../engine/support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /**
  * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them - the
@@ -76,7 +77,7 @@ function connectionsPart(env, { pacRead = listConnectionsWithPac } = {}) {
       fromSdk: async (sdk) => {
         let rows;
         try {
-          rows = await sdk.listConnections();
+          rows = await familiesOf(sdk).connectivity.listConnections();
         } catch (error) {
           if (typeof availability === 'function' && discoveryFailedForGood(error, lookups)) {
             // Awaited here, before sdkFirst's catch disposes the SDK. A cancel is thrown as it is, which is no refusal; any other

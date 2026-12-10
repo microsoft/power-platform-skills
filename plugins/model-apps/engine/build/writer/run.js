@@ -54,6 +54,7 @@ const { setupFormCells } = require('./run-form-cells.js');
 const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 
 async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults) {
@@ -73,7 +74,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     // #559: resolve create-vs-reuse against the live environment before printing the plan. Opt out
     // with `livePlan: false` for an offline/spec-only listing (the old behaviour). Probing is
     // skipped silently when the caller supplied no reader - a dry run must still work without one.
-    const canProbe = opts.livePlan !== false && provision && typeof provision.queryRecords === 'function';
+    const canProbe = opts.livePlan !== false && provision && typeof familiesOf(provision).records.queryRecords === 'function';
     if (canProbe) {
       try {
         await annotateLivePlan(plan, { spec, provision, warn: opts.warn });
@@ -431,7 +432,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       const rewrite = Object.keys(retryFlags).length > 0;
       if (rewrite || owesPublish) {
         try {
-          await provision.fetchArtifact('app', result.created.app);
+          await familiesOf(provision).session.fetchArtifact('app', result.created.app);
           const again = noteAppPublishLock(result.skipped, await appPublication.publishApp(result.created.app).catch((e) => { throw noteAppPublishLock(result.skipped, e); })); reportPartialPush(again, `app ${(spec.app && spec.app.name) || result.created.app}`, opts.warn);
           if (rewrite) {
             // Filed like the first write: after a publish that failed or could not be confirmed, the SDK proves
@@ -578,7 +579,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
 // Whether a dry run's app exists: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
 async function appExistsForDryRun(seen, { spec, provision, ask }) {
   if (seen !== undefined || !ask) return seen;
-  try { return !!(await provision.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
+  try { return !!(await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
 }
 
 module.exports = { runSdkBuildPhases };

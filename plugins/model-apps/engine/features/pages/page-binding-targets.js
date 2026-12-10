@@ -27,6 +27,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { PAGE_BINDINGS, statedPageBindings } = require('../../contract/page-bindings.js');
 const { getReviewedDataverseOperation } = require('../../contract/dataverse-operations.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A filter is bounded: the names of a long list are read in requests of this many, not in one URL.
 const CHUNK = 25;
@@ -123,7 +124,7 @@ async function readNamed(provision, entity, select, column, names) {
   const rows = [];
   for (let at = 0; at < names.length; at += CHUNK) {
     const filter = names.slice(at, at + CHUNK).map((name) => `${column} eq '${odataLit(name)}'`).join(' or ');
-    rows.push(...((await provision.queryRecords(entity, { select, filter, paginate: true })) || []));
+    rows.push(...((await familiesOf(provision).records.queryRecords(entity, { select, filter, paginate: true })) || []));
   }
   return rows;
 }
@@ -177,7 +178,7 @@ async function readDefinitions(reader, ids) {
     if (!reader) throw new Error('the rows cannot be read here');
     for (let at = 0; at < ids.length; at += CHUNK) {
       const filter = ids.slice(at, at + CHUNK).map((id) => `connectorid eq ${id}`).join(' or ');
-      for (const row of (await reader.queryRecords('connector', { select: ['connectorid', 'openapidefinition'], filter, paginate: true })) || []) {
+      for (const row of (await familiesOf(reader).records.queryRecords('connector', { select: ['connectorid', 'openapidefinition'], filter, paginate: true })) || []) {
         const id = row && typeof row.connectorid === 'string' ? row.connectorid.toLowerCase() : '';
         if (!ids.includes(id) || definitions.has(id)) continue;
         const defined = definedOperations(row.openapidefinition);
@@ -224,7 +225,7 @@ function bindingReads() {
 //   { "uniquename": "contoso_ApproveOrder", "isfunction": false, "bindingtype": 1, "boundentitylogicalname": "contoso_item" }
 async function readBindingTargets(provision, pages, seen = bindingReads()) {
   const targets = { references: null, apis: null, definitions: null, problems: {} };
-  const reader = provision && typeof provision.queryRecords === 'function' ? provision : null;
+  const reader = provision && typeof familiesOf(provision).records.queryRecords === 'function' ? provision : null;
   const read = async (kind, entity, select, column, keyOf, valueOf, target) => {
     const names = namesOf(pages, kind);
     if (!names.length) return;

@@ -7,6 +7,7 @@ const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transp
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- web resources whose publication the SDK could not confirm ---------------------------------------------------------------------------------------------
 // The bundled SDK reads a web resource's PUBLISHED content back after every create and every write of content it publishes, and throws
@@ -67,7 +68,7 @@ function assertUnconfirmedWebResourceIdentity(name, recordedId, foundId) {
 
 async function checkRecordedWebResourceName(provision, name, id) {
   let row;
-  try { row = await provision.getWebResource(id); } catch (e) {
+  try { row = await familiesOf(provision).webResources.getWebResource(id); } catch (e) {
     // A plain GET can miss a never-published row; the receipt still proves which id this build wrote. Unpublished content
     // is not ownership evidence, and a later publish may still serve old content. Only the subsequent PATCH's 404 proves the row gone.
     if (isGoneRow(e)) return;
@@ -99,7 +100,7 @@ async function writeOwnedWebResource(provision, unconfirmed, sol, options, recor
       unconfirmed.clear(options.name);
       return recordedId;
     }
-    const rows = await provision.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(options.name)}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(options.name)}'`, top: 1 });
     assertUnconfirmedWebResourceIdentity(options.name, recordedId, rows && rows[0] && rows[0].webresourceid);
     unconfirmed.clear(options.name);
   }

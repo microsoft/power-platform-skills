@@ -4,6 +4,7 @@
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { dashboardNameKey } = require('../contract/app-spec.js');
 const { hostsCustomControl } = require('../features/dashboards/tiles.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // Reconstruct the app's dashboards (declared as DashBoard sitemap subareas) into app-spec
 // dashboards[] entries. Each tile is reconstructed with ID PASSTHROUGH - it carries the deployed
@@ -29,7 +30,7 @@ async function readDashboards(sdk, app, warn) {
     let art;
     // Keep going on a single unreadable dashboard - one bad artifact must not sink the whole
     // download - but SAY SO. A dropped subarea with no stated cause is what made this untraceable.
-    try { art = await sdk.fetchArtifact('dashboard', id); } catch (e) {
+    try { art = await familiesOf(sdk).session.fetchArtifact('dashboard', id); } catch (e) {
       if (typeof warn === 'function') warn(`dashboard '${title || id}' (${id}) could not be read: ${e && e.message}`);
       continue;
     }
@@ -37,7 +38,7 @@ async function readDashboards(sdk, app, warn) {
     let description;
     let nameError = null;
     try {
-      const rows = await sdk.queryRecords('systemform', { select: ['name', 'description'], filter: `formid eq ${id}`, top: 1 });
+      const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['name', 'description'], filter: `formid eq ${id}`, top: 1 });
       if (rows && rows[0] && rows[0].name) name = rows[0].name;
       description = rows && rows[0] && rows[0].description;
     } catch (e) { nameError = e; }

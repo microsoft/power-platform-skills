@@ -31,6 +31,7 @@ const {
 // The engine's app-spec.js is asked lazily, as the library's was (its spec gate calls validateFormPageEmbeds, which was then a cycle):
 // the modules load in the order they always did.
 const appSpec = () => require('../../contract/app-spec.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Every cell of a form artifact (tabs[].columns[].sections[].rows[].cells[]) with its JSON pointer.
 function* cellsOf(artifact) {
@@ -141,7 +142,7 @@ async function planFormPageEmbeds(spec, ctx) {
       }
     }
     // A fresh read: placement and the "already embedded?" answer must be about the form as it is now, not a workspace copy.
-    const artifact = await ctx.provision.fetchArtifact('form', formId);
+    const artifact = await familiesOf(ctx.provision).session.fetchArtifact('form', formId);
     const cells = [...cellsOf(artifact)];
     const adds = [];
     for (const e of f.genPages) {

@@ -49,6 +49,7 @@ const {
 const KIND = 'command';
 const { isManagedEntity, validateManagedCommands } = require('../../contract/command-reconcile.js');
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.d.ts: MainTab -> form 0,
 // HomeTab -> homeGrid 1, ContextualTab -> subGrid 2).
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
@@ -288,8 +289,8 @@ async function planCommandReconcile({ entity, commands, sdk, webResources, defau
   }
   plan.nodes = desiredTree(ent, commands, { webResources }, plan.refused);
   try {
-    await sdk.fetchArtifact(KIND, ent);
-    plan.live = (await sdk.getArtifact(KIND, ent)) || { id: ent, entityLogicalName: ent, commandBars: [] };
+    await familiesOf(sdk).session.fetchArtifact(KIND, ent);
+    plan.live = (await familiesOf(sdk).session.getArtifact(KIND, ent)) || { id: ent, entityLogicalName: ent, commandBars: [] };
   } catch {
     plan.unknown.push({ key: ent, code: 'command-bar-unreadable' });
     return plan;
@@ -478,8 +479,8 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
 async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created') {
   let index;
   try {
-    await sdk.fetchArtifact(KIND, plan.entity);
-    index = indexLive((await sdk.getArtifact(KIND, plan.entity)) || { commandBars: [] });
+    await familiesOf(sdk).session.fetchArtifact(KIND, plan.entity);
+    index = indexLive((await familiesOf(sdk).session.getArtifact(KIND, plan.entity)) || { commandBars: [] });
   } catch {
     result.unknown.push({ key: plan.entity, code: 'command-bar-unreadable' });
     return result;

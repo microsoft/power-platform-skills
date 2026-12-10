@@ -79,6 +79,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 const { lostUnknownWrite, markLostWriteStopped } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -1411,8 +1412,8 @@ async function findExistingColumns(provision, logical, warn) {
     }
     return [];
   }
-  if (typeof (provision && provision.findColumns) !== 'function') return [];
-  return (await provision.findColumns(logical)) || [];
+  if (typeof (provision && familiesOf(provision).discovery.findColumns) !== 'function') return [];
+  return (await familiesOf(provision).discovery.findColumns(logical)) || [];
 }
 
 // Does a relationship with this schema name already exist on the entity?
@@ -1468,9 +1469,9 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
       probed = { state: 'unknown' };
     }
   }
-  if (!probed && typeof (provision && provision.fetchEntityMetadata) === 'function') {
+  if (!probed && typeof (provision && familiesOf(provision).session.fetchEntityMetadata) === 'function') {
     try {
-      const meta = await provision.fetchEntityMetadata(entityLogical);
+      const meta = await familiesOf(provision).session.fetchEntityMetadata(entityLogical);
       const hit = pickProjectionRow(meta && meta.relationships, schemaName);
       // A ManyToOne projection has no lookup (relatedAttribute is the parent key). Two
       // self-references can share a name and differ only by lookup, so an unknown lookup is not
@@ -1696,10 +1697,10 @@ function operatorRemedy(err, lagRefusals) {
 async function provisionSolution({ sdk, provision, runner, solution }) {
   let found = false;
   await runner.run('solution', `solution ${solution.uniqueName}`, async () => {
-    const existing = await provision.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solution.uniqueName)}'`, top: 1 });
+    const existing = await familiesOf(provision).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solution.uniqueName)}'`, top: 1 });
     if (existing && existing[0]) { found = true; return; }
     let publisherId;
-    const pubs = await provision.queryRecords('publisher', { select: ['publisherid'], filter: `customizationprefix eq '${odataLit(solution.publisherPrefix)}'`, top: 1 });
+    const pubs = await familiesOf(provision).records.queryRecords('publisher', { select: ['publisherid'], filter: `customizationprefix eq '${odataLit(solution.publisherPrefix)}'`, top: 1 });
     if (pubs && pubs[0] && pubs[0].publisherid) publisherId = pubs[0].publisherid;
     else publisherId = (await provision.createPublisher({ uniqueName: `${solution.publisherPrefix}publisher`, friendlyName: `${solution.publisherPrefix} publisher`, prefix: solution.publisherPrefix })).id;
     await provision.createSolution({ uniqueName: solution.uniqueName, friendlyName: solution.displayName || solution.uniqueName, publisherId, ...(solution.description ? { description: solution.description } : {}) });
@@ -1796,7 +1797,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
     // Any other status is inconclusive - fall through to findTables rather than assume "absent",
     // because assuming absent turns a transient read failure into a duplicate-create attempt.
   }
-  if (typeof (provision && provision.findTables) !== 'function') return null;
+  if (typeof (provision && familiesOf(provision).discovery.findTables) !== 'function') return null;
   // The fallback is a read of the whole table list, and its answer decides between "reuse" and "create": `findTables`
   // reads a 2xx that is no list of tables (a sign-in or proxy page, `{}`, `null`) as "no tables", so - the narrow read
   // having been inconclusive too - a table that exists would be created again. host/maker-sdk.js refuses such an answer
@@ -1804,7 +1805,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
   // it does for a localized table above; a plan reads it as `unknown`. Any other failure of the read is the read's own.
   let hits;
   try {
-    hits = await provision.findTables(schemaName, { top: 50 });
+    hits = await familiesOf(provision).discovery.findTables(schemaName, { top: 50 });
   } catch (err) {
     if (!unreadableAnswer(err)) throw err;
     // `retry: NEVER`: the platform answered with a success that is no list of tables (a sign-in or proxy page, `{}`, `null`) - a verdict a run again a few seconds later reads
@@ -3184,7 +3185,7 @@ function makeEntitySetResolver({ spec, entities, provision }) {
     const ent = entityByLogical(spec, logical);
     const cached = ent && entities[ent.schemaName] && entities[ent.schemaName].entitySetName;
     if (cached) return cached;
-    if (!entitySetCache[logical]) entitySetCache[logical] = (await provision.fetchEntityMetadata(logical)).entitySetName;
+    if (!entitySetCache[logical]) entitySetCache[logical] = (await familiesOf(provision).session.fetchEntityMetadata(logical)).entitySetName;
     return entitySetCache[logical];
   };
 }

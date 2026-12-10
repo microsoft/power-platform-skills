@@ -14,6 +14,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { assertUnconfirmedWebResourceIdentity, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A simple, self-contained default app-tile icon (SVG) - a rounded square with the app's initial.
 // Generated INTO the app's solution so the app never depends on an arbitrary external/managed icon
@@ -35,7 +36,7 @@ function defaultAppIconSvg(appName) {
 async function ensureAppIcon(spec, created, deps) {
   const { provision, sol, runner, unconfirmed } = deps;
   const findByName = async (name) => {
-    const rows = await provision.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(name)}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(name)}'`, top: 1 });
     return rows && rows[0] && rows[0].webresourceid;
   };
   if (spec.app && spec.app.icon) {
@@ -74,7 +75,7 @@ async function ensureAppIcon(spec, created, deps) {
 // nothing corrupt, so it must not trigger the corrupt HALT - but we keep `id` so persist reuses the row.
 async function readPageManifest(provision, appUnique) {
   const name = manifestResourceName(appUnique);
-  const rows = await provision.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });
+  const rows = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });
   const wr = rows && rows[0];
   if (!wr) return { id: undefined, manifest: null, text: undefined, present: false };
   const hasContent = typeof wr.content === 'string' && wr.content.length > 0;
@@ -141,7 +142,7 @@ async function persistPageManifest(provision, spec, keyToId, sol, appUnique, exi
 // a re-add of an already-present component is tolerated so this never fails an otherwise-good build.
 async function ensureSitemapInSolution(provision, sol, appUnique, solutionMembers) {
   try {
-    const rows = await provision.queryRecords('sitemap', { select: ['sitemapid'], filter: `sitemapnameunique eq '${odataLit(appUnique)}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('sitemap', { select: ['sitemapid'], filter: `sitemapnameunique eq '${odataLit(appUnique)}'`, top: 1 });
     const sitemapId = rows && rows[0] && rows[0].sitemapid;
     if (!sitemapId) return;
     await ensureSolutionComponent(provision, solutionMembers, { componentId: sitemapId, componentType: COMPONENT_TYPE.sitemap, solutionUniqueName: sol.uniqueName });

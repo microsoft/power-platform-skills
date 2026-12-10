@@ -100,7 +100,7 @@ const { restoreStockMainForm } = require('./stock-main-form.js');
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
 const { odataLit } = require('../contract/odata.js');
-const { diagnosticText } = require('../contract/token-shapes.js');
+const { diagnosticText } = require('../contract/token-shapes.js'); const { familiesOf } = require('../support/sdk-families.js');
 const odataStr = odataLit;
 
 
@@ -439,7 +439,7 @@ function createTeardownApply(ports) {
   const KIND_HANDLERS = {
     app: {
       async resolve(sdk, target) {
-        const items = await sdk.resolveArtifact('app', { uniqueName: target.uniqueName });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: target.uniqueName });
         // `uniqueName` is carried so `confirmAbsent` below can re-query this exact app.
         return (items || []).map((x) => ({ id: x.id, name: x.name, appModuleIdUnique: x.appModuleIdUnique, uniqueName: target.uniqueName }));
       },
@@ -451,7 +451,7 @@ function createTeardownApply(ports) {
       // "cannot prove it is gone" must not license deleting everything it renders.
       async confirmAbsent(sdk, item) {
         try {
-          const rows = await sdk.resolveArtifact('app', { uniqueName: item.uniqueName });
+          const rows = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: item.uniqueName });
           return !(rows || []).length;
         } catch {
           return false;
@@ -684,13 +684,13 @@ function createTeardownApply(ports) {
       // business unit that belongs to another app (cross-BU data loss). A hand-built or managed role that
       // merely shares the persona name is left untouched.
       async resolve(sdk, target) {
-        if (typeof sdk.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') { if (this.guarded === true) throw new Error('this connection cannot read or delete security roles'); return []; }
+        if (typeof familiesOf(sdk).records.queryRecords !== 'function' || typeof sdk.deleteSecurityRole !== 'function') { if (this.guarded === true) throw new Error('this connection cannot read or delete security roles'); return []; }
         let bu;
         try {
           // Scope to the persona's business unit (explicit, else the org root BU the SDK defaults to). This
           // is a DESTRUCTIVE op, so if the BU can't be resolved we FAIL CLOSED and delete nothing - a
           // name-only fallback could delete a same-named SDK role in another BU that belongs to another app.
-          bu = await resolveRoleBusinessUnit((e, o) => sdk.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
+          bu = await resolveRoleBusinessUnit((e, o) => familiesOf(sdk).records.queryRecords(e, o), target.businessUnitId, target._buCache || (target._buCache = {}));
         } catch (e) { if (this.guarded === true) throw e; // a guarded handler's step is unresolved (see the runner's resolve)
           return []; // no business unit, no role in scope: this step lists none rather than risk removing a role we did not author
         }
@@ -699,12 +699,12 @@ function createTeardownApply(ports) {
         // so this can only ever resolve the persona's own role(s) in its BU. Read to the end (paginate, no top): what decides a delete
         // is every matching role. On BOTH routes an inventory not read whole - the query fails (any page), answers no list, or says it is
         // cut short - stops the whole teardown (delete-outcomes.js readRoleInventory): never an empty list, which read as "not found".
-        const rows = await readRoleInventory(() => sdk.queryRecords('role', {
+        const rows = await readRoleInventory(() => familiesOf(sdk).records.queryRecords('role', {
           select: ['roleid', 'name', 'description', 'ismanaged'],
           filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
           paginate: true,
         }));
-        if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
+        if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
         // Marker + unmanaged + in-BU proves WE authored this role. One more guard against cross-app data
         // loss: teardown deletes the app FIRST, so if the role is STILL associated with any app module, that
         // association belongs to ANOTHER app that shares this (same name+BU) persona - deleting the role
@@ -729,7 +729,7 @@ function createTeardownApply(ports) {
             // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
             // unquoted) that settleRoleRows validated, so interpolation is injection-safe.
             // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
-            provedUnused = roleUseOf(await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
+            provedUnused = roleUseOf(await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
           } catch {
             // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
             // use". We did not learn that it is unused, so we have not earned the right to delete it.
@@ -758,7 +758,7 @@ function createTeardownApply(ports) {
         // silently stop the widening, the type-2 row would survive, and #493's residue would come back
         // with every test still green. Same `odataLit` escaping, stated once, visible in full.
         const filter = `category eq 2 and (type eq 1 or type eq 2) and name eq '${odataLit(target.name)}' and primaryentity eq '${odataLit(String(target.entity).toLowerCase())}'`;
-        const rows = await sdk.queryRecords('workflow', {
+        const rows = await familiesOf(sdk).records.queryRecords('workflow', {
           select: ['workflowid', 'statecode', 'type', '_parentworkflowid_value'],
           // Teardown deliberately widens businessRuleFilter from the build's definition-only query:
           //
@@ -847,7 +847,7 @@ function createTeardownApply(ports) {
       // Scoped by (category 4, businessprocesstype 0, name, primaryentity): a same-named process on
       // another table, and a same-named TASK FLOW on this one, are both left alone.
       async resolve(sdk, target) {
-        const rows = await sdk.queryRecords('workflow', {
+        const rows = await familiesOf(sdk).records.queryRecords('workflow', {
           select: ['workflowid', 'statecode'],
           // DEFINITION rows only (see bpfFilter in bpf-def.js). Activating a process makes the
           // platform create a `type 2` activated copy parented to the definition; it refuses to delete
@@ -890,7 +890,7 @@ function createTeardownApply(ports) {
           for (let attempt = 1; ; attempt++) {
             let rows;
             try {
-              rows = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: `workflowid eq ${item.id}`, top: 1 });
+              rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: `workflowid eq ${item.id}`, top: 1 });
             } catch {
               // A failed probe is not evidence either way; keep waiting until the budget runs out.
               rows = [{ unknown: true }];
@@ -919,7 +919,7 @@ function createTeardownApply(ports) {
         if (!target.ownsTable) {
           return { items: [], skipReason: FOREIGN_BAR_REASON };
         }
-        const items = await sdk.resolveArtifact('command', { entity: target.entity });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('command', { entity: target.entity });
         const bar = (items || []).map((x) => ({ id: x.id, entity: x.entity || target.entity, kind: 'bar' }));
 
         // The bar delete does NOT remove the individual `appaction` rows. LIVE-MEASURED: after a
@@ -936,7 +936,7 @@ function createTeardownApply(ports) {
         // so ordering has to be by real ancestor depth, not by "has a parent".
         let rows = [];
         try {
-          rows = await sdk.queryRecords('appaction', {
+          rows = await familiesOf(sdk).records.queryRecords('appaction', {
             select: ['appactionid', '_parentappactionid_value'],
             filter: `contextvalue eq '${odataLit(target.entity)}'`,
             top: 200,
@@ -1006,14 +1006,14 @@ function createTeardownApply(ports) {
     },
     chart: {
       async resolve(sdk, target) {
-        const items = await sdk.resolveArtifact('chart', { name: target.name, entity: target.entity });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('chart', { name: target.name, entity: target.entity });
         return (items || []).map((x) => ({ id: x.id, name: x.name }));
       },
       del: (sdk, item) => sdk.deleteRemoteArtifact('chart', item.id),
     },
     view: {
       async resolve(sdk, target) {
-        const items = await sdk.resolveArtifact('view', { name: target.name, entity: target.entity });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('view', { name: target.name, entity: target.entity });
         return (items || []).map((x) => ({ id: x.id, name: x.name }));
       },
       del: (sdk, item) => sdk.deleteRemoteArtifact('view', item.id),
@@ -1097,7 +1097,7 @@ function createTeardownApply(ports) {
     },
     webResource: {
       async resolve(sdk, target) {
-        const items = await sdk.resolveArtifact('webResource', { name: target.name });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('webResource', { name: target.name });
         return (items || []).map((x) => ({ id: x.id, name: x.name }));
       },
       del: (sdk, item) => sdk.deleteWebResource(item.id),
@@ -1113,7 +1113,7 @@ function createTeardownApply(ports) {
       async resolve(sdk, target) {
         let current;
         try {
-          current = await sdk.getColumnVisualization(target.entityLogical, target.columnLogical);
+          current = await familiesOf(sdk).schema.getColumnVisualization(target.entityLogical, target.columnLogical);
         } catch (err) {
           // A 404 means the preview is not provisioned on this environment, so there is nothing to
           // clear. Any other read failure means we cannot establish ownership - skip rather than guess.
@@ -1167,9 +1167,9 @@ function createTeardownApply(ports) {
         // first 50 whose names contain the query, so a list of 50 may have left the table out).
         let seen;
         // Every SDK a script makes has findTables (tests/sdk-surface-contract.test.js); a stand-in without it makes no read, as before.
-        if (typeof (sdk && sdk.findTables) === 'function') {
+        if (typeof (sdk && familiesOf(sdk).discovery.findTables) === 'function') {
           try {
-            const hits = await sdk.findTables(target.logical, { top: 50 });
+            const hits = await familiesOf(sdk).discovery.findTables(target.logical, { top: 50 });
             table = (hits || []).find((t) => String(t.logicalName).toLowerCase() === target.logical) || null;
             if (table) seen = true;
             else if ((hits || []).length < 50) seen = false;
@@ -1253,7 +1253,7 @@ function createTeardownApply(ports) {
         if (isRestrictedSolution(target.uniqueName)) {
           return { items: [], skipReason: 'restricted system solution' };
         }
-        const items = await sdk.resolveArtifact('solution', { uniqueName: target.uniqueName });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('solution', { uniqueName: target.uniqueName });
         return (items || []).map((x) => ({ id: x.id, name: x.name }));
       },
       del: (sdk, item) => sdk.deleteSolution(item.id),
@@ -1306,7 +1306,7 @@ function createTeardownApply(ports) {
       const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit);
       return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
     }
-    if (!sdk || typeof sdk.resolveArtifact !== 'function') {
+    if (!sdk || typeof familiesOf(sdk).discovery.resolveArtifact !== 'function') {
       throw new Error('runTeardown requires deps.sdk when apply is true');
     }
 

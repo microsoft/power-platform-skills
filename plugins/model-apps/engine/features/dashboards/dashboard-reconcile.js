@@ -105,6 +105,7 @@ const PROOF_SCHEMA = 'dashboard-v1';
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const GUID_PARAMS = new Set(['ViewId', 'VisualizationId']);
 // Catalog locators of a dashboard's children (creates-capabilities.js CHILD_KINDS).
 const SEED_TAB = 'seed-tab';
@@ -691,8 +692,8 @@ const declaredRoot = (r) => rootProjection('Standard', true, r.desiredRoot.descr
 
 /** Read a dashboard by exact id from the service (never the workspace copy); throws what the read threw. */
 async function readDashboard(sdk, id) {
-  await sdk.fetchArtifact(KIND, id, { overwrite: true });
-  return (await sdk.getArtifact(KIND, id)) || null;
+  await familiesOf(sdk).session.fetchArtifact(KIND, id, { overwrite: true });
+  return (await familiesOf(sdk).session.getArtifact(KIND, id)) || null;
 }
 
 const snapshotSha256 = (art) => sha(JSON.parse(JSON.stringify({
@@ -1416,7 +1417,7 @@ async function createReceipted(s, r, { token, sendEpoch }, wire) {
   const id = r.id;
   const changed = (why, extra = {}) => stop('create-local-draft-changed', `the local copy of dashboard "${key}" is not the draft this build assembled (${why}); nothing was sent`, { id, ...extra });
   if (!r.createDraft || typeof r.createDraft !== 'object') throw changed('no draft was modelled');
-  const local = await sdk.getArtifact(KIND, id);
+  const local = await familiesOf(sdk).session.getArtifact(KIND, id);
   if (canonicalJson(local) !== canonicalJson(r.createDraft)) throw changed('the assembled copy differs from the modelled one');
   let body; try { body = await (0, s.env.expectedCreateBody)(sdk, { kind: KIND, collection: 'systemforms', idField: 'formid', load: 'write' }, id, r.createDraft, ...(wire ? [wire.dry] : [])); }
   catch (err) { throw changed('the body its create would send could not be worked out', { cause: err }); }
@@ -1882,7 +1883,7 @@ function createDashboardReconcile(ports) {
         client: requestClientOf(sdk), publication,
         publish: async (facet, view) => {
           const via = publication ? (0, env.recovery.permitFacet)(facet) : view ? view(sdk) : sdk;
-          await via.fetchArtifact(KIND, scope.id);
+          await familiesOf(via).session.fetchArtifact(KIND, scope.id);
           return publishOutcome(await via.publishArtifact(KIND, scope.id), scope.id);
         },
       });

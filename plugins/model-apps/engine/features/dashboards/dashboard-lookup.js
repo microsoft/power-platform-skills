@@ -6,6 +6,7 @@ const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { refusal } = require('../../support/refusal.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Which of `ids` (dashboard systemform ids) are components of the solution `solutionUniqueName`.
 //
@@ -21,7 +22,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
   if (!solutionUniqueName || isRestrictedSolution(solutionUniqueName)) return null;
   const bare = (g) => String(g == null ? '' : g).replace(/[{}]/g, '').toLowerCase();
-  const sols = await sdk.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionUniqueName)}'`, top: 1 });
+  const sols = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionUniqueName)}'`, top: 1 });
   const solId = sols && sols[0] && sols[0].solutionid;
   if (!solId) return null;
   const wanted = [...new Set((ids || []).map(bare).filter(Boolean))];
@@ -31,7 +32,7 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
   // ids answers at most 25 rows and `top: 50` never truncates.
   for (let i = 0; i < wanted.length; i += 25) {
     const chunk = wanted.slice(i, i + 25);
-    const rows = await sdk.queryRecords('solutioncomponent', {
+    const rows = await familiesOf(sdk).records.queryRecords('solutioncomponent', {
       select: ['objectid'],
       filter: `_solutionid_value eq ${bare(solId)} and componenttype eq ${COMPONENT_TYPE.dashboard} and (${chunk.map((id) => `objectid eq ${id}`).join(' or ')})`,
       top: 50,
@@ -52,11 +53,11 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
 // always reads in full. This shared identity lookup can find a type-0 dashboard before its first publish (live-verified).
 const DASHBOARD_LOOKUP_PAGE = 10;
 async function findDashboardsByName(sdk, name) {
-  if (typeof sdk.resolveArtifact === 'function') {
-    const page = (await sdk.resolveArtifact('dashboard', { name })) || [];
+  if (typeof familiesOf(sdk).discovery.resolveArtifact === 'function') {
+    const page = (await familiesOf(sdk).discovery.resolveArtifact('dashboard', { name })) || [];
     if (page.length < DASHBOARD_LOOKUP_PAGE) return page;
   }
-  const rows = (await sdk.queryRecords('systemform', { select: ['formid', 'name'], filter: `type eq 0 and name eq '${odataLit(name)}'`, paginate: true })) || [];
+  const rows = (await familiesOf(sdk).records.queryRecords('systemform', { select: ['formid', 'name'], filter: `type eq 0 and name eq '${odataLit(name)}'`, paginate: true })) || [];
   return rows.map((r) => ({ id: String(r.formid), name: String(r.name) }));
 }
 
@@ -68,7 +69,7 @@ async function findDashboardsByName(sdk, name) {
 async function findPinnedDashboard(sdk, pin) {
   const id = String(pin === undefined || pin === null ? '' : pin).trim().replace(/^\{|\}$/g, '').toLowerCase();
   if (!FORM_GUID_RE.test(id)) return null;
-  const rows = await sdk.queryRecords('systemform', { select: ['formid', 'name', 'type'], filter: `formid eq ${id}`, top: 1 });
+  const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['formid', 'name', 'type'], filter: `formid eq ${id}`, top: 1 });
   const row = rows && rows[0];
   if (!row) return null;
   if (row.type !== undefined && row.type !== null && Number(row.type) !== 0) {

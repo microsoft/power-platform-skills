@@ -19,6 +19,7 @@
 const { readOnlyHttpClient, isNonEmptyString } = require('../support/readonly-operations.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { isBytes } = require('../support/bytes.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 class PromotionPlanInputError extends Error {
   constructor(message) {
@@ -139,7 +140,7 @@ async function planAppPromotion({ sourceHttpClient, targetHttpClient, makeSdk, i
   const common = { applied: false, applyAvailable: false, fallbackImport: false };
   let plan;
   try {
-    plan = await makeSdk(target.client, 'target').planPromotion(makeSdk(source.client, 'source'), sdkInput);
+    plan = await familiesOf(makeSdk(target.client, 'target')).promotion.planPromotion(makeSdk(source.client, 'source'), sdkInput);
   } catch (err) {
     // PromotionError carries a fixed-text problem; anything else is reported by code and type only.
     const problem = err && err.problem ? problemOf(err.problem) : undefined;

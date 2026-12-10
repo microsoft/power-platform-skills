@@ -16,7 +16,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { runPreflight, featureLine } = require('../engine/features/app/ai-preflight.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -57,7 +57,7 @@ async function main() {
     const engine = createNodeEngine({
       env: process.env,
       capabilities: ['environment'],
-      environment: { getAiReadiness: (options) => sdk.getAiReadiness(options), queryRecords: (entity, opts) => sdk.queryRecords(entity, opts) },
+      environment: { getAiReadiness: (options) => familiesOf(sdk).appSettings.getAiReadiness(options), queryRecords: (entity, opts) => familiesOf(sdk).records.queryRecords(entity, opts) },
     });
     const answer = await engine.run({ op: 'ai.preflight', input: app ? { app } : {} });
     if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });

@@ -39,6 +39,7 @@ const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../security/role-lookup.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -75,10 +76,10 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!memos.has(key)) memos.set(key, fn());
     return memos.get(key);
   };
-  const query = (table, options) => sdk.queryRecords(table, options);
+  const query = (table, options) => familiesOf(sdk).records.queryRecords(table, options);
   const buCache = {};
   const tablePrivileges = (table) => memo(`table:${table}`, async () => {
-    const rows = await sdk.getEntityPrivileges(table);
+    const rows = await familiesOf(sdk).security.getEntityPrivileges(table);
     if (!Array.isArray(rows) || !rows.length) throw new Error('no privileges were answered');
     return rows;
   });

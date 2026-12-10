@@ -41,6 +41,7 @@ const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { sha256Hex } = require('../../support/sha256.js');
 const { takePorts, portsOnUse, portMissing, HELD, PORT_MISSING } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const HOST = Object.freeze({
   bindings: HELD, entrance: HELD, artifacts: HELD,
@@ -1164,7 +1165,7 @@ async function replaceLocalCopy(dataverse, sdk, kind, id) {
   try {
     const row = await B.readConfigurationRow(dataverse, kind, id);
     if (row.state === 'present') {
-      await sdk.fetchArtifact(kind, id, { overwrite: true });
+      await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
       return !(await hasUnsyncedEdits(sdk, kind, id));
     }
     if (row.state !== 'absent') return false;

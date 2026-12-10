@@ -14,6 +14,7 @@ const { portsOnUse } = require('../support/required-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { navigationHolds } = require('../contract/app-navigation.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
+const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resolveExistingFormId: null, isDeclaredForm: null, findExistingTable: null, entityHasLocalizedLabels: null });
 
@@ -32,9 +33,9 @@ async function checkCollisions(spec, provision) {
   const appUnique = appUniqueName(spec);
   const [sol, app] = await Promise.all([
     solutionName
-      ? provision.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionName)}'`, top: 1 })
+      ? familiesOf(provision).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionName)}'`, top: 1 })
       : Promise.resolve([]),
-    provision.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
+    familiesOf(provision).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
   ]);
   return {
     appExists: !!(app && app[0] && app[0].appmoduleid),
@@ -78,18 +79,18 @@ async function discoverOpDiffState(spec, provision) {
     const tableAbsent = async () => (await findExistingTable(provision, def.entityLogicalName, { hasLocalizedLabels })) === null;
     const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent });
     if (!id) continue; // not deployed yet -> nothing to prune
-    await provision.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
-    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await provision.getArtifact('form', id) || {}, def });
+    await familiesOf(provision).session.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
+    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def });
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
   // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
   // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
   let sitemap = null;
   if (navigationHolds(spec).declared && collision.appExists) {
-    const appId = await provision.findArtifact('app', { uniqueName: collision.appUnique });
+    const appId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: collision.appUnique });
     if (appId) {
-      await provision.fetchArtifact('app', appId);
-      const deployed = await provision.getArtifact('app', appId) || {};
+      await familiesOf(provision).session.fetchArtifact('app', appId);
+      const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
     }
   }

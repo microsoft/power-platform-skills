@@ -6,6 +6,7 @@
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('../../transport/halt.js');
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The refusal of resolveLanguageCode when no language is given and the organization's cannot be read.
 const LANGUAGE_UNRESOLVED = 'LANGUAGE_UNRESOLVED';
@@ -123,14 +124,14 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
     throw first || refusal(message, { code: LANGUAGE_UNRESOLVED });
   };
 
-  if (!provision || typeof provision.queryRecords !== 'function') {
+  if (!provision || typeof familiesOf(provision).records.queryRecords !== 'function') {
     return fallback('no Dataverse reader was supplied');
   }
 
   // Only the read is guarded: the refusal of an answer with no language must reach the caller as it is, not as a failed read.
   let rows;
   try {
-    rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
+    rows = await familiesOf(provision).records.queryRecords('organization', { select: ['languagecode'], top: 1 });
   } catch (err) {
     const unread = (err && err.message) || String(err);
     // The build's own read reports a status as its words (`HTTP 403`, engine/features/tables/org-language.js); the SDK's read throws an error

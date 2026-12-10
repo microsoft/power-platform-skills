@@ -23,6 +23,7 @@ const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = requ
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The app-shell phase.
 async function appShellPhase(callInputs, attemptState) {
@@ -94,7 +95,7 @@ async function appShellPhase(callInputs, attemptState) {
     const createdAfterItsPages = refusal('the app is created after its pages, by the pages phase');
     result.created.app = await runner.run('app-shell', `app "${def.name}"`, async () => {
       // Whether the app exists says whether its components can be read to prove which tables it holds forms or charts of (publishTablesBeforeApp), so it is looked up first.
-      const existingId = await provision.findArtifact('app', { uniqueName: def.uniqueName });
+      const existingId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName });
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
       // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain - the routing description's, made only when the
@@ -104,7 +105,7 @@ async function appShellPhase(callInputs, attemptState) {
       if (existingId || pagesFirst) await publishTablesBeforeApp(existingId, writesSpecNavigation ? { addedTables: () => appWriteTables(spec, mainFormsByTable) } : undefined);
       if (existingId) {
         attemptState.appWasExisting = true;
-        await provision.fetchArtifact('app', existingId);
+        await familiesOf(provision).session.fetchArtifact('app', existingId);
         // Refused here, before anything is applied, whenever this run pushes the app: the finalizer (every
         // pages-phase run that rewrites the sitemap), or the app-shell pushes below (refuseUnpushedAppCopy).
         const routingSet = typeof (spec.app && spec.app.aiDescription) === 'string' && !!spec.app.aiDescription.trim();
@@ -179,7 +180,7 @@ async function appShellPhase(callInputs, attemptState) {
           // description is written with it, on the same push. A run with no routing description does not push the app at all
           // here, so a partial run of that kind leaves the header's text to the pages phase, which writes the navigation and
           // the header together.
-          const current = await provision.getArtifact('app', existingId) || {};
+          const current = await familiesOf(provision).session.getArtifact('app', existingId) || {};
           await assertAuthorizedSitemapRewrite(provision, existingId, current.siteMap || {}, opts.authorizedSitemapRemovals, 'app-shell');
           const header = await applyAppHeader(provision, spec, existingId, { warn: opts.warn });
           if (header.changed) {

@@ -25,6 +25,7 @@
 const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { typedOutcomesOf } = require('../contract/typed-outcomes.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
 
@@ -52,7 +53,7 @@ async function scopeOf(sdk, facts, before) {
   if (facts.type === 'dashboard' && typeof facts.id === 'string') return { type: 'dashboard', id: facts.id };
   let table = null;
   try {
-    table = tableOf(await sdk.getArtifact(facts.type, facts.id));
+    table = tableOf(await familiesOf(sdk).session.getArtifact(facts.type, facts.id));
   } catch { /* the table read before the push still names it */ }
   if (!table && before && before.type === facts.type && before.id === facts.id) table = await before.table;
   return table ? { type: 'table', table } : null;
@@ -65,9 +66,9 @@ const tableOf = (artifact) => (artifact && typeof artifact.entityLogicalName ===
 // for a final answer only. A failed read is null, never a rejection the caller would see.
 function tableBefore(sdk, member, args) {
   const [type, id] = args;
-  if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof sdk.getArtifact !== 'function') return null;
+  if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof familiesOf(sdk).session.getArtifact !== 'function') return null;
   // The async function turns a read that throws at once into a rejection, and the catch makes any failure null.
-  const table = (async () => tableOf(await sdk.getArtifact(type, id)))().catch(() => null);
+  const table = (async () => tableOf(await familiesOf(sdk).session.getArtifact(type, id)))().catch(() => null);
   return { type, id, table };
 }
 

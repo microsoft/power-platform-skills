@@ -22,6 +22,7 @@ const { bpfDef, bpfFilter } = require('../../features/process-flows/bpf-def.js')
 const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,
@@ -43,10 +44,10 @@ const { diagnosticText } = require('../../contract/token-shapes.js');
 // edit it makes, so there is no other writer's change for the overwrite to lose - unlike the app's
 // copy, which several phases edit (see refuseUnpushedAppCopy).
 async function inspectBpfStages(provision, flow, flowId) {
-  if (typeof provision.fetchArtifact !== 'function') return { kind: 'unavailable' };
+  if (typeof familiesOf(provision).session.fetchArtifact !== 'function') return { kind: 'unavailable' };
   let artifact;
   try {
-    artifact = await provision.fetchArtifact('bpf', flowId, { overwrite: true });
+    artifact = await familiesOf(provision).session.fetchArtifact('bpf', flowId, { overwrite: true });
   } catch (e) {
     return { kind: 'unchecked', reason: diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300) };
   }
@@ -75,7 +76,7 @@ async function inspectBpfStages(provision, flow, flowId) {
 async function applyBpfStages(provision, flow, flowId, plan, opts = {}) {
   const wanted = bpfDef(flow).stages;
   const stageOf = async (stageId) => {
-    const stages = ((await provision.getArtifact('bpf', flowId)) || {}).stages || [];
+    const stages = ((await familiesOf(provision).session.getArtifact('bpf', flowId)) || {}).stages || [];
     const index = stages.findIndex((s) => s && s.id === stageId);
     if (index < 0) throw refusal(`stage ${stageId} is not in the flow the SDK holds`, { code: 'PATH_NOT_FOUND' });
     return { index, stage: stages[index] };
@@ -226,7 +227,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         const TABLE_NAME = /^[a-z][a-z0-9_]{0,127}$/;
         let backing = out.uniqueName && TABLE_NAME.test(String(out.uniqueName).toLowerCase()) ? String(out.uniqueName).toLowerCase() : null;
         if (!backing) {
-          const rows = await provision.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${out.id}`, top: 1 });
+          const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${out.id}`, top: 1 });
           const row = (rows || []).find((w) => w && String(w.workflowid).toLowerCase() === out.id.toLowerCase());
           if (row && typeof row.uniquename === 'string' && TABLE_NAME.test(row.uniquename.toLowerCase())) backing = row.uniquename.toLowerCase();
           else {
@@ -260,7 +261,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         continue;
       }
       // Through readFresh (#796): on a table this invocation created the read can meet its metadata-cache lag.
-      const existing = await readFresh(entityLogical, () => provision.queryRecords('workflow', {
+      const existing = await readFresh(entityLogical, () => familiesOf(provision).records.queryRecords('workflow', {
         // `uniquename` is selected, not derived. Activation creates the flow's backing TABLE with
         // exactly this name, and the security phase grants privileges on that table. For a flow this
         // build created, `bpfUniqueName(flow.name)` IS the deployed value - but a REUSED flow may
@@ -384,7 +385,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         const unique = bpfUniqueName(flow.name);
         let clash = null;
         try {
-          const rows = await provision.queryRecords('workflow', {
+          const rows = await familiesOf(provision).records.queryRecords('workflow', {
             select: ['workflowid', 'name', 'primaryentity'],
             filter: `uniquename eq '${odataLit(unique)}'`,
             top: 5,
@@ -406,9 +407,9 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // "owns nothing", "could not be asked") the check must not draw a conclusion from. The check stays a diagnostic: the
         // create below goes ahead, and the platform rejects a real collision itself. What changes is that it says so when it
         // could not be made.
-        if (!clash && typeof provision.findTables === 'function') {
+        if (!clash && typeof familiesOf(provision).discovery.findTables === 'function') {
           try {
-            const tables = await provision.findTables();
+            const tables = await familiesOf(provision).discovery.findTables();
             const owner = (tables || []).find((t) => t && String(t.logicalName || '').toLowerCase() === unique);
             if (owner) clash = `the table '${owner.logicalName}'`;
           } catch (e) {

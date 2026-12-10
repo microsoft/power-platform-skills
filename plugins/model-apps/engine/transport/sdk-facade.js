@@ -1,5 +1,5 @@
 'use strict';
-// THE RETIRED SDK'S CALL SHAPE OVER THE SDK - the engine's SDK facade, the one call shape every engine caller uses.
+// THE RETIRED SDK'S CALL SHAPE OVER THE SDK - the engine's SDK facade, the compatibility call shape for remaining by-name callers.
 //
 // The retired SDK's facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
 // write, a default label language of 1033, and a private `dataverse` client the plugin reads through. The SDK splits that into
@@ -20,6 +20,7 @@ const { createPushResultAdapter, markGuardedDeletes } = require('./push-result.j
 // (evals/model-apps/suite/scripts/tests/sdk-build-entry.test.js pins that order; fixtures/entry-load-order.json pins the build command's).
 const { PLACEMENT, LABELLED_OPERATIONS, isMetadataPath, assertSessionDeps } = require('./dataverse-shim.js');
 const { REQUEST_PORT } = require('./request-port.js');
+const { FAMILIES } = require('../support/sdk-families.js');
 
 // The retired SDK's `schemaWrite(logicalNames, write)` is deliberately NOT exposed (nor faked): it ran a raw `dataverse` write under its schema
 // lock and then dropped what it had cached of those tables. The plugin's one use (the identity-bound PUT of a name column's
@@ -63,6 +64,9 @@ function createMakerSdkFactory(core, { parseUrl, host } = {}) {
     Object.defineProperty(sdk, REQUEST_PORT, { value: view[REQUEST_PORT] });
     Object.assign(sdk, view.members);
     Object.defineProperty(sdk, CONNECTION, { value: view[CONNECTION] }); markGuardedDeletes(sdk, pushResults.typed); // push-result.js guardedDeletesOf
+    // The view's families (engine/support/sdk-families.js familiesOf): a caller that has left this call shape reads a member where the
+    // SDK places it, and finds the very function this object holds under the member's retired name.
+    Object.defineProperty(sdk, FAMILIES, { value: view[FAMILIES], configurable: true });
     return sdk;
   };
   return function createMakerSdk(options) {

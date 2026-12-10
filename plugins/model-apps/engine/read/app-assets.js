@@ -7,6 +7,7 @@ const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { compareText } = require('../contract/compare-text.js');
 const { rowsByIds } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // webresourcetype (int) -> app-spec web-resource type.
 const WR_TYPE = { 1: 'html', 2: 'css', 3: 'js', 4: 'xml', 5: 'png', 6: 'jpg', 7: 'gif', 8: 'xap', 9: 'xsl', 10: 'ico', 11: 'svg', 12: 'resx' };
@@ -68,7 +69,7 @@ async function iconWebResources(sdk, icons, customRefs, ownPrefix, prefixResolve
   const allowedTypeFor = (key) => (navRefSet.has(key) ? null : tableRefSet.has(key) ? new Set([11]) : IMAGE_WR_TYPES); // null = any type
   const candidateUnresolved = new Map();  // key -> original name; a path ref we could NOT re-declare in PASS 1
   const queryWr = async (name) =>
-    (await sdk.queryRecords('webresource', { select: ['name', 'displayname', 'webresourcetype', 'content', 'ismanaged'], filter: `name eq '${String(name).replace(/'/g, "''")}'`, top: 1 }))?.[0];
+    (await familiesOf(sdk).records.queryRecords('webresource', { select: ['name', 'displayname', 'webresourcetype', 'content', 'ismanaged'], filter: `name eq '${String(name).replace(/'/g, "''")}'`, top: 1 }))?.[0];
   const isCustomImage = (wr) => !!(wr && wr.content && wr.ismanaged === false && IMAGE_WR_TYPES.has(wr.webresourcetype));
 
   // PASS 1 - path-derived custom icons (safety-gated). Done FIRST so a name referenced BOTH by a platform
@@ -202,7 +203,7 @@ function droppedSubareaCount(app, spec) {
 async function recoverAppSolution(sdk, appId) {
   let real;
   try {
-    const comps = await sdk.queryRecords('solutioncomponent', { select: ['_solutionid_value'], filter: `objectid eq ${appId}`, paginate: true });
+    const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['_solutionid_value'], filter: `objectid eq ${appId}`, paginate: true });
     const solIds = [...new Set((comps || []).map((c) => c && c._solutionid_value).filter(Boolean))];
     if (!solIds.length) return null;
     const sols = await rowsByIds(sdk, 'solution', 'solutionid', solIds, ['solutionid', 'uniquename', 'friendlyname', 'ismanaged', 'description'], (r) => r);
@@ -219,9 +220,9 @@ async function recoverAppSolution(sdk, appId) {
   // to the caller's fallback. An empty-string prefix is legitimate for some first-party publishers, but it
   // is not usable as a customization prefix, so it reads as "none".
   const prefixOf = async (s) => {
-    if (typeof sdk.getSolution !== 'function') return null;
+    if (typeof familiesOf(sdk).solutions.getSolution !== 'function') return null;
     try {
-      const info = await sdk.getSolution(s.uniquename);
+      const info = await familiesOf(sdk).solutions.getSolution(s.uniquename);
       return info && info.publisherPrefix ? String(info.publisherPrefix).toLowerCase() : null;
     } catch (e) {
       return { failed: (e && e.message) ? diagnosticText(e.message).slice(0, 200) : 'read failed' };

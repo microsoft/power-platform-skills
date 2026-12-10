@@ -5,6 +5,7 @@
 const { descriptionFromDataverse } = require('../features/app/hydrate-spec.js');
 const { normalizeLanguageCode, isLocalizedLabelMap } = require('../contract/app-spec.js');
 const { compareText } = require('../contract/compare-text.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // How a download orders every list it writes. Dataverse promises no order for a query that has no `$orderby`, and a directory
 // listing (`fs.readdirSync`) is in the file system's order - name order on NTFS, hash order on ext4 - so a list written in the
@@ -48,7 +49,7 @@ async function rowsByIds(sdk, set, idField, ids, select, mapRow) {
   const clean = [...new Set((ids || []).map((id) => String(id || '').replace(/[{}]/g, '')).filter(Boolean))];
   for (let i = 0; i < clean.length; i += 20) {
     const filter = clean.slice(i, i + 20).map((id) => `${idField} eq ${id}`).join(' or ');
-    const rows = await sdk.queryRecords(set, { select, filter, paginate: true });
+    const rows = await familiesOf(sdk).records.queryRecords(set, { select, filter, paginate: true });
     for (const r of rows || []) out.push(mapRow(r));
   }
   return out;

@@ -52,7 +52,7 @@ const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { runReadOperation } = require('./host/read-operation.js');
-const { searchTerms, tableTerms, listTablesOf, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js');
+const { searchTerms, tableTerms, listTablesOf, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 const USAGE = 'Usage: node scripts/list-tables.js --env <envUrl> [--search "<term>[,<term>...]"] [--exact] [--type custom|standard|all]';
 
@@ -68,7 +68,7 @@ async function readTables(env, args = {}, httpClient) {
   const terms = tableTerms(args);
   return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-tables-' }, async (make) => {
     const sdk = make();
-    return { ok: true, ...(await listTablesOf(args, terms, (term, options) => sdk.findTables(term, options))) };
+    return { ok: true, ...(await listTablesOf(args, terms, (term, options) => familiesOf(sdk).discovery.findTables(term, options))) };
   });
 }
 
@@ -106,7 +106,7 @@ async function main() {
     result = await withThrowawaySdk({ env, clientDeps: nodeTransport(env), prefix: 'list-tables-' }, async (make) => {
       const sdk = make();
       const input = { terms, exact: flags.exact === true, ...(type !== undefined ? { type } : {}) };
-      return { ok: true, ...(await runReadOperation('table.list', input, { capabilities: ['environment'], environment: { findTables: (term, options) => sdk.findTables(term, options) } })) };
+      return { ok: true, ...(await runReadOperation('table.list', input, { capabilities: ['environment'], environment: { findTables: (term, options) => familiesOf(sdk).discovery.findTables(term, options) } })) };
     });
   } catch (err) {
     failure = err;

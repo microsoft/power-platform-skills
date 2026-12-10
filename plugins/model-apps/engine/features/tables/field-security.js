@@ -30,6 +30,7 @@ const { pushFailed } = require('../../managed/push-outcome.js');
 const { fieldSecurityTeardownNotes } = require('../../contract/field-security-notes.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const KIND = 'fieldSecurityProfile';
@@ -261,7 +262,7 @@ async function planFieldSecurity(spec, ctx) {
     }
     let id;
     try {
-      id = await ctx.sdk.findArtifact(KIND, { name: p.name });
+      id = await familiesOf(ctx.sdk).discovery.findArtifact(KIND, { name: p.name });
     } catch (e) {
       if (e && (e.name === 'AmbiguousArtifactError' || e.code === 'AMBIGUOUS_ARTIFACT')) {
         refused.push({ key, kind: KIND, target: p.key, code: 'FIELD_SECURITY_PROFILE_AMBIGUOUS', reason: 'more than one profile has this name; rename one of them' });
@@ -439,7 +440,7 @@ async function verifyFieldSecurity(spec, ctx) {
     let status = 'unknown';
     let detail = 'could not be read';
     try {
-      id = await ctx.sdk.findArtifact(KIND, { name: p.name });
+      id = await familiesOf(ctx.sdk).discovery.findArtifact(KIND, { name: p.name });
       if (!id) { status = 'fail'; detail = 'not found'; } else {
         const read = await readProfile(ctx.provision || ctx.sdk, id);
         if (!read.complete) { detail = read.reason; } else {

@@ -106,6 +106,7 @@ const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 const MARKERS = ['__fresh', '__track', '__skey', '__repaired'];
 const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../contract/form-layout-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const idText = (v) => normalizeGuid(v) || lc(v);
 const sameId = (a, b) => !!idText(a) && idText(a) === idText(b);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -519,8 +520,8 @@ const codeError = (code, message) => Object.assign(new Error(message || code), {
 // the stored one) and answer it, { missing: true } when the row is gone, or null when it cannot be read.
 async function readForm(sdk, formId) {
   try {
-    await sdk.fetchArtifact(ARTIFACT, formId, { overwrite: true });
-    const form = await sdk.getArtifact(ARTIFACT, formId);
+    await familiesOf(sdk).session.fetchArtifact(ARTIFACT, formId, { overwrite: true });
+    const form = await familiesOf(sdk).session.getArtifact(ARTIFACT, formId);
     return form && Array.isArray(form.tabs) ? form : null;
   } catch (err) {
     const status = err && (err.status || err.statusCode);
@@ -593,7 +594,7 @@ const handlerLabel = (ev) => `the ${ev.event} handler ${ev.function} (${ev.libra
 // handlers travel in the same push as the layout.
 async function addHandlers(sdk, formId, handlers) {
   if (!handlers.length) return;
-  const bagC = ((((await sdk.getArtifact(ARTIFACT, formId)) || {}).bag) || {}).c || [];
+  const bagC = ((((await familiesOf(sdk).session.getArtifact(ARTIFACT, formId)) || {}).bag) || {}).c || [];
   const regionIdx = bagC.findIndex((e) => e && e.node && e.node.n === 'events');
   if (regionIdx < 0) {
     const nextI = bagC.reduce((max, e) => Math.max(max, Number(e && e.i)), -1) + 1;
@@ -1913,7 +1914,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     });
     // The id is the form's identity for every later run; a store that minted its own would orphan it.
     if (!art || !sameId(art.id, formId)) throw codeError('form-layout-write-unknown', 'the new form did not keep the id it was created with');
-    const seed = (((await sdk.getArtifact(ARTIFACT, formId)) || {}).tabs || []).length;
+    const seed = (((await familiesOf(sdk).session.getArtifact(ARTIFACT, formId)) || {}).tabs || []).length;
     // In order: addElement appends, and tab order is the on-form order. The adapter's seed tab(s) go after, only
     // once the declared tabs are in, so the form is never tab-less.
     for (const tab of p.m.tabs) await sdk.addElement(ARTIFACT, formId, '/tabs', tab);
@@ -1937,7 +1938,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
   const resetOwnCopy = async (p, formId) => {
     try {
       if (p.create) await sdk.deleteArtifact(ARTIFACT, formId);
-      else await sdk.fetchArtifact(ARTIFACT, formId, { overwrite: true });
+      else await familiesOf(sdk).session.fetchArtifact(ARTIFACT, formId, { overwrite: true });
     } catch { /* see above */ }
   };
 

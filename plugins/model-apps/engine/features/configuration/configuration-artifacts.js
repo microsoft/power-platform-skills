@@ -64,6 +64,7 @@ const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
 const { portsOnUse } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const ON_USE = Object.freeze({
   createPlan: null, createState: null, writeTransport: null, bodyCreates: null, passthroughCreates: null, copyMemory: null, inventoryRefusals: null,
@@ -353,7 +354,7 @@ async function locate(ctx, kind, key, identity) {
     const bound = await managed.lookup(kind, key);
     if (bound && bound.id) {
       try {
-        return { id: bound.id, remote: await ctx.sdk.fetchArtifact(kind, bound.id, { overwrite: true }), origin: 'managed', childIds: bound.childIds };
+        return { id: bound.id, remote: await familiesOf(ctx.sdk).session.fetchArtifact(kind, bound.id, { overwrite: true }), origin: 'managed', childIds: bound.childIds };
       } catch (error) {
         // The bound row was deleted outside the build: fall through and look it up.
         if (codeOf(error) !== 'ARTIFACT_NOT_FOUND') throw error;
@@ -378,7 +379,7 @@ async function locate(ctx, kind, key, identity) {
     }
     if (resolved && resolved.state === 'present' && typeof resolved.id === 'string' && resolved.id) {
       if (exactPort) await refuseLocalDraft(ctx.sdk, kind, resolved.id);
-      const remote = await ctx.sdk.fetchArtifact(kind, resolved.id, { overwrite: true });
+      const remote = await familiesOf(ctx.sdk).session.fetchArtifact(kind, resolved.id, { overwrite: true });
       // An exact port proved the row is this build's own create (its committed binding, read at the exact id): it is
       // not adopted, so the adoption policy and the manifest's record are not asked - the binding store answers. A write
       // the port still owes for it (an unsent pending edit) rides along: planOne never counts such an item unchanged.
@@ -388,12 +389,12 @@ async function locate(ctx, kind, key, identity) {
     if (!resolved || resolved.state !== 'absent') throw identityStop('create-identity-unverified');
     derived = typeof resolved.id === 'string' && resolved.id ? resolved.id : null;
   }
-  const id = await ctx.sdk.findArtifact(kind, identity);
+  const id = await familiesOf(ctx.sdk).discovery.findArtifact(kind, identity);
   if (!id) return null;
   if (creates && ref(id) !== ref(derived) && ctx.reuseNamesakes !== true) {
     return { id, origin: 'foreign', refusal: 'create-identity-conflict' };
   }
-  return adoptionOf(managed, kind, key, id, await ctx.sdk.fetchArtifact(kind, id, { overwrite: true }), 'existing');
+  return adoptionOf(managed, kind, key, id, await familiesOf(ctx.sdk).session.fetchArtifact(kind, id, { overwrite: true }), 'existing');
 }
 
 // Plan one declaration: locate, compare, and record either the create, the field changes, unchanged, or
@@ -1060,7 +1061,7 @@ async function planDuplicateRules(spec, ctx, plan) {
 // '<name>'") rather than null; that is a refusal, not an unknown outcome, so it reads as null here.
 async function readSolution(sdk, key) {
   try {
-    return await sdk.getSolution(key);
+    return await familiesOf(sdk).solutions.getSolution(key);
   } catch (error) {
     if (codeOf(error) === 'INVALID_ARGUMENT') return null;
     throw error;
@@ -1342,7 +1343,7 @@ function withoutChildren(kind, entry, slots) {
 async function readBack(op, ctx, known, id, childIds) {
   let remote;
   try {
-    remote = await ctx.sdk.fetchArtifact(op.kind, id, { overwrite: true });
+    remote = await familiesOf(ctx.sdk).session.fetchArtifact(op.kind, id, { overwrite: true });
   } catch {
     return { state: 'unknown' };
   }
@@ -1685,7 +1686,7 @@ async function applyVersion(op, ctx, result) {
   }
   let current;
   try {
-    current = await ctx.sdk.getSolution(key);
+    current = await familiesOf(ctx.sdk).solutions.getSolution(key);
   } catch {
     current = undefined;
   }
@@ -2769,7 +2770,7 @@ async function readConfigurationForDownload(sdk, entries) {
     if (entry.kind === 'duplicateRule') { lossy.push({ kind: entry.kind, key: entry.key, code: 'DUPLICATE_RULE_KEYS_NOT_RECOVERABLE' }); continue; }
     let remote;
     try {
-      remote = await sdk.fetchArtifact(entry.kind, entry.id, { overwrite: true });
+      remote = await familiesOf(sdk).session.fetchArtifact(entry.kind, entry.id, { overwrite: true });
     } catch (error) {
       unknown.push({ kind: entry.kind, key: entry.key, code: codeOf(error) === 'ARTIFACT_NOT_FOUND' ? 'CONFIGURATION_ROW_ABSENT' : 'CONFIGURATION_READ_UNKNOWN' });
       continue;
@@ -2800,7 +2801,7 @@ async function locateExactly(ctx, port, kind, key) {
   // pass it. Content pairing alone would. Only a rule takes them: the other kinds are compared as before.
   const boundChildIds = kind === 'duplicateRule' && resolved.childIds && typeof resolved.childIds === 'object' ? resolved.childIds : undefined;
   return {
-    id: resolved.id, remote: await ctx.sdk.fetchArtifact(kind, resolved.id, { overwrite: true }), origin: 'resolved',
+    id: resolved.id, remote: await familiesOf(ctx.sdk).session.fetchArtifact(kind, resolved.id, { overwrite: true }), origin: 'resolved',
     ...(boundChildIds ? { childIds: boundChildIds } : {}),
     ...(kind === 'duplicateRule' && resolved.buildRefusal ? { buildRefusal: resolved.buildRefusal } : {}),
   };

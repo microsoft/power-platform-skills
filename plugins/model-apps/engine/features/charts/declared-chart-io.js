@@ -27,6 +27,7 @@ const chartReconcile = require('../../managed/chart-reconcile.js');
 const { chartContentChecks } = require('./verify.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const FAMILY = 'chart';
 // A chart's solution component type (Saved Query Visualization).
@@ -102,8 +103,8 @@ function createDeclaredChartIo(ports) {
       if (!SETTLED.has(publication.state)) { left('publication-unsettled'); continue; }
       let art;
       try {
-        await sdk.fetchArtifact('chart', id, { overwrite: true });
-        art = await sdk.getArtifact('chart', id);
+        await familiesOf(sdk).session.fetchArtifact('chart', id, { overwrite: true });
+        art = await familiesOf(sdk).session.getArtifact('chart', id);
       } catch (e) {
         left(isNotFound(e) ? 'missing' : 'unread');
         continue;

@@ -19,6 +19,7 @@ const { readXmlElements, XML_PREDEFINED } = require('../../codec/strict-xml.js')
 const { withCause } = require('../../support/with-cause.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // Match a <SubArea ...> START TAG carrying a GenPageId, capturing the id and (optionally) the Title.
 // Attributes are order-independent, so scan each start tag and pull GenPageId + Title separately.
@@ -205,7 +206,9 @@ function isMalformed(xml) {
 //
 // componenttype 62 == sitemap:
 //   https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodulecomponent
-async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId } = {}) {
+// `query` (optional) is the record read to send with - a verify reader's single-flighted read (verify/single-flight-reads.js); without it,
+// the SDK's records family's own.
+async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId, query } = {}) {
   let app;
   if (currentLayer !== undefined) {
     // Download supplies the SAME current layer as its table/form inventory. Default callers
@@ -214,11 +217,13 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId } =
     app = { appmoduleidunique: currentLayer.appModuleIdUnique };
   } else {
     try {
-      const apps = await sdk.queryRecords('appmodule', {
-        select: ['appmoduleid', 'appmoduleidunique'],
-        filter: `uniquename eq '${odataLit(appUnique)}'`,
-        top:    1,
-      });
+      const apps = typeof query === 'function'
+        ? await query('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 })
+        : await familiesOf(sdk).records.queryRecords('appmodule', {
+          select: ['appmoduleid', 'appmoduleidunique'],
+          filter: `uniquename eq '${odataLit(appUnique)}'`,
+          top:    1,
+        });
       app = apps && apps[0];
     } catch (e) {
       return withCause({ ok: false, reason: 'appmodule-query-failed', detail: String((e && e.message) || e) }, e);
@@ -230,7 +235,7 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId } =
   try {
     // _appmoduleidunique_value is a lookup GUID - it must be UNQUOTED in the OData filter (quoting it 400s
     // because the SDK/Dataverse expects a raw GUID literal for navigation property filters).
-    comps = await appComponentRows(sdk, app.appmoduleidunique, 62, { top: 1 });
+    comps = await appComponentRows(sdk, app.appmoduleidunique, 62, { top: 1, query });
   } catch (e) {
     return withCause({ ok: false, reason: 'sitemap-component-query-failed', detail: String((e && e.message) || e) }, e);
   }
@@ -249,11 +254,13 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId } =
       if (!Array.isArray(rows)) throw new Error('current sitemap read returned no readable result set');
       sms = currentSitemapRows(rows);
     } else {
-      sms = await sdk.queryRecords('sitemap', {
-        select: ['sitemapxml'],
-        filter: `sitemapid eq ${smId}`,
-        top:    1,
-      });
+      sms = typeof query === 'function'
+        ? await query('sitemap', { select: ['sitemapxml'], filter: `sitemapid eq ${smId}`, top: 1 })
+        : await familiesOf(sdk).records.queryRecords('sitemap', {
+          select: ['sitemapxml'],
+          filter: `sitemapid eq ${smId}`,
+          top:    1,
+        });
     }
   } catch (e) {
     return withCause({ ok: false, reason: 'sitemap-query-failed', detail: String((e && e.message) || e) }, e);
@@ -338,13 +345,17 @@ async function fetchAppsForPages(sdk, pageIds, opts) {
   const self = opts.excludeAppUnique ? String(opts.excludeAppUnique).toLowerCase() : null;
   let apps;
   try {
-    apps = await sdk.queryRecords('appmodule', {
+    // The records family (support/sdk-families.js), called under the name the call by name used: a holder with no record read fails
+    // closed in the words a refused scan has always printed, `sdk.queryRecords is not a function` (V8's TypeError for a call of a missing
+    // member names the expression called), not in words naming the families' route.
+    const listApps = (sdk) => sdk.queryRecords('appmodule', {
       select: ['appmoduleid', 'appmoduleidunique', 'uniquename'],
       // Follow @odata.nextLink to completion so EVERY app is enumerated (no single-page truncation).
       // Not combined with `top` - Dataverse honors $top as a hard cap and omits @odata.nextLink, which
       // would silently return one page; the SDK rejects paginate+top for exactly that reason.
       paginate: true,
     });
+    apps = await listApps(familiesOf(sdk).records);
   } catch (e) {
     // Fail-closed: cannot enumerate apps (a query error OR a pagination abort) -> cannot verify safety
     // -> report failure to caller. `cause` is the failure itself, for a caller that decides from its structure (retry-policy.js) and not from its text.
@@ -658,7 +669,7 @@ async function currentNavigation(sdk, appUnique) {
   if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
   let appId;
   try {
-    const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
+    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
     appId = rows && rows[0] && rows[0].appmoduleid;
   } catch (e) {
     return { ok: false, reason: `appmodule-query-failed: ${(e && e.message) || e}` };
@@ -681,10 +692,10 @@ async function currentNavigation(sdk, appUnique) {
 // A lookup that fails, a layer that is not one, and a sitemap that cannot be read are each { ok:false }: nothing here is read as "the app has no pages" that was not read.
 async function neverPublishedNavigation(sdk, appUnique) {
   if (!sdk || !requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'no Dataverse client to read it' };
-  if (typeof sdk.resolveArtifact !== 'function') return { ok: false, reason: 'appmodule-query-failed', detail: 'the SDK has no lookup of an app in its saved layer' };
+  if (typeof familiesOf(sdk).discovery.resolveArtifact !== 'function') return { ok: false, reason: 'appmodule-query-failed', detail: 'the SDK has no lookup of an app in its saved layer' };
   let apps;
   try {
-    apps = await sdk.resolveArtifact('app', { uniqueName: appUnique });
+    apps = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: appUnique });
   } catch (e) {
     return { ok: false, reason: 'appmodule-query-failed', detail: String((e && e.message) || e) };
   }

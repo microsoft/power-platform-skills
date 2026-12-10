@@ -19,6 +19,7 @@ const { savedPageRows, currentLayerRow } = require('../managed/app-components.js
 const { fetchSitemap, navigationProof } = require('../features/app/sitemap-pages.js');
 const { formText } = require('../features/forms/page-reference-guard.js');
 const { commandBarPreview } = require('../features/commands/bar-scope.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 async function resolvePageCandidates(sdk, target, readers) {
   // The command line's readers answer at once and the engine's (features/pages/ownership-records.js) later: only a thenable is awaited,
@@ -29,7 +30,7 @@ async function resolvePageCandidates(sdk, target, readers) {
   // bound to another page so no later build resumed it, and the request landed late - and then nothing else names it: no manifest entry, no receipt. The record is how it is found.
   let pendingCreations = readers.pendingCreations();
   if (isThenable(pendingCreations)) pendingCreations = await pendingCreations;
-  if (typeof sdk.queryRecords !== 'function') {
+  if (typeof familiesOf(sdk).records.queryRecords !== 'function') {
     if (ownership.created.length || ownership.teardown.length || pendingCreations.size) throw new Error('cannot read pages while local ownership records remain');
     return [];
   }
@@ -38,7 +39,7 @@ async function resolvePageCandidates(sdk, target, readers) {
   // it again.
   let manifest = null;
   try {
-    const rows = await sdk.queryRecords('webresource', {
+    const rows = await familiesOf(sdk).records.queryRecords('webresource', {
       select: ['content'],
       filter: `name eq '${odataLit(target.manifestName)}'`,
       top: 1,

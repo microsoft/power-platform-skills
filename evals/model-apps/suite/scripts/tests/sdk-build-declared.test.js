@@ -5,6 +5,7 @@
 // the approvals a refusal names, settlement (a result that is not clean is reported and never published) and the run-wide table
 // publication barrier (a table with a failed declared write is not published by any later publish in the run).
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { standIn } = require('./helpers/sdk-views.js'); // a stand-in for an SDK member, where the plugin reads it
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -241,13 +242,13 @@ async function resetSdk({ org, dir }, failResets) {
   await sdk.initWorkspace();
   const resets = { count: 0 };
   const fetch = sdk.fetchArtifact;
-  sdk.fetchArtifact = async (kind, id, options) => {
+  standIn(sdk, { fetchArtifact: async (kind, id, options) => {
     if (options && options.overwrite) {
       resets.count += 1;
       if (failResets) throw Object.assign(new Error('reset read temporarily unavailable'), { code: 'ECONNRESET' });
     }
     return fetch.call(sdk, kind, id, options);
-  };
+  } });
   return { sdk, resets };
 }
 
@@ -314,7 +315,7 @@ test('a copy whose comparison with the server\'s cannot be made is refused, neve
     ['a diff with no list of changes', async () => ({})],
   ]) {
     const { sdk, resets } = await resetSdk(env, false);
-    sdk.diffArtifact = diffArtifact;
+    standIn(sdk, { diffArtifact });
     const r = await build(env, spec, { phases: ['views'], sdk });
     assert.equal(r.err && r.err.code, UNSENT, name);
     assert.match(r.err.message, /could not be compared with the server's/, name);
@@ -328,7 +329,7 @@ test('a copy whose comparison with the server\'s cannot be made is refused, neve
   await seedQuickFind(clean.org, ['contoso_name']);
   answerAttributes(clean.org, ['contoso_name', 'contoso_code']);
   const { sdk } = await resetSdk(clean, false);
-  sdk.diffArtifact = async () => { throw new Error('EIO'); };
+  standIn(sdk, { diffArtifact: async () => { throw new Error('EIO'); } });
   const unproven = await build(clean, spec, { phases: ['views'], sdk });
   assert.equal(unproven.err && unproven.err.code, UNSENT);
   assert.deepEqual(unproven.writes, []);
@@ -433,10 +434,10 @@ test('a declared chart whose copy holds a local edit is refused before any write
 function recordResets(sdk) {
   const ids = [];
   const fetch = sdk.fetchArtifact;
-  sdk.fetchArtifact = async (kind, id, options) => {
+  standIn(sdk, { fetchArtifact: async (kind, id, options) => {
     if (options && options.overwrite) ids.push(`${kind} ${id}`);
     return fetch.call(sdk, kind, id, options);
-  };
+  } });
   return ids;
 }
 

@@ -24,6 +24,7 @@ const { readOnlyHttpClient } = require('../../support/readonly-operations.js');
 const { createMemoryStorage } = require('../../support/memory-storage.js');
 const { disposeSdk } = require('../../transport/sdk-lifetime.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Far above one view's artifact and metadata, far below what a process would notice.
 const LIMITS = Object.freeze({ maxBytes: 8 * 1024 * 1024, maxEntries: 4096 });
@@ -75,7 +76,7 @@ async function proveViewCreate(args) {
     await sdk.initWorkspace();
     const made = await sdk.createArtifact('view', { ...def, id });
     if (!made || normalizeGuid(made.id) !== id || sha256(canonicalJson(made)) !== draftSha256) return 'the view definition no longer drafts the view that run sent';
-    const why = judged(await sdk.previewPush('view', id), id);
+    const why = judged(await familiesOf(sdk).session.previewPush('view', id), id);
     if (!why && ro.stats.refusedWrites) return 'a check attempted a write';
     return why;
   } catch (error) {

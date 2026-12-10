@@ -9,6 +9,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
 const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
@@ -79,7 +80,7 @@ async function webResourcesPhase(callInputs, attemptState) {
       // The row as a plain read answers it (its published layer):
       //   GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_/scripts/form.js'&$top=1
       //   { "value": [ { "webresourceid": "...", "content": "dmFyIEZvcm0gPSB7..." } ] }
-      const existing = await provision.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(wr.name)}'`, top: 1 });
+      const existing = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(wr.name)}'`, top: 1 });
       if (existing && existing[0] && existing[0].webresourceid) {
         result.created.webResources[wr.name] = existing[0].webresourceid;
         const compared = wr.external === true ? null : webResourceContentState(wr, opts.appDir, existing[0].content);

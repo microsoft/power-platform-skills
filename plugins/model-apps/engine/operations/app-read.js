@@ -35,6 +35,7 @@ const { failureOutcome } = lazyFunctions(() => require('../read/staging-publish.
 const { notRoundTrippedReport, notRoundTrippedWarning } = lazyFunctions(() => require('../read/omissions-report.js'));
 const { subtractRestored } = lazyFunctions(() => require('../contract/managed-restore-report.js'));
 const { encodeUtf8 } = lazyFunctions(() => require('../support/utf8.js'));
+const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const PUBLICATION_STATES = Object.freeze(['none', 'partial', 'published', 'unknown']);
 const BASELINE_STATES = Object.freeze(['written', 'not-written']);
@@ -143,7 +144,7 @@ module.exports = {
       // so a host that opens the read again for the app found (host/app-read-download.js) tells the maker when it was found, not after.
       if (resolved.matchedBy === 'displayName') warn(displayNameResolved(input.app, resolved.uniqueName));
       if (!bindName({ appId, ...(named === undefined ? {} : { uniqueName: named }) })) return notSelected({ appId, ...(typeof named === 'string' ? { uniqueName: named } : {}) });
-      const appRows = await facade.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${appId}`, top: 1 });
+      const appRows = await familiesOf(facade).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${appId}`, top: 1 });
       const appUnique = appRows && appRows[0] && appRows[0].uniquename;
       if (!bindName({ uniqueName: appUnique })) return boundName === null ? notSelected({ appId, ...(typeof appUnique === 'string' ? { uniqueName: appUnique } : {}) }) : { refusal: nothing(changedTo(appUnique)) };
       const includeCapabilities = input.includeCapabilities === true;

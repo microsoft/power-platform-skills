@@ -41,7 +41,7 @@ const { ownValue } = require('../../support/own-keys.js');
 const { odataLit } = require('../../contract/odata.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { usesCommandStates } = require('../../contract/command-state-contract.js');
-const { portsOnUse } = require('../../support/required-ports.js');
+const { portsOnUse } = require('../../support/required-ports.js'); const { familiesOf } = require('../../support/sdk-families.js');
 
 const HOST = Object.freeze({
   snapshotStore: Object.freeze(['readSnapshot', 'readDistrust', 'teardownsInFlight', 'teardownStaleMs', 'claimBaselineSnapshot', 'invalidateSnapshot',
@@ -130,7 +130,7 @@ async function resolveLiveIdentity({ sdk, envUrl, appUniqueName, whoAmI }) {
     // App discovery by unique name (same appmodule query fetchSitemap uses). appId is a SECONDARY identity
     // signal - a fresh baseline (app not yet created) legitimately resolves null, so a miss is tolerated;
     // identityMatches only compares appId when BOTH the snapshot and live carry one.
-    const apps = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUniqueName)}'`, top: 1 });
+    const apps = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUniqueName)}'`, top: 1 });
     appId = (apps && apps[0] && apps[0].appmoduleid) || null;
   } catch {
     // A FAILED READ is not a proven absence. Both used to collapse to `appId: null`, and the caller

@@ -60,6 +60,7 @@ const ARTIFACT = 'bpf';
 const PROOF_SCHEMA = 'bpf/declared-1';
 const DEFAULT_ORDER = 100;
 const { lc, tableOf, nonempty, validateDeclaredBpf } = require('../../contract/bpf-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The PATCH body the SDK sends for a Draft flow's push is these fields of the prepared record, when defined (measured
 // with the vendored bundle: GET workflows(<id>)?$select=..., then PATCH workflows(<id>) with exactly these keys).
 const PATCH_FIELDS = ['xaml', 'name', 'description', 'processorder'];
@@ -464,7 +465,7 @@ async function settleBpf(hands, input, runFeature = null) {
   async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
+      const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectBpf(art);
       if (view.unsupported) throw coded('bpf-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -543,7 +544,7 @@ async function settleBpf(hands, input, runFeature = null) {
   // stages again, and the edit must still end Active.
   async function stageEdit(id, view, map, baseStatus = view.status) {
     guard.noteStaged(id);
-    const stagesNow = async () => ((await sdk.getArtifact(ARTIFACT, id)) || {}).stages || [];
+    const stagesNow = async () => ((await familiesOf(sdk).session.getArtifact(ARTIFACT, id)) || {}).stages || [];
     if (flow.stages !== undefined) {
       for (let i = 0; i < flow.stages.length; i += 1) {
         const st = flow.stages[i];
@@ -839,7 +840,7 @@ async function settleBpf(hands, input, runFeature = null) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: bpfFilter(flow.name, table), paginate: true });
+        sameName = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: bpfFilter(flow.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {
@@ -877,7 +878,7 @@ async function settleBpf(hands, input, runFeature = null) {
     const backing = bpfUniqueName(flow.name);
     let holders;
     try {
-      holders = await sdk.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity', 'businessprocesstype'], filter: bpfBackingFilter(backing), paginate: true });
+      holders = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity', 'businessprocesstype'], filter: bpfBackingFilter(backing), paginate: true });
     } catch (err) {
       throw coded('create-identity-unverified', `${label}: whether another process flow holds its backing table ${backing} could not be read, so it is not created`, { cause: err });
     }

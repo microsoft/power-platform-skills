@@ -19,6 +19,7 @@
 // spec, then refreshes the local copy on purpose. There is no overwrite approval that skips this check.
 
 const { createStop } = require('../contract/creates-identity.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The refusal category the build already uses for a local copy that differs from the server's (sdk-build.js refuseUnsentCopy).
 const UNSENT_EDITS = 'workspace-copy-unsent-edits';
@@ -31,11 +32,11 @@ const sameId = (a, b) => typeof a === 'string' && typeof b === 'string' && a.rep
  */
 async function readLocalCreateState(sdk, type, id) {
   const stop = (why) => createStop('create-completion-required', `${type} ${id}: the local workspace is in a state the build cannot continue from (${why}); nothing was changed`, { create: { kind: type, id } });
-  const summaries = await sdk.listArtifacts(type);
+  const summaries = await familiesOf(sdk).session.listArtifacts(type);
   if (!Array.isArray(summaries)) throw stop('the local list is not a list');
   const listed = summaries.filter((s) => s && sameId(s.id, id));
   if (listed.length > 1) throw stop('the id is listed twice');
-  const diff = await sdk.diffArtifact(type, id);
+  const diff = await familiesOf(sdk).session.diffArtifact(type, id);
   if (!diff || !Array.isArray(diff.changes)) throw stop('the local difference could not be read');
   const roots = diff.changes.filter((c) => c && c.pointer === '');
   if (roots.length && (roots.length !== 1 || diff.changes.length !== 1)) throw stop('the local difference mixes a whole-artifact change with others');
@@ -71,7 +72,7 @@ async function assertCleanContinuation(sdk, type, id, { advice } = {}) {
     err.category = UNSENT_EDITS;
     return err;
   };
-  if (!sdk || typeof sdk.listArtifacts !== 'function' || typeof sdk.diffArtifact !== 'function') throw stop('could not be compared with the server\'s (the SDK cannot list or compare local copies)');
+  if (!sdk || typeof familiesOf(sdk).session.listArtifacts !== 'function' || typeof familiesOf(sdk).session.diffArtifact !== 'function') throw stop('could not be compared with the server\'s (the SDK cannot list or compare local copies)');
   let local;
   try {
     local = await readLocalCreateState(sdk, type, id);

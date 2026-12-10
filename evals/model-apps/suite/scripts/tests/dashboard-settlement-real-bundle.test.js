@@ -9,6 +9,7 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { placeInFamilies } = require('./helpers/sdk-views.js');
 const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('./helpers/managed-wire.js');
 // These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
 // blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
@@ -73,6 +74,7 @@ const publish = (w, key, id) => publishDeclaredDashboard({ store: w.store, barri
 function stubbed(sdk, stubs) {
   const s = Object.create(sdk);
   for (const [k, make] of Object.entries(stubs)) s[k] = make(sdk[k].bind(sdk), s);
+  placeInFamilies(s, Object.keys(stubs)); // a reader reaching a member where the SDK places it gets the stub too
   s.withTransport = (wrap) => stubbed(sdk.withTransport(wrap), stubs);
   return s;
 }

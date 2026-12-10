@@ -91,7 +91,7 @@ const EXEMPT = Object.freeze([
   { file: 'transport/read-only-session.js', line: 'chains.failed(claimed);\n        throw failure;', kind: 'passed-on', why: 'the client answered a failure (a status, a reset): the engine refused nothing' },
   { file: 'transport/read-only-session.js', line: 'throw new TypeError(\'readOnlyFacade:', kind: 'contract' },
   { file: 'transport/read-only-session.js', line: 'throw makeError(SURFACE_UNAPPROVED', kind: 'contract', why: 'the facade is not made: the run fails to open, nothing is read' },
-  { file: 'transport/read-only-session.js', line: 'throw missing(label);', kind: 'funnelled', why: 'at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },
+  { file: 'transport/read-only-session.js', line: 'throw missing(label);', kind: 'funnelled', why: 'at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },  { file: 'transport/read-only-session.js', line: 'if (found === undefined) throw missing(name);', kind: 'funnelled', why: 'a member where the SDK declares it (memberOf): at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },
   { file: 'transport/read-only-session.js', line: 'throw ownedFailure(error, makeError);', kind: 'passed-on', why: 'the SDK\'s own apiUrl threw' },
   { file: 'transport/read-only-session.js', line: 'if (sink) sink(scopeOf(options), error); return Promise.reject(error);', kind: 'funnelled', why: 'the wrapper itself: the sink is told first' },
   { file: 'transport/run-transport.js', line: 'throw new TypeError(', kind: 'contract' },

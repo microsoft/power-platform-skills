@@ -13,6 +13,7 @@ const { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TABLE_IMAGE_COLUMNS, TYPES_NEEDING_COMPAN
 const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency } = require('./download-basics.js');
 const { foldPages, foldPage, deferredFold, pagedReader } = require('../managed/later-pages.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOmissions = [], languageCode, languageLost, labelClashes } = {}) {
   const primary = meta && (meta.primaryNameAttribute || meta.primaryNameLogicalName);
@@ -416,7 +417,7 @@ async function readEntityAuxMetadata(sdk, logical, names, concurrency) {
 
 async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   concurrency = validatedDownloadConcurrency(concurrency);
-  const meta = { ...(await sdk.fetchEntityMetadata(logical)) };
+  const meta = { ...(await familiesOf(sdk).session.fetchEntityMetadata(logical)) };
   // The SDK's fetchEntityMetadata projection is enough for identity but carries NO descriptions -
   // measured against a live org, its entity keys are logicalName/schemaName/displayName/
   // entitySetName/primaryNameAttribute/primaryIdAttribute/isCustomEntity/attributes/relationships,

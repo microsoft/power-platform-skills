@@ -20,6 +20,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { readPageManifest } = require('./app-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // True when any sitemap subarea targets a generative page - the app must then be created first
 // (app_early) and its sitemap rewritten after the pages phase resolves the genPageIds.
@@ -126,7 +127,7 @@ async function checkNavigationBeforeWriting(spec, { provision, phases, changedOn
   let whyUnknown;
   if (readsExistence) {
     try {
-      appExists = !!(await provision.findArtifact('app', { uniqueName: appUniqueName(spec) }));
+      appExists = !!(await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) }));
     } catch (err) {
       whyUnknown = (err && err.message) || String(err);
     }

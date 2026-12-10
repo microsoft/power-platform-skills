@@ -636,7 +636,8 @@ function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
 //     plugin frames on the stack that called it) and `reach-end` when it settles (`returned`, or `threw` with the error's
 //     code). Wrapped in Module._load before the load returns, so an importer that destructures at load gets the scope too; a call
 //     of the function from inside its own module does not (it never reads the export).
-//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), whose
+//   - sdk: [method] - the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), by name
+//     and in the family the SDK places each in, whose
 //     `by` frames name the producer that called the SDK: the one way to see a producer the module does not export.
 //   - sends: [pattern] — a send whose `METHOD url` matches carries `from`, the plugin frames on the stack when it reached the
 //     port (an await chain keeps its `async` frames; a callback queue does not, and then the scope stamp is the witness).
@@ -759,8 +760,28 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return exported;
   };
   const patterns = (spec.sends || []).map((p) => new RegExp(p));
+  // The plugin reads an SDK's members where the SDK places them (engine/support/sdk-families.js familiesOf), as well as by name: the
+  // families hold the very functions the SDK holds by name, so each one scoped by name is put in its family too, on a copy of the
+  // families (another view of the same session keeps its own) - one read is one scope, whichever way it was reached. The symbol is
+  // the registered one the plugin puts its families under; a tree that has none (a recording's base) has nothing to put.
+  const FAMILIES = Symbol.for('power-platform-skills.model-apps.sdk-families');
+  const scopeFamilies = (sdk, was) => {
+    const own = Object.getOwnPropertyDescriptor(sdk, FAMILIES);
+    if (!own || own.value === null || typeof own.value !== 'object') return;
+    const families = {};
+    for (const [family, members] of Object.entries(own.value)) {
+      families[family] = { ...members };
+      for (const [name, fn] of was) if (members[name] === fn && sdk[name] !== fn) families[family][name] = sdk[name];
+    }
+    try { Object.defineProperty(sdk, FAMILIES, { ...own, value: families }); } catch { /* read-only: its members are said unscoped above */ }
+  };
   return {
-    sdk: (sdk) => { for (const method of spec.sdk || []) scope(sdk, method, `sdk.${method}`); return sdk; },
+    sdk: (sdk) => {
+      const was = (spec.sdk || []).map((method) => [method, sdk && sdk[method]]);
+      for (const method of spec.sdk || []) scope(sdk, method, `sdk.${method}`);
+      if (sdk && (spec.sdk || []).length) scopeFamilies(sdk, was);
+      return sdk;
+    },
     stamp: (op, port) => {
       const within = store.getStore();
       return { ...(within && within.length ? { reach: within } : {}), ...(patterns.some((re) => re.test(op)) ? { from: producers(port) } : {}) };

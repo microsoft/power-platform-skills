@@ -23,7 +23,7 @@ const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 /**
  * Finds the publisher to use for the solution (engine/features/solution/provision.js): the one named, else the environment's
@@ -33,7 +33,7 @@ const { makeWritesBlocking } = require('./host/output-redaction.js');
  * @returns {Promise<{publisherid: string, uniquename: string, customizationprefix: string}|null>}
  */
 function findPublisher(sdk, publisherUniqueName) {
-  return findPublisherWith((table, options) => sdk.queryRecords(table, options), publisherUniqueName);
+  return findPublisherWith((table, options) => familiesOf(sdk).records.queryRecords(table, options), publisherUniqueName);
 }
 
 /**
@@ -60,7 +60,7 @@ async function runProvisionSolution(args, deps) {
   const engine = createNodeEngine({
     env: process.env,
     capabilities: ['environment'],
-    environment: { queryRecords: (table, options) => sdk.queryRecords(table, options), createSolution: (request) => sdk.createSolution(request) },
+    environment: { queryRecords: (table, options) => familiesOf(sdk).records.queryRecords(table, options), createSolution: (request) => sdk.createSolution(request) },
   });
   // An omitted flag is undefined, which encodeRequest leaves out, so the snapshot sees only what was given.
   const answer = await engine.run({ op: 'solution.provision', input: { uniqueName, friendlyName, description, version, publisherUniqueName } });

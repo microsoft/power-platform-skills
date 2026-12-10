@@ -9,6 +9,7 @@ const { errMsg } = require('../support/err-msg.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
 const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean, isInUseRefusal: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) {
@@ -24,7 +25,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   // `refused` may wrap the error of the DELETE alone (never the fetch's): the form's last-Main-form refusal below.
   async function holdThenDelete(sdk, kind, id, what, refused = (err) => err) {
     try {
-      await sdk.fetchArtifact(kind, id, { overwrite: true });
+      await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
     } catch (err) {
       if (isNotFound(err)) throw err;
       const e = new Error(`could not read ${what} to hold its current version, so no conditional delete was sent: ${errMsg(err)}`);
@@ -123,7 +124,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
       // deletes the handler above adds for an SDK that left them behind are not made (they would be deletes outside that change set).
       async resolve(sdk, target) {
         if (!target.ownsTable) return { items: [], skipReason: FOREIGN_BAR_REASON };
-        const items = await sdk.resolveArtifact('command', { entity: target.entity });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('command', { entity: target.entity });
         return (items || []).map((x) => ({ id: x.id, entity: x.entity || target.entity, kind: 'bar' }));
       },
       del: (sdk, item) => holdThenDelete(sdk, 'command', item.entity, `the command bar of ${item.entity}`),
@@ -142,7 +143,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
       // either - the role stays unresolved, never absent.
       async confirmAbsent(sdk, item) {
         if (!FORM_GUID_RE.test(String(item.id))) return false;
-        const rows = await sdk.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
+        const rows = await familiesOf(sdk).records.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
         return Array.isArray(rows) && rows.length === 0 && hasMoreOf(rows) !== true;
       },
     },

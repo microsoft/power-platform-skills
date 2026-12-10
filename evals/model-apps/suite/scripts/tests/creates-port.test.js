@@ -382,7 +382,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // URL parser, are NOT on it: only the public entry (engine/index.js, which this route does not load) names them, so the command line
 // can neither load them nor hand the SDK host functions (cli-sdk-defaults.test.js) — the route is the 750 modules it was before
 // either module existed.
-const TODAYS_ROUTE = { modules: 750, sha256: '0cb694a355fb9b317567bcf44eadd13b3a426c5576263b2cf233c8344e9c55f7' };
+// 751 with engine/support/sdk-families.js, through which the route's reads reach each SDK member in the family the SDK places it in
+// rather than by name on the facade - no stable-identity module.
+const TODAYS_ROUTE = { modules: 751, sha256: '8b30d138321ceaab567ff0f553bc71492a3882f3bc3ff715f986e850bef22547' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

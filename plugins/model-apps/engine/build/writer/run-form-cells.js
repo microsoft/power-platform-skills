@@ -15,6 +15,7 @@ const { isEngineHostSection } = require('../../contract/form-container-match.js'
 const { rowOccupancy } = require('../../contract/form-occupancy.js');
 const { TIMELINE_CONTROL_ID, FULL_BUILD, timelineInSection, controlIdTaken, timelineRepairPlan, timelineRefusal } = require('../../contract/form-timeline.js');
 const { NOTES_CLASS_ID } = require('./common.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -74,7 +75,7 @@ function setupFormCells(run) {
     // row-spanning cell's reservation. For example, on a maker form holding
     // `[A rowspan=2, B] / [spacer]`, widening `B` overflows the row, and `repackRowAt` splits it
     // by reading order - placing `B` in the row `A` reserves. Judged on the rows AS THEY WILL BE.
-    const current = await provision.getArtifact('form', formId) || {};
+    const current = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const sec = sectionAt(current, location.sectionPointer) || {};
     const rows = sec.rows || [];
     const field = (live.control && live.control.fieldName) || location.cellPointer;
@@ -140,7 +141,7 @@ function setupFormCells(run) {
   // cells array), and the new rows are created EMPTY first - an existing cell carries an `id`, and
   // handing one to `addElement` risks re-keying the node rather than moving it.
   const repackRowAt = async (formId, location) => {
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const section = sectionAt(form, location.sectionPointer);
     const row = section && (section.rows || [])[location.rowIndex];
     if (!row) return;
@@ -216,7 +217,7 @@ function setupFormCells(run) {
   run.firstFieldSectionRowsPointer = firstFieldSectionRowsPointer;
 
   const placeFieldInSection = async (formId, logical, wantCell, target, vacated, rawSpan, formName) => {
-    let form = await provision.getArtifact('form', formId) || {};
+    let form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const targetPointer = resolveSectionPointer(form, target);
     const existing = findFieldCellLocation(form, logical);
 
@@ -295,7 +296,7 @@ function setupFormCells(run) {
     for (let rowCount = priorRowCount; rowCount <= rowIndex; rowCount += 1) {
       await provision.addElement('form', formId, targetPointer + '/rows', { cells: [] });
     }
-    form = await provision.getArtifact('form', formId) || {};
+    form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const from = findFieldCellLocation(form, logical);
     const liveTarget = resolveSectionPointer(form, target);
     if (!from || !liveTarget) return;
@@ -310,7 +311,7 @@ function setupFormCells(run) {
     // Converge the span NOW, in the destination, so it is clamped and packed against the section the
     // cell actually landed in rather than the one it left. Re-resolve the location: the move (and a
     // possible stranded-row removal) invalidated every pointer computed above.
-    const settledForm = await provision.getArtifact('form', formId) || {};
+    const settledForm = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const settled = findFieldCellLocation(settledForm, logical);
     if (!settled) return;
     if (landing.narrowed) {
@@ -374,7 +375,7 @@ function setupFormCells(run) {
   // new form: ahead of the grids appended after it.
   const addTimelineHost = async (formId, def) => {
     if (!def.__notes || def.__explicitLayout) return;
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     if (findSectionLocation(form, 'section_notes', (s) => !!timelineInSection(s))) return;
     const sectionsPointer = firstColumnSectionsPointer(form);
     if (!sectionsPointer || timelineCreationBlocked(form, def.name)) return;
@@ -417,7 +418,7 @@ function setupFormCells(run) {
   const repairTimelineHost = async (formId, def) => {
     if (!def.__notes) return;
     const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const host = findSectionLocation(form, 'section_notes', (s) => !!timelineInSection(s));
     if (!host) return;
     const found = timelineInSection(host.section);

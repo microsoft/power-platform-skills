@@ -34,6 +34,7 @@ const { portMissing } = require('../../support/required-ports.js');
 
 const { ACTIVE, DRAFT } = require('../../contract/workflow-states.js');
 const { bindWorkflowPort, workflowPortBound } = require('../../managed/workflow-port-bind.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
 // The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (engine/build/managed-lifecycle.js).
@@ -218,7 +219,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   async function readVersion(id) {
     let rows;
     try {
-      rows = await sdk.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${id}` });
+      rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${id}` });
     } catch (err) {
       throw coded(CODES.notSettled, `${label}: the workflow row ${id} could not be read`, { cause: err });
     }

@@ -34,6 +34,7 @@
 // Foreign controls (rows the build did not declare) are tolerated: only declared controls are asked about.
 
 const { GUID_RE, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../support/readonly-operations.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const COMMAND_SURFACES = Object.freeze(['form', 'homeGrid', 'subGrid', 'associatedGrid']);
 const CONTROL_KINDS = Object.freeze(['button', 'flyout', 'split']);
@@ -180,7 +181,7 @@ async function inspectCommandControls(sdk, target) {
   const controls = target.controls;
   let inspection;
   try {
-    inspection = await sdk.inspectArtifact('command', String(target.entity).toLowerCase(), {
+    inspection = await familiesOf(sdk).inspection.inspectArtifact('command', String(target.entity).toLowerCase(), {
       find: controls.map(queryOf),
       ...(target.appModuleId ? { appModuleId: target.appModuleId.toLowerCase() } : {}),
     });
@@ -214,7 +215,7 @@ async function witnessDashboard(sdk, target) {
   const base = { key: target.key, kind: 'dashboard', id: target.id, basis: DASHBOARD_BASIS };
   let w;
   try {
-    w = await sdk.inspectArtifact('dashboard', target.id, target.expected ? { expected: target.expected } : undefined);
+    w = await familiesOf(sdk).inspection.inspectArtifact('dashboard', target.id, target.expected ? { expected: target.expected } : undefined);
   } catch (err) {
     // INVALID_ARGUMENT (a malformed expected artifact, refused before any request) or a transport failure the SDK did
     // not answer in-band: either way nothing was established.

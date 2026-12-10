@@ -26,6 +26,7 @@ const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -380,7 +381,7 @@ function setupPublishAndApp(run) {
       const mainFormsByTable = await run.resolvedMainForms();
       await publishTablesBeforeApp(appId, {
         addedTables: async () => (resendsCopy
-          ? appPushTables(entityTablesOfSiteMap(((await provision.getArtifact('app', appId)) || {}).siteMap), mainFormsByTable)
+          ? appPushTables(entityTablesOfSiteMap(((await familiesOf(provision).session.getArtifact('app', appId)) || {}).siteMap), mainFormsByTable)
           : appWriteTables(spec, mainFormsByTable)),
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;

@@ -20,8 +20,9 @@
 
 const { readRelationshipsOf } = require('../features/tables/relationship-metadata.js');
 const { missingTableOf } = require('../features/app/genpage-sdk.js');
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts, callable, boundTo } = require('../support/required-ports.js');
 const { ownRequestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The attribute types that are lookups (AttributeTypeCode names, as the SDK projects them).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributetypecode
@@ -153,7 +154,20 @@ function clientOf(dataverse) {
  * @returns {Promise<{ ok: true, tables: object[] }>} - throws an Error with a `code` on any failure
  */
 async function readLookupMetadata(sdk, tables) {
-  const { fetchEntityMetadata, dataverse } = takePorts(WHERE, sdk, { fetchEntityMetadata: null, dataverse: [] });
+  // fetchEntityMetadata is the SDK's authoring session's (support/sdk-families.js), so it is offered from there, bound to that family as
+  // the SDK's own call binds it; each port is still read once, in this order, where a throw is an absent port, as from the SDK itself.
+  // Bound as every port is (support/required-ports.js boundTo): a callable function is called on the family with the intrinsics captured
+  // at load, reading nothing of it - a function whose `bind` was replaced or removed is still the port it is; anything else (a revoked
+  // Proxy, a value that is no function) is handed on as it is, for takePorts to refuse as a missing port.
+  const offered = {
+    get fetchEntityMetadata() {
+      const session = familiesOf(sdk).session;
+      const fn = session.fetchEntityMetadata;
+      return callable(fn) ? boundTo(fn, session) : fn;
+    },
+    get dataverse() { return sdk.dataverse; },
+  };
+  const { fetchEntityMetadata, dataverse } = takePorts(WHERE, offered, { fetchEntityMetadata: null, dataverse: [] });
   // The client the reads are sent through: the SDK's own request call when the SDK holds its own request port (every facade and view
   // the compat factory makes), read as own data after the ports above were taken, so their check, order and refusal are what they
   // were; else the `dataverse` client taken above (a hosted or stand-in SDK).

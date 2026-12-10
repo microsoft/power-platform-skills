@@ -43,14 +43,18 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // required), plus one file that is new (engine/operations/shared/plan-options.js) — so what it loads is not a subset of what it
 // loaded before, and the pin says nothing of the order the files load in. 484 since engine/transport/dataverse-shim.js, the SDK
 // session's raw `dataverse` client and worded transport cut out of engine/transport/sdk-session.js: sdk-facade.js and sdk-session.js
-// require it at their top, so every plan loads it.
+// require it at their top, so every plan loads it. 485 since engine/support/sdk-families.js, the table of the family each SDK read
+// member is placed in: the plan builds SDK sessions and their family tables, so every plan loads it. A usage answer reads no SDK:
+// the modules a usage answer loads take familiesOf through lazyFunctions, so help, verify and download keep their counts and
+// never load it (SDK_FAMILIES below).
 const PINS = Object.freeze({
   help: { first: 207, exit: 207 },
   lint: { first: 109, exit: 109 },
-  'dry plan': { first: 484, exit: 484 },
+  'dry plan': { first: 485, exit: 485 },
   verify: { first: 134, exit: 134 },
   download: { first: 137, exit: 137 },
 });
+const SDK_FAMILIES = 'engine/support/sdk-families.js';
 
 const OPERATION_FILE = /^engine\/operations\/[^/]+\.js$/;
 const REGISTRY = ['engine/operations/index.js', 'engine/operations/registry.js'];
@@ -100,7 +104,7 @@ test('a usage answer of the build command loads no engine, no operation, no buil
   assert.ok(loaded.includes('scripts/build-model-app.js'), 'the build command ran (control)');
   // The verify command, the workspace binding and the configuration guard ARE loaded with the build command, on purpose: a module of
   // theirs that cannot be loaded stops the command as it loads, before any sign-in (build-host-entrance.test.js).
-  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js']) {
+  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES]) {
     assert.ok(!loaded.includes(never), `--help loaded ${never}`);
   }
   assert.deepEqual(operationFilesOf(loaded), [], '--help loaded an operation\'s descriptor');
@@ -140,6 +144,7 @@ for (const [name, script] of [['verify', 'verify-model-app.js'], ['download', 'd
     assertWithinPins(name, ran);
     assert.ok(ran.loaded.includes(`scripts/${script}`), `the ${name} command ran (control)`);
     assert.ok(!ran.loaded.includes('engine/index.js'), `${script} --help constructed the engine`);
+    assert.ok(!ran.loaded.includes(SDK_FAMILIES), `${script} --help loaded ${SDK_FAMILIES}`);
     assert.deepEqual(operationFilesOf(ran.loaded), []);
   });
 }

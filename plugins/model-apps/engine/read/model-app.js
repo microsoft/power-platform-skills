@@ -25,7 +25,7 @@ const { reportWithheld } = require('./prior-snapshot.js');
 const { isThenable } = require('../support/thenable.js');
 const { readAppPages } = require('./app-pages.js');
 const { readDashboards } = require('./dashboards.js');
-const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js');
+const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js'); const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js'));
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
 // membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:
@@ -67,7 +67,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // readable when the SDK can prove their current layer and sitemap; publishing is not a blanket fix.
   let app;
   try {
-    app = await sdk.fetchArtifact('app', appId);
+    app = await familiesOf(sdk).session.fetchArtifact('app', appId);
   } catch (e) {
     const code = e && e.code;
     if (code === 'APP_SITEMAP_UNRESOLVED' || code === 'APP_SITEMAP_SHARED' || code === 'APP_UPDATE_NO_ETAG') {

@@ -308,9 +308,26 @@ async function ambientTrace(drafts, sdk) {
   globalThis.URL = class extends RealURL {
     constructor(input, base) { if (on) trace.push(`${n} URL ${input} | ${base}`); super(input, base); }
   };
+  // A member read where the SDK places it (engine/support/sdk-families.js) is the same member: traced under its own name, as a read
+  // of it by name is, so the trace holds what the route reads, not which of the two ways it reaches it.
+  const PLACED = Symbol.for('power-platform-skills.model-apps.sdk-families');
+  const member = (tag, k, v, self) => {
+    if (on) trace.push(`${n} ${tag}.${String(k)}`);
+    return typeof v === 'function' ? function (...args) { if (on) trace.push(`${n} ${tag}.${String(k)}()`); return v.apply(self, args); } : v;
+  };
+  // The families, and each family's members, are found as OWN data (sdk-families.js), so the spy answers that lookup with the
+  // same traced values as its `get`. The stand-ins' targets are empty, so a frozen family table breaks no Proxy invariant.
+  const own = (answer) => (_t, k) => { const v = answer(k); return v === undefined ? undefined : { value: v, writable: false, enumerable: true, configurable: true }; };
+  const traced = (fam, tag) => { const at = (m) => (Object.prototype.hasOwnProperty.call(fam, m) ? member(tag, m, fam[m], fam) : undefined); return new Proxy({}, { get: (_m, m) => member(tag, m, fam[m], fam), getOwnPropertyDescriptor: own(at) }); };
+  const placed = (v, tag) => { const at = (family) => (v[family] && typeof v[family] === 'object' ? traced(v[family], tag) : v[family]); return new Proxy({}, { get: (_f, family) => at(family), getOwnPropertyDescriptor: own(at) }); };
   const spy = (target, tag) => new Proxy(target, {
+    getOwnPropertyDescriptor(t, k) {
+      const own = Reflect.getOwnPropertyDescriptor(t, k);
+      return k === PLACED && own && 'value' in own && own.value && typeof own.value === 'object' ? { ...own, value: placed(own.value, tag) } : own;
+    },
     get(t, k) {
       const v = Reflect.get(t, k);
+      if (k === PLACED && v && typeof v === 'object') return placed(v, tag);
       if (on) trace.push(`${n} ${tag}.${String(k)}`);
       if (k === 'dataverse' && v && typeof v === 'object') return spy(v, tag === 'sdk' ? 'connection' : `${tag}.dataverse`);
       return typeof v === 'function' ? function (...args) { if (on) trace.push(`${n} ${tag}.${String(k)}()`); return v.apply(t, args); } : v;

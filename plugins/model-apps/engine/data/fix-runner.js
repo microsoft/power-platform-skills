@@ -39,6 +39,7 @@
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 const { ROW_STATUSES, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
 
 
@@ -248,7 +249,7 @@ function createDataFixRunner(ports) {
     args.request = undefined;
     const readOnly = readOnlyHttpClient(httpClient);
     const identity = await readIdentity(readOnly.client, origin);
-    const plan = await makeSdk(readOnly.client).planDataFix(checked);
+    const plan = await familiesOf(makeSdk(readOnly.client)).records.planDataFix(checked);
     const recorded = { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) };
     checked = null;
     if (readOnly.stats.refusedWrites > 0) {

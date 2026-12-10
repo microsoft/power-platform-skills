@@ -71,7 +71,7 @@ const {
   SHIPPED_KINDS, PROOF_SCHEMA, FAMILY, completionBytesFor, stableIntents, viewIntentOf, isNotFound, notFoundCode, committedRecord, tableOf,
 } = require('./stable-create-facts.js');
 const { intentSha256, normalizeGuid, projectionBaseline, isApproved, canonicalJson } = require('../contract/declared-reconcile.js');
-const { proverFor } = require('./stable-create-prove.js');
+const { proverFor } = require('./stable-create-prove.js'); const { familiesOf } = require('../support/sdk-families.js');
 const { portsOnUse } = require('../support/required-ports.js'); const { diagnosticText } = require('../contract/token-shapes.js');
 
 // What the stable creates read through the host that makes them (createStableBuild below), each a function:
@@ -313,7 +313,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
     const { rec, id } = idOfKey(kind, key);
     if (rec || refusedHeld.has(`${kind}\0${key}`)) return null;
     try {
-      await sdk.fetchArtifact(kind, id);
+      await familiesOf(sdk).session.fetchArtifact(kind, id);
     } catch (err) {
       if (isNotFound(err)) return null;
       throw err;

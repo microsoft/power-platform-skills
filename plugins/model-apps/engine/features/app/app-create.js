@@ -20,6 +20,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { genPageSubArea } = require('./genpage-subarea.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('./app-list.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The limits of the appmodule columns (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule).
 const NAME_MAX = 100;
@@ -128,7 +129,7 @@ const sitemapsNamed = (sdk, uniqueName) => readRows(sdk,
 // deleted without stays behind and keeps the name - the create would then answer "The name ... is already in use by an existing site map".
 // `uniqueName` is letters, digits and underscores by now (inputRefusal), so the escape in the filter is belt and braces.
 async function assertUniqueNameFree(sdk, uniqueName) {
-  const apps = await sdk.resolveArtifact('app', { uniqueName });
+  const apps = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName });
   if (apps && apps.length) {
     throw new Refusal('UNIQUE_NAME_TAKEN', `An app already has the unique name '${uniqueName}' (${apps[0].name}, ${apps[0].id}). Pass another --unique-name.`);
   }
@@ -143,7 +144,7 @@ async function assertUniqueNameFree(sdk, uniqueName) {
 // is read as the build reads it (host/entity-provision.js resolveLanguageCode); unlike the build, an answer that does not say stops the run
 // before any write, because falling back to 1033 would label the navigation in a language that may not exist there.
 async function readBaseLanguage(sdk) {
-  const rows = await sdk.queryRecords('organization', { select: ['languagecode'], top: 1 });
+  const rows = await familiesOf(sdk).records.queryRecords('organization', { select: ['languagecode'], top: 1 });
   const lcid = Number(rows && rows[0] && rows[0].languagecode);
   if (!Number.isInteger(lcid) || lcid <= 0 || lcid > 65535) {
     throw new Refusal('LANGUAGE_UNREADABLE', "The environment's base language could not be read, and the navigation's titles need it. Retry; nothing was written.");

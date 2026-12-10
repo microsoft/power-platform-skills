@@ -24,6 +24,7 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { deleteStep, runTeardown, teardownHandlers } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
+const { placeInFamilies } = require('./helpers/sdk-views.js');
 const { answersTypedOutcomes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
@@ -489,6 +490,7 @@ test('teardown reports a refused kind with the SDK\u2019s own words, stops at th
     queryRecords: async (set) => (set === 'systemform' ? [{ formid: FORM_ID }] : []),
     deleteSolution: async () => {},
   });
+  placeInFamilies(hybrid, ['resolveArtifact', 'queryRecords']);
   const spec = {
     solution: { uniqueName: 'Contoso', publisherPrefix: 'co' },
     app: { name: 'Support Desk' },

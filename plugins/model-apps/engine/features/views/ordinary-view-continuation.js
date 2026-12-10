@@ -31,6 +31,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
 const outcome = require('../../managed/push-outcome.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -221,7 +222,7 @@ function createViewContinuations(ports) {
         // Prepared FIRST, then compared: the prepared push refuses to send when the local copy changed after it was prepared
         // (PUSH_PREPARATION_STALE), so what the comparison saw is exactly what is sent.
         prep = await sdk.preparePush('view', id);
-        if (!isKeptDraft(await sdk.diffArtifact('view', id), prep, id, at.kept.draftSha256)) throw new Error('it is not the draft that run kept');
+        if (!isKeptDraft(await familiesOf(sdk).session.diffArtifact('view', id), prep, id, at.kept.draftSha256)) throw new Error('it is not the draft that run kept');
       } catch (error) {
         throw outcome.viewContinuationRefused(def.name, id, `the draft it kept at that ID is missing, changed or already sent (${error.message})`, error);
       }

@@ -11,11 +11,17 @@
 // false PASS of ADO 6603383, just narrowed rather than removed.
 //
 // The reads here (the app module id, the app-scope proof, the effective value) take an injected reader so both the build engine and
-// the verifier share one implementation of the authoritative query.
+// the verifier share one implementation of the authoritative query. The build hands the SDK itself and the verifier its own reader,
+// so the record read is taken from the reader's records family (support/sdk-families.js): the SDK's own route for the SDK, and the
+// reader itself for a reader that declares no families. Each read is sent through recordQuery below, whose parameter is named as the
+// call by name was: a reader with no record read fails in the words these reads have always reported, `read.queryRecords is not a
+// function` (V8 words the TypeError by the expression called), not in words naming the families' route.
 
 const { odataLit } = require('../../contract/odata.js');
 const { odataGuid } = require('../../contract/odata-guid.js');
 const { requirePorts } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js');
+const recordQuery = (read, set, query) => read.queryRecords(set, query);
 // The pure half (the tables, the flag set a build writes and verify reconciles, the value codecs, the proof budget) is
 // engine/contract/ai-app-settings.js, re-exported below unchanged. What is added here reads the environment through an injected
 // reader, and proveAppOverride waits between its reads through an injected `wait`: the engine has no timer of its own.
@@ -34,7 +40,7 @@ const {
  */
 async function resolveAppModuleId(read, appUniqueName) {
   try {
-    const rows = await read.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUniqueName)}'`, top: 1 });
+    const rows = await recordQuery(familiesOf(read).records, 'appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUniqueName)}'`, top: 1 });
     const appModuleId = rows && rows[0] && rows[0].appmoduleid;
     if (!appModuleId) return { error: `no app module with unique name '${appUniqueName}' was found` };
     return { appModuleId };
@@ -64,7 +70,7 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
   requirePorts('proveAppOverride', { wait }, { wait: null });
   let defId;
   try {
-    const defs = await read.queryRecords('settingdefinition', { select: ['settingdefinitionid'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });
+    const defs = await recordQuery(familiesOf(read).records, 'settingdefinition', { select: ['settingdefinitionid'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });
     defId = defs && defs[0] && defs[0].settingdefinitionid;
   } catch (e) {
     return { error: `the setting definition could not be read: ${e && e.message}` };
@@ -90,7 +96,7 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
       // `appsetting` rows carry the app and definition as lookups; GUID lookup values are compared
       // UNQUOTED in an OData $filter (...?$filter=_parentappmoduleid_value eq 0000...-0000), matching
       // the SDK's own query for the same proof.
-      const rows = await read.queryRecords('appsetting', { select: ['value'], filter: `_parentappmoduleid_value eq ${odataGuid(appModuleId)} and _settingdefinitionid_value eq ${odataGuid(defId)}`, top: 1 });
+      const rows = await recordQuery(familiesOf(read).records, 'appsetting', { select: ['value'], filter: `_parentappmoduleid_value eq ${odataGuid(appModuleId)} and _settingdefinitionid_value eq ${odataGuid(defId)}`, top: 1 });
       if (rows && rows.length) return { exists: true, value: rows[0].value };
       last = { exists: false };
     } catch (e) {
@@ -121,7 +127,7 @@ async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
 async function effectiveSettingValue(read, appModuleId, setting) {
   let def;
   try {
-    const defs = await read.queryRecords('settingdefinition', { select: ['settingdefinitionid', 'defaultvalue'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });
+    const defs = await recordQuery(familiesOf(read).records, 'settingdefinition', { select: ['settingdefinitionid', 'defaultvalue'], filter: `uniquename eq '${odataLit(setting)}'`, top: 1 });
     def = defs && defs[0];
   } catch (e) {
     return { error: `the setting definition could not be read: ${e && e.message}` };
@@ -133,7 +139,7 @@ async function effectiveSettingValue(read, appModuleId, setting) {
 
   if (appModuleId) {
     try {
-      const rows = await read.queryRecords('appsetting', { select: ['value'], filter: `_parentappmoduleid_value eq ${odataGuid(appModuleId)} and _settingdefinitionid_value eq ${odataGuid(def.settingdefinitionid)}`, top: 1 });
+      const rows = await recordQuery(familiesOf(read).records, 'appsetting', { select: ['value'], filter: `_parentappmoduleid_value eq ${odataGuid(appModuleId)} and _settingdefinitionid_value eq ${odataGuid(def.settingdefinitionid)}`, top: 1 });
       if (rows && rows.length) return { value: rows[0].value, scope: 'app' };
     } catch (e) {
       return { error: `the app-scope override row could not be read: ${e && e.message}` };
@@ -141,7 +147,7 @@ async function effectiveSettingValue(read, appModuleId, setting) {
   }
 
   try {
-    const rows = await read.queryRecords('organizationsetting', { select: ['value'], filter: `_settingdefinitionid_value eq ${odataGuid(def.settingdefinitionid)}`, top: 1 });
+    const rows = await recordQuery(familiesOf(read).records, 'organizationsetting', { select: ['value'], filter: `_settingdefinitionid_value eq ${odataGuid(def.settingdefinitionid)}`, top: 1 });
     if (rows && rows.length) return { value: rows[0].value, scope: 'environment' };
   } catch (e) {
     return { error: `the environment-scope value could not be read: ${e && e.message}` };

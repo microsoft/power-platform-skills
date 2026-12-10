@@ -46,6 +46,7 @@
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/discovery-service (the `ApiUrl` of an environment)
 const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const { WORKSPACE_MANIFEST } = require('./workspace-manifest.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The module's I/O is two ports, taken once by createWorkspaceBinding: `files` (the reads of the folder: its manifest and its
 // listing, and the path math) and `url` (the WHATWG parse a recorded URL is read with - null where `new URL` throws).
@@ -359,7 +360,7 @@ function workspaceBindingError(err, ctx) {
 async function workspaceBindingNote(probeSdk, ctx) {
   let failure;
   try {
-    await probeSdk.getManifest();
+    await familiesOf(probeSdk).session.getManifest();
     return null;
   } catch (err) {
     failure = err;
@@ -414,7 +415,7 @@ async function probeWorkspaceBindingError({ createMakerSdk, createNodeWorkspaceS
   let probe;
   try {
     probe = createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(workspaceDir)), instanceUrl: env, httpClient });
-    await probe.getManifest();
+    await familiesOf(probe).session.getManifest();
     return null;
   } catch (err) {
     try {

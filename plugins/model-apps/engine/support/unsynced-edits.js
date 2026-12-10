@@ -30,10 +30,11 @@
 // "changed", so the caller writes exactly as it did before this check existed. A skipped write has to be
 // proven unnecessary; a doubtful one is made. `rethrow(error)` names the errors a caller must see as they are instead
 // (a refusal that says itself what the maker should do, which "changed" would hide).
+const { lazyFunctions } = require('./lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('./sdk-families.js')); // the SDK's members where the SDK places them
 async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
-  if (!sdk || typeof sdk.diffArtifact !== 'function') return true;
+  if (!sdk || typeof familiesOf(sdk).session.diffArtifact !== 'function') return true;
   try {
-    const diff = await sdk.diffArtifact(type, id);
+    const diff = await familiesOf(sdk).session.diffArtifact(type, id);
     return !(diff && Array.isArray(diff.changes) && diff.changes.length === 0);
   } catch (error) {
     if (typeof rethrow === 'function' && rethrow(error)) throw error;

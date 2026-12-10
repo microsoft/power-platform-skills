@@ -16,6 +16,7 @@
 const { canonicalJson } = require('../../contract/declared-reconcile.js');
 const { KIND, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration } = require('./dashboard-reconcile.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const bareId = (id) => String(id == null ? '' : id).toLowerCase().replace(/^\{|\}$/g, '');
 
@@ -33,8 +34,8 @@ const INVALID_MESSAGES = {
  * reports it as unread, never as a pass.
  */
 async function readLiveDashboard(sdk, id) {
-  await sdk.fetchArtifact(KIND, id, { overwrite: true });
-  const art = await sdk.getArtifact(KIND, id);
+  await familiesOf(sdk).session.fetchArtifact(KIND, id, { overwrite: true });
+  const art = await familiesOf(sdk).session.getArtifact(KIND, id);
   return art && typeof art === 'object' ? art : null;
 }
 

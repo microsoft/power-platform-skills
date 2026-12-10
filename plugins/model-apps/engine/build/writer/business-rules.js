@@ -20,7 +20,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { diagnosticText } = require('../../contract/token-shapes.js');
+const { diagnosticText } = require('../../contract/token-shapes.js'); const { familiesOf } = require('../../support/sdk-families.js');
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a
@@ -244,7 +244,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       const prefix = `business rule "${name}" on ${entityLogical}: the create answered HTTP 400 ${BUSINESS_RULE_SWITCHED_OFF_CODE}`;
       let after;
       try {
-        after = await provision.queryRecords('workflow', {
+        after = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid'], filter: businessRuleFilter(name, entityLogical), paginate: true,
         });
       } catch (e) {
@@ -412,7 +412,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         continue;
       }
       // Through readFresh (#796): on a table this invocation created the read can meet its metadata-cache lag.
-      const existing = await readFresh(entityLogical, () => provision.queryRecords('workflow', {
+      const existing = await readFresh(entityLogical, () => familiesOf(provision).records.queryRecords('workflow', {
         select: ['workflowid', 'statecode', 'createdon'],
         // Definition rows only - see businessRuleFilter. Scoped to the entity as well as the name so
         // a same-named rule on a DIFFERENT table is not mistaken for this one.
@@ -526,7 +526,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         // mention in prose as a live call, then demand it back on the vendored bundle.
         // Verify discovery before the push; a malformed workflow id set must not be treated as
         // empty. workflows returns { "workflowid": "<id>" }. This read grants no cleanup authority.
-        const beforeCreate = await provision.queryRecords('workflow', {
+        const beforeCreate = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid'], filter: businessRuleFilter(rule.name, entityLogical), paginate: true,
         });
         if (!Array.isArray(beforeCreate) || beforeCreate.some((w) => !w || typeof w.workflowid !== 'string' || !w.workflowid.trim())) {
@@ -550,7 +550,7 @@ async function businessRulesPhase(callInputs, attemptState) {
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.workflow, solutionUniqueName: sol.uniqueName });
         // The SDK returns the primary saved id, which is kept. It supplies no receipts for other
         // definitions, so a before/after delta cannot distinguish its retries from concurrent creates.
-        const dupes = await provision.queryRecords('workflow', {
+        const dupes = await familiesOf(provision).records.queryRecords('workflow', {
           select: ['workflowid', 'statecode'],
           filter: businessRuleFilter(rule.name, entityLogical),
           paginate: true,

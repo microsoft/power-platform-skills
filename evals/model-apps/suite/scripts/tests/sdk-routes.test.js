@@ -16,7 +16,7 @@
 //
 // The slice runs along each ROUTE (ROUTES) a caller can take to the SDK today:
 //   session   the SDK session's bound members (engine/transport/sdk-session.js openSdkSession, its `members`): each member where the
-//             session places it (dataverse-shim.js PLACEMENT), with the label language the session was opened with filled in.
+//             session places it (sdk-families.js PLACEMENT), with the label language the session was opened with filled in.
 //   families  the SDK's own API families, made over the session's connection (the view's CONNECTION): the call shape a call site takes
 //             when it leaves the facade. Each call names its family, and the caller names a label's language itself. The authoring
 //             session's members (the workspace, artifacts, push and publish) have no family of their own on the session's view, so this
@@ -34,11 +34,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+const { trailOf } = require('./helpers/sdk-trail.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { withVendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
 const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 const { openSdkSession, CONNECTION } = require('../../../../../plugins/model-apps/engine/transport/sdk-session.js');
+const { FAMILIES, FAMILY_NAMES, familiesOf: placedFamilies } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
 
 const SDK_NODE_PATH = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
@@ -46,10 +48,6 @@ const SDK_NODE = fs.existsSync(SDK_NODE_PATH) ? require(SDK_NODE_PATH) : null;
 const SDK_CORE = SDK_NODE ? require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _vendor-build/build.js)';
 const parseUrl = (text) => new URL(text);
-
-// The headers that change what Dataverse does with a request. Transport bookkeeping (authorization, user agent, request ids, accept,
-// content-length) is the host's and identical by construction.
-const MEANINGFUL_HEADERS = ['mscrm.solutionuniquename', 'if-match', 'if-none-match', 'consistency', 'prefer', 'mscrm.suppressduplicatedetection', 'mscrm.mergelabels', 'content-type'];
 
 // A family of the SDK made over a session's connection, once per session view (as the session makes each of its own once), by the name
 // the session places its members under: `schema` is the bundle's createSchemaApi, `solutions` its createSolutionsApi.
@@ -145,31 +143,6 @@ async function runSlice(route, org, { log = () => {}, names = {}, httpClient: li
     for (const sdk of made) if (typeof sdk.dispose === 'function') sdk.dispose();
     if (!workspaceDir) fs.rmSync(dir, { recursive: true, force: true });
   }
-}
-
-// The trail, one line per request: `METHOD path {headers} body`. GUIDs are numbered in order of first appearance across the WHOLE
-// trail (so the same id in two requests reads the same, and an id sent in a different place is a difference), timestamps masked.
-// A `$batch` is one line for the envelope and one `    > ` line for each operation in it, e.g.
-//   POST /$batch {"content-type":"multipart/mixed;boundary=batch_#3"} -> 200
-//       > POST /EntityDefinitions(LogicalName='mapoc_item')/Attributes {"content-type":"application/json;type=entry",…} {…}
-function trailOf(requests) {
-  const ids = new Map();
-  const mask = (text) => String(text)
-    .replace(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, (g) => {
-      const k = g.toLowerCase();
-      if (!ids.has(k)) ids.set(k, `#${ids.size + 1}`);
-      return ids.get(k);
-    })
-    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g, '<time>');
-  const headersOf = (headers) => {
-    const kept = Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), v]).filter(([k]) => MEANINGFUL_HEADERS.includes(k)).sort(([a], [b]) => a.localeCompare(b));
-    return kept.length ? ` ${mask(JSON.stringify(Object.fromEntries(kept)))}` : '';
-  };
-  const bodyOf = (body) => (body === undefined ? '' : ` ${mask(Buffer.isBuffer(body) ? `<${body.length} bytes>` : JSON.stringify(body))}`);
-  return requests.map((r) => {
-    const head = `${r.method} ${mask(r.path)}${headersOf(r.headers)}${r.operations ? '' : bodyOf(r.body)} -> ${r.status}`;
-    return [head, ...(r.operations || []).map((op) => `    > ${op.method} ${mask(op.path)}${headersOf(op.headers)}${bodyOf(op.body)}`)].join('\n');
-  });
 }
 
 // What differs between two trails: a line-level LCS diff, so a request added or removed reads as one line, not a cascade. A reading aid only,
@@ -382,16 +355,19 @@ for (const name of Object.keys(ROUTES)) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // THE HOMES: the objects a caller is handed the session's pieces on. `members` is where a caller finds each placed member, `dataverse`
-// the raw client, `withTransport(wrap)` another handle on a view of the same session. A home's maker is called once and answers the
+// the raw client, `holder` the one object a reader is handed (its families and its request port, engine/support/sdk-families.js and
+// dataverse-requests.js), `withTransport(wrap)` another handle on a view of the same session. A home's maker is called once and answers the
 // function that opens one SDK on it: the facade's factory is made once (a caller makes one per process), the session has none.
 const sessionHandle = (view) => ({
   members: view.members,
+  holder: view,
   dataverse: view.dataverse,
   withTransport: (wrap) => sessionHandle(view.withTransport(wrap)),
   dispose: () => view.dispose(),
 });
 const facadeHandle = (sdk) => ({
   members: sdk,
+  holder: sdk,
   dataverse: sdk.dataverse,
   withTransport: (wrap) => facadeHandle(sdk.withTransport(wrap)),
   dispose: () => sdk.dispose(),
@@ -619,26 +595,24 @@ const openOver = (open, org, dir, instanceUrl = 'https://contoso.crm.dynamics.co
   workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(dir), instanceUrl, httpClient: org.httpClient,
 });
 
-// FACADE ONLY, until the scan's call site moves. The scan (sitemap-pages.js fetchAppsForPages) is a read call site that takes ONE object
-// for both what it reads: the members by name (`queryRecords`) and the request client (dataverse-requests.js requestClientOf, the request
-// port on the object itself). Only the facade lays the two out on one object: the session's view keeps its members under `members` and
-// its request port on the view, so the scan cannot be handed the session as it is. The remembered names themselves are the session's,
-// and the cases below pin them on both homes; they do NOT stand in for this case (a change to the request port can break the scan alone).
-// WHEN THE SCAN'S READER MOVES TO THE SESSION, AND BEFORE THE FACADE IS REMOVED: port this exact scenario to the session — the same
-// org, the same scan from the root and then from a transport view, the same lookup counts and the same check that the view's wrap sees
-// no remembered lookup — and make it a case of both homes (eachHome) for as long as the facade remains.
-test('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup (facade)', { skip }, async () => {
+// The scan (sitemap-pages.js fetchAppsForPages) is a read call site that takes ONE object for both what it reads: the SDK's records
+// family (sdk-families.js familiesOf) and the request client (dataverse-requests.js requestClientOf). The session's view carries both, as
+// the facade over it does, so the scan is handed either home's holder as it is - the same org, the same scan from the root and then from
+// a transport view, the same lookup counts, and a view's wrap that sees no remembered lookup. Until the scan's reader left the facade
+// this case ran on the facade alone; the remembered names are the session's, and the cases below pin them on both homes too, but they
+// do NOT stand in for this case (a change to the families or the request port can break the scan alone).
+eachHome('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup', async (makerOf) => {
   const { fetchAppsForPages } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-pages.js');
   const org = appsOrg();
-  const sdk = openOver(HOMES.facade(), org, path.join(makeTempDir('sdk-routes-set-names-'), 'ws'));
+  const sdk = openOver(makerOf(), org, path.join(makeTempDir('sdk-routes-set-names-'), 'ws'));
   const page = ['aaaaaaaa-0000-4000-8000-000000000009'];
-  const first = await fetchAppsForPages(sdk.members, page, { excludeAppUnique: 'co_self' });
+  const first = await fetchAppsForPages(sdk.holder, page, { excludeAppUnique: 'co_self' });
   assert.equal(first.ok, true);
   assert.deepEqual(first.unreadable, []);
   assert.deepEqual(org.lookups, { appmodule: 1, appmodulecomponent: 1, sitemap: 1 });
   const seen = [];
   const view = sdk.withTransport((t) => ({ ...['get', 'post', 'patch', 'delete'].reduce((o, verb) => ({ ...o, [verb]: (url, ...rest) => (seen.push(url), t[verb](url, ...rest)) }), {}) }));
-  assert.equal((await fetchAppsForPages(view.members, page, { excludeAppUnique: 'co_self' })).ok, true);
+  assert.equal((await fetchAppsForPages(view.holder, page, { excludeAppUnique: 'co_self' })).ok, true);
   assert.deepEqual(org.lookups, { appmodule: 1, appmodulecomponent: 1, sitemap: 1 });
   assert.ok(seen.length > 0 && !seen.some((url) => SET_NAME_LOOKUP.test(decodeURIComponent(url))), seen.join('\n'));
   sdk.dispose();
@@ -736,4 +710,854 @@ eachHome('two SDKs share no collection name, not even from one maker over the sa
   assert.equal(org.lookups.appmodule, 3);
   again.dispose();
   two.dispose();
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THE READ TRAIL: every member the plugin reads through, called once over a fake organization that holds a solution, a table and a
+// pushed view (helpers/sdk-read-slice.js), with the requests each read sent and what its caller saw - a fingerprint of the result, or
+// the error's name, code and message. The recording (fixtures/sdk-read-trail.recorded.json) is what the facade's own members did,
+// recorded by record-sdk-read-trail.js from the revision before any reader left the facade; a reader on any home must do exactly that:
+// the same requests in the same order with the same headers and bodies, the same answer, the same refusal. Never re-recorded.
+const { runReadSlice } = require('./helpers/sdk-read-slice.js');
+const READ_RECORDING = path.join(__dirname, 'fixtures', 'sdk-read-trail.recorded.json');
+const RECORDED_READS = require(READ_RECORDING);
+
+test('the recorded read trail is the recording as committed', () => {
+  const text = fs.readFileSync(READ_RECORDING, 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(require('node:crypto').createHash('sha256').update(text, 'utf8').digest('hex'), '8032b17717234e4c92f71d642642be8865a714ba46e41487bc903d79cfd8a6a8');
+});
+
+// The members the plugin reads through, by the family the SDK places each in. Every one is in the recording, so a reader moved to any
+// of them is held to what it did on the facade.
+const READ_MEMBERS = {
+  session: [
+    'diffArtifact', 'fetchArtifact', 'fetchArtifactList', 'fetchEntityMetadata', 'fetchSolution', 'findElements', 'generateGenPageRuntimeTypes',
+    'getArtifact', 'getDirtyArtifacts', 'getEntityMetadata', 'getFieldMetadata', 'getFormSecurityRoles', 'getManifest', 'listArtifacts',
+    'previewPush', 'previewPushAll', 'queryTree',
+  ],
+  schema: ['getColumnVisualization'],
+  records: ['getRecord', 'planDataFix', 'queryRecords'],
+  security: ['getEntityPrivileges'],
+  webResources: ['getWebResource'],
+  appSettings: ['getAiReadiness', 'getAppSettings', 'getAppTheme', 'retrieveSetting'],
+  solutions: ['exportSolution', 'getDeploymentSettingsTemplate', 'getSolution'],
+  discovery: ['findArtifact', 'findColumns', 'findTables', 'getEnvironmentLanguages', 'getSearchSettings', 'resolveArtifact'],
+  connectivity: ['getConnectorOperationSchema', 'getConnectorTableSchema', 'listConnections', 'listConnectorOperations', 'listConnectorTables'],
+  inspection: ['inspectArtifact'],
+  promotion: ['planPromotion'],
+};
+test('the recorded read trail reads every member the plugin reads through, each in the family the SDK places it in, and sends requests', () => {
+  const { PLACEMENT } = require('../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
+  const recorded = new Set(RECORDED_READS.reads.map((r) => r.read.replace(/ \(.*\)$/, '')));
+  for (const [family, members] of Object.entries(READ_MEMBERS)) {
+    for (const member of members) {
+      assert.ok(PLACEMENT[family].includes(member), `${member} is placed in ${family}`);
+      assert.ok(recorded.has(`${family}.${member}`), `${family}.${member} is in the recording`);
+    }
+  }
+  assert.ok(RECORDED_READS.reads.filter((r) => r.sent.length > 0).length > 30, 'most reads reach the organization');
+  assert.ok(RECORDED_READS.reads.some((r) => r.outcome.error) && RECORDED_READS.reads.some((r) => r.outcome.ok), 'answers and refusals both');
+});
+
+// Each way a reader reaches a member: `open` makes the SDK, `write` runs the slice's setup writes, `read` calls one read.
+// `facade` is how every reader read before any left the facade; `session-families` and `facade-families` are how a reader that has left
+// it reads (engine/support/sdk-families.js familiesOf): the member where the SDK places it, from the session's own view or from the
+// facade over one. A planted change to what a family hands out - the SDK's own unbound member, a member of another family, a call
+// with no promotion source - is a different request, answer or refusal here.
+const READ_HOMES = {
+  facade: {
+    open: () => withVendoredCompiler(createMakerSdkFactory(SDK_CORE, { parseUrl })),
+    write: (sdk, member, args) => sdk[member](...args),
+    read: (sdk, family, member, args) => sdk[member](...args),
+  },
+  'session-families': {
+    open: () => withVendoredCompiler((options) => openSdkSession(SDK_CORE, { parseUrl }, options)),
+    write: (view, member, args) => view.members[member](...args),
+    read: (view, family, member, args) => placedFamilies(view)[family][member](...args),
+  },
+  'facade-families': {
+    open: () => withVendoredCompiler(createMakerSdkFactory(SDK_CORE, { parseUrl })),
+    write: (sdk, member, args) => sdk[member](...args),
+    read: (sdk, family, member, args) => placedFamilies(sdk)[family][member](...args),
+  },
+};
+for (const [name, home] of Object.entries(READ_HOMES)) {
+  test(`a reader on the ${name} home sends, answers and refuses each read exactly as the recording`, { skip }, async () => {
+    const { reads, unexpected } = await runReadSlice(home);
+    assert.deepEqual(reads.map((r) => r.read), RECORDED_READS.reads.map((r) => r.read), 'the same reads');
+    reads.forEach((read, i) => assert.deepEqual(read, RECORDED_READS.reads[i], `${read.read} (read ${i})`));
+    assert.deepEqual(unexpected, RECORDED_READS.unexpected);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THE FAMILIES a reader reads through (engine/support/sdk-families.js): each home's holder carries, by the family the SDK places each
+// member in (sdk-families.js PLACEMENT), the very functions its members are - so a read through a family is refused once the session is
+// disposed, answered asynchronously, filled in and routed exactly as the same member by its retired name. A transport view carries its
+// own, which go through its wrap; a member the bundle lacks is absent from its family as it is from the members; a copy of a holder does
+// not carry them, and a holder without them answers itself as every family.
+test('the families are the SDK\'s placements, by the same names', () => {
+  const { PLACEMENT } = require('../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
+  assert.deepEqual([...FAMILY_NAMES], Object.keys(PLACEMENT));
+});
+
+const placedMembers = (holder, members) => {
+  const families = placedFamilies(holder);
+  assert.notEqual(families, undefined);
+  assert.deepEqual(Object.keys(families), [...FAMILY_NAMES]);
+  const { PLACEMENT } = require('../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
+  for (const [family, placed] of Object.entries(PLACEMENT)) {
+    assert.deepEqual(Object.keys(families[family]), placed.filter((member) => typeof members[member] === 'function'), family);
+    for (const member of Object.keys(families[family])) assert.equal(families[family][member], members[member], `${family}.${member} is the member itself`);
+  }
+  // Not listed, not copied: a caller that lists or spreads the holder sees what it always saw, and the copy answers itself.
+  assert.equal(Object.keys(holder).includes(FAMILIES), false);
+  assert.equal(Object.prototype.propertyIsEnumerable.call(holder, FAMILIES), false);
+  const copy = { ...holder };
+  assert.equal(placedFamilies(copy).records, copy);
+};
+
+eachHome('each holder, and each transport view of it, carries the families: the very members it holds, placed as the SDK places them', async (makerOf) => {
+  const org = appsOrg();
+  const sdk = openOver(makerOf(), org, path.join(makeTempDir('sdk-routes-families-'), 'ws'));
+  placedMembers(sdk.holder, sdk.members);
+  const seen = [];
+  const view = sdk.withTransport((t) => ({ ...['get', 'post', 'patch', 'delete'].reduce((o, verb) => ({ ...o, [verb]: (url, ...rest) => (seen.push(url), t[verb](url, ...rest)) }), {}) }));
+  placedMembers(view.holder, view.members);
+  assert.notEqual(placedFamilies(view.holder).records.queryRecords, placedFamilies(sdk.holder).records.queryRecords, 'a view\'s own');
+  // A read through the view's family goes through the view's wrap; one through the root's does not.
+  await placedFamilies(sdk.holder).records.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
+  assert.deepEqual(seen, []);
+  await placedFamilies(view.holder).records.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
+  assert.ok(seen.some((url) => /appmodules\?/.test(decodeURIComponent(url))), seen.join('\n'));
+  // Disposed, a family read is refused as a rejection and sends nothing.
+  sdk.dispose();
+  const before = org.lookups.appmodule;
+  const refused = placedFamilies(sdk.holder).discovery.findTables('');
+  assert.equal(typeof refused.then, 'function');
+  await assert.rejects(refused);
+  await assert.rejects(placedFamilies(view.holder).records.queryRecords('appmodule', { top: 1 }));
+  assert.equal(org.lookups.appmodule, before);
+});
+
+eachHome('a member the bundle\'s family lacks is absent from the family, as it is from the members', async (makerOf, home) => {
+  const core = { ...SDK_CORE, createDiscoveryApi: (connection) => ({ ...SDK_CORE.createDiscoveryApi(connection), findTables: undefined }) };
+  const open = home === 'session' ? (options) => sessionHandle(openSdkSession(core, { parseUrl }, options)) : ((make) => (options) => facadeHandle(make(options)))(createMakerSdkFactory(core, { parseUrl }));
+  const sdk = openOver(open, appsOrg(), path.join(makeTempDir('sdk-routes-families-lacking-'), 'ws'));
+  assert.equal(sdk.members.findTables, undefined);
+  assert.equal('findTables' in placedFamilies(sdk.holder).discovery, false);
+  assert.equal(typeof placedFamilies(sdk.holder).discovery.findColumns, 'function', 'the rest of the family is there');
+  sdk.dispose();
+});
+
+test('a holder without families answers itself as every family, and a missing holder fails as reading its member did', () => {
+  const stand = { queryRecords: async () => [] };
+  for (const family of FAMILY_NAMES) assert.equal(placedFamilies(stand)[family], stand);
+  const retired = (() => { try { return undefined.findTables(''); } catch (e) { return e.message; } })();
+  assert.throws(() => placedFamilies(undefined).discovery.findTables(''), { name: 'TypeError', message: retired });
+  // A double that answers every key with a function (a catch-all Proxy) has no families either: its answer under the families' key
+  // is not an object of families, so it is read by name as before, not called as one.
+  const read = async () => ['by name'];
+  const catchAll = new Proxy({}, { get: () => read });
+  for (const family of FAMILY_NAMES) assert.equal(placedFamilies(catchAll)[family], catchAll);
+  assert.equal(placedFamilies(catchAll).records.queryRecords, read);
+  for (const answer of [null, 7, 'families']) {
+    const odd = { [FAMILIES]: answer, queryRecords: read };
+    assert.equal(placedFamilies(odd).records, odd, `families answered as ${String(answer)} are none`);
+  }
+});
+// ---------------------------------------------------------------------------------------------------------------------------------
+// WHO OWNS THE FAMILIES (engine/support/sdk-families.js familiesOf). Only the holder's OWN DATA marker claims the family route: no getter
+// is asked, nothing inherited is read, and a marker that is not an object of families (null, a primitive, a function) leaves the holder
+// flat - every family is the holder itself, the flat call shape app.read's read-only facade is. A claimed map is the only route: a family
+// it does not hold as own plain data supplies no members, and the holder's members by name are never a fallback.
+test('only the holder\'s own data marker claims the families: an inherited map, a getter or a function marker leaves the holder flat', () => {
+  const read = async () => ['by name'];
+  const inherited = { [FAMILIES]: { records: { queryRecords: async () => ['the prototype\'s'] } } };
+  const derived = Object.create(inherited, { queryRecords: { value: read, enumerable: true } });
+  for (const family of FAMILY_NAMES) assert.equal(placedFamilies(derived)[family], derived, `an inherited map: ${family} is the holder`);
+  assert.equal(placedFamilies(derived).records.queryRecords, read, 'the derived holder\'s own override answers');
+  let asked = 0;
+  const behindGetter = Object.defineProperty({ queryRecords: read }, FAMILIES, { get: () => { asked += 1; return { records: {} }; } });
+  assert.equal(placedFamilies(behindGetter).records, behindGetter);
+  assert.equal(asked, 0, 'the getter is never asked');
+  const fnMarker = { [FAMILIES]: Object.assign(() => {}, { records: { queryRecords: async () => ['a function\'s'] } }), queryRecords: read };
+  assert.equal(placedFamilies(fnMarker).records, fnMarker, 'a function is not a map of families');
+  // An unmarked array or primitive holder is flat; null and undefined are themselves under every family, so reading a member fails as before.
+  const list = [];
+  assert.equal(placedFamilies(list).records, list);
+  assert.equal(placedFamilies(7).records, 7);
+  assert.equal(placedFamilies(null).records, null);
+});
+
+test('an own map claims the family route and never falls back to members by name; an entry that is not own plain data supplies no members', () => {
+  const read = async () => ['by name'];
+  const records = { queryRecords: async () => ['the records family\'s'] };
+  const incomplete = { [FAMILIES]: { records }, queryRecords: read, findTables: read };
+  assert.equal(placedFamilies(incomplete).records, records, 'its valid family works');
+  assert.equal(placedFamilies(incomplete).discovery.findTables, undefined, 'a family the map lacks holds nothing: the member by name is not read');
+  assert.throws(() => placedFamilies(incomplete).discovery.findTables(''), TypeError, 'and an ordinary call fails as a missing member does');
+  const arrayMap = { [FAMILIES]: Object.assign([], { records }), queryRecords: read };
+  for (const family of FAMILY_NAMES) assert.equal(placedFamilies(arrayMap)[family].queryRecords, undefined, `an array map: ${family} holds nothing`);
+  let asked = 0;
+  const entries = {
+    'a getter': Object.defineProperty({}, 'records', { get: () => { asked += 1; return records; }, enumerable: true }),
+    'an inherited entry': Object.create({ records }),
+    null: { records: null },
+    'an array': { records: Object.assign([], { queryRecords: records.queryRecords }) },
+    'a function': { records: Object.assign(function records() {}, { queryRecords: records.queryRecords }) },
+    'a string': { records: 'records' },
+  };
+  for (const [what, map] of Object.entries(entries)) {
+    const holder = { [FAMILIES]: map, queryRecords: read };
+    const family = placedFamilies(holder).records;
+    assert.equal(family !== null && typeof family === 'object', true, `${what}: the family is an object with no members`);
+    assert.equal(family.queryRecords, undefined, `${what}: no member, and none by name`);
+  }
+  assert.equal(asked, 0, 'a getter entry is never asked');
+});
+
+eachHome('each holder\'s families are its own data, and the map and each family table the engine makes are frozen', async (makerOf) => {
+  const sdk = openOver(makerOf(), appsOrg(), path.join(makeTempDir('sdk-routes-families-frozen-'), 'ws'));
+  const view = sdk.withTransport((t) => ({ get: (...a) => t.get(...a), post: (...a) => t.post(...a), patch: (...a) => t.patch(...a), delete: (...a) => t.delete(...a) }));
+  for (const [what, holder] of [['the root', sdk.holder], ['a transport view', view.holder]]) {
+    const own = Object.getOwnPropertyDescriptor(holder, FAMILIES);
+    assert.ok(own && 'value' in own, `${what}: own data`);
+    assert.ok(Object.isFrozen(own.value), `${what}: the map is frozen`);
+    for (const family of FAMILY_NAMES) assert.ok(Object.isFrozen(own.value[family]), `${what}: ${family} is frozen`);
+  }
+  sdk.dispose();
+});
+
+// VERIFY'S SINGLE-FLIGHT (engine/verify/single-flight-reads.js) belongs to one verify reader's record read, not to an SDK it wraps: the
+// reader takes its SDK's records owner and that owner's `queryRecords` ONCE, by an ordinary lookup, and every record query the reader
+// makes on its own SDK - its public `queryRecords`, its own reads, and the sitemap, app-id, component, main-form and app-role helpers it
+// hands the query to - goes through one scheduler, called on that owner. Only the first successful query of a table holds back the
+// others; each still sends its own query. Everything else (the host's ports, the raw client, every other member, an isolated reader)
+// reads the SDK the reader was given, unchanged.
+const { createVerifyReader, singleFlightFirstReads } = require('../../../../../plugins/model-apps/engine/verify/verify-reader.js');
+const { READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
+const APP_ROW = { appmoduleid: '33333333-3333-3333-3333-333333333333', appmoduleidunique: '55555555-5555-5555-5555-555555555555' };
+// A record read whose every query is held until the test lets it go; `sent` is each query and the receiver it was called on.
+function heldRecordReads() {
+  const sent = [];
+  const held = [];
+  const answer = (set) => (set === 'appmodule' ? [APP_ROW] : []);
+  const queryRecords = function queryRecords(set) { sent.push([set, this]); return new Promise((resolve) => held.push(() => resolve(answer(set)))); };
+  const release = async (until) => {
+    for (let turn = 0; turn < 2000 && !until(); turn += 1) { if (held.length) held.shift()(); await new Promise(setImmediate); }
+  };
+  return { sent, held, queryRecords, release };
+}
+// The raw client: a page with no rows, a table that does not exist.
+const emptyClient = () => ({ get: async (p) => (p.startsWith('/EntityDefinitions') ? { status: 404, body: {} } : { status: 200, body: { value: [] } }) });
+function readerOver(sdk, seen = []) {
+  const host = Object.fromEntries(READER_HOST_MEMBERS.map((member) => [member, () => async () => []]));
+  host.configurationCheck = (given) => { seen.push(given); return async () => []; };
+  return createVerifyReader(sdk, 'contoso_app', { isolatedReader: async () => { throw new Error('no isolated reader here'); } }, host);
+}
+const turns = async (n) => { for (let turn = 0; turn < n; turn += 1) await new Promise(setImmediate); };
+const failure = (p) => Promise.resolve(p).then(() => null, (e) => e);
+const settled = (p) => Promise.resolve(p).then(() => 'settled', () => 'settled');
+
+// Two different ways into one reader: the first query of `appmodule` holds back the other entry's, which waits and then sends its own.
+const ENTRIES = {
+  'the public record read': (read) => read.queryRecords('appmodule', { top: 1 }),
+  'the app\'s roles': (read) => read.appRoleIds(),
+  'the sitemap': (read) => read.sitemapXml(),
+  'the app\'s table components': (read) => read.appEntityComponents(['account']),
+  'the app\'s main forms': (read) => read.appMainForms(undefined, {}),
+  'the app theme\'s app id': (read) => read.appTheme({}),
+};
+const PAIRS = [
+  ['the public record read', 'the app\'s roles'], ['the public record read', 'the sitemap'], ['the public record read', 'the app\'s table components'],
+  ['the public record read', 'the app\'s main forms'], ['the public record read', 'the app theme\'s app id'], ['the app\'s roles', 'the app\'s table components'],
+];
+for (const [first, second] of PAIRS) {
+  test(`verify's single-flight holds ${second} back behind ${first}: one table's first query goes alone, across two ways in`, async () => {
+    const reads = heldRecordReads();
+    const sdk = { queryRecords: reads.queryRecords, dataverse: emptyClient() };
+    const read = readerOver(sdk);
+    const one = settled(ENTRIES[first](read));
+    const two = settled(ENTRIES[second](read));
+    await turns(50);
+    assert.deepEqual(reads.sent.map(([set]) => set), ['appmodule'], 'the second way in waits for the first query of the table');
+    let done = 0;
+    one.then(() => { done += 1; });
+    two.then(() => { done += 1; });
+    await reads.release(() => done === 2);
+    assert.equal(done, 2);
+    assert.deepEqual(reads.sent.slice(0, 2).map(([set, self]) => [set, self === sdk]), [['appmodule', true], ['appmodule', true]], 'each sends its own query, on the SDK');
+  });
+}
+
+// A helper's LATER read - one past the app lookup - is scheduled too: it waits behind a query of its table already in flight.
+const LATER_READS = {
+  'the sitemap\'s own read of its table': ['sitemap', (read) => read.sitemapXml()],
+  'the table components\' read of the app\'s component list': ['appmodulecomponent', (read) => read.appEntityComponents(['account'])],
+};
+for (const [name, [table, entry]] of Object.entries(LATER_READS)) {
+  test(`verify's single-flight holds ${name} behind a query of that table already in flight`, async () => {
+    const SITEMAP_ID = '66666666-6666-6666-6666-666666666666';
+    const sent = [];
+    const held = [];
+    const answer = (set) => (set === 'appmodule' ? [APP_ROW] : set === 'sitemap' ? [{ sitemapxml: '<SiteMap />' }] : [{ objectid: SITEMAP_ID, componenttype: 62 }]);
+    const queryRecords = (set) => { sent.push(set); return new Promise((resolve) => held.push([set, () => resolve(answer(set))])); };
+    const read = readerOver({ queryRecords, dataverse: emptyClient() });
+    const first = read.queryRecords(table, { top: 1 });
+    const second = settled(entry(read));
+    // Every query but the first of `table` is answered, so the helper reaches its own read of that table.
+    for (let turn = 0; turn < 200; turn += 1) {
+      const at = held.findIndex(([set], index) => index > 0 || set !== table);
+      if (at >= 0) held.splice(at, 1)[0][1]();
+      await new Promise(setImmediate);
+    }
+    assert.ok(sent.length >= 2, `the app was read first (${sent.join(', ')})`);
+    assert.deepEqual(sent.filter((set) => set === table), [table], 'the helper\'s read of the table waits for the first');
+    held.shift()[1]();
+    await first;
+    for (let turn = 0; turn < 50 && held.length === 0; turn += 1) await new Promise(setImmediate);
+    while (held.length) held.shift()[1]();
+    await second;
+    assert.deepEqual(sent.filter((set) => set === table), [table, table], 'and then sends its own');
+  });
+}
+
+test('verify\'s single-flight looks the record read up once, when the reader is made, however many queries the reader sends', async () => {
+  const reads = heldRecordReads();
+  let lookups = 0;
+  const sdk = Object.defineProperty({ dataverse: emptyClient() }, 'queryRecords', { get: () => { lookups += 1; return reads.queryRecords; } });
+  const read = readerOver(sdk);
+  assert.equal(lookups, 1, 'one lookup when made');
+  const all = Promise.all([read.queryRecords('account', {}), read.queryRecords('account', {}), read.queryRecords('contact', {}), settled(read.appRoleIds()), settled(read.sitemapXml())]);
+  let done = false;
+  all.then(() => { done = true; });
+  await reads.release(() => done);
+  assert.ok(reads.sent.length >= 5, `the queries were sent (${reads.sent.length})`);
+  assert.equal(lookups, 1, 'and never again');
+});
+
+test('verify\'s single-flight leaves the reader\'s SDK as it is: the host is handed that very SDK, and each query runs on its records owner', async () => {
+  const holders = {
+    'a plain SDK': (q) => ({ queryRecords: q, dataverse: emptyClient() }),
+    'a callable SDK': (q) => Object.assign(function sdk() {}, { queryRecords: q, dataverse: emptyClient() }),
+    'a frozen SDK': (q) => Object.freeze({ queryRecords: q, dataverse: emptyClient() }),
+    'a record read that is not enumerable': (q) => Object.defineProperty({ dataverse: emptyClient() }, 'queryRecords', { value: q }),
+    'an inherited record read': (q) => Object.assign(Object.create({ queryRecords: q }), { dataverse: emptyClient() }),
+    'a record read a Proxy answers': (q) => new Proxy({ dataverse: emptyClient() }, { get: (t, key, r) => (key === 'queryRecords' ? q : Reflect.get(t, key, r)) }),
+    'a claimed records family': (q) => Object.defineProperty({ dataverse: emptyClient() }, FAMILIES, { value: Object.freeze({ records: Object.freeze({ queryRecords: q }) }) }),
+  };
+  for (const [what, make] of Object.entries(holders)) {
+    const reads = heldRecordReads();
+    const sdk = make(reads.queryRecords);
+    const seen = [];
+    const read = readerOver(sdk, seen);
+    assert.equal(seen.length, 1, `${what}: the host's configuration check`);
+    assert.equal(seen[0], sdk, `${what}: is handed the reader's own SDK`);
+    const owner = placedFamilies(sdk).records;
+    const both = Promise.all([read.queryRecords('account', {}), settled(read.appRoleIds())]);
+    let done = false;
+    both.then(() => { done = true; });
+    await reads.release(() => done);
+    assert.ok(reads.sent.length >= 2, `${what}: sent`);
+    for (const [set, self] of reads.sent) assert.equal(self, owner, `${what}: ${set} on the records owner`);
+  }
+});
+
+test('verify\'s single-flight keeps the record read it took: a method or family map changed after the reader is made does not retarget it', async () => {
+  for (const change of ['the method replaced', 'a family map added']) {
+    const reads = heldRecordReads();
+    const sdk = { queryRecords: reads.queryRecords, dataverse: emptyClient() };
+    const read = readerOver(sdk);
+    const later = async () => { throw new Error('the later record read'); };
+    if (change === 'the method replaced') sdk.queryRecords = later;
+    else Object.defineProperty(sdk, FAMILIES, { value: { records: { queryRecords: later } } });
+    const both = Promise.all([read.queryRecords('appmodule', {}), read.appRoleIds()]);
+    let done = false;
+    both.then(() => { done = true; });
+    await reads.release(() => done);
+    const [rows, roles] = await both;
+    assert.deepEqual(rows, [APP_ROW], `${change}: the public read`);
+    assert.deepEqual(roles, { ok: true, roleIds: [] }, `${change}: the app's roles`);
+    assert.deepEqual(reads.sent.map(([set]) => set), ['appmodule', 'appmodule'], `${change}: both through the record read the reader took`);
+  }
+});
+
+test('verify\'s single-flight shares no failure: a failed first query leaves the table to the next, which sends its own', async () => {
+  const sent = [];
+  const held = [];
+  const sdk = { queryRecords(set) { sent.push(set); return new Promise((resolve, reject) => held.push({ resolve, reject })); }, dataverse: emptyClient() };
+  const read = readerOver(sdk);
+  const first = failure(read.queryRecords('account', {}));
+  const second = read.queryRecords('account', {});
+  await turns(20);
+  assert.deepEqual(sent, ['account'], 'the second waits');
+  held.shift().reject(new Error('the first read failed'));
+  assert.equal((await first).message, 'the first read failed', 'the first reports its own failure');
+  await turns(20);
+  assert.deepEqual(sent, ['account', 'account'], 'the waiter became the first, and sent');
+  held.shift().resolve([{ n: 2 }]);
+  assert.deepEqual(await second, [{ n: 2 }], 'with its own answer');
+  const third = read.queryRecords('account', {});
+  await turns(5);
+  assert.deepEqual(sent, ['account', 'account', 'account'], 'a read of a table already answered goes at once');
+  held.shift().resolve([]);
+  await third;
+});
+
+test('an SDK with no record read gets no scheduler, and its reader fails each query as the read by its family does', async () => {
+  const sdk = { dataverse: emptyClient() };
+  assert.equal(singleFlightFirstReads(sdk), undefined, 'no scheduler');
+  assert.equal(singleFlightFirstReads(undefined), undefined);
+  const read = readerOver(sdk);
+  const missing = /familiesOf\(\.\.\.\)\.records\.queryRecords is not a function/;
+  // Thrown as the call is made, not rejected: the reader's query is the read's own call, as at the base (`(set, o) => sdk.queryRecords(set, o)`).
+  assert.throws(() => read.queryRecords('account', {}), { name: 'TypeError', message: missing });
+  const roles = await read.appRoleIds();
+  assert.equal(roles.ok, false);
+  assert.match(roles.reason, missing);
+});
+
+test('the app\'s component rows are read through the query a caller hands, and without one as before', async () => {
+  const { appComponentRows } = require('../../../../../plugins/model-apps/engine/managed/app-components.js');
+  const row = { objectid: '44444444-0000-4000-8000-000000000012', componenttype: 1 };
+  const gets = [];
+  const client = { get: async (p) => { gets.push(p); return { status: 200, body: { value: [row] } }; } };
+  const asked = [];
+  const query = async (set, options) => { asked.push([set, options.top]); return [row]; };
+  assert.deepEqual(await appComponentRows(client, APP_ROW.appmoduleidunique, 1, { top: 1, query }), [row]);
+  assert.deepEqual(asked, [['appmodulecomponent', 1]], 'the query handed');
+  assert.deepEqual(gets, [], 'not the raw client');
+  assert.deepEqual(await appComponentRows(client, APP_ROW.appmoduleidunique, 1), [row]);
+  assert.equal(gets.length, 1, 'a reader without a record read: its raw client, as before');
+});
+
+// A HELPER HANDED THE SDK ITSELF (the build's solution membership, managed/membership.js, and its app-scope AI proof,
+// features/app/ai-app-settings.js) reads the SDK's records family, as every other reader does; a reader that declares no families (the
+// verifier's) is still read as itself. A holder whose families claim the route and that holds no record read by name shows which.
+test('a helper handed the SDK reads its records family, and a reader without families as itself', async () => {
+  const { readSolutionMembers } = require('../../../../../plugins/model-apps/engine/managed/membership.js');
+  const { resolveAppModuleId, proveAppOverride, effectiveSettingValue } = require('../../../../../plugins/model-apps/engine/features/app/ai-app-settings.js');
+  const solution = '11111111-1111-1111-1111-111111111111';
+  const reader = (sent) => ({
+    async queryRecords(set, query) {
+      sent.push(set);
+      if (set === 'solution') return [{ solutionid: solution }];
+      if (set === 'solutioncomponent') return [{ objectid: '22222222-2222-2222-2222-222222222222', componenttype: 26, rootcomponentbehavior: null }];
+      if (set === 'appmodule') return [{ appmoduleid: '33333333-3333-3333-3333-333333333333' }];
+      if (set === 'settingdefinition') return [{ settingdefinitionid: '44444444-4444-4444-4444-444444444444', defaultvalue: '0' }];
+      return query && query.top === 1 ? [{ value: '1' }] : [];
+    },
+  });
+  const run = async (read) => [
+    await readSolutionMembers(read, 'contoso_app', [26]),
+    await resolveAppModuleId(read, 'contoso_app'),
+    await proveAppOverride(read, '33333333-3333-3333-3333-333333333333', 'Setting', {}, async () => {}),
+    await effectiveSettingValue(read, '33333333-3333-3333-3333-333333333333', 'Setting'),
+  ];
+  const bySet = ['solution', 'solutioncomponent', 'appmodule', 'settingdefinition', 'appsetting', 'settingdefinition', 'appsetting'];
+  const flatSent = [];
+  const flat = await run(reader(flatSent));
+  const familySent = [];
+  const claimed = Object.defineProperty({ queryRecords: async () => { throw new Error('read by name'); } }, FAMILIES, { value: { records: reader(familySent) } });
+  const routed = await run(claimed);
+  assert.deepEqual(flatSent, bySet, 'a reader without families is read as itself');
+  assert.deepEqual(familySent, bySet, 'the SDK is read through its records family, never by name');
+  assert.deepEqual(routed, flat, 'and answers what the reader answers');
+  assert.equal(flat[0].members.size, 1);
+  assert.deepEqual(flat[1], { appModuleId: '33333333-3333-3333-3333-333333333333' });
+});
+
+// The app-scope AI reads keep the words a reader with no record read has always failed in: V8 names the expression it called, and the
+// expression was `read.queryRecords` - the helper calls the records family under that name (ai-app-settings.js recordQuery).
+test('the app-scope AI reads, handed a reader with no record read, fail in the words they always did', async () => {
+  const { resolveAppModuleId, proveAppOverride, effectiveSettingValue } = require('../../../../../plugins/model-apps/engine/features/app/ai-app-settings.js');
+  const app = '33333333-3333-3333-3333-333333333333';
+  const missing = 'read.queryRecords is not a function';
+  // A reader whose record read is there for its first `present` lookups and gone after: each later read fails as a missing member.
+  const readerFor = (present) => {
+    let lookups = 0;
+    return Object.defineProperty({}, 'queryRecords', { get: () => { lookups += 1; return lookups <= present ? async (set) => (set === 'settingdefinition' ? [{ settingdefinitionid: '44444444-4444-4444-4444-444444444444', defaultvalue: '0' }] : []) : 7; } });
+  };
+  for (const none of [{}, { queryRecords: 7 }]) {
+    assert.deepEqual(await resolveAppModuleId(none, 'contoso_app'), { error: `the app module could not be read: ${missing}` });
+    assert.deepEqual(await proveAppOverride(none, app, 'Setting', {}, async () => {}), { error: `the setting definition could not be read: ${missing}` });
+    assert.deepEqual(await effectiveSettingValue(none, app, 'Setting'), { error: `the setting definition could not be read: ${missing}` });
+  }
+  assert.deepEqual(await proveAppOverride(readerFor(1), app, 'Setting', {}, async () => {}), { error: `the app-scope override row could not be read: ${missing}` });
+  assert.deepEqual(await effectiveSettingValue(readerFor(1), app, 'Setting'), { error: `the app-scope override row could not be read: ${missing}` });
+  assert.deepEqual(await effectiveSettingValue(readerFor(2), app, 'Setting'), { error: `the environment-scope value could not be read: ${missing}` });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// THE GUARD (helpers/sdk-read-guard.js): a finite access grammar. A read of the SDK is taken in one of the allowed forms - a direct
+// `familiesOf(x).family.member` chain, a simple local `const f = familiesOf(x).family` used only as `f.member`, a direct call to a
+// LISTED private helper with the family at its listed position, or `memberAt(x, 'read')` - with familiesOf and memberAt resolved by
+// lexical binding to support/sdk-families.js, never by spelling. Every other use of a selector, a families object or a family is a
+// finding at its source, and every statically named read outside those forms is a finding by name, whatever its receiver, unless it is
+// one scoped exception (helpers/sdk-read-guard-exceptions.js: file, enclosing binding, expression, exact count).
+const guard = require('./helpers/sdk-read-guard.js');
+const { PLACEMENT: PLACED } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
+const PLANT = '\'use strict\';\nconst { familiesOf, memberAt } = require(\'./support/sdk-families.js\');\n';
+const findingsOf = (text, options, file = 'engine/planted.js') => guard.scanSource(text, file, options).findings.map((f) => f.what);
+let pluginScan;
+const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
+// The routed read sites, pinned exactly; an independent token count below finds the same sites.
+const ROUTED_SITES = 349;
+
+test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
+  const { findings, stale, routed, files } = scanned();
+  assert.deepEqual(findings, []);
+  assert.deepEqual(stale, [], 'every exception and every listed helper matches exactly');
+  assert.equal(guard.READS.length, 43, 'the 42 classified reads and the local generateGenPageRuntimeTypes');
+  assert.ok(files > 900, `the scan read the plugin (${files} files)`);
+  assert.equal(routed.length, ROUTED_SITES);
+  assert.equal(guard.EXCEPTIONS.length, 54, 'the scoped exceptions');
+  assert.equal(guard.EXCEPTIONS.reduce((n, e) => n + e.count, 0), 80, 'the occurrences they excuse');
+  for (const e of guard.EXCEPTIONS) {
+    assert.ok(typeof e.file === 'string' && typeof e.binding === 'string' && typeof e.text === 'string' && e.text, JSON.stringify(e));
+    assert.ok(Number.isInteger(e.count) && e.count >= 1 && typeof e.why === 'string' && e.why, JSON.stringify(e));
+  }
+});
+
+test('the listed private helpers and the explicit SDK boundaries are exactly these', () => {
+  assert.deepEqual(guard.LISTED_HELPERS.map(({ file, helper, index, family }) => [file, helper, index, family]), [
+    ['engine/features/app/ai-app-settings.js', 'recordQuery', 0, 'records'],
+    ['engine/features/app/sitemap-pages.js', 'listApps', 0, 'records'],
+  ]);
+  assert.deepEqual(guard.BOUNDARIES.map(({ file, name }) => [file, name]), [['engine/build/dashboard-facet.js', 'ws']]);
+  for (const entry of [...guard.LISTED_HELPERS, ...guard.BOUNDARIES]) assert.ok(typeof entry.why === 'string' && entry.why, JSON.stringify(entry));
+});
+
+test('the routed read sites are exactly those an independent token count finds', () => {
+  const acornTokens = require('./vendor/acorn.cjs');
+  const placedIn = new Map(Object.entries(PLACED).flatMap(([family, members]) => members.map((member) => [member, family])));
+  const reads = new Set(guard.READS);
+  // The reads through a listed helper's parameter: sitemap-pages.js listApps(sdk) and ai-app-settings.js recordQuery(read, ...), each
+  // handed only familiesOf(...).records.
+  const PARAMETER_SITES = [['engine/features/app/sitemap-pages.js', 'sdk', 'queryRecords', 1], ['engine/features/app/ai-app-settings.js', 'read', 'queryRecords', 1]];
+  const found = [];
+  for (const file of guard.productionSources()) {
+    const name = path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
+    const text = fs.readFileSync(file, 'utf8');
+    let tokens;
+    try { tokens = [...acornTokens.tokenizer(text, { ecmaVersion: 'latest', allowHashBang: true, locations: true })]; } catch { tokens = [...acornTokens.tokenizer(text, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, locations: true })]; }
+    const parameter = PARAMETER_SITES.filter(([f]) => f === name);
+    let parameterHits = 0;
+    for (let i = 2; i < tokens.length; i += 1) {
+      const [object, dot, member] = [tokens[i - 2], tokens[i - 1], tokens[i]];
+      if (object.type.label !== 'name' || !['.', '?.'].includes(dot.type.label) || member.type.label !== 'name' || !reads.has(member.value)) continue;
+      const viaFamily = FAMILY_NAMES.includes(object.value) && placedIn.get(member.value) === object.value;
+      const viaParameter = parameter.some(([, receiver, read]) => receiver === object.value && read === member.value);
+      if (viaParameter) parameterHits += 1;
+      if (viaFamily || viaParameter) found.push(`${name}:${member.loc.start.line}:${member.value}`);
+    }
+    for (const [, , , count] of parameter) assert.equal(parameterHits, count, `${name}: the parameter site`);
+  }
+  const routed = scanned().routed.map((r) => `${r.file}:${r.line}:${r.member}`);
+  assert.equal(found.length, ROUTED_SITES);
+  assert.deepEqual([...routed].sort(), [...found].sort());
+});
+
+test('each routed read site, its family replaced at each place it is supplied, is the specific flat-read finding', () => {
+  const texts = new Map();
+  const textOf = (file) => {
+    if (!texts.has(file)) texts.set(file, fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8'));
+    return texts.get(file);
+  };
+  const sites = scanned().routed;
+  const bySupply = new Map();
+  for (const site of sites) {
+    assert.ok(Array.isArray(site.supplies) && site.supplies.length >= 1, `${site.file}:${site.line}: the family it is taken from`);
+    for (const [start, end] of site.supplies) {
+      const key = `${site.file}|${start}|${end}`;
+      if (!bySupply.has(key)) bySupply.set(key, { file: site.file, start, end, want: [] });
+      bySupply.get(key).want.push([site.line, `the read ${site.member} not through its family`]);
+    }
+    // A listed helper's call argument flattened leaves the helper's parameter unproven, so each OTHER call's family handoff is an
+    // unproven handoff at its argument (the parameter's own use, supplies[0], leaves the proof standing).
+    if (site.how !== 'listed helper') continue;
+    const text = textOf(site.file);
+    const args = site.supplies.slice(1);
+    for (const [start, end] of args) {
+      const entry = bySupply.get(`${site.file}|${start}|${end}`);
+      for (const [otherStart] of args) {
+        if (otherStart === start) continue;
+        const helper = /([A-Za-z_$][\w$]*)\s*\(\s*$/.exec(text.slice(0, otherStart))[1];
+        const finding = [text.slice(0, otherStart).split('\n').length, `an unproven handoff of the ${site.family} family to ${helper}`];
+        if (!entry.want.some((w) => w[0] === finding[0] && w[1] === finding[1])) entry.want.push(finding);
+      }
+    }
+  }
+  assert.ok(bySupply.size >= sites.length, 'every site is mutated at least once');
+  for (const { file, start, end, want } of bySupply.values()) {
+    const text = textOf(file);
+    const { findings } = guard.scanSource(`${text.slice(0, start)}__flat${text.slice(end)}`, file);
+    const sortPairs = (pairs) => [...pairs].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+    assert.deepEqual(sortPairs(findings.map((f) => [f.line, f.what])), sortPairs(want), `${file}:${text.slice(start, end)}`);
+  }
+});
+
+// Four sites a guard that inferred SDK receivers by spelling let revert to a read by name, each named here.
+const REVERSIONS = [
+  ['engine/features/dashboards/dashboard-reconcile.js', 1886, 'familiesOf(via).session.fetchArtifact', 'via.fetchArtifact', 'fetchArtifact'],
+  ['engine/features/pages/page-binding-targets.js', 181, 'familiesOf(reader).records.queryRecords', 'reader.queryRecords', 'queryRecords'],
+  ['engine/operations/app-read.js', 147, 'familiesOf(facade).records.queryRecords', 'facade.queryRecords', 'queryRecords'],
+  ['scripts/list-languages.js', 55, 'familiesOf(make()).discovery.getEnvironmentLanguages', 'make().getEnvironmentLanguages', 'getEnvironmentLanguages'],
+];
+for (const [file, line, routedText, flatText, member] of REVERSIONS) {
+  test(`the guard refuses ${flatText} at ${file}:${line}, read by name`, () => {
+    const lines = fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8').split('\n');
+    assert.equal(lines[line - 1].split(routedText).length, 2, 'the site as it is');
+    lines[line - 1] = lines[line - 1].replace(routedText, flatText);
+    const { findings } = guard.scanSource(lines.join('\n'), file);
+    assert.deepEqual(findings.map((f) => [f.line, f.what]), [[line, `the read ${member} not through its family`]]);
+  });
+}
+
+test('a listed helper\'s parameter is a family only while every call hands it the declared one: the app list handed the SDK is a flat read', () => {
+  const file = 'engine/features/app/sitemap-pages.js';
+  const text = fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8');
+  assert.equal(text.split('listApps(familiesOf(sdk).records)').length, 2);
+  const line = text.slice(0, text.indexOf('sdk.queryRecords(')).split('\n').length;
+  assert.ok(scanned().routed.some((r) => r.file === file && r.line === line && r.how === 'listed helper'), 'routed through the parameter');
+  const { findings } = guard.scanSource(text.replace('listApps(familiesOf(sdk).records)', 'listApps(sdk)'), file);
+  assert.deepEqual(findings.map((f) => [f.line, f.what]), [[line, 'the read queryRecords not through its family']]);
+  const session = guard.scanSource(text.replace('listApps(familiesOf(sdk).records)', 'listApps(familiesOf(sdk).session)'), file);
+  assert.deepEqual(session.findings.map((f) => f.what).sort(), ['an unlisted use of the session family', 'the read queryRecords not through its family']);
+});
+
+test('the guard refuses each escaped shape on its own, and passes the same read routed through its family', () => {
+  const make = { helpers: [{ helper: 'make', index: 0, family: 'schema' }, { helper: 'list', index: 0, family: 'records' }] };
+  const shapes = {
+    'a write through an imported helper alias': [
+      '\'use strict\';\nconst { familiesOf: fo } = require(\'./support/sdk-families.js\');\nasync function make(sdk) { return fo(sdk).schema.createTable({}); }\n',
+      ['the write createTable reached through the schema family'],
+      '\'use strict\';\nconst { familiesOf: fo } = require(\'./support/sdk-families.js\');\nasync function list(sdk) { return fo(sdk).discovery.findTables(\'\'); }\n',
+    ],
+    'a flat read on a destructured SDK parameter': [
+      `${PLANT}async function list({ sdk: maker }) { return maker.queryRecords('appmodule', { top: 1 }); }\n`,
+      ['the read queryRecords not through its family'],
+      `${PLANT}async function list({ sdk: maker }) { return familiesOf(maker).records.queryRecords('appmodule', { top: 1 }); }\n`,
+    ],
+    'a write through a listed helper\'s family parameter': [
+      `${PLANT}function make(schema) { return schema.createTable({}); }\nasync function run(sdk) { return make(familiesOf(sdk).schema); }\n`,
+      ['the write createTable reached through the schema family'],
+      `${PLANT}function list(records) { return records.queryRecords('appmodule', {}); }\nasync function run(sdk) { return list(familiesOf(sdk).records); }\n`,
+      make,
+    ],
+    'a family handed to a helper that is not listed': [
+      `${PLANT}function make(schema) { return schema.createTable({}); }\nasync function run(sdk) { return make(familiesOf(sdk).schema); }\n`,
+      ['an unlisted use of the schema family'],
+      `${PLANT}function list(sdk) { return familiesOf(sdk).records.queryRecords('appmodule', {}); }\nasync function run(sdk) { return list(sdk); }\n`,
+    ],
+    'an exported listed helper': [
+      `${PLANT}function list(records) { return records.queryRecords('appmodule', {}); }\nasync function run(sdk) { return list(familiesOf(sdk).records); }\nmodule.exports = { list };\n`,
+      ['the listed helper list is not a private helper called directly', 'the read queryRecords not through its family', 'an unlisted use of the records family'],
+      `${PLANT}function list(records) { return records.queryRecords('appmodule', {}); }\nasync function run(sdk) { return list(familiesOf(sdk).records); }\nmodule.exports = { run };\n`,
+      make,
+    ],
+    'an ESM-exported listed helper': [
+      'import { familiesOf } from \'./support/sdk-families.js\';\nexport function list(records) { return records.queryRecords(\'appmodule\', {}); }\nexport async function run(sdk) { return list(familiesOf(sdk).records); }\n',
+      ['the listed helper list is not a private helper called directly', 'the read queryRecords not through its family', 'an unlisted use of the records family'],
+      'import { familiesOf } from \'./support/sdk-families.js\';\nfunction list(records) { return records.queryRecords(\'appmodule\', {}); }\nexport async function run(sdk) { return list(familiesOf(sdk).records); }\n',
+      make,
+    ],
+    'a family reassigned': [
+      `${PLANT}let r;\nr = familiesOf(sdk).records;\nr.createRecord('a', {});\n`,
+      ['an unlisted use of the records family'],
+      `${PLANT}const r = familiesOf(sdk).records;\nr.getRecord('a', '1');\n`,
+    ],
+    'a rest-destructured family': [
+      `${PLANT}const { ...r } = familiesOf(sdk).records;\nr.createRecord('a', {});\n`,
+      ['an unlisted use of the records family'],
+      `${PLANT}const r = familiesOf(sdk).records;\nr.queryRecords('a', {});\n`,
+    ],
+    'dynamic dispatch through an SDK alias': [
+      `${PLANT}function f(sdk, name) { familiesOf(sdk).records.getRecord('a', '1'); const s = sdk; return s[name](); }\n`,
+      ['an alias of the SDK sdk'],
+      `${PLANT}function f(sdk) { familiesOf(sdk).records.getRecord('a', '1'); return familiesOf(sdk).records.queryRecords('a', {}); }\n`,
+    ],
+    'a run-time capability test on a family': [
+      `${PLANT}function f(sdk, name) { return name in familiesOf(sdk).records; }\n`,
+      ['an unlisted use of the records family'],
+      `${PLANT}function f(sdk) { return typeof familiesOf(sdk).records.getRecord === 'function'; }\n`,
+    ],
+    'a write through an ESM renamed import': [
+      'import { familiesOf as fo } from \'./support/sdk-families.js\';\nexport async function make(sdk) { return fo(sdk).schema.createTable({}); }\n',
+      ['the write createTable reached through the schema family'],
+      'import { familiesOf as fo } from \'./support/sdk-families.js\';\nexport async function list(sdk) { return fo(sdk).discovery.findTables(\'\'); }\n',
+    ],
+    'a write through an ESM namespace import': [
+      'import * as F from \'./support/sdk-families.js\';\nexport async function make(sdk) { return F.familiesOf(sdk).records.createRecord(\'a\', {}); }\n',
+      ['the write createRecord reached through the records family'],
+      'import * as F from \'./support/sdk-families.js\';\nexport async function list(sdk) { return F.familiesOf(sdk).records.queryRecords(\'a\', {}); }\n',
+    ],
+    'a write through a namespace require': [
+      '\'use strict\';\nconst F = require(\'./support/sdk-families.js\');\nasync function make(sdk) { return F.familiesOf(sdk).schema.createTable({}); }\n',
+      ['the write createTable reached through the schema family'],
+      '\'use strict\';\nconst F = require(\'./support/sdk-families.js\');\nasync function list(sdk) { return F.familiesOf(sdk).discovery.findTables(\'\'); }\n',
+    ],
+    'a read named to Reflect.get': [
+      `${PLANT}function f(h) { return Reflect.get(h, 'queryRecords'); }\n`,
+      ['the read queryRecords named to a call'],
+      `${PLANT}function f(h) { return familiesOf(h).records.queryRecords; }\n`,
+    ],
+  };
+  for (const [what, [escaped, finding, routedText, options]] of Object.entries(shapes)) {
+    assert.deepEqual(findingsOf(escaped, options).sort(), [...finding].sort(), what);
+    const passed = guard.scanSource(routedText, 'engine/planted.js', options);
+    assert.deepEqual(passed.findings, [], `${what}: routed`);
+    assert.ok(passed.routed.length >= 1, `${what}: routed`);
+  }
+});
+
+// The four grammar rules the guard once left open (an exported family binding; a listed helper's all-calls proof; reflection on a known SDK
+// by a run-time name; the extensionless selector import), as seven shapes, each its own test so each fails on its own: [escaped, its
+// findings, the same work routed as the grammar allows (no finding, at least one routed site), options].
+const GRAMMAR_GAPS = {
+  'an exported family binding': [
+    'import { familiesOf } from \'./support/sdk-families.js\';\nexport const records = familiesOf(sdk).records;\n',
+    ['an unlisted use of the records family'],
+    'import { familiesOf } from \'./support/sdk-families.js\';\nconst records = familiesOf(sdk).records;\nexport function f() { return records.getRecord(\'a\', \'1\'); }\n',
+  ],
+  'a listed helper called once with its family and once without': [
+    `${PLANT}function list(r) { return r.createRecord('a', {}); }\nasync function run(sdk, other) { await list(familiesOf(sdk).records); return list(other); }\n`,
+    ['an unproven handoff of the records family to list'],
+    `${PLANT}function list(r) { return r.queryRecords('a', {}); }\nasync function run(sdk, other) { await list(familiesOf(sdk).records); return list(familiesOf(other).records); }\n`,
+    { helpers: [{ helper: 'list', index: 0, family: 'records' }] },
+  ],
+  'Reflect.get on a known SDK by a name given at run time': [
+    `${PLANT}function f(h, key) { familiesOf(h).records.getRecord('a', '1'); return Reflect.get(h, key); }\n`,
+    ['a member of the SDK looked up by reflection with a name given at run time'],
+    `${PLANT}function f(h, other, key) { Reflect.get(other, key); Reflect.get(h, 'dataverse'); return familiesOf(h).records.getRecord('a', '1'); }\n`,
+  ],
+  'Reflect.has on a known SDK by a name given at run time': [
+    `${PLANT}function f(h, key) { familiesOf(h).records.getRecord('a', '1'); return Reflect.has(h, key); }\n`,
+    ['a member of the SDK looked up by reflection with a name given at run time'],
+    `${PLANT}function f(h, other, key) { Reflect.has(other, key); Reflect.has(h, 'dataverse'); return familiesOf(h).records.getRecord('a', '1'); }\n`,
+  ],
+  'Object.getOwnPropertyDescriptor on a known SDK by a name given at run time': [
+    `${PLANT}function f(h, key) { familiesOf(h).records.getRecord('a', '1'); return Object.getOwnPropertyDescriptor(h, key); }\n`,
+    ['a member of the SDK looked up by reflection with a name given at run time'],
+    `${PLANT}function f(h, other, key) { Object.getOwnPropertyDescriptor(other, key); Object.getOwnPropertyDescriptor(h, 'dataverse'); return familiesOf(h).records.getRecord('a', '1'); }\n`,
+  ],
+  'the selector required by its extensionless name': [
+    '\'use strict\';\nconst { familiesOf: f } = require(\'./support/sdk-families\');\nfunction g(h) { return f(h).schema.createTable({}); }\n',
+    ['the write createTable reached through the schema family'],
+    '\'use strict\';\nconst { familiesOf: f } = require(\'./support/sdk-families\');\nfunction g(h) { return f(h).discovery.findTables(\'\'); }\n',
+  ],
+  'the selector imported by its extensionless name': [
+    'import { familiesOf as f } from \'./support/sdk-families\';\nexport function g(h) { return f(h).schema.createTable({}); }\n',
+    ['the write createTable reached through the schema family'],
+    'import { familiesOf as f } from \'./support/sdk-families\';\nexport function g(h) { return f(h).discovery.findTables(\'\'); }\n',
+  ],
+};
+for (const [what, [escaped, finding, routedText, options]] of Object.entries(GRAMMAR_GAPS)) {
+  test(`the guard refuses ${what}, and passes the same work routed through the grammar`, () => {
+    assert.deepEqual(findingsOf(escaped, options).sort(), [...finding].sort(), 'escaped');
+    const passed = guard.scanSource(routedText, 'engine/planted.js', options);
+    assert.deepEqual(passed.findings, [], 'routed');
+    assert.ok(passed.routed.length >= 1, 'routed');
+  });
+}
+
+test('the guard sees each form a read\'s name takes, and each use of a family outside the grammar, by binding and not by spelling', () => {
+  const flagged = {
+    'a call': ['sdk.queryRecords(\'a\', {});', ['the read queryRecords not through its family']],
+    'a read by name on any receiver': ['ports.findTables(\'\');', ['the read findTables not through its family']],
+    'a capability check': ['if (typeof sdk.getRecord === \'function\') {}', ['the read getRecord not through its family']],
+    'a literal capability test': ['if (\'getRecord\' in sdk) {}', ['the read getRecord not through its family']],
+    'an optional chain': ['sdk?.findTables?.(\'\');', ['the read findTables not through its family']],
+    'a literal key': ['sdk[\'fetchArtifact\'](\'x\');', ['the read fetchArtifact not through its family']],
+    'a template key': ['sdk[`getSolution`](\'x\');', ['the read getSolution not through its family']],
+    'destructuring': ['const { getSolution } = sdk;', ['the read getSolution not through its family']],
+    'a property receiver': ['ctx.sdk.queryRecords(\'a\', {});', ['the read queryRecords not through its family']],
+    'an awaited receiver': ['async function f() { return (await getSdk()).queryRecords(\'a\', {}); }', ['the read queryRecords not through its family']],
+    'a receiver the file reads families of': ['familiesOf(reader).records.getRecord(\'a\', \'1\'); reader.queryRecords(\'a\', {});', ['the read queryRecords not through its family']],
+    'run-time dispatch on a known SDK': ['function f(sdk) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); return sdk[name](\'a\'); }', ['a member of the SDK named at run time']],
+    'a run-time capability test on a known SDK': ['function f(sdk) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); return name in sdk; }', ['a member of the SDK tested by a name given at run time']],
+    'an SDK alias through a choice': ['function f(sdk, other) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); const s = ready ? sdk : other; return s; }', ['an alias of the SDK sdk']],
+    'an SDK reassigned to a name': ['function f(sdk) { let s; familiesOf(sdk).records.getRecord(\'a\', \'1\'); s = sdk; return s; }', ['an alias of the SDK sdk']],
+    'an SDK rest-destructured': ['function f(sdk) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); const { ...rest } = sdk; return rest; }', ['an alias of the SDK sdk']],
+    'memberAt named at run time': ['memberAt(sdk, name);', ['a member looked up by memberAt named at run time']],
+    'memberAt of a write': ['memberAt(sdk, \'createRecord\');', ['memberAt of createRecord, which is no classified read']],
+    'a write through its family': ['familiesOf(sdk).schema.createTable({});', ['the write createTable reached through the schema family']],
+    'a read through another family': ['familiesOf(sdk).session.queryRecords(\'a\', {});', ['the read queryRecords reached through session, not records']],
+    'a member no family holds': ['familiesOf(sdk).records.frobnicate();', ['no member \'frobnicate\' in any family']],
+    'a family that does not exist': ['familiesOf(sdk).ledger.queryRecords(\'a\', {});', ['no family \'ledger\'']],
+    'a family named at run time': ['familiesOf(sdk)[name].queryRecords(\'a\', {});', ['a family named at run time']],
+    'a family alias': ['const { records } = familiesOf(sdk); records.createRecord(\'a\', {});', ['an unlisted use of an SDK\'s families']],
+    'a families alias': ['const f = familiesOf(sdk); f.records.deleteRecord(\'a\', \'1\');', ['an unlisted use of an SDK\'s families']],
+    'nested destructuring': ['const { records: { createRecord } } = familiesOf(sdk);', ['an unlisted use of an SDK\'s families']],
+    'the families enumerated': ['Object.keys(familiesOf(sdk));', ['an unlisted use of an SDK\'s families']],
+    'a family bound by name': ['const records = familiesOf(sdk).records; records.updateRecord(\'a\', \'1\', {});', ['the write updateRecord reached through the records family']],
+    'a family bound by let': ['let records = familiesOf(sdk).records; records.getRecord(\'a\', \'1\');', ['an unlisted use of the records family', 'the read getRecord not through its family']],
+    'a bound family re-aliased': ['const records = familiesOf(sdk).records; const again = records; again.getRecord(\'a\', \'1\');', ['an unlisted use of the records family', 'the read getRecord not through its family']],
+    'a bound family handed on': ['const records = familiesOf(sdk).records; use(records);', ['an unlisted use of the records family']],
+    'destructuring a family': ['const { upsertRecord } = familiesOf(sdk).records;', ['an unlisted use of the records family']],
+    'a member named at run time': ['familiesOf(sdk).records[name]();', ['a member of records named at run time']],
+    'a bound family\'s member named at run time': ['const records = familiesOf(sdk).records; records[name]();', ['a member of records named at run time']],
+    'an optional family chain': ['familiesOf(sdk)?.records?.createRecord?.(\'a\', {});', ['the write createRecord reached through the records family']],
+    'an awaited family receiver': ['async function f() { return familiesOf(await getSdk()).schema.createTable({}); }', ['the write createTable reached through the schema family']],
+    'a family handed to a call': ['list(familiesOf(sdk).records);', ['an unlisted use of the records family']],
+    'a family returned': ['function f(sdk) { return familiesOf(sdk).records; }', ['an unlisted use of the records family']],
+    'a family put in an object': ['const o = { r: familiesOf(sdk).records };', ['an unlisted use of the records family']],
+    'a family spread': ['const o = { ...familiesOf(sdk).records };', ['an unlisted use of the records family']],
+    'a family exported': ['module.exports.records = familiesOf(sdk).records;', ['an unlisted use of the records family']],
+    'a family to reflection': ['Reflect.get(familiesOf(sdk).records, key);', ['an unlisted use of the records family']],
+    'a helper that escapes': ['function list(records) { return records.queryRecords(\'a\', {}); }\nmodule.exports = { list };\nlist(familiesOf(sdk).records);', ['the read queryRecords not through its family', 'an unlisted use of the records family']],
+    'a helper handed two families': ['function list(f) { return f.queryRecords(\'a\', {}); }\nlist(familiesOf(sdk).records); list(familiesOf(sdk).session);', ['the read queryRecords not through its family', 'an unlisted use of the records family', 'an unlisted use of the session family']],
+    'a selector alias': ['const fo = familiesOf; fo(sdk).schema.createTable({});', ['an unlisted use of familiesOf']],
+    'a selector handed on': ['use(memberAt);', ['an unlisted use of memberAt']],
+    'a selector stored': ['const o = { familiesOf };', ['an unlisted use of familiesOf']],
+    'a producer of families': ['const { FAMILIES, mapFamilies } = require(\'./support/sdk-families.js\'); mapFamilies(sdk, (m) => m); sdk[FAMILIES];', ['an unlisted use of FAMILIES', 'an unlisted use of mapFamilies']],
+    'a read named to a call': ['Reflect.get(h, \'queryRecords\'); has(\'getRecord\');', ['the read queryRecords named to a call', 'the read getRecord named to a call']],
+    'a write through the lazy adapter': ['const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst lazy = lazyFunctions(() => require(\'./support/sdk-families.js\'));\nlazy.familiesOf(sdk).schema.createTable({});', ['the write createTable reached through the schema family']],
+  };
+  for (const [what, [text, want]] of Object.entries(flagged)) assert.deepEqual(findingsOf(`${PLANT}${text}`).sort(), [...want].sort(), `${what}: ${text}`);
+  // Spelling is not proof: a local familiesOf that is not sdk-families.js's leaves the read a read by name.
+  assert.deepEqual(findingsOf('function familiesOf(x) { return x; }\nfamiliesOf(sdk).records.queryRecords(\'a\', {});'), ['the read queryRecords not through its family']);
+  // An explicit boundary is a known SDK although the file hands it to no selector.
+  assert.deepEqual(findingsOf('function f(ws, name) { return ws[name](); }', undefined, 'engine/build/dashboard-facet.js'), ['a member of the SDK named at run time']);
+  assert.deepEqual(findingsOf('function f(ws, name) { return ws[name](); }'), []);
+  const passed = [
+    'sdk.createTable({}); sdk.pushArtifact(\'x\');',
+    'familiesOf(sdk).records.queryRecords(\'a\', {});',
+    'familiesOf(sdk).discovery.findTables(\'\');',
+    'const records = familiesOf(sdk).records; records.getRecord(\'a\', \'1\'); records.queryRecords(\'a\', {});',
+    'if (typeof familiesOf(sdk).records.queryRecords !== \'function\') {}',
+    'memberAt(sdk, \'getRecord\');',
+    'const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst lazy = lazyFunctions(() => require(\'./support/sdk-families.js\'));\nlazy.familiesOf(sdk).records.queryRecords(\'a\', {});',
+    'port.queryRecords = async () => [];',
+    'const port = { queryRecords: async () => [], getRecord() { return null; } };',
+    'const names = [\'queryRecords\', \'getRecord\'];',
+    'function f(sdk) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); const { dataverse } = sdk; return open(sdk, dataverse); }',
+    // A global whose name the reflective table inherits (toString, constructor) is not one of its lookups.
+    'function f(sdk, value) { familiesOf(sdk).records.getRecord(\'a\', \'1\'); return toString.call(value) + constructor.call(sdk, value); }',
+  ];
+  for (const text of passed) assert.deepEqual(findingsOf(`${PLANT}${text}`), [], text);
+});
+
+test('an exception excuses its exact count: one more is a finding, one fewer is stale', () => {
+  const file = 'engine/verify/ai-checks.js';
+  const own = fs.readFileSync(path.join(PLUGIN_ROOT, file), 'utf8');
+  const excused = guard.EXCEPTIONS.find((e) => e.file === file && e.text === 'read.queryRecords');
+  assert.deepEqual(guard.scanSource(own, file).findings, [], 'the file as it is');
+  const more = guard.scanSource(`${own}\nfunction ${excused.binding}(read) { return read.queryRecords('appmodule', {}); }\n`, file);
+  assert.deepEqual(more.findings.map((f) => f.what), [`the read queryRecords not through its family (beyond its exception's ${excused.count})`]);
+  const fewer = guard.scanSource(own.replace('read.queryRecords(', 'read.other('), file);
+  assert.deepEqual(fewer.findings, []);
+  assert.deepEqual(fewer.stale.map((e) => [e.text, e.count, e.matched]), [['read.queryRecords', excused.count, excused.count - 1]]);
+});
+
+test('the read-only session looks up by run-time name only the classified reads its surfaces list', () => {
+  const surfaces = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
+  const lists = [];
+  for (const value of Object.values(surfaces)) {
+    if (value && Array.isArray(value.members)) lists.push(value.members);
+    else if (value && typeof value === 'object') for (const inner of Object.values(value)) if (inner && Array.isArray(inner.members)) lists.push(inner.members);
+  }
+  assert.ok(lists.length >= 4, `the surfaces (${lists.length})`);
+  for (const members of lists) for (const name of members) assert.ok(guard.READS.includes(name), `${name} is a classified read`);
 });

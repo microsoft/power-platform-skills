@@ -17,6 +17,7 @@ const path = require('node:path');
 const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
   resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
@@ -437,14 +438,17 @@ async function realRoleRun(t, { second, page2, roleAnswer } = {}, guarded = fals
     // The bundle's remote deletes are guarded (engine/transport/push-result.js guardedDeletesOf), so the SDK it makes carries the mark
     // already. Today's route — the kinds' own handlers, which an SDK without guarded deletes is torn down by — is reached by hiding it.
     const route = (key) => guarded || typeof key !== 'symbol' || key.description !== 'compat guarded deletes';
-    const recording = new Proxy(sdk, { get(target, key) {
+    const recording = new Proxy(sdk, ownFamilies({ get(target, key) {
       if (!route(key)) return undefined;
       if (key === 'deleteSecurityRole') return async (id) => { deletes.push(id); };
       // An answer the SDK itself gives for A's inventory (a cut-short list, a non-list), in place of what the pages say.
-      if (key === 'queryRecords' && roleAnswer) return async (entity, o) => (entity === 'role' && /'A'/.test(o.filter) ? roleAnswer : target.queryRecords(entity, o));
+      const answered = async (entity, o) => (entity === 'role' && /'A'/.test(o.filter) ? roleAnswer : target.queryRecords(entity, o));
+      if (key === 'queryRecords' && roleAnswer) return answered;
+      // A reader reaching the member where the SDK places it (engine/support/sdk-families.js) gets the same answer.
+      if (key === FAMILIES && roleAnswer) return familiesWith(target, { queryRecords: answered });
       const v = Reflect.get(target, key);
       return typeof v === 'function' ? v.bind(target) : v;
-    } });
+    } }));
     return runTeardown(spec, { apply: true, workspaceDir: workspace(t), env: ORIGIN }, { sdk: recording, emit: (e) => events.push(e) });
   });
   return { result: answer, deletes, line: (re) => events.filter((e) => e.status !== 'start' && re.test(e.label)).pop() };

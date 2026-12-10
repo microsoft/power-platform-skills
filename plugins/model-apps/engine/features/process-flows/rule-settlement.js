@@ -51,6 +51,7 @@ const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-p
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
 const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from
 // sdk-build so the one compiler owns it. A condition literal keeps the type it is sent with (measured: an
@@ -537,7 +538,7 @@ async function settleRule(hands, input, runFeature = null) {
   async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
+      const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectRule(art);
       if (view.unsupported) throw coded('rule-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -706,7 +707,7 @@ async function settleRule(hands, input, runFeature = null) {
   async function nothingCreated(id) {
     try {
       if (await readVersion(id)) return false;
-      const rows = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
+      const rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
       return Array.isArray(rows) && rows.length === 0;
     } catch {
       return false;
@@ -781,7 +782,7 @@ async function settleRule(hands, input, runFeature = null) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
+        sameName = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {

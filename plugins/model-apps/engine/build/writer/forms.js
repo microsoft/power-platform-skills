@@ -27,6 +27,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { resolveExistingFormId } = require('../../features/forms/form-lookup.js');
 const { FORM_EVENTS, NOTES_CLASS_ID, QUICK_VIEW_CLASS_ID, storeIncarnations } = require('./common.js');
 const { subgridLabel, subgridViewId } = require('./view-defs.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The forms phase.
 async function formsPhase(callInputs, attemptState) {
@@ -335,7 +336,7 @@ async function formsPhase(callInputs, attemptState) {
       if (!qvs.length) continue;
       const hostId = ids[i];
       await runner.run('forms', `place ${qvs.length} quick-view(s) on ${f.entity}`, async () => {
-        await provision.fetchArtifact('form', hostId);
+        await familiesOf(provision).session.fetchArtifact('form', hostId);
         let changed = false;
         for (const qv of qvs) {
           // A quick-view embeds a QuickView form OF THE TARGET ENTITY - key by (targetEntity, name), not a
@@ -343,8 +344,8 @@ async function formsPhase(callInputs, attemptState) {
           const qvFormId = formIdByEntityName[`${String(qv.targetEntity).toLowerCase()}|${qv.form}`];
           if (!qvFormId) throw refusal(`form "${f.name || f.entity}" quick-view references form '${qv.form}' on '${qv.targetEntity}' which wasn't built \u2014 declare it in forms[] with formType: "QuickView", entity "${qv.targetEntity}", and a matching name`);
           const lookup = String(qv.lookup).toLowerCase();
-          if (hasQuickView(await provision.getArtifact('form', hostId) || {}, lookup)) continue; // idempotent
-          const rowsPtr = firstFieldSectionRowsPointer(await provision.getArtifact('form', hostId) || {});
+          if (hasQuickView(await familiesOf(provision).session.getArtifact('form', hostId) || {}, lookup)) continue; // idempotent
+          const rowsPtr = firstFieldSectionRowsPointer(await familiesOf(provision).session.getArtifact('form', hostId) || {});
           if (!rowsPtr) continue;
           await provision.addElement('form', hostId, rowsPtr, { cells: [quickViewCellIntent({ quickViewClassId: QUICK_VIEW_CLASS_ID, lookupFieldName: lookup, targetEntity: String(qv.targetEntity).toLowerCase(), quickViewFormId: qvFormId, label: qv.label })] });
           changed = true;

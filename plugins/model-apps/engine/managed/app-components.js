@@ -27,6 +27,7 @@ const APP_COMPONENT_ENTITY_SOURCES = [
 // What Dataverse accepts as a table's logical name (contract/table-types.js).
 const { TABLE_NAME } = require('../contract/table-types.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 function componentError(code, message, status) {
   const error = new Error(message);
@@ -144,9 +145,12 @@ async function currentAppLayer(client, appId) {
   }
 }
 
-async function publishedAppLayer(sdk, { appId, appUnique } = {}) {
+async function publishedAppLayer(sdk, { appId, appUnique, query } = {}) {
   const filter = appUnique !== undefined ? `uniquename eq '${odataLit(appUnique)}'` : `appmoduleid eq ${appId}`;
-  const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 });
+  // `query`: a verify reader's single-flighted read, else the records family's own; each arm names its table, for the preview's read walk.
+  const rows = typeof query === 'function'
+    ? await query('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 })
+    : await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 });
   const row = rows && rows[0];
   if (!row || !row.appmoduleidunique) return { ok: false, reason: `published app '${appUnique || appId}' could not be resolved` };
   return { ok: true, appId: row.appmoduleid, appModuleIdUnique: guidKey(row.appmoduleidunique) };
@@ -185,14 +189,14 @@ function unplaceableRows(rows, componentType) {
 async function appComponentRows(reader, appModuleIdUnique, componentType, opts = {}) {
   const parent = guidKey(appModuleIdUnique);
   const filter = `_appmoduleidunique_value eq ${parent} and componenttype eq ${componentType}`;
-  const rows = typeof reader.queryRecords === 'function'
-    ? await reader.queryRecords('appmodulecomponent', {
-      select: ['objectid', 'componenttype'], filter,
-      ...(opts.top ? { top: opts.top } : { paginate: true }),
-    })
-    : await collectionRows(reader,
-      `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${requireGuid(parent, 'app layer id')} and componenttype eq ${componentType}`,
-      `app component type ${componentType}`);
+  // opts.query (a verify reader's single-flighted read), else the reader's records family's, when it holds one, else its raw client.
+  const rows = typeof opts.query === 'function'
+    ? await opts.query('appmodulecomponent', { select: ['objectid', 'componenttype'], filter, ...(opts.top ? { top: opts.top } : { paginate: true }) })
+    : typeof familiesOf(reader).records.queryRecords === 'function'
+      ? await familiesOf(reader).records.queryRecords('appmodulecomponent', { select: ['objectid', 'componenttype'], filter, ...(opts.top ? { top: opts.top } : { paginate: true }) })
+      : await collectionRows(reader,
+        `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${requireGuid(parent, 'app layer id')} and componenttype eq ${componentType}`,
+        `app component type ${componentType}`);
   if (!Array.isArray(rows)) throw componentError('APP_COMPONENTS_UNVERIFIED', 'app components returned no readable result set');
   if (opts.strict) {
     const bad = unplaceableRows(rows, componentType);
@@ -351,7 +355,7 @@ async function applyAppMainForms(provision, appId, mainFormsByTable, { mainForms
     throw componentError('APP_MAIN_FORMS_EXACT_INVALID', `app '${appId}': mainFormsOnUpdate "exact" needs a non-empty Main-form list for at least one table`);
   }
   if (mainFormsByTable === undefined) return;
-  const artifact = await provision.getArtifact('app', appId) || {};
+  const artifact = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const components = { ...(artifact.components || {}), mainFormsByTable, ...(exact ? { mainFormsOnUpdate: 'exact' } : {}) };
   if (components.forms) components.forms = await withoutExcludedMainForms(requestClientOf(provision), components.forms, mainFormsByTable);
   // A fetch never reconstructs this directive. Add a missing top-level components object through
@@ -375,7 +379,7 @@ function declaredAppPins(created) {
 async function pinDeclaredArtifacts(provision, appId, declared) {
   const kinds = ['forms', 'views', 'charts', 'dashboards'];
   if (!declared || !kinds.some((kind) => Array.isArray(declared[kind]) && declared[kind].length)) return { added: 0 };
-  const artifact = await provision.getArtifact('app', appId) || {};
+  const artifact = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const before = artifact.components || {};
   const components = { ...before };
   let added = 0;
@@ -584,9 +588,9 @@ async function publishedMainFormsProof(client, appId, mainFormsByTable) {
 }
 
 // `strict` (verify of app.mainFormsOnUpdate "exact"): see readMainFormMembership.
-async function appMainFormsFor(sdk, appUnique, tables, { strict = false } = {}) {
+async function appMainFormsFor(sdk, appUnique, tables, { strict = false, query } = {}) {
   try {
-    const layer = await publishedAppLayer(sdk, { appUnique });
+    const layer = await publishedAppLayer(sdk, { appUnique, query });
     if (!layer.ok) return { kind: 'inconclusive', reason: layer.reason };
     const resolved = await resolveMainForms(requestClientOf(sdk), { app: { mainForms: tables } });
     const result = await readMainFormMembership(requestClientOf(sdk), layer.appModuleIdUnique, resolved, { strict });
@@ -724,7 +728,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
         const rows = savedLayer
           ? await collectionRows(requestClientOf(sdk), `/${source.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${source.idField},${source.entityField}&$filter=${filter}`,
             `the saved ${source.set} records of the app's components`)
-          : await sdk.queryRecords(source.set, { select: [source.idField, source.entityField], filter, paginate: true });
+          : await familiesOf(sdk).records.queryRecords(source.set, { select: [source.idField, source.entityField], filter, paginate: true });
         if (!Array.isArray(rows)) throw componentError('APP_COMPONENTS_UNVERIFIED', `${source.set} returned no readable result set`);
         for (const row of rows) {
           if (strict) { strict.add(row); continue; }
@@ -853,11 +857,11 @@ function setAppThemeFloor(spec, priorFloor) {
 
 // Resolve only the SPEC's wanted names, so a foreign/deleted component cannot make verification
 // unbounded or turn an unrelated opaque id into a whole-answer failure. A 404 is absence, not unreadable.
-async function appEntityComponentsFor(sdk, appUnique, wanted) {
+async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
   try {
-    const layer = await publishedAppLayer(sdk, { appUnique });
+    const layer = await publishedAppLayer(sdk, { appUnique, query });
     if (!layer.ok) return layer;
-    const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1);
+    const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1, { query });
     const ids = new Set(rows.map((row) => guidKey(row.objectid)).filter(Boolean));
     const metadataId = async (logical) => {
       const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId', { allowMissing: true });

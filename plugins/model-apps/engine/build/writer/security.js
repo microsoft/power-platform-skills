@@ -18,6 +18,7 @@ const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js'
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
 const { BuildHalt } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
 // holds (associate: the link exists; dissociate: it's already gone), so a re-run is idempotent. Matches
@@ -103,18 +104,18 @@ function roleGrantLabel(g) {
 // shipped roles). It IS surfaced in the returned detail so the log says what was touched.
 async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (grant.roleId) {
-    const rows = await provision.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
     const row = rows && rows[0];
     if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment \u2014 correct the id, or target the role by name`);
     return { roleId: String(row.roleid), name: row.name || '', managed: row.ismanaged === true };
   }
   const name = String(grant.role).trim();
-  const bu = await resolveRoleBusinessUnit((e, o) => provision.queryRecords(e, o), grant.businessUnitId, buCache);
+  const bu = await resolveRoleBusinessUnit((e, o) => familiesOf(provision).records.queryRecords(e, o), grant.businessUnitId, buCache);
   // FAIL CLOSED when the BU cannot be resolved. Teardown/verify fall back to a name-only match because a
   // false negative there is merely noisy; here a name-only match could grant privileges on a same-named
   // role in a DIFFERENT business unit, which is a real privilege escalation.
   if (!bu) throw refusal(`roleGrant "${name}": could not resolve the business unit to scope the role lookup \u2014 pin the role with 'roleId' instead`);
-  const rows = await provision.queryRecords('role', {
+  const rows = await familiesOf(provision).records.queryRecords('role', {
     select: ['roleid', 'name', 'ismanaged'],
     filter: `name eq '${String(name).replace(/'/g, "''")}'${roleBuClause(bu)}`,
     top: 5,

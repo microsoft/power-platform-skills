@@ -1037,7 +1037,9 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   const touched = [];
   // A double with no request port (transport/dataverse-requests.js): the engine's reader reads through its own `dataverse`.
   const port = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
-  const sdk = new Proxy({}, { get: (_t, key) => { if (key === port) return undefined; touched.push(String(key)); return async () => { throw new Error('the shared SDK was read'); }; } });
+  // Each lookup is noted, and each call of what it answers: verify's record read is looked up once, when the reader is made
+  // (verify/single-flight-reads.js), so the read itself is the call.
+  const sdk = new Proxy({}, { get: (_t, key) => { if (key === port) return undefined; touched.push(String(key)); return async () => { touched.push(`${String(key)}()`); throw new Error('the shared SDK was read'); }; } });
   const { isolateOnly, ...readers } = verifyReaders({});
   const engine = isolateOnly(inlineVerifyReader({ provisionSdk: sdk }, SPEC, { workspaceDir: undefined, ...readers }));
   touched.length = 0; // what making the reader looks up is not a read

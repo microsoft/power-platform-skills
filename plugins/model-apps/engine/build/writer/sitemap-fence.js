@@ -5,6 +5,7 @@ const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('.
 const { RETRY } = require('../../transport/retry-policy.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { BuildHalt } = require('./common.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- orchestrator ----------------------------------------------------------------------
 function authorizedFormRemovalEntry(map, formId, createdThisRun) {
@@ -27,8 +28,8 @@ function sitemapTargetsForFence(container) {
 
 async function assertAuthorizedSitemapRewrite(provision, appId, nextSiteMap, authorized, phase) {
   if (!(authorized instanceof Set)) return;
-  await provision.fetchArtifact('app', appId, { overwrite: true });
-  const live = await provision.getArtifact('app', appId) || {};
+  await familiesOf(provision).session.fetchArtifact('app', appId, { overwrite: true });
+  const live = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const want = new Set(sitemapTargetsForFence(nextSiteMap || {}));
   const dropped = sitemapTargetsForFence(live.siteMap || {}).filter((target) => !want.has(target));
   const unauthorized = dropped.filter((target) => !authorized.has(target));
@@ -45,7 +46,7 @@ async function assertAuthorizedSitemapRewrite(provision, appId, nextSiteMap, aut
 // `opts.baselineSpec` is the spec last applied to, or downloaded from, this environment; with it a
 // nav-entry change made in the designer since then is kept rather than reverted by a stale spec.
 async function siteMapOverLive(provision, appId, desired, opts, created) {
-  const live = await provision.getArtifact('app', appId) || {};
+  const live = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const baseChrome = opts.baselineSpec ? chromeByTargetKey(opts.baselineSpec, created) : undefined;
   // The LCID the SDK was constructed with - the one it reads and writes sitemap titles in.
   const lcid = opts.preResolvedLanguageCode || opts.languageCode || undefined;

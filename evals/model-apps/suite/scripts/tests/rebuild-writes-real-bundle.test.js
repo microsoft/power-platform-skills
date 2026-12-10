@@ -29,6 +29,7 @@ installBuildFailureDiagnostics(test);
 const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 
 const COMPONENT = { view: 26, chart: 59, form: 60 };
 const dirs = [];
@@ -96,7 +97,7 @@ function scenario(fakeOptions = {}) {
     await real.initWorkspace();
     if (!withoutDiff) return real;
     // An SDK without the dirty-tracking method: a method the engine finds missing must make it write as before.
-    return new Proxy(real, { get: (target, key) => (key === 'diffArtifact' ? undefined : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) });
+    return new Proxy(real, ownFamilies({ get: (target, key) => (key === 'diffArtifact' ? undefined : key === FAMILIES ? familiesWith(target, { diffArtifact: undefined }) : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) }));
   };
   async function build(spec, { publish = true, phases, sdk, warnings = [] } = {}) {
     const mark = fake.mark();

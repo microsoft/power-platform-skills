@@ -11,6 +11,7 @@ const { withCause } = require('../support/with-cause.js');
 // A page's or an app's id. Defined in the data-only contract/operation-inputs.js, which page.sharedCheck's descriptor reads without
 // evaluating this module (it requires the page content rules).
 const { GUID_RE } = require('../contract/operation-inputs.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 const messageOf = (error) => String((error && error.message) || error);
 const codeOf = (error) => (error && typeof error.code === 'string' && error.code ? { code: error.code } : {});
 
@@ -20,7 +21,7 @@ const codeOf = (error) => (error && typeof error.code === 'string' && error.code
 // listing that could not be read, too).
 async function enumerateGenPages(sdkOf) {
   try {
-    const list = await (await sdkOf()).fetchArtifactList('genPage');
+    const list = await familiesOf(await sdkOf()).session.fetchArtifactList('genPage');
     const pages = list.map((p) => ({ pageId: String(p.id), name: String(p.name === undefined || p.name === null ? '' : p.name) }));
     return { ok: true, ids: pages.map((p) => p.pageId.toLowerCase()), pages };
   } catch (error) {
@@ -36,7 +37,7 @@ async function enumerateGenPages(sdkOf) {
 //   { kind: 'unreadable', error }
 async function readServerPage(sdk, id) {
   try {
-    return { kind: 'present', page: await sdk.fetchArtifact('genPage', id, { overwrite: true }) };
+    return { kind: 'present', page: await familiesOf(sdk).session.fetchArtifact('genPage', id, { overwrite: true }) };
   } catch (error) {
     if (error && error.code === 'CONNECTION_ERROR' && error.statusCode === 404) return { kind: 'absent' };
     return { kind: 'unreadable', error };

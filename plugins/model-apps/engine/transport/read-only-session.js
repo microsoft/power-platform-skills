@@ -45,7 +45,7 @@ const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
 const { createContinuationChains } = require('./continuation-chain.js');
 const { TEARDOWN_PLAN_SURFACE, withoutMarks } = require('./teardown-read-shapes.js');
-const { ownRequestClientOf } = require('./dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { ownRequestClientOf } = require('./dataverse-requests.js'); const { memberAt } = require('../support/sdk-families.js'); // the engine's Dataverse requests, as the SDK's own request call; the SDK's members where it places them
 
 const SESSION_CLOSED = 'SESSION_CLOSED';
 const SURFACE_INCOMPLETE = 'READ_ONLY_SURFACE_INCOMPLETE';
@@ -479,7 +479,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   };
   // Each member as the SDK `of` offers it: [function, receiver]. Read at construction from `sdk` (a member it lacks is refused now,
   // and what is read then is what a call with no logical calls uses - a later swap changes nothing), and from each call's own SDK.
-  const memberOf = (name) => (of) => [bind(of, name, name), of];
+  const memberOf = (name) => (of) => { const found = memberAt(of, name); if (found === undefined) throw missing(name); return found; }; // where the SDK DECLARES it (sdk-families.js memberAt): own data read once, called on its owner
   // Bound from an OWN request port's client (dataverse-requests.js), else from its own `dataverse`; the raw member is checked first.
   const readerOf = (name) => (of) => {
     const raw = ownValue(of, 'dataverse');

@@ -55,6 +55,7 @@ const { scrubStoredText } = require('./stored-text-scrub.js');
 const { keepSensitiveConfigurationInMemory, legacyCopyWarning } = require('./sensitive-configuration.js');
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
+const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
 const {
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
 } = require('./dataverse-shim.js');
@@ -125,7 +126,7 @@ function createSessionDecorator(host) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// EACH MEMBER AS IT IS CALLED. A view binds every member PLACEMENT (dataverse-shim.js) places, as the retired facade bound its methods:
+// EACH MEMBER AS IT IS CALLED. A view binds every member PLACEMENT (support/sdk-families.js) places, as the retired facade bound its methods:
 // the family's member is read once when the view is made (a family without it has no such member) and again at each call, as the SDK's
 // own callers read it; its label language is filled (labelledFor) or, for planPromotion, its source read through the connection a caller
 // hands it; and it is answered as the retired facade answered it - the one synchronous member in the caller's turn, a typed push read back
@@ -325,6 +326,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
       withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
     };
     Object.defineProperty(sessionView, REQUEST_PORT, { value: createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, host, kept: dataverse, worded: (transport) => wordedClient(core, transport) }) });
+    const familyMembers = Object.fromEntries(FAMILY_NAMES.map((family) => [family, {}]));
     for (const [family, members] of Object.entries(PLACEMENT)) {
       const api = families[family];
       for (const member of members) {
@@ -341,8 +343,19 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
         sessionView.members[member] = SYNC_MEMBERS.has(member) ? live
           : settle ? (...args) => settledPush(settle, adapter, live, args)
             : async (...args) => live(...args);
+        familyMembers[family][member] = sessionView.members[member];
       }
     }
+    // The same bound members by the family the SDK places each in (engine/support/sdk-families.js familiesOf): a caller that reads a
+    // member where the SDK places it calls the very function `members` holds, so it is refused, answered and filled in as it always was.
+    // A member the bundle's family lacks is absent here too. Non-enumerable, as the connection is: a caller listing the view does not see it.
+    // Configurable, unlike the connection: a Proxy over the view may answer only a non-configurable property's own value, and a wrapper
+    // that answers its members differently (a lease's fence: engine/gates/build-ports.js) must answer families that hold its members.
+    // Frozen, the map and each family: the families are the engine's own, so nothing a caller is handed can put a member in one or take
+    // one out (a wrapper answers a member differently by publishing its own map: support/sdk-families.js).
+    for (const family of FAMILY_NAMES) Object.freeze(familyMembers[family]);
+    Object.freeze(familyMembers);
+    Object.defineProperty(sessionView, FAMILIES, { value: familyMembers, configurable: true });
     Object.defineProperty(sessionView, CONNECTION, { value: over });
     markGuardedDeletes(sessionView, typed); // push-result.js guardedDeletesOf
     return sessionView;

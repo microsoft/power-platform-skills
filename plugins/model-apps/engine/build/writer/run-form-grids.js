@@ -14,6 +14,7 @@ const { columnSequence, neighbourOf, findGridSection: findSubgridSection } = req
 const { refusal } = require('../../transport/retry-policy.js');
 const { FORM_EVENTS, QUICK_VIEW_CLASS_ID, SUBGRID_CLASS_ID } = require('./common.js');
 const { createCancelController } = require('../../ports/cancel.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in engine/build/writer/run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -101,8 +102,8 @@ function setupFormGrids(run) {
         await placeGridSection(formId, def, sg, groups, ctx);
         continue;
       }
-      if (hasSubgrid(await provision.getArtifact('form', formId) || {}, sg.relationshipName)) continue;
-      const sectionsPtr = firstColumnSectionsPointer(await provision.getArtifact('form', formId) || {});
+      if (hasSubgrid(await familiesOf(provision).session.getArtifact('form', formId) || {}, sg.relationshipName)) continue;
+      const sectionsPtr = firstColumnSectionsPointer(await familiesOf(provision).session.getArtifact('form', formId) || {});
       if (!sectionsPtr) continue;
       await provision.addElement('form', formId, sectionsPtr, subgridSectionIntent({ subgridClassId: SUBGRID_CLASS_ID, targetEntity: sg.targetEntity, relationshipName: sg.relationshipName, viewId: sg.viewId, label: sg.label }));
     }
@@ -233,7 +234,7 @@ function setupFormGrids(run) {
   // Notes section in the middle of the form. What a placement never does: touch a grid in a section the build did
   // not create, or move one the spec does not place.
   const placeGridSection = async (formId, def, sg, groups, ctx) => {
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const existing = findGridSection(form, sg.relationshipName);
     const dest = gridDestination(form, def, sg, ctx);
     const warn = (message) => { if (typeof opts.warn === 'function') opts.warn(message); };
@@ -319,7 +320,7 @@ function setupFormGrids(run) {
   const wireFormEvents = async (formId, events) => {
     const wanted = (events || []).filter((ev) => FORM_EVENTS.has(ev.event) && ev.library && ev.function);
     if (!wanted.length) return false;
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const bagC = (form.bag && form.bag.c) || [];
     const regionIdx = bagC.findIndex((e) => e && e.node && e.node.n === 'events');
     if (regionIdx < 0) {
@@ -379,7 +380,7 @@ function setupFormGrids(run) {
     let last;
     for (let i = 0; i < attempts; i += 1) {
       try {
-        return await provision.fetchArtifact('form', id);
+        return await familiesOf(provision).session.fetchArtifact('form', id);
       } catch (err) {
         last = err;
         if (!isWorkspaceMetadataRace(err) || i === attempts - 1) break;

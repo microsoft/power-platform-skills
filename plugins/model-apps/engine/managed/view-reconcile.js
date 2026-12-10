@@ -67,6 +67,7 @@ const {
 const { isDeclaredView, declaredViewKey, lc, refNameOf, compileViewIntent } = require('../contract/view-reconcile.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { answerBeneath } = require('../support/push-facts.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 /** The ViewArtifact (without id) a NEW declared view is created from - viewDef plus joins. */
 function viewCreateArtifact(intent) {
@@ -206,7 +207,7 @@ async function planViewReconcile({ view, sdk, resolveValue, primaryName }, ctx =
   }
   if (!id) {
     try {
-      id = normalizeGuid(await sdk.findArtifact('view', { name: intent.name, entity: intent.entity }));
+      id = normalizeGuid(await familiesOf(sdk).discovery.findArtifact('view', { name: intent.name, entity: intent.entity }));
     } catch (err) {
       // The SDK refuses a name two rows share (AMBIGUOUS_ARTIFACT): choosing one would edit a row the spec
       // may not mean, so the maker names it instead. Any other failure leaves existence unknown; the read's own failure is
@@ -226,8 +227,8 @@ async function planViewReconcile({ view, sdk, resolveValue, primaryName }, ctx =
   plan.viewId = id;
   let current;
   try {
-    await sdk.fetchArtifact('view', id);
-    current = await sdk.getArtifact('view', id);
+    await familiesOf(sdk).session.fetchArtifact('view', id);
+    current = await familiesOf(sdk).session.getArtifact('view', id);
   } catch (err) {
     if (binding && isNotFound(err)) plan.refused.push(refusal(key, 'view-bound-row-missing', 'the view this key is bound to is gone; repair the binding explicitly before it can be recreated'));
     else if (intent.viewId) plan.refused.push(refusal(key, 'view-pinned-not-found', 'the pinned viewId could not be read in this environment'));
@@ -286,8 +287,8 @@ async function planViewReconcile({ view, sdk, resolveValue, primaryName }, ctx =
 /** Re-read a view and answer the baseline of what the server holds, or null when it cannot be read. */
 async function readBaseline(sdk, id) {
   try {
-    await sdk.fetchArtifact('view', id);
-    const fresh = await sdk.getArtifact('view', id);
+    await familiesOf(sdk).session.fetchArtifact('view', id);
+    const fresh = await familiesOf(sdk).session.getArtifact('view', id);
     return fresh ? projectionBaseline(liveFull(fresh)) : null;
   } catch {
     return null;
@@ -407,7 +408,7 @@ async function applyViewPlan(plan, sdk, ctx) {
       } else if (part === 'linkEntities') {
         // Declared joins replace the live join with the same alias/name; undeclared live joins are
         // kept as the SDK read them (their bags carry options the typed join does not).
-        const current = await sdk.getArtifact('view', id);
+        const current = await familiesOf(sdk).session.getArtifact('view', id);
         const declared = new Map(plan.intent.linkEntities.map((l) => [refNameOf(l), normLink(l)]));
         const kept = (current.linkEntities || []).map((l) => declared.get(refNameOf(l)) || l);
         const keptRefs = new Set(kept.map(refNameOf));

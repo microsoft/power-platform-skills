@@ -29,6 +29,7 @@ const { neverResend } = require('../../support/push-facts.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const listOf = (value) => (Array.isArray(value) ? value : []);
@@ -187,7 +188,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   try {
     // overwrite: the workspace copy may hold the push's own token, which the lost change set may have moved; a fresh
     // copy is the server's, with any concurrent header or navigation change, and nothing local is replayed.
-    await provision.fetchArtifact('app', appId, { overwrite: true });
+    await familiesOf(provision).session.fetchArtifact('app', appId, { overwrite: true });
     missing = await missingKeys(requestClientOf(provision), appId, intent);
   } catch (error) {
     return incomplete(reasonOf(error));

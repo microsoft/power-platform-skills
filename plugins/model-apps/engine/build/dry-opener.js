@@ -19,6 +19,7 @@
 const { normalizeGuid } = require('../contract/reconcile-common.js');
 const { TERMINAL_CODES } = require('../gates/build-ports.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const DRY_KINDS = Object.freeze(['view', 'chart', 'dashboard']);
 // The families a create pin holds (create-run.js createMaterialisedHook `families`): the collection and key the pinned create POST
@@ -137,8 +138,8 @@ function createDryOpener({ env, closed, task, store, capture } = {}) {
       const workspace = provisionOf(child);
       const off = () => Promise.reject(refused('the local draft check read another row than the create\'s'));
       const local = Object.freeze({
-        listArtifacts: (type) => (type === kind ? workspace.listArtifacts(kind) : off()),
-        diffArtifact: (type, row) => (type === kind && row === id ? workspace.diffArtifact(kind, id) : off()),
+        listArtifacts: (type) => (type === kind ? familiesOf(workspace).session.listArtifacts(kind) : off()),
+        diffArtifact: (type, row) => (type === kind && row === id ? familiesOf(workspace).session.diffArtifact(kind, id) : off()),
       });
       const pending = await localDraft(local, kind, id, artifact);
       const late = closed();

@@ -18,6 +18,7 @@ const { resolveExistingFormId, normalizeFormId } = require('../../features/forms
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -206,7 +207,7 @@ function setupArtifacts(run) {
         await commitSettledPublishes();
         return created ? created.id : plan.viewId;
       }
-      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => provision.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
+      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault

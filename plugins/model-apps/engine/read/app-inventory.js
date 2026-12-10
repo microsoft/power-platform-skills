@@ -13,6 +13,7 @@ const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../featu
 const { compareText } = require('../contract/compare-text.js');
 const { compareArtifacts, rowsByIds } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The distinct entity logical names + icon web-resource NAMES referenced by the app's sitemap. Returns
 // TWO name sets:
@@ -87,7 +88,7 @@ async function readCommandInventory(sdk, appId, tables) {
   const out = [];
   for (let i = 0; i < names.length; i += 20) {
     const onTables = names.slice(i, i + 20).map((t) => `contextvalue eq '${t.replace(/'/g, "''")}'`).join(' or ');
-    const rows = await sdk.queryRecords('appaction', {
+    const rows = await familiesOf(sdk).records.queryRecords('appaction', {
       select: ['appactionid', 'name', 'buttonlabeltext', 'contextvalue', 'type', 'statecode', '_appmoduleid_value'],
       filter: `ismanaged eq false and (${onTables})`,
       paginate: true,
@@ -125,7 +126,7 @@ const SHELL_SETTINGS = {
 async function readAppShellSettings(sdk, appId) {
   const out = {};
   try {
-    const defs = await sdk.queryRecords('settingdefinition', {
+    const defs = await familiesOf(sdk).records.queryRecords('settingdefinition', {
       select: ['settingdefinitionid', 'uniquename'],
       filter: Object.keys(SHELL_SETTINGS).map((n) => `uniquename eq '${n}'`).join(' or '),
       top: 10,
@@ -140,7 +141,7 @@ async function readAppShellSettings(sdk, appId) {
     // loss this function exists to stop. Filtering server-side makes the result at most one row per
     // definition, so no number of unrelated settings on the app can push the shell rows off the page.
     const defFilter = [...byId.keys()].map((id) => `_settingdefinitionid_value eq ${id}`).join(' or ');
-    const rows = await sdk.queryRecords('appsetting', {
+    const rows = await familiesOf(sdk).records.queryRecords('appsetting', {
       select: ['value', '_settingdefinitionid_value'],
       filter: `_parentappmoduleid_value eq ${odataGuid(appId)} and (${defFilter})`,
       top: 10,
@@ -243,7 +244,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     try {
       for (const name of [].concat(solutionScope || []).filter((n) => n && !isRestrictedSolution(n))) {
         const esc = String(name).replace(/'/g, "''");
-        const sols = await sdk.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${esc}'`, top: 1 });
+        const sols = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${esc}'`, top: 1 });
         if (sols && sols[0] && sols[0].solutionid) solIds.push(sols[0].solutionid);
       }
     } catch (err) {
@@ -267,7 +268,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     // mislabelling somebody's classic workflow as a business rule is the failure mode here.
     const ids = [];
     for (const solId of solIds) {
-      const comps = await sdk.queryRecords('solutioncomponent', { select: ['objectid', 'componenttype'], filter: `_solutionid_value eq ${solId} and componenttype eq 29`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid', 'componenttype'], filter: `_solutionid_value eq ${solId} and componenttype eq 29`, paginate: true });
       ids.push(...(comps || []).map((r) => r && r.objectid).filter(Boolean));
     }
     // rowsByIds de-duplicates, so a rule in two of the candidate solutions is listed once.
@@ -330,7 +331,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     if (solutionError) throw solutionError;
     const owned = new Set();
     for (const solId of solIds) {
-      const comps = await sdk.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 9`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 9`, paginate: true });
       for (const r of comps || []) if (r && r.objectid) owned.add(odataGuid(r.objectid).toLowerCase());
     }
     const referenced = new Set([...(referencedGlobalChoices || [])].map((n) => String(n).toLowerCase()));
@@ -398,7 +399,7 @@ async function readFieldSecurityProfiles(sdk, inventory, { solIds = [], solution
   try {
     if (solutionError) throw solutionError;
     for (const solId of solIds) {
-      const comps = await sdk.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 70`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 70`, paginate: true });
       ids.push(...(comps || []).map((r) => r && r.objectid).filter(Boolean));
     }
   } catch {
@@ -416,7 +417,7 @@ async function readFieldSecurityProfiles(sdk, inventory, { solIds = [], solution
   for (const table of [...byTable.keys()].sort(compareText)) {
     try {
       const columns = [...byTable.get(table)].sort(compareText).map((c) => `attributelogicalname eq '${esc(c)}'`).join(' or ');
-      const rows = await sdk.queryRecords('fieldpermission', { select: ['_fieldsecurityprofileid_value'], filter: `entityname eq '${esc(table)}' and (${columns})`, paginate: true });
+      const rows = await familiesOf(sdk).records.queryRecords('fieldpermission', { select: ['_fieldsecurityprofileid_value'], filter: `entityname eq '${esc(table)}' and (${columns})`, paginate: true });
       ids.push(...(rows || []).map((r) => r && r._fieldsecurityprofileid_value).filter(Boolean));
     } catch {
       failed = true;

@@ -19,6 +19,7 @@ const { odataLit } = require('../../contract/odata.js');
 // The table a page is a row of, and AddRequiredComponents for a page: true, so its file rows come with it (above). Defined in the
 // data-only contract/operation-inputs.js, which solution.addPage's descriptor reads without evaluating this module.
 const { UXAGENTPROJECT_LOGICAL_NAME, PAGE_ADD_REQUIRED_COMPONENTS } = require('../../contract/operation-inputs.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The metadata read that answers a table's component type, below the API root (no leading slash: `dataverseRequest` takes it so).
 function componentTypePath(logicalName) {
@@ -62,7 +63,7 @@ function pageComponent(pageId, componentType, solutionUniqueName) {
 // new components). `sdk` is anything with the SDK's `queryRecords`; its answer is a list of rows:
 //   [ { "solutionid": "...", "uniquename": "ContosoCore", "friendlyname": "Contoso Core", "ismanaged": false } ]
 async function readTargetSolution(sdk, uniqueName) {
-  const rows = await sdk.queryRecords('solution', {
+  const rows = await familiesOf(sdk).records.queryRecords('solution', {
     select: ['solutionid', 'uniquename', 'friendlyname', 'ismanaged'],
     filter: `uniquename eq '${odataLit(uniqueName)}'`,
     top: 1,

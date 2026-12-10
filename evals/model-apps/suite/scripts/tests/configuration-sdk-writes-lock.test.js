@@ -10,7 +10,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { watchViews } = require('./helpers/sdk-views.js');
+const { watchViews, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { createConfigurationRuntime } = require('../../../../../plugins/model-apps/scripts/host/configuration-build.js');
 const artifacts = require('../../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
 const { createPassthroughCreates } = require('../../../../../plugins/model-apps/scripts/host/creates-passthrough.js');
@@ -53,7 +53,10 @@ test('today\'s SDK configuration writes (version, membership, a writerless port\
   let reads = null;
   // The context (made by configurationContext, so wrapped there) and the SDK the runtime is handed, each behind a Proxy that notes
   // every read while the armed step runs: a read of a property the object lacks (e.g. `ctx.edits` on today's route) is noted too.
-  const noted = (who, target) => new Proxy(target, { get: (o, k) => (reads && reads.push(`${who}.${String(k)}`), Reflect.get(o, k)) });
+  // A member read where the SDK places it (engine/support/sdk-families.js) is noted as the read of that member by name.
+  const notedFamilies = (who, families) => (families === null || typeof families !== 'object' ? families : Object.fromEntries(Object.entries(families)
+    .map(([family, members]) => [family, new Proxy(members, { get: (m, k) => (reads && reads.push(`${who}.${String(k)}`), Reflect.get(m, k)) })])));
+  const noted = (who, target) => new Proxy(target, ownFamilies({ get: (o, k) => (k === FAMILIES ? notedFamilies(who, Reflect.get(o, k)) : (reads && reads.push(`${who}.${String(k)}`), Reflect.get(o, k))) }));
   const realContext = artifacts.configurationContext;
   t.mock.method(artifacts, 'configurationContext', (...args) => noted('ctx', realContext(...args)));
   for (const [name, c] of Object.entries(CASES)) {

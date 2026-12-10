@@ -90,6 +90,7 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../read/omissions-report.js');
     require('../contract/managed-restore-report.js');
     require('../support/utf8.js');
+    require('../support/sdk-families.js');
   },
   'app.teardown.plan': () => {
     require('../contract/app-spec.js');

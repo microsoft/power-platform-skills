@@ -215,4 +215,4 @@ function portsOnUse(where, ports, spec) {
   };
 }
 
-module.exports = { requirePorts, takePorts, portsOnUse, portMissing, PORT_MISSING, HELD };
+module.exports = { requirePorts, takePorts, portsOnUse, portMissing, PORT_MISSING, HELD, callable, boundTo };

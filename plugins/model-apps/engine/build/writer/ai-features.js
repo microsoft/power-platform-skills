@@ -8,6 +8,7 @@ const { odataLit } = require('../../contract/odata.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The ai-features phase.
 async function aiFeaturesPhase(callInputs, attemptState) {
@@ -179,7 +180,7 @@ async function aiFeaturesPhase(callInputs, attemptState) {
     const reportKeptSummaryModels = async (logical) => {
       const modelName = `${String(logical).toLowerCase()} row summary`;
       try {
-        const rows = await provision.queryRecords('msdyn_aimodel', {
+        const rows = await familiesOf(provision).records.queryRecords('msdyn_aimodel', {
           select: ['msdyn_aimodelid', 'msdyn_name'],
           filter: `msdyn_name eq '${odataLit(modelName)}'`,
           paginate: true,

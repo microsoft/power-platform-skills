@@ -148,7 +148,9 @@ async function todays() {
 // and requests are unchanged.
 // Modules 975f9dcb8b57aac8 since the SDK session's raw `dataverse` client and worded transport (engine/transport/dataverse-shim.js),
 // cut out of the session when it took the facade's behaviours, joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '975f9dcb8b57aac8' });
+// Modules b24f17a9ccca635d since readers reach the SDK's members where the SDK places them (engine/support/sdk-families.js, which joined
+// the loaded set); reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'b24f17a9ccca635d' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

@@ -64,6 +64,7 @@ const EDIT_OPS = Object.freeze({
 });
 // The words are the engine's (engine/contract/result-registries.js): app.plan declares them as an engine value, so a hosted plan keeps them.
 const { PUSH_PREVIEW_DISCLAIMER: DISCLAIMER } = require('../contract/result-registries.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /**
  * Validates prepared items (closed keys, unique keys, canonical GUIDs, known edit ops) before anything is read.
@@ -192,7 +193,7 @@ async function preparePushPreview(ports, { env, httpClient, items, solutionUniqu
       try {
         let id = item.id;
         if (id) {
-          await handle.sdk.fetchArtifact(item.type, id);
+          await familiesOf(handle.sdk).session.fetchArtifact(item.type, id);
         } else {
           const created = await handle.sdk.createArtifact(item.type, item.create);
           id = created && created.id;
@@ -203,7 +204,7 @@ async function preparePushPreview(ports, { env, httpClient, items, solutionUniqu
           // The caller's change computed over the copy just fetched (host/sdk-build.js previewTargetOf: the build's own
           // reconcile of an existing view), so the preview is of the push the build would send, not of the live row as
           // it stands. Checked as fixed edits are; one that cannot be computed or applied leaves this item not prepared.
-          const edits = await item.liveEdits(await handle.sdk.getArtifact(item.type, id));
+          const edits = await item.liveEdits(await familiesOf(handle.sdk).session.getArtifact(item.type, id));
           const errors = [];
           if (!Array.isArray(edits)) errors.push(`${item.key}.liveEdits must return an array`);
           else edits.forEach((edit, j) => validateEdit(edit, `${item.key}.liveEdits[${j}]`, errors));
@@ -250,10 +251,10 @@ async function previewPreparedArtifacts(handle, { layers = true, mode = 'each' }
   const notEvaluated = [];
   let sharedRequests = 0;
   if (mode === 'batch') {
-    const dirty = await handle.sdk.getDirtyArtifacts();
+    const dirty = await familiesOf(handle.sdk).session.getDirtyArtifacts();
     const foreign = dirty.filter((d) => !byKey.has(`${d.type}|${String(d.id).toLowerCase()}`));
     if (foreign.length) throw publicError('PREVIEW_WORKSPACE_NOT_ISOLATED', `push preview: the isolated workspace holds ${foreign.length} artifact(s) this preview did not prepare`);
-    const all = await handle.sdk.previewPushAll({ layers });
+    const all = await familiesOf(handle.sdk).session.previewPushAll({ layers });
     sharedRequests = all.sharedRequests || 0;
     const answered = new Set();
     for (const p of all.previews) {
@@ -270,7 +271,7 @@ async function previewPreparedArtifacts(handle, { layers = true, mode = 'each' }
   } else {
     for (const prepared of handle.prepared) {
       try {
-        previews.push(projectPreview(prepared, await handle.sdk.previewPush(prepared.type, prepared.id, { layers })));
+        previews.push(projectPreview(prepared, await familiesOf(handle.sdk).session.previewPush(prepared.type, prepared.id, { layers })));
       } catch (err) {
         // A thrown preview is a DEFECT (the SDK's `PREVIEW_WRITE_REFUSED`/`PREVIEW_PLAN_INCOMPLETE`) or a refusal the
         // push itself throws before preparing. Either way this artifact is not settled: `unknown`, never `ready`.

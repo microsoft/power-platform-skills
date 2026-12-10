@@ -69,6 +69,7 @@ const { assertPageDeletionSafe } = require('../forms/page-reference-guard.js');
 const { GUID_RE } = require('../../contract/operation-inputs.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PORTS = Object.freeze({
   library: ['makeAppComponentScope', 'makeTempWorkspace', 'withCause', 'mergeBindings', 'normalizeTurnId', 'normalizeTurnRequest', 'hashEffectiveInputs', 'makeTurnRecord', 'validateTurnRecord', 'turnDifference', 'retiredCompilerRecord', 'isDeepStrictEqual'],
@@ -375,7 +376,7 @@ function createGenpageBackend(host) {
     };
     const project = await get(`/uxagentprojects(${id})?$select=uxagentprojectid,name`, 'the page\'s row');
     if (project.status === 404) return null;
-    const rows = await sdk.queryRecords('uxagentprojectfile', { select: ['uxagentprojectfileid', 'filename', 'filetype'], filter: `_uxagentprojectid_value eq ${id}`, paginate: true });
+    const rows = await familiesOf(sdk).records.queryRecords('uxagentprojectfile', { select: ['uxagentprojectfileid', 'filename', 'filetype'], filter: `_uxagentprojectid_value eq ${id}`, paginate: true });
     const textRows = (rows || []).filter((row) => row && Number(row.filetype) === TEXT_ROW_TYPE && typeof row.filename === 'string');
     const sources = textRows.filter((row) => row.filename.includes('page.tsx'));
     const settings = textRows.filter((row) => row.filename === 'config.json');
@@ -469,7 +470,7 @@ function createGenpageBackend(host) {
 
   // The unique name of an app's PUBLISHED form (its appmodule row), or null when it has none - never published, or not there. It throws what the SDK's read throws.
   async function publishedFormOf(sdk, appId) {
-    const rows = await sdk.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${String(appId).toLowerCase()}`, top: 1 });
+    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${String(appId).toLowerCase()}`, top: 1 });
     return (rows && rows[0] && rows[0].uniquename) || null;
   }
 
@@ -746,8 +747,8 @@ function createGenpageBackend(host) {
     // A workspace's own copy of a page - its file and the version it was read at - dropped, so that a page staged next under the id is sent as a new page and not as a change to
     // the copy. Local only: nothing is sent. A lent SDK that cannot list or drop its copies has none this backend made.
     async function dropLocalCopy(sdk, id) {
-      if (typeof sdk.listArtifacts !== 'function' || typeof sdk.deleteArtifact !== 'function') return;
-      const local = await sdk.listArtifacts('genPage');
+      if (typeof familiesOf(sdk).session.listArtifacts !== 'function' || typeof sdk.deleteArtifact !== 'function') return;
+      const local = await familiesOf(sdk).session.listArtifacts('genPage');
       if ((local || []).some((a) => a && String(a.id).toLowerCase() === id)) await sdk.deleteArtifact('genPage', id);
     }
 
@@ -922,7 +923,7 @@ function createGenpageBackend(host) {
           const sdk = await getSdk(options && options.languageCode);
           let pages;
           if (options && options.includeUnpublished === true) {
-            pages = genPagesOfSiteMap((await sdk.fetchArtifact('app', appId, { overwrite: true })).siteMap);
+            pages = genPagesOfSiteMap((await familiesOf(sdk).session.fetchArtifact('app', appId, { overwrite: true })).siteMap);
           } else {
             const published = await publishedNavigationOf(sdk, appId);
             if (!published.ok) return { ok: false, pages: [], error: published.error };
@@ -1395,7 +1396,7 @@ function createGenpageBackend(host) {
         const warnings = [];
         let app;
         try {
-          app = await sdk.fetchArtifact('app', appId, { overwrite: true });
+          app = await familiesOf(sdk).session.fetchArtifact('app', appId, { overwrite: true });
         } catch (error) {
           throw genpageError(`cannot read app ${appId} to place pages in it: ${messageOf(error)}`, { code: error && error.code, cause: error });
         }
@@ -1546,7 +1547,7 @@ function createGenpageBackend(host) {
         const warnings = [];
         let current;
         try {
-          current = await sdk.fetchArtifact('app', app, { overwrite: true });
+          current = await familiesOf(sdk).session.fetchArtifact('app', app, { overwrite: true });
         } catch (error) {
           throw genpageError(`cannot read app ${app} to take page ${page} out of it: ${messageOf(error)}`, { code: error && error.code, cause: error });
         }
@@ -1723,7 +1724,7 @@ function createGenpageBackend(host) {
         if (!tables.length) throw genpageError('runtimeTypes needs at least one table', { code: 'GENPAGE_DATA_SOURCES_REQUIRED', outcome: 'nothing' });
         const sdk = await getSdk();
         try {
-          return await sdk.generateGenPageRuntimeTypes(tables, options && options.detail ? { detail: options.detail } : undefined);
+          return await familiesOf(sdk).session.generateGenPageRuntimeTypes(tables, options && options.detail ? { detail: options.detail } : undefined);
         } catch (error) {
           const missing = missingTableOf(error, tables);
           if (missing === null) throw error;
@@ -1742,7 +1743,7 @@ function createGenpageBackend(host) {
       // The environment's base language (an LCID) - what the titles of an app's navigation are written in so they show: a title in a language the environment has not provisioned does not (apps.js).
       // The SDK's own read, which throws rather than answering an English default.
       async baseLanguage() {
-        return (await (await getSdk()).getEnvironmentLanguages()).baseLanguage;
+        return (await familiesOf(await getSdk()).discovery.getEnvironmentLanguages()).baseLanguage;
       },
 
       // The unique name of an app, read from its SAVED layer (RetrieveUnpublishedMultiple), so an app that was never published is found too: what names the
@@ -1829,7 +1830,7 @@ function createGenpageBackend(host) {
           const sdk = await getSdk();
           for (let at = 0; at < ids.length; at += PAGE_VERSION_CHUNK) {
             const chunk = ids.slice(at, at + PAGE_VERSION_CHUNK);
-            const rows = await sdk.queryRecords('uxagentprojectfile', {
+            const rows = await familiesOf(sdk).records.queryRecords('uxagentprojectfile', {
               select: ['uxagentprojectfileid', 'versionnumber', '_uxagentprojectid_value'],
               filter: chunk.map((id) => `_uxagentprojectid_value eq ${id}`).join(' or '),
               paginate: true,
@@ -1868,7 +1869,7 @@ function createGenpageBackend(host) {
           const sdk = await getSdk();
           for (let at = 0; at < ids.length; at += PAGE_VERSION_CHUNK) {
             const chunk = ids.slice(at, at + PAGE_VERSION_CHUNK);
-            const rows = await sdk.queryRecords('uxagentproject', {
+            const rows = await familiesOf(sdk).records.queryRecords('uxagentproject', {
               select: ['uxagentprojectid', 'versionnumber'],
               filter: chunk.map((id) => `uxagentprojectid eq ${id}`).join(' or '),
               paginate: true,
@@ -2037,7 +2038,7 @@ function createGenpageBackend(host) {
     const { odataLit } = require('../../contract/odata.js');
     const views = [];
     for (const table of [...new Set(wanted)]) {
-      const rows = await sdk.queryRecords('savedquery', {
+      const rows = await familiesOf(sdk).records.queryRecords('savedquery', {
         select: ['savedqueryid'],
         filter: `returnedtypecode eq '${odataLit(table)}' and querytype eq 0 and isdefault eq true`,
         top: 1,

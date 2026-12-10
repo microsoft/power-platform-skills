@@ -14,6 +14,7 @@ const {
 } = require('../../contract/form-container-match.js');
 const { rowOccupancy, fitsGrid } = require('../../contract/form-occupancy.js');
 const { timelineInSection } = require('../../contract/form-timeline.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -96,7 +97,7 @@ function setupFormTopology(run) {
       const wantTab = wantTabs[ti];
       // Re-read before every mutation: addElement appends and shifts sibling indices, so a pointer
       // computed against an earlier snapshot can address the wrong container.
-      const form = await provision.getArtifact('form', formId) || {};
+      const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
       let tabMatch = matchContainer(form.tabs, wantTab, ti, { claimed: claimedTabs, skip: tabSkip });
       if (!tabMatch) {
         // A new tab is added with EMPTY form-columns, and its sections then go through the same
@@ -112,7 +113,7 @@ function setupFormTopology(run) {
         await provision.addElement('form', formId, '/tabs', Object.assign({}, wantTab, {
           columns: (wantTab.columns || []).map((c) => Object.assign({}, c, { sections: [] })),
         }), { position: { index: at } });
-        const added = await provision.getArtifact('form', formId) || {};
+        const added = await familiesOf(provision).session.getArtifact('form', formId) || {};
         tabMatch = matchContainer(added.tabs, wantTab, at, { claimed: claimedTabs, skip: tabSkip });
         if (!tabMatch) continue; // defensive: the added tab could not be found again
       }
@@ -129,7 +130,7 @@ function setupFormTopology(run) {
     if (tabPlan.moves.length) {
       for (const m of tabPlan.moves) await provision.moveElement('form', formId, '/tabs/' + m.from, '/tabs', { index: m.to });
       placedTabs.forEach((ti, k) => { tabIndexOf[ti] = tabPlan.positions[k]; });
-      const ordered = await provision.getArtifact('form', formId) || {};
+      const ordered = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const names = placedTabs.map((ti) => (((ordered.tabs || [])[tabIndexOf[ti]]) || {}).name || `#${tabIndexOf[ti] + 1}`);
       warn(`form ${def.name}: moved ${tabPlan.moves.length} tab(s) to put the tabs in the layout's order: ${names.join(', ')}.`);
     }
@@ -142,14 +143,14 @@ function setupFormTopology(run) {
 
       const wantColumns = wantTab.columns || [];
       for (let ci = 0; ci < wantColumns.length; ci++) {
-        form = await provision.getArtifact('form', formId) || {};
+        form = await familiesOf(provision).session.getArtifact('form', formId) || {};
         let liveTab = (form.tabs || [])[tabIndex];
         if (!liveTab) break; // defensive: the tab vanished mid-reconcile
         if (ci >= (liveTab.columns || []).length) {
           // A tab that gained a form-column - e.g. a single-column form widened into two. Added EMPTY,
           // for the same reason as a new tab: its sections go through the per-section pass below.
           await provision.addElement('form', formId, tabPointer + '/columns', Object.assign({}, wantColumns[ci], { sections: [] }));
-          form = await provision.getArtifact('form', formId) || {};
+          form = await familiesOf(provision).session.getArtifact('form', formId) || {};
           liveTab = (form.tabs || [])[tabIndex];
           if (!liveTab || ci >= (liveTab.columns || []).length) break; // defensive: the add did not land
         }
@@ -161,7 +162,7 @@ function setupFormTopology(run) {
         const wantSections = wantColumns[ci].sections || [];
         for (let si = 0; si < wantSections.length; si++) {
           const wantSection = wantSections[si];
-          form = await provision.getArtifact('form', formId) || {};
+          form = await familiesOf(provision).session.getArtifact('form', formId) || {};
           const liveSections = (((form.tabs || [])[tabIndex] || {}).columns || [])[ci];
           const claimedHere = claimedIn(columnPointer);
           // A section may have been dragged to a different tab in Maker, or the spec may now place it
@@ -222,7 +223,7 @@ function setupFormTopology(run) {
               opts.warn(`form ${def.name}: moved section '${wantSection.name}' from tab '${fromTab}' (form-column ${fromColumn}) `
                 + `to tab '${liveTab.name || `#${tabIndex + 1}`}' (form-column ${ci + 1}), where the layout places it.`);
             }
-            form = await provision.getArtifact('form', formId) || {};
+            form = await familiesOf(provision).session.getArtifact('form', formId) || {};
             const moved = ((((form.tabs || [])[tabIndex] || {}).columns || [])[ci] || {}).sections || [];
             global = { pointer: columnPointer + '/sections/' + index, section: moved[index] || global.section };
           }
@@ -243,7 +244,7 @@ function setupFormTopology(run) {
             // An ENGINE want is still appended: the compiler puts the notes section last.
             const at = authoredWant ? Math.min(liveList.length, claimedHere.size ? Math.max(...claimedHere) + 1 : 0) : null;
             await provision.addElement('form', formId, columnPointer + '/sections', stripRows(wantSection), ...(at === null ? [] : [{ position: { index: at } }]));
-            form = await provision.getArtifact('form', formId) || {};
+            form = await familiesOf(provision).session.getArtifact('form', formId) || {};
             const addedList = ((((form.tabs || [])[tabIndex] || {}).columns || [])[ci] || {}).sections || [];
             const addedIdx = at === null ? addedList.length - 1 : at;
             claimedHere.add(addedIdx);
@@ -379,7 +380,7 @@ function setupFormTopology(run) {
   // control state survive with them. Rows beyond the new count are removed from the END backwards,
   // because removing by index shifts every later index.
   const repackSectionRows = async (formId, sectionPointer, width) => {
-    const form = await provision.getArtifact('form', formId) || {};
+    const form = await familiesOf(provision).session.getArtifact('form', formId) || {};
     const section = sectionAt(form, sectionPointer);
     if (!section) return;
     // An engine host is never re-flowed. The timeline's rows are the empty rows its cell spans - which a

@@ -15,6 +15,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt, isDeclaredBpfOn, isDeclaredRuleOn } = require('./common.js');
 const { callsProtectedHookup } = require('./when-used.js');
 const { createBindingGroupOpeners } = require('./binding-groups.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -122,11 +123,11 @@ function setupFeatureState(run) {
   // apply step added the failure - a refusal at plan time made no edit - and best-effort: a reset that fails leaves the edit in the
   // copy, and the next run's refuseUnsentCopy refuses the item for it rather than plan over it.
   const resetUnsettledCopy = async (kind, id, plan, r) => {
-    if (!id || typeof provision.fetchArtifact !== 'function') return;
+    if (!id || typeof familiesOf(provision).session.fetchArtifact !== 'function') return;
     const planned = (plan.refused || []).length + (plan.unknown || []).length;
     if ((r.refused || []).length + (r.unknown || []).length <= planned) return;
     try {
-      await provision.fetchArtifact(kind, id, { overwrite: true });
+      await familiesOf(provision).session.fetchArtifact(kind, id, { overwrite: true });
     } catch { /* see above */ }
   };
   run.resetUnsettledCopy = resetUnsettledCopy;
@@ -147,16 +148,16 @@ function setupFeatureState(run) {
   const refuseUnsentCopy = async (kind, what, approval, id, plan, replan) => {
     if (!id) return plan;
     let state = 'unproven';
-    if (typeof provision.diffArtifact === 'function') {
+    if (typeof familiesOf(provision).session.diffArtifact === 'function') {
       try {
-        const diff = await provision.diffArtifact(kind, id);
+        const diff = await familiesOf(provision).session.diffArtifact(kind, id);
         if (diff && Array.isArray(diff.changes)) state = diff.changes.length === 0 ? 'clean' : 'changed';
       } catch { /* unproven: see above */ }
     }
     if (state === 'clean') return plan;
     if (isAuthorized(featureCtx.authorizedOverwrite, approval)) {
       try {
-        await provision.fetchArtifact(kind, id, { overwrite: true });
+        await familiesOf(provision).session.fetchArtifact(kind, id, { overwrite: true });
       } catch {
         plan.unknown.unshift(featureRefusal(plan.key, 'workspace-copy-unsent-edits', `the local copy of the ${what} ${id} could not be replaced with the server's as approved, because the server's copy could not be read; the local copy was kept and nothing was written. Re-run`));
         return plan;

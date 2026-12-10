@@ -49,6 +49,7 @@ const { setupPageCreation, takePageReader, refuseParserlessReader } = require('.
 const { setupPageDeployment } = require('./pages-deployment.js');
 const { setupWritesInPlace } = require('./pages-write-in-place.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The pages phase.
 async function pagesPhase(callInputs, attemptState) {
@@ -486,7 +487,7 @@ async function pagesPhase(callInputs, attemptState) {
         await runner.run('app-shell', `app "${spec.app.name}" (created with its pages)`, () => attemptState.createAppWithPages());
       } else if (!skipSitemapFinalize && (appHasPageSubareas(spec) || attemptState.appWasExisting)) {
         await runner.run('pages', 'finalize sitemap (genpage subareas)', async () => {
-          await provision.fetchArtifact('app', result.created.app);
+          await familiesOf(provision).session.fetchArtifact('app', result.created.app);
           const mainFormsByTable = await resolvedMainForms();
           const full = appDef(spec, result.created, { mainFormsByTable });
           await assertAuthorizedSitemapRewrite(provision, result.created.app, full.siteMap, opts.authorizedSitemapRemovals, 'pages');

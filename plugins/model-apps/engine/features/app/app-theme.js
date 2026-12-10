@@ -41,7 +41,7 @@
 const { READ_INCOMPLETE, THEME_SETTING } = require('../../gates/theme-read.js');
 const { isReadIncomplete, assertThemeIdentityConstraint, readThemeSettingIdentity, IDENTITY_UNPROVEN } = require('./app-theme-identity.js');
 const { RETRY } = require('../../support/retry.js');
-const { COLOR, HEADER_FIELDS, THEME_FIELDS, KEY, isObject, validateAppTheme } = require('../../contract/app-theme.js');
+const { COLOR, HEADER_FIELDS, THEME_FIELDS, KEY, isObject, validateAppTheme } = require('../../contract/app-theme.js'); const { familiesOf } = require('../../support/sdk-families.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Web resource types a header logo can be: PNG 5, JPG 6, GIF 7, ICO 10, SVG 11.
@@ -205,7 +205,7 @@ async function ensureAppThemeMembership(ctx, appId, versionName, { add = false, 
   const run = runOf(ctx);
   const cacheKey = `${lower(solution)}|${version.id}|${settingId}`;
   if (run && run.members.has(cacheKey)) return { proven: true, missing: [], added: 0 };
-  const solutionInfo = await sdk.getSolution(solution);
+  const solutionInfo = await familiesOf(sdk).solutions.getSolution(solution);
   const solutionId = solutionInfo && solutionInfo.solutionId;
   if (!isGuid(solutionId)) throw themeError(READ_INCOMPLETE, 'app.theme: the solution did not read back with an id; nothing is concluded.');
   const wanted = [{ id: version.id, type: WEB_RESOURCE_COMPONENT, part: 'webResource' }, { id: settingId, type: await appSettingType(run, sdk), part: 'appSetting' }];
@@ -243,7 +243,7 @@ async function planAppTheme(spec, ctx = {}) {
     let definitionId;
     try {
       await assertThemeIdentityConstraint(requestClientOf(sdk), themeError, run);
-      current = await sdk.getAppTheme(appId);
+      current = await familiesOf(sdk).appSettings.getAppTheme(appId);
       definitionId = scope.definitions.get(THEME_SETTING);
       if (scope.incomplete || !isGuid(definitionId) || !current || !current.row) return unknownPlan(READ_INCOMPLETE);
       if (declared !== null) {
@@ -428,7 +428,7 @@ async function verifyAppTheme(spec, ctx = {}) {
     let info;
     let logo = null;
     try {
-      info = await sdk.getAppTheme(appId);
+      info = await familiesOf(sdk).appSettings.getAppTheme(appId);
       if (declared !== null) logo = await logoProblem(requestClientOf(sdk), declared);
     } catch (error) {
       return unknown(scope.incomplete ? READ_INCOMPLETE : codeOf(error));
@@ -497,7 +497,7 @@ async function downloadAppTheme(ctx = {}) {
   return run.reads.open(ctx.sdk, { appId: ctx.appId }, async (scope, sdk) => {
     let info;
     try {
-      info = await sdk.getAppTheme(lower(ctx.appId));
+      info = await familiesOf(sdk).appSettings.getAppTheme(lower(ctx.appId));
     } catch (error) {
       const was = scope.incomplete;
       return scope.seal().then(() => refusal(was, codeOf(error)));

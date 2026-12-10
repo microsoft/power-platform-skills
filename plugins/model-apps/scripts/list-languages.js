@@ -44,7 +44,7 @@ const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { languageName } = require('./host/lcid-cultures.js');
 const { runReadOperation } = require('./host/read-operation.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 
@@ -52,7 +52,7 @@ const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 async function readLanguages(env, httpClient) {
   // The SDK needs a workspace although this read never touches it; the throwaway one is host/throwaway-sdk.js's.
   return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => {
-    const environment = { environmentLanguages: () => make().getEnvironmentLanguages(), languageName: (code) => languageName(code) };
+    const environment = { environmentLanguages: () => familiesOf(make()).discovery.getEnvironmentLanguages(), languageName: (code) => languageName(code) };
     return runReadOperation('language.list', {}, { capabilities: ['environment'], environment });
   });
 }

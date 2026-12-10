@@ -6,6 +6,7 @@
 const { takePorts } = require('../../support/required-ports.js');
 const { hydrateDeclaredForm } = require('./form-layout-reconcile.js');
 const { hasMoreOf } = require('../../support/query-completeness.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const FORM = 'form';
 const PORTS = { 'store.readManagedFormFile': null };
@@ -17,8 +18,8 @@ const PORTS = { 'store.readManagedFormFile': null };
  * the form, or null when the SDK gives no form; a read that fails throws, so the caller reports it as unread, never as a pass.
  */
 async function readLiveForm(sdk, formId) {
-  await sdk.fetchArtifact(FORM, formId, { overwrite: true });
-  const form = await sdk.getArtifact(FORM, formId);
+  await familiesOf(sdk).session.fetchArtifact(FORM, formId, { overwrite: true });
+  const form = await familiesOf(sdk).session.getArtifact(FORM, formId);
   return form && Array.isArray(form.tabs) ? form : null;
 }
 
@@ -147,7 +148,7 @@ async function readLibrary(sdk, publisher, name) {
   if (!String(name).toLowerCase().startsWith(`${prefix}_`)) return { why: `its name does not carry this publisher's prefix '${prefix}_'` };
   let rows;
   try {
-    rows = await sdk.queryRecords('webresource', {
+    rows = await familiesOf(sdk).records.queryRecords('webresource', {
       select: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged'],
       filter: `name eq '${String(name).replace(/'/g, "''")}'`,
       top: 2,

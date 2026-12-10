@@ -4,6 +4,7 @@
 const { FORM_TYPE_CODE, FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { odataLit } = require('../../contract/odata.js');
 const { refusal } = require('../../support/refusal.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Resolve the id of an EXISTING deployed form to reconcile, disambiguating by TYPE (form names are unique
 // only per (entity, type)). Returns the formid, or null when the form isn't deployed yet (-> a fresh create).
@@ -19,7 +20,7 @@ const { refusal } = require('../../support/refusal.js');
 async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent' } = {}) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
-    const rows = await provision.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${def.formId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${def.formId}`, top: 1 });
     const row = rows && rows[0];
     // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
     // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun
@@ -48,7 +49,7 @@ async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent
   const typeFilter = typeCode != null ? ` and type eq ${typeCode}` : '';
   let rows;
   try {
-    rows = await provision.queryRecords('systemform', {
+    rows = await familiesOf(provision).records.queryRecords('systemform', {
       select: ['formid'],
       filter: `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${typeFilter}`,
       top: 2,

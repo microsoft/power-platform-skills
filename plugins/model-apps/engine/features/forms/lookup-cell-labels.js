@@ -8,6 +8,7 @@
 const { lookupColumnsFor, isOldLookupFieldLabel } = require('../../contract/app-spec.js');
 const { findFieldCellLocations } = require('./artifact-intent.js');
 const { lookupKey } = require('../tables/lookup-labels.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The value at a JSON pointer such as `/tabs/0/columns/0/sections/0/rows/0/cells/0` - the form of
 // pointer findFieldCellLocations returns, which only ever holds array indices and plain keys.
@@ -48,7 +49,7 @@ async function repairLookupCellLabels({ provision, formId, entityLogical, spec, 
     if (!column || !column.label) continue;
     // `await` is load-bearing - the SDK's artifact reads are async, and a bare call hands the pure
     // helpers below a Promise that silently matches nothing.
-    let form = (await provision.getArtifact('form', formId)) || {};
+    let form = (await familiesOf(provision).session.getArtifact('form', formId)) || {};
     const cells = findFieldCellLocations(form, lookup.logical).length;
     let relabelled = false;
     for (let i = 0; i < cells; i++) {
@@ -64,7 +65,7 @@ async function repairLookupCellLabels({ provision, formId, entityLogical, spec, 
       // cell - updateElement merges it into that one control - so the later cells keep their indexes; and every write is
       // decided on the label of the cell at hand, so even an SDK that re-normalised a form as it wrote could not have a
       // maker's label overwritten here.
-      form = (await provision.getArtifact('form', formId)) || {};
+      form = (await familiesOf(provision).session.getArtifact('form', formId)) || {};
     }
     if (relabelled) repaired.push(lookup.logical);
   }

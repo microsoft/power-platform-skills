@@ -13,6 +13,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
@@ -30,7 +31,7 @@ async function subgridViewId(provision, createdViews, spec, sg, childLogical) {
   if (sg.view && createdViews[`${childLogical}|${sg.view}`]) return createdViews[`${childLogical}|${sg.view}`];
   const cv = (spec.views || []).find((v) => v.entity.toLowerCase() === childLogical);
   if (cv && createdViews[`${childLogical}|${cv.name}`]) return createdViews[`${childLogical}|${cv.name}`];
-  const rows = await provision.queryRecords('savedquery', {
+  const rows = await familiesOf(provision).records.queryRecords('savedquery', {
     select: ['savedqueryid', 'isdefault'],
     filter: `returnedtypecode eq '${odataLit(childLogical)}' and querytype eq 0`,
     top: 20,
@@ -96,7 +97,7 @@ async function blockingViewLabelProblems(problems, { provision, say }) {
   const existing = new Map();
   const viewExists = (name, entity) => {
     const key = `${entity}|${name}`;
-    if (!existing.has(key)) existing.set(key, Promise.resolve().then(() => provision.findArtifact('view', { name, entity })).then((id) => !!id, () => false));
+    if (!existing.has(key)) existing.set(key, Promise.resolve().then(() => familiesOf(provision).discovery.findArtifact('view', { name, entity })).then((id) => !!id, () => false));
     return existing.get(key);
   };
   const blocking = [];

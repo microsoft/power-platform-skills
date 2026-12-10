@@ -127,24 +127,25 @@ const LEASE_CODES = Object.freeze({
   CLOSED: 'WRITE_ROOT_CLOSED',
 });
 const KINDS = Object.freeze(['pre', 'attempt', 'post']);
-
+const { FAMILIES, mapFamilies } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 // `value` behind `check`: each of its methods (and `value` itself, when it is a function) answers check()'s refusal as a
 // rejected promise, unsent and before its arguments are read. A Proxy over an EMPTY target, never over `value`: the views a root
 // hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged.
+// An own-data lookup (support/sdk-families.js) gets fenced families and members, never `value`'s, reported configurable (an empty target's
+// Proxy may). Each member, by name or as own data, is bound by the load-time Function.prototype.bind (no `bind` of it read; no frame of its own: the same stack).
+const bindTo = (() => {}).call.bind((() => {}).bind);
 function fence(value, check) {
-  if (typeof value === 'function') {
-    return (...args) => {
-      const why = check();
-      return why ? Promise.reject(why) : value(...args);
-    };
-  }
+  if (typeof value === 'function') return (...args) => { const why = check(); return why ? Promise.reject(why) : value(...args); };
   if (value === null || typeof value !== 'object') return value;
+  const families = () => mapFamilies(value, (members) => fence(members, check)); // each family fenced as the SDK is: a read through one is refused as by name
   return new Proxy(Object.create(null), {
-    get: (_, key) => {
-      const member = value[key];
-      return typeof member === 'function' ? fence(member.bind(value), check) : member;
-    },
+    get: (_, key) => { if (key === FAMILIES) return families(); const member = value[key]; return typeof member === 'function' ? fence(bindTo(member, value), check) : member; },
     has: (_, key) => key in value,
+    getOwnPropertyDescriptor: (_, key) => {
+      if (key === FAMILIES) { const map = families(); return map && { value: map, writable: false, enumerable: false, configurable: true }; }
+      const own = Object.getOwnPropertyDescriptor(value, key);
+      return own && 'value' in own && typeof own.value === 'function' ? { value: fence(bindTo(own.value, value), check), writable: false, enumerable: own.enumerable, configurable: true } : undefined;
+    },
   });
 }
 

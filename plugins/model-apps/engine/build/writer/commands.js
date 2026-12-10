@@ -8,6 +8,7 @@ const { CODES: COMMAND_STATE_CODES, REMEDY: COMMAND_STATE_REMEDY } = require('..
 const { commandsByEntity } = require('../../features/commands/commands-by-entity.js');
 const { BuildHalt } = require('./common.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Command-bar locations (CommandBarJson.location). MainTab = the entity's form/grid command bar.
 const COMMAND_LOCATIONS = new Set(['MainTab', 'HomeTab', 'ContextualTab']);
@@ -125,7 +126,7 @@ async function commandsPhase(callInputs, attemptState) {
       // (findArtifact has no command kind; the vendored resolveArtifact - what teardown uses to find a
       // per-entity command - does). Button EDITS are not reapplied on a rebuild - recreate to change.
       // Never removes buttons (additive only).
-      const existing = await provision.resolveArtifact('command', { entity: entityLogical });
+      const existing = await familiesOf(provision).discovery.resolveArtifact('command', { entity: entityLogical });
       const existingId = existing && existing[0] && existing[0].id;
       if (existingId) {
         runner.skip('commands', `command bar for ${entityLogical} (exists \u2014 reuse; button edits aren't applied on rebuild, recreate to change)`);

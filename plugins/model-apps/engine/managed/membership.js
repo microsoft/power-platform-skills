@@ -42,6 +42,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
 const { odataLit } = require('../contract/odata.js');
 const { isRestrictedSolution } = require('./system-solutions.js');
+const { familiesOf } = require('../support/sdk-families.js');
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const bare = (value) => String(value === undefined || value === null ? '' : value).replace(/[{}]/g, '').trim().toLowerCase();
@@ -59,14 +60,15 @@ const isWholeTable = (behavior) => behavior === 0 || behavior === '0';
 
 // What `solutionUniqueName` holds among `componentTypes`: `{ members, wholeTables }` - `members` a Set of
 // `<type>:<id>` keys, `wholeTables` a Set of the bare MetadataIds of the tables held with all their
-// subcomponents - or null when it cannot be known (see above). `read` is anything with the SDK's
-// `queryRecords`. Throws on a failed read; createSolutionMembership turns that into null.
+// subcomponents - or null when it cannot be known (see above). `read` is the SDK, or anything with its `queryRecords`; the read is
+// taken from its records family (support/sdk-families.js), which is the reader itself for one that declares no families. Throws on
+// a failed read; createSolutionMembership turns that into null.
 async function readSolutionMembers(read, solutionUniqueName, componentTypes) {
-  if (!read || typeof read.queryRecords !== 'function') return null;
+  if (!read || typeof familiesOf(read).records.queryRecords !== 'function') return null;
   if (!solutionUniqueName || isRestrictedSolution(solutionUniqueName)) return null;
   const types = [...new Set((componentTypes || []).map(Number).filter(Number.isInteger))];
   if (!types.length) return null;
-  const solutions = await read.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionUniqueName)}'`, top: 1 });
+  const solutions = await familiesOf(read).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionUniqueName)}'`, top: 1 });
   const solutionId = bare(solutions && solutions[0] && solutions[0].solutionid);
   // Interpolated unquoted into an Edm.Guid comparison below, so it must be a GUID and nothing else.
   if (!GUID_RE.test(solutionId)) return null;
@@ -76,7 +78,7 @@ async function readSolutionMembers(read, solutionUniqueName, componentTypes) {
   // Restricted to the types the build adds: a solution also holds a row per column, relationship and option set
   // of every table in it, none of which this build re-asserts. `paginate` follows @odata.nextLink, so a large
   // solution is read in full, and a paging fault throws (and so reads as unknown) rather than as a short list.
-  const rows = await read.queryRecords('solutioncomponent', {
+  const rows = await familiesOf(read).records.queryRecords('solutioncomponent', {
     select: ['objectid', 'componenttype', 'rootcomponentbehavior'],
     filter: `_solutionid_value eq ${solutionId} and (${asked.map((type) => `componenttype eq ${type}`).join(' or ')})`,
     paginate: true,

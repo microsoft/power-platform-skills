@@ -12,6 +12,7 @@
 const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /**
  * The create body readers over `ports`, checked before anything is made: { url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) }.
@@ -236,7 +237,7 @@ async function loadWholeDraft(dry, kind, id, artifact) {
     if (key === 'id' || canonicalJson(made[key]) === canonicalJson(value)) continue;
     await dry.updateElement(kind, id, `/${key}`, value);
   }
-  const loaded = await dry.getArtifact(kind, id);
+  const loaded = await familiesOf(dry).session.getArtifact(kind, id);
   if (canonicalJson(loaded) !== canonicalJson(draft)) throw new Error(`the workspace copy of ${id} is not the draft it was given`);
 }
 

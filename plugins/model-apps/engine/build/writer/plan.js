@@ -62,6 +62,7 @@ const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders
 const { appHasCrossPageNav } = require('./page-checks.js');
 const { roleGrantLabel } = require('./security.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 function planFor(spec, opts) {
@@ -469,13 +470,13 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
       const id = await resolveExistingFormId(provision, def, { tableNotInCache: 'fail' });
       return id ? { id } : false;
     }
-    if ((kind === 'view' || kind === 'chart') && typeof provision.findArtifact === 'function') {
-      const id = await provision.findArtifact(kind, { name: def.name, entity: def.entityLogicalName });
+    if ((kind === 'view' || kind === 'chart') && typeof familiesOf(provision).discovery.findArtifact === 'function') {
+      const id = await familiesOf(provision).discovery.findArtifact(kind, { name: def.name, entity: def.entityLogicalName });
       return id ? { id } : false;
     }
     const q = artifactIdentityQuery(kind, def);
     if (!q) return null;
-    const rows = await provision.queryRecords(q.set, { select: [q.idField], filter: q.filter, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords(q.set, { select: [q.idField], filter: q.filter, top: 1 });
     return rows && rows.length ? { id: rows[0] && rows[0][q.idField] } : false;
   };
 

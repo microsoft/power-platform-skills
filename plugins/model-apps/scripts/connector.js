@@ -53,7 +53,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const {
   CONNECTOR_PREFIX, CONNECTION_ID, plainValue, connectorShortName, pacArgs, SHAPES, answerOf,
 } = require('../engine/features/app/connector-request.js');
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { createNodeEngine } = require('./host/engine-node-core.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 const USAGE = [
   'Usage:',
@@ -151,8 +151,8 @@ async function answer(request, deps = {}) {
     ...connectivity,
     clientDeps: nodeTransport,
     fromSdk: (sdk) => (request.form === 'operations'
-      ? sdk.listConnectorOperations(request.connector)
-      : sdk.getConnectorOperationSchema(request.connector, request.operation)),
+      ? familiesOf(sdk).connectivity.listConnectorOperations(request.connector)
+      : familiesOf(sdk).connectivity.getConnectorOperationSchema(request.connector, request.operation)),
     fromPac: async (refusal) => readThroughPac(request, refusal, deps),
   }, deps);
 }

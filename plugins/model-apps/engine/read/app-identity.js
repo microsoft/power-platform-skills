@@ -12,15 +12,16 @@
 // Returns { appId, matchedBy?, uniqueName? } on success, or { error } describing how to retry.
 
 const { exactOne, distinctRows } = require('../support/query-completeness.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 async function resolveAppId(sdk, appArg) {
   if (/^[0-9a-fA-F-]{36}$/.test(appArg)) return { appId: appArg };
   // OData string literals escape a single quote by DOUBLING it: O'Brien -> 'O''Brien'.
   const esc = String(appArg).replace(/'/g, "''");
-  const byUnique = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${esc}'`, top: 1 });
+  const byUnique = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${esc}'`, top: 1 });
   if (byUnique && byUnique[0] && byUnique[0].appmoduleid) return { appId: byUnique[0].appmoduleid, matchedBy: 'uniqueName' };
 
-  const byName = await sdk.queryRecords('appmodule', { select: ['appmoduleid', 'uniquename', 'name'], filter: `name eq '${esc}'`, top: 50 });
+  const byName = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'uniquename', 'name'], filter: `name eq '${esc}'`, top: 50 });
   // Count DISTINCT apps (a paginating server can repeat a row), and refuse an answer the server said is incomplete exactly like an
   // ambiguous one: one row of a cut-short answer does not prove the name is unique. `byName` is judged before any copy - the SDK's
   // `hasMore` is non-enumerable (engine/support/query-completeness.js).
