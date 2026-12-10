@@ -124,6 +124,11 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
   }
   const send = path.join(dir, 'send.json');
   const log = path.join(dir, 'log.json');
+  // A temporary folder of the run's own: the command sweeps workspaces other, dead runs left in the shared one and says so on stderr,
+  // which would make this run's answer depend on what else ran beside it.
+  const tmp = `${dir}.tmp`;
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
   const argv = ['--env', ENV, '--app-id', APP_ID, '--code-file', path.join(dir, 'page.tsx'), '--name', 'Turned', '--prompt', 'p', '--agent-message', 'm',
     '--data-sources', 'account', '--add-to-sitemap', '--turn-id', TURN, '--app-dir', path.join(dir, 'app')].filter((a) => !(scenario.drop || []).includes(a)).concat(scenario.flags || []);
   const r = spawnSync(process.execPath, ['--require', SEND_PRELOAD, path.join(root, 'plugins', 'model-apps', 'scripts', 'genpage-upload.js'), ...argv], {
@@ -132,6 +137,9 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
     timeout: 240000,
     env: {
       ...process.env,
+      TMP: tmp,
+      TEMP: tmp,
+      TMPDIR: tmp,
       POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
       FAKE_PRELOAD: path.join(root, 'evals', 'model-apps', 'suite', 'scripts', 'tests', 'helpers', 'fake-genpage-preload.js'),
       FAKE_GENPAGE: JSON.stringify(scenario.world),
@@ -142,6 +150,7 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
   });
   if (r.error) throw r.error;
   const sends = JSON.parse(fs.readFileSync(send, 'utf8'));
+  fs.rmSync(tmp, { recursive: true, force: true });
   fs.rmSync(send, { force: true });
   fs.rmSync(log, { force: true });
   fs.rmSync(path.join(dir, 'planted.txt'), { force: true });
