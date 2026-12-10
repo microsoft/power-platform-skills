@@ -35,10 +35,13 @@
 // then compares, for EVERY path, the working-tree bytes with the planned result in checkout form (the blob as `git cat-file
 // --filters` writes it here: identical, or LF written CRLF) - byte for byte, so a line-ending change Git would hide is found.
 // It rejects: a path added to or missing from the scope, an untracked file, an index entry that is neither the input nor the
-// planned blob, a change outside the scope, invalid UTF-8 outside the exceptions, a pcf verbatim copy that is not a byte copy of
-// its planned source, and a subset copy that fails scripts/validate-plugin-copies.js's subset check on the planned tree. All of
-// that is done before anything is written; --write then writes the planned bytes of each path still in its input form, so a
-// rerun on a completed plan writes nothing.
+// planned blob or that has another mode, a working-tree path that is not a regular file (never followed) or whose executable bit
+// differs where Git records it, a file a filter / ident / working-tree-encoding attribute applies to or whose rewrite would change
+// Git's text-or-binary class (Git's checkout of the input does not show its checkout of the output), a change outside the scope,
+// invalid UTF-8 outside the exceptions, a named pcf copy pair with an end that is not a planned regular file, a pcf verbatim copy
+// that is not a byte copy of its planned source, and a subset copy that fails scripts/validate-plugin-copies.js's subset check on
+// the planned tree. All of that is done before anything is written; --write then writes the planned bytes of each path still in
+// its input form, so a rerun on a completed plan writes nothing.
 //
 // THE PROOF (compareSources), run on every planned rewrite before it is accepted: the two syntax trees are the same node for
 // node (every string value and untagged-template cooked value equal, every regular expression and every tagged template's raw
@@ -720,6 +723,24 @@ function checkoutForms(root, entries, canonical) {
   return result;
 }
 
+// The checkout attributes this tool cannot reproduce for bytes that are not yet a blob, per path: [[attribute, value]] for each one
+// set. `git check-attr -z --stdin` reads NUL-separated paths and answers `<path>\0<attribute>\0<value>\0` per path and attribute,
+// in request order; a value is `unspecified`, `unset`, `set` or the attribute's string (`filter` -> `lfs`, `working-tree-encoding`
+// -> `UTF-16`). text / eol are not here: their effect (none, or LF written CRLF) is the one checkoutForms reproduces.
+const UNSUPPORTED_ATTRIBUTES = ['filter', 'ident', 'working-tree-encoding'];
+function checkoutAttributes(root, rels) {
+  const result = rels.map(() => []);
+  if (!rels.length) return result;
+  const at = new Map(rels.map((rel, k) => [rel, k]));
+  const fields = git(root, ['check-attr', '-z', '--stdin', ...UNSUPPORTED_ATTRIBUTES], { input: `${rels.join('\0')}\0` }).split('\0');
+  for (let k = 0; k + 2 < fields.length; k += 3) {
+    const [rel, attr, value] = fields.slice(k, k + 3);
+    if (!at.has(rel)) throw new Error(`git check-attr: an answer for ${rel}, which was not asked`);
+    if (value !== 'unspecified' && value !== 'unset') result[at.get(rel)].push([attr, value]);
+  }
+  return result;
+}
+
 // The object id Git gives a blob of these bytes (SHA-1 or SHA-256, as the repository's object format).
 function blobId(buf, format) {
   return crypto.createHash(format === 'sha256' ? 'sha256' : 'sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
@@ -808,6 +829,34 @@ function planIn(root, rev, commit, mode, log, scratch) {
 
   const canonical = catFile(root, files.map((e) => e.oid));
   const forms = checkoutForms(root, files, canonical);
+  // checkoutForms only shows what Git does to the INPUT. A filter, an ident expansion or a working-tree encoding can leave the
+  // input as it is and still change the ASCII output (a smudge that acts only on ASCII text, say), so any such attribute on a
+  // file in scope is refused outright rather than inferred from the input.
+  const attrs = checkoutAttributes(root, files.map((e) => e.rel));
+
+  // checkoutForms reads the input's form from Git; the output's form is the same only if Git's own text detection classes the
+  // output as it classes the input. That detection (git convert.c, gather_stats + convert_is_binary) decides, under text=auto or
+  // core.autocrlf, whether a file is converted at all: a lone CR or a NUL makes it binary, and so does having more
+  // non-printable bytes than its printable bytes / 128 (DEL and the controls other than BS, TAB, ESC and FF are non-printable,
+  // a trailing ^Z is not counted; bytes 0x80-0xff are printable). A rewrite keeps every CR, NUL and control byte but changes the
+  // printable count (a comment's dash, 3 bytes, becomes 1), so the two are compared and a file whose class would change is
+  // refused. https://github.com/git/git/blob/master/convert.c
+  const gitBinary = (buf) => {
+    let printable = 0;
+    let nonprintable = 0;
+    for (let k = 0; k < buf.length; k += 1) {
+      const c = buf[k];
+      if (c === 0x0d) { if (buf[k + 1] === 0x0a) { k += 1; continue; } return true; }
+      if (c === 0x0a) continue;
+      if (c === 0x00) return true;
+      if (c === 0x7f) nonprintable += 1;
+      else if (c < 0x20) {
+        if (c === 0x08 || c === 0x09 || c === 0x1b || c === 0x0c) printable += 1;
+        else if (!(c === 0x1a && k === buf.length - 1)) nonprintable += 1;
+      } else printable += 1;
+    }
+    return (printable >> 7) < nonprintable;
+  };
 
   // A file in scope that is a byte copy of a tracked file outside it (another plugin's, or shared/'s) belongs to that file's owner:
   // rewriting the copy alone would make the two drift. Map: sha256 of the text with CRLF as LF -> the outside path.
@@ -823,6 +872,7 @@ function planIn(root, rev, commit, mode, log, scratch) {
     const C = canonical[k];
     const transform = forms[k] === 'unknown' ? null : forms[k];
     if (!transform) problem(`REFUSED ${e.rel}: its checkout form is neither its blob nor its blob with LF written CRLF (a filter this tool cannot reproduce)`);
+    for (const [attr, value] of attrs[k]) problem(`REFUSED ${e.rel}: the checkout attribute ${attr}=${value} applies to it; this tool cannot know what it makes of the planned output`);
     let P = C;
     const exception = exceptionFor(e.rel);
     if (exception) {
@@ -835,7 +885,9 @@ function planIn(root, rev, commit, mode, log, scratch) {
       else {
         const r = rewriteSource(C.toString('utf8'), e.rel, { approve: (input, output) => approvalWhy(manifest.entries, e.rel, input, output) });
         for (const x of r.refusals) problem(`REFUSED ${e.rel}:${x.line}:${x.column}${x.char ? ` ${x.char}` : ''} ${x.why}`);
-        if (!r.refusals.length) {
+        const binaryChanges = !r.refusals.length && gitBinary(C) !== gitBinary(Buffer.from(r.text, 'utf8'));
+        if (binaryChanges) problem(`REFUSED ${e.rel}: Git's text detection classes its output ${gitBinary(C) ? 'as text and its input as binary' : 'as binary and its input as text'}, so the output may not check out as the input does`);
+        else if (!r.refusals.length) {
           P = Buffer.from(r.text, 'utf8');
           totals.planned += 1;
           for (const key of ['comment', 'string', 'template']) totals[key] += r.counts[key];
@@ -844,7 +896,7 @@ function planIn(root, rev, commit, mode, log, scratch) {
       }
     }
     planned.set(e.rel, P);
-    records.push({ rel: e.rel, oid: e.oid, canonical: C, planned: P, transform: transform || 'none', state: null });
+    records.push({ rel: e.rel, mode: e.mode, oid: e.oid, canonical: C, planned: P, transform: transform || 'none', state: null });
   });
   for (const ex of EXCEPTIONS) {
     if (ex.path && !byPath.has(ex.path)) problem(`STALE EXCEPTION ${ex.path}: not in scope`);
@@ -854,13 +906,16 @@ function planIn(root, rev, commit, mode, log, scratch) {
   // The copies, on the input and on the plan: a pcf verbatim copy is a byte copy of its source.
   const canonicalOf = new Map(records.map((r) => [r.rel, r.canonical]));
   for (const { source, copy } of copies.verbatim) {
-    if (!canonicalOf.has(source) || !canonicalOf.has(copy)) continue;
+    // Both ends of every named pair must be planned regular files: a pair that cannot be checked is a problem, never skipped.
+    const absent = [source, copy].filter((p) => !canonicalOf.has(p));
+    if (absent.length) { problem(`COPY UNCHECKABLE ${copy}: ${absent.join(' and ')} ${absent.length > 1 ? 'are' : 'is'} not a planned regular file in ${rev}; the pair with ${source} cannot be checked`); continue; }
     if (!canonicalOf.get(source).equals(canonicalOf.get(copy))) problem(`COPY DRIFT ${copy}: in ${rev} it is not a byte copy of ${source}`);
     else if (!planned.get(source).equals(planned.get(copy))) problem(`COPY DRIFT ${copy}: its planned output is not a byte copy of the planned ${source}`);
   }
   // The subset copy (pcf's dataverse-auth.js) holds some of its source's functions: the repository's own subset check runs on the
   // PLANNED tree (the commit extracted, every planned file written over it), so a rewrite cannot make the two drift.
   if (copies.set.subset && copies.subset.length) {
+    for (const p of [copies.set.subset.source, copies.set.subset.copy]) if (!canonicalOf.has(p)) problem(`COPY UNCHECKABLE ${copies.set.subset.copy}: ${p} is not a planned regular file in ${rev}; the subset copy cannot be checked`);
     for (const r of records) if (!r.planned.equals(r.canonical)) fs.writeFileSync(path.join(scratch, r.rel), applyTransform(r.planned, r.transform));
     for (const f of copyValidator(scratch).checkSubset(scratch, copies.set.name, copies.set.subset)) {
       problem(`SUBSET DRIFT ${f.copy || copies.set.subset.copy}: ${f.kind} ${f.source || ''} (validate-plugin-copies' subset check on the planned tree)`);
@@ -868,20 +923,29 @@ function planIn(root, rev, commit, mode, log, scratch) {
   }
 
   // The working tree and the index, path by path, in checkout form, byte for byte.
+  // The index, `git ls-files -s -z` records: `<mode> <oid> <stage>\t<path>\0`, e.g. `100644 3b18e5... 0\tplugins/a.js`. The mode
+  // is kept: an index entry with the input's blob but another mode (100644 -> 100755, or a symlink 120000) is not the input.
   const index = new Map();
   for (const rec of git(root, ['ls-files', '-s', '-z', '--full-name']).split('\0').filter(Boolean)) {
     const m = /^(\d+) ([0-9a-f]+) (\d)\t(.*)$/s.exec(rec);
     if (!m) continue;
     if (m[3] !== '0') { index.set(m[4], 'conflict'); continue; }
-    index.set(m[4], m[2]);
+    index.set(m[4], { mode: m[1], oid: m[2] });
   }
+  // With core.filemode on (Git's default; Git for Windows turns it off at init), Git records the working tree's executable bit.
+  const fileMode = (() => { try { return git(root, ['config', '--type=bool', '--get', 'core.filemode']).trim() !== 'false'; } catch { return true; } })();
   for (const r of records) {
     const file = path.join(root, r.rel);
     const wantInput = applyTransform(r.canonical, r.transform);
     const wantPlanned = applyTransform(r.planned, r.transform);
-    let W = null;
-    try { W = fs.readFileSync(file); } catch { /* missing */ }
-    if (W === null) { problem(`MISSING ${r.rel}: in ${rev} but not in the working tree`); continue; }
+    // lstat, not stat: a path that became a symlink or a folder is refused, never followed (a write through a link would land
+    // outside the scope).
+    let st = null;
+    try { st = fs.lstatSync(file); } catch { /* missing */ }
+    if (st === null) { problem(`MISSING ${r.rel}: in ${rev} but not in the working tree`); continue; }
+    if (!st.isFile()) { problem(`NOT A REGULAR FILE ${r.rel}: the working tree holds a ${st.isSymbolicLink() ? 'symbolic link' : st.isDirectory() ? 'folder' : 'special file'} where ${rev} has a file (mode ${r.mode}); it is not followed`); continue; }
+    if (fileMode && ((st.mode & 0o100) !== 0) !== (r.mode === '100755')) problem(`MODE ${r.rel}: the working tree's executable bit is not ${rev}'s mode ${r.mode}`);
+    const W = fs.readFileSync(file);
     const crlfOnly = (x) => x.toString('latin1').replace(/\r\n/g, '\n');
     const detail = (want) => (crlfOnly(W) === crlfOnly(want) ? ' (its line endings differ - a change Git may not show)' : '');
     if (W.equals(wantPlanned)) r.state = 'planned';
@@ -891,7 +955,8 @@ function planIn(root, rev, commit, mode, log, scratch) {
     const staged = index.get(r.rel);
     const ok = [blobId(r.canonical, format), blobId(r.planned, format)];
     if (staged === undefined) problem(`NOT IN THE INDEX ${r.rel}`);
-    else if (!ok.includes(staged)) problem(`STAGED ${r.rel}: the index holds neither ${rev}'s blob nor the planned one`);
+    else if (staged === 'conflict' || !ok.includes(staged.oid)) problem(`STAGED ${r.rel}: the index holds neither ${rev}'s blob nor the planned one`);
+    else if (staged.mode !== r.mode) problem(`STAGED MODE ${r.rel}: the index holds mode ${staged.mode}, ${rev} has ${r.mode}`);
   }
   // Paths: nothing added to the scope, and nothing outside it changed.
   const inputScope = new Set(records.map((r) => r.rel));

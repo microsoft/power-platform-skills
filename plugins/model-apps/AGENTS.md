@@ -7712,12 +7712,17 @@ writes nothing.
 commit (every in-scope path of its tree, the pcf copies named by that commit's `scripts/validate-plugin-copies.js`), plans each
 file's output from its canonical blob bytes, and compares every path - unchanged files and exceptions too - with the working
 tree in checkout form (the blob, or the blob with LF written CRLF, as Git checks it out here; any other filter is refused), byte
-for byte, so a line-ending change Git would not show is found. It refuses a missing or added path, an untracked file, a change
-outside the scope, an index entry that is neither the input's blob nor the planned one, a pcf verbatim copy that is not a byte
+for byte, so a line-ending change Git would not show is found. Because Git's checkout of the input says nothing certain about
+its checkout of the output, a file in scope that a `filter`, `ident` or `working-tree-encoding` attribute applies to is refused,
+and so is a rewrite that would change Git's text-or-binary class of the file. It refuses a missing or added path, an untracked
+file, a change outside the scope, an index entry that is neither the input's blob nor the planned one or that has another mode,
+a working-tree path that is no longer a regular file (it is not followed) or whose executable bit differs where Git records it,
+a named pcf copy pair with an end that is not a planned regular file, a pcf verbatim copy that is not a byte
 copy of its source (in the input and in the plan), and a subset-copy drift (the repository's own subset check, run on the
 planned tree). Every file is planned and checked before anything is written; a tree that already holds the planned output is a
-zero-write rerun. `--verify` also requires every in-scope path to hold its planned bytes exactly, and loads every module of
-both trees to compare what each exports.
+zero-write rerun. `--verify` also requires every in-scope path to hold its planned bytes exactly, and compares export
+fingerprints or load errors for non-exempt `.js`/`.cjs` files under model-apps `engine`, `scripts/host` and `scripts/lib` in
+both trees.
 
 **Source-text observers.** The tool changes source text, and these read it. The 152 scenarios produced no differential findings; the accepted source-representation changes are listed below.
 
@@ -7746,7 +7751,8 @@ a commit of its own, holding only what the tool wrote, so it can be made again:
 5. Run `--write` again: it must write 0 files.
 6. Commit the staged output alone, with a message that gives the command of step 3.
 7. Run the CLI differential: `node evals/model-apps/suite/scripts/tests/helpers/cli-differential.js diff --base <input commit>
-   --head <output commit>`.
+   --head <output commit>`. If the input includes manual cleanup, also run the differential from the commit immediately before
+   that cleanup to the output commit.
 
 The vendored SDK files and the telemetry library and region-router copies are listed exceptions (`EXCEPTIONS` in the tool, each
 with why): they change only through the vendor build, `shared/telemetry` and power-pages' router.

@@ -7,8 +7,9 @@
 // - one planted case per refusal: each is refused even when every comment rewrite is approved, and the source is left as it was;
 // - one planted case per finding of the comparison, each asserting its rule's own message (removing the rule turns it red);
 // - the planner on planted repositories: each refusal writes no file, a stale approval, a real pcf subset copy that drifts,
-//   line-ending drift Git does not show, an omitted rewrite, an invalid byte, and the exact reviewed output passing with a
-//   rerun that writes nothing;
+//   line-ending drift Git does not show, an omitted rewrite, an invalid byte, a staged mode change, a copy pair with a missing
+//   end, a checkout filter that acts only on the output, a rewrite that changes Git's text-or-binary class, the comparison
+//   gate reached through the planner, and the exact reviewed output passing with a rerun that writes nothing;
 // (ascii-sources-sites.test.js holds the seven sites of the real tree that were written in ASCII by hand.)
 // These cases are a sample of what can go wrong, not an exhaustive proof.
 // This file is ASCII too: every non-ASCII character in it is written as an escape.
@@ -403,6 +404,129 @@ test('line endings: the planner compares checkout bytes, so a line-ending change
   const verified = logged();
   tool.verify(repo.root, input, verified.log, { load: false });
   assert.match(verified.text(), /^NOT THE PLANNED OUTPUT plugins\/model-apps\/engine\/a\.js: .*\(its line endings differ - a change Git may not show\)/m);
+});
+
+test('file mode and type: an index entry with the input blob but another mode is found by --write and --verify, and a path that is no longer a file is not followed', () => {
+  const ascii = 'plugins/model-apps/engine/ascii.js';
+  const repo = plantRepo(BASE);
+  const input = repo.git('rev-parse', 'HEAD');
+  // The same blob, staged as 100755: `git diff --cached` names no content change, only the mode.
+  repo.git('update-index', '--chmod=+x', ascii);
+  assert.match(repo.git('ls-files', '-s', ascii), /^100755 /);
+  const before = snapshot(repo.root);
+  const out = logged();
+  assert.equal(tool.write(repo.root, out.log).written, 0);
+  assert.match(out.text(), /^STAGED MODE plugins\/model-apps\/engine\/ascii\.js: the index holds mode 100755, HEAD has 100644$/m);
+  assert.deepEqual(snapshot(repo.root), before);
+  repo.git('update-index', '--chmod=-x', ascii);
+  // The completed output, staged, then one file's mode changed in the index: --verify finds it.
+  assert.equal(tool.write(repo.root, quiet).written, 2);
+  repo.git('add', '-u', '--', 'plugins');
+  assert.equal(tool.verify(repo.root, input, quiet, { load: false }).problems, 0);
+  repo.git('update-index', '--chmod=+x', 'plugins/model-apps/engine/a.js');
+  const verified = logged();
+  tool.verify(repo.root, input, verified.log, { load: false });
+  assert.match(verified.text(), new RegExp(`^STAGED MODE plugins/model-apps/engine/a\\.js: the index holds mode 100755, ${input} has 100644$`, 'm'));
+  repo.git('update-index', '--chmod=-x', 'plugins/model-apps/engine/a.js');
+  if (process.platform !== 'win32') {
+    // Where Git records the executable bit (core.filemode), a working-tree mode change is found too.
+    fs.chmodSync(path.join(repo.root, ascii), 0o755);
+    const exec = logged();
+    tool.verify(repo.root, input, exec.log, { load: false });
+    assert.match(exec.text(), /^MODE plugins\/model-apps\/engine\/ascii\.js: /m);
+    fs.chmodSync(path.join(repo.root, ascii), 0o644);
+  }
+  // A file replaced by a folder is refused, not read through.
+  fs.rmSync(path.join(repo.root, ascii));
+  fs.mkdirSync(path.join(repo.root, ascii));
+  fs.writeFileSync(path.join(repo.root, ascii, 'inner.js'), 'module.exports = 1;\n');
+  const typed = logged();
+  tool.verify(repo.root, input, typed.log, { load: false });
+  assert.match(typed.text(), /^NOT A REGULAR FILE plugins\/model-apps\/engine\/ascii\.js: the working tree holds a folder /m);
+});
+
+test('a named copy pair with an end that is not a planned regular file is a problem, never skipped, and nothing is written', () => {
+  const gone = [
+    "'use strict';",
+    "const COPY_SETS = [{ name: 'pcf-from-model-apps', verbatim: [{ source: 'plugins/model-apps/engine/gone.js', copy: 'plugins/pcf/engine/a.js' }] }];",
+    'module.exports = { COPY_SETS, checkSubset: () => [] };',
+    '',
+  ].join('\n');
+  const repo = plantRepo(BASE, { stub: gone });
+  const before = snapshot(repo.root);
+  const out = logged();
+  assert.equal(tool.write(repo.root, out.log).written, 0);
+  assert.match(out.text(), /^COPY UNCHECKABLE plugins\/pcf\/engine\/a\.js: plugins\/model-apps\/engine\/gone\.js is not a planned regular file in HEAD/m);
+  assert.deepEqual(snapshot(repo.root), before);
+  // The source is in the commit, but as a symbolic link (mode 120000): still not a planned regular file.
+  const linked = plantRepo(BASE, { stub: gone });
+  linked.put('link-target.txt', 'plugins/model-apps/engine/a.js');
+  const oid = linked.git('hash-object', '-w', 'link-target.txt');
+  fs.rmSync(path.join(linked.root, 'link-target.txt'));
+  linked.git('update-index', '--add', '--cacheinfo', `120000,${oid},plugins/model-apps/engine/gone.js`);
+  linked.git('commit', '-qm', 'a link');
+  const linkedBefore = snapshot(linked.root);
+  const linkedOut = logged();
+  assert.equal(tool.write(linked.root, linkedOut.log).written, 0);
+  assert.match(linkedOut.text(), /^COPY UNCHECKABLE plugins\/pcf\/engine\/a\.js: plugins\/model-apps\/engine\/gone\.js is not a planned regular file/m);
+  assert.deepEqual(snapshot(linked.root), linkedBefore);
+});
+
+test('a checkout filter that leaves the input as it is but would change the ASCII output is refused, and nothing is written', () => {
+  const repo = plantRepo(BASE, { attributes: 'a.js filter=asciionly\n' });
+  // The smudge upper-cases a blob that is all ASCII and passes any other through: the input (it holds an e-acute) checks out as
+  // its blob, the planned output would not.
+  const smudge = path.join(repo.root, '.git', 'asciionly-smudge.js');
+  fs.writeFileSync(smudge, [
+    "const chunks = [];",
+    "process.stdin.on('data', (c) => chunks.push(c)).on('end', () => {",
+    '  const b = Buffer.concat(chunks);',
+    "  process.stdout.write(b.every((c) => c < 0x80) ? b.toString('latin1').toUpperCase() : b);",
+    '});',
+    '',
+  ].join('\n'));
+  const slash = (p) => p.split(path.sep).join('/');
+  repo.git('config', 'filter.asciionly.smudge', `"${slash(process.execPath)}" "${slash(smudge)}"`);
+  // The fixture, proved: Git checks the input out unchanged and the planned output out transformed.
+  const a = 'plugins/model-apps/engine/a.js';
+  assert.equal(repo.git('cat-file', '--filters', `HEAD:${a}`), A_JS.trim());
+  repo.put('planned-output.txt', A_OUT);
+  const outOid = repo.git('hash-object', '-w', 'planned-output.txt');
+  fs.rmSync(path.join(repo.root, 'planned-output.txt'));
+  assert.equal(repo.git('cat-file', '--filters', `--path=${a}`, outOid), A_OUT.toUpperCase().trim());
+  const before = snapshot(repo.root);
+  const out = logged();
+  assert.equal(tool.write(repo.root, out.log).written, 0);
+  assert.match(out.text(), /^REFUSED plugins\/model-apps\/engine\/a\.js: the checkout attribute filter=asciionly applies to it/m);
+  assert.match(out.text(), /^REFUSED plugins\/pcf\/engine\/a\.js: the checkout attribute filter=asciionly applies to it/m);
+  assert.deepEqual(snapshot(repo.root), before);
+});
+
+test("the comparison gate: a non-ASCII directive prologue reaches it, beside a rewritable file, and neither file is written", () => {
+  const b = 'plugins/model-apps/engine/b.js';
+  // A string literal standing first in a script is a directive: escaping it changes the directive's text, which nothing but the
+  // comparison of the parsed sources catches (it is an ordinary string literal to the rewriter).
+  const repo = plantRepo({ ...BASE, [b]: `'caf${E_ACUTE}';\nmodule.exports = 1;\n` });
+  const before = snapshot(repo.root);
+  const out = logged();
+  assert.equal(tool.write(repo.root, out.log).written, 0);
+  assert.match(out.text(), /^REFUSED plugins\/model-apps\/engine\/b\.js:1:\d+ the rewrite does not compare equal: a directive changed$/m);
+  assert.deepEqual(snapshot(repo.root), before, 'neither b.js nor a.js (which alone --write would change) is written');
+});
+
+test("Git's text detection: a rewrite that would turn a file Git classes as binary into text is refused", () => {
+  // Git classes a file binary when its non-printable bytes outnumber its printable bytes >> 7 (git convert.c). Two control bytes
+  // and 254 printable ones: 254 >> 7 = 1 < 2, binary. Escaping the e-acute (2 bytes) as \u00e9 (6) makes 258: 258 >> 7 = 2, text.
+  const head = `module.exports = ['${E_ACUTE}', '\u0001\u0001', '`;
+  const tail = "'];\n";
+  const printable = Buffer.byteLength(head + tail) - 3;
+  const flips = `${head}${'x'.repeat(254 - printable)}${tail}`;
+  const repo = plantRepo({ ...BASE, 'plugins/model-apps/engine/b.js': flips });
+  const before = snapshot(repo.root);
+  const out = logged();
+  assert.equal(tool.write(repo.root, out.log).written, 0);
+  assert.match(out.text(), /^REFUSED plugins\/model-apps\/engine\/b\.js: Git's text detection classes its output as text and its input as binary/m);
+  assert.deepEqual(snapshot(repo.root), before);
 });
 
 // The real subset copy: pcf's dataverse-auth.js and the model-apps file it copies functions from, with every module they load,
