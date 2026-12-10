@@ -1,0 +1,743 @@
+{
+  "recordedFrom": "the vendored SDK core of the build this unit replaces (parent fc1f1ee6c)",
+  "modelApps": [
+    {
+      "export": "AmbiguousArtifactError",
+      "name": "Pn",
+      "instanceName": "Pn",
+      "instanceCtor": "Pn"
+    },
+    {
+      "export": "AppThemeError",
+      "name": "Un",
+      "instanceName": "Un",
+      "instanceCtor": "Un"
+    },
+    {
+      "export": "ArtifactInUseError",
+      "name": "tn",
+      "instanceName": "tn",
+      "instanceCtor": "tn"
+    },
+    {
+      "export": "ArtifactNotFoundError",
+      "name": "fo",
+      "instanceName": "fo",
+      "instanceCtor": "fo"
+    },
+    {
+      "export": "ChangeSetError",
+      "name": "Ao",
+      "instanceName": "Ao",
+      "instanceCtor": "Ao"
+    },
+    {
+      "export": "ConnectionDisposedError",
+      "name": "Oa",
+      "instanceName": "Oa",
+      "instanceCtor": "Oa"
+    },
+    {
+      "export": "ConnectionError",
+      "name": "D",
+      "instanceName": "D",
+      "instanceCtor": "D"
+    },
+    {
+      "export": "DataFixColumnsInvalidError",
+      "name": "Da",
+      "instanceName": "Da",
+      "instanceCtor": "Da"
+    },
+    {
+      "export": "DataFixError",
+      "name": "Pt",
+      "instanceName": "Pt",
+      "instanceCtor": "Pt"
+    },
+    {
+      "export": "DateTimeBehaviorMissingError",
+      "name": "tp",
+      "instanceName": "tp",
+      "instanceCtor": "tp"
+    },
+    {
+      "export": "IncompatibleWorkspaceError",
+      "name": "Zd",
+      "instanceName": "Zd",
+      "instanceCtor": "Zd"
+    },
+    {
+      "export": "InspectionUnreadableError",
+      "name": "xi",
+      "instanceName": "xi",
+      "instanceCtor": "xi"
+    },
+    {
+      "export": "InvalidArgumentError",
+      "name": "w",
+      "instanceName": "w",
+      "instanceCtor": "w"
+    },
+    {
+      "export": "JsonPointerError",
+      "name": "gn",
+      "instanceName": "gn",
+      "instanceCtor": "gn"
+    },
+    {
+      "export": "LocalEditsWouldBeLostError",
+      "name": "ul",
+      "instanceName": "ul",
+      "instanceCtor": "ul"
+    },
+    {
+      "export": "NotImplementedError",
+      "name": "xs",
+      "instanceName": "xs",
+      "instanceCtor": "xs"
+    },
+    {
+      "export": "PathNotFoundError",
+      "name": "Pr",
+      "instanceName": "Pr",
+      "instanceCtor": "Pr"
+    },
+    {
+      "export": "PathTraversalError",
+      "name": "Qd",
+      "instanceName": "Qd",
+      "instanceCtor": "Qd"
+    },
+    {
+      "export": "PromotionError",
+      "name": "ut",
+      "instanceName": "ut",
+      "instanceCtor": "ut"
+    },
+    {
+      "export": "PublishScopeIncompleteError",
+      "name": "hd",
+      "instanceName": "hd",
+      "instanceCtor": "hd"
+    },
+    {
+      "export": "SdkError",
+      "name": "C",
+      "instanceName": "C",
+      "instanceCtor": "C"
+    },
+    {
+      "export": "SdkOperationStoppedError",
+      "name": "Ko",
+      "instanceName": "Ko",
+      "instanceCtor": "Ko"
+    },
+    {
+      "export": "StaleArtifactError",
+      "name": "Os",
+      "instanceName": "Os",
+      "instanceCtor": "Os"
+    },
+    {
+      "export": "TableSearchNotAllowedError",
+      "name": "ep",
+      "instanceName": "ep",
+      "instanceCtor": "ep"
+    },
+    {
+      "export": "UpsertOutcomeUnknownError",
+      "name": "_s",
+      "instanceName": "_s",
+      "instanceCtor": "_s"
+    },
+    {
+      "export": "ValidationError",
+      "name": "Z",
+      "instanceName": "Z",
+      "instanceCtor": "Z"
+    },
+    {
+      "export": "VersionConflictError",
+      "name": "de",
+      "instanceName": "de",
+      "instanceCtor": "de"
+    },
+    {
+      "export": "WebResourceUnverifiedError",
+      "name": "ll",
+      "instanceName": "ll",
+      "instanceCtor": "ll"
+    },
+    {
+      "export": "WorkspaceManifestNotRecordedError",
+      "name": "On",
+      "instanceName": "On",
+      "instanceCtor": "On"
+    },
+    {
+      "export": "WorkspaceNotInitializedError",
+      "name": "zo",
+      "instanceName": "zo",
+      "instanceCtor": "zo"
+    },
+    {
+      "export": "WorkspaceOrgMismatchError",
+      "name": "Ia",
+      "instanceName": "Ia",
+      "instanceCtor": "Ia"
+    }
+  ],
+  "pcf": [
+    {
+      "export": "AmbiguousArtifactError",
+      "name": "Pn",
+      "instanceName": "Pn",
+      "instanceCtor": "Pn"
+    },
+    {
+      "export": "AppThemeError",
+      "name": "Un",
+      "instanceName": "Un",
+      "instanceCtor": "Un"
+    },
+    {
+      "export": "ArtifactInUseError",
+      "name": "tn",
+      "instanceName": "tn",
+      "instanceCtor": "tn"
+    },
+    {
+      "export": "ArtifactNotFoundError",
+      "name": "fo",
+      "instanceName": "fo",
+      "instanceCtor": "fo"
+    },
+    {
+      "export": "ChangeSetError",
+      "name": "Ao",
+      "instanceName": "Ao",
+      "instanceCtor": "Ao"
+    },
+    {
+      "export": "ConnectionDisposedError",
+      "name": "Oa",
+      "instanceName": "Oa",
+      "instanceCtor": "Oa"
+    },
+    {
+      "export": "ConnectionError",
+      "name": "D",
+      "instanceName": "D",
+      "instanceCtor": "D"
+    },
+    {
+      "export": "DataFixColumnsInvalidError",
+      "name": "Da",
+      "instanceName": "Da",
+      "instanceCtor": "Da"
+    },
+    {
+      "export": "DataFixError",
+      "name": "Pt",
+      "instanceName": "Pt",
+      "instanceCtor": "Pt"
+    },
+    {
+      "export": "DateTimeBehaviorMissingError",
+      "name": "tp",
+      "instanceName": "tp",
+      "instanceCtor": "tp"
+    },
+    {
+      "export": "IncompatibleWorkspaceError",
+      "name": "Zd",
+      "instanceName": "Zd",
+      "instanceCtor": "Zd"
+    },
+    {
+      "export": "InspectionUnreadableError",
+      "name": "xi",
+      "instanceName": "xi",
+      "instanceCtor": "xi"
+    },
+    {
+      "export": "InvalidArgumentError",
+      "name": "w",
+      "instanceName": "w",
+      "instanceCtor": "w"
+    },
+    {
+      "export": "JsonPointerError",
+      "name": "gn",
+      "instanceName": "gn",
+      "instanceCtor": "gn"
+    },
+    {
+      "export": "LocalEditsWouldBeLostError",
+      "name": "ul",
+      "instanceName": "ul",
+      "instanceCtor": "ul"
+    },
+    {
+      "export": "NotImplementedError",
+      "name": "xs",
+      "instanceName": "xs",
+      "instanceCtor": "xs"
+    },
+    {
+      "export": "PathNotFoundError",
+      "name": "Pr",
+      "instanceName": "Pr",
+      "instanceCtor": "Pr"
+    },
+    {
+      "export": "PathTraversalError",
+      "name": "Qd",
+      "instanceName": "Qd",
+      "instanceCtor": "Qd"
+    },
+    {
+      "export": "PromotionError",
+      "name": "ut",
+      "instanceName": "ut",
+      "instanceCtor": "ut"
+    },
+    {
+      "export": "PublishScopeIncompleteError",
+      "name": "hd",
+      "instanceName": "hd",
+      "instanceCtor": "hd"
+    },
+    {
+      "export": "SdkError",
+      "name": "C",
+      "instanceName": "C",
+      "instanceCtor": "C"
+    },
+    {
+      "export": "SdkOperationStoppedError",
+      "name": "Ko",
+      "instanceName": "Ko",
+      "instanceCtor": "Ko"
+    },
+    {
+      "export": "StaleArtifactError",
+      "name": "Os",
+      "instanceName": "Os",
+      "instanceCtor": "Os"
+    },
+    {
+      "export": "TableSearchNotAllowedError",
+      "name": "ep",
+      "instanceName": "ep",
+      "instanceCtor": "ep"
+    },
+    {
+      "export": "UpsertOutcomeUnknownError",
+      "name": "_s",
+      "instanceName": "_s",
+      "instanceCtor": "_s"
+    },
+    {
+      "export": "ValidationError",
+      "name": "Z",
+      "instanceName": "Z",
+      "instanceCtor": "Z"
+    },
+    {
+      "export": "VersionConflictError",
+      "name": "de",
+      "instanceName": "de",
+      "instanceCtor": "de"
+    },
+    {
+      "export": "WebResourceUnverifiedError",
+      "name": "ll",
+      "instanceName": "ll",
+      "instanceCtor": "ll"
+    },
+    {
+      "export": "WorkspaceManifestNotRecordedError",
+      "name": "On",
+      "instanceName": "On",
+      "instanceCtor": "On"
+    },
+    {
+      "export": "WorkspaceNotInitializedError",
+      "name": "zo",
+      "instanceName": "zo",
+      "instanceCtor": "zo"
+    },
+    {
+      "export": "WorkspaceOrgMismatchError",
+      "name": "Ia",
+      "instanceName": "Ia",
+      "instanceCtor": "Ia"
+    }
+  ],
+  "failures": {
+    "pcf: query rows, unreachable service": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 0
+      },
+      {
+        "name": "TypeError",
+        "ctor": "TypeError",
+        "code": null,
+        "status": null
+      },
+      {
+        "name": "Error",
+        "ctor": "Error",
+        "code": "ECONNREFUSED",
+        "status": null
+      }
+    ],
+    "pcf: read a form, unreachable service": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, unreachable service": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 0
+      },
+      {
+        "name": "TypeError",
+        "ctor": "TypeError",
+        "code": null,
+        "status": null
+      },
+      {
+        "name": "Error",
+        "ctor": "Error",
+        "code": "ECONNREFUSED",
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, unreachable service": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 401": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 401
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 401": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 401": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 401
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 401": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 403": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 403
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 403": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 403": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 403
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 403": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 404": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 404
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 404": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 404": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 404
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 404": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 412": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "VERSION_CONFLICT",
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 412": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 412": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "VERSION_CONFLICT",
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 412": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 429": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 429
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 429": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 429": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 429
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 429": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers 500": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 500
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers 500": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers 500": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 500
+      },
+      {
+        "name": null,
+        "ctor": "Object",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers 500": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows, service answers no JSON": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "pcf: read a form, service answers no JSON": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps core: query rows, service answers no JSON": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ],
+    "model-apps: delete an app, service answers no JSON": [
+      {
+        "name": "C",
+        "ctor": "C",
+        "code": "APP_SITEMAP_UNRESOLVED",
+        "status": null
+      }
+    ],
+    "pcf: query rows of no table": [
+      {
+        "name": "D",
+        "ctor": "D",
+        "code": "CONNECTION_ERROR",
+        "status": 0
+      },
+      {
+        "name": "Error",
+        "ctor": "Error",
+        "code": null,
+        "status": null
+      }
+    ],
+    "model-apps core: a connection to no URL": [
+      {
+        "name": "w",
+        "ctor": "w",
+        "code": "INVALID_ARGUMENT",
+        "status": null
+      }
+    ]
+  }
+}

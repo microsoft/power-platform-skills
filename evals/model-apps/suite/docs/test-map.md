@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1238 stamped files.
+1243 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 50 | 4 | 0 | 56 |
+| architecture | 2 | 0 | 52 | 4 | 0 | 58 |
 | build | 286 | 62 | 8 | 37 | 0 | 393 |
 | cli | 40 | 16 | 8 | 8 | 0 | 72 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
 | engine-core | 108 | 11 | 8 | 5 | 0 | 132 |
 | features | 112 | 5 | 0 | 10 | 0 | 127 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 92 | 3 | 0 | 10 | 0 | 105 |
-| hosts | 123 | 4 | 7 | 8 | 0 | 142 |
+| genpage | 93 | 3 | 0 | 10 | 0 | 106 |
+| hosts | 124 | 4 | 8 | 8 | 0 | 144 |
 | support | 49 | 4 | 6 | 1 | 0 | 60 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -78,8 +78,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pac-replaced-docs.test.js`
     - `scripts/tests/read-closure.test.js`
     - `scripts/tests/recordings-presence.test.js`
+    - `scripts/tests/sdk-error-names.test.js`
     - `scripts/tests/skill-markdown-intact.test.js`
     - `scripts/tests/vendor-build-check.test.js`
+    - `scripts/tests/vendor-build-hosting-steps.test.js`
     - `scripts/tests/vendor-build-sdk-names.test.js`
     - `scripts/tests/vendor-dts-hygiene.test.js`
     - `scripts/tests/vendor-sdk-smoke.test.js`
@@ -1123,6 +1125,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-plan-provenance.test.js`
     - `scripts/tests/genpage-process.test.js`
     - `scripts/tests/genpage-shared-check.test.js`
+    - `scripts/tests/genpage-upload-prior-build-process.test.js`
     - `scripts/tests/genpage-upload.test.js`
     - `scripts/tests/genpage-worker-output.test.js`
     - `scripts/tests/griffel-styles.test.js`
@@ -1229,6 +1232,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/power-apps-service-client.test.js`
 - root
   - behaviour
+    - `engine/tests/bare-core-operation.test.js`
     - `engine/tests/hosted-engine-url-bare-v8.test.js`
     - `engine/tests/session-root-continuations.test.js`
     - `engine/tests/session-root.test.js`
@@ -1287,6 +1291,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/bundle-engine.test.js`
     - `scripts/tests/memory-budget.test.js`
     - `scripts/tests/page-fold-memory.test.js`
+    - `scripts/tests/sdk-node-entry.test.js`
     - `scripts/tests/transport-entry-socket.test.js`
   - pin
     - `scripts/tests/output-write-hardening.test.js`

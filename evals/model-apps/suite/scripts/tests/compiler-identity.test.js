@@ -74,6 +74,57 @@ test('compiler identity: the library answers as it did before the split', () => 
   assert.deepStrictEqual(JSON.parse(identityVectors(lib.vendoredCompiler, lib.retiredCompilerRecord, ENV)), GOLDEN);
 });
 
+test('compiler identity: a record bound under an earlier build of the SDK core is resumed under an equivalent alias, refused under any other, and not recognised otherwise', () => {
+  const { normalizeTurnRequest, MIGRATION_ADVICE } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const H = (c) => c.repeat(64);
+  const ts = { version: '5.8.3', minified: { sha256: H('b') } };
+  const turnId = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';
+  const request = { operation: 'update', environment: ENV, args: { source: 'x\n' } };
+  const identity = (core) => ({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256: H(core), sdkNodeSha256: H('d'), typescriptVersion: '5.8.3', typescriptSha256: H('b') });
+  const boundUnder = (core) => ({ turnId, requestSha256: normalizeTurnRequest({ ...request, compilerIdentity: identity(core) }).requestSha256 });
+  const alias = (core, equivalent) => ({ sdkCoreSha256: H(core), sdkNodeSha256: H('d'), typescriptVersion: '5.8.3', typescriptSha256: H('b'), equivalent });
+  const compilerOver = (identityAliases) => {
+    const files = { 'typescript/PROVENANCE.json': ts, 'cds-maker-sdk.provenance.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') }, 'cds-maker-sdk.node.cjs': { sha256: H('d') } }, identityAliases } };
+    return engine.vendoredCompiler({ readVendorJson: (f) => files[f], sdkProvenanceKeys: lib.SDK_PROVENANCE_KEYS, url: nodePorts().url });
+  };
+  const listed = [{ sdkCoreSha256: 'not a hash' }, null, alias('1', false), alias('2', true)];
+  const compiler = compilerOver(listed);
+  // Not equivalent: refused with the advice to look first, never as another request.
+  const refused = compiler.boundByPriorBuild(boundUnder('1'), request);
+  assert.equal(refused.equivalent, false);
+  assert.equal(refused.refusal.code, 'GENPAGE_TURN_STATE_INCOMPLETE');
+  assert.equal(refused.refusal.turnId, turnId);
+  assert.ok(refused.refusal.message.endsWith(MIGRATION_ADVICE), refused.refusal.message);
+  assert.match(refused.refusal.message, /earlier build of the SDK core/);
+  // Equivalent: the request as that build bound it, so the record (and the intent it gave) is the one the turn goes on under.
+  const resumed = compiler.boundByPriorBuild(boundUnder('2'), request);
+  assert.deepStrictEqual(resumed, { equivalent: true, request: normalizeTurnRequest({ ...request, compilerIdentity: identity('2') }) });
+  // Controls: the present build, a build nobody listed, an entry that is not an identity, another request, and no list at all are not recognised.
+  assert.equal(compiler.boundByPriorBuild(boundUnder('c'), request), null);
+  assert.equal(compiler.boundByPriorBuild(boundUnder('3'), request), null);
+  assert.equal(compiler.boundByPriorBuild(boundUnder('1'), { ...request, args: { source: 'y\n' } }), null);
+  assert.equal(compilerOver(undefined).boundByPriorBuild(boundUnder('1'), request), null);
+  assert.equal(compilerOver([{ ...alias('1', false), typescriptSha256: 'b' }]).boundByPriorBuild(boundUnder('1'), request), null);
+  // An alias that says only `equivalent: "true"` is not one: only the boolean resumes.
+  assert.equal(compilerOver([{ ...alias('2', 'true') }]).boundByPriorBuild(boundUnder('2'), request).equivalent, false);
+});
+
+test('compiler identity: the committed provenance names the parent build, and a turn it bound is refused as not equivalent', () => {
+  const { normalizeTurnRequest } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vendor = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'vendor');
+  const provenance = JSON.parse(fs.readFileSync(path.join(vendor, 'cds-maker-sdk.provenance.json'), 'utf8'));
+  // The core and adapters the plugin vendored before this build (the parent's provenance), with its TypeScript.
+  const PARENT = { sdkCoreSha256: 'ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413', sdkNodeSha256: '77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0' };
+  assert.deepStrictEqual(provenance.identityAliases.map((a) => [a.sdkCoreSha256, a.sdkNodeSha256, a.equivalent]), [[PARENT.sdkCoreSha256, PARENT.sdkNodeSha256, false]]);
+  const compiler = lib.vendoredCompiler((f) => JSON.parse(fs.readFileSync(path.join(vendor, ...f.split('/')), 'utf8')));
+  const present = compiler.bundledCompilerIdentity();
+  const request = { operation: 'create', environment: ENV, args: { source: 'x\n', name: 'Probe' } };
+  const held = { turnId: '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63', requestSha256: normalizeTurnRequest({ ...request, compilerIdentity: { ...present, ...PARENT } }).requestSha256 };
+  assert.equal(compiler.boundByPriorBuild(held, request).refusal.code, 'GENPAGE_TURN_STATE_INCOMPLETE');
+});
+
 test('compiler identity: a request bound under the retired SDK is told from one that was not', () => {
   const { normalizeTurnRequest } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   const files = {

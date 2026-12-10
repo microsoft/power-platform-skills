@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=guard
 // model-apps' SDK Node entry (scripts/host/sdk-bundle.js) leaves the process alone: loading it and reading a form through it adds,
 // replaces or changes none of the browser-shaped globals, keeps a host's own `window` and XML constructors as they were (members
 // included), starts no timer, and reads the environment exactly where the build before the hosting steps read it. Before the

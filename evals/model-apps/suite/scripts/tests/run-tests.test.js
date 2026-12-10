@@ -822,6 +822,31 @@ test('the model-apps CI workflow gives every suite run the release before this o
   }
 });
 
+// The strict XML reader's oracle test (strict-xml-oracle.test.js) needs the xmldom the vendored SDK bundles, which the bundle no longer
+// installs as a global, and FAILS in CI without it (helpers/xmldom-oracle.js): the job that runs the suite installs it at the version the
+// provenance records - read from the provenance in the step, never written again here, so a re-vendor that moves xmldom moves the oracle
+// with it - outside the plugin, without install scripts, and names its folder before the suite runs.
+test('the model-apps CI workflow gives every suite run the xmldom the vendored SDK bundles, at the version its provenance records', () => {
+  const wf = fs.readFileSync(WORKFLOW, 'utf8');
+  for (const id of ['test-model-apps-scripts']) {
+    const job = workflowJob(wf, id);
+    const readAt = job.indexOf("version=$(node -p \"require('./plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json').thirdPartyPackages['@xmldom/xmldom']\")");
+    assert.ok(readAt >= 0, `${id} reads the version from the vendored SDK's provenance`);
+    assert.ok(job.includes('npm install --prefix "$RUNNER_TEMP/xmldom-oracle" --no-save --ignore-scripts --no-audit --no-fund "@xmldom/xmldom@$version"'), `${id} installs that version under RUNNER_TEMP with --ignore-scripts`);
+    assert.match(job, /echo "XMLDOM_ORACLE_PATH=\$RUNNER_TEMP\/xmldom-oracle\/node_modules\/@xmldom\/xmldom" >> "\$GITHUB_ENV"/, `${id} names it to the later steps`);
+    assert.ok(readAt < job.search(SUITE_RUN), `${id} installs it before the suite runs`);
+  }
+});
+
+// The vendor build's guards (vendor-build-hosting-steps.test.js) skip without the build's pinned tools, which the suite job does not install:
+// one job installs them from the build's own lockfile and runs that file where a missing tool is a failure, not a skip.
+test('the model-apps CI workflow runs the vendor build\'s guards once with the build\'s locked tools, where a missing tool fails', () => {
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-vendor-build-tools');
+  assert.match(job, /^ {12}VENDOR_BUILD_TOOLS_REQUIRED: "1"[ \t]*$/m, 'a missing tool fails');
+  assert.match(job, /^ {14}working-directory: plugins\/model-apps\/scripts\/_vendor-build\n {14}run: npm ci --ignore-scripts --no-audit --no-fund[ \t]*$/m, 'the tools come from the build\'s lockfile');
+  assert.match(job, /^ {14}working-directory: evals\/model-apps\/suite\n {14}run: node --test scripts\/tests\/vendor-build-hosting-steps\.test\.js[ \t]*$/m, 'and the guards run');
+});
+
 // The command-line differential's `check` (cli-differential.test.js) records the scenarios from the tree of the commit each committed
 // baseline was recorded at, which a shallow checkout does not have, and FAILS in CI without it: the job that runs the suite fetches
 // exactly the commits the baselines name. They are read from the baseline files, never written again here, so a baseline recorded again

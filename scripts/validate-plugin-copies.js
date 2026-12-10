@@ -68,12 +68,14 @@ const COPY_SETS = [
       source: path.posix.join('plugins/model-apps', source),
       copy: path.posix.join('plugins/pcf', copy),
     })).concat([
-      // The four test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
+      // The six test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
       // (evals/model-apps/suite) so that an install of model-apps carries no tests.
       { source: 'evals/model-apps/suite/scripts/tests/helpers/capability-ledger.js', copy: 'plugins/pcf/scripts/tests/helpers/capability-ledger.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/flag-probe-preload.js', copy: 'plugins/pcf/scripts/tests/helpers/flag-probe-preload.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/az-guard.js', copy: 'plugins/pcf/scripts/tests/helpers/az-guard.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js', copy: 'plugins/pcf/scripts/tests/helpers/node-test-suite.js' },
+      { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-check.js' },
+      { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-probe.js' },
       {
         source: 'plugins/model-apps/scripts/lib/telemetry/ikey.json',
         copy: 'plugins/pcf/scripts/lib/telemetry/ikey.json',

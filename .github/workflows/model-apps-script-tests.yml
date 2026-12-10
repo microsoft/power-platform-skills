@@ -77,6 +77,8 @@ on:
             - "plugins/pcf/scripts/tests/helpers/flag-probe-preload.js"
             - "plugins/pcf/scripts/tests/helpers/az-guard.js"
             - "plugins/pcf/scripts/tests/helpers/node-test-suite.js"
+            - "plugins/pcf/scripts/tests/helpers/node-entry-check.js"
+            - "plugins/pcf/scripts/tests/helpers/node-entry-probe.js"
             - "plugins/pcf/skills/report-issue/report-issue-workflow.md"
             - "plugins/pcf/skills/report-issue/SKILL.md"
             - ".github/workflows/model-apps-script-tests.yml"
@@ -166,6 +168,18 @@ jobs:
             - name: fetch-cli-baseline-commits
               shell: bash
               run: git fetch --no-tags --depth=1 origin 8bbba80a64e16e2fbe3e2fe56ec9ef22c6c7a170 91e5124e714a784608f0589fa61571df224e3bcb
+
+            # The xmldom the vendored SDK bundles, at the version its provenance records, for the strict XML reader's oracle test
+            # (scripts/tests/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no
+            # longer installs its xmldom as a global the test could take, so it is installed beside the suite: under RUNNER_TEMP and
+            # without install scripts, as the parsers below. In CI the test FAILS without it rather than skip.
+            - name: install-xmldom-oracle
+              shell: bash
+              run: |
+                  version=$(node -p "require('./plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json').thirdPartyPackages['@xmldom/xmldom']")
+                  mkdir -p "$RUNNER_TEMP/xmldom-oracle"
+                  npm install --prefix "$RUNNER_TEMP/xmldom-oracle" --no-save --ignore-scripts --no-audit --no-fund "@xmldom/xmldom@$version"
+                  echo "XMLDOM_ORACLE_PATH=$RUNNER_TEMP/xmldom-oracle/node_modules/@xmldom/xmldom" >> "$GITHUB_ENV"
 
             # run-tests.js is the plugin's own regression gate: it runs every
             # scripts/tests/*.test.js and exits non-zero on any failure. Invoking it
@@ -319,3 +333,34 @@ jobs:
               shell: bash
               working-directory: evals/model-apps/suite
               run: node scripts/run-tests.js --oracles
+
+    # The vendor build's own guards - the drift guard over the SDK's hosting steps, the scan of the production core, the compiler
+    # evidence - are held to the variants they must refuse in scripts/tests/vendor-build-hosting-steps.test.js, which needs the build's
+    # pinned esbuild and ESLint. The suite job installs no dependency, so there those tests skip. This job installs the build's locked
+    # tools (a clean install in its own folder, from its lockfile, without install scripts) and runs that file with VENDOR_BUILD_TOOLS_REQUIRED=1,
+    # under which a missing tool fails the test instead of skipping it.
+    test-model-apps-vendor-build-tools:
+        name: test-model-apps-vendor-build-tools
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+            VENDOR_BUILD_TOOLS_REQUIRED: "1"
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-node
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 22
+
+            - name: install-vendor-build-tools
+              shell: bash
+              working-directory: plugins/model-apps/scripts/_vendor-build
+              run: npm ci --ignore-scripts --no-audit --no-fund
+
+            - name: run-vendor-build-tool-tests
+              shell: bash
+              working-directory: evals/model-apps/suite
+              run: node --test scripts/tests/vendor-build-hosting-steps.test.js
