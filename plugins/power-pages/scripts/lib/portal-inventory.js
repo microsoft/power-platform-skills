@@ -98,16 +98,25 @@ async function fetchPortalsPaged(context, dependencies = {}, { strictIdentity = 
     // Normal activation checks historically tolerate empty or contradictory
     // metadata on unrelated records. Governance must reject that evidence.
     if (strictIdentity) {
+      // Page boundaries may repeat a host. Stage matching identities so a
+      // later conflict cannot expose a partially validated page.
+      const uniqueSites = [];
       for (const site of sites) {
         const id = site.portalId.toLowerCase();
         const identity = JSON.stringify([site.websiteRecordId?.toLowerCase() ?? null, canonicalWebsiteUrl(site.websiteUrl)]);
-        if (identities.has(id) && identities.get(id) !== identity) {
-          return { portals, error: 'List portals failed: conflicting records for the same runtime host. Inventory is incomplete.' };
+        if (identities.has(id)) {
+          if (identities.get(id) !== identity) {
+            return { portals, error: 'List portals failed: conflicting records for the same runtime host. Inventory is incomplete.' };
+          }
+          continue;
         }
         identities.set(id, identity);
+        uniqueSites.push(site);
       }
+      portals.push(...uniqueSites);
+    } else {
+      portals.push(...sites);
     }
-    portals.push(...sites);
     const links = [body['@odata.nextLink'], body.nextLink].filter((value) => value != null);
     if (!links.length) return { portals };
     const advances = links.map(nextSkipFrom);

@@ -265,6 +265,61 @@ test('governance resolver finds the exact website on a later inventory page with
   assert.doesNotMatch(JSON.stringify(result), /TOKEN_CANARY|signature|baseUrl/);
 });
 
+test('matching runtime hosts repeated within and across pages resolve once in strict inventory', async () => {
+  const repeatedHostId = 'abcdefab-1234-4567-89ab-000000000001';
+  const site = { id: repeatedHostId, websiteRecordId: recordId, websiteUrl: 'https://www.contoso.com/' };
+  const pages = [
+    { value: [site, { ...site }], nextLink: '?skip=10' },
+    { value: [{ Id: repeatedHostId.toUpperCase(), WebsiteRecordId: recordId, WebsiteUrl: 'HTTPS://WWW.CONTOSO.COM/' }] },
+  ];
+  const inventoryHarness = targetHarness(pages);
+  const inventory = await inventoryHarness.dependencies.fetchPortalsPaged(inventoryHarness.context);
+  assert.equal(inventory.error, undefined);
+  assert.deepEqual(inventory.portals.map((portal) => portal.portalId), [repeatedHostId]);
+
+  const h = targetHarness(pages);
+  const result = await resolveGovernanceTarget(target, h.dependencies);
+  assert.equal(result.outcome, 'portal');
+  assert.equal(result.portalId, repeatedHostId);
+  assert.equal(result.websiteRecordId, recordId);
+  assert.deepEqual(h.calls.map((call) => call.query.skip), [undefined, '10']);
+  assert.equal(h.destinations, 0);
+});
+
+test('conflicting repeated host identities reject the page without exposing its other records', async () => {
+  const site = { id: hostId, websiteRecordId: recordId, websiteUrl: 'https://www.contoso.com/' };
+  for (const change of [
+    { websiteRecordId: otherId },
+    { websiteUrl: 'https://other.contoso.com/' },
+  ]) {
+    const pages = [
+      { value: [site], nextLink: '?skip=10' },
+      { value: [{ id: otherId, websiteRecordId: otherId }, { ...site, ...change }] },
+    ];
+    const inventoryHarness = targetHarness(pages);
+    const inventory = await inventoryHarness.dependencies.fetchPortalsPaged(inventoryHarness.context);
+    assert.match(inventory.error, /conflicting records.*incomplete/);
+    assert.deepEqual(inventory.portals.map((portal) => portal.portalId), [hostId]);
+    const h = targetHarness(pages);
+    const result = await resolveGovernanceTarget(target, h.dependencies);
+    assert.equal(result.outcome, 'unavailable');
+    assert.equal(result.allowed, false);
+    assert.equal(h.destinations, 0);
+  }
+});
+
+test('distinct runtime hosts on separate pages still conflict when they match one website', async () => {
+  const h = targetHarness([
+    { value: [{ id: hostId, websiteRecordId: recordId }], nextLink: '?skip=10' },
+    { value: [{ id: otherId, websiteRecordId: recordId }] },
+  ]);
+  const result = await resolveGovernanceTarget(target, h.dependencies);
+  assert.equal(result.outcome, 'conflict');
+  assert.equal(result.canContinue, false);
+  assert.match(result.message, /Multiple runtime hosts/);
+  assert.equal(h.calls.length, 2);
+});
+
 test('governance rejects PAC name-derived identities for similarly named sites and duplicate names', async (t) => {
   const dir = tempDir();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
