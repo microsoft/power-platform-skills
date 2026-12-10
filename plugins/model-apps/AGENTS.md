@@ -7715,7 +7715,8 @@ tree in checkout form (the blob, or the blob with LF written CRLF, as Git checks
 for byte, so a line-ending change Git would not show is found. Because Git's checkout of the input says nothing certain about
 its checkout of the output, a file in scope that a `filter`, `ident` or `working-tree-encoding` attribute applies to is refused,
 whatever value `git check-attr` prints (a driver may be named `unset` or `unspecified`); the attributes are read before any
-checkout form is made and the input tree is read as canonical blobs, so the tool never runs a filter driver. So is a rewrite
+checkout form is made and the input tree is read as canonical blobs. Input extraction and checkout-form computation do not run
+drivers for refused paths. Later Git status or diff checks may invoke a configured clean filter. So is a rewrite
 that would change Git's text-or-binary class of the file. It refuses a missing or added path, an untracked
 file, a change outside the scope, an index entry that is neither the input's blob nor the planned one or that has another mode,
 a working-tree path that is no longer a regular file or sits in a folder that is a link (it is not followed) or whose

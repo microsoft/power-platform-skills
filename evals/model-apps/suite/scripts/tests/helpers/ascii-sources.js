@@ -37,14 +37,15 @@
 // It rejects: a path added to or missing from the scope, an untracked file, an index entry that is neither the input nor the
 // planned blob or that has another mode, a working-tree path that is not a regular file or sits in a folder that is not one
 // (never followed) or whose executable bit differs where Git records it, a file a filter / ident / working-tree-encoding
-// attribute applies to whatever its printed value (read with `git check-attr --all` before any checkout form is made, so a
-// driver is never run - a driver may be NAMED `unset` or `unspecified`) or whose rewrite would change
+// attribute applies to whatever its printed value (read with `git check-attr --all` before any checkout form is made - a
+// driver may be NAMED `unset` or `unspecified`) or whose rewrite would change
 // Git's text-or-binary class (Git's checkout of the input does not show its checkout of the output), a change outside the scope,
 // invalid UTF-8 outside the exceptions, a named pcf copy pair with an end that is not a planned regular file, a pcf verbatim copy
 // that is not a byte copy of its planned source, and a subset copy that fails scripts/validate-plugin-copies.js's subset check on
 // the planned tree. All of that is done before anything is written; --write then writes the planned bytes of each path still in
 // its input form, so a rerun on a completed plan writes nothing. --verify loads no module of a working tree that failed the
-// file-type check or holds any link or special file under plugins/model-apps.
+// file-type check or holds any link or special file under plugins/model-apps. Input extraction and checkout-form computation
+// do not run drivers for refused paths. Later Git status or diff checks may invoke a configured clean filter.
 //
 // THE PROOF (compareSources), run on every planned rewrite before it is accepted: the two syntax trees are the same node for
 // node (every string value and untagged-template cooked value equal, every regular expression and every tagged template's raw
