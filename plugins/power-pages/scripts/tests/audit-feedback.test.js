@@ -323,3 +323,54 @@ test("resolve-fix-selection maps a pasted fix request back to findings", (t) => 
   assert.equal(result.selected[0].table, SECRET, "the local resolver returns full finding details for the agent");
   assert.equal(resolveFixSelection(reportPath, `fix selected issues: #${ahShort.toUpperCase()}`).selected[0].id, "AH1");
 });
+
+test("extractFixSelection keeps only the fix line and normalizes it", () => {
+  const { extractFixSelection } = require("../../skills/audit-permissions/scripts/resolve-fix-selection");
+  const clipboard = `password=${SECRET}\nFix selected issues: #51DDDC96,  89158378 , #ab12cd34ef\nmore ${SECRET}`;
+  assert.equal(extractFixSelection(clipboard), "Fix selected issues: #51dddc96, #89158378, #ab12cd34ef");
+  assert.equal(extractFixSelection(`just ${SECRET} and #51dddc96`), null, "ids outside the fix line are ignored");
+  assert.equal(extractFixSelection(""), null);
+  assert.equal(extractFixSelection(null), null);
+});
+
+test("resolve-fix-selection CLI resolves a pasted message and never reads the clipboard", (t) => {
+  const { spawnSync } = require("node:child_process");
+  const script = path.join(__dirname, "..", "..", "skills", "audit-permissions", "scripts", "resolve-fix-selection.js");
+  assert.doesNotMatch(fs.readFileSync(script, "utf8"), /\b(?:pbpaste|Get-Clipboard|xclip|xsel|wl-paste|child_process|clipboardy|readText)\b/i,
+    "the resolver must not read the clipboard or spawn processes");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-paste-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const reportPath = path.join(dir, "permissions-audit.html");
+  fs.writeFileSync(reportPath,
+    '<!doctype html><html><body><div id="summaryBox">Public data. Needs revision.</div><script>\n' +
+    `const FINDINGS = ${JSON.stringify(findings())};\n` +
+    "const INVENTORY = [];\n" +
+    `const SCORECARD = ${JSON.stringify({
+      categories: [
+        { name: "Over-Exposure (Security)", score: 4.21 },
+        { name: "Under-Exposure (Usability & Coverage)", score: 4.8 },
+        { name: "Correctness (Validity & Alignment)", score: 4.8 },
+      ],
+      verdictReason: "Needs revision due to major issues such as public read access.",
+      reportPaths: [],
+    })};\n` +
+    `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    "const FEEDBACK_CONFIG = null;\n" +
+    "</script></body></html>");
+  const run = (selection) => spawnSync(process.execPath, [script, "--report", reportPath, "--selection", selection], { encoding: "utf8" });
+  const ah = issueHash(RUN_ID, findings()[1]).slice(0, 8);
+  // A pasted message with surrounding text: only the fix line is used.
+  let outcome = run(`here you go deadbeef00\nFix selected issues: #${ah}\nthanks`);
+  assert.equal(outcome.status, 0, outcome.stderr);
+  const result = JSON.parse(outcome.stdout);
+  assert.deepEqual(result.selected.map((s) => s.id), ["AH1"]);
+  assert.deepEqual(result.unknown, [], "hex outside the fix line is ignored");
+
+  outcome = run("Fix selected issues: #deadbeef");
+  assert.equal(outcome.status, 1);
+  assert.equal(JSON.parse(outcome.stderr).code, "NO_MATCHING_ISSUES", "a selection from another report does not match");
+
+  outcome = spawnSync(process.execPath, [script, "--report", reportPath, "--from-clipboard"], { encoding: "utf8" });
+  assert.equal(outcome.status, 1, "--from-clipboard is not supported");
+  assert.match(outcome.stderr, /Usage/);
+});

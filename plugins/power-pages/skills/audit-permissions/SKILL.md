@@ -823,16 +823,22 @@ Present a summary to the user:
 2. **Major issues count** — these need immediate attention
 3. **Minor issues count** — nice-to-have / forward-looking
 4. **Report location** — where the HTML report was saved
-5. **Choosing fixes in the report** — tell the user in one sentence that in the report's **Issues** tab they can select **Fix this** on the issues they want fixed, select **Submit**, and paste the copied `Fix selected issues: #…` message here. When the report also shows **Useful? Yes / No**, add that their answers help align the audit with real-world use; only answers are shared and site data stays private (Step 8.3). Do not wait for answers.
-6. **Ask the user** using `AskUserQuestion`: "Would you like me to fix any of these issues? Select **Fix this** on issues in the report and paste the copied message here, or tell me which issues to fix."
+5. **Choosing fixes in the report** — tell the user in one sentence that in the report's **Issues** tab they can select **Fix this** on the issues they want fixed and select **Submit**, then choose **Fix the issues selected in the report** here and paste the copied message. When the report also shows **Useful? Yes / No**, add that their answers help align the audit with real-world use; only answers are shared and site data stays private (Step 8.3). Do not wait for answers.
+6. **Ask the user** using `AskUserQuestion` with exactly these two choices (no free-text default):
+   - **Fix the issues selected in the report**
+   - **No fixes; evaluation only**
 
-If the user pastes a `Fix selected issues: #…` message (or similar), resolve it before fixing:
+   Question text: "Select **Fix this** on the issues you want fixed in the report's **Issues** tab and select **Submit**, then choose an option."
+
+If the user chooses **Fix the issues selected in the report**, ask them (free text) to paste the `Fix selected issues: #…` message that the report's **Submit** copied, or to name the issues. **Never read the clipboard yourself** (no `pbpaste`, `Get-Clipboard`, `xclip`, `wl-paste`, or similar): it can hold unrelated sensitive data. If the user already pasted the message or named issues in their answer, skip this step. Then resolve the text:
 
 ```bash
 node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/resolve-fix-selection.js" \
   --report "<OUTPUT_PATH>" \
   --selection "<the user's message>"
 ```
+
+If the command fails with `NO_MATCHING_ISSUES` (for example, the message came from a different report), tell the user to select **Fix this** and **Submit** in this report and paste the new message. Choosing **No fixes; evaluation only** ends the workflow with no changes.
 
 Use the report from this audit; in a later session, use the newest `docs/permissions-audit*.html` report in the project. The script recomputes each issue ID from the report and returns the matching findings (`id`, `title`, `table`, `permission`, `scope`, `fix`, `rootCause`). If it lists `unknown` or `ambiguous` IDs, tell the user which ones did not match and fix only the matched issues. The pasted message is the user's choice of issues; treat it as accepting fixes for exactly those issues and route them as below.
 
@@ -845,7 +851,7 @@ If the user wants fixes applied:
 
 Each issue in the report's **Issues** tab has a **Fix this** toggle and, when telemetry is allowed, a **Useful? Yes / No** toggle. Both start unanswered. **Submit** does two independent things:
 
-- **Fix request (always available).** When issues are selected to fix, the page copies `Fix selected issues: #<first 8 characters of each issue ID>, …` to the clipboard and shows it, in report order. Nothing is sent anywhere; the user pastes it into the chat and Step 8.2 resolves and fixes those issues. This works even when the user has opted out of telemetry.
+- **Fix request (always available).** When issues are selected to fix, the page copies `Fix selected issues: #<first 8 characters of each issue ID>, …` to the clipboard and shows it, in report order. Nothing is sent anywhere; the user chooses **Fix the issues selected in the report** in the chat and pastes the message, and Step 8.2 resolves and fixes those issues. The agent never reads the clipboard. This works even when the user has opted out of telemetry.
 - **Answers telemetry (only when allowed).** The page validates one `audit_permissions_feedback_submitted` event (schema version 2) against a closed in-page schema and sends it directly from the browser to the plugin's default-region telemetry collector. The page shows whether the answers were sent; on a network failure it keeps them and the user can select **Submit** again.
 
 The render script decides at render time whether the **Useful?** question and the answers telemetry are shown, using the same switches as the plugin's telemetry: only when `AUDIT_RUN_ID` is set, telemetry is not hard-disabled, a telemetry key is configured, and the user has not opted out (`POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT` or the `/telemetry` choice). You never supply or edit `FEEDBACK_CONFIG`.

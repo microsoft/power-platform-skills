@@ -157,6 +157,8 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .feedback-note{font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:2px;}
 .feedback-submit{padding:6px 14px;border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);}
 .feedback-submit:disabled{opacity:0.45;cursor:not-allowed;}
+.issues-callout{background:#fff4ce;border:1px solid #f4d98b;border-left:4px solid #e3a400;font-weight:500;border-radius:var(--radius-sm);padding:9px 14px;margin-bottom:10px;font-size:13px;color:var(--text-bright);line-height:1.6;}
+.issues-callout a{color:var(--accent);font-weight:700;}
 .submit-result{flex-basis:100%;font-size:12px;line-height:1.7;border-radius:var(--radius-sm);}
 .submit-result.has-fix{background:var(--accent-bg);border:1px solid var(--accent-border);padding:10px 12px;}
 .result-line{font-weight:600;}
@@ -228,6 +230,7 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
           </div>
           <div id="ovVerdictNote" style="font-size:13px;color:var(--text);line-height:1.5;margin-bottom:4px;">&nbsp;</div>
           <h3 style="margin-top:18px;">Quality Scores <span style="font-size:12px;font-weight:400;color:var(--text-dim);">(1&ndash;5, higher is better)</span></h3>
+          <div class="issues-callout" id="ovIssuesCallout" style="display:none;">&#128295; To improve these scores, open the <a href="#" data-goto="findings">Issues tab</a>, select <strong>Fix this</strong> on the issues you want fixed, and select <strong>Submit</strong>.</div>
           <div class="card" id="ovCategoryBox" style="line-height:1.7;"></div>
         </div>
 
@@ -380,6 +383,7 @@ function rootCauseOf(f) {
 const majorCount = FINDINGS.filter(f => f.severity === 'major').length;
 const minorCount = FINDINGS.filter(f => f.severity === 'minor').length;
 const issueCount = majorCount + minorCount;
+document.getElementById('ovIssuesCallout').style.display = issueCount > 0 ? '' : 'none';
 
 document.getElementById('statMajor').textContent = majorCount;
 document.getElementById('statMinor').textContent = minorCount;
@@ -664,8 +668,9 @@ function renderSubmitResult() {
   const showFix = !!text && shownFixRequest === text;
   let fix = '';
   if (showFix) {
-    fix = '<div class="next-step">Next: paste this message into the chat to fix the selected issue' + (fixIds().length === 1 ? '' : 's') +
-      ' <span class="next-step-sub">' + (fixCopied === false ? '(copy it first)' : '(already copied to your clipboard)') + '</span></div>' +
+    fix = (fixCopied === false
+      ? '<div class="next-step">Next: copy this message, then in the chat choose &ldquo;Fix the issues selected in the report&rdquo; and paste it</div>'
+      : '<div class="next-step">Next: in the chat, choose &ldquo;Fix the issues selected in the report&rdquo; and paste this message <span class="next-step-sub">(already copied)</span></div>') +
       '<div class="fix-message"><code id="fixRequestText">' + esc(text) + '</code><button class="fix-copy" id="fixCopyBtn">' + (fixCopied === false ? 'Copy' : 'Copy again') + '</button></div>';
   }
   if (!line && !fix) { box.style.display = 'none'; box.innerHTML = ''; return; }
@@ -684,7 +689,7 @@ function renderFeedbackPanel() {
   document.getElementById('feedbackTitle').textContent = FEEDBACK_ENABLED ? 'Help make this audit match real-world use' : 'Fix issues with the agent';
   document.getElementById('feedbackNote').innerHTML = FEEDBACK_ENABLED
     ? 'For each issue, answer <strong>Useful?</strong> and select <strong>Fix this</strong> on the ones you want fixed, then <strong>Submit</strong>. <strong>Only your answers are shared; your site data stays private.</strong>'
-    : 'Select <strong>Fix this</strong> on the issues you want fixed, then <strong>Submit</strong> and paste the copied message into the chat.';
+    : 'Select <strong>Fix this</strong> on the issues you want fixed, then <strong>Submit</strong>, choose &ldquo;Fix the issues selected in the report&rdquo; in the chat, and paste the copied message.';
   document.getElementById('feedbackCounts').innerHTML = FEEDBACK_ENABLED
     ? 'Useful: <strong>' + yes + '</strong> yes &middot; <strong>' + no + '</strong> no &middot; <strong>' + fixCount + '</strong> of ' + ORDERED.length + ' selected to fix'
     : '<strong>' + fixCount + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' selected to fix';
@@ -941,6 +946,8 @@ document.getElementById('expandAllBtn').addEventListener('click', toggleExpandAl
 
 // Event delegation — no inline onclick handlers
 document.addEventListener('click', function(e) {
+  var go = e.target.closest('[data-goto]');
+  if (go) { e.preventDefault(); var nav = document.querySelector('.nav-btn[data-tab="' + go.dataset.goto + '"]'); if (nav) { nav.click(); window.scrollTo(0, 0); } return; }
   var btn = e.target.closest('.filter-btn[data-filter]');
   if (btn) { setFilter('severity', btn.dataset.filter); return; }
   var ub = e.target.closest('.useful-btn[data-useful]');
