@@ -1,9 +1,9 @@
 'use strict'; // @test area=cli layer=entry kind=guard
 // What a command loads before it answers, and by the time it ends. Every command pays for each module it loads (the file is read,
 // compiled and kept in the heap), so a require at the top of an entry, of the engine or of a module either loads at start-up is paid
-// by every run — whether or not that run calls anything in it. Two guards, both counting modules and neither measuring time:
+// by every run - whether or not that run calls anything in it. Two guards, both counting modules and neither measuring time:
 //
-//   the pins    each command's number of plugin modules — when it first writes to stdout or stderr, and when it exits — as a
+//   the pins    each command's number of plugin modules - when it first writes to stdout or stderr, and when it exits - as a
 //               ceiling: a change that makes a command load MORE fails here and names what is new. The ceilings are the measured
 //               counts, with no head-room: lower one when a change lowers the count; raise one only with the reason in the change.
 //   by name     what each command must not load at all, which is what makes the counts what they are: a usage answer loads no
@@ -21,7 +21,7 @@
 // RE-MEASURING. `MODULE_COUNT_PRINT=1 node --test scripts/tests/command-module-count.test.js` prints each command's two counts. The
 // pins were measured on Windows with Node 26, and checked equal there on Node 22 and Node 20. No require in the plugin is chosen by
 // platform, so the counts are expected to be the same on Linux and macOS; a platform that loads fewer passes, and one that loads
-// more fails and prints the list — re-measure there and pin the larger number, saying which platform it is.
+// more fails and prints the list - re-measure there and pin the larger number, saying which platform it is.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // The ceilings: plugin files (.js and .json) the command's own process had loaded at its first output, and at its exit.
 // A pin is a count the command is held to, not a list: the dry plan's 483 is what it loaded while every operation's descriptor
 // loaded with the engine (531), less the 49 files that no longer load (37 other operations' descriptors and 12 files only they
-// required), plus one file that is new (engine/operations/shared/plan-options.js) — so what it loads is not a subset of what it
+// required), plus one file that is new (engine/operations/shared/plan-options.js) - so what it loads is not a subset of what it
 // loaded before, and the pin says nothing of the order the files load in. 484 since engine/transport/dataverse-shim.js, the SDK
 // session's raw `dataverse` client and worded transport cut out of engine/transport/sdk-session.js: sdk-facade.js and sdk-session.js
 // require it at their top, so every plan loads it. 485 since engine/support/sdk-families.js, the table of the family each SDK read
@@ -55,6 +55,7 @@ const PINS = Object.freeze({
   download: { first: 137, exit: 137 },
 });
 const SDK_FAMILIES = 'engine/support/sdk-families.js';
+const BUILD_APPLY_TOKEN = 'scripts/host/command-line-build.js';
 
 const OPERATION_FILE = /^engine\/operations\/[^/]+\.js$/;
 const REGISTRY = ['engine/operations/index.js', 'engine/operations/registry.js'];
@@ -104,7 +105,7 @@ test('a usage answer of the build command loads no engine, no operation, no buil
   assert.ok(loaded.includes('scripts/build-model-app.js'), 'the build command ran (control)');
   // The verify command, the workspace binding and the configuration guard ARE loaded with the build command, on purpose: a module of
   // theirs that cannot be loaded stops the command as it loads, before any sign-in (build-host-entrance.test.js).
-  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES]) {
+  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES, BUILD_APPLY_TOKEN]) {
     assert.ok(!loaded.includes(never), `--help loaded ${never}`);
   }
   assert.deepEqual(operationFilesOf(loaded), [], '--help loaded an operation\'s descriptor');
@@ -128,6 +129,7 @@ test('a plan made from the spec alone loads the plan operation\'s descriptor and
   assert.match(ran.stdout, /"ok":true,"dryRun":true,"livePlan":false/);
   assertWithinPins('dry plan', ran);
   const { loaded } = ran;
+  assert.ok(!loaded.includes(BUILD_APPLY_TOKEN), 'a dry plan does not mint a build apply token');
   // The plan operation's descriptor, with the option list it shares with app.build (engine/operations/shared/); no other operation.
   assert.deepEqual(operationFilesOf(loaded), ['engine/operations/app-plan.js']);
   assert.ok(loaded.includes('engine/operations/shared/plan-options.js'), 'the plan\'s options are loaded with its descriptor (control)');
@@ -150,7 +152,7 @@ for (const [name, script] of [['verify', 'verify-model-app.js'], ['download', 'd
 }
 
 // The counter itself: a file is counted when its load returns, whatever the cache holds by then. A module that takes itself out of
-// the cache while it is evaluated loaded all the same — and one whose evaluation threw did not.
+// the cache while it is evaluated loaded all the same - and one whose evaluation threw did not.
 test('the counter counts a module that removed itself from the cache as it loaded, and not one whose load threw', () => {
   const dir = makeTempDir('module-counter-');
   fs.writeFileSync(path.join(dir, 'evicts-itself.js'), 'delete require.cache[__filename]; module.exports = 1;\n');

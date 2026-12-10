@@ -4,7 +4,7 @@
 // line in fresh Node processes against the repository's fake Dataverse:
 //   - unconstrained, for its output and request count, and the reference's, for its peak heap;
 //   - with a V8 old-space limit of the reference's peak plus a stated margin, where it must complete with the unconstrained run's
-//     output and requests and leave no scratch or lock behind — so a path that again needs a larger limit than its own fails here,
+//     output and requests and leave no scratch or lock behind - so a path that again needs a larger limit than its own fails here,
 //     on whatever Node runs it, without a fixed heap number that sits at the path's own boundary;
 //   - with the young generation held to 1 MiB (--min/--max-semi-space-size) and --trace-gc, where its young-generation collections
 //     are counted against the reference's (the live plan's against a fixed total: see CASES): a measure of the bytes allocated that
@@ -25,10 +25,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const v8 = require('node:v8');
 const vm = require('node:vm');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { measure } = require('./helpers/memory-budget.js');
 const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
+const { MEASURING_NODE_FLAGS, PAGE_KINDS, measurePageCheckRetention } = require('./helpers/page-check-retention.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.
 require('./helpers/temp-dirs.js');
@@ -69,6 +72,75 @@ test('a plan: once its build runs, the engine holds no copy of the spec beside t
   const ratio = (seen.heap - before) / copy;
   assert.ok(ratio < 1.6, `live while the build plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
 });
+
+// The pages phase's parser check on the command line's route (pages-create.js refuseParserlessReader with `pageCheck: 'streaming'`,
+// which only the engine entry pair scripts/host/sdk-build.js composes for build-model-app.js sets): it reads every page's source, and
+// must not keep the text of a page it has proved the reader reads without its parser while it reads the next. The branch before this
+// change kept every text until the last page was read: the 200-page warm rebuild (`again` of helpers/memory-budget.js `pages`) then
+// held all 200 sources at once and failed now and then at an 80 MiB limit, where release 2.28.0 passed. Measured in a child Node (helpers/
+// page-check-retention.js, which says why it is started with MEASURING_NODE_FLAGS), by the files port as each source is read: the heap
+// and the external memory (Buffers) left after a full collection, against what was left before the check, in copies of all the decoded
+// sources (one copy measured there first, and checked here to be about the size of the text, so a calibration that measured nothing
+// cannot pass the ratio); the HIGHEST of the last ten readings is judged. The pages are that helper's PAGE_KINDS. The limit is 40% of
+// one copy of all decoded sources.
+// Run alone, after the plan's reading, for the same reason.
+for (const kind of Object.keys(PAGE_KINDS)) {
+  test(`the pages preflight retains less than 40% of the decoded sources across its late reads: ${kind}`, (t) => {
+    const { chars, copy, readings } = measurePageCheckRetention(kind);
+    assert.ok(copy > 0.8 * chars && copy < 3 * chars, `one copy of the decoded sources measured ${copy} bytes, for ${chars} one-byte characters`);
+    assert.equal(readings.length, 40);
+    const ratio = Math.max(...readings.slice(-10)) / copy;
+    t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / copy).toFixed(3)).join(' ')}x of ${(copy / 1048576).toFixed(1)} MiB`);
+    assert.ok(ratio < 0.4, `live while the check reads the pages: ${ratio.toFixed(2)}x one copy of their sources (${(copy / 1048576).toFixed(1)} MiB)`);
+  });
+}
+
+// The same in the real command line (`cold`, the app of helpers/memory-budget.js `pages3` with its pages replaced by 40 of the pages
+// above), on the route pages-check-route.test.js proves the command line takes: helpers/page-read-sampler.js, preloaded, reads the live
+// heap and external memory before each first read of a page source, and ends the process when the check is over. The command line runs
+// with MEASURING_NODE_FLAGS, for the reason helpers/page-check-retention.js gives (on Node 22 a background optimisation job otherwise
+// still held an earlier page's source and lexer arrays at the 37th read, 0.46x here). Judged against the
+// characters of all the sources (one byte each in a V8 string; the case above checks that one decoded copy is about that size). The
+// branch before this change kept every text read so far (0.75x to 0.98x over the last ten reads, both kinds); this one 0.03x to 0.04x.
+// The limit is the one above.
+for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
+  test(`the command line's pages check retains less than 40% of the decoded sources across its late reads: ${kind}`, { timeout: 300000 }, async (t) => {
+    const pages = 40;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-read-sampler-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+    const record = path.join(dir, 'readings.json');
+    const preload = path.join(dir, 'preload.js');
+    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${pages});\n`);
+    let chars = 0;
+    const result = await measure({
+      command: 'cold', input: 'pages3', traceGc: false, nodeFlags: [...MEASURING_NODE_FLAGS, '--require', preload], env: { PAGE_READ_RECORD: record },
+      prepare: (run) => {
+        const app = path.join(run, 'app');
+        const specFile = path.join(app, 'app-spec.json');
+        const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+        const [template] = spec.pages;
+        spec.pages = Array.from({ length: pages }, (_, i) => ({ ...template, key: `page${i}`, name: `Page ${i}`, source: { kind: 'tsx', codeFile: `Page${i}.tsx` } }));
+        for (const area of spec.appShell.areas) {
+          for (const group of area.groups) {
+            if (group.subAreas.some((sub) => sub.page)) group.subAreas = [...group.subAreas.filter((sub) => !sub.page), ...spec.pages.map((page) => ({ page: page.key, title: page.name }))];
+          }
+        }
+        for (let i = 0; i < pages; i += 1) {
+          const source = sourceOf(i);
+          chars += source.length;
+          fs.writeFileSync(path.join(app, `Page${i}.tsx`), source);
+        }
+        fs.writeFileSync(specFile, JSON.stringify(spec));
+      },
+    });
+    assert.equal(result.status, 0, result.stderr.slice(-2000));
+    const readings = JSON.parse(fs.readFileSync(record, 'utf8'));
+    assert.equal(readings.length, pages, 'every page source was read once before any was read again');
+    const ratio = Math.max(...readings.slice(-10)) / chars;
+    t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / chars).toFixed(3)).join(' ')}x of ${(chars / 1048576).toFixed(1)} MiB`);
+    assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
+  });
+}
 
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
 // command parses it into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest; verify too):

@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // A host whose page readers have no parser (engine/features/pages/typescript-views.js createPageViews with no loader: `parser: false`),
-// with a page the pages phase cannot read without one, is refused at the writer's entry — typed as the phase refuses it
-// (pages-parser-unavailable, never retried) — before the build lease and before ANY request: not after the earlier phases have sent and
+// with a page the pages phase cannot read without one, is refused at the writer's entry - typed as the phase refuses it
+// (pages-parser-unavailable, never retried) - before the build lease and before ANY request: not after the earlier phases have sent and
 // written. The marker is a plain value that the ports' take used to leave behind (engine/ports/writer.js takeWriterPorts now carries it), so
 // the case goes through the composed entry (engine/build/entry-pair.js entriesOver), which takes the host's ports first and hands the body
 // what it took. Pages the reader can read without a parser, a reader that has its parser or says nothing, a dry run and an apply without
@@ -32,7 +32,7 @@ const REACHED_LEASE = 'the entry reached the build lease';
 
 const NO_PARSER = {
   name: 'BuildHalt',
-  message: 'page "Overview" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) — the build\'s writer has sent nothing and written nothing; build it where the page reader has a TypeScript parser (the plugin\'s command line does)',
+  message: 'page "Overview" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) \u2014 the build\'s writer has sent nothing and written nothing; build it where the page reader has a TypeScript parser (the plugin\'s command line does)',
   code: 'pages-parser-unavailable',
   phase: 'pages',
   recoverable: false,
@@ -41,7 +41,7 @@ const NO_PARSER = {
 const ENOENT = (file) => Object.assign(new Error(`ENOENT: no such file or directory, open '${file}'`), { code: 'ENOENT' });
 const UNREADABLE = {
   name: 'BuildHalt',
-  message: 'page "Overview" cannot be deployed: its source /memory/app/overview.tsx could not be read (ENOENT: no such file or directory, open \'/memory/app/overview.tsx\') — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build\'s writer has sent nothing and written nothing',
+  message: 'page "Overview" cannot be deployed: its source /memory/app/overview.tsx could not be read (ENOENT: no such file or directory, open \'/memory/app/overview.tsx\') \u2014 the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build\'s writer has sent nothing and written nothing',
   code: 'pages-source-unreadable',
   phase: 'pages',
   recoverable: false,
@@ -49,15 +49,20 @@ const UNREADABLE = {
 };
 // A files port that answers overview.tsx with bytes that are not UTF-8 (0xff 0xfe): the scan's own refusal, met at the entry.
 const NOT_UTF8_BYTES = (read) => (p) => (p.endsWith('/overview.tsx') ? Uint8Array.from([0x65, 0xff, 0xfe, 0x66]) : read(p));
-const NOT_UTF8 = { ...UNREADABLE, message: `page "Overview" cannot be deployed: the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again. — the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build's writer has sent nothing and written nothing`, code: 'pages-source-not-utf8' };
+const NOT_UTF8 = { ...UNREADABLE, message: `page "Overview" cannot be deployed: the page source is not valid UTF-8 \u2014 a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again. \u2014 the page reader the host handed the build has no parser, so a source it has not read cannot be known to build; the build's writer has sent nothing and written nothing`, code: 'pages-source-not-utf8' };
 // A files port whose first read of overview.tsx fails (ENOENT), and reads it after: the file a build met while an editor saved it.
 const FAILS_FIRST = (read) => { let first = true; return (p) => { if (first && p.endsWith('/overview.tsx')) { first = false; throw ENOENT(p); } return read(p); }; };
+// The same for detail.tsx, read after overview.tsx: the entry checks each page as it reads it, and a source it cannot read still comes
+// before a page read earlier that needs the parser.
+const DETAIL_FAILS_FIRST = (read) => { let first = true; return (p) => { if (first && p.endsWith('/detail.tsx')) { first = false; throw ENOENT(p); } return read(p); }; };
+const DETAIL_UNREADABLE = { ...UNREADABLE, message: UNREADABLE.message.replace('page "Overview"', 'page "Detail"').replaceAll('/memory/app/overview.tsx', '/memory/app/detail.tsx') };
 
 // Each case: the page readers (made in the realm under test: `views` is that realm's typescript-views.js), the app's files, and the options.
 const CASES = {
   'no parser, a page that needs one: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER },
   'no parser, a source whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, reads: FAILS_FIRST, refused: UNREADABLE },
   'no parser, a source needing none whose first read fails: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_NONE, reads: FAILS_FIRST, refused: UNREADABLE },
+  'no parser, a page that needs one before a source whose first read fails: refused at the entry for the read': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, reads: DETAIL_FAILS_FIRST, refused: DETAIL_UNREADABLE },
   'no parser, a source that is not UTF-8: refused at the entry': { readers: (views) => views.createPageViews(), files: NEEDS_NONE, reads: NOT_UTF8_BYTES, refused: NOT_UTF8 },
   'no parser, pages that need none: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_NONE },
   'no parser, a dry run: the entry passes': { readers: (views) => views.createPageViews(), files: NEEDS_PARSER, opts: { apply: false } },
@@ -147,7 +152,7 @@ test('in bare V8 the composed entry, the ports\' take and the refusal answer eve
   const realm = loadBare({ pair: 'build/entry-pair.js', writer: 'ports/writer.js', part: 'build/writer/pages-create.js', views: 'features/pages/typescript-views.js', stages: 'support/stages.js' });
   const bare = realm.exports;
   const BareBytes = vm.runInContext('Uint8Array', realm.context);
-  // The writer's body as far as its first write (engine/build/writer/entry.js runSdkBuild): the ports taken, the refusal, then the lease — or,
+  // The writer's body as far as its first write (engine/build/writer/entry.js runSdkBuild): the ports taken, the refusal, then the lease - or,
   // for a dry run, its first read of the SDK.
   const body = async (spec, opts, ops, bound, ports) => {
     let taken = bare.writer.takeWriterPorts('runSdkBuild', ports);
@@ -171,7 +176,7 @@ test('in bare V8 the composed entry, the ports\' take and the refusal answer eve
 
 // The pages phase builds what the entry checked: on a host with no parser the entry answers ports whose files port answers each page
 // source with the bytes it checked, so a source saved again between that read and the phase's (here: replaced by a version only the
-// parser settles) is not what the phase reads — its own late refusal (pages-create.js refuseParserlessReader, pages.js) passes over the
+// parser settles) is not what the phase reads - its own late refusal (pages-create.js refuseParserlessReader, pages.js) passes over the
 // held ports, where over the host's own it would stop the build after earlier phases had written. Any other file reads through.
 async function heldThrough(part, writer, views, bytesOf) {
   const memory = createMemoryWriterPorts({ root: '/memory' });
@@ -243,7 +248,7 @@ test('with no parser, a host that reuses its read buffer after the check cannot 
 });
 
 // A composition that hands no page backend maker (engine/ports/writer.js WRITER_DEFAULTS_WHEN_USED genpageSdk) is refused at the writer's
-// entry when the build will make one — an apply with the pages phase, declared pages and no `opts.genpage` — typed, naming the member,
+// entry when the build will make one - an apply with the pages phase, declared pages and no `opts.genpage` - typed, naming the member,
 // never retried, before the lease and before any request: not in the pages phase, after the solution, the tables and the app had been
 // written. A build that will not make one (a backend handed, no pages phase, a dry run, no declared page) passes the entry as before.
 // The pages phase still refuses where it would call the maker (pages-phase-bare-v8.test.js), for an existing app whose spec dropped

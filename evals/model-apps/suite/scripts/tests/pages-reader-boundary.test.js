@@ -4,7 +4,7 @@
 //     every page the same as the plain reader; a port that is absent, null, not a function or a getter that throws is refused, typed
 //     (PORT_MISSING), before any source is read or hashed;
 //   - page readers with no parser (engine/features/pages/typescript-views.js createPageViews with no loader) are refused, typed
-//     (pages-parser-unavailable), when a page needs the parser — before the phase takes its lease, writes a pending record or sends anything;
+//     (pages-parser-unavailable), when a page needs the parser - before the phase takes its lease, writes a pending record or sends anything;
 //     the pages they can read, and every page with the plugin's own reader, pass.
 
 const test = require('node:test');
@@ -23,7 +23,7 @@ const bareRealm = () => loadBare({ part: 'build/writer/pages-create.js', cases: 
 const REFUSED = { name: 'TypeError', message: 'pages phase: the host must supply pageViews.guessedPageViews', code: 'PORT_MISSING', transient: false };
 const NO_PARSER = (name) => ({
   name: 'BuildHalt',
-  message: `page "${name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) — nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`,
+  message: `page "${name}" cannot be read for certain on this host: its source holds a construct only the TypeScript parser settles, and the page reader the host handed the build has no parser (No TypeScript parser was handed to the page reader.) \u2014 nothing in the pages phase was written; build it where the page reader has a TypeScript parser (the plugin's command line does)`,
   code: 'pages-parser-unavailable',
   phase: 'pages',
   recoverable: false,
@@ -64,6 +64,38 @@ test('page readers with no parser are refused, typed, where a page needs the par
   // The plugin's own reader has its parser: every page passes.
   const withParser = plain(parserlessTranscript({ refuseParserlessReader: nodePart.refuseParserlessReader, sha256Hex: ports.hash.sha256Hex, pageViews: ports.pageViews }));
   for (const [name, out] of Object.entries(withParser)) assert.equal(out.failure, undefined, name);
+});
+
+// The check stands an id in for the targets the pages it read name, and for no other: a page it cannot read is left to the scan, and the
+// targets only that page names are not stood in for. Here the page read refers to a target only the unread page names, and the reader
+// cannot read a copy of it with a stand-in id in place: asked with that target, it would be refused; it is not, and passes.
+test('an unreadable page does not contribute navigation targets to the parser check', () => {
+  const STAND_IN = '00000000-0000-0000-0000-000000000000';
+  const views = createPageViews();
+  const pageViews = {
+    guessedPageViews: (src, options) => {
+      if (String(src).includes(STAND_IN)) throw Object.assign(new Error('No TypeScript parser was handed to the page reader.'), { code: 'PAGE_PARSER_UNAVAILABLE' });
+      return views.guessedPageViews(src, options);
+    },
+  };
+  const NAV = (key) => `Xrm.Navigation.navigateTo({ pageType: "generative", pageId: "PAGEREF_${key}", data: {} });`;
+  const table = { 'overview.tsx': `export default function Overview() { function go() { ${NAV('detail')} } return null; }` };
+  const files = {
+    appSource: (appDir, codeFile) => `${appDir}/${codeFile}`,
+    readBytes: (p) => {
+      const name = p.slice('/app/'.length);
+      if (!Object.prototype.hasOwnProperty.call(table, name)) throw Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' });
+      return Buffer.from(table[name], 'utf8');
+    },
+  };
+  const pages = [
+    { key: 'gone', name: 'Gone', source: { kind: 'tsx', codeFile: 'gone.tsx' }, navigatesTo: [{ targetKey: 'detail' }] },
+    { key: 'overview', name: 'Overview', source: { kind: 'tsx', codeFile: 'overview.tsx' }, navigatesTo: [{ targetKey: 'other' }] },
+  ];
+  nodePart.refuseParserlessReader({ spec: { pages }, opts: { appDir: '/app' }, callInputs: { ports: { pageViews, files } } });
+  // With the target named by a page read, the same page is refused: the reader is asked with the stand-in in place.
+  pages[1].navigatesTo = [{ targetKey: 'detail' }];
+  assert.throws(() => nodePart.refuseParserlessReader({ spec: { pages }, opts: { appDir: '/app' }, callInputs: { ports: { pageViews, files } } }), { code: 'pages-parser-unavailable' });
 });
 
 // The whole pages phase over the first case's pages: with no parser it stops before the workspace, the lease and the backend's first

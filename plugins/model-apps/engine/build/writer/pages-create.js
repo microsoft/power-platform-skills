@@ -34,6 +34,9 @@ const { BuildHalt } = require('./common.js');
 const { isUnconfirmedWrite } = require('./web-resource-writes.js');
 const { persistPageManifest } = require('./app-artifacts.js');
 const { bindingCheckScope } = require('./page-checks.js');
+// The stock page readers, made here with no loader for the command line's streaming check only (streamedPageNeedingParser), and loaded at its
+// first page: every other build loads typescript-views.js when it always did, through the readers its writer was handed.
+const createPageViews = (options) => require('../../features/pages/typescript-views.js').createPageViews(options);
 
 // Whether a view bytesView made begins with the UTF-8 byte order mark (EF BB BF).
 const startsWithBom = ({ view, length }) => length >= 3 && view[0] === 0xef && view[1] === 0xbb && view[2] === 0xbf;
@@ -61,8 +64,13 @@ const STAND_IN_PAGE_ID = '00000000-0000-0000-0000-000000000000';
 // pending record, no request. Only that failure is acted on: a source that cannot be read or decoded, or any other error, is left for the scan
 // to report as it always has. With a reader that has its parser (the plugin's command line), nothing here throws and nothing is sent; the
 // reader keeps what it parsed, so the scan does not parse a source twice.
+// Only the plugin's own command line checks each page as it reads it (streamedPageNeedingParser): its invocation is the only one that
+// carries `pageCheck: 'streaming'` (set by the pair scripts/host/sdk-build.js composes for it, through engine/build/entry-pair.js, entry.js
+// and run.js), and every other caller keeps the check below exactly as it was.
 function refuseParserlessReader(pagesRun) {
-  const unread = pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts, undefined, pagesRun.callInputs.ports.utf8);
+  const unread = pagesRun.callInputs.pageCheck === 'streaming'
+    ? streamedPageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts, pagesRun.callInputs.ports.utf8)
+    : pageNeedingParser(takePageReader(pagesRun), pagesRun.callInputs.ports.files, pagesRun.spec, pagesRun.opts, undefined, pagesRun.callInputs.ports.utf8);
   if (unread) throw parserlessHalt(unread, 'nothing in the pages phase was written');
 }
 
@@ -146,6 +154,74 @@ function pageNeedingParser(pageViews, files, spec, opts, held, utf8) {
   for (const { p } of read) for (const n of p.navigatesTo || []) standIns.set(n.targetKey, STAND_IN_PAGE_ID);
   for (const { p, code } of read) {
     try {
+      extractNavTargets(code, readers);
+      if ((p.navigatesTo || []).length) resolvePageRefs(new Map([[p.key || p.name, { code }]]), standIns, readers);
+    } catch (e) {
+      if (!e || e.code !== 'PAGE_PARSER_UNAVAILABLE') continue;
+      return { p, e };
+    }
+  }
+  return undefined;
+}
+
+// The plugin's command line asks the same question with the same answer, in the same order of reads, but does not hold every page's text
+// until the last page is read: a rebuild of a 200-page app held all 200 sources at once here. As each source is read and decoded, it is
+// read once more by a private reader (`probe`) that is the stock reader with no loader and a switch that, where the real reader would
+// parse, notes that it was asked (`parserRequested`) and answers no parse. That reader calls nothing outside the engine, loads nothing
+// and keeps nothing, and its reading is the real reader's character for character wherever the real reader would not parse
+// (typescript-views.js guessedPageViews parses only where the lexer guessed, and asks the switch before its cache and its loader). So a
+// page whose read neither throws nor asks for the parser is one the real reader reads without its parser, and its text is let go:
+//   - with no canonical target the resolve rewrites (resolvePageRefs: `kind: 'pageref'`, not after the frontier), the resolved copy is
+//     the source itself, so the source's read answers for it;
+//   - with one such key, the resolved copy is the source with that key's stand-in in place or the source as it is (the key is or is not
+//     one the pages name), so the copy with the stand-in is read too, and the text is let go only if that read also needs no parser;
+//   - with two or more, the text is kept and read below with the real reader, as pageNeedingParser reads it.
+// Every text kept, and every page whose probe threw or asked for the parser, is read below with the real reader, in the order of the
+// pages, exactly as pageNeedingParser reads it, so the parser is loaded and asked for the same pages in the same order. A page let go
+// still has its metadata read where pageNeedingParser reads it (`navigatesTo`, then `key` or `name`), inside the same catch.
+// Read each eligible page occurrence once; an editor may replace the file before a later read.
+function streamedPageNeedingParser(pageViews, files, spec, opts, utf8) {
+  const readers = { pageViews };
+  let parserRequested = false;
+  const probe = { pageViews: createPageViews({ parserCheck: () => { parserRequested = true; return false; } }) };
+  const readsWithoutParser = (code) => {
+    parserRequested = false;
+    try {
+      const keys = new Set();
+      for (const t of extractNavTargets(code, probe)) if (t.kind === 'pageref' && !t.afterFrontier) keys.add(t.key);
+      if (parserRequested || keys.size > 1) return false;
+      if (keys.size === 1) resolvePageRefs(new Map([['', { code }]]), new Map([[[...keys][0], STAND_IN_PAGE_ID]]), probe);
+      return !parserRequested;
+    } catch {
+      return false;
+    }
+  };
+  const read = [];
+  for (const p of spec.pages || []) {
+    const src = normalizePageSource(p);
+    if (!src || src.kind !== 'tsx' || !src.codeFile) continue;
+    let bytes;
+    let code;
+    try {
+      const file = files.appSource(opts.appDir, src.codeFile);
+      bytes = files.readBytes(file);
+    } catch {
+      continue;
+    }
+    try { code = sourceText(bytes, utf8 && utf8.decodeFatal); } catch {
+      continue;
+    }
+    bytes = undefined;
+    read.push(readsWithoutParser(code) ? { p } : { p, code });
+  }
+  const standIns = new Map();
+  for (const { p } of read) for (const n of p.navigatesTo || []) standIns.set(n.targetKey, STAND_IN_PAGE_ID);
+  for (const { p, code } of read) {
+    try {
+      if (code === undefined) {
+        if ((p.navigatesTo || []).length) void (p.key || p.name);
+        continue;
+      }
       extractNavTargets(code, readers);
       if ((p.navigatesTo || []).length) resolvePageRefs(new Map([[p.key || p.name, { code }]]), standIns, readers);
     } catch (e) {

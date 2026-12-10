@@ -37,7 +37,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
 require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport, PREPARE } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
-const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
+const { createEngineEntry, commandLineEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
 const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
@@ -244,7 +244,7 @@ const progressReport = (line) => {
   const write = stream.write;
   return Reflect.apply(write, stream, [line()]);
 };
-const applyPortsOf = (make) => applyPortsOver(applyCaptures, progressReport, make);
+const applyPortsOf = (make, commandLine) => applyPortsOver(commandLine === null ? applyCaptures : () => ({ ...applyCaptures(), createEngineEntry: () => commandLineEngineEntry(commandLine) }), progressReport, make); /* `commandLine` is main()'s token for the apply main() makes and null for every other: with it the apply's engine entry is the command line's own (host/sdk-build.js commandLineEngineEntry); without it the captures are this entry's own, as they always were */
 
 function list(v) {
   return typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
@@ -311,7 +311,7 @@ async function main() {
     process.stderr.write(`\u2717 --preview-push runs on a dry run with the live plan; drop --apply / --no-live-plan\n${USAGE}\n`);
     process.exit(1);
   }
-  const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
+  const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
   const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
@@ -430,7 +430,7 @@ async function main() {
     };
   }
   // A dry run is the engine's `app.plan` (engine/build/plan-run.js), over this machine's ports (host/build-plan-ports.js) and the plan host; an apply is runBuildCommand, on the engine's build host (engine/build/host-select.js). A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
-  if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild);
+  if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild); const runBuildCommand = commandRunnerOf(commandLine); /* the apply main() makes itself, and only it, runs with the command line's token; the exported runBuildCommand never does */
   return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
 }
 
@@ -471,8 +471,8 @@ async function reportCompletion(run, result, emit = emitSkillCompleted) {
 
 // Everything main() does once the command line has been checked: auth, the authoring language, the SDK, the journal, the build and the baseline.
 // Answers { ok, payload } for main() to print: a refusal of the identity as the `{ ok: false, error }` it has always printed, and otherwise the
-// build's result, `ok` only when the build and its verify succeeded.
-async function runBuildCommand(input) {
+// build's result, `ok` only when the build and its verify succeeded. The token is main()'s alone; every other runner, the exported one among them, is commandRunnerOf(null).
+function commandRunnerOf(commandLine) { return async function runBuildCommand(input) {
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // Chosen here, once for the whole invocation (engine/build/host-select.js); only the chosen host's module is read.
   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => require('./host/build-plan-host.js').planBuildHost });
@@ -489,8 +489,8 @@ async function runBuildCommand(input) {
     });
   }
   // The apply (engine/build/apply-run.js), over this machine's ports and the host chosen above, with what this call read of its input.
-  return runApplyCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }, applyPortsOf((made) => host.make(made)));
-}
+  return runApplyCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }, applyPortsOf((made) => host.make(made), commandLine));
+}; } /* the export: a declaration, hoisted and rebindable as it always was (helpers/op-closure.js rebinds it before this file's body runs), async, so not constructible, as it always was; and a fresh ambient runner on every call, so no build it runs sees main()'s token */ async function runBuildCommand(build) { return commandRunnerOf(null)(build); }
 
 if (require.main === module) {
   main().catch(reportMainFailure);

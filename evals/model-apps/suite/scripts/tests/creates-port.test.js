@@ -108,7 +108,7 @@ test('push facts the SDK types as unknown are an unknown push, as facts that say
   assert.strictEqual(sdkErrorOf(withFacts({ type: 'view', outcome: 'failed', error: inner }), 'PUSH_OUTCOME_UNKNOWN', 'view'), null);
 });
 
-test('adoption is a match, never a creation — and only where the SDK adopts natively', async () => {
+test('adoption is a match, never a creation \u2014 and only where the SDK adopts natively', async () => {
   const out = await stable().run({ kind: 'view', key: 'contoso_order|active' }, async ({ id }) => ({ id, saved: false, adoptedExisting: true }));
   assert.strictEqual(out.outcome, 'matched');
   assert.strictEqual(out.evidence, 'sdk-adopted-exact');
@@ -138,7 +138,7 @@ test('a protected create has no children, and the kind and key must be planned, 
 // --- no kind whose create writes child rows is protected in this release -----------------------------------------------------------
 // A parent's binding is not authority over a row at a child's derived id: a protected rerun could rewrite a child a maker made and
 // report it created. So every kind with child rows (and every other gated kind) is refused wherever protection could be turned on,
-// and keeps the plain create path — random ids, one call — on the stable port the build hands its phases.
+// and keeps the plain create path - random ids, one call - on the stable port the build hands its phases.
 const PROTECTED_KINDS = ['chart', 'connectionReference', 'view'];
 // Listed, not derived from the descriptors: each kind keeps its own test even if its gate is lost.
 const GATED = ['app', 'appaction', 'bpf', 'businessRule', 'customApi', 'dashboard', 'duplicateRule', 'environmentVariable', 'fieldSecurityProfile', 'form', 'genPage'];
@@ -274,7 +274,7 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // recovery (sdk-build.js nodeWriterDefaults viewRecovery); that edge is gated too. Apart
 // from those gated edges the default build must load none of the new modules, and must still hand the engine the plain pass-through.
 // The engine is the build writer, host/sdk-build.js cut into lib/build-writer/ (its parts moving on to engine/build/writer/): each of its
-// gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name — run.js, views.js —
+// gated edges is named by the part that holds the lazy require (a path under lib/ or engine/, since a part's file name - run.js, views.js -
 // is not unique in the plugin), and the rest by file name as before. The settlements the parts are handed (engine/ports/writer.js
 // WRITER_DEFAULTS) are, on this route, forwarders in the facade (sdk-build.js nodeWriterDefaults) that require their library binding only
 // when a part calls them: the stable creates only from the branch a spec with createIdentity takes, the rule and process-flow helpers only
@@ -291,8 +291,8 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
-// A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/…, or under scripts/
-// as lib/build-writer/… where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated
+// A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/..., or under scripts/
+// as lib/build-writer/... where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated
 // edge cannot fall back to a basename another module shares.
 const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
@@ -326,23 +326,23 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // Today's route, as the build command loads it with the engine edge cut: every module, as sorted plugin-relative paths joined by
 // line feeds, hashed. A module that joins or leaves today's route's reach changes it. 448 since a plan and a preview run on the plan
 // host (build-model-app.js loads host/build-plan-host.js on demand): its closure added host/build-plan-host.js, build-root-bases.js,
-// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and host/node/engine-node-tokens.js — no stable-identity
+// injected-socket.js, node-command-run.js, node/cancel.js, node/entropy.js, node/storage.js and host/node/engine-node-tokens.js - no stable-identity
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (its test copy has
 // since gone too, with the test seam): host/ambient-build-host.js and the two modules only it loaded, host/configuration-create-bridge.js
 // and host/deferred-workflow-gate.js (then under lib/), left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
-// step moved out of host/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
-// the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with host/genpage-compiler-identity.js,
-// which binds a page turn to the SDK core that compiles it (host/genpage-sdk.js) — no stable-identity module. 450 with engine/transport/insert-outcome.js,
-// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) — no stable-identity module. 451 with
+// step moved out of host/sdk-build.js - no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
+// the SDK's refusal of a security role the build may not change - no stable-identity module. 449 with host/genpage-compiler-identity.js,
+// which binds a page turn to the SDK core that compiles it (host/genpage-sdk.js) - no stable-identity module. 450 with engine/transport/insert-outcome.js,
+// which judges the sample rows' bulk insert (sent once; an unknown outcome stops the build) - no stable-identity module. 451 with
 // engine/transport/unanswered-create.js, where the reading of a create that lost its answer moved out of host/retry-policy.js to keep that module in its
-// line budget — no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
-// ports the shared Node ports (host/node/ports.js) hand out — no stable-identity module. 468 with the local-state modules moved into
-// engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) — no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and
-// engine/contract/ (their lib/ files stay as bindings) and the app-list and solution-provision operations — no stable-identity module. 531 since
+// line budget - no stable-identity module. 453 with host/node/state-files.js and host/node/state-locks.js, the workspace file and lock
+// ports the shared Node ports (host/node/ports.js) hand out - no stable-identity module. 468 with the local-state modules moved into
+// engine/state/ and engine/features/pages/ (their lib/ files stay as bindings) - no stable-identity module. 483 with the transport and contract modules moved into engine/transport/ and
+// engine/contract/ (their lib/ files stay as bindings) and the app-list and solution-provision operations - no stable-identity module. 531 since
 // host/sdk-build.js was cut into the 49
 // parts of lib/build-writer/ (it stays as their facade), whose leaf imports name engine/ modules directly, so lib/page-manifest.js, an
-// alias only host/sdk-build.js required, left the reach and the product — no stable-identity module.
+// alias only host/sdk-build.js required, left the reach and the product - no stable-identity module.
 // The create modules only the gated stable-identity edge may load (the stable creates the form-retirement part calls behind `spec.createIdentity !== undefined`): every
 // lib/creates-*.js but the plain pass-through, which today's route wires.
 // Listed by their library paths and followed through the recorded moves (helpers/module-history.js), so a module that moved into
@@ -352,39 +352,41 @@ const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js'
 // either loads the stable-identity module. creates-port.js and creates-stable-build.js were each cut into their rules (-rules.js,
 // then engine/managed/) and the binding that makes them over the Node host: both are stable-identity modules.
 const stableIdentity = (moves = readMoves()) => STABLE_IDENTITY_AT_FOLD.flatMap((f) => (moves.has(f) && fs.existsSync(path.join(PLUGIN, f)) ? [moves.get(f), f] : [moves.get(f) || f]));
-// A creates module added since the list was recorded — to the library or to the engine — joins the list by hand:
+// A creates module added since the list was recorded - to the library or to the engine - joins the list by hand:
 // this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
 const createsModulesIn = (dir) => fs.readdirSync(path.join(PLUGIN, dir), { recursive: true }).map((n) => String(n).split(path.sep).join('/'))
   .filter((n) => /(^|\/)creates-[^/]*\.js$/.test(n) && !/(^|\/)tests\//.test(n) && path.posix.basename(n) !== 'creates-passthrough.js').map((n) => `${dir}/${n}`);
 assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engine')].filter((f) => !stableIdentity().includes(f)), []);
 // 531 modules before the writer's library modules moved into engine/; each module cut into its engine rules and a host binding
 // is two files of the walk since. 737 with engine/managed/later-pages.js, the pager the app's role read now follows a continuation
-// link with — no stable-identity module. 739 with engine/operations/dataverse-read.js, the read-only Web API request the operation
+// link with - no stable-identity module. 739 with engine/operations/dataverse-read.js, the read-only Web API request the operation
 // catalogue now lists, and engine/transport/web-api-request.js, the request rules it shares with dataverse.request (this static walk
-// reaches it through the request operations' on-demand require, which only a request runs) — no stable-identity module. 741 with
+// reaches it through the request operations' on-demand require, which only a request runs) - no stable-identity module. 741 with
 // engine/contract/token-shapes.js, the rule output-redaction.js reads a token by its shape and a URL's query string in error text with,
-// and engine/support/url-query.js (a URL's query, which error text quotes a URL without) — no stable-identity module. 742 with
-// engine/support/shown-text.js, the bounded, control-escaped rendering a lookup's refusal quotes a name with — no stable-identity module.
+// and engine/support/url-query.js (a URL's query, which error text quotes a URL without) - no stable-identity module. 742 with
+// engine/support/shown-text.js, the bounded, control-escaped rendering a lookup's refusal quotes a name with - no stable-identity module.
 // 744 with engine/contract/sample-row-key.js, the one rule that says which column a table's sample rows are found by (validation and
-// the writer both ask it), and engine/features/tables/sample-key-answers.js, which reads the rows' lookup answers under that key's fold —
+// the writer both ask it), and engine/features/tables/sample-key-answers.js, which reads the rows' lookup answers under that key's fold -
 // no stable-identity module. 745 with scripts/host/lease-claims.js, the claim a writer makes before it takes a stale lock over and the line of
-// claims past a dead writer's (apply-snapshot-store.js loads it when a stale lock is taken over, which this static walk reaches) — no
+// claims past a dead writer's (apply-snapshot-store.js loads it when a stale lock is taken over, which this static walk reaches) - no
 // stable-identity module. 746 with engine/transport/dataverse-shim.js, the SDK session's raw `dataverse` client and worded transport, cut
-// out of engine/transport/sdk-session.js when the session took the facade's behaviours — no stable-identity module.
+// out of engine/transport/sdk-session.js when the session took the facade's behaviours - no stable-identity module.
 // no stable-identity module.
 // 745 with scripts/host/command-line-redaction.js, the command line's own reading of what a run hands back, and
-// engine/capability-object.js, through which the command line's host hands its capability object to the engine's internal factory —
-// in place of the public entry, engine/index.js, which the route no longer loads — no stable-identity module.
+// engine/capability-object.js, through which the command line's host hands its capability object to the engine's internal factory -
+// in place of the public entry, engine/index.js, which the route no longer loads - no stable-identity module.
 // The combined route keeps both sets of changes.
 // 750 with the three files of engine/operations/shared/ (plan-options.js, web-api-answer.js, doc-view.js): what two operations
-// share, moved out of the operations' own files so that no operation's file requires another's — no stable-identity module.
+// share, moved out of the operations' own files so that no operation's file requires another's - no stable-identity module.
 // engine/transport/sdk-host.js, the SDK's host functions made from engine ports, and engine/support/url-parse.js, the engine's own
 // URL parser, are NOT on it: only the public entry (engine/index.js, which this route does not load) names them, so the command line
-// can neither load them nor hand the SDK host functions (cli-sdk-defaults.test.js) — the route is the 750 modules it was before
+// can neither load them nor hand the SDK host functions (cli-sdk-defaults.test.js) - the route is the 750 modules it was before
 // either module existed.
 // 751 with engine/support/sdk-families.js, through which the route's reads reach each SDK member in the family the SDK places it in
 // rather than by name on the facade - no stable-identity module.
-const TODAYS_ROUTE = { modules: 751, sha256: '8b30d138321ceaab567ff0f553bc71492a3882f3bc3ff715f986e850bef22547' };
+// 752 with scripts/host/command-line-build.js, the private token for a command-line apply that releases page sources as soon as it
+// can rule out a parser check.
+const TODAYS_ROUTE = { modules: 752, sha256: '556f7f39af4f150a598ecc9fe8dc62874032006304bd2cd3f41eee65330aeb84' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -757,7 +759,7 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
   // No alias stands for a kind that is sent with a stable identity: an alias can never route a protected create around its port.
   for (const [alias, target] of Object.entries(require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js').KIND_ALIASES)) {
     const known = Object.prototype.hasOwnProperty.call(require('../../../../../plugins/model-apps/engine/contract/creates-capabilities.js').NON_ROW_EXCEPTIONS, target) || !allocates(target);
-    assert.ok(known, `${alias} → ${target}`);
+    assert.ok(known, `${alias} \u2192 ${target}`);
   }
   // The pass-through port stays permissive: it never refuses a kind.
   assert.strictEqual((await createCreatesPort({ mode: 'passthrough' }).run({ kind: 'chrat', key: 'x' }, async ({ id }) => ({ id }))).outcome, 'created');

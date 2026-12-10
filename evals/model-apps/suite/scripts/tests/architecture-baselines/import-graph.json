@@ -776,6 +776,7 @@
       "scripts/host/bundle-engine.js": 3,
       "scripts/host/changed-only-flow.js": 5,
       "scripts/host/cli-failure.js": 0,
+      "scripts/host/command-line-build.js": 0,
       "scripts/host/command-line-redaction.js": 0,
       "scripts/host/command-state-contract.js": 0,
       "scripts/host/command-state-run.js": 0,

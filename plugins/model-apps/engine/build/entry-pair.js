@@ -106,7 +106,11 @@ const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), 
  *   (engine/build/writer/entry.js checkSdkBuild), over the ports and defaults the pair took.
  * @returns {{runSdkBuild: Function, createEngineEntry: Function}}
  */
-function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
+function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}, internal = undefined) {
+  // `internal` is the plugin's command line's alone (scripts/host/sdk-build.js commandLineEngineEntry, with its token), never an option of an entry: read
+  // here once, as data. Its pair hands the body one more argument, `'streaming'`, after the default makers, and its pages phase checks each
+  // page as it reads it (engine/build/writer/pages-create.js streamedPageNeedingParser); every other pair calls the body exactly as before.
+  const pageCheck = internal !== undefined && internal.pageCheck === 'streaming' ? 'streaming' : undefined;
   if (typeof body !== 'function') throw new TypeError('entriesOver: the build body is required');
   if (portsOf !== undefined && typeof portsOf !== 'function') throw new TypeError('entriesOver: portsOf must be a function');
   if (checkBuild !== undefined && typeof checkBuild !== 'function') throw new TypeError('entriesOver: check must be a function');
@@ -130,6 +134,7 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
     if (portsOf === undefined) return body(spec, opts);
     if (portsOfAmbient === undefined) portsOfAmbient = portsNow();
     if (defaultsOfAmbient === undefined) defaultsOfAmbient = defaultsNow();
+    if (pageCheck !== undefined) return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation, defaultsOfAmbient, pageCheck);
     return body(spec, opts, undefined, undefined, portsOfAmbient, ambientInvocation, defaultsOfAmbient);
   }
 
@@ -175,6 +180,7 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}) {
       if (portsOf === undefined) return body(spec, frozenOpts, record.ops, record.bound);
       if (ports === undefined) ports = portsNow();
       if (defaultsOfPair === undefined) defaultsOfPair = defaultsNow();
+      if (pageCheck !== undefined) return body(spec, frozenOpts, record.ops, record.bound, ports, invocation, defaultsOfPair, pageCheck);
       return body(spec, frozenOpts, record.ops, record.bound, ports, invocation, defaultsOfPair);
     }
     // The invocation's own check, made by its caller at its start (engine/build/apply-run.js), before it signs in, reads, sends or

@@ -20,7 +20,9 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
 // the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind engine/build/entry-pair.js's prologues.
-async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation, givenDefaults) {
+// `pageCheck`: 'streaming' only from the pair the plugin's command line composes for itself (engine/build/entry-pair.js, its private
+// third parameter); its pages phase checks each page as it reads it (pages-create.js streamedPageNeedingParser).
+async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocation, givenDefaults, pageCheck) {
   // Its ports and its invocation's latches first, before the spec or an option is read: a host that composed the writer without one is
   // refused by name, with nothing read, sent or written, and the attempt keeps only what was taken here (engine/ports/writer.js): it is
   // `run.ports` and `callInputs.ports` for the whole attempt, and the host's own objects are never read again.
@@ -50,7 +52,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // nothing it did not load before, in the order it did. Such a host's attempt runs on what the check answers: its ports, with each page
   // source answering the bytes that were checked (a source saved again after this read is not the one built).
   if (ports.pageViews.parser === false && may('pages')) ports = require('./pages-create.js').refuseParserlessBuild(ports, spec, opts, opts.phases || PHASES);
-  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults);
+  if (!opts.apply) return runSdkBuildAttempt(spec, opts, undefined, ops, bound, ports, invocation, defaults, pageCheck);
   return ports.leases.withBuild({ workspaceDir: ports.leases.workspaceOf(opts), appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: opts.warn }, (buildLease) => {
     // #807: the configuration create receipt guard at the engine's own entry, under the lease and before the attempt sends anything, so a
     // direct caller (a test harness, the changed-only flow, another script) cannot pass an open unit, an unreadable receipt or an
@@ -65,7 +67,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     });
     if (cleared.acknowledged) invocation.spentAcks.add(ack);
     // The lease goes beside the options, not into a copy of them: a copy would read every option at a point no apply ever read them.
-    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation, defaults); // the dashboard record writes only under this lease
+    return runSdkBuildAttempt(spec, attemptOpts, buildLease, ops, bound, ports, invocation, defaults, pageCheck); // the dashboard record writes only under this lease
   });
 }
 
@@ -183,7 +185,7 @@ function checkSdkBuild(spec, opts, givenPorts, givenDefaults) {
 //    next attempt as `opts.owedLengths` and which that attempt pays at the end of its own data-model phase, to the
 //    table it was recorded for. What is on the halt is everything still owed: what the attempt was handed and did
 //    not pay, and what it created.
-async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, invocation, defaults) {
+async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, invocation, defaults, pageCheck) {
   // tables: entity logical -> [type, id, names] of a saved view or form that owes its publish, and the names of
   // what is deferred onto that table: its reconciled views and forms, and its enriched default views
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
@@ -200,7 +202,7 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
     owed.carriedIn += 1;
   }
   try {
-    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults);
+    return await runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults, pageCheck === 'streaming');
   } catch (err) {
     // A step's failure had its debts settled by the driver (driveBuildSteps) once that step's promise settled, and keeps them; a failure
     // outside the steps (the prologue, the preflights, what runs after the last step) is settled here.
