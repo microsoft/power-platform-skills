@@ -60,6 +60,8 @@ on:
             - "evals/model-apps/suite/scripts/tests/helpers/flag-probe-preload.js"
             - "evals/model-apps/suite/scripts/tests/helpers/az-guard.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js"
             - ".github/workflows/pcf-script-tests.yml"
             # These suites also check the other PCF workflows (path filters, telemetry opt-outs).
             - ".github/workflows/pcf-projects.yml"
