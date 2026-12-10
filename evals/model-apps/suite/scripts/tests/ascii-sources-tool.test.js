@@ -470,6 +470,19 @@ test('a named copy pair with an end that is not a planned regular file is a prob
   assert.equal(tool.write(linked.root, linkedOut.log).written, 0);
   assert.match(linkedOut.text(), /^COPY UNCHECKABLE plugins\/pcf\/engine\/a\.js: plugins\/model-apps\/engine\/gone\.js is not a planned regular file/m);
   assert.deepEqual(snapshot(linked.root), linkedBefore);
+  // The subset copy's source, likewise.
+  const subsetGone = [
+    "'use strict';",
+    "const COPY_SETS = [{ name: 'pcf-from-model-apps', verbatim: [], subset: { source: 'plugins/model-apps/engine/gone.js', copy: 'plugins/pcf/engine/a.js' } }];",
+    'module.exports = { COPY_SETS, checkSubset: () => [] };',
+    '',
+  ].join('\n');
+  const sub = plantRepo(BASE, { stub: subsetGone });
+  const subBefore = snapshot(sub.root);
+  const subOut = logged();
+  assert.equal(tool.write(sub.root, subOut.log).written, 0);
+  assert.match(subOut.text(), /^COPY UNCHECKABLE plugins\/pcf\/engine\/a\.js: plugins\/model-apps\/engine\/gone\.js is not a planned regular file in HEAD; the subset copy cannot be checked/m);
+  assert.deepEqual(snapshot(sub.root), subBefore);
 });
 
 test('a checkout filter that leaves the input as it is but would change the ASCII output is refused, and nothing is written', () => {
