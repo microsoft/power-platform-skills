@@ -34,7 +34,8 @@ const run = (name, env) => runScenario(ROOT, scenario(name), path.join(work, Str
 // The earlier builds this build's provenance names, as a later build that judged them equivalent would list them: the same entries with `equivalent: true`.
 const EQUIVALENT = { PLANT_IDENTITY_ALIASES: JSON.stringify(provenance.identityAliases.map((a) => ({ ...a, equivalent: true }))) };
 
-// A run's answer with the three fields BC-18a lets a new turn change set aside, so the rest can be compared whole.
+// A run's answer with the three fields a new turn may change set aside - the turn's intent on stdout and the record's request and
+// intent hashes, because the compiler's identity is part of the request - so the rest can be compared whole.
 function withoutIdentity(answer) {
   const out = JSON.parse(JSON.stringify(answer));
   const stdout = JSON.parse(out.stdout);
