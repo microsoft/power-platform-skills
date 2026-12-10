@@ -8,7 +8,7 @@
   "nostub": false,
   "esbuildVersion": "0.28.1",
   "nodeVersion": "v26.13.0",
-  "builtAt": "2026-12-10T07:47:15.280Z",
+  "builtAt": "2026-12-10T09:08:58.276Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -42,14 +42,14 @@
       "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
       "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
-      "options": "b1992ea732e14959b2af09141587704389265d2df738a0112768a5d7bfa6aedf"
+      "options": "83b40d80e5390bea9f6d75859ad90945158ff993758dc3a2fb46f1453b84f248"
     },
     "node": {
       "modules": 4,
       "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
       "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
-      "options": "f5226fc847615232a86e2ee550e348f442477d1005ee94f9c7517e85c3b2d62a"
+      "options": "985b3a212dcdfd18bd7731d27c2950b803f3e0bd068346e17b458dc030b13f21"
     },
     "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
   },
@@ -248,14 +248,14 @@
           "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
           "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
-          "options": "63449af59ca8e7e94233318bb118a7dea4e43883ae06902c2ef5fdc8215ad3ac"
+          "options": "7e702684681fb826924c02cfc21650b024b7eb569ba336796598269638cabafa"
         },
         "node": {
           "modules": 4,
           "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
           "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
-          "options": "9ce4165611b03b0a53c38707b412049f0016a63e87e095d8b73dd340b4b5a641"
+          "options": "b887b8a3ffa9def3e2950e12a3680d49d090baf34c91ab89ec8cde80351134d7"
         },
         "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
       }

@@ -129,10 +129,12 @@ const NOT_EVIDENCE = new Set(['absWorkingDir', 'write', 'logLevel', 'logLimit', 
 
 /**
  * Every option the build was handed (recordingEsbuild records them with its own additions), as stable JSON: keys sorted, plugins by
- * name in order, the output file by its name (which its map comment carries) and not its folder, and any other absolute path
- * normalised as the module paths are. An option that is not plain data (a function, a RegExp) cannot be recorded and is refused
- * rather than left out: an option this evidence does not hold is a change it would not see. NODE_ENV is added as esbuild folds it
- * (nodeEnvOf), since the platform and minify decide it when no define does.
+ * name in order, the output file by its name (which its map comment carries) and not its folder, and an absolute path in an option
+ * that holds a file-system path (isPathOption) normalised as the module paths are. Every other string - a banner, a footer, a define,
+ * stdin's contents - is text the build compiles or emits and is recorded as written, even when it reads like a path: normalising it
+ * would let two builds that emit different code agree. An option that is not plain data (a function, a RegExp) cannot be recorded
+ * and is refused rather than left out: an option this evidence does not hold is a change it would not see. NODE_ENV is added as
+ * esbuild folds it (nodeEnvOf), since the platform and minify decide it when no define does.
  */
 function optionsRecord(o, cwd, norm) {
   const cwdPrefix = `${path.resolve(cwd).replace(/\\/g, '/').replace(/\/+$/, '')}/`;
@@ -143,27 +145,53 @@ function optionsRecord(o, cwd, norm) {
     if (n !== slashed && n.startsWith('<')) return n;
     return slashed.toLowerCase().startsWith(cwdPrefix.toLowerCase()) ? `<cwd>/${slashed.slice(cwdPrefix.length)}` : n;
   };
-  const walk = (value, at) => {
+  const walk = (value, at, trail) => {
     if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') {
       throw new Error(`the compiler evidence cannot record the build option ${at} (a ${typeof value}), so it would not see it change`);
     }
-    if (Array.isArray(value)) return value.map((v, i) => walk(v, `${at}[${i}]`));
+    if (Array.isArray(value)) return value.map((v, i) => walk(v, `${at}[${i}]`, [...trail, i]));
     if (value && typeof value === 'object') {
       const proto = Object.getPrototypeOf(value);
       if (proto !== Object.prototype && proto !== null) throw new Error(`the compiler evidence cannot record the build option ${at} (not plain data), so it would not see it change`);
-      return Object.fromEntries(Object.keys(value).sort().map((k) => [k, walk(value[k], `${at}.${k}`)]));
+      return Object.fromEntries(Object.keys(value).sort().map((k) => [k, walk(value[k], `${at}.${k}`, [...trail, k])]));
     }
-    return typeof value === 'string' && path.isAbsolute(value) ? where(value) : value;
+    return typeof value === 'string' && path.isAbsolute(value) && isPathOption(trail) ? where(value) : value;
   };
   const out = {};
   for (const key of Object.keys(o).sort()) {
     if (NOT_EVIDENCE.has(key) || o[key] === undefined) continue;
     if (key === 'plugins') out.plugins = o.plugins.map((p) => p.name);
     else if (key === 'outfile' || key === 'outdir') out[key] = path.basename(o[key]);
-    else out[key] = walk(o[key], key);
+    else out[key] = walk(o[key], key, [key]);
   }
   out.nodeEnv = nodeEnvOf(o);
   return JSON.stringify(out);
+}
+
+/**
+ * Whether the option at `trail` (its key, then each property name or array index below it) holds a file-system path, as esbuild's
+ * build API defines it (https://esbuild.github.io/api/): the entry points (an array of paths, of `{ in, out }` whose `in` is the
+ * path, or an object of output name -> path), the injected files, the node paths, the tsconfig file, the outbase folder, stdin's
+ * resolve folder, and an alias target. Nothing else is: banner, footer, define, stdin's contents and the rest are recorded verbatim.
+ */
+function isPathOption(trail) {
+  const [key, a, b] = trail;
+  switch (key) {
+    case 'tsconfig':
+    case 'outbase':
+      return trail.length === 1;
+    case 'inject':
+    case 'nodePaths':
+      return trail.length === 2 && typeof a === 'number';
+    case 'entryPoints':
+      return (trail.length === 2) || (trail.length === 3 && typeof a === 'number' && b === 'in');
+    case 'stdin':
+      return trail.length === 2 && a === 'resolveDir';
+    case 'alias':
+      return trail.length === 2;
+    default:
+      return false;
+  }
 }
 
 /**
