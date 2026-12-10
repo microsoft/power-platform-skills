@@ -34,7 +34,10 @@ const NODE_FILE = 'cds-maker-sdk.node.cjs';
 const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.codes.json');
 const DTS_NAME = path.basename(require('./build-dts.js').DTS_FILE);
 const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifferences } = require('./sdk-codes.js');
-const { hostedRedirectFilter } = require('./sdk-package.js');
+const hosting = require('./hosting-steps.js');
+const { scanCore } = require('./production-scan.js');
+const { holdErrorNames, measureErrorNames, errorNameDifferences, recordOf } = require('./error-names.js');
+const { recordingEsbuild, compilerEvidence, evidenceDifferences } = require('./compiler-evidence.js');
 
 // Every spelling of a Node built-in an import may use: `fs`, `node:fs`, `fs/promises`.
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
@@ -51,20 +54,7 @@ function refuseNodeBuiltins() {
   };
 }
 
-// The SDK's hosted redirects (the ones its own hosted build applies): browser-shell packages whose behaviour is inert in a host
-// are replaced with the SDK's own shims. The shim is the package's SOURCE when building from source. The redirected package is
-// of the SDK's own scope, which the checkout names (sdk-package.js), so it is matched under that scope rather than written out.
-function hostedRedirects(sdkPackageDir, fromSrc, scope) {
-  const shim = fromSrc
-    ? path.join(sdkPackageDir, 'src', 'hosted', 'shellTelemetryShim.ts')
-    : path.join(sdkPackageDir, 'lib', 'hosted', 'shellTelemetryShim.js');
-  return {
-    name: 'sdk-hosted-redirects',
-    setup(build) {
-      build.onResolve({ filter: hostedRedirectFilter(scope) }, () => ({ path: shim }));
-    },
-  };
-}
+// The SDK's hosted redirects, and its other hosting steps, are the SDK's own esbuild plugins, applied by hosting-steps.js.
 
 // The adapters' imports that land in a module the core already exports are served by the core file. `errors` is the one
 // such module today: NodeFileSystemStorage throws PathTraversalError, and a second copy of that class would make
@@ -138,36 +128,12 @@ function moduleLoads(ts, text) {
 
 const COPYRIGHT = `/*!
  * Copyright (C) Microsoft Corporation. All rights reserved.
- * Vendored build of the Maker SDK (v2). Generated \u2014 do not edit by hand;
+ * Vendored build of the Maker SDK (v2). Generated - do not edit by hand;
  * rebuild via scripts/_vendor-build/build.js --v2.
  */`;
 
-// The Node host's half of the documented bootstrap. The SDK's hosting guide names three LOAD obligations - setTimeout, window and
-// process - and Node supplies two. This installs a headless `window` (and the `navigator`/`document`/`self` aliases the
-// bundled shell packages read) before the adapters file requires the core, so `require(NODE_FILE)` first is the Node way
-// to load the pair. It is NOT in the core: a non-Node host installs its own before evaluating the core.
-const NODE_HOST_BOOTSTRAP = `(function(){
-  var noop=function(){};
-  if(typeof globalThis.window==="undefined"){
-    globalThis.window={
-      addEventListener:noop,removeEventListener:noop,dispatchEvent:noop,
-      location:{href:"https://localhost/",origin:"https://localhost",protocol:"https:",host:"localhost",hostname:"localhost",pathname:"/",search:"",hash:""},
-      navigator:{userAgent:"node",language:"en-US",languages:["en-US"]},
-      localStorage:{getItem:function(){return null;},setItem:noop,removeItem:noop,clear:noop,key:function(){return null;},length:0},
-      sessionStorage:{getItem:function(){return null;},setItem:noop,removeItem:noop,clear:noop,key:function(){return null;},length:0},
-      matchMedia:function(){return {matches:false,addEventListener:noop,removeEventListener:noop,addListener:noop,removeListener:noop};},
-      requestAnimationFrame:function(cb){return setTimeout(cb,0);},cancelAnimationFrame:function(id){clearTimeout(id);},
-      setTimeout:setTimeout,clearTimeout:clearTimeout,setInterval:setInterval,clearInterval:clearInterval,console:console
-    };
-  }
-  globalThis.self=globalThis.self||globalThis.window;
-  globalThis.navigator=globalThis.navigator||globalThis.window.navigator;
-  var elStub={style:{},setAttribute:noop,getAttribute:function(){return null;},removeAttribute:noop,appendChild:noop,removeChild:noop,addEventListener:noop,removeEventListener:noop,classList:{add:noop,remove:noop,toggle:noop,contains:function(){return false;}}};
-  if(typeof globalThis.window.document==="undefined"){
-    globalThis.window.document={addEventListener:noop,removeEventListener:noop,createElement:function(){return Object.assign({},elStub);},documentElement:elStub,head:elStub,body:elStub,getElementsByTagName:function(){return [];},getElementById:function(){return null;},querySelector:function(){return null;},querySelectorAll:function(){return [];},cookie:""};
-  }
-  globalThis.document=globalThis.document||globalThis.window.document;
-})();`;
+// The Node file has the same banner and nothing else before its code: with the SDK's hosting steps the core loads in a bare
+// realm, so no host bootstrap is prepended and requiring either file installs nothing on the process.
 
 // A monorepo package's tsconfig.json extends a base config that only exists after the monorepo's own install; esbuild
 // warns once per package and falls back to its defaults, which is what every from-source build has done. Everything else
@@ -180,10 +146,30 @@ function reportWarnings(label, warnings) {
 // rollup and rollup-plugin-dts do not export their package.json, so read it from the install directly.
 const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', name, 'package.json'), 'utf8')).version;
 
-async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
+// The digest of a list of named texts, one "<name>\t<sha256>" line each: what the provenance records of the SDK's step scripts.
+const sha256 = (text) => require('node:crypto').createHash('sha256').update(text).digest('hex');
+const digestOf = (entries) => sha256(entries.map(([name, text]) => `${name}\t${sha256(text.replace(/\r\n/g, '\n'))}`).join('\n'));
+
+/**
+ * Builds the core and the Node adapters, and holds them to every build-time guard before anything is written:
+ *   - the SDK's hosting steps are registered, all of them, in its inventory's order (hosting-steps.js registrationDifferences),
+ *     a redirected package resolves only to the SDK's shim, and the steps ran on this folder's pinned ESLint;
+ *   - no bundled input comes from this folder's own tool install;
+ *   - every SDK error constructor keeps the spelling the previous core gave it (error-names.js), measured in a bare realm;
+ *   - the shipped core reads no free name but the allowed ones (production-scan.js);
+ *   - the core loads nothing, and the adapters carry no second copy of a core module.
+ * The core's source map is made for these checks and held in memory; it is never written.
+ * @param {{ errorNames: object }} options errorNames: the recorded spellings ({ digest -> { spelling, ... } }, the provenance's
+ *   errorConstructorNames)
+ * @returns {{ coreFile, nodeFile, coreMeta, nodeMeta, coreMap, hostingSteps: object, errorNames: object, evidence: object }}
+ */
+async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR, errorNames }) {
+  if (!fromSrc) throw new Error('the hosting steps apply to a from-source build (--from-src): they answer the SDK\'s built files with its sources');
+  const ts = require('typescript');
   const pkgDir = sdkPackage.dir;
-  const srcDir = path.join(pkgDir, fromSrc ? 'src' : 'lib');
-  const ext = fromSrc ? '.ts' : '.js';
+  const srcDir = path.join(pkgDir, 'src');
+  const ext = '.ts';
+  const sdkRoots = [sdkRoot];
   const common = {
     bundle: true,
     format: 'cjs',
@@ -193,37 +179,78 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
     metafile: true,
     nodePaths: depsDir ? [path.resolve(depsDir, 'node_modules')] : [],
   };
-  const wsPlugins = fromSrc ? [workspaceSourcePlugin(sdkRoot)] : [];
+  const wsPlugins = [workspaceSourcePlugin(sdkRoot)];
+  const steps = hosting.hostingSteps({ esbuild, ts, pkgDir });
+  const step = (factory) => (steps.steps.find((s) => s.factory === factory) || {}).plugin;
+  // What esbuild was actually handed, read from inside the build rather than from the array below.
+  let registered = null;
+  const recordRegistration = { name: 'record-registration', setup(build) { registered = build.initialOptions.plugins.map((p) => p.name); } };
+  // The SDK's redirect first, so its shim wins over the generic stub for the redirected package; the source adapter before the
+  // host-globals step, so a TypeScript module is bound by the step's own binder; the steps in the inventory's order.
+  const corePlugins = [
+    refuseNodeBuiltins(), step('hostedRedirectPlugin'), lodashWithoutNodeUtil(), ...(nostub ? [] : [stubPlugin]), ...wsPlugins,
+    step('unbundledSeamPlugin'), steps.source, step('hostGlobalsPlugin'), step('loadTimeTimerPlugin'), step('designerUuidPlugin'),
+    recordRegistration,
+  ].filter(Boolean);
+  const recording = recordingEsbuild(esbuild, { write: false, sourcemap: 'external' });
 
-  const core = await esbuild.build({
+  const core = await recording.esbuild.build({
     ...common,
-    stdin: { contents: "export * from './hosted/bundleEntry';\n", resolveDir: srcDir, sourcefile: 'vendor-core-entry.js', loader: fromSrc ? 'ts' : 'js' },
-    // The shape `npm run hosting` measures: browser platform and export conditions, ES2021.
+    stdin: { contents: "export * from './hosted/bundleEntry';\n", resolveDir: srcDir, sourcefile: 'vendor-core-entry.js', loader: 'ts' },
+    // The shape the SDK's hosted build measures: browser platform and export conditions, ES2021.
     platform: 'browser',
     conditions: ['browser'],
     target: 'es2021',
     outfile: path.join(outDir, CORE_FILE),
     loader: { '.css': 'empty', '.scss': 'empty', '.svg': 'empty', '.png': 'empty', '.gif': 'empty' },
-    // Redirect first, so the SDK's own shell-telemetry shim wins over the generic stub for that one package.
-    plugins: [refuseNodeBuiltins(), hostedRedirects(pkgDir, fromSrc, sdkPackage.scope), lodashWithoutNodeUtil(), ...(nostub ? [] : [stubPlugin]), ...wsPlugins],
+    plugins: corePlugins,
     banner: { js: COPYRIGHT },
   });
 
-  const node = await esbuild.build({
+  const node = await recording.esbuild.build({
     ...common,
-    stdin: { contents: "export * from './node/index';\n", resolveDir: srcDir, sourcefile: 'vendor-node-entry.js', loader: fromSrc ? 'ts' : 'js' },
+    stdin: { contents: "export * from './node/index';\n", resolveDir: srcDir, sourcefile: 'vendor-node-entry.js', loader: 'ts' },
     platform: 'node',
     target: 'node18',
     outfile: path.join(outDir, NODE_FILE),
     // `loadNodeTypeScript` imports the compiler lazily; the plugin supplies its own, so it stays a runtime require.
     external: ['typescript'],
     plugins: [shareWithCore(srcDir, ext), ...wsPlugins],
-    banner: { js: `${COPYRIGHT}\n${NODE_HOST_BOOTSTRAP}` },
+    banner: { js: COPYRIGHT },
   });
 
   reportWarnings('core', core.warnings);
   reportWarnings('node adapters', node.warnings);
-  const coreLoads = moduleLoads(require('typescript'), fs.readFileSync(path.join(outDir, CORE_FILE), 'utf8'));
+  const output = (result, name) => {
+    const file = result.outputFiles.find((f) => path.basename(f.path) === name);
+    if (!file) throw new Error(`the build wrote no ${name}`);
+    return file.text;
+  };
+  const problems = [
+    ...hosting.registrationDifferences(steps.inventory, steps.stepNames, registered || []),
+    ...hosting.redirectDifferences(core.metafile, steps.redirects, process.cwd()),
+    ...hosting.toolProblems(),
+    ...[...hosting.toolInputs(core.metafile, process.cwd()), ...hosting.toolInputs(node.metafile, process.cwd())]
+      .map((input) => `${input} was bundled from this build's own tool install, not from --deps`),
+  ];
+  if (problems.length) throw new Error(`the SDK's hosting steps are not applied as its hosted build applies them:\n  ${problems.join('\n  ')}`);
+
+  const coreMap = JSON.parse(output(core, `${CORE_FILE}.map`));
+  if (!errorNames || !Object.keys(errorNames).length) {
+    throw new Error('no recorded error constructor spellings: build with --prior <a checkout of the build being replaced>, or from a provenance that records them');
+  }
+  const held = holdErrorNames(ts, output(core, CORE_FILE), coreMap, errorNames, { sdkRoots });
+  if (held.refusals.length) throw new Error(`the SDK's error constructors cannot keep their recorded spellings:\n  ${held.refusals.join('\n  ')}`);
+  // Measured in a bare realm: a core built with the hosting steps needs nothing to load.
+  const measured = measureErrorNames(ts, held.code, coreMap, { sdkRoots, mapped: held.mapped, realmGlobals: {} });
+  if (measured.refusals.length) throw new Error(`the SDK's error constructors cannot be measured:\n  ${measured.refusals.join('\n  ')}`);
+  const nameDiffs = errorNameDifferences(errorNames, measured.names);
+  if (nameDiffs.length) throw new Error(`an SDK error constructor's name differs from the recorded one:\n  ${nameDiffs.join('\n  ')}`);
+
+  const scan = scanCore({ code: held.code, map: coreMap, options: recording.builds[0].options, sdkRoots, mapped: held.mapped });
+  if (scan.problems.length) throw new Error(`the shipped core reads a free name it may not:\n  ${scan.problems.join('\n  ')}`);
+
+  const coreLoads = moduleLoads(ts, held.code);
   if (coreLoads.length) {
     throw new Error(`the hosted core must load nothing, but it has: ${coreLoads.map((l) => `${l.kind} '${l.specifier}'`).join(', ')}`);
   }
@@ -232,10 +259,32 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   const duplicated = [...relInputs(node.metafile, srcDir)]
     .filter((m) => coreModules.has(m) && !privateCopies.has(m));
   if (duplicated.length) {
-    throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} \u2014 serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
+    throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} - serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
   }
-  return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
+  const evidence = compilerEvidence({
+    esbuild, core: recording.builds[0], node: recording.builds[1], cwd: process.cwd(), sdkRoots, typescriptSha256: vendoredTypescriptSha256(VENDOR),
+  });
+
+  fs.writeFileSync(path.join(outDir, CORE_FILE), held.code);
+  fs.writeFileSync(path.join(outDir, NODE_FILE), output(node, NODE_FILE));
+  return {
+    coreFile: path.join(outDir, CORE_FILE),
+    nodeFile: path.join(outDir, NODE_FILE),
+    coreMeta: core.metafile,
+    nodeMeta: node.metafile,
+    coreMap,
+    hostingSteps: {
+      factories: steps.inventory.factories.map((f) => f.factory),
+      inventorySha256: digestOf([['inventory', steps.inventoryText]]),
+      stepFilesSha256: digestOf(steps.stepFiles),
+    },
+    errorNames: recordOf(measured.names),
+    evidence,
+  };
 }
+
+// The TypeScript compiler the plugin vendors, by the hash its provenance records: the adapters load it to compile a page.
+const vendoredTypescriptSha256 = (vendorDir) => JSON.parse(fs.readFileSync(path.join(vendorDir, 'typescript', 'PROVENANCE.json'), 'utf8')).minified.sha256;
 
 // Hash the LF-normalised bytes, so the recorded value is the same on every platform.
 function fileRecord(file) {
@@ -282,8 +331,17 @@ function checkDifferences(recorded, built) {
     const past = ra && rb && ra.sha256 === rb.sha256 ? 'the same without the leading banner comment' : 'it differs past the leading banner comment too';
     out.push(`${name}: recorded ${show(a[name])}, built ${show(b[name])}; ${past}`);
   }
+  // What the build records beside the files (digests only): its hosting steps, its compile evidence, its error constructors'
+  // spellings and its identity aliases. A rebuild whose steps or compile differ is not the committed build even if bytes agree.
+  for (const field of RECORDED_FIELDS) {
+    if (stableJson(recorded.provenance[field]) !== stableJson(built.provenance[field])) out.push(`${field}: the rebuild records another value than cds-maker-sdk.provenance.json`);
+  }
   return [...out, ...codeTableDifferences(recorded.codes, built.codes).map((d) => `codes: ${d}`)];
 }
+
+const RECORDED_FIELDS = ['hostingSteps', 'compilerEvidence', 'errorConstructorNames', 'identityAliases'];
+const stableJson = (value) => JSON.stringify(value, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
 
 const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.existsSync(path.join(dir, n)))
   .map((n) => [n, bodyRecord(fs.readFileSync(path.join(dir, n), 'utf8'))]));
@@ -294,11 +352,24 @@ const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.exist
  * compared with the committed files (checkDifferences) and returned as `differences`.
  */
 async function run(options) {
-  const { prov, allowUnreproducible, provenancePath, outDir = VENDOR, codesFile = CODES_TABLE, check = false } = options;
+  const { prov, allowUnreproducible, provenancePath, outDir = VENDOR, codesFile = CODES_TABLE, check = false, prior: priorCheckout = null } = options;
   // Read before anything is written: a commit whose table and catalog disagree refuses with the vendored files untouched.
   const codeList = enumerateCodes(options.codesTable, options.codesCatalog);
+  // A build that replaces the vendored files changes the page compiler's identity, so it must say what it replaces: the build's
+  // error constructors keep that build's spellings, and its identity is recorded as an alias (prior-build.js).
+  if (!priorCheckout && path.resolve(outDir) === path.resolve(VENDOR)) {
+    throw new Error('a build that writes vendor/ needs --prior <a checkout of the build it replaces, with its _vendor-build install>');
+  }
+  const committedPath = path.join(VENDOR, 'cds-maker-sdk.provenance.json');
+  const committed = fs.existsSync(committedPath) ? JSON.parse(fs.readFileSync(committedPath, 'utf8')) : {};
+  let prior = null;
+  if (priorCheckout) {
+    prior = await require('./prior-build.js').buildPrior({ ...options, checkout: priorCheckout, outDir: options.priorOutDir });
+    console.log(`prior build reproduced from ${priorCheckout}: core ${prior.identity.sdkCoreSha256}`);
+  }
   fs.mkdirSync(outDir, { recursive: true });
-  const built = await buildSdk({ ...options, outDir });
+  const errorNames = prior ? recordOf(prior.errorNames) : committed.errorConstructorNames;
+  const built = await buildSdk({ ...options, outDir, errorNames });
   const dtsFile = await require('./build-dts.js').buildDts({
     sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name, outFile: path.join(outDir, DTS_NAME),
   });
@@ -307,12 +378,29 @@ async function run(options) {
     [NODE_FILE]: fileRecord(built.nodeFile),
     [path.basename(dtsFile)]: fileRecord(dtsFile),
   };
+  let identityAliases = committed.identityAliases || [];
+  if (prior) {
+    const sameFiles = prior.identity.sdkCoreSha256 === files[CORE_FILE].sha256 && prior.identity.sdkNodeSha256 === files[NODE_FILE].sha256;
+    const differs = evidenceDifferences(prior.evidence, built.evidence);
+    const equivalent = differs.length === 0;
+    console.log(`  page compile vs the prior build: ${equivalent ? 'equivalent' : `NOT equivalent (${differs.join(', ')})`}`);
+    // An alias of an alias is equivalent only when both steps are.
+    identityAliases = sameFiles ? prior.identityAliases : [
+      { ...prior.identity, equivalent, evidence: prior.evidence },
+      ...prior.identityAliases.map((alias) => ({ ...alias, equivalent: alias.equivalent === true && equivalent })),
+    ];
+  }
   const provenance = {
     ...prov,
     allowUnreproducible: allowUnreproducible || undefined,
     typescriptVersion: pkgVersion('typescript'),
     rollupVersion: pkgVersion('rollup'),
     rollupPluginDtsVersion: pkgVersion('rollup-plugin-dts'),
+    eslintVersion: pkgVersion('eslint'),
+    hostingSteps: built.hostingSteps,
+    compilerEvidence: built.evidence,
+    errorConstructorNames: built.errorNames,
+    identityAliases,
     files,
   };
   fs.writeFileSync(provenancePath, `${JSON.stringify(provenance, null, 2)}\n`);

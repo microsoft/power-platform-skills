@@ -6,8 +6,12 @@
   "devDependencies": {
     "@types/node": "12.12.31",
     "esbuild": "0.28.1",
+    "eslint": "8.57.0",
     "rollup": "4.24.0",
     "rollup-plugin-dts": "6.1.1",
     "typescript": "5.8.3"
+  },
+  "overrides": {
+    "acorn": "8.15.0"
   }
 }

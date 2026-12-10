@@ -56,8 +56,6 @@ const THIRD_PARTY_STUBS = [
   'react-router', 'react-router-dom', 'react-side-effect', 'prop-types',
   'i18next', 'react-i18next',
 ];
-// The one package the SDK's hosted build redirects to a shim of its own instead of the generic stub (build-sdk.js hostedRedirects).
-const HOSTED_REDIRECT = 'shell-telemetry';
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -122,10 +120,6 @@ function stubFilter(scope) {
  * @param {string} scope the SDK package's scope, with its '@'
  * @returns {RegExp}
  */
-function hostedRedirectFilter(scope) {
-  return new RegExp(`^${escapeRe(scope)}/${escapeRe(HOSTED_REDIRECT)}(/.*)?$`);
-}
-
 module.exports = {
-  SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, parseRushProjects, stripJsonComments, checkStubRules,
+  SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, rushFolders, parseRushProjects, stripJsonComments, checkStubRules,
 };

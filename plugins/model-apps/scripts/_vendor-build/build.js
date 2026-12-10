@@ -63,10 +63,14 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 //                      (a folder holding committed SDK artifacts, or a link to one of them, is refused: out-folder.js)
 //   --check            compare the build with the committed files (build-sdk.js checkDifferences): exit 0 when they are reproduced, 1
 //                      when anything differs; nothing in the repository is written
+//   --prior <checkout> a checkout of the build being replaced (with its own _vendor-build install), rebuilt first so this build keeps
+//                      its error constructors' spellings and records its compiler identity as an alias (prior-build.js). Required
+//                      for a build that writes vendor/.
 // With either, the build runs in a private scratch folder; a check compares from there, and --out receives a copy only afterwards.
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
 const argCommit = argValues('--commit')[0] || null;
+const argPrior = argValues('--prior')[0] || null;
 // An --out that holds committed artifacts (the plugin's vendor folder, the evals tree's code table, the PCF copies), under any alias,
 // or a link to one of their files, is refused here, before the SDK is read: a check that wrote over its references would compare a
 // drifted bundle with itself, and a plain --out would overwrite a tracked file. The copy rechecks (out-folder.js publishOut).
@@ -83,10 +87,14 @@ if (argCommit && !FROM_SRC) {
   console.error('REFUSING: --commit builds from the commit\'s sources; add --from-src.');
   process.exit(2);
 }
-// Scratch folders (the materialised commit, a check's output) are removed when the process ends, however it ends.
+// Scratch folders (the materialised commit, a check's output, the prior build) are removed when the process ends, however it ends.
+// They live in this folder's gitignored .work/, not the system temp folder: the SDK's own hosting steps resolve their lint tool
+// from the package folder upwards (hosting-steps.js), and from here that walk reaches this folder's locked install and no other.
 const scratchDirs = [];
 const scratch = (prefix) => {
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), prefix));
+  const work = path.join(__dirname, '.work');
+  fs.mkdirSync(work, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(work, prefix));
   scratchDirs.push(dir);
   return dir;
 };
@@ -359,6 +367,7 @@ require('./build-sdk.js')
     esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
     nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
     codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
+    prior: argPrior ? path.resolve(argPrior) : null, priorOutDir: argPrior ? scratch('maker-sdk-prior-') : undefined,
     outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-sdk.js').CODES_TABLE)) : undefined, check: CHECK,
   })
   .then(({ differences }) => {
