@@ -271,14 +271,14 @@ test('compiler evidence: a change to compiled code, a dependency, a resolution e
   await differs(() => evidenceOf({ 'packages/cds-maker-sdk/src/node/where.ts': 'export const where = () => "typescript.js";\n' }), ['node.code']);
 });
 
-test('compiler evidence: every option the build was handed is evidence - a define other than NODE_ENV, a banner, a keep-names - and a folder that only says where the build ran is not', TOOLS, async () => {
+test('compiler evidence: every option the build was handed is evidence - a define other than NODE_ENV, a banner, a charset - and a folder that only says where the build ran is not', TOOLS, async () => {
   needTools();
   const a = await evidenceOf({});
   const differs = async (variant, expected) => assert.deepEqual(evidenceDifferences(a, await variant()), expected);
   await differs(() => evidenceOf({}, { core: { define: { __PAGE_KIND__: '"form"' } } }), ['core.options']);
   await differs(() => evidenceOf({}, { node: { define: { __PAGE_KIND__: '"form"' } } }), ['node.options']);
   await differs(() => evidenceOf({}, { core: { banner: { js: '/* another */' } } }), ['core.options']);
-  await differs(() => evidenceOf({}, { core: { keepNames: true } }), ['core.options']);
+  await differs(() => evidenceOf({}, { core: { charset: 'utf8' } }), ['core.options']);
   // The output's folder, the working folder and the dependency folder are where a build ran (two scratch folders of one tree);
   // the output file's name is part of what it emits (its map comment).
   await differs(() => evidenceOf({}, { core: { outfile: path.join(makeTempDir('vendor-evidence-out-'), 'core.js') } }), []);
@@ -342,7 +342,8 @@ test('the provenance records the replaced build\'s identity as an alias, not equ
   const [alias] = identityAliases;
   for (const key of ['sdkCoreSha256', 'sdkNodeSha256', 'typescriptSha256']) assert.match(alias[key], /^[0-9a-f]{64}$/, key);
   assert.equal(alias.equivalent, false);
-  // The two builds differ in their options alone (the steps registered): the compiled code, its dependencies and its resolution are
-  // the same, which is why `equivalent` is decided by every digest and not by the code alone.
-  assert.deepEqual(evidenceDifferences(alias.evidence, evidence), ['core.options']);
+  // The two builds differ in their options alone - the steps registered for the core, and the Node file's banner, which carried the
+  // replaced build's host bootstrap: the compiled code, its dependencies and its resolution are the same, which is why `equivalent`
+  // is decided by every digest and not by the code alone.
+  assert.deepEqual(evidenceDifferences(alias.evidence, evidence), ['core.options', 'node.options']);
 });

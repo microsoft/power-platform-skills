@@ -37,7 +37,7 @@ const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifference
 const hosting = require('./hosting-steps.js');
 const { scanCore } = require('./production-scan.js');
 const { holdErrorNames, measureErrorNames, errorNameDifferences, recordOf } = require('./error-names.js');
-const { recordingEsbuild, compilerEvidence, evidenceDifferences } = require('./compiler-evidence.js');
+const { recordingEsbuild, compilerEvidence, evidenceDifferences, vendoredTypescriptSha256, identityAliasesAfter } = require('./compiler-evidence.js');
 
 // Every spelling of a Node built-in an import may use: `fs`, `node:fs`, `fs/promises`.
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
@@ -261,8 +261,9 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   if (duplicated.length) {
     throw new Error(`the Node adapters would carry a second copy of core module(s): ${duplicated.join(', ')} - serve them from the core (SHARED_WITH_CORE), or, for a stateless module with no exported identity, name it with --adapter-private-copy`);
   }
+  const typescriptSha256 = vendoredTypescriptSha256(VENDOR);
   const evidence = compilerEvidence({
-    esbuild, core: recording.builds[0], node: recording.builds[1], cwd: process.cwd(), sdkRoots, typescriptSha256: vendoredTypescriptSha256(VENDOR),
+    esbuild, core: recording.builds[0], node: recording.builds[1], cwd: process.cwd(), sdkRoots, typescriptSha256,
   });
 
   fs.writeFileSync(path.join(outDir, CORE_FILE), held.code);
@@ -280,11 +281,9 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
     },
     errorNames: recordOf(measured.names),
     evidence,
+    typescriptSha256,
   };
 }
-
-// The TypeScript compiler the plugin vendors, by the hash its provenance records: the adapters load it to compile a page.
-const vendoredTypescriptSha256 = (vendorDir) => JSON.parse(fs.readFileSync(path.join(vendorDir, 'typescript', 'PROVENANCE.json'), 'utf8')).minified.sha256;
 
 // Hash the LF-normalised bytes, so the recorded value is the same on every platform.
 function fileRecord(file) {
@@ -380,15 +379,11 @@ async function run(options) {
   };
   let identityAliases = committed.identityAliases || [];
   if (prior) {
-    const sameFiles = prior.identity.sdkCoreSha256 === files[CORE_FILE].sha256 && prior.identity.sdkNodeSha256 === files[NODE_FILE].sha256;
     const differs = evidenceDifferences(prior.evidence, built.evidence);
-    const equivalent = differs.length === 0;
-    console.log(`  page compile vs the prior build: ${equivalent ? 'equivalent' : `NOT equivalent (${differs.join(', ')})`}`);
-    // An alias of an alias is equivalent only when both steps are.
-    identityAliases = sameFiles ? prior.identityAliases : [
-      { ...prior.identity, equivalent, evidence: prior.evidence },
-      ...prior.identityAliases.map((alias) => ({ ...alias, equivalent: alias.equivalent === true && equivalent })),
-    ];
+    console.log(`  page compile vs the prior build: ${differs.length ? `NOT equivalent (${differs.join(', ')})` : 'equivalent'}`);
+    identityAliases = identityAliasesAfter(prior, {
+      sdkCoreSha256: files[CORE_FILE].sha256, sdkNodeSha256: files[NODE_FILE].sha256, typescriptSha256: built.typescriptSha256, evidence: built.evidence,
+    });
   }
   const provenance = {
     ...prov,

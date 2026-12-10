@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { measureErrorNames } = require('./error-names.js');
-const { recordingEsbuild, compilerEvidence } = require('./compiler-evidence.js');
+const { recordingEsbuild, compilerEvidence, vendoredTypescriptSha256 } = require('./compiler-evidence.js');
 
 const PRIOR_BUILD = path.join('plugins', 'model-apps', 'scripts', '_vendor-build');
 const PRIOR_VENDOR = path.join('plugins', 'model-apps', 'scripts', 'vendor');
@@ -75,8 +75,10 @@ async function buildPrior(options) {
   const measured = measureErrorNames(ts, fs.readFileSync(built.coreFile, 'utf8'), coreMap, { sdkRoots: [sdkRoot], realmGlobals: priorRealm(), prelude });
   if (measured.refusals.length) throw new Error(`the prior core's error constructors cannot be measured:\n  ${measured.refusals.join('\n  ')}`);
   const tsProvenance = JSON.parse(fs.readFileSync(path.join(vendorDir, 'typescript', 'PROVENANCE.json'), 'utf8'));
+  // Its compiler, from its bytes, held to its provenance: the hash its turns were bound under.
+  const typescriptSha256 = vendoredTypescriptSha256(vendorDir);
   const evidence = compilerEvidence({
-    esbuild, core: recording.builds[0], node: recording.builds[1], cwd: process.cwd(), sdkRoots: [sdkRoot], typescriptSha256: tsProvenance.minified.sha256,
+    esbuild, core: recording.builds[0], node: recording.builds[1], cwd: process.cwd(), sdkRoots: [sdkRoot], typescriptSha256,
   });
   return {
     files: provenance.files,
@@ -86,7 +88,7 @@ async function buildPrior(options) {
       sdkCoreSha256: provenance.files[CORE_FILE].sha256,
       sdkNodeSha256: provenance.files[NODE_FILE].sha256,
       typescriptVersion: tsProvenance.version,
-      typescriptSha256: tsProvenance.minified.sha256,
+      typescriptSha256,
     },
     identityAliases: provenance.identityAliases || [],
   };

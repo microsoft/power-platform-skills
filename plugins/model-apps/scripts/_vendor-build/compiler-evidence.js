@@ -13,15 +13,15 @@
  *                 TypeScript transform generates differently is a difference even when the source is the same;
  *   dependencies  each third-party file in the closure: package, path and content hash;
  *   resolution    each import edge of the closure: importer, specifier as written, and the module it resolved to;
- *   options       the build options that change emitted code (platform, target, format, minify, NODE_ENV, conditions,
- *                 external, loaders, and the registered plugins in order);
- *   typescript    the TypeScript compiler the plugin vendors (its recorded minified hash), which the adapters load to compile.
+ *   options       every option the build was handed, plugins by name in the order registered (optionsRecord), less where it ran;
+ *   typescript    the TypeScript compiler the plugin vendors (the hash of its bytes), which the adapters load to compile.
  * The closure of the core is rooted at the SDK's page compile adapter, that of the Node adapters at the module that loads the
  * TypeScript compiler. Paths are normalised (`<sdk>/`, `<deps>/`), so two scratch folders of one commit give one digest.
  * Two builds are equivalent only when every digest is equal. */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { normalisedSource } = require('./source-map.js');
 const { nearestTsconfig, jsonc } = require('./hosting-steps.js');
 
@@ -57,7 +57,8 @@ function recordingEsbuild(esbuild, extra = {}) {
   const recording = { ...esbuild };
   recording.build = async (options) => {
     const loaded = new Map();
-    const record = { options, loaded, metafile: null };
+    // The options esbuild is handed, this recorder's own additions included: the evidence holds every one of them.
+    const record = { options: { ...options, ...extra }, loaded, metafile: null };
     builds.push(record);
     const result = await esbuild.build({ ...options, ...extra, metafile: true, plugins: (options.plugins || []).map((p) => wrap(p, loaded)) });
     record.metafile = result.metafile;
@@ -119,12 +120,81 @@ function buildEvidence({ esbuild, record, cwd, sdkRoots, roots, rootPattern }) {
     if (pkg) dependencies.push(`${pkg[1]}\t${mod}\t${sha(text)}`);
     for (const imp of inputs.get(mod).imports) resolution.push(`${mod}\t${imp.kind}\t${imp.original || ''}\t${imp.external ? `external:${imp.path}` : norm(imp.path)}`);
   }
-  const options = JSON.stringify({
-    platform: o.platform || null, target: o.target || null, format: o.format || null, minify: !!o.minify, nodeEnv,
-    conditions: o.conditions || null, mainFields: o.mainFields || null, external: o.external || null, loader: o.loader || null,
-    plugins: (o.plugins || []).map((p) => p.name),
-  });
-  return { modules: closure.size, code: sha(code.join('\n')), dependencies: sha(dependencies.join('\n')), resolution: sha(resolution.join('\n')), options: sha(options) };
+  return { modules: closure.size, code: sha(code.join('\n')), dependencies: sha(dependencies.join('\n')), resolution: sha(resolution.join('\n')), options: sha(optionsRecord(o, cwd, norm)) };
+}
+
+// Options that say where a build ran or how it reports, not what it emits, so two scratch folders of one tree give one digest. The
+// working folder decides what an import resolves to, which the `resolution` digest holds.
+const NOT_EVIDENCE = new Set(['absWorkingDir', 'write', 'logLevel', 'logLimit', 'logOverride', 'color', 'metafile']);
+
+/**
+ * Every option the build was handed (recordingEsbuild records them with its own additions), as stable JSON: keys sorted, plugins by
+ * name in order, the output file by its name (which its map comment carries) and not its folder, and any other absolute path
+ * normalised as the module paths are. An option that is not plain data (a function, a RegExp) cannot be recorded and is refused
+ * rather than left out: an option this evidence does not hold is a change it would not see. NODE_ENV is added as esbuild folds it
+ * (nodeEnvOf), since the platform and minify decide it when no define does.
+ */
+function optionsRecord(o, cwd, norm) {
+  const cwdPrefix = `${path.resolve(cwd).replace(/\\/g, '/').replace(/\/+$/, '')}/`;
+  const where = (p) => {
+    const slashed = p.replace(/\\/g, '/');
+    if (/\/node_modules\/?$/.test(slashed)) return '<deps>';
+    const n = norm(p);
+    if (n !== slashed && n.startsWith('<')) return n;
+    return slashed.toLowerCase().startsWith(cwdPrefix.toLowerCase()) ? `<cwd>/${slashed.slice(cwdPrefix.length)}` : n;
+  };
+  const walk = (value, at) => {
+    if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') {
+      throw new Error(`the compiler evidence cannot record the build option ${at} (a ${typeof value}), so it would not see it change`);
+    }
+    if (Array.isArray(value)) return value.map((v, i) => walk(v, `${at}[${i}]`));
+    if (value && typeof value === 'object') {
+      const proto = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) throw new Error(`the compiler evidence cannot record the build option ${at} (not plain data), so it would not see it change`);
+      return Object.fromEntries(Object.keys(value).sort().map((k) => [k, walk(value[k], `${at}.${k}`)]));
+    }
+    return typeof value === 'string' && path.isAbsolute(value) ? where(value) : value;
+  };
+  const out = {};
+  for (const key of Object.keys(o).sort()) {
+    if (NOT_EVIDENCE.has(key) || o[key] === undefined) continue;
+    if (key === 'plugins') out.plugins = o.plugins.map((p) => p.name);
+    else if (key === 'outfile' || key === 'outdir') out[key] = path.basename(o[key]);
+    else out[key] = walk(o[key], key);
+  }
+  out.nodeEnv = nodeEnvOf(o);
+  return JSON.stringify(out);
+}
+
+/**
+ * The hash of the TypeScript compiler the plugin vendors, read from its bytes: the brotli-compressed minified compiler, unpacked as
+ * host/typescript-compiler.js unpacks it to compile. The bytes must be the compiler the folder's provenance records (the hash the
+ * compiler identity names), or the build refuses - a compiler swapped under an unchanged provenance is not the recorded one.
+ */
+function vendoredTypescriptSha256(vendorDir) {
+  const dir = path.join(vendorDir, 'typescript');
+  const recorded = JSON.parse(fs.readFileSync(path.join(dir, 'PROVENANCE.json'), 'utf8')).minified.sha256;
+  const actual = crypto.createHash('sha256').update(zlib.brotliDecompressSync(fs.readFileSync(path.join(dir, 'typescript.min.js.br')))).digest('hex');
+  if (actual !== recorded) throw new Error(`the vendored TypeScript compiler in ${dir} does not match its provenance (sha256 ${actual}, recorded ${recorded})`);
+  return actual;
+}
+
+/**
+ * The identity aliases a build records against the build it replaces (build-sdk.js, `--prior`). A rebuild that reproduces the
+ * prior's whole identity - its core, its Node adapters and its TypeScript compiler - is that build, and keeps its aliases. Any other
+ * records the prior's identity as an alias, equivalent only when the evidence is, ahead of the prior's own aliases: an alias of an
+ * alias is equivalent only when both steps are.
+ * @param {{ identity: object, evidence: object, identityAliases: object[] }} prior
+ * @param {{ sdkCoreSha256: string, sdkNodeSha256: string, typescriptSha256: string, evidence: object }} current
+ */
+function identityAliasesAfter(prior, current) {
+  const same = ['sdkCoreSha256', 'sdkNodeSha256', 'typescriptSha256'].every((key) => prior.identity[key] === current[key]);
+  if (same) return prior.identityAliases;
+  const equivalent = evidenceDifferences(prior.evidence, current.evidence).length === 0;
+  return [
+    { ...prior.identity, equivalent, evidence: prior.evidence },
+    ...prior.identityAliases.map((alias) => ({ ...alias, equivalent: alias.equivalent === true && equivalent })),
+  ];
 }
 
 /**
@@ -151,4 +221,6 @@ function evidenceDifferences(a, b) {
   return out;
 }
 
-module.exports = { recordingEsbuild, buildEvidence, compilerEvidence, evidenceDifferences, CORE_ROOT, NODE_ROOT_PATTERN };
+module.exports = {
+  recordingEsbuild, buildEvidence, compilerEvidence, evidenceDifferences, vendoredTypescriptSha256, identityAliasesAfter, CORE_ROOT, NODE_ROOT_PATTERN,
+};
