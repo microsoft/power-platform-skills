@@ -562,6 +562,7 @@
       "engine/read/genpage-view.js": 0,
       "engine/read/lookup-metadata.js": 0,
       "engine/read/model-app.js": 0,
+      "engine/read/natural-key.js": 0,
       "engine/read/navigation-language.js": 0,
       "engine/read/omissions-report.js": 0,
       "engine/read/page-tree.js": 0,

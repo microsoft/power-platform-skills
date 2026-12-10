@@ -2,9 +2,11 @@
 // The managed download's persona proof over an app whose role association answers the SAME role on two pages
 // (engine/tests/helpers/natural-key-vectors.js overlapAnswers), pinned as recorded from the code before the readers by natural key
 // existed (fixtures/natural-key-overlap-golden.json): every call, in order - the second association page and every privilege read
-// after it - the proof, the persona's bytes in the spec and the flow grants. The download reads that answer as ok, and the strict
-// reader (engine/read/natural-key.js readAppRoles) refusing the same answer must not change it: a variant that refuses or drops the
-// repeat skips the privilege reads and leaves the persona out of the spec, and fails here. It is never regenerated to make this pass.
+// after it - the proof, the persona the prover answers (as JSON; the download's spec writer is not driven here) and the flow grants.
+// The proof reads that answer as ok, and the strict reader (engine/read/natural-key.js readAppRoles) refusing the same answer must not
+// change it: a variant that refuses the repeat skips the privilege reads and answers no persona, and fails here. One that drops the
+// repeat is not seen here, nor by the download: persona-restore.js asks only whether the list includes the role. It is never
+// regenerated to make this pass.
 //   NATURAL_KEY_OVERLAP_RECORD=1 rewrites the fixture; only ever from the code the pin is meant to hold.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,7 +27,7 @@ test('a role answered on two association pages proves the persona as one page do
   assert.equal(golden.single.proof.value.ok, true);
   for (const label of ['overlap', 'overlapCase']) {
     assert.equal(golden[label].proof.value.ok, true, label);
-    assert.equal(golden[label].personaBytes, golden.single.personaBytes, `${label}: the same persona bytes as one page`);
+    assert.equal(golden[label].personaBytes, golden.single.personaBytes, `${label}: the same persona as one page`);
     assert.deepEqual(golden[label].grantsAccount, golden.single.grantsAccount, label);
     const withoutPage2 = golden[label].calls.filter(([method]) => method !== 'getAbsolute');
     assert.deepEqual(withoutPage2, golden.single.calls, `${label}: the reads of one page, and the second page between them`);

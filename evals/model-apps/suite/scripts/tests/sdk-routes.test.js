@@ -1203,7 +1203,7 @@ const findingsOf = (text, options, file = 'engine/planted.js') => guard.scanSour
 let pluginScan;
 const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // The routed read sites, pinned exactly; an independent token count below finds the same sites.
-const ROUTED_SITES = 349;
+const ROUTED_SITES = 350;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
@@ -1252,6 +1252,13 @@ test('the routed read sites are exactly those an independent token count finds',
       if (viaParameter) parameterHits += 1;
       if (viaFamily || viaParameter) found.push(`${name}:${member.loc.start.line}:${member.value}`);
     }
+    // The lookup form: `memberAt(<name>, '<read>')`, the read named by a string literal (read/natural-key.js queryPort).
+    for (let i = 0; i + 5 < tokens.length; i += 1) {
+      const [callee, open, holder, comma, read, close] = tokens.slice(i, i + 6);
+      if (callee.type.label !== 'name' || callee.value !== 'memberAt' || open.type.label !== '(' || holder.type.label !== 'name') continue;
+      if (comma.type.label !== ',' || read.type.label !== 'string' || !reads.has(read.value) || close.type.label !== ')') continue;
+      found.push(`${name}:${callee.loc.start.line}:${read.value}`);
+    }
     for (const [, , , count] of parameter) assert.equal(parameterHits, count, `${name}: the parameter site`);
   }
   const routed = scanned().routed.map((r) => `${r.file}:${r.line}:${r.member}`);
@@ -1268,6 +1275,16 @@ test('each routed read site, its family replaced at each place it is supplied, i
   const sites = scanned().routed;
   const bySupply = new Map();
   for (const site of sites) {
+    // A lookup by memberAt takes no family to replace: its flat equivalent, `[holder.read, holder]`, is the flat-read finding instead.
+    if (site.how === 'memberAt') {
+      const text = textOf(site.file);
+      const start = text.split('\n').slice(0, site.line - 1).reduce((n, l) => n + l.length + 1, 0) + site.column;
+      const call = /^memberAt\(\s*([A-Za-z_$][\w$]*)\s*,\s*'([A-Za-z]+)'\s*\)/.exec(text.slice(start));
+      assert.ok(call && call[2] === site.member, `${site.file}:${site.line}: the memberAt lookup`);
+      const { findings } = guard.scanSource(`${text.slice(0, start)}[${call[1]}.${call[2]}, ${call[1]}]${text.slice(start + call[0].length)}`, site.file);
+      assert.deepEqual(findings.map((f) => [f.line, f.what]), [[site.line, `the read ${site.member} not through its family`]], `${site.file}:${call[0]}`);
+      continue;
+    }
     assert.ok(Array.isArray(site.supplies) && site.supplies.length >= 1, `${site.file}:${site.line}: the family it is taken from`);
     for (const [start, end] of site.supplies) {
       const key = `${site.file}|${start}|${end}`;
@@ -1289,7 +1306,7 @@ test('each routed read site, its family replaced at each place it is supplied, i
       }
     }
   }
-  assert.ok(bySupply.size >= sites.length, 'every site is mutated at least once');
+  assert.ok(bySupply.size >= sites.filter((s) => s.how !== 'memberAt').length, 'every site is mutated at least once');
   for (const { file, start, end, want } of bySupply.values()) {
     const text = textOf(file);
     const { findings } = guard.scanSource(`${text.slice(0, start)}__flat${text.slice(end)}`, file);

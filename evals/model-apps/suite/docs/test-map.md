@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1224 stamped files.
+1226 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 285 | 62 | 8 | 37 | 0 | 392 |
 | cli | 40 | 16 | 7 | 8 | 0 | 71 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
-| engine-core | 105 | 11 | 8 | 5 | 0 | 129 |
+| engine-core | 107 | 11 | 8 | 5 | 0 | 131 |
 | features | 103 | 5 | 0 | 10 | 0 | 118 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
@@ -801,6 +801,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-owner-window.test.js`
     - `scripts/tests/managed-scope-publisher-wiring.test.js`
     - `scripts/tests/managed-set-port.test.js`
+    - `scripts/tests/natural-key-port-shapes.test.js`
+    - `scripts/tests/natural-key-readers.test.js`
     - `scripts/tests/publication-journal-fault.test.js`
     - `scripts/tests/publication-lock.test.js`
     - `scripts/tests/publication-permit.test.js`
