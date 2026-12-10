@@ -56,3 +56,15 @@ test('the vendor build refuses a rename of only the instance name, only the cons
   assert.match(errorNameDifferences(was, { ...as({}), b: { ...was.a, identity: 'class:<sdk>/f.ts#NewError' } }).join('\n'), /NewError: new in this core/);
   assert.match(errorNameDifferences(was, {}).join('\n'), /recorded, but not in this core/);
 });
+
+// A name that could not be measured (null: the constructor was never reached, or no argument list made an instance) is not a
+// spelling, so two of them are not the same spelling: the gate refuses the constructor rather than pass it unchecked.
+test('the vendor build refuses an error constructor it could not measure, on either side, even when both sides are unmeasured', () => {
+  const was = { a: { identity: 'class:<sdk>/e.ts#ConnectionError', spelling: 'D', instanceName: 'D', instanceConstructorName: 'D' } };
+  for (const field of ['spelling', 'instanceName', 'instanceConstructorName']) {
+    const unmeasured = { a: { ...was.a, [field]: null } };
+    assert.match(errorNameDifferences(unmeasured, unmeasured).join('\n'), new RegExp(`ConnectionError: ${field} could not be measured`), `${field}: null on both sides`);
+    assert.match(errorNameDifferences(was, unmeasured).join('\n'), new RegExp(`ConnectionError: ${field} could not be measured`), `${field}: null in this core`);
+    assert.match(errorNameDifferences(unmeasured, was).join('\n'), new RegExp(`ConnectionError: ${field} could not be measured`), `${field}: null in the record`);
+  }
+});
