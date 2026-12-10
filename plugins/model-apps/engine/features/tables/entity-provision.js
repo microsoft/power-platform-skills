@@ -1579,7 +1579,8 @@ function makeRunner({ emit, total, throttle }) {
   // `skipIf` is handed the step's number, for a skip that defers the step.
   // `reusedIf`, asked once the step has finished: true when the step found what it makes already there and wrote nothing, so the
   // step ends as a skip in the words the table and column steps use, and the build's tally does not count it as created.
-  const run = async (phase, label, fn, { recoverable = false, skipIf, settling = false, again, reusedIf } = {}) => {
+  // `withheldIf(out)`, asked of what the step returned: true when the step held back a grant call the grant boundary withheld, so it ends as `withheld`, neither done nor skipped; its caller then ends the run incomplete.
+  const run = async (phase, label, fn, { recoverable = false, skipIf, settling = false, again, reusedIf, withheldIf } = {}) => {
     if (!settling) stopIfRefused(phase);
     const takenUp = !!again && Number.isInteger(again.n);
     const myN = takenUp ? again.n : (n += 1);
@@ -1587,6 +1588,10 @@ function makeRunner({ emit, total, throttle }) {
     emit({ phase, status: 'start', label, n: myN, total });
     try {
       const out = await fn();
+      if (withheldIf && withheldIf(out)) {
+        emit(outcome({ phase, status: 'withheld', label: `${label} (withheld)`, n: myN, total }));
+        return out;
+      }
       const reused = Boolean(reusedIf && reusedIf());
       emit(outcome({ phase, status: reused ? 'skip' : 'ok', label: reused ? `${label} (exists \u2014 reuse)` : label, n: myN, total }));
       return out;
@@ -2474,6 +2479,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           createdTable = t;
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
           if (createdTables instanceof Set) createdTables.add(logical);
+          // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.
+          if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase());
         } catch (err) {
           // The SDK says of this refusal that the table WAS created. What its cause carries - a 409 from the update, a word in the platform's reason -
           // is no sign that the table's name is taken, so it is never taken for an already-exists answer and "rediscovered".

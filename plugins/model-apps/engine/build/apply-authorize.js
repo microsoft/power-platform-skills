@@ -226,7 +226,12 @@ function authorizationKeys(argv, spec) {
   // token is taken exactly as the stop printed it (a UUID; no white space, no '/'). A key with no dispatch is refused: a
   // decision about a scope alone could reach a publish of it the maker never saw.
   const publicationRisk = new Set();
+  // A grant:role:<role>@<business unit>/<table>/<access>=<depth>,... key is the maker's approval of one declared privilege grant on a table the build may not
+  // have created (engine/features/security/grant-approval.js). Collected here and checked whole against the spec's own keys below: a
+  // token is never normalized, so only the exact key a plan or refusal printed approves its grant.
+  const grantTokens = [];
   for (const key of configuration.unclaimed) {
+    if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {
       const parts = /^([^/]+)\/([^\s/]{1,128})$/.exec(risk[2]);
@@ -361,11 +366,15 @@ function authorizationKeys(argv, spec) {
     }
     keys.add(kind === 'tableFlags' ? `tableFlags:${table}` : `${kind}:${table}.${lower(m[3])}`);
   }
+  // The grant family is loaded only when a grant key was passed, so an apply that passes none loads exactly the modules it always did,
+  // and its answer has no `roleGrants` at all: the answer for a command line without a grant key stays what it was before grant keys.
+  const grants = grantTokens.length ? require('../features/security/grant-approval.js').checkGrantTokens(spec, grantTokens) : null;
+  if (grants) problems.push(...grants.problems);
   for (const { key, hint } of webResourceHints) {
     const i = problems.findIndex((p) => p.startsWith(`'${key}' `));
     if (i >= 0) problems[i] += ` \u2014 ${hint}`;
   }
-  return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
+  return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, ...(grants ? { roleGrants: grants.approved } : {}), error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
 }
 
 return authorizationKeys;

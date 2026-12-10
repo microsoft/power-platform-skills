@@ -129,4 +129,11 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   return { ok, payload: configurationCreateNote && r && typeof r === 'object' ? { ...r, configurationCreate: configurationCreateNote } : r };
 }
 
-module.exports = { runPlanCommand };
+// The grant:role: approval check the plan and build operations make of the tokens they are handed (operations/shared/plan-options.js
+// grantTokenFindings, which only calls this when there are tokens). The approval-key module is required here, when the check is first
+// made, and not at the top of this file or of the shared option list: the operation catalogue loads both with the operation, so a
+// require in either would put the module in every plan's start-up - also a plan that declares no grant and is handed no token. A
+// load that throws reaches the caller, which refuses the tokens (fail closed).
+const checkGrantTokens = (spec, tokens) => require('../features/security/grant-approval.js').checkGrantTokens(spec, tokens);
+
+module.exports = { runPlanCommand, checkGrantTokens };

@@ -107,14 +107,14 @@ function applyPortsOver(capture, report, make) {
         return Reflect.apply(resolve, path, [dir()]);
       },
       ...Object.fromEntries(FILES_CALLS.slice(3, 7).map((name) => [name, call(name)])),
-      invalidateSnapshot: (workspaceDir) => {
+      invalidateSnapshot: (workspaceDir, fence) => {
         const { assertSnapshotInvalidated, applySnapshotStore } = take();
-        return assertSnapshotInvalidated(applySnapshotStore, workspaceDir);
+        return fence === undefined ? assertSnapshotInvalidated(applySnapshotStore, workspaceDir) : assertSnapshotInvalidated(applySnapshotStore, workspaceDir, fence);
       },
       ...Object.fromEntries(FILES_CALLS.slice(7).map((name) => [name, call(name)])),
     },
     environment: {
-      openEntry: () => call('createEngineEntry')(),
+      openEntry: (binding) => call('createEngineEntry')(binding),
       ...Object.fromEntries(ENVIRONMENT_CALLS.slice(0, 6).map((name) => [name, call(name)])),
       probeWorkspaceBinding: ({ env, workspaceDir }) => {
         const { probeWorkspaceBindingError, makerSdk } = take();

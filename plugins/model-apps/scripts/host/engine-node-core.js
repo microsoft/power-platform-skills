@@ -122,7 +122,7 @@ const hostEnv = (options) => (options.env && typeof options.env === 'object' ? o
 // The walk is iterative, so any depth a parsed file has is copied without overflowing the stack.
 const ENCODED_POSITIONS = Object.freeze([
   ...['authorizedDestructive', 'authorizedAdoption', 'authorizedOverwrite', 'authorizedWebResourceAdoption', 'authorizedWebResourceOverwrite',
-    'publicationRisk', 'configurationApprovals', 'configurationRetirements'].map((name) => ({ path: ['input', 'options', name], kind: 'set' })),
+    'publicationRisk', 'configurationApprovals', 'configurationRetirements', 'authorizedRoleGrants'].map((name) => ({ path: ['input', 'options', name], kind: 'set' })),
   ...['rows', 'tables'].map((name) => ({ path: ['input', 'options', 'commandStateApprovals', name], kind: 'set' })),
   ...['environmentVariables', 'connectionReferences'].map((name) => ({ path: ['input', 'options', 'configurationBindings', name], kind: 'map' })),
 ].map((p) => Object.freeze({ path: Object.freeze(p.path), kind: p.kind })));

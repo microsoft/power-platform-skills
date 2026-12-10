@@ -229,6 +229,23 @@ const createAnswerBegun = (error) => AnswerBegunMark.read(error);
 /** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
 
+// A failed write other than a create whose answer the port's evidence proves was never dispatched (not-sent, whatever ended it). Its
+// own mark, apart from NotSentMark, because the build reads that one only for creates (transport/unanswered-create.js) and decides
+// their retry by it; this one only lets a caller say that a write which did not complete was not sent (writer/grant-boundary.js), and is
+// never a licence to send again. Held in a private field, like the other marks: nothing can forge it.
+class WriteNotSentMark extends Stamp {
+  #notSent;
+  constructor(target) { super(target); this.#notSent = true; }
+  static has(target) { return target !== null && typeof target === 'object' && #notSent in target; }
+}
+/** Mark the transport Error `error` of a failed write other than a create whose `answer` proves it was never dispatched; `answer` is falsy for a read or a create, which is never marked. Answers `error`. */
+function markWriteNotSent(error, answer) {
+  if (answer !== null && typeof answer === 'object' && (EvidenceMark.read(answer) || {}).kind === 'not-sent') new WriteNotSentMark(error);
+  return error;
+}
+/** Whether `error` is the transport Error of a write other than a create the port proved was never dispatched (markWriteNotSent). */
+const writeNotDispatched = (error) => WriteNotSentMark.has(error);
+
 // A failed WRITE (any method but GET) whose answer was LOST: the request may have been applied and no answer says whether. Held in a
 // private field on the transport Error the client throws, so a caller that can read back what the write would have produced
 // (configuration-create-writer.js) decides on this mark, never on the error's words; it carries nothing but the fact, and is never a
@@ -313,7 +330,23 @@ function writesOnce(options) {
 }
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
+// A privilege or membership write the grant boundary checked (engine/build/writer/grant-boundary.js) is sent ONCE, whatever answers it -
+// no resend on a transport failure, a 5xx or a 429, and no token refresh on a 401: what was checked is one dispatch. The mark is an own
+// enumerable data property under a registered symbol, as WRITE_ONCE is, because the layers between the boundary and the client (the
+// scope views of engine/context/scope-lineage.js) hand on a spread copy of the options, which keeps such a key and drops the request
+// scope the boundary's object carried. A mark anyone else sets can only make a request be sent fewer times.
+const GRANT_ONCE = Symbol.for('power-platform-skills.model-apps.grant-write-once');
+function grantsOnce(options) {
+  if (options === null || typeof options !== 'object') return false;
+  try {
+    const own = Object.getOwnPropertyDescriptor(options, GRANT_ONCE);
+    return own !== undefined && own.value === true;
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
-  WRITE_ONCE, writesOnce, refusedUnstarted,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, markWriteNotSent, writeNotDispatched, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  WRITE_ONCE, writesOnce, refusedUnstarted, GRANT_ONCE, grantsOnce,
 };

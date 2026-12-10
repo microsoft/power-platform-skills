@@ -10,7 +10,9 @@
 //     abort signal), answer a token named for the audience it was asked for, so a request carrying another audience's token is visible
 //     on the wire;
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
-//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
+//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033];
+//   - an apply whose spec grants reads its grant admission's facts on the command's own transport too, before the root exists
+//     (engine/build/grant-admission.js): those GETs alone are answered (by `answer`, then the organisation) and kept in `admissionReads`.
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
@@ -73,13 +75,26 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   });
   const signIn = [];
   const languageReads = [];
+  const admissionReads = [];
+  // The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles, a table's definition
+  // with its privileges, and the tables each privilege applies to. Nothing else is the command's to send on the engine route.
+  const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|privilegeobjecttypecodeses\?|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
+  const admissionRead = async (env, apiPath) => {
+    admissionReads.push(apiPath);
+    const req = { url: `${env}/api/data/v9.2/${apiPath}`, method: 'GET', headers: {} };
+    const res = (answer ? await answer(req, undefined) : null) || await org.request(req);
+    const text = Buffer.isBuffer(res.body) ? res.body.toString('utf8') : res.body === undefined ? '' : String(res.body);
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return { status: res.statusCode, data, headers: res.headers || {} };
+  };
   const whoAmI = async (env) => {
     const res = await org.request({ url: `${env}/api/data/v9.2/WhoAmI`, method: 'GET', headers: {} });
     return { status: res.statusCode, data: JSON.parse(String(res.body)), headers: res.headers || {} };
   };
   const authModule = {
     ...realAuth,
-    dataverseRequest: async (env, method, apiPath) => { if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
+    dataverseRequest: async (env, method, apiPath) => { if (method === 'GET' && ADMISSION_READ.test(apiPath)) return admissionRead(env, apiPath); if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
     readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [1033]; },
   };
@@ -95,7 +110,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {
-    org, wire, tokens, signIn, languageReads, ambientSockets, socket, connections: bridge.connections,
+    org, wire, tokens, signIn, languageReads, admissionReads, ambientSockets, socket, connections: bridge.connections,
     /**
      * One apply of `spec` through runBuildCommand with the engine host; `opts` beside the command line's defaults for an apply.
      * @returns {{ run: object, fixture: object, folder: object, result: Promise<object> }}

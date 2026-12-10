@@ -18,6 +18,7 @@ const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/h
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { planFor, runSdkBuild: runSdkBuildInPlace, roleGrantLabel, resolveRoleGrantTarget } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
+const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
 
 function base() {
   return {
@@ -262,44 +263,36 @@ test('resolveRoleGrantTarget: a MANAGED role resolves — extending a shipped ro
 
 // --- apply: additive, and it halts rather than skipping ------------------------------------------
 
-function buildSdk(over = {}) {
-  const calls = { addEntityPrivilegesToRole: [], addSolutionComponent: [] };
-  const sdk = {
-    calls,
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'role') return [roleRow()];
-      return [];
-    },
-    addEntityPrivilegesToRole: async (roleId, privileges) => {
-      calls.addEntityPrivilegesToRole.push({ roleId, privileges });
-      return [{ privilegeName: 'prvReadcontoso_order', scope: 'organization' }];
-    },
-    addSolutionComponent: async (o) => { calls.addSolutionComponent.push(o); },
-    ...over,
-  };
-  return sdk;
+// The apply runs over the route a maker's apply takes (helpers/direct-writer-route.js): the real SDK over the fake environment, admitted
+// first. contoso_order is a table an earlier build made, so this build cannot show it created it, and each grant on it needs the
+// maker's exact key — given here, so what these tests read is what an approved grant sends.
+const PM_ROLE = '33333333-3333-3333-3333-333333333333';
+const PM_KEY = 'grant:role:contoso%20pm%20-%20project%20manager@root/contoso_order/read=organization,write=organization';
+const seedRole = (org, roleid, name, businessUnit = org.IDS.businessUnit) => org.seedRow('roles', { roleid, name, description: null, _businessunitid_value: businessUnit, _parentrootroleid_value: roleid, _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: org.IDS.user, _modifiedby_value: org.IDS.user });
+async function orderTableBuilt(options) {
+  const route = directWriterRoute(options);
+  const made = await route.apply(base(), { phases: ['solution', 'data-model'] });
+  assert.strictEqual(made.result && made.result.ok, true, `the table is made first: ${made.error && made.error.message}`);
+  seedRole(route.org, PM_ROLE, 'Contoso PM - Project Manager');
+  return route;
 }
-
-async function applySecurity(spec, sdk) {
-  return runSdkBuild(spec, { sdk, provisionSdk: sdk, apply: true, phases: ['security'] });
-}
+const privilegeWrites = (sent) => sent.filter((r) => r.method === 'POST' && /^\/roles\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(Add|Replace)PrivilegesRole$/.test(r.path));
+const privilegeName = (org, id) => (org.find('privileges', (p) => p.privilegeid === String(id).toLowerCase())[0] || {}).name;
 
 test('roleGrants: apply calls the ADDITIVE SDK surface, with the declared scope intact', async () => {
+  const route = await orderTableBuilt();
   const s = base();
   s.roleGrants = [grant()];
-  const sdk = buildSdk();
-  const r = await applySecurity(s, sdk);
-  assert.strictEqual(r.ok, true, JSON.stringify(r));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 1);
-  const call = sdk.calls.addEntityPrivilegesToRole[0];
-  assert.strictEqual(call.roleId, '33333333-3333-3333-3333-333333333333');
+  const { result: r, error, sent } = await route.apply(s, { phases: ['security'], authorize: [PM_KEY] });
+  assert.strictEqual(r && r.ok, true, String(error && error.message));
+  const calls = privilegeWrites(sent);
+  assert.deepStrictEqual(calls.map((c) => c.path), [`/roles(${PM_ROLE})/Microsoft.Dynamics.CRM.AddPrivilegesRole`], 'one ADDITIVE call on the resolved role, never a replacement');
   // The scope must survive the trip: the SDK maps it to Depth, and a dropped scope would silently
   // grant at Basic (user-owned records only) instead of the Organization access the author declared.
-  assert.deepStrictEqual(call.privileges, [{ entity: 'contoso_order', access: ['read', 'write'], scope: 'organization' }]);
+  assert.deepStrictEqual(calls[0].body.Privileges.map((p) => `${privilegeName(route.org, p.PrivilegeId)}=${p.Depth}`).sort(), ['prvReadcontoso_order=Global', 'prvWritecontoso_order=Global']);
   // Keyed by the resolved ROLE ID, not the display name — see the collision test below. The name is
   // carried in the value, so nothing readable is lost.
-  const recorded = r.created.roleGrants['33333333-3333-3333-3333-333333333333'];
+  const recorded = r.created.roleGrants[PM_ROLE];
   assert.ok(recorded, JSON.stringify(r.created.roleGrants));
   assert.strictEqual(recorded.name, 'Contoso PM - Project Manager');
 });
@@ -309,30 +302,22 @@ test('roleGrants: two roles sharing a display name are BOTH recorded, not collap
   // same name in two BUs is two different roles. Keying the result map on the display name silently
   // dropped the first grant from the emitted output — the apply did both, but `--json` reported one,
   // which is the reporting half of exactly the defect roleGrants[] exists to fix.
+  const route = await orderTableBuilt();
+  const [buA, buB] = ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'];
+  for (const [bu, name] of [[buA, 'East'], [buB, 'West']]) route.org.seedRow('businessunits', { businessunitid: bu, name, _parentbusinessunitid_value: route.org.IDS.businessUnit });
+  // Resolve each BU to its own role id, which is what makes them two distinct targets.
+  seedRole(route.org, 'aaaaaaaa-0000-0000-0000-000000000001', 'Shared', buA);
+  seedRole(route.org, 'bbbbbbbb-0000-0000-0000-000000000002', 'Shared', buB);
   const s = base();
   s.roleGrants = [
-    { role: 'Shared', businessUnitId: '11111111-1111-1111-1111-111111111111', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] },
-    { role: 'Shared', businessUnitId: '22222222-2222-2222-2222-222222222222', privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] },
+    { role: 'Shared', businessUnitId: buA, privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] },
+    { role: 'Shared', businessUnitId: buB, privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] },
   ];
   assert.strictEqual(validateAppSpec(s, { profile: 'plan' }).ok, true, 'the gate allows same-name roles in different BUs');
-
-  // Resolve each BU to its own role id, which is what makes them two distinct targets.
-  const byBu = {
-    '11111111-1111-1111-1111-111111111111': { roleid: 'aaaaaaaa-0000-0000-0000-000000000001', name: 'Shared' },
-    '22222222-2222-2222-2222-222222222222': { roleid: 'bbbbbbbb-0000-0000-0000-000000000002', name: 'Shared' },
-  };
-  const sdk = buildSdk();
-  sdk.queryRecords = async (set, o = {}) => {
-    if (set === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-    if (set === 'role') {
-      const bu = Object.keys(byBu).find((id) => String(o.filter || '').includes(id));
-      return bu ? [byBu[bu]] : [];
-    }
-    return [];
-  };
-  const r = await applySecurity(s, sdk);
-  assert.strictEqual(r.ok, true, JSON.stringify(r).slice(0, 300));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 2, 'both grants must be applied');
+  const keys = [`grant:role:shared@${buA}/contoso_order/read=organization`, `grant:role:shared@${buB}/contoso_order/write=organization`];
+  const { result: r, error, refusal, sent } = await route.apply(s, { phases: ['security'], authorize: keys });
+  assert.strictEqual(r && r.ok, true, String((error || refusal || {}).message));
+  assert.strictEqual(privilegeWrites(sent).length, 2, 'both grants must be applied');
   assert.deepStrictEqual(
     Object.keys(r.created.roleGrants).sort(),
     ['aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002'],
@@ -343,40 +328,51 @@ test('roleGrants: two roles sharing a display name are BOTH recorded, not collap
 test('roleGrants: a foreign role is NOT added to this app solution', async () => {
   // A persona role is ours to place. A pre-existing (possibly managed) role already lives wherever
   // its owner put it, and moving it would be an ownership decision the author never asked for.
+  const route = await orderTableBuilt();
   const s = base();
   s.roleGrants = [grant()];
-  const sdk = buildSdk();
-  await applySecurity(s, sdk);
-  assert.strictEqual(sdk.calls.addSolutionComponent.filter((c) => c.componentType === 20).length, 0, JSON.stringify(sdk.calls.addSolutionComponent));
+  const { result: r, error, sent } = await route.apply(s, { phases: ['security'], authorize: [PM_KEY] });
+  assert.strictEqual(r && r.ok, true, String(error && error.message));
+  const roleAdds = sent.filter((q) => q.method === 'POST' && q.path === '/AddSolutionComponent' && q.body && q.body.ComponentType === 20);
+  assert.deepStrictEqual(roleAdds, []);
+  assert.deepStrictEqual(route.org.solutionComponents().filter((c) => c.componenttype === 20), [], 'no role is a component of any solution');
 });
 
 test('roleGrants: an unresolvable role HALTS the build instead of skipping', async () => {
   // Skipping would report a successful build whose users still cannot open the table — the exact
-  // failure this feature was filed for. A BuildHalt THROWS out of runSdkBuild; asserting on a
-  // returned `ok:false` would pass even if the grant had been quietly swallowed.
+  // failure this feature was filed for. The role is resolved before anything is sent, and a role
+  // that is not there stops the apply there, whatever keys the maker gave.
+  const route = directWriterRoute();
+  const made = await route.apply(base(), { phases: ['solution', 'data-model'] });
+  assert.strictEqual(made.result && made.result.ok, true);
   const s = base();
   s.roleGrants = [grant()];
-  const sdk = buildSdk({ queryRecords: async (entity) => (entity === 'businessunit' ? [{ businessunitid: '44444444-4444-4444-4444-444444444444' }] : []) });
-  await assert.rejects(() => applySecurity(s, sdk), (err) => {
-    assert.strictEqual(err.code, 'role-grant-unresolved');
-    assert.match(err.message, /no security role with that name exists/);
-    return true;
-  });
+  const { result, error, refusal, sent } = await route.apply(s, { phases: ['security'], authorize: [PM_KEY] });
+  assert.strictEqual(result, undefined, 'never a result: a skipped grant would read as a success');
+  const stop = refusal || error;
+  assert.ok(stop, 'the apply stops');
+  assert.match(stop.message, /no security role with that name exists/);
   // Nothing was granted — a failed resolution must not reach the write.
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 0);
+  assert.deepStrictEqual(writesOf(sent), []);
 });
 
-test('roleGrants: an SDK apply failure HALTS and surfaces the SDK message', async () => {
-  // The live-metadata guards (a table that exposes no such access; two tables sharing one prv* at
-  // different depths) can only fire here, so their message has to reach the author verbatim.
+test('roleGrants: a service refusal of the grant HALTS, says it was rejected, and surfaces the service message', async () => {
+  // A refusal the service gives the grant itself (a privilege the platform will not grant at that depth, a lock) can only be
+  // met here, so its message has to reach the author verbatim. The grant request is sent once and its refusal ends the run
+  // incomplete, said as a rejection: it was sent, and the service did not apply it.
+  const refusalText = "Privilege 'prvWritecontoso_order' cannot be granted to this role.";
+  const route = await orderTableBuilt({
+    transport: (request) => async (req) => (req.method === 'POST' && /AddPrivilegesRole$/.test(new URL(req.url).pathname)
+      ? { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: refusalText } }) }
+      : request(req)),
+  });
   const s = base();
   s.roleGrants = [grant()];
-  const sdk = buildSdk({ addEntityPrivilegesToRole: async () => { throw new Error("Entity 'contoso_order' does not support 'share' access."); } });
-  await assert.rejects(() => applySecurity(s, sdk), (err) => {
-    assert.strictEqual(err.code, 'role-grant-failed');
-    assert.match(err.message, /does not support 'share' access/);
-    return true;
-  });
+  const { error } = await route.apply(s, { phases: ['security'], authorize: [PM_KEY] });
+  assert.ok(error, 'the apply halts');
+  assert.strictEqual(error.code, 'ROLE_GRANT_UNAUTHORIZED');
+  assert.ok(error.message.includes(refusalText.replace(/\.$/, '')), error.message);
+  assert.ok(error.message.includes('The request was sent and the service rejected it (HTTP 400).'), error.message);
 });
 
 // --- verify --------------------------------------------------------------------------------------

@@ -57,6 +57,7 @@ const VERIFY_RESULTS = new Set(["passed", "failed", "not-run"]);
 const PAGE_ACTIONS = new Set(["created", "updated", "unchanged"]);
 const REGISTRATION = new Set(["verified", "not-verified", "skipped"]);
 const STEP_STATUSES = ["ok", "skip", "error"];
+const asCounted = (status) => (status === "withheld" ? "error" : status);
 // Top-level `errorClass` on a failure. Stable class names, never an error message.
 const ERROR_CLASSES = new Set([
   "auth", "invalid-input", "locked", "halted", "verify-failed", "deploy-failed", "timeout", "unexpected",
@@ -114,10 +115,15 @@ function createStepTally() {
   const byPhase = {};
   return {
     record(e) {
-      if (!e || typeof e.phase !== "string" || !STEP_STATUSES.includes(e.status)) return;
+      if (!e) return;
+      // A withheld step (a grant the build did not send, engine/build/writer/grant-boundary.js) was not done: it is counted with the
+      // failed steps, so the approved schema's three counts still say how many steps did not complete, and no field is added for it.
+      const status = asCounted(e.status);
+      if (typeof e.phase !== "string" || !STEP_STATUSES.includes(status)) return;
       const row = byPhase[e.phase] || (byPhase[e.phase] = { ok: 0, skip: 0, error: 0 });
-      if (STEP_STATUSES.includes(e.replaces) && row[e.replaces] > 0) row[e.replaces] -= 1;
-      row[e.status] += 1;
+      const replaces = asCounted(e.replaces);
+      if (STEP_STATUSES.includes(replaces) && row[replaces] > 0) row[replaces] -= 1;
+      row[status] += 1;
     },
     // The engine restarts every phase on an automatic retry; the summary reflects the final attempt.
     reset() { for (const key of Object.keys(byPhase)) delete byPhase[key]; },

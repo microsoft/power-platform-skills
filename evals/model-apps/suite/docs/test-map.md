@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1226 stamped files.
+1238 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 50 | 4 | 0 | 56 |
-| build | 285 | 62 | 8 | 37 | 0 | 392 |
-| cli | 40 | 16 | 7 | 8 | 0 | 71 |
+| build | 286 | 62 | 8 | 37 | 0 | 393 |
+| cli | 40 | 16 | 8 | 8 | 0 | 72 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
-| engine-core | 107 | 11 | 8 | 5 | 0 | 131 |
-| features | 103 | 5 | 0 | 10 | 0 | 118 |
+| engine-core | 108 | 11 | 8 | 5 | 0 | 132 |
+| features | 112 | 5 | 0 | 10 | 0 | 127 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 92 | 3 | 0 | 10 | 0 | 105 |
 | hosts | 123 | 4 | 7 | 8 | 0 | 142 |
@@ -442,6 +442,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-create-state.test.js`
     - `scripts/tests/create-stable-identities.test.js`
     - `scripts/tests/creates-identity.test.js`
+    - `scripts/tests/grant-cli-handoff.test.js`
     - `scripts/tests/managed-bindings.test.js`
     - `scripts/tests/managed-create-batch.test.js`
     - `scripts/tests/pages-check-route.test.js`
@@ -584,6 +585,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/command-module-count.test.js`
     - `scripts/tests/entry-export-shapes.test.js`
     - `scripts/tests/entry-help-lazy.test.js`
+    - `scripts/tests/grant-approval-unloadable.test.js`
     - `scripts/tests/solution-settings-footprint.test.js`
     - `scripts/tests/write-scripts-footprint.test.js`
   - pin
@@ -686,6 +688,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `engine/tests/admission.test.js`
     - `engine/tests/app-build-bare.test.js`
+    - `engine/tests/app-build-grant-admission.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`
@@ -864,6 +867,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-subgrid-placement.test.js`
     - `scripts/tests/form-timeline.test.js`
     - `scripts/tests/formxml-layers.test.js`
+    - `scripts/tests/grant-plan-live-labels.test.js`
+    - `scripts/tests/role-grant-approval-keys.test.js`
     - `scripts/tests/role-grants.test.js`
     - `scripts/tests/role-privileges.test.js`
     - `scripts/tests/view-assignment.test.js`
@@ -910,8 +915,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-reconcile-roundtrip-real-bundle.test.js`
     - `scripts/tests/form-subgrid-placement-real-bundle.test.js`
     - `scripts/tests/form-timeline-real-bundle.test.js`
+    - `scripts/tests/grant-call-record.test.js`
+    - `scripts/tests/grant-decision-binding.test.js`
     - `scripts/tests/publication-selection.test.js`
     - `scripts/tests/quick-find-real-bundle.test.js`
+    - `scripts/tests/role-grant-approval-keyed.test.js`
+    - `scripts/tests/role-grant-approval.test.js`
+    - `scripts/tests/role-grant-boundary.test.js`
+    - `scripts/tests/role-grant-lost-create.test.js`
     - `scripts/tests/role-grants-localized-labels-and-inventory-reads.test.js`
     - `scripts/tests/sdk-build-declared-bpf.test.js`
     - `scripts/tests/sdk-build-declared-dashboards.test.js`
@@ -946,6 +957,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/dashboard-refused-create.test.js`
     - `scripts/tests/dashboard-settlement-real-bundle.test.js`
     - `scripts/tests/form-field-options.test.js`
+    - `scripts/tests/grant-apply-entry.test.js`
     - `scripts/tests/rule-settlement.test.js`
   - golden
     - `scripts/tests/dashboard-settle-sends.test.js`

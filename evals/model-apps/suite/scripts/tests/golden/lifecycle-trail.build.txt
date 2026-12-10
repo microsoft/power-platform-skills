@@ -1,8 +1,9 @@
-# 412 requests, 12 publishes
+# 427 requests, 12 publishes
 ## up to publish 1: importexportxml(webresources(webresource=#id))
   2x GET /EntityDefinitions(<id>)/Attributes?$select=MetadataId,LogicalName -> 200
   3x GET /EntityDefinitions(<id>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
+  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 404
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 404
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 404
@@ -10,19 +11,27 @@
   2x GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) -> 404
+  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges -> 404
   1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,EntitySetName -> 404
+  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges -> 404
   1x GET /EntityDefinitions(LogicalName='contoso_task') -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName -> 404
+  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges -> 404
   1x GET /EntityDefinitions(LogicalName='publisher')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 404
+  1x GET /WhoAmI -> 200
   1x GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 -> 200
+  1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' -> 200
   1x GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' -> 200
+  1x GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> -> 200
   1x GET /publishers?$select=publisherid&$filter=customizationprefix eq 'contoso'&$top=1 -> 200
+  1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
+  1x GET /roles?$select=roleid,name,ismanaged,_businessunitid_value&$filter=name eq 'Basic User' and _businessunitid_value eq <id> -> 200
   2x GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 -> 200
   1x GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 -> 200
   1x POST /$batch -> 200
@@ -244,11 +253,15 @@
   2x POST /AddSolutionComponent #c1ba6652 -> 200
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 12: importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_task))
+  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges -> 200
+  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
@@ -260,6 +273,8 @@
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1 -> 200
   1x GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <id> and _settingdefinitionid_value eq <id> -> 200
   2x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
+  1x GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> -> 200
+  1x GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> -> 200
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and isdefault eq true&$top=1 -> 200

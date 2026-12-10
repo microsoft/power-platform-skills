@@ -106,10 +106,16 @@ return Object.freeze({ gatePredicates, validateForBuild, parseLanguageCode, pers
 // missing/malformed return alike. A MISSING snapshot is not one of those: invalidateSnapshot
 // reports `{ ok: true, reason: 'no snapshot to invalidate' }`, so an ordinary first build is
 // unaffected. Halting costs a retry; continuing costs a silently incomplete deployment.
-function assertSnapshotInvalidated(store, workspaceDir) {
+//
+// `fence` (optional) is handed to the store as is: `{ expectedGeneration }`, `{ expectAbsent: true }` or `{ expectObserved }` invalidates
+// only the snapshot state the caller observed (a protected changed-only apply of a spec that grants, engine/build/apply-run.js). Without it
+// the call is unchanged.
+// It is a rest parameter so the export's arity, which the apply pins record, stays two.
+function assertSnapshotInvalidated(store, workspaceDir, ...fenced) {
+  const fence = fenced[0];
   let inv;
   try {
-    inv = store.invalidateSnapshot(workspaceDir);
+    inv = fence === undefined ? store.invalidateSnapshot(workspaceDir) : store.invalidateSnapshot(workspaceDir, fence);
   } catch (e) {
     inv = { ok: false, reason: e && e.message ? e.message : String(e) };
   }

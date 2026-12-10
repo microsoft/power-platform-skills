@@ -40,7 +40,7 @@ const { indexArtifacts } = require('./snapshot-index.js');
 const { ownValue } = require('../../support/own-keys.js');
 const { odataLit } = require('../../contract/odata.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { usesCommandStates } = require('../../contract/command-state-contract.js');
+const { withOverrides, PROTECTED_CONFIGURATION_FULL, COMMAND_STATES_FULL, classifyChangedOnly, classificationMoved, classificationStop, claimStop } = require('./classification.js');
 const { portsOnUse } = require('../../support/required-ports.js'); const { familiesOf } = require('../../support/sdk-families.js');
 
 const HOST = Object.freeze({
@@ -53,10 +53,6 @@ const HOST = Object.freeze({
   clock: null,
   sleep: null,
 });
-
-// Why a changed-only apply runs whole while protected configuration is in play (the decision's reason, printed and in the result).
-const PROTECTED_CONFIGURATION_FULL = 'protected configuration is in play (configurationIdentity "stable-v1", or configuration state in the binding store) \u2014 full build, so its checks run before any write and its changes are applied';
-const COMMAND_STATES_FULL = 'the spec declares commandStates \u2014 full build, so every declared command row is read and its change approved before any write';
 
 function createChangedOnlyFlow(host) {
 const take = portsOnUse('createChangedOnlyFlow', host, HOST);
@@ -249,10 +245,14 @@ async function runChangedOnlyApply(input) {
   const { withAppBuildLease, applyWorkspaceOf } = lease;
   const ws = applyWorkspaceOf(opts);
   return withAppBuildLease({ workspaceDir: ws, appUniqueName: appUniqueName(spec), buildLease: opts.buildLease, warn: deps.warn },
-    (buildLease) => runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps }));
+    (buildLease) => (input.classifyOnly === true
+      ? classifyChangedOnly({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, managed: input.managed === true, store: take('snapshotStore').snapshotStore,
+        annotateContentHashes: take('annotateContentHashes').annotateContentHashes,
+        decide: ({ snapshot, ...facts }) => withOverrides(decideChangedOnly({ snapshot, ...facts }), { spec, opts, snapshot, managedCreateGate: deps.managedCreateGate }) })
+      : runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, classified: input.classified })));
 }
 
-async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
+async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
   const { snapshotStore: store, generations, annotateContentHashes, assertConfigurationCreatesClear, clock } = take('snapshotStore', 'generations', 'annotateContentHashes', 'assertConfigurationCreatesClear', 'clock');
   const log = deps.log || (() => {});
   const ws = opts.workspaceDir;
@@ -282,7 +282,9 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     log(`\u2717 ${msg}`);
     return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'a teardown is running' } };
   }
-  const live = await deps.resolveLiveIdentity();
+  // A classified run (a spec that grants: apply-run.js) does not read the live identity again: it decides on the one it was classified and
+  // admitted on, and stops below if anything else it decided on has moved.
+  const live = classified ? classified.live : await deps.resolveLiveIdentity();
 
   // No trustworthy live identity -> we cannot safely gate a fast apply. Degrade to a normal full build and
   // do NOT touch the snapshot (writing one we can't identity-bind would be worse than none).
@@ -309,6 +311,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
   // invalidates it, fenced to the generation it read, as a full build does: a baseline the build is about to
   // outdate is never left eligible.
   if (!live) {
+    if (classified && classificationMoved(classified, { snapshot, decision: { decision: 'full' }, annotatedSpec, store, ws })) return classificationStop(classified, log); // before the claim
     const genOf = (s) => (s && s.generation) || null;
     const seen = genOf(store.readSnapshot(ws));
     if (seen !== genOf(snapshot)) {
@@ -316,17 +319,16 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
       log(`\u2717 ${msg}`);
       return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'the workspace changed during identity discovery' } };
     }
-    let claimed = null;
-    let before;
+    let claimed = null, before;
     if (seen === null) {
-      const claim = store.claimBaselineSnapshot(ws, {});
+      if (classified && classified.observedState !== 'absent') return claimStop(classified, log);
+      const claim = classified ? store.claimBaselineSnapshot(ws, {}, { requireAbsent: true }) : store.claimBaselineSnapshot(ws, {});
       if (!claim.ok) {
         const msg = `changed-only: could not claim the workspace before the build (${claim.reason}) \u2014 aborting before any change`;
         log(`\u2717 ${msg}`);
         return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'the workspace could not be claimed' } };
       }
-      claimed = claim.generation;
-      before = claimed;
+      before = claimed = claim.generation;
     } else {
       const inv = store.invalidateSnapshot(ws, { expectedGeneration: seen });
       if (!inv.ok) {
@@ -368,26 +370,10 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
   // recoverable direction.
   const appPreExisted = live.appIdKnown === false ? true : !!live.appId;
 
-  let decision = decideChangedOnly({ annotatedSpec, snapshot, live, distrust });
-  // Sample-data guard: the baseline records whether --sample-data was applied. If THIS run asks
-  // for sample data but the eligible baseline did not seed it, a fast/noop would never seed the rows -
-  // force a full build so the sample-data phase runs.
-  if (opts.sampleData && snapshot && snapshot.sampleDataApplied !== true && (decision.decision === 'fast' || decision.decision === 'noop')) {
-    decision = { ...decision, decision: 'full', reason: '--sample-data requested but the baseline did not seed rows \u2014 full build' };
-  }
-  // Protected configuration (configurationIdentity "stable-v1", or a binding store still holding configuration state) is checked only by
-  // the full build: its debt sweep, its opt-in-removed stop and its read-only preflight run there, before the first write, and its edits
-  // are applied there. The snapshot does not describe those rows (a bound row deleted, an unreadable store or an edit the protected path
-  // refuses all leave the spec's slices as they were), so a fast or no-op decision would report success over a pending obligation.
-  // build-model-app.js never runs this flow while its managed-create gate exists; this is the same rule for any other caller.
-  if (deps.managedCreateGate && (decision.decision === 'fast' || decision.decision === 'noop')) {
-    decision = { ...decision, decision: 'full', reason: PROTECTED_CONFIGURATION_FULL };
-  }
-  // commandStates are applied only by a full build (host/command-state-run.js commandStateMode): it reads every declared row and asks for
-  // approval of what it finds, which the snapshot cannot stand in for - a row edited in the designer since leaves the spec unchanged.
-  if (usesCommandStates(spec) && (decision.decision === 'fast' || decision.decision === 'noop')) {
-    decision = { ...decision, decision: 'full', reason: COMMAND_STATES_FULL };
-  }
+  const decision = withOverrides(decideChangedOnly({ annotatedSpec, snapshot, live, distrust }), { spec, opts, snapshot, managedCreateGate: deps.managedCreateGate });
+  // A classified run stops here, before its no-op, its invalidation or its claim, when what it reads now is not what it was classified and
+  // admitted on: switching branches would run a writer admission never saw.
+  if (classified && classificationMoved(classified, { snapshot, decision, annotatedSpec, store, ws })) return classificationStop(classified, log);
   log(`\u25b8 changed-only: ${decision.decision.toUpperCase()} \u2014 ${decision.reason}`);
 
   if (decision.decision === 'noop') {
@@ -412,7 +398,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     // deployedKeys: the pages the snapshot records its last verified apply deployed. The build checks the bindings of the pages it writes before it writes anything, and it writes a navigation target only
     // when the target is absent - which it learns only later, in its pages phase. So it is told which pages are there, and leaves their bindings unread; one it was told of and finds absent after all
     // (deleted in Maker since) it checks before it makes it (sdk-build.js, pagesMadeUnchecked).
-    const fastOpts = { ...fullApplyOpts(opts), phases: ['pages'], changedOnly: { fastApply: true, resolvedAppId: live.appId, skipSitemapFinalize: true, selectedKeys: decision.pageKeys, deployedKeys: deployedPageKeys(snapshot) } };
+    const fastOpts = { ...fullApplyOpts(opts), phases: ['pages'], changedOnly: { fastApply: true, resolvedAppId: live.appId, skipSitemapFinalize: true, selectedKeys: classified ? [...classified.selectedKeys] : decision.pageKeys, deployedKeys: deployedPageKeys(snapshot) } };
     const { r, moved } = await buildHolding(ws, inv.generation, log, () => deps.buildModelApp(spec, fastOpts, deps.buildDeps));
     // Re-bless ONLY on a fully successful apply whose mandatory page verify PASSED (a fast apply always
     // applies the pages phase, so verify is mandatory and r.verify is always set - a missing/failed verify
@@ -457,14 +443,17 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
     // blessed an app the teardown had just deleted. The claim's generation is what the baseline CAS
     // compares: a teardown landing during the build tombstones the placeholder, so the write is refused;
     // one that landed since the read above left its tombstone, so the claim is refused and nothing runs.
-    // `snapshot` stays null, so the baseline is assembled with no prior exactly as before.
-    const claim = store.claimBaselineSnapshot(ws, {
+    // `snapshot` stays null, so the baseline is assembled with no prior exactly as before. A classified run claims only over a proven
+    // absence (requireAbsent): a snapshot file it could not parse is not "none".
+    const identity = {
       orgId: live.orgId,
       envUrl: live.envUrl,
       appUniqueName: live.appUniqueName,
       appId: live.appId,
       solutionUniqueName: annotatedSpec.solution && annotatedSpec.solution.uniqueName,
-    });
+    };
+    if (classified && classified.observedState !== 'absent') return claimStop(classified, log);
+    const claim = classified ? store.claimBaselineSnapshot(ws, identity, { requireAbsent: true }) : store.claimBaselineSnapshot(ws, identity);
     if (!claim.ok) {
       const msg = `changed-only: could not claim the workspace for the first baseline (${claim.reason}) \u2014 aborting before any change`;
       log(`\u2717 ${msg}`);

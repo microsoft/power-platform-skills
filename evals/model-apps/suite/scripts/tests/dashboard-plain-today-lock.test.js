@@ -150,7 +150,8 @@ async function todays() {
 // cut out of the session when it took the facade's behaviours, joined the loaded set; reads, turns and requests are unchanged.
 // Modules b24f17a9ccca635d since readers reach the SDK's members where the SDK places them (engine/support/sdk-families.js, which joined
 // the loaded set); reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'b24f17a9ccca635d' });
+// The build entry and writer now check whether an apply declares grants. Even without any grants, these checks read inputs.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'b24f17a9ccca635d' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

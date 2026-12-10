@@ -10,6 +10,7 @@ const { appUniqueName } = require('../contract/app-unique-name.js');
 //     [n/total] \u2713 <label>        (created)
 //     [n/total] \u2298 <label>        (skipped - already exists)
 //     [n/total] \u2717 <label> - err  (failed)
+//     [n/total] \u2298 <label> (withheld)  (held back: not done, and the run ends incomplete)
 // In a dry-run (opts.apply false) the same grouping lists the plan with a \u25a2 marker. `opts.counts`
 // (optional) accumulates ok/skip/error totals so the caller can print a closing summary.
 function cliEmit(log, opts = {}) {
@@ -34,7 +35,7 @@ function cliEmit(log, opts = {}) {
       if (e.replaces && counts[e.replaces] > 0) counts[e.replaces] -= 1;
       counts[e.status] = (counts[e.status] || 0) + 1;
     }
-    const glyph = e.status === 'ok' ? '\u2713' : e.status === 'skip' ? '\u2298' : '\u2717';
+    const glyph = e.status === 'ok' ? '\u2713' : e.status === 'skip' || e.status === 'withheld' ? '\u2298' : '\u2717';
     const tail = e.status === 'error' ? ` \u2014 ${e.detail || ''}` : '';
     log(`  [${e.n}/${e.total}] ${glyph} ${e.label}${tail}`);
   };

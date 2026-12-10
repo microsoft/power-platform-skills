@@ -219,6 +219,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
   for (let attempt = 1; ; attempt++) {
     counts.ok = counts.skip = counts.error = 0; // summary reflects the final (successful) attempt
+    delete counts.withheld; // a withheld step ends its run, so only a halted attempt counts one
     if (stepTally) stepTally.reset();
     const declinedBefore = declinedCount();
     try {
@@ -265,6 +266,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         provisionSdk: deps.provisionSdk,
         owedLengths,
         createdTables, seededSamples,
+        // The read-only admission's verdict (engine/build/grant-admission.js), which the security phase requires of an apply that grants.
+        ...(opts.grantAdmission ? { grantAdmission: opts.grantAdmission } : {}),
         ...(opts.apply ? { retryFreshRead } : {}),
         apply: opts.apply,
         sampleData: opts.sampleData,

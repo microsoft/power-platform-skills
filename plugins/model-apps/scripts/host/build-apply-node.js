@@ -25,7 +25,7 @@ function hostApplyCaptures() {
   const plan = require('./build-plan-ports.js').hostCaptures();
   const { nodeTransport } = require('./node-transport.js');
   const { dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./dataverse-auth.js');
-  const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('./sdk-build.js'));
+  const { openApplyEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('./sdk-build.js'));
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('./app-spec.js'));
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
@@ -57,7 +57,7 @@ function hostApplyCaptures() {
     openJournal, readBaseline, baselineForBuild, persistAppliedBaseline: entry.persistAppliedBaseline,
     protectedConfigurationFull: () => require('./changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
     assertSnapshotInvalidated, applySnapshotStore,
-    createEngineEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
+    createEngineEntry: openApplyEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,
     inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
     probeWorkspaceBindingError, makerSdk: () => require('./maker-sdk.js'),
@@ -77,6 +77,7 @@ const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.m
  * apply first calls a member, so an engine that runs no apply never loads this module.
  */
 let nodePorts = null;
+const LEASE_EFFECTS = Object.freeze({ transientBeforeAdmission: true });
 function nodeApplyPorts() {
   if (nodePorts) return nodePorts;
   const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
@@ -86,7 +87,10 @@ function nodeApplyPorts() {
   // this lease too: the operation calls its lease port first, so a direct request is refused before it reads, signs in or writes.
   const appLease = (scope, operation) => {
     assertBuildWorkspace(scope.workspaceDir, { apply: true });
-    return withAppBuildLease(scope, operation);
+    // What this lease does before the apply's grant admission (engine/operations/app-build.js) is transient: it creates the workspace
+    // folder and takes and lets go of the lease file. Nothing a later run trusts (manifest, snapshot, receipts, approvals) is written by
+    // it, so the operation may answer a refused admission as having changed nothing; it is told so beside the lease.
+    return withAppBuildLease(scope, (buildLease) => operation(buildLease, LEASE_EFFECTS));
   };
   nodePorts = Object.freeze({ files: Object.freeze({ ...made.files, appLease }), environment: made.environment });
   return nodePorts;

@@ -44,6 +44,7 @@ const PLAN_OPTIONS = Object.freeze({
   publicationRisk: { check: isStrings, rebuild: asSet },
   configurationApprovals: { check: isStrings, rebuild: asSet },
   configurationRetirements: { check: isStrings, rebuild: asSet },
+  authorizedRoleGrants: { check: isStrings, rebuild: asSet },
   commandStateApprovals: {
     check: (v) => hasExactly(v, ['rows', 'tables']) && isStrings(v.rows) && isStrings(v.tables),
     rebuild: (v) => ({ rows: new Set(v.rows), tables: new Set(v.tables) }),
@@ -55,4 +56,15 @@ const PLAN_OPTIONS = Object.freeze({
   },
 });
 
-module.exports = { PLAN_OPTIONS };
+// Every grant:role: token must match a grant the spec declares, even when the maker also gave every key the build needs.
+// If the spec cannot be checked, or the checker cannot be loaded, no token is accepted. Only a request with tokens reaches the
+// checker, through build/plan-run.js, which loads it on demand: a require of it here would be listed in the operation catalogue
+// (engine/operations/index.js) and load with every plan and build, tokens or not.
+function grantTokenFindings(spec, tokens) {
+  if (!Array.isArray(tokens) || !tokens.length || !tokens.every(isString)) return [];
+  let problems;
+  try { problems = require('../../build/plan-run.js').checkGrantTokens(spec, tokens).problems; } catch { problems = ['the grant:role: approvals could not be checked against this spec']; }
+  return problems.map((problem) => ({ code: 'not-in-enum', path: ['options', 'authorizedRoleGrants'], problem }));
+}
+
+module.exports = { PLAN_OPTIONS, grantTokenFindings };

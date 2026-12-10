@@ -111,6 +111,9 @@ const WRITER_INVOCATION = Object.freeze({
   protectedHookups: Object.freeze(['get', 'set']),
   spentAcks: Object.freeze(['has', 'add']),
 });
+const WRITER_OPTIONAL_INVOCATION = Object.freeze({
+  admitted: Object.freeze(['has']),
+});
 
 /**
  * Take the writer's ports once, or refuse a writer composed without one of them: a TypeError coded PORT_MISSING naming each missing
@@ -159,7 +162,12 @@ function takeWriterPorts(where, ports) {
  * @returns {Readonly<{ protectedHookups: { get, set }, spentAcks: { has, add } }>}
  */
 function takeWriterInvocation(where, invocation) {
-  return takePorts(where, invocation, WRITER_INVOCATION);
+  // `admitted` (engine/build/entry-pair.js createInvocation: the grant decisions this invocation's pair minted) is optional here: an
+  // invocation without it admitted nothing, and the grant backstop (engine/build/grant-admission.js requireAdmission) then refuses every
+  // apply that grants. It is read after the two latches, so an invocation's latches are read in the order they always were.
+  const taken = takePorts(where, invocation, WRITER_INVOCATION);
+  const { admitted } = takePorts(where, invocation, {}, WRITER_OPTIONAL_INVOCATION);
+  return admitted === undefined ? taken : Object.freeze({ ...taken, admitted });
 }
 
 // Each a function that makes a new one: publicationBarrier() -> the attempt's publication barrier, commandStateObserver() -> the command

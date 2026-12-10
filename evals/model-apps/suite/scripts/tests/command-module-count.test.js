@@ -46,7 +46,9 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // require it at their top, so every plan loads it. 485 since engine/support/sdk-families.js, the table of the family each SDK read
 // member is placed in: the plan builds SDK sessions and their family tables, so every plan loads it. A usage answer reads no SDK:
 // the modules a usage answer loads take familiesOf through lazyFunctions, so help, verify and download keep their counts and
-// never load it (SDK_FAMILIES below).
+// never load it (SDK_FAMILIES below). The grant:role: approval keys (GRANT_KEYS below) are not in it: the sample spec declares no
+// grant, and its plan neither shows a key nor checks an --authorize grant:role: token, so it never loads the module that makes them.
+// A plan that does either loads it when it first needs it (a plan with a grant, and a stray token, below).
 const PINS = Object.freeze({
   help: { first: 207, exit: 207 },
   lint: { first: 109, exit: 109 },
@@ -56,6 +58,10 @@ const PINS = Object.freeze({
 });
 const SDK_FAMILIES = 'engine/support/sdk-families.js';
 const BUILD_APPLY_TOKEN = 'scripts/host/command-line-build.js';
+const GRANT_KEYS = 'engine/features/security/grant-approval.js';
+// A persona whose job reads a table the sample spec does not create, so its plan shows the grant's exact approval key.
+const PERSONA = Object.freeze({ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] });
+const PERSONA_KEY = 'grant:role:kitchen%20planner@root/contoso_project/read=businessUnit';
 
 const OPERATION_FILE = /^engine\/operations\/[^/]+\.js$/;
 const REGISTRY = ['engine/operations/index.js', 'engine/operations/registry.js'];
@@ -78,12 +84,15 @@ function run(script, args, dir) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, loaded, atFirstOutput, children };
 }
 
-function appFolder() {
+function appFolder(change = null) {
   const dir = makeTempDir('command-module-count-');
   fs.mkdirSync(path.join(dir, 'app'));
-  fs.copyFileSync(path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json'), path.join(dir, 'app', 'app-spec.json'));
+  const sample = path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json');
+  if (change) fs.writeFileSync(path.join(dir, 'app', 'app-spec.json'), JSON.stringify(change(JSON.parse(fs.readFileSync(sample, 'utf8'))), null, 2));
+  else fs.copyFileSync(sample, path.join(dir, 'app', 'app-spec.json'));
   return { dir, spec: `@${path.join(dir, 'app', 'app-spec.json')}` };
 }
+const DRY_PLAN = (spec, ...more) => ['--env', 'https://contoso.crm.dynamics.com', '--spec', spec, '--no-live-plan', ...more];
 
 function assertWithinPins(name, { loaded, atFirstOutput, children }) {
   assert.deepEqual(children, [], `${name} started a Node process of its own: its modules are a cost these pins do not count`);
@@ -130,11 +139,31 @@ test('a plan made from the spec alone loads the plan operation\'s descriptor and
   assertWithinPins('dry plan', ran);
   const { loaded } = ran;
   assert.ok(!loaded.includes(BUILD_APPLY_TOKEN), 'a dry plan does not mint a build apply token');
+  assert.ok(!loaded.includes(GRANT_KEYS), 'a plan that declares no grant and is handed no grant approval loaded the approval-key module');
   // The plan operation's descriptor, with the option list it shares with app.build (engine/operations/shared/); no other operation.
   assert.deepEqual(operationFilesOf(loaded), ['engine/operations/app-plan.js']);
   assert.ok(loaded.includes('engine/operations/shared/plan-options.js'), 'the plan\'s options are loaded with its descriptor (control)');
   // The writer is loaded whole, with the command's facade: every part a build step runs is there by the time the plan exits.
   for (const part of ['run', 'steps', 'data-model', 'forms', 'pages', 'publish']) assert.ok(loaded.includes(`engine/build/writer/${part}.js`), `the plan loaded the writer's ${part}`);
+});
+
+// The approval-key module loads where it is first needed. These two are what makes it needed in a plan, each in a fresh process.
+test('a plan with a grant on a table the spec does not create prints the grant\'s exact approval key', () => {
+  const { dir, spec } = appFolder((sample) => ({ ...sample, personas: [PERSONA] }));
+  const ran = run('build-model-app.js', DRY_PLAN(spec), dir);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /"ok":true,"dryRun":true,"livePlan":false/);
+  assert.ok(ran.stderr.includes(`Persona role 'Kitchen Planner': contoso_project \u2014 read at businessUnit. needs: --authorize ${PERSONA_KEY}\n`), ran.stderr);
+  assert.ok(ran.loaded.includes(GRANT_KEYS), 'the plan loaded the approval-key module to show the key (control)');
+});
+
+test('a grant approval handed to a plan whose spec declares no grant is refused, with the token and the reason', () => {
+  const { dir, spec } = appFolder();
+  const ran = run('build-model-app.js', DRY_PLAN(spec, '--authorize', PERSONA_KEY), dir);
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.equal(ran.stdout, '');
+  assert.ok(ran.stderr.startsWith(`\u2717 --authorize: --authorize ${PERSONA_KEY} matched no grant in this App Spec (no declared grant gives that role access to 'contoso_project')\nUsage: node scripts/build-model-app.js `), ran.stderr);
+  assert.ok(ran.loaded.includes(GRANT_KEYS), 'the token was checked by the approval-key module (control)');
 });
 
 for (const [name, script] of [['verify', 'verify-model-app.js'], ['download', 'download-model-app.js']]) {

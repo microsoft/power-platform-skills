@@ -37,7 +37,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
 require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport, PREPARE } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
-const { createEngineEntry, commandLineEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
+const { createEngineEntry, openApplyEntry, commandLineEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
 const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
@@ -227,7 +227,7 @@ const applyCaptures = () => ({
   applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
   assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
   gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-  probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp,
+  probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
 });
 
 // The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.
@@ -244,7 +244,7 @@ const progressReport = (line) => {
   const write = stream.write;
   return Reflect.apply(write, stream, [line()]);
 };
-const applyPortsOf = (make, commandLine) => applyPortsOver(commandLine === null ? applyCaptures : () => ({ ...applyCaptures(), createEngineEntry: () => commandLineEngineEntry(commandLine) }), progressReport, make); /* `commandLine` is main()'s token for the apply main() makes and null for every other: with it the apply's engine entry is the command line's own (host/sdk-build.js commandLineEngineEntry); without it the captures are this entry's own, as they always were */
+const applyPortsOf = (make, commandLine) => applyPortsOver(commandLine === null ? applyCaptures : () => ({ ...applyCaptures(), createEngineEntry: (binding) => commandLineEngineEntry(commandLine, binding) }), progressReport, make); /* `commandLine` is main()'s token for the apply main() makes and null for every other: with it the apply's engine entry is the command line's own (host/sdk-build.js commandLineEngineEntry), opened with the admission binding the apply hands it; without it the captures are this entry's own, whose apply opener (openApplyEntry) takes that binding too */
 
 function list(v) {
   return typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
@@ -399,7 +399,7 @@ async function main() {
     ...(authorization.webResourceOverwrite.size ? { authorizedWebResourceOverwrite: authorization.webResourceOverwrite } : {}),
     ...(authorization.publicationRisk.size ? { publicationRisk: authorization.publicationRisk } : {}),
     ...(authorization.configurationApprovals.size ? { configurationApprovals: authorization.configurationApprovals } : {}),
-    ...(authorization.configurationRetirements.size ? { configurationRetirements: authorization.configurationRetirements } : {}),
+    ...(authorization.configurationRetirements.size ? { configurationRetirements: authorization.configurationRetirements } : {}), ...(authorization.roleGrants && authorization.roleGrants.size ? { authorizedRoleGrants: authorization.roleGrants } : {}),
     ...(authorization.commandStateRows.size || authorization.commandStateTables.size ? { commandStateApprovals: { rows: authorization.commandStateRows, tables: authorization.commandStateTables } } : {}),
     nonInteractive: flags['non-interactive'] === true || envTruthy(process.env.POWER_PLATFORM_SKILLS_NONINTERACTIVE),
     languageCode,

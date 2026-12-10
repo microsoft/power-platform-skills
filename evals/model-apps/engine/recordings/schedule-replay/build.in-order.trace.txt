@@ -1,60 +1,78 @@
-# build: 412 sends, 412 releases, 204 record operations
-file write app/.maker-workspace/manifest.json #b46b8d750555
-file create app/.maker-workspace/apply-snapshot.lock #04b061c31374
-file create app/.maker-workspace/app-build.<hash1>.lock #d1df1f6c916e
-file remove app/.maker-workspace/apply-snapshot.lock
-s1 GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName #-
-s2 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
-  <- s1 200 #4b5a475f8d80
-  <- s2 200 #eb18317423c6
-s3 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
-s4 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s3 200 #c8b78defcc1b
+# build: 427 sends, 427 releases, 204 record operations
+s1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
+  <- s1 200 #20574a442957
+s2 GET /WhoAmI #-
+  <- s2 200 #6a9c6ea1ccdb
+s3 GET /roles?$select=roleid,name,ismanaged,_businessunitid_value&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002 #-
+  <- s3 200 #8fbdda9fb92e
+s4 GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002 #-
   <- s4 200 #c8b78defcc1b
-s5 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s6 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s7 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s8 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s5 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges #-
   <- s5 404 #6643b5c492f9
-  <- s6 404 #6643b5c492f9
-  <- s7 404 #6643b5c492f9
-  <- s8 404 #6643b5c492f9
+s6 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges #-
+  <- s6 404 #d181b855fd7f
+s7 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges #-
+  <- s7 404 #8040b28351ff
+s8 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges #-
+  <- s8 200 #18b0c30155df
+s9 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <new452> or _privilegeid_value eq <new453> or _privilegeid_value eq <new454> or _privilegeid_value eq <new455> or _privilegeid_value eq <new456> or _privilegeid_value eq <new457> #-
+  <- s9 200 #ee90fbcb3a99
+file write app/.maker-workspace/manifest.json #0c4220aa2553
+file create app/.maker-workspace/apply-snapshot.lock #7dec786a6416
+file create app/.maker-workspace/app-build.<hash1>.lock #a722bb976ce8
+file remove app/.maker-workspace/apply-snapshot.lock
+s10 GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName #-
+s11 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
+  <- s10 200 #4b5a475f8d80
+  <- s11 200 #eb18317423c6
+s12 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
+s13 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s12 200 #c8b78defcc1b
+  <- s13 200 #c8b78defcc1b
+s14 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s15 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s16 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s17 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+  <- s14 404 #6643b5c492f9
+  <- s15 404 #6643b5c492f9
+  <- s16 404 #6643b5c492f9
+  <- s17 404 #6643b5c492f9
 log
 log+ ▶ solution
-s9 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
-  <- s9 200 #c8b78defcc1b
-s10 GET /EntityDefinitions(LogicalName='publisher')?$select=EntitySetName #-
-  <- s10 200 #43877365d9cd
-s11 GET /publishers?$select=publisherid&$filter=customizationprefix eq 'contoso'&$top=1 #-
-  <- s11 200 #c8b78defcc1b
-s12 POST /publishers #cc8f3f454051
-  <- s12 204 #df286e517243
-s13 POST /solutions #de3fa9f8835c
-  <- s13 204 #09e7c797c71f
+s18 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
+  <- s18 200 #c8b78defcc1b
+s19 GET /EntityDefinitions(LogicalName='publisher')?$select=EntitySetName #-
+  <- s19 200 #43877365d9cd
+s20 GET /publishers?$select=publisherid&$filter=customizationprefix eq 'contoso'&$top=1 #-
+  <- s20 200 #c8b78defcc1b
+s21 POST /publishers #cc8f3f454051
+  <- s21 204 #df286e517243
+s22 POST /solutions #de3fa9f8835c
+  <- s22 204 #09e7c797c71f
 log   [1/58] ✓ solution ContosoKitchen
 log
 log+ ▶ data-model
-s14 GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId #-
-  <- s14 404 #874c789343d8
-s15 POST /GlobalOptionSetDefinitions #b7254fb5a498 solution=ContosoKitchen
-  <- s15 204 #4bbe0b888fa7
+s23 GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId #-
+  <- s23 404 #874c789343d8
+s24 POST /GlobalOptionSetDefinitions #b7254fb5a498 solution=ContosoKitchen
+  <- s24 204 #4bbe0b888fa7
 log   [2/58] ✓ global choice contoso_stage
-s16 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #-
-  <- s16 404 #6643b5c492f9
-s17 POST /EntityDefinitions #4f827c458e87 solution=ContosoKitchen
-  <- s17 204 #ad0d200245bc
-s18 GET /EntityDefinitions(<new10>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
-  <- s18 200 #cf7f1b86ce39
+s25 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #-
+  <- s25 404 #6643b5c492f9
+s26 POST /EntityDefinitions #4f827c458e87 solution=ContosoKitchen
+  <- s26 204 #ad0d200245bc
+s27 GET /EntityDefinitions(<new10>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
+  <- s27 200 #cf7f1b86ce39
 log   [3/58] ✓ table contoso_project
-s19 POST /$batch #16cbce0f96e7 content-type=multipart/mixed;boundary=batch_<new101>
-  <- s19 200 #60ed55b62c5e
-s20 GET /EntityDefinitions(<new10>)/Attributes?$select=MetadataId,LogicalName #-
-  <- s20 200 #3c16c624d5d0
+s28 POST /$batch #16cbce0f96e7 content-type=multipart/mixed;boundary=batch_<new101>
+  <- s28 200 #60ed55b62c5e
+s29 GET /EntityDefinitions(<new10>)/Attributes?$select=MetadataId,LogicalName #-
+  <- s29 200 #3c16c624d5d0
 log   [4/58] ✓ column contoso_project.contoso_email (Text)
 log   [5/58] ✓ column contoso_project.contoso_notes (Memo)
 log   [6/58] ✓ column contoso_project.contoso_priority (Choice)
-s21 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #52f1af3602d7 solution=ContosoKitchen
-  <- s21 204 #de0b684c3856
+s30 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #52f1af3602d7 solution=ContosoKitchen
+  <- s30 204 #de0b684c3856
 log   [7/58] ✓ column contoso_project.contoso_stage (Choice)
 log   [8/58] ✓ column contoso_project.contoso_labels (MultiChoice)
 log   [9/58] ✓ column contoso_project.contoso_billable (Boolean)
@@ -65,1054 +83,1066 @@ log   [13/58] ✓ column contoso_project.contoso_bytes (BigInt)
 log   [14/58] ✓ column contoso_project.contoso_rate (Decimal)
 log   [15/58] ✓ column contoso_project.contoso_score (Double)
 log   [16/58] ✓ column contoso_project.contoso_ref (AutoNumber)
-s22 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #0b59a776cbae solution=ContosoKitchen
-  <- s22 204 #6c829c8183cc
+s31 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #0b59a776cbae solution=ContosoKitchen
+  <- s31 204 #6c829c8183cc
 log   [17/58] ✓ column contoso_project.contoso_contract (File)
-s23 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #425ea5d98cca solution=ContosoKitchen
-  <- s23 204 #58d745235efa
+s32 POST /EntityDefinitions(LogicalName='contoso_project')/Attributes #425ea5d98cca solution=ContosoKitchen
+  <- s32 204 #58d745235efa
 log   [18/58] ✓ column contoso_project.contoso_logo (Image)
-s24 POST /InsertStatusValue #7de74fe1fbc3 solution=ContosoKitchen
-  <- s24 200 #284e7f086aa5
+s33 POST /InsertStatusValue #7de74fe1fbc3 solution=ContosoKitchen
+  <- s33 200 #284e7f086aa5
 log   [19/58] ✓ status reason contoso_project: In Review
-s25 POST /EntityDefinitions(LogicalName='contoso_project')/Keys #db6ec050d4d6 solution=ContosoKitchen
-  <- s25 204 #0504d2534610
+s34 POST /EntityDefinitions(LogicalName='contoso_project')/Keys #db6ec050d4d6 solution=ContosoKitchen
+  <- s34 204 #0504d2534610
 log   [20/58] ✓ alt key contoso_project.contoso_emailkey
-s26 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName #-
-  <- s26 404 #d181b855fd7f
-s27 POST /EntityDefinitions #629031069b81 solution=ContosoKitchen
-  <- s27 204 #133cab57727b
-s28 GET /EntityDefinitions(<new175>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
-  <- s28 200 #cd20bd3451ee
+s35 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName #-
+  <- s35 404 #d181b855fd7f
+s36 POST /EntityDefinitions #629031069b81 solution=ContosoKitchen
+  <- s36 204 #133cab57727b
+s37 GET /EntityDefinitions(<new175>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
+  <- s37 200 #cd20bd3451ee
 log   [21/58] ✓ table contoso_task
-s29 GET /EntityDefinitions(LogicalName='contoso_task') #-
-  <- s29 200 #99734e40659c
-s30 PUT /EntityDefinitions(<new175>) #99c43b9e73cd solution=ContosoKitchen
-  <- s30 204 #01ba4719c80b
+s38 GET /EntityDefinitions(LogicalName='contoso_task') #-
+  <- s38 200 #99734e40659c
+s39 PUT /EntityDefinitions(<new175>) #99c43b9e73cd solution=ContosoKitchen
+  <- s39 204 #01ba4719c80b
 log   [22/58] ✓ enable quick create on contoso_task
-s31 POST /$batch #41384f7a7967 content-type=multipart/mixed;boundary=batch_<new269>
-  <- s31 200 #687fa5871b18
-s32 GET /EntityDefinitions(<new175>)/Attributes?$select=MetadataId,LogicalName #-
-  <- s32 200 #fe10bf429b69
+s40 POST /$batch #41384f7a7967 content-type=multipart/mixed;boundary=batch_<new269>
+  <- s40 200 #687fa5871b18
+s41 GET /EntityDefinitions(<new175>)/Attributes?$select=MetadataId,LogicalName #-
+  <- s41 200 #fe10bf429b69
 log   [23/58] ✓ column contoso_task.contoso_hours (Integer)
 log   [24/58] ✓ column contoso_task.contoso_done (Boolean)
-s33 POST /CreateCustomerRelationships #718cb9ec7d6d solution=ContosoKitchen
-  <- s33 200 #2580a1252198
+s42 POST /CreateCustomerRelationships #718cb9ec7d6d solution=ContosoKitchen
+  <- s42 200 #2580a1252198
 log   [25/58] ✓ column contoso_task.contoso_customer (Customer)
-s34 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,EntitySetName #-
-  <- s34 404 #8040b28351ff
-s35 POST /EntityDefinitions #14fe9709cb1f solution=ContosoKitchen
-  <- s35 204 #8030d5c9d610
-s36 GET /EntityDefinitions(<new295>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
-  <- s36 200 #586055968c29
+s43 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,EntitySetName #-
+  <- s43 404 #8040b28351ff
+s44 POST /EntityDefinitions #14fe9709cb1f solution=ContosoKitchen
+  <- s44 204 #8030d5c9d610
+s45 GET /EntityDefinitions(<new295>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
+  <- s45 200 #586055968c29
 log   [26/58] ✓ table contoso_tag
-s37 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
-  <- s37 200 #c8b78defcc1b
-s38 POST /RelationshipDefinitions #d6b5cbe7cc17 solution=ContosoKitchen
-  <- s38 204 #4a89e26de4ed
+s46 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
+  <- s46 200 #c8b78defcc1b
+s47 POST /RelationshipDefinitions #d6b5cbe7cc17 solution=ContosoKitchen
+  <- s47 204 #4a89e26de4ed
 log   [27/58] ✓ relationship 1:N contoso_project->contoso_task
-s39 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
-  <- s39 200 #67ae9b342cb0
-s40 POST /RelationshipDefinitions #68495f5420cb solution=ContosoKitchen
-  <- s40 204 #6373f08af60a
+s48 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
+  <- s48 200 #67ae9b342cb0
+s49 POST /RelationshipDefinitions #68495f5420cb solution=ContosoKitchen
+  <- s49 204 #6373f08af60a
 log   [28/58] ✓ relationship 1:N contoso_project->contoso_project
-s41 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
-  <- s41 200 #c8b78defcc1b
-s42 POST /RelationshipDefinitions #cbc65cd9dbcf solution=ContosoKitchen
-  <- s42 204 #c6cdd6e234de
+s50 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
+  <- s50 200 #c8b78defcc1b
+s51 POST /RelationshipDefinitions #cbc65cd9dbcf solution=ContosoKitchen
+  <- s51 204 #c6cdd6e234de
 log   [29/58] ✓ relationship N:N contoso_task<->contoso_tag
 log
 log+ ▶ sample-data
-s43 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #-
-  <- s43 200 #bd995d65c2dc
-s44 GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' #-
-  <- s44 200 #c8b78defcc1b
-s45 POST /contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple #0ba92c8db11b solution=ContosoKitchen
-  <- s45 200 #0464e3d7727a
+s52 GET /EntityDefinitions(LogicalName='contoso_project')?$select=EntitySetName,PrimaryIdAttribute #-
+  <- s52 200 #bd995d65c2dc
+s53 GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' #-
+  <- s53 200 #c8b78defcc1b
+s54 POST /contoso_projects/Microsoft.Dynamics.CRM.CreateMultiple #0ba92c8db11b solution=ContosoKitchen
+  <- s54 200 #0464e3d7727a
 log   [30/58] ✓ 1 record(s) -> contoso_project
-s46 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute #-
-  <- s46 200 #edf9c5274fe1
-s47 GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' #-
-  <- s47 200 #c8b78defcc1b
-s48 POST /contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple #6490cd5da148 solution=ContosoKitchen
-  <- s48 200 #68e2527d9aa7
+s55 GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute #-
+  <- s55 200 #edf9c5274fe1
+s56 GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' #-
+  <- s56 200 #c8b78defcc1b
+s57 POST /contoso_tasks/Microsoft.Dynamics.CRM.CreateMultiple #6490cd5da148 solution=ContosoKitchen
+  <- s57 200 #68e2527d9aa7
 log   [31/58] ✓ 1 record(s) -> contoso_task
-s49 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName #-
-  <- s49 200 #5416f2859ac7
-s50 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
-  <- s50 200 #c8b78defcc1b
+s58 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName #-
+  <- s58 200 #5416f2859ac7
+s59 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
+  <- s59 200 #c8b78defcc1b
 log
 log+ ▶ web-resources
-s51 POST /webresourceset #8775c2016bf4
-  <- s51 204 #67864e55f83f
-s52 POST /PublishXml #bf490307bb0a publish=importexportxml(webresources(webresource=#id))
-  <- s52 204 #01ba4719c80b
-s53 GET /webresourceset(<new477>)?$select=content #-
-  <- s53 200 #8221b1095533
-s54 POST /AddSolutionComponent #da06249e355f
-  <- s54 200 #c6abba8bf33d
-log   [32/58] ✓ web resource contoso_project.js (js)
-s55 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
-  <- s55 200 #c8b78defcc1b
-s56 POST /webresourceset #859f2b2537ee
-  <- s56 204 #cb139fae8d91
-s57 POST /PublishXml #a60e5a37b6e3 publish=importexportxml(webresources(webresource=#id))
-  <- s57 204 #01ba4719c80b
-s58 GET /webresourceset(<new480>)?$select=content #-
-  <- s58 200 #b9c32de59fc7
-s59 POST /AddSolutionComponent #1ac336005187
-  <- s59 200 #937c8599c268
-log   [33/58] ✓ web resource contoso_projecticon.svg (svg)
-s60 GET /EntityDefinitions(LogicalName='contoso_project') #-
-  <- s60 200 #b7fa3320ea13
-s61 PUT /EntityDefinitions(<new10>) #d4acd0ee0b76
+s60 POST /webresourceset #8775c2016bf4
+  <- s60 204 #67864e55f83f
+s61 POST /PublishXml #bf490307bb0a publish=importexportxml(webresources(webresource=#id))
   <- s61 204 #01ba4719c80b
-s62 POST /PublishXml #bfd12d2a7782 publish=importexportxml(entities(entity=contoso_project))
-  <- s62 204 #01ba4719c80b
+s62 GET /webresourceset(<new477>)?$select=content #-
+  <- s62 200 #8221b1095533
+s63 POST /AddSolutionComponent #da06249e355f
+  <- s63 200 #c6abba8bf33d
+log   [32/58] ✓ web resource contoso_project.js (js)
+s64 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
+  <- s64 200 #c8b78defcc1b
+s65 POST /webresourceset #859f2b2537ee
+  <- s65 204 #cb139fae8d91
+s66 POST /PublishXml #a60e5a37b6e3 publish=importexportxml(webresources(webresource=#id))
+  <- s66 204 #01ba4719c80b
+s67 GET /webresourceset(<new480>)?$select=content #-
+  <- s67 200 #b9c32de59fc7
+s68 POST /AddSolutionComponent #1ac336005187
+  <- s68 200 #937c8599c268
+log   [33/58] ✓ web resource contoso_projecticon.svg (svg)
+s69 GET /EntityDefinitions(LogicalName='contoso_project') #-
+  <- s69 200 #b7fa3320ea13
+s70 PUT /EntityDefinitions(<new10>) #d4acd0ee0b76
+  <- s70 204 #01ba4719c80b
+s71 POST /PublishXml #bfd12d2a7782 publish=importexportxml(entities(entity=contoso_project))
+  <- s71 204 #01ba4719c80b
 log   [34/58] ✓ table icon for contoso_project
-s63 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s64 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s65 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s66 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-  <- s63 200 #c48bda858a00
-  <- s64 200 #8a4cb89ff20a
-  <- s65 200 #9e7bd5a335cc
-  <- s66 200 #fa0364580232
+s72 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s73 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s74 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s75 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+  <- s72 200 #c48bda858a00
+  <- s73 200 #8a4cb89ff20a
+  <- s74 200 #9e7bd5a335cc
+  <- s75 200 #fa0364580232
 log
 log+ ▶ views
-s67 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
-  <- s67 200 #ee1b77ea29ef
-s68 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=2 #-
-s69 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=2 #-
-s70 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=2 #-
-  <- s68 200 #c8b78defcc1b
-  <- s69 200 #c8b78defcc1b
-  <- s70 200 #c8b78defcc1b
+s76 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
+  <- s76 200 #ee1b77ea29ef
+s77 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=2 #-
+s78 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=2 #-
+s79 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=2 #-
+  <- s77 200 #c8b78defcc1b
+  <- s78 200 #c8b78defcc1b
+  <- s79 200 #c8b78defcc1b
 file write app/.maker-workspace/views/<new486>.json #e9d7adff9c4e
 file write app/.maker-workspace/views/<new487>.json #ba3ea2dbc380
 file write app/.maker-workspace/views/<new488>.json #73e2dba02446
-file replace app/.maker-workspace/manifest.json #95bdc3eac907
-file replace app/.maker-workspace/manifest.json #1cc4185cc4b2
-file replace app/.maker-workspace/manifest.json #af02fdb72884
-s71 GET /EntityDefinitions(LogicalName='contoso_project')?$select=ObjectTypeCode #-
-  <- s71 200 #b71e1a7f8d59
-s72 POST /savedqueries?$select=savedqueryid #cf9f6d446e58 prefer=return=representation
-  <- s72 201 #47e5d0317d60
-s73 GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode #-
-  <- s73 200 #87015d43bf0e
+file replace app/.maker-workspace/manifest.json #6f0b15b528c8
+file replace app/.maker-workspace/manifest.json #fce6a5430523
+file replace app/.maker-workspace/manifest.json #d8d76361108d
+s80 GET /EntityDefinitions(LogicalName='contoso_project')?$select=ObjectTypeCode #-
+  <- s80 200 #b71e1a7f8d59
+s81 POST /savedqueries?$select=savedqueryid #cf9f6d446e58 prefer=return=representation
+  <- s81 201 #47e5d0317d60
+s82 GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode #-
+  <- s82 200 #87015d43bf0e
 file replace app/.maker-workspace/views/<new486>.json #e9d7adff9c4e
-s74 POST /savedqueries?$select=savedqueryid #59f41bd8d648 prefer=return=representation
-  <- s74 201 #6e954c065ded
-s75 GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode #-
-file replace app/.maker-workspace/manifest.json #af02fdb72884
-  <- s75 200 #87015d43bf0e
+s83 POST /savedqueries?$select=savedqueryid #59f41bd8d648 prefer=return=representation
+  <- s83 201 #6e954c065ded
+s84 GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode #-
+file replace app/.maker-workspace/manifest.json #d8d76361108d
+  <- s84 200 #87015d43bf0e
 file replace app/.maker-workspace/views/<new487>.json #ba3ea2dbc380
-s76 POST /savedqueries?$select=savedqueryid #3fb6632020b4 prefer=return=representation
-  <- s76 201 #bc0877870861
+s85 POST /savedqueries?$select=savedqueryid #3fb6632020b4 prefer=return=representation
+  <- s85 201 #bc0877870861
 file write app/.maker-workspace/.metadata/views/<new486>.baseline.json #e9d7adff9c4e
-file replace app/.maker-workspace/manifest.json #af02fdb72884
-file write app/.maker-workspace/.metadata/views/<new486>.meta.json #ae7fc2960520
+file replace app/.maker-workspace/manifest.json #d8d76361108d
+file write app/.maker-workspace/.metadata/views/<new486>.meta.json #ad3e4e2d2b7c
 file replace app/.maker-workspace/views/<new488>.json #73e2dba02446
 file write app/.maker-workspace/.metadata/views/<new487>.baseline.json #ba3ea2dbc380
-s77 POST /AddSolutionComponent #6c4bffa56950
-  <- s77 200 #ccd720dd0501
-file replace app/.maker-workspace/manifest.json #af02fdb72884
-file write app/.maker-workspace/.metadata/views/<new487>.meta.json #c0c361407ae0
+s86 POST /AddSolutionComponent #6c4bffa56950
+  <- s86 200 #ccd720dd0501
+file replace app/.maker-workspace/manifest.json #d8d76361108d
+file write app/.maker-workspace/.metadata/views/<new487>.meta.json #fb6fc5c6ea90
 log   [35/58] ✓ view "Open Projects"
 file write app/.maker-workspace/.metadata/views/<new488>.baseline.json #73e2dba02446
-s78 POST /AddSolutionComponent #8b87727b57ab
-  <- s78 200 #104ffb04f1bb
-file write app/.maker-workspace/.metadata/views/<new488>.meta.json #89247a253071
+s87 POST /AddSolutionComponent #8b87727b57ab
+  <- s87 200 #104ffb04f1bb
+file write app/.maker-workspace/.metadata/views/<new488>.meta.json #9d6fa26981d6
 log   [36/58] ✓ view "Open Tasks"
-s79 POST /AddSolutionComponent #88ea73515d95
-  <- s79 200 #ca088e8aac63
+s88 POST /AddSolutionComponent #88ea73515d95
+  <- s88 200 #ca088e8aac63
 log   [37/58] ✓ view "My Open Tasks"
-s80 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 #-
-  <- s80 200 #8d1a01b7f315
-s81 GET /savedqueries(<new89>)?$select=savedqueryid #-
-  <- s81 200 #ac36607bccd3
-s82 GET /savedqueries(<new89>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s82 200 #50b723767f78
+s89 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 #-
+  <- s89 200 #8d1a01b7f315
+s90 GET /savedqueries(<new89>)?$select=savedqueryid #-
+  <- s90 200 #ac36607bccd3
+s91 GET /savedqueries(<new89>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
+  <- s91 200 #50b723767f78
 file write app/.maker-workspace/views/<new89>.json #67d3db92b947
 file write app/.maker-workspace/.metadata/views/<new89>.baseline.json #67d3db92b947
-file write app/.maker-workspace/.metadata/views/<new89>.meta.json #071f0ad55b40
+file write app/.maker-workspace/.metadata/views/<new89>.meta.json #fab47f4034d2
 file replace app/.maker-workspace/views/<new89>.json #2236096863c2
-s83 PATCH /savedqueries(<new89>)?$select=savedqueryid #7b3d43d4b45f if-match=W/"5318" prefer=return=representation
-  <- s83 200 #e324b8e41132
+s92 PATCH /savedqueries(<new89>)?$select=savedqueryid #7b3d43d4b45f if-match=W/"5318" prefer=return=representation
+  <- s92 200 #e324b8e41132
 file replace app/.maker-workspace/.metadata/views/<new89>.baseline.json #2236096863c2
-file replace app/.maker-workspace/.metadata/views/<new89>.meta.json #48e8c3f5f286
-s84 GET /savedqueries(<new90>)?$select=savedqueryid #-
-  <- s84 200 #8f47bc6e2113
-s85 GET /savedqueries(<new90>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s85 200 #a7ec4a205f50
+file replace app/.maker-workspace/.metadata/views/<new89>.meta.json #57b6a6ace3ec
+s93 GET /savedqueries(<new90>)?$select=savedqueryid #-
+  <- s93 200 #8f47bc6e2113
+s94 GET /savedqueries(<new90>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
+  <- s94 200 #a7ec4a205f50
 file write app/.maker-workspace/views/<new90>.json #4ccd8e773dc7
 file write app/.maker-workspace/.metadata/views/<new90>.baseline.json #4ccd8e773dc7
-file write app/.maker-workspace/.metadata/views/<new90>.meta.json #b36183988c88
+file write app/.maker-workspace/.metadata/views/<new90>.meta.json #68d569fdf3b1
 file replace app/.maker-workspace/views/<new90>.json #1f91b6027e09
-s86 PATCH /savedqueries(<new90>)?$select=savedqueryid #85499ee8a463 if-match=W/"5319" prefer=return=representation
-  <- s86 200 #18f7ef084baf
+s95 PATCH /savedqueries(<new90>)?$select=savedqueryid #85499ee8a463 if-match=W/"5319" prefer=return=representation
+  <- s95 200 #18f7ef084baf
 file replace app/.maker-workspace/.metadata/views/<new90>.baseline.json #1f91b6027e09
-file replace app/.maker-workspace/.metadata/views/<new90>.meta.json #b9a40a556d8e
-file replace app/.maker-workspace/manifest.json #d5301aa875f9
+file replace app/.maker-workspace/.metadata/views/<new90>.meta.json #2cbd1aeb5cf4
+file replace app/.maker-workspace/manifest.json #071369b07744
 log   [38/58] ✓ enrich default views for contoso_project
-s87 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 #-
-  <- s87 200 #94220d6bdc40
-s88 GET /savedqueries(<new254>)?$select=savedqueryid #-
-  <- s88 200 #d4a5d5f50ec8
-s89 GET /savedqueries(<new254>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s89 200 #67eca39cf262
+s96 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 #-
+  <- s96 200 #94220d6bdc40
+s97 GET /savedqueries(<new254>)?$select=savedqueryid #-
+  <- s97 200 #d4a5d5f50ec8
+s98 GET /savedqueries(<new254>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
+  <- s98 200 #67eca39cf262
 file write app/.maker-workspace/views/<new254>.json #88dbc1ec00a5
 file write app/.maker-workspace/.metadata/views/<new254>.baseline.json #88dbc1ec00a5
-file write app/.maker-workspace/.metadata/views/<new254>.meta.json #0d185d2122f5
+file write app/.maker-workspace/.metadata/views/<new254>.meta.json #0b6b5a65cfa3
 file replace app/.maker-workspace/views/<new254>.json #f9fc63d4dd96
-s90 PATCH /savedqueries(<new254>)?$select=savedqueryid #70b33a9f1700 if-match=W/"5268" prefer=return=representation
-  <- s90 200 #1dfb4d81a503
+s99 PATCH /savedqueries(<new254>)?$select=savedqueryid #70b33a9f1700 if-match=W/"5268" prefer=return=representation
+  <- s99 200 #1dfb4d81a503
 file replace app/.maker-workspace/.metadata/views/<new254>.baseline.json #f9fc63d4dd96
-file replace app/.maker-workspace/.metadata/views/<new254>.meta.json #46db5bcc5767
-s91 GET /savedqueries(<new255>)?$select=savedqueryid #-
-  <- s91 200 #18ef077f9560
-s92 GET /savedqueries(<new255>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s92 200 #05eb79c4af3a
+file replace app/.maker-workspace/.metadata/views/<new254>.meta.json #eb7cfb09a0d3
+s100 GET /savedqueries(<new255>)?$select=savedqueryid #-
+  <- s100 200 #18ef077f9560
+s101 GET /savedqueries(<new255>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
+  <- s101 200 #05eb79c4af3a
 file write app/.maker-workspace/views/<new255>.json #04b8586bbd66
 file write app/.maker-workspace/.metadata/views/<new255>.baseline.json #04b8586bbd66
-file write app/.maker-workspace/.metadata/views/<new255>.meta.json #b927c3724b58
+file write app/.maker-workspace/.metadata/views/<new255>.meta.json #767e96ad30b0
 file replace app/.maker-workspace/views/<new255>.json #115c304c8856
-s93 PATCH /savedqueries(<new255>)?$select=savedqueryid #1776a3964755 if-match=W/"5270" prefer=return=representation
-  <- s93 200 #5b05e28a4623
+s102 PATCH /savedqueries(<new255>)?$select=savedqueryid #1776a3964755 if-match=W/"5270" prefer=return=representation
+  <- s102 200 #5b05e28a4623
 file replace app/.maker-workspace/.metadata/views/<new255>.baseline.json #115c304c8856
-file replace app/.maker-workspace/.metadata/views/<new255>.meta.json #3e2413c9616a
-file replace app/.maker-workspace/manifest.json #c9a57103da4b
+file replace app/.maker-workspace/.metadata/views/<new255>.meta.json #7d617931babd
+file replace app/.maker-workspace/manifest.json #f0325a01219f
 log   [39/58] ✓ enrich default views for contoso_task
-s94 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
-  <- s94 200 #89ecfadbdf14
-s95 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
-  <- s95 200 #c8b78defcc1b
+s103 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
+  <- s103 200 #89ecfadbdf14
+s104 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
+  <- s104 200 #c8b78defcc1b
 log
 log+ ▶ charts
 file write app/.maker-workspace/charts/<new492>.json #bc8e170bb785
-file replace app/.maker-workspace/manifest.json #d36b05f8b551
-s96 POST /savedqueryvisualizations?$select=savedqueryvisualizationid #b23b7c195c28 prefer=return=representation
-  <- s96 201 #5cde5e5b6432
+file replace app/.maker-workspace/manifest.json #2361e605b15b
+s105 POST /savedqueryvisualizations?$select=savedqueryvisualizationid #b23b7c195c28 prefer=return=representation
+  <- s105 201 #5cde5e5b6432
 file replace app/.maker-workspace/charts/<new492>.json #bc8e170bb785
-file replace app/.maker-workspace/manifest.json #d36b05f8b551
+file replace app/.maker-workspace/manifest.json #2361e605b15b
 file write app/.maker-workspace/.metadata/charts/<new492>.baseline.json #bc8e170bb785
-file write app/.maker-workspace/.metadata/charts/<new492>.meta.json #51d2a7b0570d
-s97 POST /AddSolutionComponent #9d06c4c1782a
-  <- s97 200 #5656d3057a1a
+file write app/.maker-workspace/.metadata/charts/<new492>.meta.json #5d205d8e193a
+s106 POST /AddSolutionComponent #9d06c4c1782a
+  <- s106 200 #5656d3057a1a
 log   [40/58] ✓ chart "Projects by Priority"
 log
 log+ ▶ forms
-s98 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #-
-  <- s98 200 #6f8d6567e2c7
-s99 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
-s100 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
-s101 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
-s102 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
-  <- s99 200 #c8b78defcc1b
-  <- s100 200 #c8b78defcc1b
-  <- s101 200 #c8b78defcc1b
-  <- s102 200 #c8b78defcc1b
+s107 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #-
+  <- s107 200 #6f8d6567e2c7
+s108 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
+s109 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
+s110 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
+s111 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
+  <- s108 200 #c8b78defcc1b
+  <- s109 200 #c8b78defcc1b
+  <- s110 200 #c8b78defcc1b
+  <- s111 200 #c8b78defcc1b
 file write app/.maker-workspace/forms/<new494>.json #f8e0f81fb7d5
 file write app/.maker-workspace/forms/<new496>.json #86087b0d0d66
 file write app/.maker-workspace/forms/<new498>.json #5e35be581e2c
 file write app/.maker-workspace/forms/<new500>.json #6366d3759cc7
-file replace app/.maker-workspace/manifest.json #8fc1a284ef79
-file replace app/.maker-workspace/manifest.json #2a041cd6fdc5
-file replace app/.maker-workspace/manifest.json #7f022c5c4e09
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #6723dc6b0702
+file replace app/.maker-workspace/manifest.json #2ff0e68018fc
+file replace app/.maker-workspace/manifest.json #4d9e7e898ab6
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new494>.json #d3b538ed4700
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new496>.json #3410a5edb56c
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new498>.json #0c0a81638260
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new500>.json #b5b52da9f439
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new494>.json #060eaf9d1824
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new496>.json #5a3832f4c9d6
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new498>.json #4704958afec3
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new500>.json #bc18efc9a2a9
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file remove app/.maker-workspace/.metadata/entities/
-s103 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
-  <- s103 200 #967858d04a1c
+s112 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
+  <- s112 200 #967858d04a1c
 file replace app/.maker-workspace/forms/<new494>.json #b7edbc984632
-s104 POST /systemforms?$select=formid #9ab1502065d9 prefer=return=representation
-s105 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
-  <- s105 200 #5ebda02be44f
-  <- s104 201 #3cb425fbe148
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-s106 POST /systemforms?$select=formid #339c643b1da8 prefer=return=representation
-  <- s106 201 #3d87234e8fe3
+s113 POST /systemforms?$select=formid #9ab1502065d9 prefer=return=representation
+s114 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
+  <- s114 200 #5ebda02be44f
+  <- s113 201 #3cb425fbe148
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+s115 POST /systemforms?$select=formid #339c643b1da8 prefer=return=representation
+  <- s115 201 #3d87234e8fe3
 file replace app/.maker-workspace/forms/<new496>.json #5a3832f4c9d6
-s107 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
-  <- s107 200 #967858d04a1c
+s116 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
+  <- s116 200 #967858d04a1c
 file replace app/.maker-workspace/forms/<new498>.json #4704958afec3
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-s108 POST /systemforms?$select=formid #4676e9c8fab0 prefer=return=representation
-  <- s108 201 #d490e0495b08
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+s117 POST /systemforms?$select=formid #4676e9c8fab0 prefer=return=representation
+  <- s117 201 #d490e0495b08
 file write app/.maker-workspace/.metadata/forms/<new496>.baseline.json #5a3832f4c9d6
 file replace app/.maker-workspace/forms/<new500>.json #bc18efc9a2a9
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-file write app/.maker-workspace/.metadata/forms/<new496>.meta.json #cd978b3fa080
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+file write app/.maker-workspace/.metadata/forms/<new496>.meta.json #d2b2633a3b7c
 file write app/.maker-workspace/.metadata/forms/<new498>.baseline.json #4704958afec3
-s109 POST /AddSolutionComponent #cf18bedfd74d
-  <- s109 200 #f69f9b601de2
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-file write app/.maker-workspace/.metadata/forms/<new498>.meta.json #5088b0e56835
+s118 POST /AddSolutionComponent #cf18bedfd74d
+  <- s118 200 #f69f9b601de2
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+file write app/.maker-workspace/.metadata/forms/<new498>.meta.json #5ff08f01f5c1
 log   [42/58] ✓ form "Task Quick Create"
 file write app/.maker-workspace/.metadata/forms/<new500>.baseline.json #bc18efc9a2a9
-s110 POST /AddSolutionComponent #c3953e9ea4ed
-  <- s110 200 #2eb15dfe5b59
-file write app/.maker-workspace/.metadata/forms/<new500>.meta.json #fd150eff9115
+s119 POST /AddSolutionComponent #c3953e9ea4ed
+  <- s119 200 #2eb15dfe5b59
+file write app/.maker-workspace/.metadata/forms/<new500>.meta.json #519e3b1be238
 log   [43/58] ✓ form "Project Card"
-s111 POST /AddSolutionComponent #772a44e3a910
-  <- s111 200 #699d7303bae1
+s120 POST /AddSolutionComponent #772a44e3a910
+  <- s120 200 #699d7303bae1
 log   [44/58] ✓ form "Task"
-s112 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
-  <- s112 200 #5ebda02be44f
-s113 POST /systemforms?$select=formid #a084ae62bca4 prefer=return=representation
-  <- s113 201 #a5628fe51d0b
+s121 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
+  <- s121 200 #5ebda02be44f
+s122 POST /systemforms?$select=formid #a084ae62bca4 prefer=return=representation
+  <- s122 201 #a5628fe51d0b
 file replace app/.maker-workspace/forms/<new494>.json #b7edbc984632
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file write app/.maker-workspace/.metadata/forms/<new494>.baseline.json #b7edbc984632
-file write app/.maker-workspace/.metadata/forms/<new494>.meta.json #4826305b8709
-s114 POST /AddSolutionComponent #1c6c8e67ff7c
-  <- s114 200 #ece0fd44ff52
+file write app/.maker-workspace/.metadata/forms/<new494>.meta.json #380178becc6f
+s123 POST /AddSolutionComponent #1c6c8e67ff7c
+  <- s123 200 #ece0fd44ff52
 log   [41/58] ✓ form "Project"
-s115 GET /systemforms(<new494>)?$select=formid #-
-  <- s115 200 #556b10156483
-s116 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s116 200 #666948fb1832
-s117 GET /systemforms(<new494>)?$select=formid #-
-  <- s117 200 #556b10156483
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #a533a4b02634
+s124 GET /systemforms(<new494>)?$select=formid #-
+  <- s124 200 #556b10156483
+s125 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s125 200 #666948fb1832
+s126 GET /systemforms(<new494>)?$select=formid #-
+  <- s126 200 #556b10156483
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #05f885c6f474
 file replace app/.maker-workspace/forms/<new494>.json #77d127523c16
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #77d127523c16
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #f40047f5737b
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #8aceb653982f
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #c6f9ff80a820
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #51943ee3c46f
 file replace app/.maker-workspace/forms/<new494>.json #9b2c2dbed303
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-s118 GET /systemforms(<new494>)?$select=formid #-
-  <- s118 200 #556b10156483
-s119 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-  <- s119 200 #b9fc533bebd4
-s120 PATCH /systemforms(<new494>)?$select=formid #5d56c32bb75b if-match=W/"5336" prefer=return=representation
-  <- s120 200 #556b10156483
-s121 GET /systemforms(<new494>)?$select=formid #-
-  <- s121 200 #556b10156483
-s122 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s122 200 #b5ef56f72783
-s123 GET /systemforms(<new494>)?$select=formid #-
-  <- s123 200 #556b10156483
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+s127 GET /systemforms(<new494>)?$select=formid #-
+  <- s127 200 #556b10156483
+s128 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
+  <- s128 200 #b9fc533bebd4
+s129 PATCH /systemforms(<new494>)?$select=formid #5d56c32bb75b if-match=W/"5336" prefer=return=representation
+  <- s129 200 #556b10156483
+s130 GET /systemforms(<new494>)?$select=formid #-
+  <- s130 200 #556b10156483
+s131 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s131 200 #b5ef56f72783
+s132 GET /systemforms(<new494>)?$select=formid #-
+  <- s132 200 #556b10156483
 file replace app/.maker-workspace/forms/<new494>.json #9887e7943254
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #9887e7943254
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #0ad82be2a4c7
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #1d71a3ea2c95
 log   [45/58] ✓ wire 1 event handler(s) on contoso_project
-s124 PATCH /systemforms(<new494>) #976cc15936c2
-  <- s124 204 #f5356439d6af
-s125 PATCH /systemforms(<new500>) #976cc15936c2
-  <- s125 204 #db06cdb57224
-s126 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s126 200 #240db3862291
-s127 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s127 200 #240db3862291
-s128 GET /systemforms(<new500>)?$select=formid #-
-  <- s128 200 #877c49afddcb
-s129 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s129 200 #240db3862291
-s130 PATCH /systemforms(<new500>) #ac43a12e2863 if-match=W/"5335"
-  <- s130 204 #0347916f3980
-s131 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1&$top=250 #-
-  <- s131 200 #b50bcc98a4d5
-s132 GET /systemforms(<new265>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s132 200 #6c773003d28c
+s133 PATCH /systemforms(<new494>) #976cc15936c2
+  <- s133 204 #f5356439d6af
+s134 PATCH /systemforms(<new500>) #976cc15936c2
+  <- s134 204 #db06cdb57224
+s135 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s135 200 #240db3862291
+s136 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s136 200 #240db3862291
+s137 GET /systemforms(<new500>)?$select=formid #-
+  <- s137 200 #877c49afddcb
+s138 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s138 200 #240db3862291
+s139 PATCH /systemforms(<new500>) #ac43a12e2863 if-match=W/"5335"
+  <- s139 204 #0347916f3980
+s140 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1&$top=250 #-
+  <- s140 200 #b50bcc98a4d5
+s141 GET /systemforms(<new265>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s141 200 #6c773003d28c
 log   [46/58] ✓ form order for contoso_task: 'Task'
-s133 GET /systemforms(<new500>)?$select=formid #-
-  <- s133 200 #877c49afddcb
-s134 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s134 200 #c27b573ca57d
-s135 GET /systemforms(<new500>)?$select=formid #-
-  <- s135 200 #877c49afddcb
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #b9d1887427a0
+s142 GET /systemforms(<new500>)?$select=formid #-
+  <- s142 200 #877c49afddcb
+s143 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s143 200 #c27b573ca57d
+s144 GET /systemforms(<new500>)?$select=formid #-
+  <- s144 200 #877c49afddcb
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #868c9eab3b72
 file replace app/.maker-workspace/forms/<new500>.json #327b4ce4eea0
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #327b4ce4eea0
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #02d56e1969c5
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #af9106229440
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #be40bbe07f94
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #a3ef0e443cd2
 file replace app/.maker-workspace/forms/<new500>.json #1f6b632aca83
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
-s136 GET /systemforms(<new500>)?$select=formid #-
-  <- s136 200 #877c49afddcb
-s137 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-  <- s137 200 #73cdf0bcc517
-s138 PATCH /systemforms(<new500>)?$select=formid #70078c3c2b82 if-match=W/"5335" prefer=return=representation
-  <- s138 200 #877c49afddcb
-s139 GET /systemforms(<new500>)?$select=formid #-
-  <- s139 200 #877c49afddcb
-s140 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s140 200 #65261383199b
-s141 GET /systemforms(<new500>)?$select=formid #-
-  <- s141 200 #877c49afddcb
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
+s145 GET /systemforms(<new500>)?$select=formid #-
+  <- s145 200 #877c49afddcb
+s146 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
+  <- s146 200 #73cdf0bcc517
+s147 PATCH /systemforms(<new500>)?$select=formid #70078c3c2b82 if-match=W/"5335" prefer=return=representation
+  <- s147 200 #877c49afddcb
+s148 GET /systemforms(<new500>)?$select=formid #-
+  <- s148 200 #877c49afddcb
+s149 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s149 200 #65261383199b
+s150 GET /systemforms(<new500>)?$select=formid #-
+  <- s150 200 #877c49afddcb
 file replace app/.maker-workspace/forms/<new500>.json #0001f36e3176
-file replace app/.maker-workspace/manifest.json #e7c6b1f3dd89
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #0001f36e3176
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #3b791ebe8497
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #a661b85d39e7
 log   [47/58] ✓ place 1 quick-view(s) on contoso_task
-s142 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #-
-  <- s142 200 #c401919eabfe
-s143 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #-
-  <- s143 200 #c8b78defcc1b
+s151 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #-
+  <- s151 200 #c401919eabfe
+s152 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #-
+  <- s152 200 #c8b78defcc1b
 log
 log+ ▶ commands
 file write app/.maker-workspace/commands/contoso_project.json #1a64c9ab0ffb
-file replace app/.maker-workspace/manifest.json #377248b1b549
-s144 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #-
-  <- s144 200 #7ea78af45f2d
-s145 POST /appactions?$select=appactionid #4380d358c6df prefer=return=representation
-  <- s145 201 #0b73aaf61600
-s146 POST /appactions?$select=appactionid #27bffd74fbeb prefer=return=representation
-  <- s146 201 #5850bddf81d1
-s147 POST /appactions?$select=appactionid #dc2f5fde45db prefer=return=representation
-  <- s147 201 #fb776d504c28
-s148 POST /appactions?$select=appactionid #5d3fd929aca6 prefer=return=representation
-  <- s148 201 #220fb801138d
+file replace app/.maker-workspace/manifest.json #2b0aa2a5a72e
+s153 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #-
+  <- s153 200 #7ea78af45f2d
+s154 POST /appactions?$select=appactionid #4380d358c6df prefer=return=representation
+  <- s154 201 #0b73aaf61600
+s155 POST /appactions?$select=appactionid #27bffd74fbeb prefer=return=representation
+  <- s155 201 #5850bddf81d1
+s156 POST /appactions?$select=appactionid #dc2f5fde45db prefer=return=representation
+  <- s156 201 #fb776d504c28
+s157 POST /appactions?$select=appactionid #5d3fd929aca6 prefer=return=representation
+  <- s157 201 #220fb801138d
 file replace app/.maker-workspace/commands/contoso_project.json #1a64c9ab0ffb
-file replace app/.maker-workspace/manifest.json #377248b1b549
+file replace app/.maker-workspace/manifest.json #2b0aa2a5a72e
 file write app/.maker-workspace/.metadata/commands/contoso_project.baseline.json #1a64c9ab0ffb
-file write app/.maker-workspace/.metadata/commands/contoso_project.meta.json #6fbf55bfac86
+file write app/.maker-workspace/.metadata/commands/contoso_project.meta.json #18d068e2ca01
 log   [48/58] ✓ command bar for contoso_project (2 button(s))
-s149 GET /systemforms?$select=formid,name&$filter=name eq 'Kitchen Overview' and type eq 0 #-
-  <- s149 200 #c8b78defcc1b
+s158 GET /systemforms?$select=formid,name&$filter=name eq 'Kitchen Overview' and type eq 0 #-
+  <- s158 200 #c8b78defcc1b
 log
 log+ ▶ dashboards
 file write app/.maker-workspace/dashboards/<new676>.json #4f8a93649356
-file replace app/.maker-workspace/manifest.json #2b3a23b7f029
+file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file replace app/.maker-workspace/dashboards/<new676>.json #af322c33a626
-file replace app/.maker-workspace/manifest.json #2b3a23b7f029
+file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file replace app/.maker-workspace/dashboards/<new676>.json #de5530c02af1
-file replace app/.maker-workspace/manifest.json #2b3a23b7f029
+file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
-file replace app/.maker-workspace/manifest.json #2b3a23b7f029
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #95f680da1ab3
+file replace app/.maker-workspace/manifest.json #24c2ca84a776
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #75695f10e30e
 file write app/.maker-workspace/dashboard-publication.<hash2>.json #316771557b6c
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-s150 POST /systemforms?$select=formid #1cc3bbb2e1ac prefer=return=representation
-  <- s150 201 #a7c86033282e
+s159 POST /systemforms?$select=formid #1cc3bbb2e1ac prefer=return=representation
+  <- s159 201 #a7c86033282e
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
-file replace app/.maker-workspace/manifest.json #2b3a23b7f029
+file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file write app/.maker-workspace/.metadata/dashboards/<new676>.baseline.json #b18feb419569
-file write app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #728b7e0b2d58
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #cb10d0d8831f
+file write app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #3fed4186252e
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #909a38103b82
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #38bc7a905dab
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-s151 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
-  <- s151 200 #865b69915224
-s152 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
-  <- s152 200 #acec437df44e
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #83877959f090
+s160 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
+  <- s160 200 #865b69915224
+s161 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
+  <- s161 200 #acec437df44e
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #8cd0d3d5b15b
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #75aa7d4b7a08
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-s153 POST /PublishXml #09fc524b30d4 publish=importexportxml(dashboards(dashboard=#id))
-  <- s153 204 #01ba4719c80b
-s154 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
-  <- s154 200 #6a721e100e2f
-s155 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
-  <- s155 200 #6a721e100e2f
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #db2845aa5f60
+s162 POST /PublishXml #09fc524b30d4 publish=importexportxml(dashboards(dashboard=#id))
+  <- s162 204 #01ba4719c80b
+s163 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
+  <- s163 200 #6a721e100e2f
+s164 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
+  <- s164 200 #6a721e100e2f
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #d70061948a54
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #1127fb3cec42
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #73fc62681a64
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #76a5d5d6270b
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #e04acd99b2fd
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-s156 POST /AddSolutionComponent #765f2d75011a
-  <- s156 200 #c920d118faf7
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #f464ab8967e3
+s165 POST /AddSolutionComponent #765f2d75011a
+  <- s165 200 #c920d118faf7
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #bf5e1cf59071
 file replace app/.maker-workspace/dashboard-publication.<hash2>.json #526179c6f3dd
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #3be27acd2fc1
+file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #8a06d021bd82
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json
 file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
 log   [49/58] ✓ dashboard "Kitchen Overview" (3 tile(s))
-s157 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,EntitySetName #-
-  <- s157 200 #d799a22f53ef
-s158 GET /webresourceset?$select=webresourceid&$filter=name eq 'contoso_kitchensink_icon'&$top=1 #-
-  <- s158 200 #c8b78defcc1b
+s166 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,EntitySetName #-
+  <- s166 200 #d799a22f53ef
+s167 GET /webresourceset?$select=webresourceid&$filter=name eq 'contoso_kitchensink_icon'&$top=1 #-
+  <- s167 200 #c8b78defcc1b
 log
 log+ ▶ app-shell
-s159 POST /webresourceset #e5d0c4bc9a12
-  <- s159 204 #f337c11b283d
-s160 POST /PublishXml #b525db50a4ec publish=importexportxml(webresources(webresource=#id))
-  <- s160 204 #01ba4719c80b
-s161 GET /webresourceset(<new683>)?$select=content #-
-  <- s161 200 #90e415da0513
-s162 POST /AddSolutionComponent #1fc175760e84
-  <- s162 200 #3911fb3e45a7
+s168 POST /webresourceset #e5d0c4bc9a12
+  <- s168 204 #f337c11b283d
+s169 POST /PublishXml #b525db50a4ec publish=importexportxml(webresources(webresource=#id))
+  <- s169 204 #01ba4719c80b
+s170 GET /webresourceset(<new683>)?$select=content #-
+  <- s170 200 #90e415da0513
+s171 POST /AddSolutionComponent #1fc175760e84
+  <- s171 200 #3911fb3e45a7
 log   [50/58] ✓ app icon (generated) contoso_kitchensink_icon
-s163 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s163 200 #c8b78defcc1b
-s164 POST /PublishXml #6e25b1abff72 publish=importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
-  <- s164 204 #01ba4719c80b
+s172 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s172 200 #c8b78defcc1b
+s173 POST /PublishXml #6e25b1abff72 publish=importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
+  <- s173 204 #01ba4719c80b
 file write app/.maker-workspace/apps/<new686>.json #85efb9cd10d2
-file replace app/.maker-workspace/manifest.json #b3ca5cf52c70
-s165 POST /appmodules #9c6761c5120f
-  <- s165 204 #1ac2632c327f
-s166 POST /sitemaps?$select=sitemapid #dffa124741fd prefer=return=representation
-  <- s166 201 #39b3545ce5c3
-s167 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,EntitySetName #-
-s168 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,EntitySetName #-
-s169 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,EntitySetName #-
-  <- s167 200 #775798ba3e18
-  <- s168 200 #a526b539e1c0
-  <- s169 200 #5f844d13e8db
-s170 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and type eq 2 and formactivationstate eq 1 #-
-s171 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and statecode eq 0 #-
-s172 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' #-
-s173 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1 #-
-s174 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 and statecode eq 0 #-
-s175 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_task' #-
-s176 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_tag' and type eq 2 and formactivationstate eq 1 #-
-s177 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_tag' and querytype eq 0 and statecode eq 0 #-
-s178 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_tag' #-
-  <- s170 200 #dba29c05746e
-  <- s171 200 #219f711070c1
-  <- s172 200 #d96f959fffd6
-  <- s173 200 #92a22d736c36
-  <- s174 200 #20b7fc78dc77
-  <- s175 200 #c8b78defcc1b
-  <- s176 200 #4814be23f303
-  <- s177 200 #3992f8b52d5c
-  <- s178 200 #c8b78defcc1b
-s179 POST /AddAppComponents #e2e6afc6cd7f
-  <- s179 204 #01ba4719c80b
-s180 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s180 200 #2b36928ecddb
-s181 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
-  <- s181 200 #c2f4a27fe795
-s182 GET /roles?$select=roleid,_parentrootroleid_value&$filter=_roletemplateid_value eq 627090ff-40a3-4053-8790-584edc5be201 #-
-  <- s182 200 #77ecd218c174
-s183 POST /appmodules(<new686>)/appmoduleroles_association/$ref #e468b46a6e17
-  <- s183 204 #01ba4719c80b
-s184 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'HeaderAndNavigationRefresh' #-
-  <- s184 200 #d44c05a5ccec
-s185 GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <new686> and _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1 #-
-  <- s185 200 #c8b78defcc1b
-s186 POST /appsettings #1dc0d7bc8f32
-  <- s186 204 #162b426996bb
-s187 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
-  <- s187 204 #01ba4719c80b
-s188 GET /appmodules(<new686>)?$select=appmoduleid #-
-  <- s188 200 #88105e02dd44
+file replace app/.maker-workspace/manifest.json #4a354656b9bc
+s174 POST /appmodules #9c6761c5120f
+  <- s174 204 #1ac2632c327f
+s175 POST /sitemaps?$select=sitemapid #dffa124741fd prefer=return=representation
+  <- s175 201 #39b3545ce5c3
+s176 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,EntitySetName #-
+s177 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,EntitySetName #-
+s178 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId,EntitySetName #-
+  <- s176 200 #775798ba3e18
+  <- s177 200 #a526b539e1c0
+  <- s178 200 #5f844d13e8db
+s179 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and type eq 2 and formactivationstate eq 1 #-
+s180 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and statecode eq 0 #-
+s181 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' #-
+s182 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1 #-
+s183 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 and statecode eq 0 #-
+s184 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_task' #-
+s185 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_tag' and type eq 2 and formactivationstate eq 1 #-
+s186 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_tag' and querytype eq 0 and statecode eq 0 #-
+s187 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_tag' #-
+  <- s179 200 #dba29c05746e
+  <- s180 200 #219f711070c1
+  <- s181 200 #d96f959fffd6
+  <- s182 200 #92a22d736c36
+  <- s183 200 #20b7fc78dc77
+  <- s184 200 #c8b78defcc1b
+  <- s185 200 #4814be23f303
+  <- s186 200 #3992f8b52d5c
+  <- s187 200 #c8b78defcc1b
+s188 POST /AddAppComponents #e2e6afc6cd7f
+  <- s188 204 #01ba4719c80b
+s189 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s189 200 #2b36928ecddb
+s190 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
+  <- s190 200 #c2f4a27fe795
+s191 GET /roles?$select=roleid,_parentrootroleid_value&$filter=_roletemplateid_value eq 627090ff-40a3-4053-8790-584edc5be201 #-
+  <- s191 200 #77ecd218c174
+s192 POST /appmodules(<new686>)/appmoduleroles_association/$ref #e468b46a6e17
+  <- s192 204 #01ba4719c80b
+s193 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'HeaderAndNavigationRefresh' #-
+  <- s193 200 #d44c05a5ccec
+s194 GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <new686> and _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1 #-
+  <- s194 200 #c8b78defcc1b
+s195 POST /appsettings #1dc0d7bc8f32
+  <- s195 204 #162b426996bb
+s196 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
+  <- s196 204 #01ba4719c80b
+s197 GET /appmodules(<new686>)?$select=appmoduleid #-
+  <- s197 200 #88105e02dd44
 file replace app/.maker-workspace/apps/<new686>.json #7609edd15149
-file replace app/.maker-workspace/manifest.json #b3ca5cf52c70
+file replace app/.maker-workspace/manifest.json #4a354656b9bc
 file write app/.maker-workspace/.metadata/apps/<new686>.baseline.json #7609edd15149
-file write app/.maker-workspace/.metadata/apps/<new686>.meta.json #36eb65378cb8
-s189 POST /AddSolutionComponent #c5bc522b3d64
-  <- s189 200 #37b5fdd5dc37
-s190 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
-  <- s190 200 #66815a275647
-s191 GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_kitchensink'&$top=1 #-
-  <- s191 200 #ea33f6e05002
-s192 POST /AddSolutionComponent #8ace87e41462
-  <- s192 200 #d98b1ca7ba52
-s193 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s193 200 #8206cbc17f46
-s194 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
-  <- s194 200 #c2f4a27fe795
-s195 POST /AddAppComponents #42607a264eff
-  <- s195 204 #01ba4719c80b
-s196 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s196 200 #85d3af5e6d25
-s197 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
-  <- s197 200 #d4d3ba848f1f
-s198 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
-  <- s198 204 #01ba4719c80b
+file write app/.maker-workspace/.metadata/apps/<new686>.meta.json #a2a05b82c9dc
+s198 POST /AddSolutionComponent #c5bc522b3d64
+  <- s198 200 #37b5fdd5dc37
+s199 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
+  <- s199 200 #66815a275647
+s200 GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_kitchensink'&$top=1 #-
+  <- s200 200 #ea33f6e05002
+s201 POST /AddSolutionComponent #8ace87e41462
+  <- s201 200 #d98b1ca7ba52
+s202 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s202 200 #8206cbc17f46
+s203 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
+  <- s203 200 #c2f4a27fe795
+s204 POST /AddAppComponents #42607a264eff
+  <- s204 204 #01ba4719c80b
+s205 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s205 200 #85d3af5e6d25
+s206 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
+  <- s206 200 #d4d3ba848f1f
+s207 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
+  <- s207 204 #01ba4719c80b
 log   [51/58] ✓ app "Kitchen Sink"
-file create app/.maker-workspace/app-pages.<hash1>.lock #e1dd1d3a3c18
-file create app/.maker-workspace/pages-contoso_kitchensink.lock #78b6103322e2
-s199 GET /uxagentprojects?$select=uxagentprojectid,name #-
-  <- s199 200 #be8ce1618849
-s200 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s200 200 #485f1dd6c1f8
-s201 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
-  <- s201 200 #db76cc7de2db
-s202 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62&$top=1 #-
-  <- s202 200 #3155444e2c50
-s203 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
-  <- s203 200 #c7cb73791fe0
-s204 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
-  <- s204 200 #c8b78defcc1b
-s205 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode #-
-  <- s205 200 #883254296e9d
+file create app/.maker-workspace/app-pages.<hash1>.lock #d37abab857f3
+file create app/.maker-workspace/pages-contoso_kitchensink.lock #b1bb66f7e807
+s208 GET /uxagentprojects?$select=uxagentprojectid,name #-
+  <- s208 200 #be8ce1618849
+s209 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s209 200 #485f1dd6c1f8
+s210 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
+  <- s210 200 #db76cc7de2db
+s211 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62&$top=1 #-
+  <- s211 200 #3155444e2c50
+s212 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
+  <- s212 200 #c7cb73791fe0
+s213 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
+  <- s213 200 #c8b78defcc1b
+s214 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode #-
+  <- s214 200 #883254296e9d
 log
 log+ ▶ pages
 file write app/.maker-workspace/page-ownership.pending.<hash3>.json #d3281c5d7f34
-s206 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) #-
-  <- s206 200 #83014875ec5f
-s207 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s208 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength #-
-s209 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s210 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s211 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s212 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets #-
-s213 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
-  <- s207 200 #c48bda858a00
-  <- s208 200 #9b585523d305
-  <- s209 200 #8a4cb89ff20a
-  <- s210 200 #9e7bd5a335cc
-  <- s211 200 #fa0364580232
-  <- s212 200 #fdd181a791c5
-  <- s213 200 #eed137df98af
-s214 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencedAttribute #-
-s215 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=TrueOption,FalseOption) #-
-  <- s214 200 #bd79d4ce5f22
-  <- s215 200 #5519e2ae8f31
-s216 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName #-
-  <- s216 200 #c8b78defcc1b
-s217 POST /$batch #06343f1394e8 content-type=multipart/mixed;boundary=batch_<new718>
-  <- s217 200 #bc59d4ed2ca6
-s218 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s218 200 #dde0fe648e30
-s219 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s219 200 #d7c280603b5e
-s220 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
-  <- s220 200 #a8b99180bc5a
-s221 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
-  <- s221 200 #ae92a60671be
-s222 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
-  <- s222 200 #dec23cce38b0
-s223 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
-  <- s223 200 #9ea907b2b137
-s224 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s224 200 #dde0fe648e30
-s225 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s225 200 #d7c280603b5e
-s226 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s226 200 #d7c280603b5e
-s227 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
-  <- s227 200 #ae92a60671be
-s228 POST /PublishXml #1224366253a0 publish=importexportxml(uxagentprojects(uxagentproject=#id))
-  <- s228 204 #01ba4719c80b
-s229 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s229 200 #e377ddd325eb
-s230 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s230 200 #d343e9c152e1
-s231 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
-s232 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
-  <- s231 200 #a8b99180bc5a
-s233 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
-  <- s232 200 #ae92a60671be
-s234 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
-  <- s233 200 #dec23cce38b0
-  <- s234 200 #9ea907b2b137
-s235 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s235 200 #e377ddd325eb
-s236 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s236 200 #d343e9c152e1
-s237 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
-  <- s237 200 #a8b99180bc5a
-s238 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
-  <- s238 200 #ae92a60671be
-s239 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
-  <- s239 200 #dec23cce38b0
-s240 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
-  <- s240 200 #9ea907b2b137
-s241 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s241 200 #e377ddd325eb
-s242 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s242 200 #d343e9c152e1
+s215 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) #-
+  <- s215 200 #83014875ec5f
+s216 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s217 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength #-
+s218 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s219 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s220 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s221 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets #-
+s222 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
+  <- s216 200 #c48bda858a00
+  <- s217 200 #9b585523d305
+  <- s218 200 #8a4cb89ff20a
+  <- s219 200 #9e7bd5a335cc
+  <- s220 200 #fa0364580232
+  <- s221 200 #fdd181a791c5
+  <- s222 200 #eed137df98af
+s223 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencedAttribute #-
+s224 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=TrueOption,FalseOption) #-
+  <- s223 200 #bd79d4ce5f22
+  <- s224 200 #5519e2ae8f31
+s225 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName #-
+  <- s225 200 #c8b78defcc1b
+s226 POST /$batch #06343f1394e8 content-type=multipart/mixed;boundary=batch_<new718>
+  <- s226 200 #bc59d4ed2ca6
+s227 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s227 200 #dde0fe648e30
+s228 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s228 200 #d7c280603b5e
+s229 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
+  <- s229 200 #a8b99180bc5a
+s230 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
+  <- s230 200 #ae92a60671be
+s231 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
+  <- s231 200 #dec23cce38b0
+s232 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
+  <- s232 200 #9ea907b2b137
+s233 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s233 200 #dde0fe648e30
+s234 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s234 200 #d7c280603b5e
+s235 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s235 200 #d7c280603b5e
+s236 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
+  <- s236 200 #ae92a60671be
+s237 POST /PublishXml #1224366253a0 publish=importexportxml(uxagentprojects(uxagentproject=#id))
+  <- s237 204 #01ba4719c80b
+s238 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s238 200 #e377ddd325eb
+s239 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s239 200 #d343e9c152e1
+s240 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
+s241 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
+  <- s240 200 #a8b99180bc5a
+s242 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
+  <- s241 200 #ae92a60671be
+s243 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
+  <- s242 200 #dec23cce38b0
+  <- s243 200 #9ea907b2b137
+s244 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s244 200 #e377ddd325eb
+s245 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s245 200 #d343e9c152e1
+s246 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
+  <- s246 200 #a8b99180bc5a
+s247 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
+  <- s247 200 #ae92a60671be
+s248 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
+  <- s248 200 #dec23cce38b0
+s249 GET /uxagentprojectfiles(11a75565-dfc6-4a72-8353-db4c404cdb27)/filecontent/$value #-
+  <- s249 200 #9ea907b2b137
+s250 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s250 200 #e377ddd325eb
+s251 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s251 200 #d343e9c152e1
 file write app/.maker-workspace/page-ownership.created.<hash4>.json #e324307a4960
 file remove app/.maker-workspace/page-ownership.pending.<hash3>.json
-s243 POST /webresourceset #ef5c9512f0fc
-  <- s243 204 #10204c95cb5d
-s244 POST /PublishXml #0a84ca31ae76 publish=importexportxml(webresources(webresource=#id))
-  <- s244 204 #01ba4719c80b
-s245 GET /webresourceset(<new720>)?$select=content #-
-  <- s245 200 #1ae24c4b30ca
-s246 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
-  <- s246 200 #bd46ad399b8f
-s247 GET /EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName #-
-  <- s247 200 #131fb44ff8d4
-s248 GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq <new3> and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 61 or componenttype eq 62 or componenttype eq 80 or componenttype eq 20 or componenttype eq 29 or componenttype eq 1) #-
-  <- s248 200 #95b2a6df126f
-s249 POST /AddSolutionComponent #611b3e0deab6
-  <- s249 200 #f183564a27d9
-s250 GET /EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName #-
-  <- s250 200 #abd3365c6b03
-s251 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s251 200 #27fdf990bd93
-s252 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=EntitySetName #-
-  <- s252 200 #38abfaa1197f
-s253 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
-  <- s253 200 #1ff9b189b5b1
-s254 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
-  <- s254 200 #e377ddd325eb
-s255 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s255 200 #d343e9c152e1
-s256 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
-  <- s256 200 #a8b99180bc5a
-s257 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
-  <- s257 200 #dec23cce38b0
-s258 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
-  <- s258 200 #ae92a60671be
-s259 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <new716> #-
-  <- s259 200 #27fdf990bd93
-s260 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
-  <- s260 200 #1ff9b189b5b1
+s252 POST /webresourceset #ef5c9512f0fc
+  <- s252 204 #10204c95cb5d
+s253 POST /PublishXml #0a84ca31ae76 publish=importexportxml(webresources(webresource=#id))
+  <- s253 204 #01ba4719c80b
+s254 GET /webresourceset(<new720>)?$select=content #-
+  <- s254 200 #1ae24c4b30ca
+s255 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #-
+  <- s255 200 #bd46ad399b8f
+s256 GET /EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName #-
+  <- s256 200 #131fb44ff8d4
+s257 GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq <new3> and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 61 or componenttype eq 62 or componenttype eq 80 or componenttype eq 20 or componenttype eq 29 or componenttype eq 1) #-
+  <- s257 200 #95b2a6df126f
+s258 POST /AddSolutionComponent #611b3e0deab6
+  <- s258 200 #f183564a27d9
+s259 GET /EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName #-
+  <- s259 200 #abd3365c6b03
+s260 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s260 200 #27fdf990bd93
+s261 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=EntitySetName #-
+  <- s261 200 #38abfaa1197f
+s262 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
+  <- s262 200 #1ff9b189b5b1
+s263 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
+  <- s263 200 #e377ddd325eb
+s264 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s264 200 #d343e9c152e1
+s265 GET /uxagentprojectfiles(acf5f47a-b358-41bd-b006-00929f1a72f2)/filecontent/$value #-
+  <- s265 200 #a8b99180bc5a
+s266 GET /uxagentprojectfiles(f87e2ef2-664f-4b93-9deb-c91d0458c085)/filecontent/$value #-
+  <- s266 200 #dec23cce38b0
+s267 GET /uxagentprojectfiles(6b0ce323-ea93-4d15-a98d-ea0521793e0c)/filecontent/$value #-
+  <- s267 200 #ae92a60671be
+s268 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <new716> #-
+  <- s268 200 #27fdf990bd93
+s269 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
+  <- s269 200 #1ff9b189b5b1
 file write app/.maker-workspace/page-published.<hash5>.json #0d78e5d0dc34
-s261 POST /AddSolutionComponent #bcb66277b34a
-  <- s261 200 #09830e05054e
+s270 POST /AddSolutionComponent #bcb66277b34a
+  <- s270 200 #09830e05054e
 log   [52/58] ✓ page "Kitchen Page"
 log   [53/58] ✓ page manifest contoso_kitchensink_pagemanifest
-s262 GET /appmodules(<new686>)?$select=appmoduleid #-
-  <- s262 200 #aed80593b51e
-s263 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
-  <- s263 200 #e84b929504f9
-s264 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s264 200 #24a4bb1d4a83
-s265 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s265 200 #30787c283b5e
-s266 GET /sitemaps(<new688>)?$select=sitemapid #-
-  <- s266 200 #99e9fb99682a
-s267 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
-  <- s267 200 #efdd572df7a8
-s268 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s268 200 #24a4bb1d4a83
-s269 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s269 200 #30787c283b5e
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #01fee3404dde
+s271 GET /appmodules(<new686>)?$select=appmoduleid #-
+  <- s271 200 #aed80593b51e
+s272 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
+  <- s272 200 #e84b929504f9
+s273 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s273 200 #24a4bb1d4a83
+s274 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s274 200 #30787c283b5e
+s275 GET /sitemaps(<new688>)?$select=sitemapid #-
+  <- s275 200 #99e9fb99682a
+s276 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
+  <- s276 200 #efdd572df7a8
+s277 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s277 200 #24a4bb1d4a83
+s278 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s278 200 #30787c283b5e
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #d416fc5805ce
 file replace app/.maker-workspace/apps/<new686>.json #fe32cd807f9a
-file replace app/.maker-workspace/manifest.json #b3ca5cf52c70
+file replace app/.maker-workspace/manifest.json #4a354656b9bc
 file replace app/.maker-workspace/.metadata/apps/<new686>.baseline.json #fe32cd807f9a
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #3c745dbef09b
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #c2c267633aab
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #03cb4398469b
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #8db58361956d
 file replace app/.maker-workspace/apps/<new686>.json #0e7fe87dbd1c
-file replace app/.maker-workspace/manifest.json #b3ca5cf52c70
-s270 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid eq <new716> #-
-  <- s270 200 #cc4babd4b702
-s271 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and type eq 2 and formactivationstate eq 1 #-
-s272 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and statecode eq 0 #-
-s273 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' #-
-s274 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1 #-
-s275 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 and statecode eq 0 #-
-s276 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_task' #-
-s277 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_tag' and type eq 2 and formactivationstate eq 1 #-
-s278 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_tag' and querytype eq 0 and statecode eq 0 #-
-s279 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_tag' #-
-  <- s271 200 #dba29c05746e
-  <- s272 200 #219f711070c1
-  <- s273 200 #d96f959fffd6
-  <- s274 200 #92a22d736c36
-  <- s275 200 #20b7fc78dc77
-  <- s276 200 #c8b78defcc1b
-  <- s277 200 #4814be23f303
-  <- s278 200 #3992f8b52d5c
-  <- s279 200 #c8b78defcc1b
-s280 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
-  <- s280 200 #e84b929504f9
-s281 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s281 200 #24a4bb1d4a83
-s282 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s282 200 #30787c283b5e
-s283 PATCH /sitemaps(<new688>)?$select=sitemapid #715f902179e9 if-match=W/"5414" prefer=return=representation
-  <- s283 200 #862a6cc45a67
-s284 GET /appmodules(<new686>)?$select=appmoduleid #-
-  <- s284 200 #aed80593b51e
-s285 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s285 200 #24a4bb1d4a83
-s286 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> #-
-  <- s286 200 #2c6c1cfe1562
-s287 POST /AddAppComponents #bab2c2c457c3
-  <- s287 204 #01ba4719c80b
-s288 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s288 200 #41097123aab1
-s289 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
-  <- s289 200 #d4d3ba848f1f
-file replace app/.maker-workspace/.metadata/apps/<new686>.baseline.json #0e7fe87dbd1c
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #c2f6cff83d42
-s290 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
-  <- s290 204 #01ba4719c80b
-log   [54/58] ✓ finalize sitemap (genpage subareas)
-s291 GET /appmodules(<new686>)?$select=appmoduleid #-
-  <- s291 200 #d6a37a80b5c5
-s292 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
-  <- s292 200 #d0b2a5c1b10f
-s293 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s293 200 #76b2ddf9aee9
-s294 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s294 200 #30787c283b5e
-s295 GET /sitemaps(<new688>)?$select=sitemapid #-
-  <- s295 200 #2e7b200c68f6
-s296 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
-  <- s296 200 #5dfeaccc2d8c
+file replace app/.maker-workspace/manifest.json #4a354656b9bc
+s279 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid eq <new716> #-
+  <- s279 200 #cc4babd4b702
+s280 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and type eq 2 and formactivationstate eq 1 #-
+s281 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and statecode eq 0 #-
+s282 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' #-
+s283 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1 #-
+s284 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 and statecode eq 0 #-
+s285 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_task' #-
+s286 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_tag' and type eq 2 and formactivationstate eq 1 #-
+s287 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_tag' and querytype eq 0 and statecode eq 0 #-
+s288 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_tag' #-
+  <- s280 200 #dba29c05746e
+  <- s281 200 #219f711070c1
+  <- s282 200 #d96f959fffd6
+  <- s283 200 #92a22d736c36
+  <- s284 200 #20b7fc78dc77
+  <- s285 200 #c8b78defcc1b
+  <- s286 200 #4814be23f303
+  <- s287 200 #3992f8b52d5c
+  <- s288 200 #c8b78defcc1b
+s289 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
+  <- s289 200 #e84b929504f9
+s290 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s290 200 #24a4bb1d4a83
+s291 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s291 200 #30787c283b5e
+s292 PATCH /sitemaps(<new688>)?$select=sitemapid #715f902179e9 if-match=W/"5414" prefer=return=representation
+  <- s292 200 #862a6cc45a67
+s293 GET /appmodules(<new686>)?$select=appmoduleid #-
+  <- s293 200 #aed80593b51e
+s294 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s294 200 #24a4bb1d4a83
+s295 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> #-
+  <- s295 200 #2c6c1cfe1562
+s296 POST /AddAppComponents #bab2c2c457c3
+  <- s296 204 #01ba4719c80b
 s297 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s297 200 #76b2ddf9aee9
-s298 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s298 200 #30787c283b5e
-s299 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
-  <- s299 200 #ee1b77ea29ef
-s300 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and isdefault eq true&$top=1 #-
-  <- s300 200 #e8dfd27d368d
-s301 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s301 200 #76b2ddf9aee9
-s302 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
-  <- s302 200 #db76cc7de2db
-s303 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 26 #-
-  <- s303 200 #5853601314ec
+  <- s297 200 #41097123aab1
+s298 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
+  <- s298 200 #d4d3ba848f1f
+file replace app/.maker-workspace/.metadata/apps/<new686>.baseline.json #0e7fe87dbd1c
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #37622ceffaa4
+s299 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
+  <- s299 204 #01ba4719c80b
+log   [54/58] ✓ finalize sitemap (genpage subareas)
+s300 GET /appmodules(<new686>)?$select=appmoduleid #-
+  <- s300 200 #d6a37a80b5c5
+s301 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
+  <- s301 200 #d0b2a5c1b10f
+s302 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s302 200 #76b2ddf9aee9
+s303 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s303 200 #30787c283b5e
+s304 GET /sitemaps(<new688>)?$select=sitemapid #-
+  <- s304 200 #2e7b200c68f6
+s305 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
+  <- s305 200 #5dfeaccc2d8c
+s306 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s306 200 #76b2ddf9aee9
+s307 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s307 200 #30787c283b5e
+s308 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
+  <- s308 200 #ee1b77ea29ef
+s309 GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and isdefault eq true&$top=1 #-
+  <- s309 200 #e8dfd27d368d
+s310 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s310 200 #76b2ddf9aee9
+s311 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
+  <- s311 200 #db76cc7de2db
+s312 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 26 #-
+  <- s312 200 #5853601314ec
 file remove app/.maker-workspace/pages-contoso_kitchensink.lock
 file remove app/.maker-workspace/app-pages.<hash1>.lock
-s304 POST /SaveSettingValue #3cd831044b78
-  <- s304 204 #01ba4719c80b
-s305 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'HeaderAndNavigationRefresh' #-
-  <- s305 200 #d44c05a5ccec
-s306 GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <new686> and _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1 #-
-  <- s306 200 #3456ba6c5d89
-s307 PATCH /appsettings(<new710>) #7bb1728e697e
-  <- s307 204 #60d90d63aa23
+s313 POST /SaveSettingValue #3cd831044b78
+  <- s313 204 #01ba4719c80b
+s314 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'HeaderAndNavigationRefresh' #-
+  <- s314 200 #d44c05a5ccec
+s315 GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <new686> and _settingdefinitionid_value eq ccab2a68-79d4-45b9-ae98-ed41dc4277a1 #-
+  <- s315 200 #3456ba6c5d89
+s316 PATCH /appsettings(<new710>) #7bb1728e697e
+  <- s316 204 #60d90d63aa23
 log
 log+ ▶ security
-s308 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
-  <- s308 200 #20574a442957
-s309 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-
-  <- s309 200 #f69eedb8348b
-s310 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #-
-  <- s310 200 #d25719d6606c
-s311 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #-
-  <- s311 200 #18b0c30155df
-s312 GET /WhoAmI() #-
-  <- s312 200 #6a9c6ea1ccdb
-s313 GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002 #-
-  <- s313 200 #c8b78defcc1b
-s314 POST /roles #51726ced20e2
-  <- s314 204 #8c8851cd00ee
-s315 POST /roles(<new726>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole #87a2455f0dc9
-  <- s315 204 #01ba4719c80b
-s316 POST /AddSolutionComponent #4864b79fe99a
-  <- s316 200 #faf00788e85d
-s317 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #-
-  <- s317 200 #6341d58ffc47
-s318 POST /appmodules(<new686>)/appmoduleroles_association/$ref #662905f3eabd
-  <- s318 204 #01ba4719c80b
+s317 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
+  <- s317 200 #20574a442957
+s318 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-
+  <- s318 200 #f69eedb8348b
+s319 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #-
+  <- s319 200 #d25719d6606c
+s320 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #-
+  <- s320 200 #18b0c30155df
+s321 GET /WhoAmI() #-
+  <- s321 200 #6a9c6ea1ccdb
+s322 GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002 #-
+  <- s322 200 #c8b78defcc1b
+s323 POST /roles #51726ced20e2
+  <- s323 204 #8c8851cd00ee
+s324 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges #-
+  <- s324 200 #f69eedb8348b
+s325 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges #-
+  <- s325 200 #d25719d6606c
+s326 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges #-
+  <- s326 200 #18b0c30155df
+s327 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <new15> or _privilegeid_value eq <new16> or _privilegeid_value eq <new14> or _privilegeid_value eq <new180> or _privilegeid_value eq <new453> #-
+  <- s327 200 #247c4ab1347a
+s328 POST /roles(<new726>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole #87a2455f0dc9
+  <- s328 204 #01ba4719c80b
+s329 POST /AddSolutionComponent #4864b79fe99a
+  <- s329 200 #faf00788e85d
+s330 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #-
+  <- s330 200 #6341d58ffc47
+s331 POST /appmodules(<new686>)/appmoduleroles_association/$ref #662905f3eabd
+  <- s331 204 #01ba4719c80b
 log   [55/58] ✓ security role "Kitchen Planner"
-s319 GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName #-
-  <- s319 200 #a9b932b004c5
-s320 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
-  <- s320 200 #20574a442957
-s321 GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-  <- s321 200 #bac9af0e44ef
-s322 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
-  <- s322 200 #1d02bfb5d175
-s323 POST /roles(11111111-0000-4000-8000-000000000007)/Microsoft.Dynamics.CRM.AddPrivilegesRole #7073d85bf1f3
-  <- s323 204 #01ba4719c80b
+s332 GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName #-
+  <- s332 200 #a9b932b004c5
+s333 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
+  <- s333 200 #20574a442957
+s334 GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
+  <- s334 200 #bac9af0e44ef
+s335 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
+  <- s335 200 #1d02bfb5d175
+s336 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges #-
+  <- s336 200 #1d02bfb5d175
+s337 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <new300> #-
+  <- s337 200 #873d8a20c784
+s338 POST /roles(11111111-0000-4000-8000-000000000007)/Microsoft.Dynamics.CRM.AddPrivilegesRole #7073d85bf1f3
+  <- s338 204 #01ba4719c80b
 log   [56/58] ✓ grant privileges to existing role "Basic User"
-s324 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s324 200 #456f8c232384
-s325 GET /systemforms(<new494>)?$select=formid #-
-  <- s325 200 #bc340c847e38
-s326 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s326 200 #456f8c232384
-s327 PATCH /systemforms(<new494>) #4e0e2008916a if-match=W/"5380"
-  <- s327 204 #1737397354c1
+s339 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s339 200 #456f8c232384
+s340 GET /systemforms(<new494>)?$select=formid #-
+  <- s340 200 #bc340c847e38
+s341 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
+  <- s341 200 #456f8c232384
+s342 PATCH /systemforms(<new494>) #4e0e2008916a if-match=W/"5380"
+  <- s342 204 #1737397354c1
 log   [57/58] ✓ form roles for Project on contoso_project
 log
 log+ ▶ publish
-s328 GET /systemforms(<new494>)?$select=formid #-
-  <- s328 200 #bc340c847e38
-s329 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s329 200 #5ffba710dd86
-s330 GET /systemforms(<new494>)?$select=formid #-
-  <- s330 200 #bc340c847e38
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #a1f436c671bd
+s343 GET /systemforms(<new494>)?$select=formid #-
+  <- s343 200 #bc340c847e38
+s344 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s344 200 #5ffba710dd86
+s345 GET /systemforms(<new494>)?$select=formid #-
+  <- s345 200 #bc340c847e38
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #2b12767f8dfa
 file replace app/.maker-workspace/forms/<new494>.json #f1ecd9c13fcc
 file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #f1ecd9c13fcc
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #d585ba59dfde
-s331 GET /systemforms(<new500>)?$select=formid #-
-  <- s331 200 #3e7419115f6f
-s332 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s332 200 #826be37dde4c
-s333 GET /systemforms(<new500>)?$select=formid #-
-  <- s333 200 #3e7419115f6f
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #f7a0757be245
+s346 GET /systemforms(<new500>)?$select=formid #-
+  <- s346 200 #3e7419115f6f
+s347 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
+  <- s347 200 #826be37dde4c
+s348 GET /systemforms(<new500>)?$select=formid #-
+  <- s348 200 #3e7419115f6f
 file replace app/.maker-workspace/forms/<new500>.json #0001f36e3176
 file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #0001f36e3176
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #052a70c792fd
-s334 GET /appmodules(<new686>)?$select=appmoduleid #-
-  <- s334 200 #d6a37a80b5c5
-s335 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
-  <- s335 200 #d0b2a5c1b10f
-s336 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s336 200 #76b2ddf9aee9
-s337 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s337 200 #30787c283b5e
-s338 GET /sitemaps(<new688>)?$select=sitemapid #-
-  <- s338 200 #2e7b200c68f6
-s339 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
-  <- s339 200 #5dfeaccc2d8c
-s340 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
-  <- s340 200 #76b2ddf9aee9
-s341 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
-  <- s341 200 #30787c283b5e
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #0a5c9af27e76
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #3ffc27a62423
+s349 GET /appmodules(<new686>)?$select=appmoduleid #-
+  <- s349 200 #d6a37a80b5c5
+s350 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
+  <- s350 200 #d0b2a5c1b10f
+s351 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s351 200 #76b2ddf9aee9
+s352 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s352 200 #30787c283b5e
+s353 GET /sitemaps(<new688>)?$select=sitemapid #-
+  <- s353 200 #2e7b200c68f6
+s354 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
+  <- s354 200 #5dfeaccc2d8c
+s355 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <new686> #-
+  <- s355 200 #76b2ddf9aee9
+s356 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62 #-
+  <- s356 200 #30787c283b5e
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #80a963af5b42
 file replace app/.maker-workspace/apps/<new686>.json #79f80585f1ec
 file replace app/.maker-workspace/.metadata/apps/<new686>.baseline.json #79f80585f1ec
-file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #cc93b9fb89d6
-s342 POST /PublishXml #b352a1241398 publish=importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_task))
-  <- s342 204 #01ba4719c80b
+file replace app/.maker-workspace/.metadata/apps/<new686>.meta.json #c8a274f3ba70
+s357 POST /PublishXml #b352a1241398 publish=importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_task))
+  <- s357 204 #01ba4719c80b
 log   [58/58] ✓ publish customizations
 log
 log+ ✓ build complete — 58 created, 0 skipped, 0 failed (58 steps)
-s343 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #-
-s344 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s343 200 #764ddff78d02
-  <- s344 200 #e78b7c5f2175
-s345 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
-s346 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
-s347 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
-s348 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62&$top=1 #-
-  <- s345 200 #1f7f9e4f9eb4
-  <- s346 200 #59383ee5800e
-  <- s347 200 #1701abb187e8
-  <- s348 200 #3155444e2c50
-s349 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-  <- s349 200 #fa0364580232
-s350 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
-s351 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #-
-  <- s350 200 #5a2cc6f5c05f
-  <- s351 200 #0cd26950274e
-s352 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
-  <- s352 200 #32ea019ff3b8
-s353 GET /uxagentprojects?$select=uxagentprojectid,name #-
-s354 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s355 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s356 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s357 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s358 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #-
-  <- s354 200 #c48bda858a00
-  <- s355 200 #8a4cb89ff20a
-  <- s356 200 #9e7bd5a335cc
-  <- s357 200 #fa0364580232
-  <- s353 200 #40e8c6a0a913
-  <- s358 200 #3df9e6d8c1a5
-s359 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #-
-  <- s359 200 #dc1366099bc6
-s360 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
-s361 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode,name,description,datadescription,presentationdescription&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
-s362 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #-
-  <- s360 200 #35faf5f889d8
-  <- s361 200 #0873ffb54425
-  <- s362 200 #e7f297d7ff95
-s363 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
-s364 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
-s365 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
-s366 GET /systemforms?$select=formid,formxml&$filter=formid eq <new676>&$top=1 #-
-  <- s363 200 #a55a54e94838
-  <- s364 200 #1ea8edc1e03d
-  <- s365 200 #b9986b716c13
-  <- s366 200 #1c1e4a3b0db6
-s367 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
-s368 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new494>&$top=1 #-
-s369 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
-  <- s367 200 #92f191d7da9b
-  <- s368 200 #be8d5d350022
-  <- s369 200 #8492e1f867d1
-s370 GET /systemforms(<new676>)?$select=formid #-
-  <- s370 200 #a17676143436
-s371 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new500>&$top=1 #-
-  <- s371 200 #3774a3704f9d
-s372 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #-
-  <- s372 200 #0ebe9ff1c4e4
-s373 GET /systemforms(<new676>)?$select=formid #-
-  <- s373 200 #a17676143436
-s374 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
-s375 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
-s376 GET /WhoAmI #-
-  <- s374 200 #cd1d9f15687f
-  <- s375 200 #1ea8edc1e03d
-  <- s376 200 #6a9c6ea1ccdb
-s377 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
-s378 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(11111111-0000-4000-8000-000000000003)'} #-
-  <- s377 200 #e1d715e26517
-  <- s378 200 #0e1556e967f6
-s379 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
-s380 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
-  <- s379 200 #b9986b716c13
-s381 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #-
-  <- s380 200 #6170b34b2e77
-  <- s381 200 #eab3dab719f0
-s382 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
-s383 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new496>&$top=1 #-
-  <- s382 200 #c8b78defcc1b
-  <- s383 200 #09c0a3492d2e
-s384 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
-  <- s384 200 #a55a54e94838
-s385 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
-  <- s385 200 #8492e1f867d1
-s386 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new498>&$top=1 #-
-file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #c734edeb59a5
-s387 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #-
-  <- s386 200 #7c95dd6d6985
-  <- s387 200 #f9f9ee403316
-s388 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
+s358 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity #-
+s359 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s358 200 #764ddff78d02
+  <- s359 200 #e78b7c5f2175
+s360 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
+s361 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
+s362 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
+s363 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 62&$top=1 #-
+  <- s360 200 #1f7f9e4f9eb4
+  <- s361 200 #59383ee5800e
+  <- s362 200 #1701abb187e8
+  <- s363 200 #3155444e2c50
+s364 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+  <- s364 200 #fa0364580232
+s365 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq <new688>&$top=1 #-
+s366 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #-
+  <- s365 200 #5a2cc6f5c05f
+  <- s366 200 #0cd26950274e
+s367 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
+  <- s367 200 #32ea019ff3b8
+s368 GET /uxagentprojects?$select=uxagentprojectid,name #-
+s369 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s370 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s371 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s372 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
+s373 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #-
+  <- s369 200 #c48bda858a00
+  <- s370 200 #8a4cb89ff20a
+  <- s371 200 #9e7bd5a335cc
+  <- s372 200 #fa0364580232
+  <- s368 200 #40e8c6a0a913
+  <- s373 200 #3df9e6d8c1a5
+s374 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #-
+  <- s374 200 #dc1366099bc6
+s375 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1 #-
+s376 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode,name,description,datadescription,presentationdescription&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
+s377 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen Overview' #-
+  <- s375 200 #35faf5f889d8
+  <- s376 200 #0873ffb54425
+  <- s377 200 #e7f297d7ff95
+s378 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
+s379 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
+s380 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
+s381 GET /systemforms?$select=formid,formxml&$filter=formid eq <new676>&$top=1 #-
+  <- s378 200 #a55a54e94838
+  <- s379 200 #1ea8edc1e03d
+  <- s380 200 #b9986b716c13
+  <- s381 200 #1c1e4a3b0db6
+s382 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
+s383 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new494>&$top=1 #-
+s384 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
+  <- s382 200 #92f191d7da9b
+  <- s383 200 #be8d5d350022
+  <- s384 200 #8492e1f867d1
+s385 GET /systemforms(<new676>)?$select=formid #-
+  <- s385 200 #a17676143436
+s386 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new500>&$top=1 #-
+  <- s386 200 #3774a3704f9d
+s387 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #-
+  <- s387 200 #0ebe9ff1c4e4
+s388 GET /systemforms(<new676>)?$select=formid #-
+  <- s388 200 #a17676143436
+s389 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
+s390 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
+s391 GET /WhoAmI #-
+  <- s389 200 #cd1d9f15687f
+  <- s390 200 #1ea8edc1e03d
+  <- s391 200 #6a9c6ea1ccdb
+s392 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
+s393 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='contoso_task'&@t=2&@u={'@odata.id':'systemusers(11111111-0000-4000-8000-000000000003)'} #-
+  <- s392 200 #e1d715e26517
+  <- s393 200 #0e1556e967f6
+s394 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
+s395 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
+  <- s394 200 #b9986b716c13
+s396 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=250 #-
+  <- s395 200 #6170b34b2e77
+  <- s396 200 #eab3dab719f0
+s397 GET /EntityDefinitions(LogicalName='contoso_project')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,Entity1IntersectAttribute,Entity2IntersectAttribute #-
+s398 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new496>&$top=1 #-
+  <- s397 200 #c8b78defcc1b
+  <- s398 200 #09c0a3492d2e
+s399 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
+  <- s399 200 #a55a54e94838
+s400 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
+  <- s400 200 #8492e1f867d1
+s401 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new498>&$top=1 #-
+file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #2eca3cdf445e
+s402 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #-
+  <- s401 200 #7c95dd6d6985
+  <- s402 200 #f9f9ee403316
+s403 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_project.js'&$top=1 #-
 file replace app/.maker-workspace/dashboards/<new676>.json #07eae0e096cd
-  <- s388 200 #d0d45f76dba2
-s389 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
-  <- s389 200 #2e0e5907d277
-s390 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s390 200 #e78b7c5f2175
-file replace app/.maker-workspace/manifest.json #b3ca5cf52c70
-s391 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
-  <- s391 200 #20574a442957
-s392 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
-  <- s392 200 #d4d3ba848f1f
+  <- s403 200 #d0d45f76dba2
+s404 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
+  <- s404 200 #2e0e5907d277
+s405 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+  <- s405 200 #e78b7c5f2175
+file replace app/.maker-workspace/manifest.json #4a354656b9bc
+s406 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
+  <- s406 200 #20574a442957
+s407 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <new687> and componenttype eq 1 #-
+  <- s407 200 #d4d3ba848f1f
 file replace app/.maker-workspace/.metadata/dashboards/<new676>.baseline.json #07eae0e096cd
-s393 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-  <- s393 200 #fc9f153a6524
-file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #f0353cacf0b9
-s394 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #-
-  <- s394 200 #7ea78af45f2d
-s395 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-s396 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-  <- s395 200 #b98412940407
-  <- s396 200 #284cce41c7b3
-s397 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #-
-  <- s397 200 #6b7ac196a354
-s398 GET /appmodules(<new686>)/appmoduleroles_association?$select=roleid #-
-s399 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #-
-file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #30695eebcfb6
-  <- s399 200 #78eb2158a4ca
-  <- s398 200 #a05aa204dde0
-s400 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #-
-  <- s400 200 #86cb0947583b
-s401 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 11111111-0000-4000-8000-000000000007 #-
-  <- s401 200 #b354e6786a44
-s402 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #-
-  <- s402 200 #103f050ec42c
-s403 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #-
-s404 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <new726> #-
-s405 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
-  <- s403 404 #69cf9ede0449
-  <- s404 200 #1d143de319f5
-  <- s405 200 #1d02bfb5d175
-s406 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-
-s407 GET /systemforms?$select=formid,formxml&$filter=formid eq <new676>&$top=1 #-
-  <- s406 200 #f69eedb8348b
-  <- s407 200 #1c1e4a3b0db6
-s408 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
-s409 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #-
-  <- s409 200 #d25719d6606c
-  <- s408 200 #92f191d7da9b
-s410 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <new492>&$top=1 #-
-s411 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #-
-  <- s410 200 #c8d8d5addec2
-  <- s411 200 #18b0c30155df
-s412 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <new486>&$top=1 #-
-  <- s412 200 #8c718ab59db2
+s408 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
+  <- s408 200 #fc9f153a6524
+file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #d75763feda65
+s409 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #-
+  <- s409 200 #7ea78af45f2d
+s410 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+s411 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
+  <- s410 200 #b98412940407
+  <- s411 200 #284cce41c7b3
+s412 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #-
+  <- s412 200 #6b7ac196a354
+s413 GET /appmodules(<new686>)/appmoduleroles_association?$select=roleid #-
+s414 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #-
+file replace app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #17fbbcfa17da
+  <- s414 200 #78eb2158a4ca
+  <- s413 200 #a05aa204dde0
+s415 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #-
+  <- s415 200 #86cb0947583b
+s416 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 11111111-0000-4000-8000-000000000007 #-
+  <- s416 200 #b354e6786a44
+s417 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #-
+  <- s417 200 #103f050ec42c
+s418 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #-
+s419 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <new726> #-
+s420 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
+  <- s418 404 #69cf9ede0449
+  <- s419 200 #1d143de319f5
+  <- s420 200 #1d02bfb5d175
+s421 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-
+s422 GET /systemforms?$select=formid,formxml&$filter=formid eq <new676>&$top=1 #-
+  <- s421 200 #f69eedb8348b
+  <- s422 200 #1c1e4a3b0db6
+s423 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
+s424 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #-
+  <- s424 200 #d25719d6606c
+  <- s423 200 #92f191d7da9b
+s425 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <new492>&$top=1 #-
+s426 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges #-
+  <- s425 200 #c8d8d5addec2
+  <- s426 200 #18b0c30155df
+s427 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <new486>&$top=1 #-
+  <- s427 200 #8c718ab59db2
 log
 log+ ✓ verify PASS (73/73 present)
-file create app/.maker-workspace/apply-snapshot.lock #2114fa70f833
+file create app/.maker-workspace/apply-snapshot.lock #7fdaac6000bd
 file remove app/.maker-workspace/apply-snapshot.lock
 file remove app/.maker-workspace/app-build.<hash1>.lock
 settled: returned

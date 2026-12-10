@@ -15,7 +15,7 @@
 // as lists of [key, value] entries (scripts/host/engine-node-host.js encodes them). run() rebuilds them, in a copy the delegate owns,
 // into the Set and Map objects build-model-app.js made, so the plan reads exactly the options the command line's dry run reads.
 
-const { PLAN_OPTIONS } = require('./shared/plan-options.js'); // the closed list of a plan's options, shared with app.build
+const { PLAN_OPTIONS, grantTokenFindings } = require('./shared/plan-options.js');
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec, validateStockBuildCliPlanCopyInternal } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { runPlanCommand } = lazyFunctions(() => require('../build/plan-run.js'));
@@ -73,6 +73,7 @@ module.exports = {
           : { code: 'wrong-type', path: ['options', name], problem: `options.${name} has the wrong type` });
       }
     }
+    findings.push(...grantTokenFindings(input.spec, input.options.authorizedRoleGrants));
     return findings;
   },
   // A plan that refused the spec answers { ok: false, payload: { errors } | { error } }: under safe diagnostics that is a

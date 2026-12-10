@@ -24,7 +24,11 @@
 //   - the approved-changes list, counted per scenario: an unlisted, a listed, a stale, an over-broad entry, a pooled count (two differences
 //     in one listed scenario, none in the other), an approved and an unapproved difference together,
 //     open-ended patterns and unknown scenarios refused, pins against edits and deletions, and the command's exit codes;
-//   - every command line of the plugin has its entry scenarios, and the scenarios a committed baseline holds cannot be removed.
+//   - every command line of the plugin has its entry scenarios, and the scenarios a committed baseline holds cannot be removed;
+//   - a renumbering is recognised only when it is proven: one id of the head for one id of the base in every place, every content
+//     digest recomputed and equal; two ids of the base under one id of the head, or a content change beside the ids, stays a difference;
+//   - the comparison is made by origin, on both sides: literal text and a recorder id or digest that print alike are still different,
+//     and a renaming refused, or origins that are missing or do not match their kept texts, keep every raw difference and fail the verdict.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +40,7 @@ const { execFile, spawnSync } = require('node:child_process');
 const differential = require('./helpers/cli-differential.js');
 const { REPO_ROOT } = require('./helpers/plugin-root.js');
 
-const { record, compare, applyApproved, validateApproved, validatePins, pinOf, entriesBetween, makeNormaliser, sdkDerivedIds, outputLines, contentDigest } = differential;
+const { record, compare, compareRenumbered, applyApproved, validateApproved, validatePins, pinOf, entriesBetween, makeNormaliser, sdkDerivedIds, outputLines, contentDigest } = differential;
 const CLI = path.join(__dirname, 'helpers', 'cli-differential.js');
 const PRELOAD = path.join(__dirname, 'helpers', 'cli-differential-preload.js');
 
@@ -162,7 +166,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 test.before(async () => {
   const plugins = Object.fromEntries(VARIANTS.map((v) => [v, plant(root, v)]));
   const runs = [
-    ['first', plugins.none, PLANTED], ['second', plugins.none, PLANTED], ['fault', plugins.none, FAULTED], ['unfired', plugins.none, UNFIRED],
+    ['first', plugins.none, PLANTED], ['second', plugins.none, PLANTED], ['texts', plugins.none, PLANTED, { texts: true }], ['exit-texts', plugins.exit, PLANTED, { texts: true }], ['fault', plugins.none, FAULTED], ['unfired', plugins.none, UNFIRED],
     ...VARIANTS.filter((v) => v !== 'none' && v !== 'follow-ups').map((v) => [v, plugins[v], PLANTED]),
     ['late-a', plugins['follow-ups'], DELAY_A], ['late-b', plugins['follow-ups'], DELAY_B],
     ['late-a-unsequenced', plugins['follow-ups'], UNSEQUENCED_A()], ['late-b-unsequenced', plugins['follow-ups'], UNSEQUENCED_B()],
@@ -170,7 +174,7 @@ test.before(async () => {
   const ofPlugin = differential.SCENARIOS.filter((s) => ['raw-read-401', 'verify-429-delay', 'verify-401-in-flight'].includes(s.id));
   const again = differential.SCENARIOS.filter((s) => s.id === 'verify-401-in-flight');
   const [done, plugin, second] = await Promise.all([
-    Promise.all(runs.map(([, planted, scenario]) => record(planted, { scenarios: [scenario], jobs: 1, root }))),
+    Promise.all(runs.map(([, planted, scenario, options]) => record(planted, { scenarios: [scenario], jobs: 1, root, ...options }))),
     record(PLUGIN, { scenarios: ofPlugin, jobs: 3, root }),
     again.length ? record(PLUGIN, { scenarios: again, jobs: 1, root }) : null,
   ]);
@@ -622,12 +626,14 @@ test('the list refuses open-ended patterns, unknown scenarios and missing fields
   assert.deepEqual(entriesBetween({ entries: [] }, committed).problems, []);
 });
 
-test('compare exits 0 on no difference, 1 on an unexplained one, 0 when the list explains it, and 2 when it cannot compare', () => {
+test('compare exits 0 on no difference, 1 on an unexplained one, 0 when the list explains it, 2 when it cannot compare, and 1 on recordings without their texts', () => {
   const at = (name) => path.join(root, `${name}.json`);
-  // The planted run filed under a scenario id the list may name (the list's checks refuse an id that is not in SCENARIOS).
+  // The planted run filed under a scenario id the list may name (the list's checks refuse an id that is not in SCENARIOS). The recordings
+  // compared keep their texts, as `record` and `diff` make them: only proven origins can pass.
   const as = (recording) => ({ ...recording, scenarios: { 'raw-read': recording.scenarios.planted } });
-  fs.writeFileSync(at('first'), JSON.stringify(as(recordings.first)));
-  fs.writeFileSync(at('exit'), JSON.stringify(as(recordings.exit)));
+  fs.writeFileSync(at('first'), JSON.stringify(as(recordings.texts)));
+  fs.writeFileSync(at('exit'), JSON.stringify(as(recordings['exit-texts'])));
+  fs.writeFileSync(at('plain'), JSON.stringify(as(recordings.first)));
   const explains = entry({ match: { scenarios: ['raw-read'], part: 'exit', change: 'changed', subject: 'exit' }, before: 0, after: 3 });
   fs.writeFileSync(at('list'), JSON.stringify({ entries: [explains] }));
   fs.writeFileSync(at('stale'), JSON.stringify({ entries: [explains, entry({ id: 'CLI-2' })] }));
@@ -639,7 +645,663 @@ test('compare exits 0 on no difference, 1 on an unexplained one, 0 when the list
   assert.equal(exit(at('first'), at('exit'), '--approved', at('stale')), 1);
   assert.equal(exit(at('first'), at('exit'), '--approved', at('open')), 2);
   assert.equal(exit(at('first'), at('missing')), 2);
+  assert.equal(exit(at('plain'), at('plain')), 1, 'the same recording without its texts proves nothing');
 });
+// Renumbering. Ids are named by the order they first appear (makeNormaliser), so a read added before them renames every later id, and
+// each request, line and file that holds one differs. The comparison accepts a renaming only when it is proven, and compares what is
+// left as any other difference.
+const digest16 = (text) => require('node:crypto').createHash('sha256').update(text).digest('hex').slice(0, 16);
+// What the recorder emits as it names a value is marked by ORIGIN, not by how it looks: each ordinal name it gives (`<id 3>`, `<record 1>`,
+// `<text digest of document 2>`) is wrapped in OPEN … CLOSE, and each content digest it computes over a kept text is DIGEST_OPEN <digest of
+// the marked text> '.' <digest of the plain text> DIGEST_CLOSE. A recording made with its texts holds the plain parts (exactly as one made
+// without) and, beside them, `origins`: the same parts marked, and the marked text behind each marked digest. Literal text — a product's
+// own `<id 2>`, a 16-hex tag it printed — is never marked, so it is compared as it is. Here a name written `[[<id 1>]]` is literal text.
+// A digest the recorder computed over what it did not keep (binary bytes, an empty body, a text too long to keep) is OPAQUE_OPEN … CLOSE;
+// a body or file given as { opaque } is one, and one given as { literal } is a field holding literal text that merely reads as a digest.
+const MARKS = { open: '\uE000', close: '\uE001', digestOpen: '\uE002', digestClose: '\uE003', opaqueOpen: '\uE004', opaqueClose: '\uE005' };
+const RECORDER_NAME = /\[\[([^\]]*)\]\]|<(?:id nodash|id|ID|record|text digest of document|value digest of document) \d+(?: [a-z]+)*>/g;
+// Opaque digests are marked as the recorder under test marks them (the recorder in use writes them in the form its comparison reads).
+const opaqueOf = (d) => `${differential.ORIGIN_MARKS.opaqueOpen || ''}${d}${differential.ORIGIN_MARKS.opaqueClose || ''}`;
+function scenarioOf({ requests = [], stdout = [], files = {}, texts = true }) {
+  const markOf = (text) => text.replace(RECORDER_NAME, (m, literal) => (literal !== undefined ? literal : `${MARKS.open}${m}${MARKS.close}`));
+  const plainOf = (text) => text.replace(RECORDER_NAME, (m, literal) => (literal !== undefined ? literal : m));
+  const marked = {};
+  const keep = (text) => {
+    if (text && text.opaque !== undefined) return { plain: text.opaque, marked: opaqueOf(text.opaque) };
+    if (text && text.literal !== undefined) return { plain: text.literal, marked: text.literal };
+    const d = digest16(plainOf(text));
+    const m = markOf(text);
+    marked[digest16(m)] = m;
+    return { plain: d, marked: `${MARKS.digestOpen}${digest16(m)}.${d}${MARKS.digestClose}` };
+  };
+  const build = (side) => {
+    const of = side === 'plain' ? plainOf : markOf;
+    return {
+      requests: requests.map(([line, body]) => ({ line: of(line), headers: ['Host: contoso.crm.dynamics.com'], body: body === undefined ? null : keep(body)[side], status: 200, how: 'ended', arrived: 200 })),
+      unmatched: [], tokens: [], retries: [], spawns: [], waits: [], stdout: stdout.map(of), stderr: [], fileOps: null,
+      files: Object.fromEntries(Object.entries(files).map(([name, content]) => [of(name), `created file 666 ${keep(content)[side]}`])),
+      problems: [],
+    };
+  };
+  return {
+    exit: 0, timedOut: false,
+    ...build('plain'),
+    ...(texts ? { origins: { marked: build('marked'), texts: marked } } : {}),
+  };
+}
+const pairOf = (base, head) => [base, head].map((s) => ({ format: differential.FORMAT, platform: process.platform, scenarios: { 'apply-cold': s } }));
+
+test('a read added before the ids renames them: the renaming is proven one-to-one with every content digest recomputed, and only the added read is left', () => {
+  const base = scenarioOf({
+    requests: [['POST /tables', '{"name":"t","id":"<id 1>"}'], ['GET /tables(<id 1>)'], ['PATCH /views(<id 2>)', '{"view":"<id 2>","table":"<id 1>"}']],
+    stdout: ['made <id 1>'],
+    files: { 'views/<id 2>.json': '{"id":"<id 2>","table":"<id 1>"}' },
+  });
+  const head = scenarioOf({
+    requests: [['GET /roles?bu=<id 1>'], ['POST /tables', '{"name":"t","id":"<id 2>"}'], ['GET /tables(<id 2>)'], ['PATCH /views(<id 3>)', '{"view":"<id 3>","table":"<id 2>"}']],
+    stdout: ['made <id 2>'],
+    files: { 'views/<id 3>.json': '{"id":"<id 3>","table":"<id 2>"}' },
+  });
+  const [a, b] = pairOf(base, head);
+  assert.ok(compare(a, b).length > 5, 'unproven, every renamed id is a difference');
+  const proven = compareRenumbered(a, b);
+  assert.deepEqual(proven.differences.map((d) => [d.part, d.change, d.subject]), [['requests', 'added', 'GET /roles?bu=<id new 1>']]);
+  assert.deepEqual(proven.refused, []);
+  assert.equal(proven.renumbered.length, 1);
+  const [proof] = proven.renumbered;
+  assert.deepEqual(proof.mapping, { 'id 2': 'id 1', 'id 3': 'id 2' });
+  assert.equal(proof.newIds, 1);
+  // The two bodies and the file hold renamed ids: their digests were recomputed over the renamed text, and equal the base's.
+  assert.equal(proof.digests, 3);
+});
+
+test('a renaming that is not one-to-one, or a content change beside the ids, is not explained away', () => {
+  // One id of the head where the base has two: not a renaming. Every raw difference stays.
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /a(<id 1>)'], ['GET /b(<id 2>)']] }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /a(<id 2>)'], ['GET /b(<id 2>)']] }),
+  );
+  const merged = compareRenumbered(a, b);
+  assert.deepEqual(merged.differences, compare(a, b));
+  assert.deepEqual(merged.renumbered, []);
+  assert.equal(merged.refused.length, 1);
+  assert.match(merged.refused[0].reason, /one-to-one/);
+  // A renaming that holds, with a body that changed beside its ids: the changed body is a difference after the renaming.
+  const [c, d] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)'], ['POST /t', '{"id":"<id 1>","n":1}']] }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)'], ['POST /t', '{"id":"<id 2>","n":2}']] }),
+  );
+  const changed = compareRenumbered(c, d);
+  assert.ok(changed.differences.some((x) => x.part === 'requests' && x.change === 'changed' && x.subject === 'POST /t body'), shown(changed.differences));
+  // Without the texts a recording keeps on request, nothing is renamed or proven: every plain difference is kept, and the comparison is refused.
+  const [e, f] = pairOf(scenarioOf({ requests: [['GET /t(<id 1>)']], texts: false }), scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], texts: false }));
+  const unproven = compareRenumbered(e, f);
+  assert.deepEqual([unproven.differences, unproven.renumbered], [compare(e, f), []]);
+  assert.equal(unproven.refused.length, 1);
+  assert.match(unproven.refused[0].reason, /base recording's origins are not proven: .*without its texts.*head recording's origins are not proven: .*without its texts/);
+});
+
+// The renaming touches only what the recorder emitted. A file the product wrote that holds the TEXT `<id 1>` in the base and `<id 2>` in
+// the head changed, whatever a proven renaming of the recorder's own names maps `<id 2>` to: it is still a difference.
+test('a changed literal file value that looks like an id name is a difference after a proven renaming', () => {
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], files: { 'notes.txt': 'see [[<id 1>]]' } }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], files: { 'notes.txt': 'see [[<id 2>]]' } }),
+  );
+  const proven = compareRenumbered(a, b);
+  assert.equal(proven.renumbered.length, 1, 'the recorder\'s own names were renamed');
+  assert.deepEqual(proven.renumbered[0].mapping, { 'id 2': 'id 1' });
+  assert.deepEqual(proven.differences.map((d) => [d.part, d.change, d.subject]), [['requests', 'added', 'GET /x(<id new 1>)'], ['files', 'changed', 'notes.txt']], shown(proven.differences));
+});
+
+// Only a digest the recorder computed over a text it kept is recomputed. A tag the product printed whose hex happens to equal such a
+// digest is the product's own text: it changed from the base's tag, and stays a difference.
+test('a changed output tag whose hex equals a kept digest is a difference after a proven renaming', () => {
+  const bodyOf = (n) => `{"id":"<id ${n}>"}`;
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['POST /t', bodyOf(1)]], stdout: [`tag ${digest16(bodyOf(1))}`] }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['POST /t', bodyOf(2)]], stdout: [`tag ${digest16(bodyOf(2))}`] }),
+  );
+  const proven = compareRenumbered(a, b);
+  assert.equal(proven.renumbered.length, 1, 'the recorder\'s own names were renamed');
+  // A text part is compared line by line, so the changed tag is the base's line removed and the head's added.
+  assert.deepEqual(proven.differences.map((d) => [d.part, d.change]), [['requests', 'added'], ['stdout', 'removed'], ['stdout', 'added']], shown(proven.differences));
+});
+
+// The comparison itself is made on the parts marked by origin, on both sides, and only its result is printed plain: so a change of
+// origin is a difference even where both sides print alike, and the report says that it is one.
+const triples = (list) => list.map((d) => [d.part, d.change, d.subject]);
+const originChanges = (list) => list.filter((d) => d.origin === 'changed').map((d) => [d.part, d.change, d.subject]);
+
+test('a consistent renaming of every id, in requests, printed lines, file names and kept contents, leaves no difference', () => {
+  const sideOf = (x, y) => scenarioOf({
+    requests: [[`GET /a(<id ${x}>)`], ['POST /b', `{"x":"<id ${y}>","a":"<id ${x}>"}`]],
+    stdout: [`made <id ${x}> and <id ${y}>`],
+    files: { [`v/<id ${y}>.json`]: `{"a":"<id ${x}>"}` },
+  });
+  const [a, b] = pairOf(sideOf(1, 2), sideOf(2, 1));
+  assert.ok(compare(a, b).length > 0, 'unproven, the renamed ids differ');
+  const proven = compareRenumbered(a, b);
+  assert.deepEqual(proven.differences, [], shown(proven.differences));
+  assert.deepEqual(proven.refused, []);
+  assert.deepEqual(proven.renumbered.map((r) => r.mapping), [{ 'id 1': 'id 2', 'id 2': 'id 1' }]);
+});
+
+test('literal text in the base that the head writes as a recorder id renamed to the same spelling is a change of origin, in a file and in the output', () => {
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], files: { 'notes.txt': 'see [[<id 1>]]' } }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], stdout: ['see <id 2>'], files: { 'notes.txt': 'see <id 2>' } }),
+  );
+  const proven = compareRenumbered(a, b);
+  assert.deepEqual(proven.renumbered.map((r) => r.mapping), [{ 'id 2': 'id 1' }]);
+  const expected = [['stdout', 'removed', 'see <id 1>'], ['stdout', 'added', 'see <id 1>'], ['files', 'changed', 'notes.txt']];
+  assert.deepEqual(triples(proven.differences), [['requests', 'added', 'GET /x(<id new 1>)'], ...expected], shown(proven.differences));
+  assert.deepEqual(originChanges(proven.differences), expected);
+  assert.match(shown(proven.differences.slice(1)), /^(?:.*origin changed.*\n?){3}$/);
+});
+
+test('a recorder id in the base that the head writes as the same literal text is a change of origin, also when every plain part is equal', () => {
+  const expected = [['stdout', 'removed', 'see <id 1>'], ['stdout', 'added', 'see <id 1>'], ['files', 'changed', 'notes.txt']];
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see <id 1>'], files: { 'notes.txt': 'see <id 1>' } }),
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], files: { 'notes.txt': 'see [[<id 1>]]' } }),
+  );
+  assert.deepEqual(compare(a, b), [], 'the plain parts are equal');
+  const equalPlain = compareRenumbered(a, b);
+  assert.deepEqual(triples(equalPlain.differences), expected, shown(equalPlain.differences));
+  assert.deepEqual(originChanges(equalPlain.differences), expected);
+  assert.deepEqual([equalPlain.renumbered, equalPlain.refused], [[], []]);
+  // The same change beside a proven renaming.
+  const [c, d] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see <id 1>'], files: { 'notes.txt': 'see <id 1>' } }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], stdout: ['see [[<id 1>]]'], files: { 'notes.txt': 'see [[<id 1>]]' } }),
+  );
+  const renamed = compareRenumbered(c, d);
+  assert.equal(renamed.renumbered.length, 1);
+  assert.deepEqual(triples(renamed.differences), [['requests', 'added', 'GET /x(<id new 1>)'], ...expected], shown(renamed.differences));
+  assert.deepEqual(originChanges(renamed.differences), expected);
+});
+
+test('literal and recorder spans that exchange places are a change, though the plain text and the number of recorder ids are the same', () => {
+  const sideOf = (first, second) => scenarioOf({
+    requests: [['GET /t(<id 1>)'], ['POST /t', `{"a":"${first}","b":"${second}"}`]],
+    stdout: [`from ${first} to ${second}`],
+    files: { 'notes.txt': `from ${first} to ${second}` },
+  });
+  const [a, b] = pairOf(sideOf('<id 1>', '[[<id 1>]]'), sideOf('[[<id 1>]]', '<id 1>'));
+  assert.deepEqual(compare(a, b), [], 'the plain parts are equal');
+  const result = compareRenumbered(a, b);
+  const expected = [['requests', 'changed', 'POST /t body'], ['stdout', 'removed', 'from <id 1> to <id 1>'], ['stdout', 'added', 'from <id 1> to <id 1>'], ['files', 'changed', 'notes.txt']];
+  assert.deepEqual(triples(result.differences), expected, shown(result.differences));
+  assert.deepEqual(originChanges(result.differences), expected);
+});
+
+test('one id of the base standing for two ids of the head refuses the renaming and keeps every raw difference', () => {
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /a(<id 1>)'], ['GET /b(<id 1>)']] }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /a(<id 2>)'], ['GET /b(<id 3>)']] }),
+  );
+  const result = compareRenumbered(a, b);
+  assert.deepEqual(result.differences, compare(a, b));
+  assert.deepEqual(result.renumbered, []);
+  assert.equal(result.refused.length, 1);
+  assert.match(result.refused[0].reason, /one-to-one/);
+});
+
+test('a recorder id that changes its form, its derived suffix or its kind is a changed value after a proven renaming', () => {
+  const [a, b] = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['form <id 1>', 'suffix <id 1 lower>', 'kind <id 1>'] }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], stdout: ['form <ID 2>', 'suffix <id 2 upper>', 'kind <record 1>'] }),
+  );
+  const result = compareRenumbered(a, b);
+  assert.deepEqual(result.renumbered.map((r) => r.mapping), [{ 'id 2': 'id 1' }]);
+  assert.deepEqual(triples(result.differences), [
+    ['requests', 'added', 'GET /x(<id new 1>)'],
+    ['stdout', 'removed', 'form <id 1>'], ['stdout', 'removed', 'suffix <id 1 lower>'], ['stdout', 'removed', 'kind <id 1>'],
+    ['stdout', 'added', 'form <ID 1>'], ['stdout', 'added', 'suffix <id 1 upper>'], ['stdout', 'added', 'kind <record new 1>'],
+  ], shown(result.differences));
+  assert.deepEqual(originChanges(result.differences), []);
+});
+
+test('a kept body or file holding a renamed id and a changed literal is still changed after its digest is recomputed', () => {
+  const sideOf = (ids, word) => scenarioOf({
+    requests: [...ids.slice(0, -1).map((n) => [`GET /x(<id ${n}>)`]), [`GET /t(<id ${ids.at(-1)}>)`], ['POST /t', `{"id":"<id ${ids.at(-1)}>","n":"${word}"}`]],
+    files: { [`t/<id ${ids.at(-1)}>.json`]: `{"id":"<id ${ids.at(-1)}>","n":"${word}"}` },
+  });
+  const [a, b] = pairOf(sideOf([1], 'one'), sideOf([1, 2], 'two'));
+  const result = compareRenumbered(a, b);
+  assert.deepEqual(result.renumbered.map((r) => r.mapping), [{ 'id 2': 'id 1' }]);
+  assert.deepEqual(triples(result.differences), [['requests', 'added', 'GET /x(<id new 1>)'], ['requests', 'changed', 'POST /t body'], ['files', 'changed', 't/<id 1>.json']], shown(result.differences));
+  const body = result.differences.find((d) => d.subject === 'POST /t body');
+  assert.notEqual(body.before, body.after);
+});
+
+test('a binary or unkept digest that changed is a difference after a proven renaming, compared as it is and never recomputed', () => {
+  const hex = (c) => c.repeat(16);
+  // `long.txt`: a text too long to keep, so its digest is opaque too.
+  const sideOf = (ids, body, logo, long) => scenarioOf({
+    requests: [...ids.slice(0, -1).map((n) => [`GET /x(<id ${n}>)`]), [`GET /t(<id ${ids.at(-1)}>)`], ['POST /t', { opaque: `bin:${body}` }]],
+    files: { 'logo.png': { opaque: `bin:${logo}` }, 'long.txt': { opaque: long } },
+  });
+  const [a, b] = pairOf(sideOf([1], hex('a'), hex('1'), hex('2')), sideOf([1, 2], hex('b'), hex('3'), hex('4')));
+  const result = compareRenumbered(a, b);
+  assert.equal(result.renumbered.length, 1);
+  assert.equal(result.renumbered[0].digests, 0, 'no opaque digest is recomputed');
+  assert.deepEqual(triples(result.differences), [['requests', 'added', 'GET /x(<id new 1>)'], ['requests', 'changed', 'POST /t body'], ['files', 'changed', 'logo.png'], ['files', 'changed', 'long.txt']], shown(result.differences));
+  const body = result.differences.find((d) => d.subject === 'POST /t body');
+  assert.deepEqual([body.before, body.after], [`bin:${hex('a')}`, `bin:${hex('b')}`]);
+  const long = result.differences.find((d) => d.subject === 'long.txt');
+  assert.deepEqual([long.before, long.after], [`created file 666 ${hex('2')}`, `created file 666 ${hex('4')}`]);
+});
+
+test('a digest the recorder computed and literal text of the same hex are a change of origin, in either direction', () => {
+  const text = '{"id":"<id 1>"}';
+  const hex = digest16(text);
+  const recorded = scenarioOf({ requests: [['GET /t(<id 1>)'], ['POST /t', text]], files: { 'f.json': text } });
+  const literal = scenarioOf({ requests: [['GET /t(<id 1>)'], ['POST /t', { literal: hex }]], files: { 'f.json': { literal: hex } } });
+  const expected = [['requests', 'changed', 'POST /t body'], ['files', 'changed', 'f.json']];
+  for (const [base, head] of [[recorded, literal], [literal, recorded]]) {
+    const [a, b] = pairOf(base, head);
+    assert.deepEqual(compare(a, b), [], 'the plain parts are equal');
+    const result = compareRenumbered(a, b);
+    assert.deepEqual(triples(result.differences), expected, shown(result.differences));
+    assert.deepEqual(originChanges(result.differences), expected);
+  }
+});
+
+// Where the origin evidence is missing or inconsistent, or the renaming would make two file names one, no renaming is certified, every
+// raw difference is kept (exactly the plain comparison where the origins are not proven; where they are, the comparison by origin
+// without the renaming, which holds the subject of every plain difference), and the verdict fails.
+const originBase = () => scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see <id 1>'], files: { f: 'v <id 1> one' } });
+const originHead = (options = {}) => scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], stdout: ['see <id 2>'], files: { f: 'v <id 2> two' }, ...options });
+const keptKeyOf = (s, name) => new RegExp(`${MARKS.digestOpen}([0-9a-f]{16})\\.`).exec(s.origins.marked.files[name])[1];
+function refusedWith(a, b, reason, { exact = true } = {}) {
+  const result = compareRenumbered(a, b);
+  assert.deepEqual(result.renumbered, [], `no renaming is certified:\n${shown(result.differences)}`);
+  assert.equal(result.refused.length, 1, shown(result.differences));
+  assert.match(result.refused[0].reason, reason);
+  if (exact) assert.deepEqual(result.differences, compare(a, b), 'every raw difference is kept');
+  const subjects = new Set(result.differences.map((d) => `${d.part} ${d.subject}`));
+  for (const d of compare(a, b)) assert.ok(subjects.has(`${d.part} ${d.subject}`), `kept: ${differential.describe(d)}`);
+  return result;
+}
+
+test('a kept text that is not the text its digest names certifies no renaming, and the edit it would hide stays a difference', () => {
+  const tampered = originHead();
+  tampered.origins.texts[keptKeyOf(tampered, 'f')] = `v ${MARKS.open}<id 2>${MARKS.close} one`;
+  const result = refusedWith(...pairOf(originBase(), tampered), /does not match its kept text/);
+  assert.ok(result.differences.some((d) => d.part === 'files' && d.subject === 'f'), shown(result.differences));
+});
+
+test('a digest whose text was not kept certifies no renaming', () => {
+  const missing = originHead();
+  delete missing.origins.texts[keptKeyOf(missing, 'f')];
+  refusedWith(...pairOf(originBase(), missing), /no kept text/);
+});
+
+test('a side recorded without its texts certifies no renaming, also when both sides print alike, and the verdict fails', async () => {
+  refusedWith(...pairOf(originBase(), originHead({ texts: false })), /without its texts/);
+  const alike = scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], files: { f: 'v [[<id 1>]] one' }, texts: false });
+  assert.deepEqual(refusedWith(...pairOf(originBase(), alike), /without its texts/).differences, []);
+  // The command's verdict fails on a refused renaming, whatever the approved list explains.
+  const dir = fs.mkdtempSync(path.join(root, 'refused-'));
+  const files = pairOf(originBase(), alike).map((recording, i) => {
+    const file = path.join(dir, `${i}.json`);
+    fs.writeFileSync(file, JSON.stringify(recording));
+    return file;
+  });
+  const lines = [];
+  assert.equal(await differential.main(['compare', ...files], root, (line) => lines.push(line)), 1, lines.join('\n'));
+  assert.match(lines.join('\n'), /NOT RENUMBERED apply-cold: .*without its texts/);
+  assert.match(lines.join('\n'), /RESULT: FAIL/);
+});
+
+// Plain equality is never proof: two recordings without their texts cannot tell literal text from a recorder id that reads the same.
+const compareFiles = async (pair, name) => {
+  const dir = fs.mkdtempSync(path.join(root, `${name}-`));
+  const files = pair.map((recording, i) => {
+    const file = path.join(dir, `${i}.json`);
+    fs.writeFileSync(file, JSON.stringify(recording));
+    return file;
+  });
+  const lines = [];
+  const code = await differential.main(['compare', ...files], root, (line) => lines.push(line));
+  return { code, lines };
+};
+
+test('two sides recorded without their texts certify nothing, also when every plain part is equal, and the verdict fails', async () => {
+  const literal = scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], files: { f: 'v [[<id 1>]] one' }, texts: false });
+  const generated = scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see <id 1>'], files: { f: 'v <id 1> one' }, texts: false });
+  const pair = pairOf(literal, generated);
+  assert.deepEqual(compare(...pair), [], 'the plain parts are equal');
+  const result = refusedWith(...pair, /base recording's origins are not proven: .*without its texts.*head recording's origins are not proven/);
+  assert.deepEqual(result.differences, []);
+  const { code, lines } = await compareFiles(pair, 'unproven');
+  assert.equal(code, 1, lines.join('\n'));
+  assert.match(lines.join('\n'), /NOT RENUMBERED apply-cold: the base recording's origins are not proven/);
+  assert.match(lines.join('\n'), /RESULT: FAIL/);
+  assert.doesNotMatch(lines.join('\n'), /RESULT: PASS/);
+  // The base alone without its texts is refused as the head alone is.
+  refusedWith(...pairOf({ ...originBase(), origins: undefined }, originHead()), /base recording's origins are not proven: .*without its texts/);
+});
+
+test('origins without their marked parts, or with marked parts or kept texts of another shape, certify nothing and keep every raw difference', async () => {
+  const broken = {
+    'no marked parts': (o) => { delete o.marked; },
+    'marked parts that are text': (o) => { o.marked = 'marked'; },
+    'marked parts that are a list': (o) => { o.marked = []; },
+    'marked requests that are text': (o) => { o.marked.requests = 'GET /t'; },
+    'marked files that are null': (o) => { o.marked.files = null; },
+    'a marked part left out': (o) => { delete o.marked.stdout; },
+    'origins that are text': (o, s) => { s.origins = 'origins'; },
+    'kept texts that are a list': (o) => { o.texts = []; },
+  };
+  for (const [name, breakIt] of Object.entries(broken)) {
+    const head = originHead();
+    breakIt(head.origins, head);
+    const pair = pairOf(originBase(), head);
+    let result;
+    assert.doesNotThrow(() => { result = refusedWith(...pair, /head recording's origins are not proven/); }, name);
+    assert.ok(result.differences.length > 0, name);
+    const { code, lines } = await compareFiles(pair, 'shape');
+    assert.equal(code, 1, `${name}\n${lines.join('\n')}`);
+    assert.match(lines.join('\n'), /RESULT: FAIL/, name);
+  }
+});
+
+test('a change of origin on lines too long to print whole is still named on each of their differences', async () => {
+  const tail = ' '.concat('x'.repeat(600));
+  const pair = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: [`one [[<id 1>]]${tail}`, `two [[<id 1>]]${tail}`] }),
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: [`one <id 1>${tail}`, `two <id 1>${tail}`] }),
+  );
+  const result = compareRenumbered(...pair);
+  const changes = originChanges(result.differences).filter(([part]) => part === 'stdout');
+  assert.ok(changes.length >= 2, shown(result.differences));
+  const { code, lines } = await compareFiles(pair, 'long');
+  assert.equal(code, 1, lines.join('\n'));
+  const printed = lines.filter((line) => / stdout #/.test(line));
+  assert.equal(printed.length, changes.length, lines.join('\n'));
+  for (const line of printed) {
+    assert.match(line, /… \(\d+ characters\)/, 'the line is cut');
+    assert.match(line, /\(origin changed: /, line);
+  }
+});
+
+// A scenario is either the recorder's standalone absence marker ({ absent }: it did not run) or a run with every part the recorder writes,
+// plain and marked, each of its kind. Anything else is refused before a comparison is chosen: the command fails and never passes, though
+// both sides are alike, and nothing it lacks is read as empty.
+const RUN_PARTS = ['requests', 'unmatched', 'tokens', 'retries', 'spawns', 'waits', 'stdout', 'stderr', 'fileOps', 'files', 'problems'];
+const fullRun = () => scenarioOf({ requests: [['GET /t(<id 1>)'], ['POST /t', '{"id":"<id 1>"}']], stdout: ['made <id 1>'], files: { f: 'v <id 1>' } });
+async function refusedByCommand(pair, reason, name) {
+  let result;
+  assert.doesNotThrow(() => { result = compareRenumbered(...pair); }, name);
+  assert.equal(result.refused.length, 1, `${name}: ${JSON.stringify(result.refused)}`);
+  assert.match(result.refused[0].reason, reason, name);
+  const { code, lines } = await compareFiles(pair, 'shape');
+  const text = lines.join('\n');
+  assert.equal(code, 1, `${name}\n${text}`);
+  assert.match(text, /NOT RENUMBERED apply-cold: /, name);
+  assert.match(text, /RESULT: FAIL/, name);
+  assert.doesNotMatch(text, /RESULT: PASS/, name);
+}
+
+test('recordings with output and no origins, each beside the same absence marker, are refused and the command fails', async () => {
+  const marked = () => ({ ...scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], texts: false }), absent: 'scripts/apply.js' });
+  await refusedByCommand(pairOf(marked(), marked()), /base recording is not of the recorded shape: .*absence marker.*head recording is not of the recorded shape/, 'marker beside output');
+});
+
+test('a run whose stdout is left out of its plain and its marked parts is not a run with no output', async () => {
+  const head = scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: [] });
+  delete head.stdout;
+  delete head.origins.marked.stdout;
+  await refusedByCommand(pairOf(scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: [] }), head), /head recording is not of the recorded shape: it has no stdout/, 'stdout left out');
+});
+
+test('an absence marker beside any part of a run is refused, on one side or on both alike', async () => {
+  const full = fullRun();
+  for (const key of ['exit', 'timedOut', ...RUN_PARTS, 'origins', 'volatileHits', 'unknown']) {
+    const withMarker = () => ({ absent: 'scripts/apply.js', [key]: key in full ? structuredClone(full[key]) : 1 });
+    await refusedByCommand(pairOf(withMarker(), withMarker()), /base recording is not of the recorded shape: .*absence marker/, `both, ${key}`);
+    await refusedByCommand(pairOf({ absent: 'scripts/apply.js' }, withMarker()), /head recording is not of the recorded shape: .*absence marker/, `one, ${key}`);
+  }
+  await refusedByCommand(pairOf({ absent: 'scripts/apply.js' }, { absent: 7 }), /head recording is not of the recorded shape/, 'a marker that names no script');
+});
+
+test('a part missing from the plain parts, the marked parts or both, on one side or on both alike, is refused for every part kind', async () => {
+  const drop = (part, where) => (s) => {
+    if (where !== 'marked') delete s[part];
+    if (where !== 'plain') delete s.origins.marked[part];
+    return s;
+  };
+  for (const part of RUN_PARTS) {
+    for (const where of ['plain', 'marked', 'both']) {
+      const reason = where === 'marked' ? new RegExp(`origins are not proven: .*no marked ${part}`) : new RegExp(`not of the recorded shape: it has no ${part}`);
+      await refusedByCommand(pairOf(fullRun(), drop(part, where)(fullRun())), reason, `head, ${where} ${part}`);
+      await refusedByCommand(pairOf(drop(part, where)(fullRun()), drop(part, where)(fullRun())), reason, `both, ${where} ${part}`);
+    }
+  }
+  for (const part of ['exit', 'timedOut']) {
+    const without = () => { const s = fullRun(); delete s[part]; return s; };
+    await refusedByCommand(pairOf(without(), without()), new RegExp(`it has no ${part}`), `both, ${part}`);
+  }
+});
+
+test('parts of another kind, or keys the recorder never writes, are refused though both sides are alike', async () => {
+  const broken = {
+    'stdout as text': (s) => { s.stdout = 'made'; s.origins.marked.stdout = 'made'; },
+    'files as a list': (s) => { s.files = []; s.origins.marked.files = []; },
+    'fileOps as text': (s) => { s.fileOps = 'none'; s.origins.marked.fileOps = 'none'; },
+    'a request without its line': (s) => { delete s.requests[0].line; delete s.origins.marked.requests[0].line; },
+    'a request with a key the recorder never writes': (s) => { s.requests[0].extra = 1; s.origins.marked.requests[0].extra = 1; },
+    'an exit that is text': (s) => { s.exit = '0'; },
+    'a key beside the parts': (s) => { s.extra = 1; },
+    'a key beside the marked parts': (s) => { s.origins.marked.extra = 1; },
+    'a key beside the origins': (s) => { s.origins.extra = 1; },
+  };
+  for (const [name, breakIt] of Object.entries(broken)) {
+    const of = () => { const s = fullRun(); breakIt(s); return s; };
+    await refusedByCommand(pairOf(of(), of()), /(?:not of the recorded shape|origins are not proven): /, name);
+  }
+});
+
+test('a comparison whose recordings hold a problem prints no PASS, and its one result line comes after every problem', async () => {
+  const troubled = () => {
+    const s = fullRun();
+    s.problems = ['the run was killed: it did not end in time'];
+    s.origins.marked.problems = [...s.problems];
+    return s;
+  };
+  const { code, lines } = await compareFiles(pairOf(troubled(), troubled()), 'problem');
+  const text = lines.join('\n');
+  assert.equal(code, 2, text);
+  assert.doesNotMatch(text, /RESULT: PASS/);
+  const results = lines.filter((line) => /^RESULT: /.test(line));
+  assert.deepEqual(results, ['RESULT: PROBLEM'], text);
+  assert.equal(lines.at(-1), 'RESULT: PROBLEM', text);
+  assert.ok(lines.some((line) => /^ {2}PROBLEM base apply-cold: the run was killed/.test(line)), text);
+});
+
+// The recording around the scenarios is checked as they are: only a recording this recorder writes now — its format, a platform, a
+// non-empty map of the scenarios it defines, the same ones on both sides — is compared; any other is not compared at all (exit 2).
+const ownKey = (object, key, value) => Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+async function notComparedByCommand(pair, reason, name) {
+  assert.throws(() => compareRenumbered(...pair), reason, name);
+  const dir = fs.mkdtempSync(path.join(root, 'envelope-'));
+  const files = pair.map((recording, i) => {
+    const file = path.join(dir, `${i}.json`);
+    fs.writeFileSync(file, JSON.stringify(recording));
+    return file;
+  });
+  const lines = [];
+  await assert.rejects(differential.main(['compare', ...files], root, (line) => lines.push(line)), reason, name);
+  assert.doesNotMatch(lines.join('\n'), /RESULT:/, name);
+  return files;
+}
+
+test('a recording of a format this recorder does not write, without scenarios, or with keys it never writes is not compared, though both sides are alike', async () => {
+  const alike = (change) => pairOf(fullRun(), fullRun()).map((recording) => { change(recording); return recording; });
+  const broken = {
+    'a later format': [(r) => { r.format = differential.FORMAT + 1; }, /format/],
+    'an earlier format': [(r) => { r.format = differential.FORMAT - 1; }, /format/],
+    'a format that is text': [(r) => { r.format = String(differential.FORMAT); }, /format/],
+    'no format': [(r) => { delete r.format; }, /format/],
+    'scenarios that are an empty list': [(r) => { r.scenarios = []; }, /scenarios/],
+    'no scenario': [(r) => { r.scenarios = {}; }, /scenarios/],
+    'scenarios that are null': [(r) => { r.scenarios = null; }, /scenarios/],
+    'no scenarios': [(r) => { delete r.scenarios; }, /scenarios/],
+    'a scenario this recorder does not define': [(r) => { r.scenarios = { 'no-such-scenario': fullRun() }; }, /no-such-scenario/],
+    'a platform this recorder does not know': [(r) => { r.platform = 'plan9'; }, /platform/],
+    'no platform': [(r) => { delete r.platform; }, /platform/],
+    'a commit that is not one': [(r) => { r.commit = 7; }, /commit/],
+  };
+  for (const name of ['extra', 'valueOf', 'toString', '__proto__', 'constructor']) broken[`a key named ${name}`] = [(r) => { ownKey(r, name, 1); }, new RegExp(`never writes: ${name}`)];
+  for (const [name, [change, reason]] of Object.entries(broken)) await notComparedByCommand(alike(change), reason, name);
+  // The scenarios each side holds are required of the other.
+  const [a, b] = pairOf(fullRun(), fullRun());
+  b.scenarios['raw-read'] = fullRun();
+  await notComparedByCommand([a, b], /raw-read/, 'a scenario on one side only');
+  // As a command: exit 2, and no result line.
+  const files = await notComparedByCommand(alike(broken['a later format'][0]), /format/, 'a later format, again');
+  const run = spawnSync(process.execPath, [CLI, 'compare', ...files], { encoding: 'utf8' });
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.doesNotMatch(run.stdout, /RESULT:/);
+  assert.match(run.stderr, /format/);
+});
+
+test('a field the recorder never writes is refused at every level of a scenario, also one named as a property every object inherits; a file so named is a file', async () => {
+  const levels = {
+    run: (s) => s,
+    request: (s) => [s.requests[0], s.origins.marked.requests[0]],
+    'marked request': (s) => s.origins.marked.requests[0],
+    origins: (s) => s.origins,
+    'marked parts': (s) => s.origins.marked,
+    'values replaced': (s) => { s.volatileHits = { id: 1 }; return s.volatileHits; },
+  };
+  for (const [level, at] of Object.entries(levels)) {
+    for (const name of ['valueOf', 'toString', '__proto__', 'constructor', 'hasOwnProperty', 'extra']) {
+      const of = () => {
+        const s = fullRun();
+        for (const object of [at(s)].flat()) ownKey(object, name, 1);
+        return s;
+      };
+      await refusedByCommand(pairOf(of(), of()), new RegExp(`(?:not of the recorded shape|origins are not proven): .*${name}`), `${level}, ${name}`);
+      await refusedByCommand(pairOf(fullRun(), of()), new RegExp(`head recording(?: is not of the recorded shape|'s origins are not proven): .*${name}`), `${level}, ${name}, head only`);
+    }
+  }
+  // File names are the recorder's data, not its fields: a file named after an inherited property is compared as any other file.
+  const inherited = Object.fromEntries([['f', 'v <id 1>'], ['toString', 'one'], ['__proto__', 'two'], ['valueOf', 'three']]);
+  const result = compareRenumbered(...pairOf(fullRun(), scenarioOf({ requests: [['GET /t(<id 1>)'], ['POST /t', '{"id":"<id 1>"}']], stdout: ['made <id 1>'], files: inherited })));
+  assert.deepEqual(result.refused, []);
+  assert.deepEqual(triples(result.differences), [['files', 'added', '__proto__'], ['files', 'added', 'toString'], ['files', 'added', 'valueOf']], shown(result.differences));
+  for (const d of result.differences) assert.equal(d.before, null, shown([d]));
+});
+
+test('origin marks that do not pair, nest, name no recorder span, or stand in a kept text are refused before any mark is stripped', async () => {
+  const span = `${MARKS.open}<id 1>${MARKS.close}`;
+  const inStdout = (marked) => (s) => { s.origins.marked.stdout[0] = s.origins.marked.stdout[0].replace(span, marked); };
+  const keptBody = (extra) => (s) => {
+    const [, key, plain] = new RegExp(`^${MARKS.digestOpen}([0-9a-f]{16})\\.([0-9a-f]{16})${MARKS.digestClose}$`).exec(s.origins.marked.requests[1].body);
+    const text = `${s.origins.texts[key]}${extra}`;
+    delete s.origins.texts[key];
+    s.origins.texts[digest16(text)] = text;
+    s.origins.marked.requests[1].body = `${MARKS.digestOpen}${digest16(text)}.${plain}${MARKS.digestClose}`;
+  };
+  const broken = {
+    'an unmatched closing mark': inStdout(`${span}${MARKS.close}`),
+    'an unmatched opening mark': inStdout(`${MARKS.open}${span}`),
+    'a span inside a span': inStdout(`${MARKS.open}${span}${MARKS.close}`),
+    'an empty opaque span inside a recorder name': inStdout(`${MARKS.open}<id 1>${MARKS.opaqueOpen}${MARKS.opaqueClose}${MARKS.close}`),
+    'an unmatched closing digest mark': inStdout(`${span}${MARKS.digestClose}`),
+    'an unmatched closing opaque mark': inStdout(`${span}${MARKS.opaqueClose}`),
+    'a span that is no name the recorder gives': (s) => { s.stdout[0] = 'made hello'; s.origins.marked.stdout[0] = `made ${MARKS.open}hello${MARKS.close}`; },
+    'an unmatched closing mark in a file name': (s) => {
+      const [name] = Object.keys(s.origins.marked.files);
+      const value = s.origins.marked.files[name];
+      delete s.origins.marked.files[name];
+      s.origins.marked.files[`${name}${MARKS.close}`] = value;
+    },
+    'an unmatched opening mark in a kept text': keptBody(MARKS.open),
+    'an unmatched closing mark in a kept text': keptBody(MARKS.close),
+    'a closing digest mark in a kept text': keptBody(MARKS.digestClose),
+    'a closing opaque mark in a kept text': keptBody(MARKS.opaqueClose),
+    'a kept text, referred to by nothing, with an unmatched mark': (s) => { const text = `x${MARKS.close}`; s.origins.texts[digest16(text)] = text; },
+    'a kept text filed under another digest': (s) => { s.origins.texts['0123456789abcdef'] = 'x'; },
+  };
+  for (const [name, breakIt] of Object.entries(broken)) {
+    const of = () => { const s = fullRun(); breakIt(s); return s; };
+    await refusedByCommand(pairOf(of(), of()), /origins are not proven: .*(?:origin marks that are not well formed|kept text)/, name);
+    await refusedByCommand(pairOf(fullRun(), of()), /head recording's origins are not proven: /, `${name}, head only`);
+  }
+});
+
+test('a refused recording keeps the line and file differences of its intact parts, and names only the part that is not of the recorded shape', () => {
+  const run = (stdout, files) => scenarioOf({ requests: [['GET /t(<id 1>)']], stdout, files });
+  const base = run(['one', 'two', 'three', 'four'], { a: 'first', b: 'second', c: 'third' });
+  const head = run(['one more', 'two more', 'three more', 'four more'], { a: 'first changed', b: 'second changed', c: 'third' });
+  delete head.stderr;
+  delete head.origins.marked.stderr;
+  const result = compareRenumbered(...pairOf(base, head));
+  assert.equal(result.refused.length, 1);
+  assert.match(result.refused[0].reason, /head recording is not of the recorded shape: it has no stderr/);
+  const stdout = triples(result.differences.filter((d) => d.part === 'stdout'));
+  assert.deepEqual(stdout, [
+    ...['one', 'two', 'three', 'four'].map((line) => ['stdout', 'removed', line]),
+    ...['one more', 'two more', 'three more', 'four more'].map((line) => ['stdout', 'added', line]),
+  ], shown(result.differences));
+  assert.deepEqual(triples(result.differences.filter((d) => d.part === 'files')), [['files', 'changed', 'a'], ['files', 'changed', 'b']], shown(result.differences));
+  // The part left out is named once, as a part.
+  assert.deepEqual(triples(result.differences.filter((d) => d.part === 'stderr')), [['stderr', 'removed', 'apply-cold stderr']], shown(result.differences));
+  assert.deepEqual(result.differences.filter((d) => !['stdout', 'files', 'stderr'].includes(d.part)), [], shown(result.differences));
+});
+
+test('a command prints its result only once every output it writes and every clean-up it does has succeeded', async () => {
+  // compare, whose clean-up fails after the comparison passed: the failure, and no result line.
+  const files = pairOf(fullRun(), fullRun()).map((recording, i) => {
+    const file = path.join(fs.mkdtempSync(path.join(root, 'cleanup-')), `${i}.json`);
+    fs.writeFileSync(file, JSON.stringify(recording));
+    return file;
+  });
+  const lines = [];
+  assert.equal(await differential.main(['compare', ...files], root, (line) => lines.push(line)), 0, lines.join('\n'));
+  lines.length = 0;
+  await assert.rejects(differential.main(['compare', ...files], root, (line) => lines.push(line), { cleanup: () => { throw new Error('EBUSY: the folder is in use'); } }), /EBUSY/);
+  assert.doesNotMatch(lines.join('\n'), /RESULT:/);
+  // diff, whose --out cannot be written: exit 2, the error, and no result line.
+  const out = path.join(root, 'no-such-folder', 'diff.json');
+  const run = spawnSync(process.execPath, [CLI, 'diff', '--base', 'HEAD', '--head', 'HEAD', '--scenarios', 'help-modelapps', '--jobs', '2', '--out', out], { encoding: 'utf8', cwd: path.join(__dirname, '..', '..'), env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root } });
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(run.stderr, /ENOENT/);
+  assert.doesNotMatch(run.stdout, /RESULT:/, run.stdout);
+});
+
+test('a renaming that would give two files of the head one name certifies no renaming', () => {
+  // The head's own literal file name `<id 1>.txt` beside its recorder id 2, which the renaming makes id 1.
+  refusedWith(...pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], files: { '<id 1>.txt': 'a' } }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], files: { '<id 2>.txt': 'a', '[[<id 1>]].txt': 'b' } }),
+  ), /same name/, { exact: false });
+});
+
+test('a recording made with texts keeps its parts marked by origin beside the plain ones, the text of each marked digest, and compares as one made without', () => {
+  assert.deepEqual(differential.ORIGIN_MARKS, MARKS);
+  const kept = recordings.texts.scenarios.planted;
+  const { marked, texts } = kept.origins;
+  const markedDigest = new RegExp(`${MARKS.digestOpen}([0-9a-f]{16})\\.([0-9a-f]{16})${MARKS.digestClose}`);
+  const digests = [...marked.requests.map((r) => r.body), ...Object.values(marked.files).map((v) => v.split(' ').pop())].map((d) => markedDigest.exec(d || '')).filter(Boolean);
+  assert.ok(digests.length > 0);
+  for (const [, key, plain] of digests) {
+    assert.equal(digest16(texts[key]), key, 'the marked digest names its kept marked text');
+    assert.equal(digest16(differential.stripMarks(texts[key])), plain, 'and its plain half is the digest of the same text without the marks');
+  }
+  assert.ok(JSON.stringify(marked).includes(MARKS.open), 'the recorder\'s names are marked');
+  // Dropping the marks gives the plain parts exactly; the plain parts are those of a recording made without texts.
+  const strip = (value) => JSON.parse(differential.stripMarks(JSON.stringify(value)));
+  for (const part of ['requests', 'stdout', 'stderr', 'fileOps', 'files']) assert.deepEqual(strip(marked[part]), kept[part], part);
+  assert.equal(recordings.first.scenarios.planted.origins, undefined);
+  assert.deepEqual(compare(recordings.first, recordings.texts), []);
+});
+
 test('every command line has its entry scenarios, and the scenarios a committed baseline holds are required', () => {
   const scripts = fs.readdirSync(path.join(PLUGIN, 'scripts')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort();
   assert.deepEqual([...differential.ENTRY_SCRIPTS].sort(), scripts);

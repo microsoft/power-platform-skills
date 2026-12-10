@@ -15,6 +15,15 @@ const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { engineInput, engineBootstrap, settleNet } = require('./host-select.js');
 const { ENGINE_MADE } = require('./apply-deps.js');
 
+// The answer of a refused grant admission: the command line prints `payload` and exits 1, as it does an identity refusal. `admission`
+// carries the refusal itself (with the brand its caller minted), never printed, so the native operation can tell this refusal (which
+// sent only reads and wrote nothing a later run trusts) from every other failure by identity.
+const admissionRefused = (refusal) => ({
+  ok: false,
+  payload: { ok: false, code: refusal.code, error: refusal.message },
+  admission: refusal,
+});
+
 // What the run takes of its ports: every method of `files` and `environment` bound to its port, except the build and its preflight
 // read, which are held as the host gave them: the build's dependencies and the changed-only flow are handed those very functions, as
 // the command line handed its own (their identity and arity are what the build and the flow see).
@@ -45,7 +54,15 @@ async function runApplyCommand(input, ports) {
   // read the writer before it evaluated its argument.
   const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
-  const engineEntry = environment.openEntry();
+  // It is opened with what its admission reads and decides over - THIS invocation's GET-only reader and caller, the maker's approval keys
+  // and the environment this apply writes to - and admits over nothing else (entry-pair.js createEngineEntry). The reader and caller are
+  // made below, before the admission is asked; they are called only from it.
+  const engineEntry = environment.openEntry({
+    environment: env,
+    read: (apiPath) => dataverseRead(env, 'GET', apiPath, null, {}),
+    callerId: async () => { const who = await boot.bootstrap.whoAmI(); return who && who.data ? who.data.UserId : undefined; },
+    approved: opts.authorizedRoleGrants || new Set(),
+  });
   // The writer's ports and default makers this invocation will use, as far as the spec and the options show them now, checked before
   // the sign-in check, the first read or request, the journal or the snapshot's invalidation (engine/build/entry-pair.js check): a host
   // that left one out is refused by name (PORT_MISSING, never retried). The pair takes them here, once, and its runs use what was taken.
@@ -110,6 +127,64 @@ async function runApplyCommand(input, ports) {
   // (`deps.throttle`). A wait of more than a few seconds is announced on stderr - stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => report(() => `\u26a0 ${m}\n`) });
   const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}) });
+  // Grant admission (./grant-admission.js): every privilege this build would grant on a table it cannot show it created in THIS
+  // invocation needs the maker's exact `--authorize grant:role:...` key. It is decided here, before the workspace is opened or upgraded
+  // (environment.make), before the journal, the baseline, the snapshot or any write, from GET requests alone: discovery is handed a
+  // read and nothing else, so a refusal leaves Dataverse and every file a later run trusts as they were. A refusal is answered here, on
+  // every branch; no branch keeps it and goes on.
+  //   Which runs are admitted is decided by what the WRITER will execute. A plain or protected (managed) apply passes its own phases: the
+  // full list is admitted, and anything else (exactly the data stage, or a partial list the build refuses before its writer) is not. The
+  // ordinary changed-only flow decides no-op, pages-only or full from its snapshot, so it is CLASSIFIED first, read-only (changed-only/
+  // flow.js classifyChangedOnlyHeld: the same content hashes, snapshot, markers, teardowns, live identity and overrides it executes on), and
+  // only a full build - which drops the phases it was handed - is admitted. The classification is handed to the flow, which stops rather
+  // than switch branches when anything it was decided on has moved. A spec that declares no grant is not classified and runs as before.
+  const { declaresGrants, admittedBuild } = require('../support/stages.js');
+  let classified = null;
+  let observed = null;
+  if (declaresGrants(spec) && changedOnly && !engineIn.managed) {
+    // An invalid spec builds nothing (it is refused below, as before), so it is neither classified nor admitted.
+    if (environment.validateForBuild(spec, opts).ok) {
+      // The live identity the classification decides on, read as the flow reads it (changed-only/flow.js resolveLiveIdentity) but over the
+      // GET-only transport, before any client exists: the cached WhoAmI and the SDK's own app lookup, sent as the SDK sends it, e.g.
+      //   appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_app%27&$top=1
+      // An answer that is not a 200 with a `value` array throws, which resolveLiveIdentity records as `appIdKnown: false` - a lookup that
+      // did not answer is not a proven absence.
+      const appLookup = Object.freeze({
+        queryRecords: async (entity, { select, filter, top }) => {
+          if (entity !== 'appmodule') throw new Error(`the classification reads only the app lookup, not ${entity}`);
+          const answer = await dataverseRead(env, 'GET', `appmodules?$select=${select.join(',')}&$filter=${encodeURIComponent(filter).replace(/'/g, '%27')}&$top=${top}`, null, {});
+          if (!answer || answer.status !== 200 || !answer.data || !Array.isArray(answer.data.value)) throw new Error('the app lookup did not answer');
+          return answer.data.value;
+        },
+      });
+      classified = await environment.runChangedOnlyApply({
+        spec, opts, classifyOnly: true,
+        deps: {
+          warn: (m) => report(() => `\u26a0 ${m}\n`),
+          readContent,
+          resolveLiveIdentity: () => environment.resolveLiveIdentity({ sdk: appLookup, envUrl: env, appUniqueName: environment.appUniqueName(spec), whoAmI: engineIn.bootstrap.whoAmI }),
+        },
+      });
+    }
+  } else if (declaresGrants(spec) && changedOnly) {
+    // The protected branch builds in full with its own phases and decides nothing from the snapshot; what it observed there fences the
+    // invalidation it makes before it builds (below), inside the store's own operation.
+    observed = await environment.runChangedOnlyApply({ spec, opts, classifyOnly: true, managed: true, deps: { warn: (m) => report(() => `\u26a0 ${m}\n`) } });
+  }
+  // A snapshot file the run could not read when it first looked is refused here, on both branches, before admission and anything behind
+  // it: what it says the last apply did is unknown, so no decision, claim or invalidation may rest on it.
+  if ((classified || observed || {}).observedState === 'unreadable') return admissionRefused({ code: 'changed-only-snapshot-unreadable', message: `${require('./grant-admission.js').GUARD_HEADLINE}\nThe changed-only snapshot file in this workspace could not be read, so this run cannot tell what the last apply changed. Delete it to re-baseline, then re-run.`, brand: input.admissionBrand });
+  const admitted = changedOnly && !engineIn.managed ? !!classified && classified.decision === 'full' : admittedBuild(spec, opts.phases);
+  // Admission is loaded only for a build that grants, so one that grants nothing loads exactly the modules it always did.
+  if (admitted) {
+    // Through this invocation's own entry pair (engine/build/entry-pair.js admit): the decision stays in the pair's private record, and
+    // the build is handed only a handle its run resolves, so a decision cannot reach another invocation's build or this one's from
+    // elsewhere. A host entry with no admission cannot run a build that grants.
+    if (typeof engineEntry.admit !== 'function') throw new TypeError('the build was not run: this host\'s build entry cannot admit the grants this apply makes');
+    const answer = await engineEntry.admit(spec, { brand: input.admissionBrand });
+    if (!answer.handle) return admissionRefused(answer.refusal);
+    opts.grantAdmission = answer.handle;
+  }
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
@@ -181,6 +256,7 @@ async function runApplyCommand(input, ports) {
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await environment.runChangedOnlyApply({
         spec, opts,
+        ...(classified ? { classified } : {}),
         deps: {
           ...deps,
           buildModelApp,
@@ -203,7 +279,12 @@ async function runApplyCommand(input, ports) {
       // `--changed-only` run trusts to decide what it may SKIP. If a full apply mutates the environment while an ELIGIBLE snapshot
       // survives (lease contention from a concurrent run, an unwritable workspace), that later run certifies pre-apply state and can
       // skip work this apply just made necessary.
-      files.invalidateSnapshot(workspaceDir);
+      //
+      // A protected changed-only apply of a spec that grants observed the snapshot before admission (above) as absent, readable with its
+      // generation, or unreadable, and invalidates only that state, compared inside the store's own operation (`expectObserved`). A
+      // snapshot that moved since, or one this run could not read when it looked, stops it here, before it builds.
+      if (observed) files.invalidateSnapshot(workspaceDir, { expectObserved: { state: observed.observedState, generation: observed.observedGeneration } });
+      else files.invalidateSnapshot(workspaceDir);
       if (changedOnly) deps.log(`\u25b8 changed-only: FULL \u2014 ${files.protectedConfigurationFull()}`);
       r = await buildModelApp(spec, opts, deps);
       if (changedOnly && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: files.protectedConfigurationFull() } };

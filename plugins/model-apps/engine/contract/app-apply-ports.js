@@ -14,11 +14,12 @@
 //     openJournal(workspaceDir, header) - the build journal of the run (null when the workspace keeps none);
 //     readBaseline(workspaceDir, identity) - the baseline an earlier apply left for this environment and app, or null;
 //     baselineForBuild(baseline) - what the build reads of it;
-//     invalidateSnapshot(workspaceDir) - invalidates the changed-only snapshot before an apply writes; throws when it cannot;
+//     invalidateSnapshot(workspaceDir, fence?) - invalidates the changed-only snapshot before an apply writes; throws when it cannot;
 //     persistAppliedBaseline(result, facts) - keeps the applied spec as the next run's baseline when the result says to;
 //     protectedConfigurationFull() - the reason a changed-only apply with protected configuration is a full one;
 //   environment -
-//     openEntry() - the engine entry pair of the run ({ seal, run });
+//     openEntry(binding) - the engine entry pair of the run ({ seal, run, check, admit }), opened with what its grant admission reads and
+//       decides over ({ environment, read, callerId, approved }: engine/build/entry-pair.js createEngineEntry);
 //     transport(env) - the socket every request of the run goes out on;
 //     dataverseRequest(...) - the raw Dataverse request the bootstrap reads are made with;
 //     readProvisionedLanguages(env, read), readOrgLanguageCode(env, read, failed), preflightAuth(env, options),
@@ -28,7 +29,9 @@
 //     make(engineInput) - the build's construction (the root);
 //     makeGenpageSdk(env, options), verifySpec(spec, reader, options), inlineVerifyReader(made, spec, readers) - the inline verify;
 //     engineBuildDeps(built, run, options) - the root's dependencies of the build;
-//     validateForBuild(spec, opts), runChangedOnlyApply(request), resolveLiveIdentity(request) - the changed-only flow;
+//     validateForBuild(spec, opts), runChangedOnlyApply(request), resolveLiveIdentity(request) - the changed-only flow; for a spec that
+//       grants, runChangedOnlyApply is first asked with `classifyOnly: true` (read-only, before the root is made) and then run with the
+//       `classified` answer it gave;
 //     buildModelApp - the build itself, and discoverOpDiffState - its preflight read: both held as they are, so the run calls and hands
 //       on the very functions the host gave (their identity and arity reach the build's dependencies and the changed-only flow).
 const APPLY_PORTS = Object.freeze({

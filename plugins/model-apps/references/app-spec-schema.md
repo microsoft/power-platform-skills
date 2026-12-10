@@ -2382,6 +2382,22 @@ written and the flow is left out instead, with the reason (see the business proc
 ]
 ```
 
+**Approving a persona's grants.** Every table in this example already exists, so the build does not create it, and a grant on it
+changes who can reach data that is already there. An apply therefore needs one approval per role and table, printed by the plan
+and by the refusal exactly as it must be passed (a grant on a table the build creates in the same run needs none; one an earlier
+run created does):
+
+```text
+--authorize grant:role:field%20technician@root/msdyn_workorder/read=businessUnit,write=businessUnit
+--authorize grant:role:field%20technician@root/msdyn_workorderproduct/read=user,create=user,write=user
+--authorize grant:role:field%20technician@root/account/read=organization
+--authorize grant:role:field%20technician@root/product/read=organization
+```
+
+A key names the role (its lower-case name and business unit, `@root` for the root one), the table, and each access with its depth.
+It approves exactly that grant: a changed access, depth, role or table needs the new key the build prints. The appmodule read the
+build adds for `appAccess` needs none. When a key is missing the build stops before it sends anything.
+
 **Field reference**
 - `persona` (**required**) — the security role's display name; also its idempotency key. Must be unique across `personas[]`.
 - `jobs[]` (**required**, ≥1) — `{ name, description?, surfaces?, privileges[] }`. `privileges[]` is required and non-empty per job.

@@ -221,8 +221,8 @@ const RECORD_SCHEMA = {
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
   privilege: { fields: ['privilegeid', 'name', 'accessright', 'canbebasic', 'canbelocal', 'canbedeep', 'canbeglobal', ...AUDIT], nullable: [] },
   businessunit: { fields: ['businessunitid', 'name', ...AUDIT], nullable: ['_parentbusinessunitid_value'], lookups: { parentbusinessunitid: 'businessunits' } },
-  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' } },
-  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' } },
+  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' }, navigations: { systemuserroles_association: 'roles' } },
+  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' }, navigations: { teamroles_association: 'roles' } },
   organization: { fields: ['organizationid', 'name', 'languagecode', ...AUDIT], nullable: [] },
   settingdefinition: { fields: ['settingdefinitionid', 'uniquename', 'displayname', 'datatype', 'defaultvalue', 'isoverridable', 'overridablelevel', ...AUDIT], nullable: [] },
   appsetting: { fields: ['appsettingid', '_parentappmoduleid_value', '_settingdefinitionid_value', 'value', 'componentstate', ...AUDIT], nullable: ['uniquename'], lookups: { parentappmoduleid: 'appmodules', settingdefinitionid: 'settingdefinitions' } },
@@ -808,6 +808,10 @@ function createLifecycleOrg(options = {}) {
       if (data.statuscode === undefined) data.statuscode = 1;
     }
     const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
+    // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
+    // flow needs that table's privileges. See: https://learn.microsoft.com/en-us/power-automate/business-process-flows-code
+    if (set === 'workflows' && options.processFlowTables && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     // A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1: right after the POST
     // both reads answered one token), its captions blank in the modelled window unless a test asks for none (see the header). The
     // create's version is the published one; no second version is taken, so every token after it reads as before.
@@ -930,6 +934,13 @@ function createLifecycleOrg(options = {}) {
     table.PrimaryIdAttribute = info.id;
     if (!info.name) table.PrimaryNameAttribute = null;
     for (const a of table.Attributes.values()) a.IsCustomAttribute = false;
+    metadata.tables.set(logical, table);
+    recordPrivileges(table);
+  }
+  function processFlowTable(logical) {
+    if (metadata.tables.has(logical)) return;
+    const table = metadata.makeTable({ SchemaName: logical, EntitySetName: `${logical}s`, ObjectTypeCode: 10000 + metadata.tables.size, OwnershipType: 'OrganizationOwned', DisplayName: logical, DisplayCollectionName: logical, Attributes: [] });
+    table.IsBPFEntity = true;
     metadata.tables.set(logical, table);
     recordPrivileges(table);
   }
@@ -1065,6 +1076,18 @@ function createLifecycleOrg(options = {}) {
     if (PAGE_PATH.test(p)) return pageRequest(method, where, body, headers);
     const meta = metadata.handle(method, p, query, body, headers, API);
     if (meta) return meta.status === 204 ? noContent(meta.headers) : json(meta.status, meta.body, meta.headers);
+    // The table each privilege applies to, as the platform lists it (one row per privilege and table; a privilege an activity shares
+    // names each of its tables):
+    //   GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id>
+    //   -> { "value": [ { "objecttypecode": "contoso_item", "_privilegeid_value": "<id>" }, … ] }
+    // Answered from the tables' own privileges, so a privilege maps to the table that holds it. This shape (the entity set name,
+    // its two columns, and one row per privilege and table) is an assumption about the platform until a live check confirms it.
+    if (method === 'GET' && p === '/privilegeobjecttypecodeses') {
+      const ids = new Set([...(() => { try { return decodeURIComponent(where); } catch { return where; } })().matchAll(/_privilegeid_value eq ([0-9a-f-]{36})/gi)].map((m) => m[1].toLowerCase()));
+      const value = [];
+      for (const t of metadata.tables.values()) for (const pr of t.Privileges || []) if (ids.has(String(pr.PrivilegeId).toLowerCase())) value.push({ objecttypecode: t.LogicalName, _privilegeid_value: pr.PrivilegeId });
+      return json(200, { value });
+    }
     const action = await actions(method, p, query, body, headers, where);
     if (action) return action;
     return records(method, p, query, body, headers);
@@ -1721,6 +1744,8 @@ function createLifecycleOrg(options = {}) {
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
     seedRow: (set, data, { published = false } = {}) => clone(insertRow(set, data, { published }).data),
     seedComponent: (solutionName, component) => addComponentByName(solutionName, component),
+    // The table the platform makes when it activates a business process flow (see `processFlowTables`), for a flow a test seeds as a row.
+    seedProcessFlowTable: (logical) => processFlowTable(String(logical).toLowerCase()),
     pageReads,
   };
 }

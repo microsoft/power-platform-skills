@@ -386,7 +386,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // rather than by name on the facade - no stable-identity module.
 // 752 with scripts/host/command-line-build.js, the private token for a command-line apply that releases page sources as soon as it
 // can rule out a parser check.
-const TODAYS_ROUTE = { modules: 752, sha256: '556f7f39af4f150a598ecc9fe8dc62874032006304bd2cd3f41eee65330aeb84' };
+// An apply that grants reaches admission, changed-only classification, the grant boundary and request shapes, and the table identity
+// it confirmed. A dry run that grants reaches the approval key and the live labels. All seven files are in the static route.
+const TODAYS_ROUTE = { modules: 759, sha256: 'fde10ebc7ced1503252ad99f123320088dd034a460dfc1fd5077384564d84394' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -498,7 +500,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const facadeText = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('(?:\.\.\/lib\/|\.\/)managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const notFoundCode = require\('(?:\.\.\/lib\/|\.\/)configuration-create-bindings\.js'\)\.NOT_FOUND_CODE; const \{ createProtectedConfiguration \} = require\('(?:\.\.\/lib\/|\.\/)configuration-protected\.js'\); return /);
   // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
-  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
+  assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\), admitted: new WeakSet\(\) \}\);/m);
   assert.equal(engine.match(/^const \w+ = new Weak(?:Map|Set)\(/gm), null, 'no writer module keeps a latch of its own (the hookups, the spent acknowledgments, the settled ledgers)');
   assert.equal(engine.match(/protectedHookups\.(get|set)\(/g).length, 2, 'the hookups are kept by their gate only where the engine asks for one');
   for (const m of ['managed-create-context', 'configuration-create-bindings', 'configuration-protected']) {

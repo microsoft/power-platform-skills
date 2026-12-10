@@ -46,6 +46,7 @@
 
 const { scopeOf, refuseEnded } = require('../context/request-scope.js');
 const { joinMarks } = require('../context/mark-join.js');
+const { grantsOnce } = require('./answer-evidence.js');
 
 // A rejected promise refused here is never awaited by anyone, so it is marked handled: a refusal must not also surface
 // later as an unhandled rejection. Promise.prototype.then only accepts a real promise (of any realm) and never runs a
@@ -209,7 +210,9 @@ function createSendHooks(host) {
         if (bound) entries.delete(scope);
       }
       const effectSend = workflowEffectGate ? workflowEffectGate.screen({ method, url, body, headers: admitted || (options && options.headers) || {}, scope }) : null;
-      const once = sendOnce(method, url, scope) === true || !!effectSend;
+      // A grant write the grant boundary checked (its mark, answer-evidence.js grantsOnce) is sent once: what was checked is one
+      // dispatch, and no resend, token refresh or wait may send it again.
+      const once = sendOnce(method, url, scope) === true || grantsOnce(options) || !!effectSend;
       return { scope, admitted, effectSend, once };
     },
     /**

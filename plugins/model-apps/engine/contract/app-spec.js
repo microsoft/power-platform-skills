@@ -71,7 +71,7 @@ const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
 const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyFinding } = require('./sample-row-key.js');
-const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']);
+const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
 // of every security role it authors. The SDK deletes/reuses ONLY a role carrying this marker (SEC-1);
@@ -775,10 +775,10 @@ const BPF_STATUSES = ['Active', 'Draft'];
 // idiom as forms, minus every knob that would be a lie here. `everyone`, `fallbackForm` and `order`
 // are formxml concepts and are rejected by name rather than ignored.
 const BPF_SECURITY_ROLE_KEYS = new Set(['personas']);
-// The access a persona needs on the backing table to run the flow. Fixed, not authorable: these are
-// the four the platform's own BPF role reconciliation grants, and a partial set produces a flow a
-// user can see but not advance - a worse outcome than not granting at all.
-const BPF_ROLE_ACCESS = ['create', 'read', 'write', 'delete'];
+// The access a persona needs on the backing table to run the flow. Fixed, not authorable: these are the four the platform's own BPF
+// role reconciliation grants, and a partial set produces a flow a user can see but not advance - a worse outcome than not granting at
+// all. Frozen where defined: the grant boundary checks every flow grant against exactly these four, so no caller may change them.
+const BPF_ROLE_ACCESS = Object.freeze(['create', 'read', 'write', 'delete']);
 
 function validateBpfSecurityRoles(flow, spec, label, errors) {
   const sr = flow && flow.securityRoles;
@@ -4668,7 +4668,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         for (const pr of privs) {
           if (!pr || typeof pr !== 'object' || Array.isArray(pr)) { errors.push(`${ctx}: each privilege must be an object`); continue; }
           rejectUnknown(pr, PRIVILEGE_KEYS, `${ctx}: privilege`);
-          if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${ctx}: privilege.entity (a table logical name) is required`);
+          if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${ctx}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) errors.push(`${ctx}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
           if (!Array.isArray(pr.access) || !pr.access.length) {
             errors.push(`${ctx}: privilege on '${pr.entity || '?'}' needs a non-empty access[]`);
           } else {
@@ -4921,7 +4921,7 @@ function validateRoleGrants(spec, errors) {
     for (const pr of g.privileges) {
       if (!pr || typeof pr !== 'object' || Array.isArray(pr)) { errors.push(`${label}: each privilege must be an object`); continue; }
       for (const k of Object.keys(pr)) if (k !== 'entity' && k !== 'access' && k !== 'scope') errors.push(`${label}: privilege unknown key '${k}' (allowed: entity, access, scope)`);
-      if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${label}: privilege.entity (a table logical name) is required`);
+      if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${label}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) errors.push(`${label}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
       if (!Array.isArray(pr.access) || !pr.access.length) {
         errors.push(`${label}: privilege on '${pr.entity || '?'}' needs a non-empty access[]`);
       } else {

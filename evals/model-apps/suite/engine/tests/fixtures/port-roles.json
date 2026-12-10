@@ -137,7 +137,7 @@
       "lent": {}
     },
     "environment.dataverseRequest": {
-      "args": 3,
+      "args": 5,
       "lent": {}
     },
     "environment.delete": {
@@ -367,8 +367,11 @@
       }
     },
     "environment.openEntry": {
-      "args": 0,
-      "lent": {}
+      "args": 1,
+      "lent": {
+        "arg0.callerId": "lent",
+        "arg0.read": "lent"
+      }
     },
     "environment.openPageBackend": {
       "args": 2,
@@ -581,8 +584,11 @@
       }
     },
     "environment.resolveLiveIdentity": {
-      "args": null,
-      "lent": {}
+      "args": 1,
+      "lent": {
+        "arg0.sdk.queryRecords": "lent",
+        "arg0.whoAmI": "lent"
+      }
     },
     "environment.resolvePath": {
       "args": 1,
@@ -852,7 +858,7 @@
       "lent": {}
     },
     "files.invalidateSnapshot": {
-      "args": 1,
+      "args": 2,
       "lent": {}
     },
     "files.isThere": {
@@ -912,7 +918,7 @@
       "lent": {}
     },
     "files.protectedConfigurationFull": {
-      "args": null,
+      "args": 0,
       "lent": {}
     },
     "files.publicationBarrier": {

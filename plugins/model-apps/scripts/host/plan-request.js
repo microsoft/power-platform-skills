@@ -48,6 +48,7 @@ function planOptions(argv, flags, spec, specPath, env, workspaceDir, UsageError)
       ...(authorization.publicationRisk.size ? { publicationRisk: authorization.publicationRisk } : {}),
       ...(authorization.configurationApprovals.size ? { configurationApprovals: authorization.configurationApprovals } : {}),
       ...(authorization.configurationRetirements.size ? { configurationRetirements: authorization.configurationRetirements } : {}),
+      ...(authorization.roleGrants && authorization.roleGrants.size ? { authorizedRoleGrants: authorization.roleGrants } : {}),
       ...(authorization.commandStateRows.size || authorization.commandStateTables.size ? { commandStateApprovals: { rows: authorization.commandStateRows, tables: authorization.commandStateTables } } : {}),
       nonInteractive: envTruthy(process.env.POWER_PLATFORM_SKILLS_NONINTERACTIVE),
       languageCode,

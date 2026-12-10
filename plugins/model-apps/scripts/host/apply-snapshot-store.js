@@ -304,17 +304,19 @@ function casWriteSnapshot(workspaceDir, envelope, expectedGeneration, deps = {})
 // disk still holds that very generation - so a snapshot that was tombstoned, rewritten, or deleted since
 // it was read stops the run before it mutates. Absent the key (a plain `--apply`, which decided nothing
 // from a read), behavior is unchanged. The remaining keys are the lease test seams (see acquireLease).
+// `options.expectAbsent` (a caller that observed NO snapshot: engine/build/apply-run.js) must still be provably absent (snapshotAbsent). `options.expectObserved` ({ state,
+// generation }: changed-only/classification.js observationOf) fences to the state decided on: `absent` still provably absent, `readable` that generation (null when none), `unreadable` always refused.
 function invalidateSnapshot(workspaceDir, options = {}) {
   const lease = acquireLease(workspaceDir, options);
   if (!lease.ok) return { ok: false, reason: lease.reason };
   try {
-    const disk = readSnapshot(workspaceDir);
-    const fenced = Object.prototype.hasOwnProperty.call(options, 'expectedGeneration');
-    if (fenced && !disk) return { ok: false, reason: 'the snapshot this run read has since been deleted (a concurrent teardown?) \u2014 re-run' };
-    if (fenced && (disk.generation || null) !== (options.expectedGeneration || null)) {
-      return { ok: false, reason: 'the snapshot changed since this run read it (a concurrent teardown or build) \u2014 re-run' };
-    }
-    if (!disk) return { ok: true, reason: 'no snapshot to invalidate', generation: null };
+    const observed = options.expectObserved, state = observed && observed.state, none = { ok: true, reason: 'no snapshot to invalidate', generation: null };
+    if (observed && state !== 'absent' && state !== 'readable') return { ok: false, reason: 'the snapshot could not be read when this run looked at it, so it is not invalidated on the strength of that \u2014 re-run, or delete it to re-baseline' };
+    if (options.expectAbsent === true || state === 'absent') return snapshotAbsent(workspaceDir) ? none : { ok: false, reason: 'a snapshot appeared, or could not be read, since this run found none (a concurrent teardown or build?) \u2014 re-run' };
+    const disk = readSnapshot(workspaceDir), expected = observed ? observed.generation : options.expectedGeneration;
+    const fenced = !!observed || Object.prototype.hasOwnProperty.call(options, 'expectedGeneration');
+    if (fenced && (!disk || (disk.generation || null) !== (expected || null))) return { ok: false, reason: disk ? 'the snapshot changed since this run read it (a concurrent teardown or build) \u2014 re-run' : 'the snapshot this run read has since been deleted (a concurrent teardown?) \u2014 re-run' };
+    if (!disk) return none;
     markIneligible(disk);
     const gen = newGeneration();
     bumpGeneration(disk, gen);
@@ -474,12 +476,13 @@ function tombstoneSnapshot(workspaceDir, deps = {}) {
 // purpose: a later run that reads it (this one crashed) passes it as the `prior` of its own baseline, which
 // inherits prior debt, and a debt here would keep that app ineligible for good. `identity` is the live
 // identity the run resolved, so a later read reports "not eligible" rather than an identity mismatch.
-// Returns { ok, generation } or { ok:false, reason }.
+// Returns { ok, generation } or { ok:false, reason }. `deps.requireAbsent` claims only over a proven absence (snapshotAbsent), not a null parse.
 function claimBaselineSnapshot(workspaceDir, identity, deps = {}) {
   let lease;
   try { lease = acquireLease(workspaceDir, deps); } catch (e) { return { ok: false, reason: `claim failed: ${e.message}` }; }
   if (!lease.ok) return { ok: false, reason: `snapshot lease unavailable (${lease.reason})` };
   try {
+    if (deps.requireAbsent === true && !snapshotAbsent(workspaceDir)) return { ok: false, reason: 'a snapshot file is present (it appeared since this run found none, or it cannot be read) \u2014 re-run, or delete it to re-baseline' };
     if (readSnapshot(workspaceDir)) return { ok: false, reason: 'a snapshot appeared since this run found none (a concurrent teardown or build) \u2014 re-run' };
     const env = makeEnvelope(identity || {});
     writeSnapshotAtomic(workspaceDir, env);

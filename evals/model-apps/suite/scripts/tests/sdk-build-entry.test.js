@@ -89,8 +89,10 @@ test('the module\'s exported runSdkBuild is the ambient prologue, and createEngi
   await assert.rejects(sdkBuild.runSdkBuild({}, { operations: {} }), REFUSED);
   const pair = sdkBuild.createEngineEntry();
   assert.ok(Object.isFrozen(pair));
-  // `check` refuses, at the start of an invocation, the writer ports and members that invocation will use (engine/build/entry-pair.js).
-  assert.deepEqual(Object.keys(pair).sort(), ['check', 'run', 'seal']);
+  // `check` refuses, at the start of an invocation, the writer ports and members that invocation will use (engine/build/entry-pair.js);
+  // `admit` runs an apply's read-only grant admission and answers a handle that only this pair's `run` turns back into the decision.
+  // The pair has no other route to its body: the replay harness's route is the harness's own (helpers/grant-admission-for-test.js).
+  assert.deepEqual(Object.keys(pair).sort(), ['admit', 'check', 'run', 'seal']);
 });
 
 test('engine run: a genuine token of this pair, for a ready lease, runs the body over frozen opts carrying the lease\'s SDKs', async () => {
@@ -280,7 +282,9 @@ test('engine run: what the root carries reaches the body from the seal\'s own re
     assert.equal(Object.hasOwn(gotOps, key) || Object.hasOwn(opts, key), false, `${key} is in neither the operations nor the options`);
   }
   await run({}, {}, seal(ops, lease().ref));
-  assert.deepEqual(h.calls[1].length, 4);
+  // The body is handed the invocation it runs in (a decision binds only to the invocation that minted it), with no ports.
+  assert.deepEqual(h.calls[1].length, 6);
+  assert.equal(h.calls[1][4], undefined);
   assert.deepEqual(Reflect.ownKeys(h.calls[1][3]), [], 'an empty carrier hands an empty frozen copy');
   assert.ok(Object.isFrozen(h.calls[1][3]));
 });

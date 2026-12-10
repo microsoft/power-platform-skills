@@ -68,10 +68,11 @@ function configurationCarrier({ configurationApprovals = [], configurationRetire
 
 // The bootstrap reads are made once for the invocation, whoever asks first (the root as it is made, the changed-only flow's identity checks,
 // the body's language readers): each later call is handed the same promise, so no request is sent twice and every reader sees one answer.
-// The command's sign-in check and its authoring-language read are the only requests the engine route sends on the command's own transport
-// (build-model-app.js runBuildCommand): they run before the root exists, and the root is made from their answers, so no lease can carry them.
-// The live identity is the sign-in check's own answer (engineBootstrap) and the provisioned languages are the one bootstrap read; nothing
-// else on that route is read on the command's transport.
+// The command's sign-in check, its authoring-language read and, for a spec that grants, the grant admission's reads are the only requests
+// the engine route sends on the command's own transport (build-model-app.js runBuildCommand, build/apply-run.js): they run before the root
+// exists, and the admission must decide before the workspace is opened, so no lease can carry them. The admission only reads (GET): no
+// write capability is handed to it (build/grant-admission.js). The live identity is the sign-in check's own answer (engineBootstrap) and the
+// provisioned languages are the one bootstrap read; nothing else on that route is read on the command's transport.
 const once = (read) => { let made; return () => (made || (made = Promise.resolve().then(read))); };
 function onceEach(reads) {
   return Object.freeze(Object.fromEntries(Object.entries(reads).map(([key, read]) => [key, once(read)])));

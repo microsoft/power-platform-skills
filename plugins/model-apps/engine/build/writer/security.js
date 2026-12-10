@@ -19,6 +19,8 @@ const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/securi
 const { BuildHalt } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+// A grant step the boundary withheld ends as `withheld` (shown "\u2298 ... (withheld)", journalled so), not as done.
+const WITHHELD_STEP = Object.freeze({ withheldIf: (out) => out === 'withheld' });
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
 // holds (associate: the link exists; dissociate: it's already gone), so a re-run is idempotent. Matches
@@ -132,7 +134,27 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
 }
 
 // The security phase.
+//
+// An apply's grants keep to what admission decided (engine/build/grant-admission.js): each persona call, additive call and flow grant
+// is sent over a view that lets through only the privilege requests admission allowed (./grant-boundary.js). A withheld call is
+// recorded and the rest go on; once the grants are done, any withheld call ends the run incomplete, never retried. That outcome is
+// latched for the whole invocation: a failure raised after a call was withheld - a role lookup the service did not answer, another
+// step's own error - ends the run with the withheld calls said first and is not run again either, since another run would send the
+// withheld grant's request again.
 async function securityPhase(callInputs, attemptState) {
+  const { spec, provision } = callInputs;
+  const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, createdTableIds: attemptState.createdTables instanceof Set ? require('../../features/tables/created-table-identities.js').createdTableIdentities(attemptState.createdTables) : undefined, provision })
+    : null;
+  try {
+    await securitySteps(callInputs, attemptState, boundary);
+  } catch (err) {
+    if (boundary) boundary.haltIfWithheld(err);
+    throw err;
+  }
+}
+
+async function securitySteps(callInputs, attemptState, boundary) {
   const { spec, provision } = callInputs;
   const { sol, runner, result, ensureInSolution, fieldSecurityIds } = attemptState;
 
@@ -152,9 +174,25 @@ async function securityPhase(callInputs, attemptState) {
       const roleName = canonicalPersonaName(persona); // trimmed identity - matches the SDK + teardown/verify
       await runner.run('security', `security role "${roleName}"`, async () => {
         let rr;
+        const call = boundary ? boundary.personaCall(persona, roleSpec, roleName) : null;
+        if (call && call.withheld) return 'withheld';
+        if (call && !call.sdk) throw new BuildHalt(`security role "${roleName}" was not authored: the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
+        let failure;
         try {
-          rr = await provision.createPersonaRole(roleSpec);
+          const sdk = call ? call.sdk : provision;
+          rr = await sdk.createPersonaRole(roleSpec);
         } catch (err) {
+          failure = err;
+        }
+        if (call) {
+          // The view's own record decides, not the SDK's answer: a refused or unconfirmed call is withheld whatever the SDK returned.
+          const settled = call.settle(rr, failure);
+          if (settled === undefined) return 'withheld';
+          if (settled.error) failure = settled.error;
+          else rr = { ...rr, roleId: settled.roleId };
+        }
+        if (failure) {
+          const err = failure;
           // Fail-closed on any SDK security error: a SEC-1 conflict (a hand-built or managed same-name
           // role the SDK refuses to adopt) or an apply-time metadata guard (an entity that does not
           // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's message (a refusal of a role that is
@@ -177,14 +215,16 @@ async function securityPhase(callInputs, attemptState) {
         // Reconcile app availability to match `appAccess`: associate so the app appears for the persona
         // (default), or DISSOCIATE when the persona opted out - otherwise a role flipped true->false would
         // keep surfacing the app (the read privilege is converged away, but the association is grant-only).
+        // Over the boundary, the app access reconciled is the admitted persona's (grant-boundary.js personaCall), not the spec object's.
+        const appAccess = call ? call.appAccess : persona.appAccess !== false;
         if (appId) {
-          if (persona.appAccess !== false) await ensureAppAvailableToRole(provision, appId, rr.roleId);
+          if (appAccess) await ensureAppAvailableToRole(provision, appId, rr.roleId);
           else await ensureAppNotAvailableToRole(provision, appId, rr.roleId);
         }
         const priv = (rr.appliedPrivileges || []).length;
         const assigned = (rr.assignedTeams || []).length + (rr.assignedUsers || []).length;
-        return `${rr.reused ? 'reused' : 'created'} \u2014 ${priv} privilege${priv === 1 ? '' : 's'}${appId && persona.appAccess !== false ? ', app access' : ''}${assigned ? `, ${assigned} assignment(s)` : ''}`;
-      });
+        return `${rr.reused ? 'reused' : 'created'} \u2014 ${priv} privilege${priv === 1 ? '' : 's'}${appId && appAccess ? ', app access' : ''}${assigned ? `, ${assigned} assignment(s)` : ''}`;
+      }, WITHHELD_STEP);
     }
 
     // 7a-bis. Role grants (`roleGrants[]`) - ADD privileges for a table to a PRE-EXISTING role. AB#6686429.
@@ -261,9 +301,19 @@ async function securityPhase(callInputs, attemptState) {
     for (const { grant, label, target } of resolvedGrants) {
       await runner.run('security', `grant privileges to existing role ${label}`, async () => {
         let applied;
+        // Over the boundary, the call is bound to the role admission resolved: a role resolved differently now is refused by the view.
+        const index = (spec.roleGrants || []).indexOf(grant);
+        const call = boundary ? boundary.roleGrantCall(index, grant, target.name || target.roleId) : null;
+        if (call && call.withheld) return 'withheld';
+        if (call && !call.sdk) throw new BuildHalt(`roleGrant ${label} was not applied: the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
         try {
-          applied = await provision.addEntityPrivilegesToRole(target.roleId, grant.privileges);
-        } catch (err) {
+          const sdk = call ? call.sdk : provision;
+          applied = await sdk.addEntityPrivilegesToRole(target.roleId, grant.privileges);
+          if (call && call.settle() === false) return 'withheld';
+        } catch (caught) {
+          const settled = call ? call.settle(caught) : { error: caught };
+          if (settled === false) return 'withheld';
+          const err = settled.error;
           // Apply-time metadata guards live here: a table that exposes no such access, and the SDK's
           // shared-privilege rule (two tables aliasing to one prv* must request one depth). Both are
           // author errors that only live metadata can detect, so they surface with the SDK's own message.
@@ -282,7 +332,7 @@ async function securityPhase(callInputs, attemptState) {
         // solution would take an ownership decision the author did not ask for. If the role is already a
         // component of this solution, its updated privileges export with it either way.
         return `${n} privilege${n === 1 ? '' : 's'} granted on ${target.name || target.roleId}${target.managed ? ' (managed role)' : ''}`;
-      });
+      }, WITHHELD_STEP);
     }
 
     // 7b-bis. Business process flow role grants (`businessProcessFlows[].securityRoles`). #513.
@@ -319,7 +369,15 @@ async function securityPhase(callInputs, attemptState) {
         continue;
       }
       await runner.run('security', `flow roles for ${f.name}`, async () => {
-        const personas = (f.securityRoles.personas || []);
+        // Over the boundary, the backing table is the one read back by the workflow id the flow phase built, never a name or a guess.
+        const grantedTable = boundary ? await boundary.flowBackingTable(built, f.entity, f.name) : backingTable;
+        if (!grantedTable) { boundary.flowWithheld(f.name, f.securityRoles.personas || []); return 'withheld'; }
+        // A withheld role's flow grants are withheld with it: each is said, with the keys that persona's call carried, and the flow's step
+        // is withheld, never reported as granted.
+        const declared = f.securityRoles.personas || [];
+        const withheldHere = declared.filter((p) => boundary && boundary.isWithheldPersona(canonicalPersonaName({ persona: p }) || ''));
+        for (const p of withheldHere) boundary.flowPersonaWithheld(f.name, p);
+        const personas = declared.filter((p) => !withheldHere.includes(p));
         // Case-INSENSITIVE, exactly like the form path immediately below - and for the same reason.
         // `validateBpfSecurityRoles` resolves the persona reference against a LOWERCASED set, so a
         // spec naming "dispatcher" for a persona declared as "Dispatcher" validates clean. A
@@ -333,19 +391,32 @@ async function securityPhase(callInputs, attemptState) {
           if (!rr || !rr.roleId) throw new BuildHalt(`${label}: persona '${p}' has no role in this build`, { phase: 'security', code: 'bpf-role-unresolved', recoverable: false, retry: RETRY.NEVER });
           return { persona: p, roleId: rr.roleId };
         });
+        let grantedAll = withheldHere.length === 0;
         for (const { persona, roleId } of roleIds) {
+          const requests = [{ entity: grantedTable, access: BPF_ROLE_ACCESS, scope: 'organization' }];
+          const call = boundary ? boundary.flowCall({ flow: f.name, entity: f.entity, workflowId: built, persona, roleId, requests }) : null;
+          if (call && call.withheld) { grantedAll = false; continue; }
+          if (call && !call.sdk) throw new BuildHalt(`${label}: could not grant to persona '${persona}': the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
           try {
             // Organization scope is not a choice: the backing table is org-owned and its privileges
             // report CanBeGlobal only, so any other depth is rejected by the platform.
-            await provision.addEntityPrivilegesToRole(roleId, [{ entity: backingTable, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
-          } catch (err) {
+            const sdk = call ? call.sdk : provision;
+            await sdk.addEntityPrivilegesToRole(roleId, requests);
+            if (call && call.settle() === false) grantedAll = false;
+          } catch (caught) {
+            const settled = call ? call.settle(caught) : { error: caught };
+            if (settled === false) { grantedAll = false; continue; }
+            const err = settled.error;
             throw new BuildHalt(`${label}: could not grant to persona '${persona}': ${err && err.message ? err.message : err}`, { phase: 'security', code: 'bpf-role-grant-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
           }
         }
-        result.created.bpfRoleGrants[f.name] = { backingTable, personas };
-        return `${roleIds.length} persona(s) granted ${BPF_ROLE_ACCESS.join('/')} on ${backingTable}`;
-      });
+        if (!grantedAll) return 'withheld';
+        result.created.bpfRoleGrants[f.name] = { backingTable: grantedTable, personas };
+        return `${roleIds.length} persona(s) granted ${BPF_ROLE_ACCESS.join('/')} on ${grantedTable}`;
+      }, WITHHELD_STEP);
     }
+    // Every withheld grant call, said together: the run is incomplete, and nothing after the grants runs.
+    if (boundary) boundary.haltIfWithheld();
 
     // 7b. Offer forms to specific security roles (`forms[].securityRoles`). AB#6648526.
     //

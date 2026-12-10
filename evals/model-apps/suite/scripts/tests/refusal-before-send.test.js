@@ -127,7 +127,7 @@ test('the pair is made without taking its ports: a host may complete its writer 
   const late = {};
   const body = async (spec, opts, ops, bound, ports, invocation, defaults) => { seen.push({ ports, defaults }); return { ok: true }; };
   const pair = entriesOver(body, { portsOf: () => { made += 1; return late; }, defaults: sdkBuild.nodeWriterDefaults, check: checkSdkBuild }).createEngineEntry();
-  assert.deepEqual(Object.keys(pair), ['seal', 'run', 'check']);
+  assert.deepEqual(Object.keys(pair), ['seal', 'run', 'check', 'admit']);
   assert.ok(Object.isFrozen(pair));
   assert.equal(made, 0, 'making the pair takes nothing');
   Object.assign(late, sdkBuild.nodeWriterPorts());
@@ -336,7 +336,7 @@ const { entriesOver } = require(path.join(root, 'engine/build/entry-pair.js'));
 const { checkSdkBuild } = require(path.join(root, 'engine/build/writer/entry.js'));
 const ports = { ...sdkBuild.nodeWriterPorts() };
 delete ports.scratch;
-sdkBuild.createEngineEntry = entriesOver(async () => { throw new Error('never'); }, { portsOf: () => ports, defaults: sdkBuild.nodeWriterDefaults, check: checkSdkBuild }).createEngineEntry;
+sdkBuild.openApplyEntry = entriesOver(async () => { throw new Error('never'); }, { portsOf: () => ports, defaults: sdkBuild.nodeWriterDefaults, check: checkSdkBuild }).createEngineEntry;
 const { nodeApplyPorts } = require(path.join(root, 'scripts/host/build-apply-node.js'));
 // The engine as the command line's host makes it (engine-node-core.js), over these ports: the internal factory, with the command line's reading.
 const { createEngineWithProfile } = require(path.join(root, 'engine/create-with-profile.js'));

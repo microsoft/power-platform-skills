@@ -17,7 +17,7 @@
 // ports (scripts/host/build-apply-node.js), and gives what the command gives (scripts/tests/engine-node-app-build.test.js). Under the
 // 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
-const { PLAN_OPTIONS } = require('./shared/plan-options.js');
+const { PLAN_OPTIONS, grantTokenFindings } = require('./shared/plan-options.js');
 const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
@@ -135,6 +135,8 @@ module.exports = {
     if (input.options.appDir === undefined && isMap(input.spec) && appSourcePaths(input.spec).length) {
       findings.push({ code: 'required', path: ['options', 'appDir'], problem: 'options.appDir is required: the spec names page or web resource source files, which are read from it' });
     }
+    // Every grant approval is matched to a grant this spec declares before the lease is taken, as the command line's --authorize is.
+    findings.push(...grantTokenFindings(input.spec, input.options.authorizedRoleGrants));
     return findings;
   },
   // The answer of an apply: whether it applied and whether its verify passed, and - under safe diagnostics - only how many errors,
@@ -214,16 +216,29 @@ module.exports = {
     // refusal's text (it may name the workspace's path) and the thrown value are not handed back, as the dispatcher's own safe answer names
     // only the operation.
     let entered = false;
+    // The brand of this call's grant-admission refusal (engine/build/grant-admission.js): an object only this call holds, so an answer
+    // is taken for that refusal by identity, never by its code or words.
+    const admissionBrand = Object.freeze({});
+    let transientBeforeAdmission = false;
     try {
-      return await ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => {
+      const answer = await ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease, leaseEffects) => {
         entered = true;
+        transientBeforeAdmission = !!leaseEffects && leaseEffects.transientBeforeAdmission === true;
         return runApplyCommand(
-          { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
+          { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease }, admissionBrand },
           // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
           // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
           { files, environment, ...(tokens ? { tokens } : {}) },
         );
       });
+      // A refused grant admission sent reads only and came before the workspace was opened. It is answered as having changed nothing
+      // only when the host's lease says its own effects before that point (the workspace folder, the lease file) are transient (it
+      // hands that beside the lease: host/build-apply-node.js); any other host's are not known, so it is answered 'unknown'.
+      if (answer && answer.admission && answer.admission.brand === admissionBrand) {
+        const outcome = transientBeforeAdmission ? 'nothing' : 'unknown';
+        return failure(CODES.OPERATION_FAILED, answer.admission.message, { outcome, details: { outcome: answer.payload } });
+      }
+      return answer;
     } catch (e) {
       if (entered) throw e;
       if (safe) return failure(CODES.OPERATION_FAILED, 'operation \'app.build\' failed; it changed nothing', { outcome: 'nothing' });

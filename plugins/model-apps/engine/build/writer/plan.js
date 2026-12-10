@@ -15,7 +15,7 @@ const {
   askedPrimaryNameLength,
   keyWaitsForNameLength,
   FORM_GUID_RE,
-  bpfUniqueName,
+  BPF_ROLE_ACCESS,
   labelText,
   lookupLabelFor,
   lookupParentNeedsEnvironment,
@@ -256,9 +256,10 @@ function planFor(spec, opts) {
     if (f && f.securityRoles) items.push({ phase: 'security', label: `form roles for ${f.name || f.formType || 'Main'} on ${f.entity}` });
   }
   // Flow role grants are planned under `security` for the same reason form ones are: they target the
-  // backing table ACTIVATION creates, and they need persona roles that do not exist until this phase.
+  // backing table ACTIVATION creates, and they need persona roles that do not exist until this phase. The line names the accesses and
+  // the flow, not the table: its name is the one activation gives it, which only the apply reads back.
   if (has('security')) for (const f of spec.businessProcessFlows || []) {
-    if (f && f.securityRoles) items.push({ phase: 'security', label: `flow roles for ${f.name} (backing table ${bpfUniqueName(f.name)})` });
+    if (f && f.securityRoles) items.push({ phase: 'security', label: `flow roles for ${f.name}: adds ${BPF_ROLE_ACCESS.slice(0, -1).join(', ')} and ${BPF_ROLE_ACCESS[BPF_ROLE_ACCESS.length - 1]} access at organization depth to the backing table of business process flow "${f.name}"` });
   }
   // Field security profiles are given to the users and teams the spec names last, once every role exists. Each line names them.
   if (has('security')) for (const p of profilesWithAssignments(spec)) items.push({ phase: 'security', label: fieldSecurityAssignmentsLabel(p) });
@@ -341,7 +342,7 @@ function previewItemsForPlan(plan, spec, previewItemsFromPlan) {
 //   unknown  - probed and the read FAILED. Never collapsed into create or reuse: guessing "create"
 //              overstates the work and guessing "reuse" understates it, and both read as certainty.
 // An item with no `key` is left unprobed (`state` absent) - the plan line still prints.
-async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
+async function annotateLivePlan(plan, { spec, provision, warn, grants } = {}) {
   // Localization is decided PER ITEM, because that is how the apply path decides it (per entity in
   // entity-provision.js, per relationship lookup label). A spec-wide flag would push a plain-label
   // table down the fail-closed path because some unrelated table is localized, and the plan would
@@ -581,6 +582,8 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
       item.stateWhy = String((err && err.message) || err);
     }
   }
+  // The grant lines last (engine/build/grant-plan.js): `grants.items` hold their offline text until this relabels them.
+  if (grants && grants.items.length) await require('../grant-plan.js').labelGrantPlan(grants.items, spec, { provision, approved: grants.approved });
   return plan;
 }
 

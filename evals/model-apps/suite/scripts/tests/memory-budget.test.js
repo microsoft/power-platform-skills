@@ -103,44 +103,78 @@ for (const kind of Object.keys(PAGE_KINDS)) {
 // characters of all the sources (one byte each in a V8 string; the case above checks that one decoded copy is about that size). The
 // branch before this change kept every text read so far (0.75x to 0.98x over the last ten reads, both kinds); this one 0.03x to 0.04x.
 // The limit is the one above.
+// The persona the bound-route cases add (helpers/memory-budget.js `persona`'s): its grant is admitted before the first write, over this
+// invocation's binding, and written in the security phase, after the pages phase this measures.
+const KITCHEN_PLANNER = { persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] };
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+async function commandLinePageRetention(t, sourceOf, { personas = null, nodeFlags = [], env = {} } = {}) {
+  const pages = 40;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-read-sampler-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const record = path.join(dir, 'readings.json');
+  const preload = path.join(dir, 'preload.js');
+  fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${pages});\n`);
+  let chars = 0;
+  const seen = [];
+  const result = await measure({
+    command: 'cold', input: 'pages3', traceGc: false, nodeFlags: [...MEASURING_NODE_FLAGS, ...nodeFlags, '--require', preload], env: { ...env, PAGE_READ_RECORD: record },
+    observe: (a) => { if (!a.foreign && a.complete) seen.push(`${a.method} ${a.url.replace(GUID, '<id>')}`); },
+    prepare: (run) => {
+      const app = path.join(run, 'app');
+      const specFile = path.join(app, 'app-spec.json');
+      const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+      const [template] = spec.pages;
+      spec.pages = Array.from({ length: pages }, (_, i) => ({ ...template, key: `page${i}`, name: `Page ${i}`, source: { kind: 'tsx', codeFile: `Page${i}.tsx` } }));
+      for (const area of spec.appShell.areas) {
+        for (const group of area.groups) {
+          if (group.subAreas.some((sub) => sub.page)) group.subAreas = [...group.subAreas.filter((sub) => !sub.page), ...spec.pages.map((page) => ({ page: page.key, title: page.name }))];
+        }
+      }
+      if (personas) spec.personas = personas;
+      for (let i = 0; i < pages; i += 1) {
+        const source = sourceOf(i);
+        chars += source.length;
+        fs.writeFileSync(path.join(app, `Page${i}.tsx`), source);
+      }
+      fs.writeFileSync(specFile, JSON.stringify(spec));
+    },
+  });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  const readings = JSON.parse(fs.readFileSync(record, 'utf8'));
+  assert.equal(readings.length, pages, 'every page source was read once before any was read again');
+  const ratio = Math.max(...readings.slice(-10)) / chars;
+  t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / chars).toFixed(3)).join(' ')}x of ${(chars / 1048576).toFixed(1)} MiB`);
+  return { ratio, chars, seen };
+}
 for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
   test(`the command line's pages check retains less than 40% of the decoded sources across its late reads: ${kind}`, { timeout: 300000 }, async (t) => {
-    const pages = 40;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-read-sampler-'));
-    t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
-    const record = path.join(dir, 'readings.json');
-    const preload = path.join(dir, 'preload.js');
-    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${pages});\n`);
-    let chars = 0;
-    const result = await measure({
-      command: 'cold', input: 'pages3', traceGc: false, nodeFlags: [...MEASURING_NODE_FLAGS, '--require', preload], env: { PAGE_READ_RECORD: record },
-      prepare: (run) => {
-        const app = path.join(run, 'app');
-        const specFile = path.join(app, 'app-spec.json');
-        const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
-        const [template] = spec.pages;
-        spec.pages = Array.from({ length: pages }, (_, i) => ({ ...template, key: `page${i}`, name: `Page ${i}`, source: { kind: 'tsx', codeFile: `Page${i}.tsx` } }));
-        for (const area of spec.appShell.areas) {
-          for (const group of area.groups) {
-            if (group.subAreas.some((sub) => sub.page)) group.subAreas = [...group.subAreas.filter((sub) => !sub.page), ...spec.pages.map((page) => ({ page: page.key, title: page.name }))];
-          }
-        }
-        for (let i = 0; i < pages; i += 1) {
-          const source = sourceOf(i);
-          chars += source.length;
-          fs.writeFileSync(path.join(app, `Page${i}.tsx`), source);
-        }
-        fs.writeFileSync(specFile, JSON.stringify(spec));
-      },
-    });
-    assert.equal(result.status, 0, result.stderr.slice(-2000));
-    const readings = JSON.parse(fs.readFileSync(record, 'utf8'));
-    assert.equal(readings.length, pages, 'every page source was read once before any was read again');
-    const ratio = Math.max(...readings.slice(-10)) / chars;
-    t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / chars).toFixed(3)).join(' ')}x of ${(chars / 1048576).toFixed(1)} MiB`);
+    const { ratio, chars } = await commandLinePageRetention(t, sourceOf);
     assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
   });
 }
+
+// The same with a persona in the spec, so the command line opens its pair with the invocation's admission binding (the route a
+// grant-bearing apply takes): the admission's reads and the writes before the pages phase reached the environment, and the pages check
+// still releases each source. Against the same route with the adapter replaced so that it forwards the binding to the ambient pair
+// (helpers/engine-entry-variant.js `ambient-pages`), which admits the same grant but checks pages as a programmatic build does: there the
+// late reads hold most of the sources, so a bound route that fell back to the ambient check fails the case above it.
+for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
+  test(`the command line's pages check retains less than 40% of the decoded sources on the route that admits a grant: ${kind}`, { timeout: 300000 }, async (t) => {
+    const { ratio, chars, seen } = await commandLinePageRetention(t, sourceOf, { personas: [KITCHEN_PLANNER] });
+    assert.ok(seen.some((line) => /^GET \S*\/roles\?/.test(line)), 'the admission read the persona role');
+    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges/.test(line)), 'the admission read the granted table');
+    assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
+    assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
+  });
+}
+test('the route that admits a grant fails the retention limit when its adapter checks pages as the ambient pair does', { timeout: 300000 }, async (t) => {
+  const [kind] = Object.keys(PAGE_KINDS);
+  const { ratio, seen } = await commandLinePageRetention(t, PAGE_KINDS[kind], {
+    personas: [KITCHEN_PLANNER], nodeFlags: ['--require', path.join(__dirname, 'helpers', 'engine-entry-variant.js')], env: { ENGINE_ENTRY_VARIANT: 'ambient-pages' },
+  });
+  assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
+  assert.ok(ratio >= 0.4, `the ambient check held ${ratio.toFixed(2)}x of the sources, under the limit the bound route is held to`);
+});
 
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
 // command parses it into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest; verify too):

@@ -67,4 +67,23 @@ function resolvePhases({ only, skip, from, to } = {}) {
   return active.filter((p) => (!onlySet || onlySet.has(p)) && (!skipSet || !skipSet.has(p)));
 }
 
-module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases };
+// Whether a build handed `phases` grants security privileges: the spec declares a persona or a role grant, and the phases run the security
+// phase (no list runs every phase). It is the writer's backstops' predicate (engine/build/grant-admission.js requireAdmission and the step
+// driver); which applies are admitted is admittedBuild below. It lives here, among the phases, so a build that grants nothing never loads
+// the admission modules at all.
+// The phases are asked first, so a build whose phases leave security out reads nothing of its spec here.
+const grantsInBuild = (spec, phases) => (phases === undefined || phases === null || (Array.isArray(phases) && phases.includes('security')))
+  && declaresGrants(spec);
+
+// Whether the spec declares a grant at all: a persona or a role grant. Every admission step (the classification before the workspace opens,
+// the admission reads, the backstops) runs only for such a spec, so one that declares neither runs exactly the code it always ran.
+const declaresGrants = (spec) => !!spec && ((Array.isArray(spec.personas) && spec.personas.length > 0) || (Array.isArray(spec.roleGrants) && spec.roleGrants.length > 0));
+
+// Whether an apply whose writer is handed `phases` is admitted (engine/build/apply-run.js): the spec declares a grant and the writer runs
+// EVERY phase. On apply the build accepts only the full list or exactly the data stage (apply-body.js refuses any other range before the
+// writer), so a partial list makes no admission read even when it names security: it is refused before anything is written either way.
+const admittedBuild = (spec, phases) => (phases === undefined || phases === null
+  || (Array.isArray(phases) && phases.length === PHASES.length && phases.every((p, i) => p === PHASES[i])))
+  && declaresGrants(spec);
+
+module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases, grantsInBuild, declaresGrants, admittedBuild };

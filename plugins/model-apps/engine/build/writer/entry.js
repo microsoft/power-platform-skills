@@ -5,7 +5,7 @@
 // The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route host/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
 const { takeStoreMembers, storeAsksNothing } = require('../../ports/managed-bindings-store.js');
-const { PHASES } = require('../../support/stages.js');
+const { PHASES, grantsInBuild } = require('../../support/stages.js');
 const { commandStateSpecHalt } = require('../../features/commands/command-state-run.js');
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
@@ -15,6 +15,11 @@ const { settleHaltDebts } = require('./halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
 const { managesTables, reachesViews, callsConfigurationRuntime, callsProtectedHookup } = require('./when-used.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+// Grant admission is loaded only for a build that grants (engine/support/stages.js grantsInBuild), so one that grants nothing loads exactly
+// the modules it always did.
+const requireAdmission = (spec, opts, where, invocation) => {
+  if (opts && opts.apply && grantsInBuild(spec, opts.phases)) require('../grant-admission.js').requireAdmission(spec, opts, where, invocation);
+};
 
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (host/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
@@ -45,6 +50,9 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
+  // Grant admission's backstop (engine/build/grant-admission.js requireAdmission): an apply that grants runs only on the verdict the read-only
+  // admission minted, checked here before the lease, the attempt's setup or any request.
+  requireAdmission(spec, opts, 'runSdkBuild', invocation);
   spec = refuseWhatTheBuildWillCall(spec, opts, ops !== undefined, ports, defaults);
   // A host whose page readers say they have no parser (engine/ports/page-views.js `parser` false), with a page the pages phase cannot read
   // without one: refused here, typed as the phase refuses it (pages-parser-unavailable), before the lease and before any request - not

@@ -6004,6 +6004,576 @@
       "affected": "makers and agents: a solution import or a data fix plan that failed because icacls could not change the private folder now goes through.",
       "changelog": "**Private work folder and stale locks:** securing the private work folder never opens it wider on the way; if it cannot be secured the message says so. A data fix takes over a lock left by a dead run on this machine.",
       "test": "scripts/tests/private-folder-lockdown.test.js (when the one call leaves another list or does not work, the folder is given the user's list whole)"
+    },
+    {
+      "id": "CLI-301",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stdout",
+        "change": "removed",
+        "subject": "{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoKitchen (publisher contoso)\",\"table contoso_project (\\\"Project\\\")\",\"column contoso_project.contoso_notes (Text)\",\"enrich default views for contoso_project\",\"app module \\\"Memory Review\\\" + sitemap\",\"app icon (generated) contoso_memoryreview_icon\",\"finalize sitemap (genpage subareas)\",\"security role \\\"Kitchen Planner\\\" (1 job)\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoKitchen (publisher contoso)\"},{\"phase\":\"data-model\",\"label\":\"table contoso_project (\\\"Project\\\")\"},{\"phase\":\"data-model\",\"label\":\"column contoso_project.contoso_notes (Text)\"},{\"phase\":\"views\",\"label\":\"enrich default views for contoso_project\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Memory Review\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) contoso_memoryreview_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"},{\"phase\":\"security\",\"label\":\"security role \\\"Kitchen Planner\\\" (1 job)\"}]}"
+      },
+      "before": "{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoKitchen (publisher contoso)\",\"table contoso_project (\\\"Project\\\")\",\"column contoso_project.contoso_notes (Text)\",\"enrich default views for contoso_project\",\"app module \\\"Memory Review\\\" + sitemap\",\"app icon (generated) contoso_memoryreview_icon\",\"finalize sitemap (genpage subareas)\",\"security role \\\"Kitchen Planner\\\" (1 job)\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoKitchen (publisher contoso)\"},{\"phase\":\"data-model\",\"label\":\"table contoso_project (\\\"Project\\\")\"},{\"phase\":\"data-model\",\"label\":\"column contoso_project.contoso_notes (Text)\"},{\"phase\":\"views\",\"label\":\"enrich default views for contoso_project\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Memory Review\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) contoso_memoryreview_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"},{\"phase\":\"security\",\"label\":\"security role \\\"Kitchen Planner\\\" (1 job)\"}]}",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-302",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stdout",
+        "change": "added",
+        "subject": "{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoKitchen (publisher contoso)\",\"table contoso_project (\\\"Project\\\")\",\"column contoso_project.contoso_notes (Text)\",\"enrich default views for contoso_project\",\"app module \\\"Memory Review\\\" + sitemap\",\"app icon (generated) contoso_memoryreview_icon\",\"finalize sitemap (genpage subareas)\",\"security role \\\"Kitchen Planner\\\" (1 job)\",\"Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build).\",\"Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoKitchen (publisher contoso)\"},{\"phase\":\"data-model\",\"label\":\"table contoso_project (\\\"Project\\\")\"},{\"phase\":\"data-model\",\"label\":\"column contoso_project.contoso_notes (Text)\"},{\"phase\":\"views\",\"label\":\"enrich default views for contoso_project\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Memory Review\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) contoso_memoryreview_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"},{\"phase\":\"security\",\"label\":\"security role \\\"Kitchen Planner\\\" (1 job)\"},{\"phase\":\"security\",\"label\":\"Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build).\"},{\"phase\":\"security\",\"label\":\"Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit\"}]}"
+      },
+      "before": null,
+      "after": "{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoKitchen (publisher contoso)\",\"table contoso_project (\\\"Project\\\")\",\"column contoso_project.contoso_notes (Text)\",\"enrich default views for contoso_project\",\"app module \\\"Memory Review\\\" + sitemap\",\"app icon (generated) contoso_memoryreview_icon\",\"finalize sitemap (genpage subareas)\",\"security role \\\"Kitchen Planner\\\" (1 job)\",\"Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build).\",\"Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoKitchen (publisher contoso)\"},{\"phase\":\"data-model\",\"label\":\"table contoso_project (\\\"Project\\\")\"},{\"phase\":\"data-model\",\"label\":\"column contoso_project.contoso_notes (Text)\"},{\"phase\":\"views\",\"label\":\"enrich default views for contoso_project\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Memory Review\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) contoso_memoryreview_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"},{\"phase\":\"security\",\"label\":\"security role \\\"Kitchen Planner\\\" (1 job)\"},{\"phase\":\"security\",\"label\":\"Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build).\"},{\"phase\":\"security\",\"label\":\"Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit\"}]}",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-303",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [1/8] ▢ solution ContosoKitchen (publisher contoso)"
+      },
+      "before": "  [1/8] ▢ solution ContosoKitchen (publisher contoso)",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-304",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [1/10] ▢ solution ContosoKitchen (publisher contoso)"
+      },
+      "before": null,
+      "after": "  [1/10] ▢ solution ContosoKitchen (publisher contoso)",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-305",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [2/8] ▢ table contoso_project (\"Project\")"
+      },
+      "before": "  [2/8] ▢ table contoso_project (\"Project\")",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-306",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [3/8] ▢ column contoso_project.contoso_notes (Text)"
+      },
+      "before": "  [3/8] ▢ column contoso_project.contoso_notes (Text)",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-307",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [2/10] ▢ table contoso_project (\"Project\")"
+      },
+      "before": null,
+      "after": "  [2/10] ▢ table contoso_project (\"Project\")",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-308",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [3/10] ▢ column contoso_project.contoso_notes (Text)"
+      },
+      "before": null,
+      "after": "  [3/10] ▢ column contoso_project.contoso_notes (Text)",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-309",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [4/8] ▢ enrich default views for contoso_project"
+      },
+      "before": "  [4/8] ▢ enrich default views for contoso_project",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-310",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [4/10] ▢ enrich default views for contoso_project"
+      },
+      "before": null,
+      "after": "  [4/10] ▢ enrich default views for contoso_project",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-311",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [5/8] ▢ app module \"Memory Review\" + sitemap"
+      },
+      "before": "  [5/8] ▢ app module \"Memory Review\" + sitemap",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-312",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [6/8] ▢ app icon (generated) contoso_memoryreview_icon"
+      },
+      "before": "  [6/8] ▢ app icon (generated) contoso_memoryreview_icon",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-313",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [5/10] ▢ app module \"Memory Review\" + sitemap"
+      },
+      "before": null,
+      "after": "  [5/10] ▢ app module \"Memory Review\" + sitemap",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-314",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [6/10] ▢ app icon (generated) contoso_memoryreview_icon"
+      },
+      "before": null,
+      "after": "  [6/10] ▢ app icon (generated) contoso_memoryreview_icon",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-315",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [7/8] ▢ finalize sitemap (genpage subareas)"
+      },
+      "before": "  [7/8] ▢ finalize sitemap (genpage subareas)",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-316",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [7/10] ▢ finalize sitemap (genpage subareas)"
+      },
+      "before": null,
+      "after": "  [7/10] ▢ finalize sitemap (genpage subareas)",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-317",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "  [8/8] ▢ security role \"Kitchen Planner\" (1 job)"
+      },
+      "before": "  [8/8] ▢ security role \"Kitchen Planner\" (1 job)",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-318",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [8/10] ▢ security role \"Kitchen Planner\" (1 job)"
+      },
+      "before": null,
+      "after": "  [8/10] ▢ security role \"Kitchen Planner\" (1 job)",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-319",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [9/10] ▢ Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build)."
+      },
+      "before": null,
+      "after": "  [9/10] ▢ Persona role 'Kitchen Planner': If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses. Also: appmodule — read at organization (added by the build).",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-320",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "  [10/10] ▢ Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit"
+      },
+      "before": null,
+      "after": "  [10/10] ▢ Persona role 'Kitchen Planner': contoso_project — read at businessUnit. No approval if this build confirms it created the table; otherwise: --authorize grant:role:kitchen%20planner@root/contoso_project/read=businessUnit",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-321",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "removed",
+        "subject": "▢ dry run — 8 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute."
+      },
+      "before": "▢ dry run — 8 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute.",
+      "after": null,
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-322",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "plan-dry"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "▢ dry run — 10 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute."
+      },
+      "before": null,
+      "after": "▢ dry run — 10 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute.",
+      "count": 1,
+      "why": "The offline plan describes persona creation or replacement and prints the exact conditional approval key, including those steps in its total.",
+      "affected": "makers and agents: a dry run of a spec with persona roles or role grants shows each grant's approval key before the apply needs it.",
+      "changelog": null,
+      "test": "scripts/tests/grant-plan-live-labels.test.js (offline, a dry run says what the apply will decide: the persona role, a conditional key for a declared new table, a key for every other one, and a flow's four accesses with no table guessed)"
+    },
+    {
+      "id": "CLI-323",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.2/businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1"
+      },
+      "before": null,
+      "after": "28446e245f1a1cfd",
+      "count": 1,
+      "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
+      "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a rebuild without its key sends no write, changes no workspace file, and prints the key it needs verbatim)"
+    },
+    {
+      "id": "CLI-324",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.2/roles?$select=roleid%2Cdescription%2Cismanaged%2C_createdby_value%2C_modifiedby_value&$filter=name%20eq%20%27Kitchen%20Planner%27%20and%20_businessunitid_value%20eq%2011111111-0000-4000-8000-000000000002"
+      },
+      "before": null,
+      "after": "119352972de6cd0c",
+      "count": 1,
+      "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
+      "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a rebuild without its key sends no write, changes no workspace file, and prints the key it needs verbatim)"
+    },
+    {
+      "id": "CLI-325",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.2/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName%2CMetadataId%2CPrivileges"
+      },
+      "before": null,
+      "after": "081031c9961d47c4",
+      "count": 1,
+      "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
+      "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a rebuild without its key sends no write, changes no workspace file, and prints the key it needs verbatim)"
+    },
+    {
+      "id": "CLI-326",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.2/EntityDefinitions(LogicalName='appmodule')?$select=LogicalName%2CMetadataId%2CPrivileges"
+      },
+      "before": null,
+      "after": "2a7abb18d7bdc84c",
+      "count": 1,
+      "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
+      "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a rebuild without its key sends no write, changes no workspace file, and prints the key it needs verbatim)"
+    },
+    {
+      "id": "CLI-327",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.2/privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id new 1>%20or%20_privilegeid_value%20eq%20<id 15>%20or%20_privilegeid_value%20eq%20<id new 2>%20or%20_privilegeid_value%20eq%20<id new 3>%20or%20_privilegeid_value%20eq%20<id new 4>%20or%20_privilegeid_value%20eq%20<id new 5>"
+      },
+      "before": null,
+      "after": "43f560030dc407c5",
+      "count": 1,
+      "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
+      "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a rebuild without its key sends no write, changes no workspace file, and prints the key it needs verbatim)"
+    },
+    {
+      "id": "CLI-328",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName%2CMetadataId%2CPrivileges"
+      },
+      "before": null,
+      "after": "e2874e41bc9c5f2e",
+      "count": 1,
+      "why": "Before replacing persona privileges, the build rereads the affected table identities and privilege mappings.",
+      "affected": "makers and agents: an apply of a spec with persona roles makes three more reads before a persona role's privileges are replaced; a table replaced while the build runs is not granted on.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a keyed rebuild whose table is replaced after the admission read it withholds the grant unsent)"
+    },
+    {
+      "id": "CLI-329",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=LogicalName%2CMetadataId%2CPrivileges"
+      },
+      "before": null,
+      "after": "83e9dbda1e48da60",
+      "count": 1,
+      "why": "Before replacing persona privileges, the build rereads the affected table identities and privilege mappings.",
+      "affected": "makers and agents: an apply of a spec with persona roles makes three more reads before a persona role's privileges are replaced; a table replaced while the build runs is not granted on.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a keyed rebuild whose table is replaced after the admission read it withholds the grant unsent)"
+    },
+    {
+      "id": "CLI-330",
+      "unit": "grant-approval",
+      "match": {
+        "scenarios": [
+          "apply-cold"
+        ],
+        "part": "requests",
+        "change": "added",
+        "subject": "GET /api/data/v9.0/privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id 14>%20or%20_privilegeid_value%20eq%20<id 15>"
+      },
+      "before": null,
+      "after": "1e0c4c6f8af43f2b",
+      "count": 1,
+      "why": "Before replacing persona privileges, the build rereads the affected table identities and privilege mappings.",
+      "affected": "makers and agents: an apply of a spec with persona roles makes three more reads before a persona role's privileges are replaced; a table replaced while the build runs is not granted on.",
+      "changelog": null,
+      "test": "scripts/tests/grant-apply-entry.test.js (a keyed rebuild whose table is replaced after the admission read it withholds the grant unsent)"
     }
   ]
 }

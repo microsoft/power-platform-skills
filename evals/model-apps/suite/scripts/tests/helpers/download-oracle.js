@@ -280,6 +280,8 @@ function withBackingTables(org, wire, request) {
       const name = String(row.uniquename || '').toLowerCase();
       if (row.kind !== 'bpf' || Number(row.statecode) !== 1 || !name || org.metadata.tables.has(name)) continue;
       const table = org.metadata.makeTable({ SchemaName: name, OwnershipType: 'OrganizationOwned', DisplayName: row.name, DisplayCollectionName: row.name, Attributes: [] });
+      // The platform marks a flow's backing table as one (IsBPFEntity), which is what tells it from an ordinary table of that name.
+      table.IsBPFEntity = true;
       org.metadata.tables.set(name, table);
       for (const p of table.Privileges) {
         org.seedRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });

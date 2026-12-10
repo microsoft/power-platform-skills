@@ -2,7 +2,7 @@
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
 // Moved from host/sdk-build.js unchanged.
 
-const { PHASES } = require('../../support/stages.js');
+const { PHASES, grantsInBuild } = require('../../support/stages.js');
 const { bindingReads } = require('../../features/pages/page-binding-targets.js');
 const { makeRunner, reportPartialPush, checkLocalizedLabelLanguages } = require('../../features/tables/entity-provision.js');
 const { requirePagesPhaseForEmbeds } = require('../../features/app/form-page-embeds.js');
@@ -43,6 +43,11 @@ const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
 const { createCallInputs } = require('./call-inputs.js');
+// Grant admission is loaded only for a build that grants (engine/support/stages.js grantsInBuild), so one that grants nothing loads exactly
+// the modules it always did.
+const requireAdmission = (spec, opts, where, invocation) => {
+  if (opts && opts.apply && grantsInBuild(spec, opts.phases)) require('../grant-admission.js').requireAdmission(spec, opts, where, invocation);
+};
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
 const { setupPublishAndApp } = require('./run-publish-app.js');
@@ -74,13 +79,17 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   const plan = planFor(spec, { sampleData, publish, phases });
 
   if (!apply) {
+    // The grants' approval keys (features/security/grant-approval.js grantPlanLines), a dry run only, so an apply's runner total is
+    // unchanged. Made before the live annotation, which relabels them with what it reads (build/grant-plan.js); they are placed after
+    // the plan's own lines below. Each key is printed whole, to be passed exactly as printed once the maker approves it.
+    const grantItems = has('security') && grantsInBuild(spec) ? require('../../features/security/grant-approval.js').grantPlanLines(spec).map((label) => ({ phase: 'security', label })) : [];
     // #559: resolve create-vs-reuse against the live environment before printing the plan. Opt out
     // with `livePlan: false` for an offline/spec-only listing (the old behaviour). Probing is
     // skipped silently when the caller supplied no reader - a dry run must still work without one.
     const canProbe = opts.livePlan !== false && provision && typeof familiesOf(provision).records.queryRecords === 'function';
     if (canProbe) {
       try {
-        await annotateLivePlan(plan, { spec, provision, warn: opts.warn });
+        await annotateLivePlan(plan, { spec, provision, warn: opts.warn, grants: { items: grantItems, approved: opts.authorizedRoleGrants } });
       } catch (err) {
         // The plan itself is still worth printing; say the states are missing rather than implying
         // every item is a create.
@@ -118,6 +127,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
         });
       }
     }
+    plan.push(...grantItems);
     plan.forEach((p, i) => emit({ phase: p.phase, status: p.state === 'reuse' ? 'skip' : 'skip', label: p.label, state: p.state, stateWhy: p.stateWhy, n: i + 1, total: plan.length }));
     // --preview-push: what a push of each planned artifact would do, read-only (host/push-preview.js). Only on a
     // live plan - it names the artifacts the probe found - and only when asked: a dry run without it loads
@@ -380,6 +390,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   setupFormReconcile(run);
   setupArtifacts(run);
   const { pendingAiReconfirm, attemptState } = run;
+  requireAdmission(spec, opts, 'the build steps', invocation); // the driver's own check of the same verdict (engine/build/grant-admission.js)
   await driveBuildSteps(BUILD_STEPS, callInputs, attemptState);
 
   // 8b. AI feature re-issue + re-confirmation. An app-scope setting write lands in the app's UNPUBLISHED
