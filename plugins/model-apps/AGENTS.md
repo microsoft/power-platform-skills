@@ -7810,6 +7810,36 @@ can differ; if the two files also form an import cycle and one captures state wh
 differ. The engine's own sources do none of these, and the differential against both bases shows no difference
 attributable to this unit.
 
+### Download: the managed restore is loaded on demand
+
+`scripts/host/app-read-download.js` requires the managed restore's ten modules (the seven `declared-*-io.js` restore
+bindings, `managed-restore-report.js`, `managed-fragments.js` and `../list-connections.js`) in `managedParts()`, called
+only by a managed download (`--include-managed --managed-manifest`), not at its top. Together they first-loaded about 120
+modules that a plain download never calls, and that code was most of what a one-page download's heap grew by since
+2.28.0. The boundary:
+
+> On an intact installation with ordinary inputs, a plain and a managed download send the same requests in the same
+> order, write the same files at the same points, and print, answer and exit as before. Load order, when the ten
+> modules' top-level code runs, and how many modules a plain download loads are intentionally different.
+
+A managed download calls `managedParts()` first in `engineRoutePrior` (before the refused-double check, the earlier
+spec's read and `WhoAmI`), and a direct caller of `readForDownload` with `includeManaged` meets it before the stale page
+stages are cleaned up, so a damaged managed module still fails a managed download first, with nothing sent. That is
+not a promise of no file effect: `--out` can already have been created. The ten requires stay literal and in their
+order, and the bindings are kept only once all ten have loaded. Not kept equal, and no eager check is added:
+
+- **A plain download in a damaged installation** - one of the ten, or a module they load, missing or defective. It
+  failed at load before any request; now its error precedence, requests and file effects are not promised. It may
+  complete, or, because some of those modules are shared with the read path, send `WhoAmI` and then fail loading the
+  same file from elsewhere.
+- **An export of one of the ten replaced** between the host's import of `app-read-download.js` and the first managed
+  call: that call captures what is there then. A preload that patches before both, as
+  `helpers/fragments-name-preload.js` does, is unaffected.
+
+`download-managed-on-demand.test.js` holds both halves: a plain one-page download succeeds without the ten and within
+its module pin; a managed one has loaded them by `WhoAmI`; and a damaged one fails ahead of a refused double, an
+unreadable earlier spec and the stale-stage clean-up.
+
 ### Command-line differential
 
 The combined recorder covers 151 scenarios. The two descriptions below count overlapping scenario sets.

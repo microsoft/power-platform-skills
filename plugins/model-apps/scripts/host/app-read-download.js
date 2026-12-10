@@ -61,16 +61,6 @@ const { dataverseOrigin } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
-const { restoreManagedForms } = require('./declared-form-io.js');
-const { restoreManagedDashboards } = require('./declared-dashboard-io.js');
-const { restoreManagedRules } = require('./declared-rule-io.js');
-const { restoreManagedBpfs } = require('./declared-bpf-io.js');
-const { restoreManagedViews } = require('./declared-view-io.js');
-const { restoreManagedCharts } = require('./declared-chart-io.js');
-const { restoreManagedConfiguration } = require('./declared-configuration-io.js');
-const { storeRevision, assertStoreUnchanged } = require('./managed-restore-report.js');
-const { settleFragments } = require('./managed-fragments.js');
-const { readConnections } = require('../list-connections.js');
 const { loadPageParser } = require('./download-read.js');
 const { capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
 const { pageKeysRead } = require('../../engine/read/prior-spec.js');
@@ -290,6 +280,20 @@ function thrownAgain(error) {
   return again;
 }
 
+// Loaded by a managed download alone: at the top they loaded about 120 modules into every download, a plain one included (AGENTS.md,
+// "Download: the managed restore is loaded on demand"). The same literal requires, in the same order; kept once all ten have loaded.
+let managedBindings = null;
+function managedParts() {
+  if (managedBindings) return managedBindings;
+  const { restoreManagedForms } = require('./declared-form-io.js'), { restoreManagedDashboards } = require('./declared-dashboard-io.js'),
+    { restoreManagedRules } = require('./declared-rule-io.js'), { restoreManagedBpfs } = require('./declared-bpf-io.js'),
+    { restoreManagedViews } = require('./declared-view-io.js'), { restoreManagedCharts } = require('./declared-chart-io.js'),
+    { restoreManagedConfiguration } = require('./declared-configuration-io.js'), { storeRevision, assertStoreUnchanged } = require('./managed-restore-report.js'),
+    { settleFragments } = require('./managed-fragments.js'), { readConnections } = require('../list-connections.js');
+  return (managedBindings = Object.freeze({ restoreManagedForms, restoreManagedDashboards, restoreManagedRules, restoreManagedBpfs, restoreManagedViews,
+    restoreManagedCharts, restoreManagedConfiguration, storeRevision, assertStoreUnchanged, settleFragments, readConnections }));
+}
+
 /**
  * The explicit managed download's restore (--include-managed --managed-manifest), made for one run: the port the run calls inside
  * its own read session (engine/native-views.js `managed`, operations/app-read.js), the two last checks the publication makes
@@ -300,6 +304,8 @@ function thrownAgain(error) {
  * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
  */
 function managedRestore({ env, file, outDir, connections, write }) {
+  const { restoreManagedForms, restoreManagedDashboards, restoreManagedRules, restoreManagedBpfs, restoreManagedViews, restoreManagedCharts,
+    restoreManagedConfiguration, storeRevision, assertStoreUnchanged, settleFragments, readConnections } = managedParts();
   // The proved items the restore leaves out only for what the download cannot bring (host/managed-fragments.js).
   const fragments = [];
   const restored = {};
@@ -466,6 +472,7 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
  * @param {{ write: (text: string) => void }} options.stderr
  */
 async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, transport, tokens, source: signedIn, stderr }) {
+  if (options.includeManaged === true) managedParts(); // a direct caller meets a damaged managed module before the stale stages go
   const specOnDisk = path.join(outDir, SPEC);
   let socket = null;
   // The command's token source, shared by every run it opens: ONE token memo for the command (host/node/engine-node-tokens.js), each run
@@ -559,6 +566,7 @@ const MANAGED_SEAMS = Object.freeze(['connections']);
  * through). A spec that is there and cannot be read refuses the run here, through io, and answers null: nothing was sent.
  */
 async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
+  if (managed) managedParts(); // a damaged managed module fails the run before the refused doubles and the earlier spec
   const ignored = REFUSED_DOUBLES.filter((name) => deps[name] !== undefined && !(managed && MANAGED_SEAMS.includes(name)));
   if (ignored.length) throw new Error(`download main: ${ignored.join(', ')} ${ignored.length === 1 ? 'is a double' : 'are doubles'} of the older read's parts, which this run does not take; hand the run a transport`);
   const prior = await capturePrior(outDir);
