@@ -236,7 +236,7 @@ async function checkAuthGovernance(options, dependencies = {}) {
             ? `${scopeLabel} governance was not found (HTTP 404). ${missingWebsite
               ? 'The website does not exist. Verify the host ID and API availability in the target environment.'
               : unavailable
-                ? `${scope === 'environment' ? 'The policy may never have been configured.' : 'The policy endpoint did not confirm a setting.'} Continue with an unverified warning, not a verified default-policy approval.`
+                ? `${scope === 'environment' ? 'The policy may never have been configured.' : 'The policy endpoint did not confirm a setting.'} This is not verified policy approval.`
                 : 'Verify the host ID, CLI context, and API availability in the target environment before retrying.'}`
             : statusCode === 405 || statusCode === 501
               ? `The ${scopeLabel.toLowerCase()} governance endpoint is unavailable (HTTP ${statusCode}). Its policies could not be verified.`

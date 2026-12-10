@@ -497,6 +497,36 @@ test('portal 404 distinguishes an explicitly missing website from unavailable po
   assert.deepEqual(result.providers[0].blockedPolicies.map((item) => item.policy), [ROOT]);
 });
 
+test('404 policy diagnostics leave continuation advice to the batch decision in both scopes', async () => {
+  for (const scope of ['portal', 'environment']) {
+    for (const blocker of ['none', 'disabled', 'unauthorized']) {
+      const responses = { [FACEBOOK]: { ok: false, statusCode: 404 } };
+      if (blocker === 'disabled') {
+        responses[ROOT] = { ok: true, statusCode: 200, body: scope === 'environment' ? 'None' : false };
+      } else if (blocker === 'unauthorized') {
+        responses[OAUTH] = { ok: false, statusCode: 401 };
+      }
+      const h = harness(responses, {}, scope);
+      const result = await checker.checkAuthGovernance(
+        scope === 'environment' ? environmentOptions : options, h.dependencies
+      );
+      const error = result.policies.find((item) => item.policy === FACEBOOK).error;
+      assert.equal(error.code, 'ReadUnavailable');
+      assert.doesNotMatch(error.message, /\bcontinue\b/i);
+      assert.equal(result.status, 'unverified');
+      assert.equal(result.allowed, false);
+      assert.equal(result.canContinue, blocker === 'none');
+      assert.equal(h.calls.length, 3);
+      if (result.canContinue) {
+        assert.match(result.message, /Continue setup with this warning/);
+      } else {
+        assert.match(result.message, /setup stopped/);
+        assert.doesNotMatch(result.message, /\bcontinue\b/i);
+      }
+    }
+  }
+});
+
 test('recognized thrown network errors retry but never disclose raw exception details', async () => {
   const failure = new Error('PRIVATE_TEST_TOKEN');
   failure.code = 'ETIMEDOUT';
@@ -1188,7 +1218,7 @@ for (const [id, statuses] of [[45, [401]], [46, [403]], [47, [404]], [48, [429]]
         assert.equal(result.providers[0].verificationErrors[0].error.statusCode, statusCode);
         assert.match(result.message, /could not be verified/);
         if (statusCode === 401 || statusCode === 403) assert.match(result.message, /permissions/);
-        if (statusCode === 404) assert.match(result.message, /unverified warning/);
+        if (statusCode === 404) assert.match(result.message, /Continue setup with this warning/);
       }
     }
   });
