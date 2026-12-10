@@ -39,6 +39,9 @@ for (const [name, data, pattern] of [
   ['long wait', { states: [{ route: '/', label: 'a', steps: [{ action: 'wait', ms: LIMITS.waitMs + 1 }] }] }, /wait "ms"/],
   ['click without name', { states: [{ route: '/', label: 'a', steps: [{ action: 'click', role: 'button' }] }] }, /"name"/],
   ['press without key', { states: [{ route: '/', label: 'a', steps: [{ action: 'press' }] }] }, /"key"/],
+  ['unknown element', { states: [{ route: '/', label: 'a', steps: [{ action: 'click', element: 'div', name: 'x' }] }] }, /element must be one of summary/],
+  ['role and element', { states: [{ route: '/', label: 'a', steps: [{ action: 'click', role: 'button', element: 'summary', name: 'x' }] }] }, /"role" or "element"/],
+  ['element without name', { states: [{ route: '/', label: 'a', steps: [{ action: 'click', element: 'summary' }] }] }, /"name"/],
   ['too many states', { states: Array.from({ length: LIMITS.states + 1 }, () => ({})) }, /At most/],
 ]) {
   test(`validateStates rejects ${name}`, () => {
@@ -82,6 +85,11 @@ test('applyState performs steps in order', async () => {
     { action: 'press', key: 'Escape' },
   ]), {});
   assert.deepEqual(page.actions, ['find:button:Menu:true', 'click', 'key:Escape']);
+});
+
+test('validateStates accepts an element step for a native summary', () => {
+  const [s] = validateStates({ states: [{ route: '/', label: 'FAQ', steps: [{ action: 'click', element: 'summary', name: 'Shipping' }] }] });
+  assert.deepEqual(s.steps, [{ action: 'click', element: 'summary', name: 'Shipping', exact: true }]);
 });
 
 test('applyState refuses to click a submit button unless allowed', async () => {

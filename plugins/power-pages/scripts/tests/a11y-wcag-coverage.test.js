@@ -91,7 +91,33 @@ test('interaction states only count as evidence for the checks they run', () => 
   b.addState({ label: 'Open menu', route: '/', viewport: 'desktop' });
   const r = b.build();
   assert.equal(status(r, '1.4.10'), 'not-tested', 'reflow');
-  assert.equal(status(r, '1.4.4'), 'no-failures', 'zoom criterion is also covered by axe, which ran on the state');
-  assert.equal(status(r, '2.1.2'), 'no-failures', 'keyboard ran on the state');
+  // axe and keyboard ran on the state but not on the page that failed to load, so
+  // their criteria are incomplete rather than clean.
+  assert.equal(status(r, '1.4.4'), 'incomplete', 'zoom criterion is also covered by axe, which ran on the state');
+  assert.equal(status(r, '2.1.2'), 'incomplete', 'keyboard ran on the state');
   assert.deepEqual(r.conformance.rows.find((row) => row.sc === '1.4.4').checksRun, ['axe']);
+});
+
+test('errors on any page or state keep covered criteria incomplete', () => {
+  const build = (fn) => {
+    const b = new ReportBuilder({ baseUrl: 'http://x/', viewports: ['desktop'], checks: ['axe', 'keyboard', 'reflow'], bestPractice: true, tool: {} });
+    b.addPage({ route: '/', viewport: 'desktop', url: 'u1' });
+    fn(b);
+    return b.build();
+  };
+  // axe failed on the second page: recorded as a check error on a page that loaded.
+  const axeFailed = build((b) => b.addPage({ route: '/b', viewport: 'desktop', url: 'u2', checkErrors: [{ check: 'axe', message: 'axe timed out' }] }));
+  assert.equal(status(axeFailed, '1.4.3'), 'incomplete');
+  assert.equal(status(axeFailed, '1.4.10'), 'no-failures', 'reflow ran cleanly on both pages');
+  // A check error on a page that also has an error still counts.
+  const both = build((b) => b.addPage({ route: '/b', viewport: 'desktop', url: 'u2', error: 'boom', checkErrors: [{ check: 'reflow', message: 'x' }] }));
+  assert.equal(status(both, '1.4.10'), 'incomplete');
+  // One page failed to load: nothing was checked there.
+  const loadFailed = build((b) => b.addPage({ route: '/b', viewport: 'desktop', url: 'u2', error: 'HTTP 500' }));
+  for (const sc of ['1.4.3', '1.4.10', '2.1.2']) assert.equal(status(loadFailed, sc), 'incomplete', sc);
+  // A state that failed to replay leaves only the state checks incomplete.
+  const stateFailed = build((b) => b.addState({ label: 'Menu', route: '/', viewport: 'desktop', error: 'Could not find a visible button' }));
+  assert.equal(status(stateFailed, '1.4.3'), 'incomplete');
+  assert.equal(status(stateFailed, '2.1.2'), 'incomplete');
+  assert.equal(status(stateFailed, '1.4.10'), 'no-failures', 'reflow never runs on states');
 });

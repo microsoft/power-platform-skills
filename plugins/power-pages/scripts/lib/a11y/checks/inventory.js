@@ -16,7 +16,9 @@ function collectControlsInPage(maxControls) {
   const implicitRole = (el) => {
     const tag = el.tagName.toLowerCase();
     if (tag === 'a') return el.hasAttribute('href') ? 'link' : null;
-    if (tag === 'button' || tag === 'summary') return 'button';
+    // <summary> is left out on purpose: Playwright's getByRole doesn't give it an
+    // implicit button role, so it gets the `element: "summary"` replay locator below.
+    if (tag === 'button') return 'button';
     if (tag === 'select') return el.multiple ? 'listbox' : 'combobox';
     if (tag === 'textarea') return 'textbox';
     if (tag === 'input') {
@@ -25,6 +27,9 @@ function collectControlsInPage(maxControls) {
       if (t === 'checkbox') return 'checkbox';
       if (t === 'radio') return 'radio';
       if (t === 'range') return 'slider';
+      // HTML-AAM maps input type=number to spinbutton, and getByRole('textbox') does
+      // not find it. https://www.w3.org/TR/html-aam-1.0/#el-input-number
+      if (t === 'number') return 'spinbutton';
       if (t === 'search') return 'searchbox';
       if (t === 'hidden') return null;
       return 'textbox';
@@ -37,11 +42,14 @@ function collectControlsInPage(maxControls) {
   for (const el of document.querySelectorAll(selector)) {
     if (controls.length >= maxControls) break;
     if (!h.isRendered(el)) continue;
+    const tag = el.tagName.toLowerCase();
     const role = el.getAttribute('role') || implicitRole(el);
-    if (!role || ['presentation', 'none', 'img', 'heading', 'list', 'listitem', 'region', 'navigation', 'main', 'banner', 'contentinfo'].includes(role)) continue;
+    // A <summary> with no role attribute is still a native disclosure; it is replayed
+    // by element and name rather than by role (see states.js).
+    const nativeSummary = !role && tag === 'summary';
+    if (!nativeSummary && (!role || ['presentation', 'none', 'img', 'heading', 'list', 'listitem', 'region', 'navigation', 'main', 'banner', 'contentinfo'].includes(role))) continue;
 
     const form = el.closest('form');
-    const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || '').toLowerCase();
     const expanded = el.getAttribute('aria-expanded');
     const popup = el.getAttribute('aria-haspopup');
@@ -50,12 +58,13 @@ function collectControlsInPage(maxControls) {
     if (role === 'tab') kind = 'tab';
     else if (popup && popup !== 'false') kind = 'popup';
     else if (expanded !== null || tag === 'summary') kind = 'disclosure';
-    else if (['textbox', 'searchbox', 'combobox', 'listbox', 'checkbox', 'radio', 'slider', 'switch'].includes(role)) kind = 'form-field';
+    else if (['textbox', 'searchbox', 'spinbutton', 'combobox', 'listbox', 'checkbox', 'radio', 'slider', 'switch'].includes(role)) kind = 'form-field';
     else if (role === 'link') kind = 'link';
     else if (role === 'button') kind = 'button';
 
     controls.push({
-      role,
+      role: nativeSummary ? null : role,
+      ...(nativeSummary ? { element: 'summary' } : {}),
       name: h.accessibleName(el),
       kind,
       expanded: expanded === null ? null : expanded === 'true',
@@ -92,12 +101,13 @@ function stateCandidates(controls) {
     if (!['popup', 'disclosure', 'tab'].includes(c.kind)) continue;
     if (!c.name) continue;
     if (isSubmitLikeDescriptor(c)) continue;
-    const key = `${c.role}:${c.name.toLowerCase()}`;
+    const target = c.element ? { element: c.element } : { role: c.role };
+    const key = `${c.role || c.element}:${c.name.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
       label: `${c.kind}: ${c.name}`,
-      steps: [{ action: 'click', role: c.role, name: c.name, exact: true }],
+      steps: [{ action: 'click', ...target, name: c.name, exact: true }],
       expanded: c.expanded,
     });
   }

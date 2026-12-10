@@ -233,6 +233,9 @@ test('stateCandidates keeps named popups, disclosures and tabs, deduped, never s
   ]);
   assert.deepEqual(candidates.map((c) => c.label), ['disclosure: Menu', 'tab: Details']);
   assert.deepEqual(candidates[0].steps, [{ action: 'click', role: 'button', name: 'Menu', exact: true }]);
+  // A native <summary> has no role Playwright can locate, so it is replayed by element.
+  const [summary] = stateCandidates([{ role: null, element: 'summary', name: 'More info', kind: 'disclosure', expanded: null, tag: 'summary', type: null, inForm: false }]);
+  assert.deepEqual(summary.steps, [{ action: 'click', element: 'summary', name: 'More info', exact: true }]);
 });
 
 test('videoCriteria applies 1.4.2 and 2.2.2 thresholds per video', () => {

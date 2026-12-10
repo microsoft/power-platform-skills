@@ -317,7 +317,6 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
         const guard = await guardMutations(page, { origin });
         const checkErrors = [];
         let nav;
-        let pageError = null;
         try {
           nav = await visit(page, url, { origin, timeoutMs: opts.timeoutMs });
           if (nav.error) continue;
@@ -325,13 +324,14 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
 
           const ctx = { route, viewport };
           if (checks.has('axe')) {
-            try {
+            // Recorded as a check error, not a page error: the page loaded and the other
+            // checks still run on it, and the conformance table needs to know that it
+            // was axe (and so every axe-covered criterion) that is incomplete here.
+            await runCheck('axe', async () => {
               const axeResult = await runAxe(page, axeSource, { bestPractice: opts.bestPractice });
               if (axeResult.axeVersion) builder.meta.tool.axeVersion = axeResult.axeVersion;
               builder.addFindings(axeResult.findings, ctx);
-            } catch (err) {
-              pageError = `axe failed: ${errorLine(err)}`;
-            }
+            }, checkErrors);
           }
           if (viewport === primary && checks.has('titles')) titles.push({ route, title: nav.title });
           // The remaining checks are layout-dependent — mobile navigation has its own
@@ -370,7 +370,7 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
           // Recorded here so a page that failed to load is listed too (the `continue`
           // above still runs this block), with any on-load write the guard stopped.
           if (nav) {
-            builder.addPage({ route, viewport, url: displayUrl(url), key: url, title: nav.title || null, status: nav.status || null, error: nav.error || pageError, checkErrors, blockedRequests: guard.blocked });
+            builder.addPage({ route, viewport, url: displayUrl(url), key: url, title: nav.title || null, status: nav.status || null, error: nav.error || null, checkErrors, blockedRequests: guard.blocked });
           }
         }
       }
@@ -417,8 +417,10 @@ async function runAudit(browser, opts, { axeSource, states }, log) {
           await applyState(page, state, { allowFormSubmit, allowWrites: guard.allowWrites, timeoutMs: Math.min(opts.timeoutMs, 10000) });
           await ensureHelpers(page);
           if (checks.has('axe')) {
-            const { findings } = await runAxe(page, axeSource, { bestPractice: opts.bestPractice });
-            builder.addFindings(findings, ctx);
+            await runCheck('axe', async () => {
+              const { findings } = await runAxe(page, axeSource, { bestPractice: opts.bestPractice });
+              builder.addFindings(findings, ctx);
+            }, checkErrors);
           }
           // Only checks that leave the page as it is: reflow and zoom resize or
           // restyle the page, which closes most menus and dialogs (see STATE_CHECKS).

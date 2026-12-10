@@ -199,16 +199,38 @@ function redactUrls(text) {
 // https://www.w3.org/TR/selectors-4/#attribute-selectors
 const ATTR_SELECTOR = /\[\s*([^\s~|^$*!=\]]+)\s*([~|^$*]?=)\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s\]]+)(\s+[iIsS])?\s*\]/g;
 
+// CSS string escapes (CSS Syntax 3, "consume an escaped code point"): `\"` and `\'`
+// are literal quotes, `\\` a backslash, and `\31 ` or `\000031` a hex code point with
+// one optional trailing space. Decoding before redaction keeps an escaped quote from
+// ending the value early, e.g. input[value="prefix\"SECRET"] is one value, not
+// "prefix\" followed by unredacted SECRET.
+// https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+function cssUnescape(text) {
+  return text.replace(/\\(?:([0-9a-fA-F]{1,6})\s?|([\s\S]))/g, (m, hex, ch) => {
+    if (hex) {
+      const cp = parseInt(hex, 16);
+      return cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ? '\uFFFD' : String.fromCodePoint(cp);
+    }
+    return ch;
+  });
+}
+
 function redactSelector(selector, max = 500) {
   const cleaned = String(selector || '').replace(ATTR_SELECTOR, (match, name, op, value, flag = '') => {
-    const quoted = /^["']/.test(value) ? value : `"${value}"`;
-    // sanitizeHtml expects HTML attribute syntax (" name=\"value\""); feed it one
-    // attribute and keep only the cleaned value.
-    const sanitized = sanitizeHtml(` ${name}=${quoted}`);
+    const raw = /^["']/.test(value) ? cssUnescape(value.slice(1, -1)) : cssUnescape(value);
+    // sanitizeHtml expects HTML attribute syntax (` name="value"`) and does not know CSS
+    // escapes, so give it the decoded value with its quotes swapped for placeholder
+    // control characters: the whole value is then one HTML attribute and is redacted
+    // as a unit.
+    const sanitized = sanitizeHtml(` ${name}="${raw.replace(/"/g, '\u0000').replace(/'/g, '\u0001')}"`);
     // Any attribute can carry a URL (data-url="/case?token=abc"), so a ?key=value
     // query is dropped wherever it appears, not only in href/src.
-    const cleanedValue = sanitized.slice(sanitized.indexOf('=') + 1).replace(/\?[^"'\s]*=[^"'\s]*/, '?[redacted]');
-    return `[${name}${op}${cleanedValue}${flag}]`;
+    const inner = sanitized.slice(sanitized.indexOf('=') + 2, -1).replace(/\?[^\s\u0000\u0001]*=[^\s\u0000\u0001]*/, '?[redacted]');
+    // Re-encode as a CSS string in the original quote style (double for an unquoted
+    // value) so the output stays a valid selector.
+    const q = value[0] === "'" ? "'" : '"';
+    const encoded = inner.replace(/\u0000/g, '"').replace(/\u0001/g, "'").replace(/\\/g, '\\\\').split(q).join(`\\${q}`);
+    return `[${name}${op}${q}${encoded}${q}${flag}]`;
   });
   return redactUrls(cleaned).slice(0, max);
 }

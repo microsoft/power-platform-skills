@@ -38,13 +38,15 @@ Step actions:
 
 | `action` | Fields | Use for |
 |----------|--------|---------|
-| `click` | `role`, `name` | Open a menu, dialog, disclosure, or tab |
-| `hover` | `role`, `name` | Hover-only menus and tooltips |
-| `focus` / `blur` | `role`, `name` | Focus styles, focus-triggered help, blur validation |
-| `press` | `key`, optional `role` + `name` | `Escape`, `Tab`, `ArrowDown`; without a target it presses on the focused element |
+| `click` | `role` (or `element`), `name` | Open a menu, dialog, disclosure, or tab |
+| `hover` | `role` (or `element`), `name` | Hover-only menus and tooltips |
+| `focus` / `blur` | `role` (or `element`), `name` | Focus styles, focus-triggered help, blur validation |
+| `press` | `key`, optional `role` (or `element`) + `name` | `Escape`, `Tab`, `ArrowDown`; without a target it presses on the focused element |
 | `wait` | `ms` (0–10000) | Let an animation finish |
 
-Elements are found by ARIA role and accessible name, the same way assistive technology finds them. Set `"exact": false` on a step to match a partial name.
+Elements are found by ARIA role and accessible name, the same way assistive technology finds them. Set `"exact": false` on a step to match a partial name. Use the role discovery reports: for example, a number field is a `spinbutton`, not a `textbox`.
+
+A native `<details>` accordion's `<summary>` can't be found by role, so its step uses `"element": "summary"` instead of `role`, for example `{ "action": "click", "element": "summary", "name": "Shipping" }`. Discovery proposes it in that form. A step sets `role` or `element`, not both.
 
 Limits: 100 states per file, 20 steps per state, 200 characters per text field.
 

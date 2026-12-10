@@ -43,7 +43,7 @@ const CHECK_LABELS = Object.freeze({
 const STATUSES = Object.freeze({
   failed: { label: 'Failed', manualReason: null },
   review: { label: 'Needs review', manualReason: 'Automated checks flagged items to verify. See the Verify findings.' },
-  incomplete: { label: 'Incomplete', manualReason: 'A check that covers this criterion errored on some pages or states.' },
+  incomplete: { label: 'Incomplete', manualReason: "A check that covers this criterion errored, or a page or state it covers didn't load." },
   'not-tested': { label: 'Not tested', manualReason: "The checks that cover this criterion didn't run, or no page loaded." },
   'no-failures': { label: 'No automated failures', manualReason: "Automated checks found no failures, but they can't confirm everything this criterion requires." },
   manual: { label: 'Manual check', manualReason: 'No automated check covers this criterion.' },
@@ -82,7 +82,14 @@ function buildConformance(report) {
   // where every page failed and only a state loaded has not tested reflow, zoom, or
   // the other page-only checks.
   const executed = (k) => ran.has(k) && (okPages.length > 0 || (STATE_CHECKS.includes(k) && okStates.length > 0));
-  const erroredChecks = new Set([...okPages, ...okStates].flatMap((p) => (p.checkErrors || []).map((e) => e.check)));
+  // A check is incomplete when it errored anywhere, including on a page or state that
+  // also has an `error`, or when a page or state it should have run on never loaded or
+  // replayed: that page has no evidence, so other pages' clean results can't stand in
+  // for it. A failed page load covers every selected check; a failed state covers only
+  // the checks states run.
+  const erroredChecks = new Set([...(report.pages || []), ...(report.states || [])].flatMap((p) => (p.checkErrors || []).map((e) => e.check)));
+  if ((report.pages || []).some((p) => p.error)) ran.forEach((k) => erroredChecks.add(k));
+  if ((report.states || []).some((s) => s.error)) STATE_CHECKS.filter((k) => ran.has(k)).forEach((k) => erroredChecks.add(k));
 
   const confirmed = new Map();
   const review = new Map();

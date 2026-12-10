@@ -201,6 +201,13 @@ addEventListener('pagehide',function(){fetch('/api/unload',{method:'POST',body:'
 <fieldset disabled><legend>Locked</legend><input aria-label="Locked field"><button type="button">Locked</button></fieldset>
 ${Array.from({ length: 6 }, (_, i) => `<div><div><div><div><div><div><button type="button">Card ${i + 1}</button></div></div></div></div></div></div>`).join('')}
 </main></body></html>`,
+  // Not linked from "/". A native <details> accordion hides an image without alt text,
+  // and a number field is a spinbutton, not a textbox: discovery must propose locators
+  // that a state can actually replay.
+  '/faq': `<!doctype html><html lang="en"><head><title>FAQ</title></head><body><main><h1>FAQ</h1>
+<details><summary>Shipping</summary><img src="/ship.png"></details>
+<label for="q">Quantity</label> <input id="q" type="number">
+</main></body></html>`,
   // Not linked from "/". The page ships its own window.axe that reports nothing, and a
   // RequireJS-style define() that throws on anonymous modules. The audit must still run
   // the pinned axe and find the missing alt text.
@@ -302,6 +309,35 @@ test('live: discover proposes states and a states file audits hidden content', {
     assert.equal(r.status, 1, r.stderr);
     const alt = JSON.parse(r.stdout).violations.find((v) => v.id === 'image-alt');
     assert.ok(alt.nodes.some((n) => n.occurrences.some((o) => o.state === 'Menu open')), 'hidden image found only in the open-menu state');
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('live: discovered native summaries and number fields replay as states', { skip: !LIVE && 'set POWER_PAGES_A11Y_LIVE=1 to run' }, async () => {
+  const server = await startFixture();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-a11y-live-'));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const disc = await runAsync(['--url', base, '--mode', 'discover', '--routes', '/faq', '--viewports', 'desktop']);
+    assert.equal(disc.status, 0, disc.stderr);
+    const page = JSON.parse(disc.stdout).pages[0];
+    const summary = page.stateCandidates.find((c) => c.label === 'disclosure: Shipping');
+    assert.deepEqual(summary.steps, [{ action: 'click', element: 'summary', name: 'Shipping', exact: true }]);
+    const quantity = page.controls.find((c) => c.name === 'Quantity');
+    assert.equal(quantity.role, 'spinbutton');
+
+    const statesFile = path.join(dir, 'states.json');
+    fs.writeFileSync(statesFile, JSON.stringify({ states: [
+      { route: '/faq', label: 'Shipping open', steps: summary.steps },
+      { route: '/faq', label: 'Quantity focused', steps: [{ action: 'focus', role: quantity.role, name: 'Quantity' }, { action: 'press', key: 'Tab' }] },
+    ] }));
+    const r = await runAsync(['--url', base, '--routes', '/faq', '--viewports', 'desktop', '--checks', 'axe', '--states', statesFile]);
+    const report = JSON.parse(r.stdout);
+    assert.deepEqual(report.states.map((s) => s.error), [null, null], r.stderr);
+    const alt = report.violations.find((v) => v.id === 'image-alt');
+    assert.ok(alt.nodes.some((n) => n.occurrences.some((o) => o.state === 'Shipping open')), 'image inside the opened <details> is audited');
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

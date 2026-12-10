@@ -205,6 +205,14 @@ test('axe selectors in findings drop attribute values that can carry secrets or 
   assert.equal(redactSelector("div[data-url='/case?token=abc'] > span"), "div[data-url='/case?[redacted]'] > span");
   assert.equal(redactSelector('[data-x="see https://a.example/c?k=v or joe@contoso.com" i]'), '[data-x="see https://a.example/c?[redacted] or [redacted-email]" i]');
   assert.equal(redactSelector('a[href=/plain?x=1]'), 'a[href="/plain?[redacted]"]');
+  // CSS-escaped quotes and hex escapes are part of the value, so the whole value is
+  // redacted, not only the part before the escape.
+  assert.equal(redactSelector('input[value="prefix\\"PRIVATEVALUE"]'), 'input[value="[redacted]"]');
+  assert.equal(redactSelector("input[value='a\\'SECRET'] > b"), "input[value='[redacted]'] > b");
+  assert.equal(redactSelector('input[value="a\\22 SECRET"]'), 'input[value="[redacted]"]');
+  assert.equal(redactSelector('div[data-url="/x\\"y?token=SECRET"]'), 'div[data-url="/x\\"y?[redacted]"]');
+  assert.equal(redactSelector('a[href="/f?sig=a\\"SECRET"]'), 'a[href="/f?[redacted]"]');
+  assert.doesNotMatch(redactSelector('[data-k="\\"" ] [value="\\"SECRET\\""]'), /SECRET/);
   // Ordinary selectors and in-page anchors are evidence and stay as they are.
   for (const s of ['#main > p:nth-of-type(2)', 'a[href="#main-content"]', 'button[aria-label="Close"]', 'iframe[title="Map"], .x']) {
     assert.equal(redactSelector(s), s);

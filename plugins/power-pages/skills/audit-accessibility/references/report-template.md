@@ -34,7 +34,7 @@ Conformance statuses:
 |--------|---------|
 | Failed | A confirmed violation maps to the criterion |
 | Needs review | Only heuristic or "needs review" findings map to it |
-| Incomplete | A check that covers it errored on some pages or states |
+| Incomplete | A check that covers it errored, or a page or state it covers didn't load |
 | Not tested | The checks that cover it didn't run, or no page loaded |
 | No automated failures | Covering checks ran and found nothing. That isn't a pass: confirm it by hand |
 | Manual check | No automated check covers the criterion |

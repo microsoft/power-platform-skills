@@ -36,6 +36,10 @@ const { VIEWPORTS, routePathError } = require('./args');
 const { isSubmitLikeDescriptor } = require('./checks/inventory');
 
 const ACTIONS = Object.freeze(['click', 'hover', 'focus', 'blur', 'press', 'wait']);
+// Native controls Playwright's getByRole can't find. A plain <summary> has no implicit
+// role in Playwright (microsoft/playwright tests/page/locator-is-visible.spec.ts), so
+// an accordion built on <details> is located by element and accessible name instead.
+const REPLAY_ELEMENTS = Object.freeze(['summary']);
 const LIMITS = Object.freeze({ states: 100, steps: 20, waitMs: 10000, text: 200 });
 
 // RFC 9110 §9.2.1 safe methods: by definition they do not change server state.
@@ -80,9 +84,15 @@ function validateStep(step, where) {
   if (step.action === 'press') {
     out.key = str(step.key, 'key', where);
     // press may target an element or the currently focused one.
-    if (step.role === undefined) return out;
+    if (step.role === undefined && step.element === undefined) return out;
   }
-  out.role = str(step.role, 'role', where);
+  if (step.element !== undefined) {
+    if (step.role !== undefined) throw new StatesFileError(`${where}: use "role" or "element", not both`);
+    if (!REPLAY_ELEMENTS.includes(step.element)) throw new StatesFileError(`${where}: element must be one of ${REPLAY_ELEMENTS.join(', ')}`);
+    out.element = step.element;
+  } else {
+    out.role = str(step.role, 'role', where);
+  }
   out.name = str(step.name, 'name', where);
   out.exact = step.exact !== false;
   return out;
@@ -173,17 +183,29 @@ function submitRefusal(step, target) {
 
 // `allowWrites(fn)` comes from guardMutations(). Without one (unit tests, or a caller
 // that doesn't guard), an approved submit step simply runs.
+// A native <summary>'s accessible name is its aria-label (or aria-labelledby) when set,
+// otherwise its text, so match either: getByLabel covers the first, a text filter the
+// second. Exact matching compares the whole trimmed text, like getByRole's exact.
+function locateTarget(page, step) {
+  if (step.role) return page.getByRole(step.role, { name: step.name, exact: step.exact }).first();
+  if (step.element !== 'summary') return null;
+  const summaries = page.locator('details > summary');
+  const escaped = step.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const text = step.exact ? new RegExp(`^\\s*${escaped}\\s*$`) : step.name;
+  return summaries.filter({ hasText: text }).or(summaries.and(page.getByLabel(step.name, { exact: step.exact }))).first();
+}
+
 async function applyStep(page, step, { allowFormSubmit = false, allowWrites = null, timeoutMs = 10000 } = {}) {
   if (step.action === 'wait') {
     await page.waitForTimeout(step.ms);
     return;
   }
-  const locator = step.role ? page.getByRole(step.role, { name: step.name, exact: step.exact }).first() : null;
+  const locator = locateTarget(page, step);
   if (locator) {
     try {
       await locator.waitFor({ state: 'visible', timeout: timeoutMs });
     } catch {
-      throw new Error(`Could not find a visible ${step.role} named "${step.name}" within ${timeoutMs} ms`);
+      throw new Error(`Could not find a visible ${step.role || step.element} named "${step.name}" within ${timeoutMs} ms`);
     }
   }
 
