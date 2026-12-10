@@ -14,7 +14,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Long lists use less memory:** Verifying app roles and downloading column details can use less memory on long lists, without changing the results.
 - **Downloading an app uses less memory.**
 - **Large apps:** Rebuilding a large app uses less memory.
-- **Paused page edits:** If an update changes the page compiler, retrying a paused edit keeps its record and explains how to check what reached your app.
+- **Paused page edits:** If an update changes the page compiler, the upload keeps the paused edit's record and doesn't resend it. `/genpage` checks the saved page and app navigation without changing your app, then asks before starting a new edit.
 
 ## [2.30.0]
 

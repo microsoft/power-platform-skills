@@ -15,7 +15,6 @@
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -26,6 +25,7 @@ const { appTurnsDir } = require('../../../../../plugins/model-apps/engine/featur
 const { markerPath } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
 const { PAGE_COMMAND_PORTS } = require('../../../../../plugins/model-apps/engine/contract/page-command-ports.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
+const { runFolderRelative } = require('./helpers/run-folder.js');
 
 const SKILL_FILE = path.join(PLUGIN_ROOT, 'skills', 'genpage', 'SKILL.md');
 const LEAD = '**Refused under an earlier page compiler.**';
@@ -73,7 +73,7 @@ function inspection() {
 }
 
 const spans = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => ({ code: m[1], at: m.index }));
-const scriptSpans = (text) => spans(text).filter(({ code }) => /scripts\/[\w-]+\.js/.test(code));
+const scriptSpans = (text) => spans(text).filter(({ code }) => /^node\s/.test(code));
 
 // A command line as PowerShell and bash both split this skill's commands: a single-quoted value is one word with nothing expanded in it, a
 // double-quoted one is the script's path ("${PLUGIN_ROOT}/scripts/genpage.js"), anything else splits on spaces. Each `<…>` value is replaced by
@@ -102,18 +102,21 @@ function formOf({ verb, env, args }, inspectDir) {
 }
 
 test('the inspection sits in the --turn-id bullet, after the rule that the record, the marker and the turn id are never given up', () => {
-  const bullet = inspection().bullet.replace(/\s*\n\s*/g, ' ');
+  const { bullet: rawBullet, text } = inspection();
+  const bullet = rawBullet.replace(/\s*\n\s*/g, ' ');
   const rule = 'Never delete the marker or the turn record, or drop the turn id, to get past an error.';
   assert.ok(bullet.includes(rule), 'the bullet keeps its rule');
   assert.ok(bullet.indexOf(LEAD) > bullet.indexOf(rule), 'the paragraph follows the rule it narrows');
+  const words = text.trim().split(/\s+/).length;
+  assert.ok(words < 320, `keep the inspection under 320 words, including commands; found ${words}`);
 });
 
 test('it is recognised by the whole prior-compiler reason at the start of the detail, for the turn that was passed - and by no other refusal', () => {
   const { text } = inspection();
-  assert.ok(text.includes('`GENPAGE_TURN_STATE_INCOMPLETE`'), 'it names the code');
-  const templates = spans(text).map(({ code }) => code).filter((code) => code.includes('is not a complete turn record ('));
-  assert.strictEqual(templates.length, 1, 'one quoted start of the error');
-  const [template] = templates;
+  const trigger = /`GENPAGE_TURN_STATE_INCOMPLETE`[^.]+`error` starts with `([^`]+)` ([^.]+)\./.exec(text);
+  assert.ok(trigger, 'the code and start of error jointly trigger the inspection');
+  const [, template, turnCheck] = trigger;
+  assert.match(turnCheck, /\breturned turn id\b.*\b(?:submitted id|turn id you passed)\b/i, 'the returned id must agree with the invocation');
   assert.ok(template.includes('<turn-id>'), 'the quoted start names the turn');
   const startOf = (turnId) => template.replace('<turn-id>', turnId);
 
@@ -146,7 +149,11 @@ test('it reads the record and the marker where the tool keeps them', () => {
   const codes = spans(text).map(({ code }) => code);
   const files = { join: path.posix.join, dirname: path.posix.dirname, basename: path.posix.basename };
   assert.ok(codes.includes(`${appTurnsDir('<app-dir>', { files })}/<turn-id>.json`), 'the turn record, where the store keeps it');
-  assert.ok(codes.includes(markerPath('<file>.tsx', { files })), 'the base marker, beside the code file');
+  const codeFile = 'pages/renewal.page.jsx';
+  const marker = codes.find((code) => code.endsWith('.genpage-base.json'));
+  assert.ok(marker?.includes('<complete code-file basename>'), 'the marker takes the complete basename, not an assumed extension');
+  assert.strictEqual(files.join(files.dirname(codeFile), marker.replace('<complete code-file basename>', files.basename(codeFile))),
+    markerPath(codeFile, { files }), 'the template locates the marker for a non-.tsx source file');
 });
 
 test('every command it gives is one of four complete reads, as genpage.js parses them, each taking only read members of the backend', () => {
@@ -173,7 +180,7 @@ test('run as written, the reads send only reads and write only the new inspectio
   const record = path.join(appTurnsDir(appDir, { files: path }), `${TURN}.json`);
   fs.mkdirSync(path.dirname(record), { recursive: true });
   fs.writeFileSync(record, '{"turnId":"kept"}');
-  const codeFile = path.join(workDir, PAGE, 'page.tsx');
+  const codeFile = path.join(workDir, PAGE, 'renewal.page.jsx');
   fs.mkdirSync(path.dirname(codeFile), { recursive: true });
   fs.writeFileSync(codeFile, `${SOURCE}\n// the edit\n`);
   fs.writeFileSync(markerPath(codeFile, { files: path }), '{"pageId":"kept"}');
@@ -205,20 +212,36 @@ test('run as written, the reads send only reads and write only the new inspectio
   for (const method of called) assert.ok(READS.has(method), `the backend was asked to ${method}`);
   assert.ok(called.includes('read'), 'the page itself was read');
   assert.deepStrictEqual({ app: snapshot(appDir), work: snapshot(workDir) }, before, 'the app folder, the record, the marker and the edit are as they were');
-  assert.deepStrictEqual(Object.keys(snapshot(inspectDir)).map((p) => p.split(path.sep).join('/')).sort(), [`${PAGE}/config.json`, `${PAGE}/page.tsx`, `${PAGE}/prompt.txt`]);
+  const relative = runFolderRelative(inspectDir);
+  assert.deepStrictEqual(Object.keys(snapshot(inspectDir)).map((p) => relative(path.join(inspectDir, p))).sort(), [`${PAGE}/config.json`, `${PAGE}/page.tsx`, `${PAGE}/prompt.txt`]);
 });
 
 test('the inspection folder it makes is new and private every time', () => {
   const { text } = inspection();
-  const makers = spans(text).map(({ code }) => code).filter((code) => code.startsWith('node -e '));
-  assert.strictEqual(makers.length, 1, 'one command makes the folder');
-  const script = /^node -e "([^"]+)"$/.exec(makers[0]);
-  assert.ok(script, 'a double-quoted script, which PowerShell and bash both pass whole');
+  assert.ok(!spans(text).some(({ code }) => /^node\s+-e\b/.test(code)), 'the skill describes folder creation instead of giving inline JavaScript');
+  const commands = scriptSpans(text);
+  const [firstRead] = commands;
+  assert.ok(firstRead && /\blist\b/.test(firstRead.code), 'inspection begins with a list');
+  // Even listing can create SDK scratch in the ordinary Node temp root if allocation falls back.
+  assert.match(text.slice(0, firstRead.at), /\bprivate Node temp root\b[^.]*\boutside both trees\b[^.]*\bskip\b[^.]*\breport\b/,
+    'require isolated, private scratch before the first list, or skip it and report');
+  const download = commands.find(({ code }) => /\bdownload\b/.test(code));
+  assert.ok(download, 'the download follows the isolation check');
+  const folderStep = text.slice(commands.at(-2).at, download.at);
+  assert.match(folderStep, /\bfresh\b[^.]*`mkdtemp`/, 'create an unused directory every time');
+  assert.match(folderStep, /\bbefore downloading\b[^.]*\bcreated folder\b[^.]*\bprivate\b[^.]*\binherited Windows permissions\b[^.]*\boutside both\b/i,
+    'verify privacy and containment of the created folder before downloading, including inherited permissions');
+  assert.match(folderStep, /\botherwise\b[^.]*\bskip\b[^.]*\breport\b/, 'report unconfirmed isolation instead of downloading');
+
+  // Exercise the documented primitive with trusted code, never evaluate instructions from Markdown.
   const root = scratch('tmp');
-  const made = [1, 2].map(() => execFileSync(process.execPath, ['-e', script[1]], { env: { ...process.env, TMPDIR: root, TMP: root, TEMP: root }, encoding: 'utf8' }).trim());
+  const originalTrees = ['app', 'work'].map(scratch);
+  const made = [1, 2].map(() => fs.mkdtempSync(path.join(root, 'genpage-inspect-')));
   assert.notStrictEqual(made[0], made[1], 'a new folder each time');
   for (const dir of made) {
-    assert.strictEqual(path.dirname(fs.realpathSync(dir)), fs.realpathSync(root), 'in the temporary folder, outside the app and the edit');
+    const resolved = fs.realpathSync(dir);
+    assert.strictEqual(path.dirname(resolved), fs.realpathSync(root), 'in the temporary folder');
+    for (const tree of originalTrees) assert.strictEqual(runFolderRelative(tree)(resolved), null, 'outside the app and edit trees');
     assert.deepStrictEqual(fs.readdirSync(dir), [], 'empty');
     if (process.platform !== 'win32') assert.strictEqual(fs.statSync(dir).mode & 0o077, 0, 'readable by its owner only');
   }
@@ -226,24 +249,31 @@ test('the inspection folder it makes is new and private every time', () => {
 
 test('the maker is asked before any write - and only for a target that was read - and an unattended run stops', () => {
   const { text } = inspection();
-  const asks = [...text.matchAll(/ask exactly: "([^"]+)" or "([^"]+)"/g)];
-  assert.deepStrictEqual(asks.map((m) => [m[1], m[2]]), [
-    ['Review a new edit from the saved page', 'Leave it unchanged'],
-    ['Check again', 'Leave it unchanged'],
-  ]);
-  // The first answer that can lead to a write is offered only when the page was read and the app's saved navigation shows it.
-  const condition = text.slice(text.lastIndexOf(' If ', asks[0].index), asks[0].index);
-  for (const word of ['named an app', 'downloaded', 'saved navigation']) assert.ok(condition.includes(word), `the condition needs "${word}": ${condition}`);
-  assert.ok(text.slice(asks[0].index, asks[1].index).includes('Otherwise'), 'every other case gets the second question');
-  // Every command is a read made before the question; nothing after it runs a command.
-  for (const { code, at } of spans(text).filter((s) => s.code.startsWith('node '))) assert.ok(at < asks[0].index, `${code} is run before the question`);
+  const choice = text.indexOf('Review a new edit from the saved page');
+  const fallback = text.indexOf('Check again', choice);
+  assert.ok(choice >= 0 && fallback > choice, 'a reviewed edit and a separate recheck choice');
+  // A successful read confirms the target, not the outcome. Both are prerequisites to offering a new edit.
+  const condition = text.slice(text.lastIndexOf(' If ', choice), choice);
+  for (const word of ['downloaded', 'saved navigation']) assert.ok(condition.includes(word), `the condition needs "${word}": ${condition}`);
+  assert.match(condition, /\bold outcome (?:is|has been) resolved\b/, 'a readable target is not enough to offer an edit');
+  assert.match(condition, /\bask\b/, 'the eligible edit is a choice, not an instruction to proceed');
+  const otherwise = text.indexOf('Otherwise', choice);
+  assert.ok(otherwise > choice && otherwise < fallback, 'every other case can recheck or stop, not edit');
+  assert.match(text.slice(choice, otherwise), /Leave it unchanged/);
+  assert.match(text.slice(fallback), /Leave it unchanged/);
+  // All SDK inspection commands precede the question; nothing after it runs a command.
+  for (const { code, at } of spans(text).filter((s) => s.code.startsWith('node '))) assert.ok(at < choice, `${code} is run before the question`);
   // The one place work is handed on is the ordinary edit, after the maker chose it.
   assert.deepStrictEqual([...new Set([...text.matchAll(/`?([\w-]+\.md)`?/g)].map((m) => m[1]))], ['edit-flow.md']);
-  assert.ok(text.indexOf('edit-flow.md') > asks[0].index && text.indexOf('edit-flow.md') < asks[1].index, 'the ordinary edit is what the first answer starts');
+  const handoff = text.slice(choice, otherwise);
+  assert.match(handoff, /\bonly (?:after the maker chooses|on consent to) review\b[^.]+`edit-flow\.md`/i, 'only affirmative consent starts the ordinary edit');
+  assert.match(handoff, /\bfresh base\b[^.]*\breview\b[^.]*\bshared-page\b/, 'a fresh base and the normal safeguards are still required');
   // An unattended run reports and stops: the last sentence, with no command in it.
-  const last = text.slice(text.lastIndexOf('**Unattended:**'));
-  assert.ok(last.length > 0 && text.endsWith(last), 'the unattended rule closes the paragraph');
-  assert.match(last, /\bstop\b/);
+  const unattended = text.lastIndexOf('**Unattended:**');
+  assert.ok(unattended > fallback, 'the unattended rule overrides both choices');
+  const last = text.slice(unattended);
+  assert.match(last, /\breport\b[^.]*\bstop\b/);
+  assert.match(last, /\b(?:choose nothing|no approval (?:is )?assumed)\b/);
   assert.strictEqual(spans(last).length, 0);
 });
 
@@ -259,12 +289,19 @@ test('it hands on to no other recovery: the generic retry is set aside, the crea
   for (const name of [...leads.filter((lead) => lead !== '"outcome": "nothing"'), ...headings]) {
     assert.ok(!plain.includes(name), `it does not send the maker to "${name}"`);
   }
-  // `"outcome": "nothing"` appears once: where it is read as this retry only and its usual advice, to run the command again, is set aside.
+  // `"outcome": "nothing"` appears once: where it is read as this retry only and its usual retry advice is set aside.
   const mentions = [...plain.matchAll(/"outcome": "nothing"/g)];
   assert.strictEqual(mentions.length, 1);
   const sentenceAround = (index) => plain.slice(plain.lastIndexOf('. ', index) + 2, plain.indexOf('. ', index) + 1);
-  assert.match(sentenceAround(mentions[0].index), /is about this retry only: the advice above to run such a command again does not apply\./);
-  assert.match(plain, /this retry did not resend the edit, but the first attempt, or another run, may have written/);
-  assert.match(plain, /Do not run it again, never use a new turn id, and never change, move or delete the turn record or the marker\./);
-  assert.match(plain, /Offer no compiler refresh/);
+  const outcome = sentenceAround(mentions[0].index);
+  assert.match(outcome, /\b(?:this retry only|only (?:to )?this retry)\b/i, 'nothing describes only the refused upload');
+  assert.match(outcome, /\b(?:override|ignore|skip)\b[^.]*\bretry\b|\bretry advice\b[^.]*\bdoes not apply\b/i, 'this refusal overrides generic retry');
+  assert.match(plain, /\bthis retry (?:did not|didn't) resend\b/i);
+  assert.match(plain, /\b(?:earlier|first|competing|another)\b[^.]*\bmay have written\b/i, 'other attempts may have written');
+  const prohibitions = [...plain.matchAll(/(?:^|\.\s+)(?:never|do not|don't)\b[^.]+/gi)].map(([clause]) => clause);
+  assert.ok(prohibitions.some((clause) => /\b(?:resend|retry)\b/i.test(clause)), 'an explicit stop, not just a description of the retry');
+  assert.ok(prohibitions.some((clause) => /\b(?:replace|new|substitute)\b[^.]*\bturn id\b/i.test(clause)), 'do not substitute a turn id');
+  assert.ok(prohibitions.some((clause) => [/\b(?:change|edit)\b/i, /\bmove\b/i, /\bdelete\b/i, /\brecord\b/i, /\bmarker\b/i].every((re) => re.test(clause))),
+    'do not change, move or delete either original file');
+  assert.match(plain, /\b(?:no|never offer|do not offer)\s+(?:a\s+)?compiler refresh\b/i);
 });
