@@ -156,7 +156,7 @@ function planInvocation(answering, recorded, records) {
 
 function runPlanInNode(answering, recorded, { diagnostics, ports: portsOf = null, records = null, onWarning, input = null } = {}) {
   if (!nodeCore) {
-    // The Node adapters first: they install the headless `window` the core needs when it loads.
+    // The Node adapters first, in the order host/sdk-bundle.js loads them.
     require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
     nodeCore = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
   }
@@ -183,9 +183,10 @@ async function runPlanInStrictRealm(answering, recorded) {
   const sdkMark = outer.events.length;
   const globalsBefore = outer.newGlobals();
   const answer = JSON.parse(await driver({ engineApi: engine.engineApi, url: bridged.url, invocation: bridged.invocation, pluginVersion: PLUGIN_VERSION, sdkCore: adapter.core })(JSON.stringify({ op: OP, input: { spec: recorded.spec } })));
-  // No global is made in the SDK's realm by this run: the plan parses its forms and site maps in the engine, and never asks the core
-  // to (the realm is shared, so an earlier app.read's XML globals may be there already: those, and no more).
-  const verdict = await settleThenJudge({ engine: engine.realm, sdk: outer, sdkMark, scheduler, api: host.http, storageTrail: [], expectedStorage: [], expectedGlobals: globalsBefore });
+  // No global is made in the SDK's realm by this run, nor by any earlier one: the core binds its XML library to the module it
+  // imports, so `globalsBefore` is empty too (an earlier run that made one fails its own judgement).
+  assert.deepStrictEqual(globalsBefore, []);
+  const verdict = await settleThenJudge({ engine: engine.realm, sdk: outer, sdkMark, scheduler, api: host.http, storageTrail: [], expectedStorage: [], expectedGlobals: [] });
   return { answer, verdict };
 }
 

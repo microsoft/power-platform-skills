@@ -16,7 +16,7 @@ const { capturePriorSpec } = require('../../../../../plugins/model-apps/engine/r
 const { takeUrl, contractParse } = require('../../../../../plugins/model-apps/engine/ports/url.js');
 const { pagesApp } = require('../../scripts/tests/helpers/pages-app.js');
 
-// The Node adapters first: they install the headless `window` the core needs when it loads.
+// The Node adapters first, in the order host/sdk-bundle.js loads them.
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 

@@ -4,8 +4,9 @@
 // with the retired SDK's call shape the plugin's callers still use, `createMakerSdk(options)`, rebuilt over it by the compatibility entry
 // (engine/transport/sdk-facade.js).
 //
-// Load order matters under Node: the core reads `window` while it loads (the core expects its host to put a headless `window` on the
-// host), and the adapters file installs that `window` before it requires the core. So the adapters are required FIRST.
+// Load order: the adapters are required first, as they always were. The core no longer needs it - it is built with the SDK's own
+// hosting steps and loads in a plain V8 realm, installing nothing on the process - but keeping the order keeps the moment each file
+// is evaluated (and so any environment read at load) where it was.
 //
 // Every other export is the core's or the adapters' own - the error classes above all - so an `instanceof SdkError` in the plugin
 // and the errors the SDK throws come from the same file (the adapters re-use the core's errors). The retired v1 bundle is no longer

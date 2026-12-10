@@ -43,23 +43,16 @@ function createManualScheduler() {
   };
 }
 
-// The host bootstrap, written from the SDK's hosting notes and nothing else: its three LOAD obligations (`window`,
-// `process`, `setTimeout`) and what it says to install before use (timers that hand back integer handles, as an embedded
-// engine's bridge does, Web Crypto, `URL`). V8 itself supplies `console` and the ECMAScript built-ins; there is no
-// `require` beyond the CommonJS wiring the bare-context helper gives the one loaded file, which refuses every request.
+// The host bootstrap, written from the SDK's hosting notes and nothing else: what it needs at LOAD (`process`, `setTimeout`) and
+// what it says to install before use (timers that hand back integer handles, as an embedded engine's bridge does, Web Crypto,
+// `URL`). No `window`, `self`, `navigator` or `document`: the vendor build applies the SDK's own hosting steps, so the core
+// loads without a page's globals. V8 itself supplies `console` and the ECMAScript built-ins; there is no `require` beyond the
+// CommonJS wiring the bare-context helper gives the one loaded file, which refuses every request.
 // `scheduler` (createManualScheduler) replaces Node's timers; without one, the timers are Node's, and a handle is forgotten
 // once its timer fires (the map would otherwise keep every fired timer for the life of the context).
 function hostBootstrap({ scheduler = null } = {}) {
   let next = 1;
   const timers = new Map();
-  const window = {
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    location: { href: 'https://host.local/', origin: 'https://host.local', search: '', pathname: '/' },
-    requestAnimationFrame: () => 0,
-    cancelAnimationFrame: () => undefined,
-    navigator: { language: 'en-US', userAgent: 'bare-host' },
-  };
   const nativeTimers = {
     setTimeout: (fn, ms, ...args) => {
       const id = next++;
@@ -69,8 +62,6 @@ function hostBootstrap({ scheduler = null } = {}) {
     clearTimeout: (id) => { clearTimeout(timers.get(id)); timers.delete(id); },
   };
   return {
-    window,
-    navigator: window.navigator,
     process: { env: {} },
     setTimeout: scheduler ? (fn, ms, ...args) => scheduler.setTimeout(fn, ms, ...args) : nativeTimers.setTimeout,
     clearTimeout: scheduler ? (id) => scheduler.clearTimeout(id) : nativeTimers.clearTimeout,

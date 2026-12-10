@@ -17,7 +17,7 @@ const { KIND_HANDLERS } = require('../../../../../plugins/model-apps/scripts/hos
 const plan = require('../../../../../plugins/model-apps/engine/operations/app-teardown-plan.js');
 const appRead = require('../../../../../plugins/model-apps/engine/operations/app-read.js');
 
-// The Node adapters first: they install the headless `window` the core needs when it loads.
+// The Node adapters first, in the order host/sdk-bundle.js loads them.
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 

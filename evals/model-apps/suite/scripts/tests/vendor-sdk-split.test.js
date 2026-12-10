@@ -97,8 +97,7 @@ test('the core runs in a bare V8 context with only the documented host bootstrap
 });
 
 test('the two files share one runtime identity: an adapter error is an instance of the core\'s classes', async () => {
-  // Under Node the adapters file is loaded FIRST: it installs the Node half of the bootstrap (a headless `window`)
-  // that the core needs at load, then requires the core.
+  // Under Node the adapters file is loaded FIRST, in the order host/sdk-bundle.js loads them, then requires the core.
   const adapters = require(NODE);
   const core = require(CORE);
   assert.deepStrictEqual(Object.keys(adapters).sort(), ['NodeFileSystemStorage', 'createNodeWorkspaceStorage', 'loadNodeTypeScript']);

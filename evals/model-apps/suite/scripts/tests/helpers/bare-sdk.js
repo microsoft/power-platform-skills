@@ -6,8 +6,6 @@
 // Written in the language and evaluated IN the realm (stand-ins — no host capability behind them):
 //   process      `{ env: {} }`. The bundle reads `process.env.SETTINGS_FALLBACK_REGION` from a settings module evaluated at load.
 //   console      no-op methods.
-//   window, navigator  the headless `window` the core expects a host to install before load (listeners, `location`,
-//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.node.cjs) installs it; the realm has no adapters.
 //   crypto       the Web Crypto global's `randomUUID` and `getRandomValues`, over a fixed linear congruential stream: the SDK mints the ids of the rows
 //                a page push creates with `globalThis.crypto.randomUUID()`. A real host must supply ENTROPY here (an embedder of V8 for the web has
 //                `crypto.getRandomValues`); this stand-in is deterministic, which a comparison wants.
@@ -61,15 +59,6 @@ delete globalThis.console;
 var noop = function () {};
 globalThis.process = { env: {} };
 globalThis.console = { log: noop, info: noop, warn: noop, error: noop, debug: noop, trace: noop };
-globalThis.window = {
-  addEventListener: noop,
-  removeEventListener: noop,
-  location: { href: 'https://host.local/', origin: 'https://host.local', search: '', pathname: '/' },
-  requestAnimationFrame: function () { return 0; },
-  cancelAnimationFrame: noop,
-  navigator: { language: 'en-US', userAgent: 'bare-host' },
-};
-globalThis.navigator = globalThis.window.navigator;
 (function () {
   var state = 1;
   function getRandomValues(bytes) {

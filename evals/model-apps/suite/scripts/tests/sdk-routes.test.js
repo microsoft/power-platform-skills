@@ -43,7 +43,7 @@ const { openSdkSession, CONNECTION } = require('../../../../../plugins/model-app
 const { FAMILIES, FAMILY_NAMES, familiesOf: placedFamilies } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
 
 const SDK_NODE_PATH = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs');
-// Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
+// Node adapters first, in the order host/sdk-bundle.js loads them, then the core.
 const SDK_NODE = fs.existsSync(SDK_NODE_PATH) ? require(SDK_NODE_PATH) : null;
 const SDK_CORE = SDK_NODE ? require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _vendor-build/build.js)';

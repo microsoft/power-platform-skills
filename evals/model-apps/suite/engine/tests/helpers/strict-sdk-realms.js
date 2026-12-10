@@ -38,16 +38,14 @@ function memoryStorage(trail) {
 
 // The SDK realm: bootstrap installed (with timers the test owns), the core verified then evaluated. Built once for the file
 // (loading the core is most of its time); each test judges only the events after its own mark.
-// It keeps `globalThis`: an ECMAScript built-in every host's engine has, which the engine realm alone goes without. The core
-// reads it the first time it parses XML (a form or a site map read from Dataverse), to install the DOMParser, XMLSerializer
-// and Node of the XML library it bundles where the host has none: three globals it may create, which a test that parses XML
-// pins (settleThenJudge's `expectedGlobals`).
-const XML_GLOBALS = ['DOMParser', 'Node', 'XMLSerializer'];
+// It keeps `globalThis`: an ECMAScript built-in every host's engine has, which the engine realm alone goes without. Nothing in the
+// realm is writable to the core: its XML library is bound to the module it imports (the SDK's hosting steps), so a parse creates
+// no DOMParser, XMLSerializer or Node global, and settleThenJudge's `expectedGlobals` is empty for every test.
 let sdkSide = null;
 function sdkRealm() {
   if (sdkSide) return sdkSide;
   const scheduler = createManualScheduler();
-  const realm = createStrictRealm({ mode: 'record', install: hostBootstrap({ scheduler }), keep: ['Function', 'globalThis'], writable: XML_GLOBALS, codeFromStrings: true });
+  const realm = createStrictRealm({ mode: 'record', install: hostBootstrap({ scheduler }), keep: ['Function', 'globalThis'], codeFromStrings: true });
   const checked = readVerifiedCore();
   realm.register(CORE, 'sdk');
   const { exports: sdk } = loadBare({ files: [CORE], context: realm.context, readFile: () => checked });

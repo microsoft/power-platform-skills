@@ -28,7 +28,7 @@ function parseArgs(argv) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const vendor = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
-  // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
+  // Node adapters first, in the order host/sdk-bundle.js loads them, then the core.
   require(path.join(vendor, 'cds-maker-sdk.node.cjs'));
   const core = require(path.join(vendor, 'cds-maker-sdk.v2.core.cjs'));
   const { withVendoredCompiler } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));

@@ -191,7 +191,8 @@ async function runInStrictRealm(answering, app, { input = {} } = {}) {
   const adapter = createSdkAdapter({ realm: engine.realm, bridge: engine.bridge, core: sdk, sdkContext: outer.context });
   const sdkMark = outer.events.length;
   const answer = JSON.parse(await driver({ engineApi: engine.engineApi, url: bridged.url, invocation: bridged.invocation, pluginVersion: PLUGIN_VERSION, sdkCore: adapter.core })(JSON.stringify({ op: 'app.read', input: { ...input, app } })));
-  const verdict = await settleThenJudge({ engine: engine.realm, sdk: outer, sdkMark, scheduler, api: host.http, storageTrail: [], expectedStorage: [], expectedGlobals: ['DOMParser', 'Node', 'XMLSerializer'] });
+  // The core parses the forms and the site map it reads with the XML library it imports, and creates no global for it.
+  const verdict = await settleThenJudge({ engine: engine.realm, sdk: outer, sdkMark, scheduler, api: host.http, storageTrail: [], expectedStorage: [], expectedGlobals: [] });
   return { answer, verdict, loads: () => loads };
 }
 
@@ -202,7 +203,7 @@ const ATTESTATION = Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 });
 let nodeCore = null;
 function runInNode(answering, app, { diagnostics, ports: portsOf = null, onWarning, input = {} } = {}) {
   if (!nodeCore) {
-    // The Node adapters first: they install the headless `window` the core needs when it loads.
+    // The Node adapters first, in the order host/sdk-bundle.js loads them.
     require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
     nodeCore = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
   }

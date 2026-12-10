@@ -1,14 +1,14 @@
 {
   "commit": "4e3a1001250e121cacee3325c9691cbe65245804",
   "dirtySdkPackage": 0,
-  "libBuiltAt": "2026-12-01T17:10:55.213Z",
-  "newestSrcAt": "2026-12-01T20:33:42.600Z",
+  "libBuiltAt": "2026-12-01T20:33:33.000Z",
+  "newestSrcAt": "2026-12-01T20:33:33.000Z",
   "libIsStale": false,
   "fromSrc": true,
   "nostub": false,
   "esbuildVersion": "0.28.1",
-  "nodeVersion": "v24.21.0",
-  "builtAt": "2026-12-01T20:42:54.151Z",
+  "nodeVersion": "v26.13.0",
+  "builtAt": "2026-12-10T04:39:20.737Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -24,14 +24,251 @@
   "typescriptVersion": "5.8.3",
   "rollupVersion": "4.24.0",
   "rollupPluginDtsVersion": "6.1.1",
+  "eslintVersion": "8.57.0",
+  "hostingSteps": {
+    "factories": [
+      "hostedRedirectPlugin",
+      "unbundledSeamPlugin",
+      "hostGlobalsPlugin",
+      "loadTimeTimerPlugin",
+      "designerUuidPlugin"
+    ],
+    "inventorySha256": "0e3a9aebccfdcc6783500768e93f4ceef51bd7aab781086f350e5141ba22a5c0",
+    "stepFilesSha256": "6954c8ddc60056438cae9f0e0e96803bacfd6805a9e157b16f8ed05036d51697"
+  },
+  "compilerEvidence": {
+    "core": {
+      "modules": 14,
+      "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
+      "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
+      "options": "236b92e742ea8f5094f4992d4587689db46fb2f5f4289629722a9fdb75702bf8"
+    },
+    "node": {
+      "modules": 4,
+      "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
+      "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
+      "options": "fd20a46dc887a1799db786a822ed009c4c519ec31027b19d7a976a3751792e0a"
+    },
+    "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
+  },
+  "errorConstructorNames": {
+    "020e9cdd5f43020f7549a6b8f1d75d8cae383aa580347e31bd287fe4cdb9472a": {
+      "spelling": "tp",
+      "instanceName": "tp",
+      "instanceConstructorName": "tp"
+    },
+    "0b0dbc96b1773c782b59ac16399b37e2e587b9f17a54d8b4ef10276e263c4d8e": {
+      "spelling": "cA",
+      "instanceName": "Error",
+      "instanceConstructorName": "cA"
+    },
+    "163d3a3917ead47ca2c7f58193a128db580d26ddfabca2da73c4eec44d346351": {
+      "spelling": "Pt",
+      "instanceName": "Pt",
+      "instanceConstructorName": "Pt"
+    },
+    "1bf354fde447e5bd64ae452054ed1ab088d8583c68affaeb440347bb0ea86a0d": {
+      "spelling": "_s",
+      "instanceName": "_s",
+      "instanceConstructorName": "_s"
+    },
+    "21a29a56c74d046096e75719bf35366b0f645d5031986254f3ed13b5a84c28ae": {
+      "spelling": "Da",
+      "instanceName": "Da",
+      "instanceConstructorName": "Da"
+    },
+    "2540fade1f54b4fa61fa3648c760bee7b9a995f5b997736af1b25effe01e1df4": {
+      "spelling": "hd",
+      "instanceName": "hd",
+      "instanceConstructorName": "hd"
+    },
+    "27f851547d4be72002023ca036a6922d5de31ce2ecabab0be8b9e836433dbe87": {
+      "spelling": "fo",
+      "instanceName": "fo",
+      "instanceConstructorName": "fo"
+    },
+    "2a1df46e1ddb91572c464c61a2d46fd1cc242be66b769e096c0a1452bc742c8a": {
+      "spelling": "Ao",
+      "instanceName": "Ao",
+      "instanceConstructorName": "Ao"
+    },
+    "2c344bf7720ca066c441fc89be0c03c376d2fa78ad9942408d129f4f238e6515": {
+      "spelling": "Os",
+      "instanceName": "Os",
+      "instanceConstructorName": "Os"
+    },
+    "2c37ae6fe2905c9753351ff34f8bbb64036fa09fbe6176b937b888080feac2f1": {
+      "spelling": "zo",
+      "instanceName": "zo",
+      "instanceConstructorName": "zo"
+    },
+    "2dc6201e3648b547eab38768c4ab5fb610b7c81c89275eda9df3714b1ca65a07": {
+      "spelling": "Le",
+      "instanceName": "Error",
+      "instanceConstructorName": "Error"
+    },
+    "2fc8c51739d854c97a5b2b750be4237af3489b8f8ba20f4d323d4055b20c6d99": {
+      "spelling": "Ko",
+      "instanceName": "Ko",
+      "instanceConstructorName": "Ko"
+    },
+    "4283da50a77e09aca9d67e68cb0107e230da0a11dbab104d73b428e623934555": {
+      "spelling": "zl",
+      "instanceName": "zl",
+      "instanceConstructorName": "Error"
+    },
+    "531a623a2a61c698ef33a495872004ab4dc40175fe10c923edb4680a7d656d55": {
+      "spelling": "Oa",
+      "instanceName": "Oa",
+      "instanceConstructorName": "Oa"
+    },
+    "722d1a409e451bed8ba2c6c7d9563b401f6124c3a927d92c3ce21d9a87f0a84e": {
+      "spelling": "de",
+      "instanceName": "de",
+      "instanceConstructorName": "de"
+    },
+    "75614bb4450cdbc969d2763787d60b35acf2f9b0d8611344074670fc40b418c2": {
+      "spelling": "Pr",
+      "instanceName": "Pr",
+      "instanceConstructorName": "Pr"
+    },
+    "7925d810d453225144dc14cc76b84bcf2499955bcfa762ede683245c44a72a6e": {
+      "spelling": "D",
+      "instanceName": "D",
+      "instanceConstructorName": "D"
+    },
+    "82b54d5078120b72fdde9b8dbaa76fba0c39b081be77f44d30b40f7b7f6af814": {
+      "spelling": "ul",
+      "instanceName": "ul",
+      "instanceConstructorName": "ul"
+    },
+    "84605d5542fc62a3d38c6f107154113e84bebad5f3f3db072f9725f42f228e9f": {
+      "spelling": "w",
+      "instanceName": "w",
+      "instanceConstructorName": "w"
+    },
+    "8d84ac659bdd77d57d59643cc4f66529c3151989d4926dc72651d478f9d781ae": {
+      "spelling": "tn",
+      "instanceName": "tn",
+      "instanceConstructorName": "tn"
+    },
+    "945fa63da0584e6320844f46ddfcf1857c8dca30cc7686d4cb9fe36500c96686": {
+      "spelling": "C",
+      "instanceName": "C",
+      "instanceConstructorName": "C"
+    },
+    "9dc9ab023d9be401940042784e557faa56b426cb21c3e339303b194ed6b7a137": {
+      "spelling": "ep",
+      "instanceName": "ep",
+      "instanceConstructorName": "ep"
+    },
+    "a607c8cdfeb8e7260e5885e165b43be717f55d6c2fdefff26bd325e3af8dc8b2": {
+      "spelling": "xs",
+      "instanceName": "xs",
+      "instanceConstructorName": "xs"
+    },
+    "ac7303aa693c53d4da05feb429d193eb7da95f5f0e55f24849cf93a3aca60b18": {
+      "spelling": "Pn",
+      "instanceName": "Pn",
+      "instanceConstructorName": "Pn"
+    },
+    "bd23977c3597589a46d9584260a7a1d9ca7ed90a0a89df3a935a9563a61e3ea8": {
+      "spelling": "Un",
+      "instanceName": "Un",
+      "instanceConstructorName": "Un"
+    },
+    "bf9db6475610a8c6a8504e52ce01c74fb008c77184e5f836b84e8ef2bb048420": {
+      "spelling": "Z",
+      "instanceName": "Z",
+      "instanceConstructorName": "Z"
+    },
+    "c0d3631027bf4799c4f0a220a2c65baa26e4060724a4a1a02d1c2078141a170e": {
+      "spelling": "Us",
+      "instanceName": "WaitFault",
+      "instanceConstructorName": "Us"
+    },
+    "c0ee26e74bb4157f908f98337e83605ed81a40a93df087ef963d759fec1bae69": {
+      "spelling": "gn",
+      "instanceName": "gn",
+      "instanceConstructorName": "gn"
+    },
+    "c240686b72807f75f1280bc26ee7c3b95f6e3836fc1d303a4afeb4a94f8ff232": {
+      "spelling": "xi",
+      "instanceName": "xi",
+      "instanceConstructorName": "xi"
+    },
+    "c47dbe67ef61fd4599d403146d5232ae77d56c8a31a9a640d1ad1a44ba8b1091": {
+      "spelling": "Qd",
+      "instanceName": "Qd",
+      "instanceConstructorName": "Qd"
+    },
+    "cd184764932a062fd30a61a4e92582f391fc66921a5adc6fe75acbed78101baf": {
+      "spelling": "Ae",
+      "instanceName": "Error",
+      "instanceConstructorName": "Ae"
+    },
+    "d7fc39de5af0b551e61449b351e3e83a0f65d93a6e2ae1b2609b3fe65651e70e": {
+      "spelling": "ut",
+      "instanceName": "ut",
+      "instanceConstructorName": "ut"
+    },
+    "d89bd8e1eed669eca220b00e4718c0caa70cae1f2fa280b6ce2082e3c93754e3": {
+      "spelling": "Ia",
+      "instanceName": "Ia",
+      "instanceConstructorName": "Ia"
+    },
+    "eaf27b24f4a469b21fd12aff7b926328f52f4594c57b819a1644fcf16e9724ca": {
+      "spelling": "Zd",
+      "instanceName": "Zd",
+      "instanceConstructorName": "Zd"
+    },
+    "ede79757fa8575ac45c9cdc19be519f6ddf8c1abaebc3a68027dccd51caf5be1": {
+      "spelling": "ll",
+      "instanceName": "ll",
+      "instanceConstructorName": "ll"
+    },
+    "fe6ff00f906edb72e2f7f4fcdf4db6bc2a85bbefdd4c7b1bbcffe2db01c2e119": {
+      "spelling": "On",
+      "instanceName": "On",
+      "instanceConstructorName": "On"
+    }
+  },
+  "identityAliases": [
+    {
+      "sdkCoreSha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
+      "sdkNodeSha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
+      "typescriptVersion": "5.8.3",
+      "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1",
+      "equivalent": false,
+      "evidence": {
+        "core": {
+          "modules": 14,
+          "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
+          "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
+          "options": "8a43c8922495869e27679b79a0b0010c71b50c170a7f6ad8fa41c2e0dec26fd8"
+        },
+        "node": {
+          "modules": 4,
+          "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
+          "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
+          "options": "fd20a46dc887a1799db786a822ed009c4c519ec31027b19d7a976a3751792e0a"
+        },
+        "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
+      }
+    }
+  ],
   "files": {
     "cds-maker-sdk.v2.core.cjs": {
-      "sha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
-      "bytes": 1524795
+      "sha256": "d4d2d0e8313e7e7378906513dd10eba9f23f4a0968a77d2e58fa24f6eb23c181",
+      "bytes": 1528233
     },
     "cds-maker-sdk.node.cjs": {
-      "sha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
-      "bytes": 6459
+      "sha256": "6f356e9a6f31ed14bdc551bf479cb224d40d12c1b72e2d9d20e7d1c0631ea173",
+      "bytes": 4498
     },
     "cds-maker-sdk.d.ts": {
       "sha256": "09c5a03abe9e729f010624f07c4fe54804cd57b18488da27346f10d5db740a8b",

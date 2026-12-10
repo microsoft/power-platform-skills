@@ -139,7 +139,7 @@ async function dataStage(org, harness, root, spec, apply) {
 // as a host makes its ports before it calls the engine, and handed (below): the scope counts what the operation runs, not the host's
 // composition or the work done behind its ports.
 function nativeTeardownPlan(org, harness, spec) {
-  require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // installs the headless `window` the core needs when it loads
+  require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // first, in the order host/sdk-bundle.js loads them
   const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
   const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
   const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');

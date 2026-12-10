@@ -10,8 +10,8 @@
 // directive), or review a comment rewrite with --propose and add its manifest line; commit that as the input; then run --write,
 // --check and --verify <input commit>, and commit what --write changed (the pcf copies with it) as a commit of its own.
 //
-// The exceptions are listed in the tool, each with why; the vendored SDK files are among them because they are pinned by their
-// SHA-256 and change only through the vendor build, so this guard also checks they are still byte for byte what was pinned.
+// The exceptions are listed in the tool, each with why. The vendored SDK files are not among them: the vendor build writes them in
+// ASCII (its banner included), so they are held like any other file, and this guard also checks they are still the pinned bytes.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -43,12 +43,21 @@ test('every exception is still needed: it exists and still holds a non-ASCII byt
   }
 });
 
-test('the vendored SDK files the guard leaves as they are are still the pinned bytes', () => {
+// Named here, not taken from the exceptions: an empty list must not make this check pass vacuously.
+const VENDORED_SDK = [
+  'plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+  'plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs',
+  'plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+];
+
+test('the vendored SDK files are ASCII, are not excepted, and are still the pinned bytes', () => {
   const provenance = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.provenance.json'), 'utf8'));
-  for (const e of EXCEPTIONS.filter((x) => x.path && x.path.includes('/vendor/'))) {
-    const pinned = provenance.files[path.posix.basename(e.path)];
-    assert.ok(pinned, `${e.path} is pinned in the provenance`);
-    const bytes = fs.readFileSync(path.join(REPO_ROOT, e.path));
-    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), pinned.sha256, `${e.path} is byte-identical to its pin`);
+  for (const rel of VENDORED_SDK) {
+    assert.equal(exceptionFor(rel), null, `${rel} is not an exception`);
+    const pinned = provenance.files[path.posix.basename(rel)];
+    assert.ok(pinned, `${rel} is pinned in the provenance`);
+    const bytes = fs.readFileSync(path.join(REPO_ROOT, rel));
+    assert.equal(hasNonAscii(bytes), false, `${rel} is ASCII`);
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), pinned.sha256, `${rel} is byte-identical to its pin`);
   }
 });

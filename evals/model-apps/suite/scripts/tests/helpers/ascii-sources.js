@@ -88,18 +88,6 @@ const MANIFEST_PATH = 'evals/model-apps/suite/scripts/tests/helpers/ascii-source
 // reason silently.
 const EXCEPTIONS = Object.freeze([
   {
-    path: 'plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs',
-    why: 'the vendored SDK core, pinned by its SHA-256 in cds-maker-sdk.provenance.json; it changes only through the vendor build',
-  },
-  {
-    path: 'plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs',
-    why: 'the vendored SDK Node adapter, pinned by its SHA-256 in cds-maker-sdk.provenance.json; it changes only through the vendor build',
-  },
-  {
-    path: 'plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs',
-    why: "pcf's byte copy of the vendored SDK core; it changes with the core",
-  },
-  {
     prefix: 'plugins/model-apps/scripts/lib/telemetry/lib/',
     why: 'a byte copy of shared/telemetry/lib, which every plugin that sends telemetry holds unchanged; it changes in shared/telemetry first',
   },

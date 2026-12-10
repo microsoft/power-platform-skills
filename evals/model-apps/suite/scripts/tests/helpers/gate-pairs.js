@@ -68,7 +68,7 @@ const MCB = require('../../../../../../plugins/model-apps/scripts/host/managed-c
 const { notStartedAnswer, dataverseErrorCode } = require('../../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
 const { apiPath } = require('../../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
 
-// The vendored SDK: the Node adapters load first (they install the headless `window` the core needs at load).
+// The vendored SDK: the Node adapters load first, in the order host/sdk-bundle.js loads them.
 const SDK_NODE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
 const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
 

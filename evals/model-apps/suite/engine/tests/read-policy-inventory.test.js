@@ -52,7 +52,7 @@ const NOT_A_READ = Object.freeze([
   { where: /^sdk$/, text: /^\/(?:additionalAttributes|appHeader|basePaletteColor|font|lockPrimary|logo|palette)\b/, why: 'JSON pointers of the SDK\'s theme validation messages' },
   { where: /^sdk$/, text: /^\/(?:components|conversation|content|dataSources|files|name|newTurn|published|siteMap|sitemapId|source)\b/, why: 'JSON pointers of the SDK\'s artifact validation messages' },
   { where: /^sdk$/, text: /^\/headerAndNavigationRefresh$/, why: 'a JSON pointer of the SDK\'s app validation messages' },
-  { where: /^sdk$/, text: /^\$\{[cfs]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages' },
+  { where: /^sdk$/, text: /^\$\{[cfls]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages (the letters are the minifier\'s names)' },
   { where: /^sdk$/, text: /^\$\{o\}\/id$/, why: 'the JSON pointer of the SDK\'s duplicate sitemap id message' },
   { where: /^sdk$/, text: /^(?:fetchArtifact|listArtifacts)\('genPage'\)$/, why: 'the SDK\'s error-message text naming a member' },
   { where: /^sdk$/, text: /^(?:Attributes|OptionSet|publisherid)\(\$select=/, why: '$expand values, not paths' },

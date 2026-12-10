@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const BUILD_DIR = path.resolve(PLUGIN_ROOT, 'scripts', '_vendor-build');
-const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, checkStubRules } = require('../../../../../plugins/model-apps/scripts/_vendor-build/sdk-package.js');
+const { SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, rushFolders, checkStubRules } = require('../../../../../plugins/model-apps/scripts/_vendor-build/sdk-package.js');
 
 // A folder laid out like an SDK checkout: the package's package.json and, when asked, the two built entries build.js looks for.
 function checkout(packageJson, { entries = false, projects } = {}) {
@@ -87,17 +87,6 @@ test('the stub filter is the SDK scope joined to each stubbed sibling, plus the 
 test('a scope is matched as text: a character that means something in a pattern is not a wildcard', () => {
   assert.ok(stubFilter('@a.b').test(`@a.b/${SCOPED_STUBS[0]}`));
   assert.ok(!stubFilter('@a.b').test(`@axb/${SCOPED_STUBS[0]}`));
-  assert.ok(hostedRedirectFilter('@a.b').test('@a.b/shell-telemetry'));
-  assert.ok(!hostedRedirectFilter('@a.b').test('@axb/shell-telemetry'));
-});
-
-test('the hosted redirect matches the one redirected package of the scope and its subpaths', () => {
-  const filter = hostedRedirectFilter('@contoso');
-  assert.ok(filter.test('@contoso/shell-telemetry'));
-  assert.ok(filter.test('@contoso/shell-telemetry/lib/ErrorHandler'));
-  assert.ok(!filter.test('@contoso/shell-telemetry-more'));
-  assert.ok(!filter.test('@fabrikam/shell-telemetry'));
-  assert.ok(!filter.test('x@contoso/shell-telemetry'));
 });
 
 // One stub is matched by a rule over the name, not by the name. A rule can match more than was meant, and a package it catches is
@@ -133,9 +122,11 @@ test('the build sources write down no scoped package name but the listed ones: t
 });
 
 // NOSTUB turns the stub plugin off for a local experiment (recorded in the provenance); MAKER_SDK_ROOT is where the checkout is.
+// A quoted spelling is not a read: the build names esbuild's 'process.env.NODE_ENV' define key, which is the BUNDLE's code, not the
+// build's own environment.
 test('the build reads two environment variables and no other, and the one for the checkout is named for what it holds', () => {
   const read = new Set();
-  for (const { text } of sources()) for (const match of text.matchAll(/\bprocess\.env\.([A-Za-z0-9_]+)|\bprocess\.env\[['"]([^'"]+)['"]\]/g)) read.add(match[1] || match[2]);
+  for (const { text } of sources()) for (const match of text.matchAll(/(?<!['"`])\bprocess\.env\.([A-Za-z0-9_]+)|\bprocess\.env\[['"]([^'"]+)['"]\]/g)) read.add(match[1] || match[2]);
   assert.deepEqual([...read].sort(), ['MAKER_SDK_ROOT', 'NOSTUB']);
 });
 
@@ -182,9 +173,9 @@ test('build.js refuses, before it bundles anything, a checkout where a stub rule
 });
 
 // build.js carried the banner of the single-file v1 bundle too; it builds only through build-sdk.js now that bundle is not vendored,
-// so the one banner left is build-sdk.js's (and build.js has none to check). The banner is read from build-sdk.js's source, where
-// the shipped sources are ASCII (ascii-sources.test.js): its dash is written `\u2014` there, and it is that escape's character,
-// the one the build writes into the bundle, that is checked.
+// so the one banner left is build-sdk.js's (and build.js has none to check). The banner is plain ASCII: the bundles it heads are
+// checked as ASCII like any shipped source (ascii-sources.test.js), so a dash written `\u2014` there would put a non-ASCII byte in
+// every bundle. Escapes are still decoded before the check, so such a dash fails here as well as there.
 test('the banners the build writes into a bundle say what the file is, with no package name', () => {
   const cooked = (s) => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
   assert.equal(/Copyright \(C\) Microsoft Corporation/.test(fs.readFileSync(path.join(BUILD_DIR, 'build.js'), 'utf8')), false, 'build.js writes no bundle of its own');
@@ -192,7 +183,7 @@ test('the banners the build writes into a bundle say what the file is, with no p
     const text = fs.readFileSync(path.join(BUILD_DIR, file), 'utf8');
     const banners = [...text.matchAll(/\/\*!\r?\n \* Copyright \(C\) Microsoft Corporation\. All rights reserved\.\r?\n \* (.*)\r?\n \* (.*)\r?\n \*\//g)];
     assert.equal(banners.length, 1, `${file} has one banner`);
-    assert.match(cooked(banners[0][1]), /^Vendored(, headless)? build of the Maker SDK( \(v2\))?\. Generated — do not edit by hand;$/, file);
+    assert.match(cooked(banners[0][1]), /^Vendored(, headless)? build of the Maker SDK( \(v2\))?\. Generated - do not edit by hand;$/, file);
     assert.match(banners[0][2], /^rebuild via scripts\/_vendor-build\/build\.js( --v2)?\.$/, file);
   }
 });
