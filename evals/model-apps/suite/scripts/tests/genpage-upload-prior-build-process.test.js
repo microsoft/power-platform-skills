@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const fixture = require('./fixtures/prior-build-turns.json');
-const { SCENARIOS, RECORD, TURN, runScenario } = require('./helpers/prior-build-turns.js');
+const { SCENARIOS, RECORD, TURN, runScenario, normalise } = require('./helpers/prior-build-turns.js');
 const { priorCompilerRecord } = require('../../../../../plugins/model-apps/engine/features/pages/compiler-identity.js');
 const provenance = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json');
 
@@ -55,6 +55,35 @@ test('the prior-build fixture is the earlier builds\' own answers, and their rec
   assert.strictEqual(JSON.parse(PRIOR.paused.stdout).code, 'GENPAGE_APP_PUBLISH_FAILED');
   assert.ok(PRIOR.paused.files[RECORD]);
   assert.strictEqual(PRIOR.retry.status, 0);
+});
+
+// The answers are recorded on one platform and compared on every other, so a path under the run's folder is written with `/` whatever the
+// platform's separator - on stderr as printed, in the JSON line escaped once, in an error quoted inside it escaped twice - and nothing else
+// is touched: another backslash in the message, or a name that differs, still differs.
+test('the scrub writes a path under the run\'s folder the same way from Windows and from POSIX, plain and JSON-escaped, and only that', () => {
+  const posix = '/tmp/prior-build-turns-x/3';
+  const win = 'C:\\Users\\maker\\AppData\\Local\\Temp\\prior-build-turns-x\\3';
+  const said = (dir, sep, name = 'page.tsx') => {
+    const stderr = `versus ${[dir, name].join(sep)}) - a copy is at ${[dir, 'app', `${name}.deployed.tsx`].join(sep)}. Merge it.\n`;
+    const stdout = JSON.stringify({ deployedCopy: [dir, `${name}.deployed.tsx`].join(sep), error: stderr });
+    return [stderr, stdout, JSON.stringify({ quoted: stdout })];
+  };
+  const fromPosix = said(posix, '/').map((text) => normalise(text, posix, '/'));
+  assert.deepStrictEqual(said(win, '\\').map((text) => normalise(text, win, '\\')), fromPosix);
+  assert.strictEqual(fromPosix[0], 'versus <dir>/page.tsx) - a copy is at <dir>/app/page.tsx.deployed.tsx. Merge it.\n');
+  assert.strictEqual(JSON.parse(JSON.parse(fromPosix[2]).quoted).deployedCopy, '<dir>/page.tsx.deployed.tsx');
+  assert.notDeepStrictEqual(said(win, '\\', 'other.tsx').map((text) => normalise(text, win, '\\')), fromPosix, 'another file is another answer');
+  // A JSON-escaped newline right after the folder is not a separator, and a backslash that does not follow the folder is the message's own.
+  assert.strictEqual(normalise(JSON.stringify(`${win}\nnext`), win, '\\'), JSON.stringify('<dir>\nnext'));
+  assert.strictEqual(normalise(`a\\b at ${win}\\c`, win, '\\'), 'a\\b at <dir>/c');
+  assert.strictEqual(normalise(`a\\b at ${posix}/c`, posix, '/'), 'a\\b at <dir>/c');
+});
+
+test('no recorded answer holds a platform\'s separator after the run\'s folder', () => {
+  // stderr and the files as written; stdout's JSON line read back, so a backslash right after the folder can only be a separator.
+  const leaves = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(leaves) : []);
+  const texts = Object.values(PRIOR).flatMap((answer) => [answer.stderr, ...Object.values(answer.files), ...Object.values(answer.before), ...leaves(JSON.parse(answer.stdout))]);
+  assert.deepStrictEqual(texts.filter((text) => /<dir>\\/.test(text)), []);
 });
 
 for (const name of ['create', 'update', 'paused', 'solution', 'solution-missing', 'paused-solution']) {

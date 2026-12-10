@@ -65,18 +65,28 @@ const SCENARIOS = [
   { name: 'race-update-other', ...UPDATE, plant: 'update', source: OTHER_SOURCE, world: WORLD },
 ];
 
-// A run's folder named in its own output: as is, JSON-escaped once (stdout) and twice (an error message quoted inside the JSON line).
-function placeholders(dir) {
-  const once = JSON.stringify(dir).slice(1, -1);
-  const twice = JSON.stringify(once).slice(1, -1);
-  return [twice, once, dir].filter((v, i, all) => all.indexOf(v) === i);
+// A run's folder named in its own output: as is, JSON-escaped once (stdout) and twice (an error message quoted inside the JSON line), each
+// with the platform's separator escaped the same way - `\`, `\\` and `\\\\` on Windows, `/` at every level elsewhere.
+function placeholders(dir, sep) {
+  const escape = (text) => JSON.stringify(text).slice(1, -1);
+  return [[escape(escape(dir)), escape(escape(sep))], [escape(dir), escape(sep)], [dir, sep]].filter(([form], i, all) => all.findIndex(([f]) => f === form) === i);
 }
-// What differs between two runs of one command that is not the command's doing: the folder it ran in, the time a base marker was written, and the
-// multipart boundaries of a `$batch` body, which the SDK mints from its own random source (not node:crypto), e.g.
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// What differs between two runs of one command that is not the command's doing: the folder it ran in, the platform's separator in a path
+// under that folder, the time a base marker was written, and the multipart boundaries of a `$batch` body, which the SDK mints from its own
+// random source (not node:crypto), e.g.
 //   --batch_7d460ad6-d3ad-4cd5-9689-1ae6abae573e  /  Content-Type: multipart/mixed;boundary=changeset_7aeadc36-05c5-4bfd-8a71-17c4ab2dd48b
-function normalise(text, dir) {
+// The same refusal reads `versus <dir>\page.tsx)` on stderr and `versus <dir>\\page.tsx)` in the JSON line on Windows, and `<dir>/page.tsx)`
+// in both on POSIX, so each separator of a path that continues the folder is written `/`. Only the separator of the folder's own escaping
+// level counts: a JSON-escaped newline right after the folder (`<dir>\n`) is one backslash where that level's separator is two, and stays.
+// `sep` is the separator the run's platform writes (tests pass the other platform's).
+function normalise(text, dir, sep = path.sep) {
   let out = String(text);
-  for (const form of placeholders(dir)) out = out.split(form).join('<dir>');
+  for (const [form, s] of placeholders(dir, sep)) {
+    const segment = '[^\\\\/\\s"\'`]+';
+    const pattern = new RegExp(`${escapeRegExp(form)}((?:${escapeRegExp(s)}${segment})*)`, 'g');
+    out = out.replace(pattern, (_, tail) => `<dir>${tail.split(s).join('/')}`);
+  }
   return out
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<time>')
     .replace(/(batch|changeset)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '$1_<boundary>');
