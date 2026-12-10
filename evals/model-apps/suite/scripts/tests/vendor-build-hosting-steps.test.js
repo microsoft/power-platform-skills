@@ -388,9 +388,9 @@ const { holdErrorNames } = require(${JSON.stringify(path.join(BUILD_DIR, 'error-
 const CORE_FILE = 'core.cjs';
 const NODE_FILE = 'node.cjs';
 async function buildSdk({ esbuild, sdkRoot, outDir, errorNames }) {
-  const common = { absWorkingDir: sdkRoot, bundle: true, write: false, logLevel: 'silent', format: 'cjs', minify: true, metafile: true, sourcemap: 'external' };
-  const core = await esbuild.build({ ...common, entryPoints: ['packages/cds-maker-sdk/src/entry.ts'], outfile: path.join(outDir, CORE_FILE), platform: 'browser', target: 'es2021' });
-  const node = await esbuild.build({ ...common, entryPoints: ['packages/cds-maker-sdk/src/node/entry.ts'], outfile: path.join(outDir, NODE_FILE), platform: 'node', target: 'node18' });
+  const common = { bundle: true, write: false, logLevel: 'silent', format: 'cjs', minify: true, metafile: true, sourcemap: 'external' };
+  const core = await esbuild.build({ ...common, entryPoints: [path.join(sdkRoot, 'packages/cds-maker-sdk/src/entry.ts')], outfile: path.join(outDir, CORE_FILE), platform: 'browser', target: 'es2021' });
+  const node = await esbuild.build({ ...common, entryPoints: [path.join(sdkRoot, 'packages/cds-maker-sdk/src/node/entry.ts')], outfile: path.join(outDir, NODE_FILE), platform: 'node', target: 'node18' });
   const text = (result, name) => result.outputFiles.find((f) => path.basename(f.path) === name).text;
   const coreMap = JSON.parse(text(core, CORE_FILE + '.map'));
   const held = errorNames ? holdErrorNames(ts, text(core, CORE_FILE), coreMap, errorNames, { sdkRoots: [sdkRoot] }) : { code: text(core, CORE_FILE), refusals: [] };
