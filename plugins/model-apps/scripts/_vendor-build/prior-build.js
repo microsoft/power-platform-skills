@@ -71,8 +71,12 @@ async function buildPrior(options) {
   }
   // A prior that holds its own map in memory returns it; an earlier one wrote it beside its core (sourcemap: 'external').
   const coreMap = built.coreMap || JSON.parse(fs.readFileSync(`${built.coreFile}.map`, 'utf8'));
+  // A prior that held its error constructors' spellings shipped a core longer than the text that map was written for: it returns
+  // that text and the offset translation (`coreMapped`), without which its constructors after the first held one are not attributed.
+  // An earlier prior did not hold any, so its map is its core's own.
+  const mapped = built.coreMapped || null;
   const prelude = priorBootstrap(ts, fs.readFileSync(path.join(buildDir, 'build-sdk.js'), 'utf8'));
-  const measured = measureErrorNames(ts, fs.readFileSync(built.coreFile, 'utf8'), coreMap, { sdkRoots: [sdkRoot], realmGlobals: priorRealm(), prelude });
+  const measured = measureErrorNames(ts, fs.readFileSync(built.coreFile, 'utf8'), coreMap, { sdkRoots: [sdkRoot], mapped, realmGlobals: priorRealm(), prelude });
   if (measured.refusals.length) throw new Error(`the prior core's error constructors cannot be measured:\n  ${measured.refusals.join('\n  ')}`);
   const tsProvenance = JSON.parse(fs.readFileSync(path.join(vendorDir, 'typescript', 'PROVENANCE.json'), 'utf8'));
   // Its compiler, from its bytes, held to its provenance: the hash its turns were bound under.

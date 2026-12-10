@@ -274,6 +274,9 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
     coreMeta: core.metafile,
     nodeMeta: node.metafile,
     coreMap,
+    // The map is esbuild's, written for the core before its error names were held; `coreMapped` is the unheld text and the offset
+    // translation (holdErrorNames), which a later build reading this one as its prior needs to attribute the shipped core through it.
+    coreMapped: held.mapped,
     hostingSteps: {
       factories: steps.inventory.factories.map((f) => f.factory),
       inventorySha256: digestOf([['inventory', steps.inventoryText]]),
