@@ -4,7 +4,7 @@
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { dashboardNameKey } = require('../contract/app-spec.js');
 const { hostsCustomControl } = require('../features/dashboards/tiles.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // Reconstruct the app's dashboards (declared as DashBoard sitemap subareas) into app-spec
 // dashboards[] entries. Each tile is reconstructed with ID PASSTHROUGH - it carries the deployed
@@ -140,4 +140,8 @@ async function readDashboards(sdk, app, warn) {
   return ambiguous.length ? out.filter((d) => byName.get(dashboardNameKey(d.name)).length === 1) : out;
 }
 
-module.exports = { readDashboards };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); }
+
+module.exports = { readDashboards, prepareReads };

@@ -20,7 +20,7 @@ const { readRelationshipsOf, findRelationshipHolder } = require('../features/tab
 const { odataLit } = require('../contract/odata.js');
 const { mapLimit } = require('../support/map-limit.js');
 const { depthFromMask } = require('../features/security/role-privileges.js');
-const { appEntityComponentsFor, appMainFormsFor, appComponentRows } = require('../managed/app-components.js');
+const { appEntityComponentsFor, appMainFormsFor, appComponentRows, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { readChoiceAttributes } = require('../features/tables/filter-labels.js');
 const { readStatusReasons, readAlternateKeys } = require('../features/tables/status-reasons-keys.js');
 const { readTableFlags } = require('../features/tables/schema-feature-contract.js');
@@ -31,10 +31,10 @@ const { orgLanguageOnce } = require('../features/tables/org-language.js');
 const { appIdFor, appRoleIdsFor } = require('../features/app/app-roles.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
 const { verifyCommandStates } = require('../features/commands/command-state-read.js');
-const { singleFlightFirstReads } = require('./single-flight-reads.js');
+const singleFlight = require('./single-flight-reads.js'); // its scheduler is taken when a reader is obtained (readerParts, below), not at --help
 const { takePorts } = require('../support/required-ports.js');
 const { READER_HOST_MEMBERS } = require('../contract/app-verify-ports.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, lazyExport, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const READER_PORTS = Object.freeze(Object.fromEntries(READER_HOST_MEMBERS.map((member) => [member, null])));
 
@@ -68,7 +68,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   // Each table's first record read single-flighted (single-flight-reads.js): ONE scheduler for this reader, taken from the SDK's
   // records family once, and handed to every record query this reader makes of the SDK - its own and the app helpers' it calls. The
   // SDK itself is left as it is, for raw requests, every other member and the host's own readers. No record read, no scheduler.
-  const scheduled = singleFlightFirstReads(sdk);
+  const parts = readerParts(); const scheduled = parts.singleFlightFirstReads(sdk);
   // This reader's own record query: the scheduler, else the records family's own, looked up as each query is sent - so a holder with
   // no record read fails as the call by family does.
   const recordQuery = typeof scheduled === 'function' ? scheduled : (set, options) => familiesOf(sdk).records.queryRecords(set, options);
@@ -76,8 +76,8 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   // The page backend (host/genpage-sdk.js): the environment's pages and one page's source. It reads by page id, so no app id is needed.
   const genpage = opts.genpage;
   const workspaceDir = opts.workspaceDir;
-  const { fetchSitemap: _fetchSitemap, sitemapGenPageIds: _sitemapGenPageIds } = require('../features/app/sitemap-pages.js');
-  const { manifestResourceName: _manifestResourceName, parseManifestBase64: _parseManifestBase64 } = require('../features/pages/manifest.js');
+  const { fetchSitemap: _fetchSitemap, sitemapGenPageIds: _sitemapGenPageIds } = parts;
+  const { manifestResourceName: _manifestResourceName, parseManifestBase64: _parseManifestBase64 } = parts;
 
   // Memoize fetchSitemap: both sitemapXml and sitemapPageIds share one live query (one snapshot).
   let sitemapP;
@@ -581,4 +581,19 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   return base;
 }
 
-module.exports = { sitemapXmlFor, createVerifyReader, singleFlightFirstReads, PAGE_READ_CONCURRENCY, PAGE_READS_END_WAIT_MS };
+// Loads the family selector sitemapXmlFor takes lazily (and that of the files it reaches), ahead of its first call, so the read loads nothing
+// while it runs. sitemapXmlFor is handed out through a getter that calls it when the read is acquired (engine/support/lazy-functions.js).
+function prepareReads() { loadFamilies(); prepareComponentReads(); }
+// What a reader is built with beyond this file (the scheduler, the sitemap and manifest functions), taken ONCE when createVerifyReader is obtained
+// (its getter, below) with every selector they and this file take lazily loaded then, so constructing a reader loads nothing. A failed load takes nothing.
+const readerParts = (() => { let parts = null; return () => { // the same module functions for every caller, so no per-call state is kept here
+  if (parts === null) {
+    prepareReads(); const sitemap = require('../features/app/sitemap-pages.js'); const manifest = require('../features/pages/manifest.js'); sitemap.prepareReads();
+    parts = { singleFlightFirstReads: singleFlight.singleFlightFirstReads, fetchSitemap: sitemap.fetchSitemap, sitemapGenPageIds: sitemap.sitemapGenPageIds, manifestResourceName: manifest.manifestResourceName, parseManifestBase64: manifest.parseManifestBase64 };
+  }
+  return parts;
+}; })();
+
+module.exports = { sitemapXmlFor: undefined, createVerifyReader: undefined, singleFlightFirstReads: undefined, PAGE_READ_CONCURRENCY, PAGE_READS_END_WAIT_MS, prepareReads };
+lazyExport(module.exports, 'sitemapXmlFor', () => { prepareReads(); return sitemapXmlFor; }); lazyExport(module.exports, 'createVerifyReader', () => { readerParts(); return createVerifyReader; });
+lazyExport(module.exports, 'singleFlightFirstReads', () => singleFlight.singleFlightFirstReads); // the scheduler's own getter prepares it

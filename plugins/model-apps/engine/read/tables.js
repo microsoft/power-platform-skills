@@ -10,10 +10,10 @@ const { downloadedChoiceOptions, downloadedColumnFeatures } = require('../featur
 const { readColumnOptions, columnOptionFields, primaryColumnOptionFields } = require('../features/tables/download-column-options.js');
 const { readStatusOptions, statusReasonsFromOptions, alternateKeysFromMetadata } = require('../features/tables/schema-metadata.js');
 const { SPEC_TYPE_FROM_ATTRIBUTE_TYPE, TABLE_IMAGE_COLUMNS, TYPES_NEEDING_COMPANION_DATA, attributeLogicalName, choiceTypeFromTypeName, localizedSpecLabel, mediaColumnFields, mediaCompanionNames, mediaTypeFromTypeName, missingMediaDetail, readMediaColumns, readOptionSets } = require('./table-columns.js');
-const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency } = require('./download-basics.js');
+const { columnDisplayName, labelFromDataverse, metadataEntityPath, validatedDownloadConcurrency, prepareReads: prepareBasicReads } = require('./download-basics.js');
 const { foldPages, foldPage, deferredFold, pagedReader } = require('../managed/later-pages.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 function entityFromMetadata(meta, logical, { unexpressible, incomplete, schemaOmissions = [], languageCode, languageLost, labelClashes } = {}) {
   const primary = meta && (meta.primaryNameAttribute || meta.primaryNameLogicalName);
@@ -566,4 +566,8 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   return meta;
 }
 
-module.exports = { entityFromMetadata, readEntityWithDescriptions };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); prepareBasicReads(); }
+
+module.exports = { entityFromMetadata, readEntityWithDescriptions, prepareReads };

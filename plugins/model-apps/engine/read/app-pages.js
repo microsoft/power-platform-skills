@@ -10,7 +10,7 @@ const { isThenable } = require('../support/thenable.js');
 const { assignPageKeys, pageKeysRefusal, priorSpecName, undecidedPageKeys } = require('./prior-spec.js');
 const { reportWithheld } = require('./prior-snapshot.js');
 const { pageBindingsNote, pageBindingsReport } = require('./page-tree.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // Entries of `a` whose pageId is absent from `b`. Used BOTH directions to require exact enumerated<->
 // downloaded id equality. A gap either way means the download read a different set than exists -
@@ -234,4 +234,8 @@ function retryWithParser(src, idToKey, pageViews) {
   }
 }
 
-module.exports = { missingDownloads, readAppPages };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); }
+
+module.exports = { missingDownloads, readAppPages, prepareReads };

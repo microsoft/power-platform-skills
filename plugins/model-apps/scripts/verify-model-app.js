@@ -50,7 +50,7 @@ const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
-require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
+require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { readLiveDashboard } = lazyFunctions(() => require('./host/declared-dashboard-io.js'));
@@ -63,10 +63,10 @@ const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'))
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { assertSafeOutputDir } = require('./host/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
-const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
+const { appIdFor, appRoleIdsFor, prepareReads: prepareAppRoleReads } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { componentTargetsFor } = require('../engine/verify/component-targets.js');
-const { sitemapXmlFor: readSitemapXml, createVerifyReader } = require('../engine/verify/verify-reader.js');
+const verifyReader = require('../engine/verify/verify-reader.js'); const taken = {}; // its reader and sitemap read are taken when this entry's are obtained (below), not at --help
 const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.js');
 const { verifyDeployment: runVerification, inspectComponents: inspectWith } = require('../engine/verify/verify-run.js');
 const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/verify/verify-console.js');
@@ -86,10 +86,10 @@ const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor }
 // The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command hands the reader the Node work it cannot do itself (readerHost,
 // below). Both are still exported from here, as is the reader for one dashboard read at a time (isolatedReaderFor), whose work is the Node host's (host/verify-node.js throwawayReaderFor says why it is named apart).
 function readerFor(sdk, appUnique, opts) {
-  return createVerifyReader(sdk, appUnique, opts, readerHost);
+  return (taken.createVerifyReader || (taken.createVerifyReader = verifyReader.createVerifyReader))(sdk, appUnique, opts, readerHost);
 }
 async function sitemapXmlFor(sdk, appUnique) {
-  return readSitemapXml(sdk, appUnique);
+  return (taken.sitemapXmlFor || (taken.sitemapXmlFor = verifyReader.sitemapXmlFor))(sdk, appUnique);
 }
 function isolatedReaderFor(env, opts = {}) { return throwawayReaderFor(env, opts); }
 
@@ -180,7 +180,7 @@ async function main() {
   emitResult(ok, result, RESULT_AS_ASCII);
 }
 
-module.exports = { sitemapXmlFor, readerFor, verifyDeployment, appIdFor, appRoleIdsFor, isolatedReaderFor, componentTargetsFor, inspectComponents };
+module.exports = { sitemapXmlFor: undefined, readerFor: undefined, verifyDeployment, appIdFor: undefined, appRoleIdsFor: undefined, isolatedReaderFor, componentTargetsFor, inspectComponents }; /* a read handed out is prepared when a caller takes it, so its first call loads nothing (engine/support/lazy-functions.js PREPARE) */ /* each wrapper's engine function is taken when the wrapper is obtained, as a destructured binding was taken as this entry loaded */ lazyExport(module.exports, 'sitemapXmlFor', () => { taken.sitemapXmlFor = taken.sitemapXmlFor || verifyReader.sitemapXmlFor; return sitemapXmlFor; }); lazyExport(module.exports, 'readerFor', () => { taken.createVerifyReader = taken.createVerifyReader || verifyReader.createVerifyReader; return readerFor; }); lazyExport(module.exports, 'appIdFor', () => { prepareAppRoleReads(); return appIdFor; }); lazyExport(module.exports, 'appRoleIdsFor', () => { prepareAppRoleReads(); return appRoleIdsFor; });
 
 if (require.main === module) {
   main().catch((err) => emitResult(false, err));

@@ -14,7 +14,7 @@ const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../contract/app-verif
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { componentTargetsFor } = require('./component-targets.js');
-const { createVerifyReader, PAGE_READS_END_WAIT_MS } = require('./verify-reader.js');
+const verifyReader = require('./verify-reader.js'); const { PAGE_READS_END_WAIT_MS } = verifyReader; // its createVerifyReader is taken when a run reads, not at --help
 
 // Each member as a function of the `environment` group (the run calls it with the port as its receiver, as a call through the port did).
 const RUN_PORTS = Object.freeze(Object.fromEntries(VERIFY_RUN_PORTS.map((member) => [`environment.${member}`, null])));
@@ -87,7 +87,7 @@ async function verifyDeployment(args, context, environment) {
       ? host.readVerifyManifest({ workspaceDir, environment: host.environmentOrigin(env), appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution.uniqueName })
       : undefined;
     // `appDir`: a web resource's `contentPath` is read relative to the spec's folder, as the build reads it, to compare its content.
-    r = await host.verifySpec(spec, createVerifyReader(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: host.isolatedReader(env, { httpClient }) }, readerHost), { baselineSpec, languageCode, appDir: host.specFolder(specPath), managedManifest });
+    r = await host.verifySpec(spec, verifyReader.createVerifyReader(session.sdk, appUniqueName(spec), { genpage, workspaceDir, commandStateClient: httpClient, isolatedReader: host.isolatedReader(env, { httpClient }) }, readerHost), { baselineSpec, languageCode, appDir: host.specFolder(specPath), managedManifest });
     // Only when asked, and before the SDK's workspace is disposed below.
     if (inspect === true) components = await inspectComponents(session.sdk, spec);
   } finally {

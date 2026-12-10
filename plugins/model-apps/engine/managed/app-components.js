@@ -27,7 +27,7 @@ const APP_COMPONENT_ENTITY_SOURCES = [
 // What Dataverse accepts as a table's logical name (contract/table-types.js).
 const { TABLE_NAME } = require('../contract/table-types.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 function componentError(code, message, status) {
   const error = new Error(message);
@@ -881,8 +881,9 @@ async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
   }
 }
 
-module.exports = {
-  currentAppLayer, currentLayerRows, currentLayerRow, savedPageRows, publishedAppLayer, appComponentRows, collectionRows, tableRefs, tableComponentIds, pinAppTables,
+
+/* loads the selector taken lazily above ahead of a read's first call, so the read loads nothing (engine/support/lazy-functions.js PREPARE) */ function prepareReads() { loadFamilies(); } module.exports = {
+  prepareReads, currentAppLayer, currentLayerRows, currentLayerRow, savedPageRows, publishedAppLayer, appComponentRows, collectionRows, tableRefs, tableComponentIds, pinAppTables,
   publishAppComponents, appComponentsFor, applyAppMainForms, explainAppPushWarnings, declaredAppPins, pinDeclaredArtifacts, createdViewIds, exactMembershipOutcome,
   resolveMainForms, readMainFormMembership, publishedMainFormsProof, appMainFormsFor, appEntityComponentsFor,
   APP_COMPONENT_ENTITY_SOURCES, TABLE_NAME, readAppComponentInventory, appComponentEntities, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor,

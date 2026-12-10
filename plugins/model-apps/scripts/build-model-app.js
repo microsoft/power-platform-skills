@@ -36,8 +36,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
-require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
-const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = lazyFunctions(() => require('./host/sdk-build.js'));
+require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport, PREPARE } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
+const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
 const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
@@ -62,7 +62,7 @@ const { envTruthy } = require('./host/interaction-mode.js');
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY - same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
-const { readerFor } = require('./verify-model-app.js');
+const verifyCli = require('./verify-model-app.js'); // its readerFor is taken at the first inline verify, not at --help
 const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { engineBuildDeps } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./host/creates-passthrough.js');
@@ -133,16 +133,16 @@ const { gatePredicates, validateForBuild, parseLanguageCode, persistAppliedBasel
 // reader this call forgets fails every entry it checks: commandStates' rows are read with `commandStateClient`, and without it every declared
 // entry failed inline verify after the build had applied it.
 function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
-  return readerFor(made.provisionSdk, appUniqueName(spec), {
+  return verifyCli.readerFor(made.provisionSdk, appUniqueName(spec), {
     genpage, workspaceDir, isolatedReader: made.isolatedReader, ...readers,
     ...(made.commandStateClient ? { commandStateClient: made.commandStateClient } : {}),
   });
 }
 // The preflight's reads (engine/build/apply-discovery.js) over this entry's own bindings; `provision` is the header-less SDK client.
-const { checkCollisions, discoverOpDiffState } = createOpDiffDiscovery({
+const opDiff = createOpDiffDiscovery({
   appUniqueName: bare(appUniqueName), compileFormIntent: bare(compileFormIntent), resolveExistingFormId: bare(resolveExistingFormId),
   isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels),
-});
+}); const { discoverOpDiffState } = opDiff; // its checkCollisions is taken when this entry's is obtained (below), not at --help
 
 function destructiveApprovalPath(workspaceDir) {
   return workspaceDir ? path.join(workspaceDir, require('../engine/build/apply-approvals.js').DESTRUCTIVE_APPROVAL_FILE) : null;
@@ -495,4 +495,4 @@ async function runBuildCommand(input) {
 if (require.main === module) {
   main().catch(reportMainFailure);
 }
-module.exports = { buildModelApp, buildSendOnce, runBuildCommand, inlineVerifyReader, authorizationKeys, planFor: undefined, isTransientHalt, checkCollisions, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure }; lazyExport(module.exports, 'planFor', () => require('./host/sdk-build.js').planFor);
+module.exports = { buildModelApp, buildSendOnce, runBuildCommand, inlineVerifyReader, authorizationKeys, planFor: undefined, isTransientHalt, checkCollisions: undefined, discoverOpDiffState, envTruthy, parseLanguageCode, assertSnapshotInvalidated, persistAppliedBaseline, completionFor, reportCompletion, haltDisplay, reportMainFailure }; lazyExport(module.exports, 'planFor', () => require('./host/sdk-build.js').planFor); /* the collision check is prepared when a caller takes it, with the app name binding it calls, so its first call loads nothing (engine/support/lazy-functions.js PREPARE) */ lazyExport(module.exports, 'checkCollisions', () => { loadSdkBuild(); return opDiff.checkCollisions; });

@@ -11,10 +11,10 @@
 // (engine/features/app/op-diff.js), loaded at its first use.
 
 const { portsOnUse } = require('../support/required-ports.js');
-const { lazyFunctions } = require('../support/lazy-functions.js');
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js');
 const { navigationHolds } = require('../contract/app-navigation.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
-const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resolveExistingFormId: null, isDeclaredForm: null, findExistingTable: null, entityHasLocalizedLabels: null });
 
@@ -97,7 +97,9 @@ async function discoverOpDiffState(spec, provision) {
   return { collision, forms, sitemap };
 }
 
-return Object.freeze({ checkCollisions, discoverOpDiffState });
+// The collision check loads the selector it takes lazily when a caller takes it off the factory's answer, so its first call loads nothing
+// (engine/support/lazy-functions.js PREPARE); the function taken is the check itself.
+return Object.freeze({ get checkCollisions() { loadFamilies(); return checkCollisions; }, discoverOpDiffState });
 }
 
 module.exports = { createOpDiffDiscovery };

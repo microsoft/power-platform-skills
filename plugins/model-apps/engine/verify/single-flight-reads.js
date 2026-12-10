@@ -1,6 +1,6 @@
 'use strict';
 // The record read a verify reader sends, with each table's first read single-flighted (engine/verify/verify-reader.js). Pure.
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, lazyExport, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The SDK resolves a table's EntitySetName with one metadata GET before the table's first record read, and
 // remembers only the ANSWER - so reads of one table that start together each ask for it. Verify's checks
@@ -46,4 +46,7 @@ function singleFlightFirstReads(sdk) {
   };
 }
 
-module.exports = { singleFlightFirstReads };
+// Handed out through a getter that loads the selector it takes lazily when a caller takes it, so its first call loads nothing
+// (engine/support/lazy-functions.js PREPARE); the function handed out is this one.
+module.exports = { singleFlightFirstReads: undefined };
+lazyExport(module.exports, 'singleFlightFirstReads', () => { loadFamilies(); return singleFlightFirstReads; });

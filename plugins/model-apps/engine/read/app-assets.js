@@ -5,9 +5,9 @@
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { compareText } = require('../contract/compare-text.js');
-const { rowsByIds } = require('./download-basics.js');
+const { rowsByIds, prepareReads: prepareBasicReads } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // webresourcetype (int) -> app-spec web-resource type.
 const WR_TYPE = { 1: 'html', 2: 'css', 3: 'js', 4: 'xml', 5: 'png', 6: 'jpg', 7: 'gif', 8: 'xap', 9: 'xsl', 10: 'ico', 11: 'svg', 12: 'resx' };
@@ -266,4 +266,8 @@ function downloadPublisherPrefix(recovered, appUnique) {
   return { appDerivedPrefix, solutionCandidates, solutionUnreadable, solutionPrefix, publisherUnreadable, prefixUnknown, trustedPrefix };
 }
 
-module.exports = { iconWebResources, classifyThemeLogo, droppedSubareaCount, recoverAppSolution, downloadPublisherPrefix };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); prepareBasicReads(); }
+
+module.exports = { iconWebResources, classifyThemeLogo, droppedSubareaCount, recoverAppSolution, downloadPublisherPrefix, prepareReads };

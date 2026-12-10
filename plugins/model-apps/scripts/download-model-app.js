@@ -76,18 +76,18 @@ const { compareText } = require('../engine/contract/compare-text.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { labelFromDataverse, columnDisplayName } = require('../engine/read/download-basics.js');
 const { readRelationships, relationshipsSkippedWarning } = require('../engine/read/relationships.js');
-const { readDashboards } = require('../engine/read/dashboards.js');
-const { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml } = require('../engine/read/app-inventory.js');
+const { readDashboards, prepareReads: prepareDashboardReads } = require('../engine/read/dashboards.js');
+const { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml, prepareReads: prepareInventoryReads } = require('../engine/read/app-inventory.js');
 const { parsePageTree, pageBindingsReport, pageBindingsNote, memoryPageSink } = require('../engine/read/page-tree.js');
 const { pageKeysRead, priorSpecReaders, assignPageKeys, preserveAuthoredLanguageCodeFrom } = require('../engine/read/prior-spec.js');
 const { missingDownloads } = require('../engine/read/app-pages.js');
 const { collectGlobalChoices, finalizeGlobalChoices, untypedColumnNames, untypedColumnWarnings } = require('../engine/read/table-columns.js');
-const { entityFromMetadata, readEntityWithDescriptions } = require('../engine/read/tables.js');
+const { entityFromMetadata, readEntityWithDescriptions, prepareReads: prepareTableReads } = require('../engine/read/tables.js');
 const { notRoundTrippedSummary, roundTrippedAware, notRoundTrippedReport, notRoundTrippedWarning } = require('../engine/read/omissions-report.js');
-const { iconWebResources, droppedSubareaCount, recoverAppSolution } = require('../engine/read/app-assets.js');
-const { readModelApp } = require('../engine/read/model-app.js');
-const { resolveAppId } = require('../engine/read/app-identity.js');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { engineRoutePrior, signInCheck, downloadThroughEngine } = lazyFunctions(() => require('./host/app-read-download.js'));
+const { iconWebResources, droppedSubareaCount, recoverAppSolution, prepareReads: prepareAssetReads } = require('../engine/read/app-assets.js');
+const modelApp = require('../engine/read/model-app.js'); // its readModelApp is read off it when a caller takes this entry's (below), not at --help
+const { resolveAppId, prepareReads: prepareIdentityReads } = require('../engine/read/app-identity.js');
+const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { engineRoutePrior, signInCheck, downloadThroughEngine } = lazyFunctions(() => require('./host/app-read-download.js'));
 
 // The page keys an earlier download of this app left in the output folder: { keys, conflicts, problem, unidentified }, read from the app-spec.json this
 // download is about to replace (the working folder of an edit session holds it). A key is a page's identity in a rebuild - a copy of that spec deployed to
@@ -242,4 +242,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { untypedColumnNames, untypedColumnWarnings, collectGlobalChoices, finalizeGlobalChoices, roundTrippedAware, isRoleRestrictedFormXml, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, relationshipsSkippedWarning, labelFromDataverse, columnDisplayName, resolveAppId, collectSitemap, appComponentEntities, parseDownloadedPages, pageBindingsReport, pageBindingsNote, readPreviousPageKeys, specFileReaders, priorSpecReaders, assignPageKeys, missingDownloads, entityFromMetadata, readEntityWithDescriptions, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, iconWebResources, readDashboards, readRelationships, droppedSubareaCount, recoverAppSolution, readModelApp, nodeReadServices, loadPageParser, memoryPageSink, generatedFolders, preserveAuthoredLanguageCode, compareText, main };
+module.exports = { untypedColumnNames, untypedColumnWarnings, collectGlobalChoices, finalizeGlobalChoices, roundTrippedAware, isRoleRestrictedFormXml, notRoundTrippedSummary, notRoundTrippedReport, notRoundTrippedWarning, relationshipsSkippedWarning, labelFromDataverse, columnDisplayName, resolveAppId: undefined, collectSitemap, appComponentEntities, parseDownloadedPages, pageBindingsReport, pageBindingsNote, readPreviousPageKeys, specFileReaders, priorSpecReaders, assignPageKeys, missingDownloads, entityFromMetadata, readEntityWithDescriptions: undefined, readDescriptionInventory: undefined, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings: undefined, iconWebResources: undefined, readDashboards: undefined, readRelationships, droppedSubareaCount, recoverAppSolution: undefined, readModelApp: undefined, nodeReadServices, loadPageParser, memoryPageSink, generatedFolders, preserveAuthoredLanguageCode, compareText, main }; /* a read handed out is prepared when a caller takes it, so its first call loads nothing (engine/support/lazy-functions.js PREPARE) */ for (const [name, fn, prepare] of [['resolveAppId', resolveAppId, prepareIdentityReads], ['readEntityWithDescriptions', readEntityWithDescriptions, prepareTableReads], ['readDescriptionInventory', readDescriptionInventory, prepareInventoryReads], ['readAppShellSettings', readAppShellSettings, prepareInventoryReads], ['iconWebResources', iconWebResources, prepareAssetReads], ['readDashboards', readDashboards, prepareDashboardReads], ['recoverAppSolution', recoverAppSolution, prepareAssetReads]]) lazyExport(module.exports, name, () => { prepare(); return fn; }); lazyExport(module.exports, 'readModelApp', () => modelApp.readModelApp);

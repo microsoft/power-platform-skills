@@ -8,12 +8,12 @@ const { omission } = require('../contract/managed-restore-report.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { isPlatformIconRef, webResourceNameFromRef } = require('../contract/app-spec.js');
 const { odataGuid } = require('../contract/odata-guid.js');
-const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer } = require('../managed/app-components.js');
+const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
-const { compareArtifacts, rowsByIds } = require('./download-basics.js');
+const { compareArtifacts, rowsByIds, prepareReads: prepareBasicReads } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The distinct entity logical names + icon web-resource NAMES referenced by the app's sitemap. Returns
 // TWO name sets:
@@ -475,4 +475,8 @@ function isRoleRestrictedFormXml(formxml) {
   return /<Role\b/i.test(block[0]);
 }
 
-module.exports = { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); prepareComponentReads(); prepareBasicReads(); }
+
+module.exports = { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml, prepareReads };

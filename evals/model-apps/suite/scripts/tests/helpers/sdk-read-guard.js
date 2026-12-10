@@ -260,7 +260,7 @@ function analyze(ast) {
 const K = {
   module: { t: 'module' }, lazyAdapterModule: { t: 'lazyAdapterModule' }, lazy: { t: 'lazy' }, lazyModule: { t: 'lazyModule' },
   selector: (name) => ({ t: 'selector', name }), producer: (name) => ({ t: 'producer', name }),
-  families: { t: 'families' }, family: (name) => ({ t: 'family', name }),
+  families: { t: 'families' }, family: (name) => ({ t: 'family', name }), prepareKey: { t: 'prepareKey' },
 };
 const SELECTORS = new Set(['familiesOf', 'memberAt']);
 const PRODUCERS = new Set(['FAMILIES', 'mapFamilies']);
@@ -270,7 +270,8 @@ const isModule = (k) => !!k && (k.t === 'module' || k.t === 'lazyModule' || k.t 
 const fromModule = (kind, key) => {
   if (!kind || key === null || key === undefined) return null;
   if (kind.t === 'module' || kind.t === 'lazyModule') return SELECTORS.has(key) ? K.selector(key) : PRODUCERS.has(key) ? K.producer(key) : null;
-  if (kind.t === 'lazyAdapterModule') return key === 'lazyFunctions' ? K.lazy : null;
+  // The adapter's PREPARE is the one key a lazy group may be destructured by as a computed key (it loads the group ahead, below).
+  if (kind.t === 'lazyAdapterModule') return key === 'lazyFunctions' ? K.lazy : key === 'PREPARE' ? K.prepareKey : null;
   return null;
 };
 
@@ -524,7 +525,10 @@ function scanSource(text, file, { helpers } = {}) {
         if (asObject) return;
         if (parent && parent.type === 'VariableDeclarator' && key === 'init') {
           const id = parent.id;
-          if (id.type === 'Identifier' || (id.type === 'ObjectPattern' && id.properties.every((p) => p.type === 'Property' && !p.computed))) return;
+          // `const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(...)`: the adapter's own PREPARE (by binding), bound to a name, is
+          // the group's prepare and no member of sdk-families.js; any other computed key is a member named at run time.
+          const prepared = (p) => p.computed && same(kindOf(p.key), K.prepareKey) && p.value.type === 'Identifier';
+          if (id.type === 'Identifier' || (id.type === 'ObjectPattern' && id.properties.every((p) => p.type === 'Property' && (!p.computed || prepared(p))))) return;
         }
         if (parent && ((parent.type === 'ArrowFunctionExpression' && key === 'body') || parent.type === 'ReturnStatement')) return; // the lazy adapter's loader
         if (parent && parent.type === 'ExpressionStatement') return; // loaded ahead and dropped (a preload)

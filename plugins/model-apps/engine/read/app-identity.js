@@ -12,7 +12,7 @@
 // Returns { appId, matchedBy?, uniqueName? } on success, or { error } describing how to retry.
 
 const { exactOne, distinctRows } = require('../support/query-completeness.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 async function resolveAppId(sdk, appArg) {
   if (/^[0-9a-fA-F-]{36}$/.test(appArg)) return { appId: appArg };
@@ -40,4 +40,8 @@ async function resolveAppId(sdk, appArg) {
 // survives a rename of the display name. One text, so a host that reads twice can recognise the second telling (host/app-read-download.js).
 const displayNameResolved = (appArg, uniqueName) => `(resolved display name '${appArg}' to app unique name '${uniqueName}' \u2014 prefer the unique name, it is immutable)\n`;
 
-module.exports = { resolveAppId, displayNameResolved };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); }
+
+module.exports = { resolveAppId, displayNameResolved, prepareReads };

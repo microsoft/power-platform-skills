@@ -28,11 +28,11 @@
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
-const { collectionRows } = require('../../managed/app-components.js');
+const { collectionRows, prepareReads: prepareComponentReads } = require('../../managed/app-components.js');
 const { foldPages, nextLinkOf, deferredFold, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
-const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
 const reasonOf = (err) => ((err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed');
@@ -145,4 +145,8 @@ async function appRolesOf(sdk, appUnique) {
   }
 }
 
-module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); prepareComponentReads(); }
+
+module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads };

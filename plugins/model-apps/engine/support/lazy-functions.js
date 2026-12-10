@@ -11,9 +11,17 @@
 // - it is called bare (`this` undefined), as a destructured binding is;
 // - a module that fails to load throws its own error at that first call, and again at the next (Node keeps no module whose
 //   evaluation threw), so nothing is captured from a failed load.
+// - the group's PREPARE (`const { a, [PREPARE]: loadA } = lazyFunctions(...)`) loads the module and captures every name taken so far,
+//   as a first call would, and then does nothing more; a load that throws captures nothing, so the next prepare or call tries again.
+//   A read that is acquired ahead of its first call (an export taken off its module) calls it then, so the read itself loads nothing
+//   while it runs: a `require` resolves and reads the module's file, which a host with no disk refuses. Each group has its own
+//   prepare, and preparing one loads no other.
 // Only FUNCTIONS may be taken this way: a constant or a class read through it would silently become a forwarder. A function that
 // is EXPORTED again (whose identity, arity or constructibility a caller can see) must not be taken through it either: export it with
 // a getter that returns the module's own function.
+// The key a group's prepare is taken by: a symbol, so it can never be the name of a function the module exports.
+const PREPARE = Symbol('lazyFunctions.prepare');
+
 function lazyFunctions(load) {
   const forwarders = new Map();
   let captured = null;
@@ -26,8 +34,12 @@ function lazyFunctions(load) {
     }
     return captured;
   };
+  const prepare = () => {
+    capture();
+  };
   return new Proxy(Object.create(null), {
     get(_, name) {
+      if (name === PREPARE) return prepare;
       if (typeof name !== 'string') return undefined;
       if (!forwarders.has(name)) {
         // The object literal names the forwarder after the export, so a stack trace or `fn.name` reads as the export's own name.
@@ -65,4 +77,4 @@ function lazyExport(target, name, read) {
   });
 }
 
-module.exports = { lazyFunctions, lazyExport };
+module.exports = { lazyFunctions, lazyExport, PREPARE };

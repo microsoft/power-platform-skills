@@ -1514,6 +1514,10 @@ test('the guard sees each form a read\'s name takes, and each use of a family ou
     'a producer of families': ['const { FAMILIES, mapFamilies } = require(\'./support/sdk-families.js\'); mapFamilies(sdk, (m) => m); sdk[FAMILIES];', ['an unlisted use of FAMILIES', 'an unlisted use of mapFamilies']],
     'a read named to a call': ['Reflect.get(h, \'queryRecords\'); has(\'getRecord\');', ['the read queryRecords named to a call', 'the read getRecord named to a call']],
     'a write through the lazy adapter': ['const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst lazy = lazyFunctions(() => require(\'./support/sdk-families.js\'));\nlazy.familiesOf(sdk).schema.createTable({});', ['the write createTable reached through the schema family']],
+    // Only the adapter's own PREPARE (by binding) may be destructured off it as a computed key; any other computed key is a use outside the grammar.
+    'a run-time key off the lazy adapter': ['const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst { familiesOf: fo, [key]: other } = lazyFunctions(() => require(\'./support/sdk-families.js\'));', ['an unlisted use of sdk-families.js']],
+    'a local PREPARE off the lazy adapter': ['const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst PREPARE = Symbol(\'p\');\nconst { familiesOf: fo, [PREPARE]: load } = lazyFunctions(() => require(\'./support/sdk-families.js\'));', ['an unlisted use of sdk-families.js']],
+    'the PREPARE key bound to a pattern': ['const { lazyFunctions, PREPARE } = require(\'./support/lazy-functions.js\');\nconst { familiesOf: fo, [PREPARE]: { load } } = lazyFunctions(() => require(\'./support/sdk-families.js\'));', ['an unlisted use of sdk-families.js']],
   };
   for (const [what, [text, want]] of Object.entries(flagged)) assert.deepEqual(findingsOf(`${PLANT}${text}`).sort(), [...want].sort(), `${what}: ${text}`);
   // Spelling is not proof: a local familiesOf that is not sdk-families.js's leaves the read a read by name.
@@ -1529,6 +1533,8 @@ test('the guard sees each form a read\'s name takes, and each use of a family ou
     'if (typeof familiesOf(sdk).records.queryRecords !== \'function\') {}',
     'memberAt(sdk, \'getRecord\');',
     'const { lazyFunctions } = require(\'./support/lazy-functions.js\');\nconst lazy = lazyFunctions(() => require(\'./support/sdk-families.js\'));\nlazy.familiesOf(sdk).records.queryRecords(\'a\', {});',
+    // The lazy adapter's prepare, taken beside the selector: a read acquired ahead loads the selector before its first call.
+    'const { lazyFunctions, PREPARE } = require(\'./support/lazy-functions.js\');\nconst { familiesOf: fo, [PREPARE]: loadFamilies } = lazyFunctions(() => require(\'./support/sdk-families.js\'));\nloadFamilies(); fo(sdk).records.queryRecords(\'a\', {});',
     'port.queryRecords = async () => [];',
     'const port = { queryRecords: async () => [], getRecord() { return null; } };',
     'const names = [\'queryRecords\', \'getRecord\'];',

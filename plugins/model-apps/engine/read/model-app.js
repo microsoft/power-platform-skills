@@ -7,25 +7,25 @@
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { hydrateSpec, readParseUrl } = require('../features/app/hydrate-spec.js');
 const { createPageViews } = require('../features/pages/typescript-views.js');
-const { fetchSitemap, sitemapGenPages, appNavigationMatchesSitemap } = require('../features/app/sitemap-pages.js');
+const { fetchSitemap, sitemapGenPages, appNavigationMatchesSitemap, prepareReads: prepareSitemapReads } = require('../features/app/sitemap-pages.js');
 const { sitemapEntityTables } = require('../contract/app-spec.js');
-const { readAppComponentInventory, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor } = require('../managed/app-components.js');
+const { readAppComponentInventory, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { DEFAULT_MAX_SIZE_KB } = require('../contract/column-types.js');
 const { setSchemaFeaturesFloor } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
-const { classifyThemeLogo, downloadPublisherPrefix, droppedSubareaCount, iconWebResources, recoverAppSolution } = require('./app-assets.js');
+const { classifyThemeLogo, downloadPublisherPrefix, droppedSubareaCount, iconWebResources, recoverAppSolution, prepareReads: prepareAssetReads } = require('./app-assets.js');
 const { collectGlobalChoices, downloadCapabilities, finalizeGlobalChoices, partialReadWarnings, untypedColumnNames, untypedColumnWarnings } = require('./table-columns.js');
-const { collectSitemap, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, readDescriptionInventory } = require('./app-inventory.js');
-const { compareNotes, validatedDownloadConcurrency } = require('./download-basics.js');
-const { entityFromMetadata, readEntityWithDescriptions } = require('./tables.js');
+const { collectSitemap, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, readDescriptionInventory, prepareReads: prepareInventoryReads } = require('./app-inventory.js');
+const { compareNotes, validatedDownloadConcurrency, prepareReads: prepareBasicReads } = require('./download-basics.js');
+const { entityFromMetadata, readEntityWithDescriptions, prepareReads: prepareTableReads } = require('./tables.js');
 const { memoryPageSink } = require('./page-tree.js');
 const { notRoundTrippedReport, notRoundTrippedWarning } = require('./omissions-report.js');
 const { preserveAuthoredLanguageCodeFrom, priorSpecName, priorSpecReaders } = require('./prior-spec.js');
 const { reportWithheld } = require('./prior-snapshot.js');
 const { isThenable } = require('../support/thenable.js');
-const { readAppPages } = require('./app-pages.js');
-const { readDashboards } = require('./dashboards.js');
-const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js'); const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js'));
+const { readAppPages, prepareReads: preparePageReads } = require('./app-pages.js');
+const { readDashboards, prepareReads: prepareDashboardReads } = require('./dashboards.js');
+const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js'); const { lazyFunctions, lazyExport, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js'));
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
 // membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:
@@ -597,4 +597,4 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   return { ok: true, spec, pages, entities, webResources, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, dashboardWarnings, notRoundTripped, relationships, relationshipsSkipped, publisher: { prefix: solution.publisherPrefix, resolved: solution.prefixResolved }, ...(navIdsLeft.length ? { navIdsLeft } : {}), ...(pageBindings ? { pageBindings } : {}), ...(solutionCandidates ? { solutionCandidates } : {}), ...(fieldSecurityOmitted.length ? { fieldSecurityProfiles: { omitted: fieldSecurityOmitted } } : {}), ...(deferReport ? { deferredReport: { inventory: capturedInventory, membershipNotes } } : {}) };
 }
 
-module.exports = { readModelApp };
+/* readModelApp is handed out through a getter that, when the read is acquired, loads the family selector of this file and of every file it reads through, so its first call loads nothing (engine/support/lazy-functions.js PREPARE) */ function prepareReads() { loadFamilies(); prepareComponentReads(); prepareSitemapReads(); prepareAssetReads(); prepareInventoryReads(); prepareBasicReads(); prepareTableReads(); preparePageReads(); prepareDashboardReads(); } module.exports = { readModelApp: undefined }; lazyExport(module.exports, 'readModelApp', () => { prepareReads(); return readModelApp; });
