@@ -10,7 +10,8 @@
 //     (scanCore); an unminified build is refused, since it folds NODE_ENV to the other branch;
 //   - the compiler evidence behind a page-compiler identity alias: a change to compiled code, a dependency, a resolution edge, an
 //     option, the TypeScript transform or the Node loader breaks equivalence; two scratch folders of one tree agree.
-// And the committed files are held to what the build recorded: the shipped core's free reads, and the provenance's steps and alias.
+// And the committed files are held to what the build recorded: the shipped core's free reads, and the provenance's steps and alias;
+// and a build that held its error constructors' spellings can be the next build's prior (build.js --prior).
 //
 // The drift guard needs only the TypeScript the plugin vendors. The scan and the evidence need esbuild and ESLint, which only the
 // vendor build installs (`npm ci` in plugins/model-apps/scripts/_vendor-build): those cases skip without them, except where
@@ -361,4 +362,87 @@ test('the provenance records the replaced build\'s identity as an alias, not equ
   // replaced build's host bootstrap: the compiled code, its dependencies and its resolution are the same, which is why `equivalent`
   // is decided by every digest and not by the code alone.
   assert.deepEqual(evidenceDifferences(alias.evidence, evidence), ['core.options', 'node.options']);
+});
+
+// ---- This build as the next build's prior ---------------------------------------------------------------------------------------
+
+// A build that holds its error constructors' spellings (error-names.js holdErrorNames) ships a core whose offsets no longer match
+// the map esbuild wrote for it, so the build after it (build.js --prior <this checkout>) can attribute that core's constructors only
+// through the translation the hold returned. A synthetic checkout in the shape prior-build.js reads, whose build-sdk.js holds its
+// core's spellings with the real holdErrorNames and returns what this build's build-sdk.js returns (the map, and `coreMapped`).
+const PRIOR_SDK = {
+  ...EVIDENCE_TREE,
+  'packages/cds-maker-sdk/src/errors.ts': [
+    'export class SampleError extends Error { constructor(message?: string) { super(message); this.name = new.target.name; } }',
+    'export class MissingError extends SampleError { readonly status = 404; }',
+    'export class RefusedError extends SampleError { readonly status = 403; }',
+    '',
+  ].join('\n'),
+  'packages/cds-maker-sdk/src/entry.ts': 'export { compile } from "./adapters/GenPageAdapter";\nexport * from "./errors";\n',
+};
+const priorBuildSdk = () => `'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require(${JSON.stringify(path.join(BUILD_DIR, 'node_modules', 'typescript'))});
+const { holdErrorNames } = require(${JSON.stringify(path.join(BUILD_DIR, 'error-names.js'))});
+const CORE_FILE = 'core.cjs';
+const NODE_FILE = 'node.cjs';
+async function buildSdk({ esbuild, sdkRoot, outDir, errorNames }) {
+  const common = { absWorkingDir: sdkRoot, bundle: true, write: false, logLevel: 'silent', format: 'cjs', minify: true, metafile: true, sourcemap: 'external' };
+  const core = await esbuild.build({ ...common, entryPoints: ['packages/cds-maker-sdk/src/entry.ts'], outfile: path.join(outDir, CORE_FILE), platform: 'browser', target: 'es2021' });
+  const node = await esbuild.build({ ...common, entryPoints: ['packages/cds-maker-sdk/src/node/entry.ts'], outfile: path.join(outDir, NODE_FILE), platform: 'node', target: 'node18' });
+  const text = (result, name) => result.outputFiles.find((f) => path.basename(f.path) === name).text;
+  const coreMap = JSON.parse(text(core, CORE_FILE + '.map'));
+  const held = errorNames ? holdErrorNames(ts, text(core, CORE_FILE), coreMap, errorNames, { sdkRoots: [sdkRoot] }) : { code: text(core, CORE_FILE), refusals: [] };
+  if (held.refusals.length) throw new Error(held.refusals.join('; '));
+  fs.writeFileSync(path.join(outDir, CORE_FILE), held.code);
+  fs.writeFileSync(path.join(outDir, NODE_FILE), text(node, NODE_FILE));
+  return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMap, coreMapped: held.mapped };
+}
+module.exports = { CORE_FILE, NODE_FILE, buildSdk };
+`;
+
+test('this build, used as the next build\'s prior, gives its error constructors\' held spellings: every one attributed, none refused', TOOLS, async () => {
+  needTools();
+  const ts = require(path.join(BUILD_DIR, 'node_modules', 'typescript'));
+  const { errorConstructors, errorNameDifferences } = require(path.join(BUILD_DIR, 'error-names.js'));
+  const { buildPrior } = require(path.join(BUILD_DIR, 'prior-build.js'));
+  const sdkRoot = makeTempDir('prior-sdk-');
+  write(sdkRoot, PRIOR_SDK);
+  const checkout = makeTempDir('prior-checkout-');
+  const buildDir = path.join(checkout, 'plugins', 'model-apps', 'scripts', '_vendor-build');
+  const vendorDir = path.join(checkout, 'plugins', 'model-apps', 'scripts', 'vendor');
+  write(buildDir, { 'build-sdk.js': priorBuildSdk() });
+  const stub = require(path.join(buildDir, 'build-sdk.js'));
+
+  // The minifier's spellings, then a recorded spelling for each that differs from it, so the hold renames every constructor.
+  const plain = await stub.buildSdk({ esbuild, sdkRoot, outDir: makeTempDir('prior-plain-'), errorNames: null });
+  const found = errorConstructors(ts, fs.readFileSync(plain.coreFile, 'utf8'), plain.coreMap, { sdkRoots: [sdkRoot] });
+  assert.deepEqual(found.refusals, []);
+  assert.equal(found.constructors.length, 3, 'the three error classes');
+  const recorded = Object.fromEntries(found.constructors.map((c, i) => {
+    const spelling = `Held${i}`;
+    assert.notEqual(spelling, c.spelling);
+    return [c.digest, { spelling, instanceName: spelling, instanceConstructorName: spelling }];
+  }));
+
+  // The checkout's committed build: the held core, and the provenance recording it.
+  const shipped = await stub.buildSdk({ esbuild, sdkRoot, outDir: makeTempDir('prior-shipped-'), errorNames: recorded });
+  const record = (file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    return { sha256: require('node:crypto').createHash('sha256').update(text).digest('hex'), bytes: Buffer.byteLength(text) };
+  };
+  const tsVendor = typescriptVendor('var ts = 1;\n');
+  fs.mkdirSync(vendorDir, { recursive: true });
+  fs.cpSync(path.join(tsVendor.dir, 'typescript'), path.join(vendorDir, 'typescript'), { recursive: true });
+  fs.writeFileSync(path.join(vendorDir, 'cds-maker-sdk.provenance.json'), JSON.stringify({
+    esbuildVersion: require(path.join(BUILD_DIR, 'node_modules', 'esbuild', 'package.json')).version,
+    files: { [stub.CORE_FILE]: record(shipped.coreFile), [stub.NODE_FILE]: record(shipped.nodeFile) },
+    errorConstructorNames: recorded,
+    identityAliases: [],
+  }));
+
+  const prior = await buildPrior({ checkout, esbuild, sdkRoot, outDir: makeTempDir('prior-out-') });
+  assert.equal(Object.keys(prior.errorNames).length, 3);
+  assert.deepEqual(errorNameDifferences(recorded, prior.errorNames), []);
 });
