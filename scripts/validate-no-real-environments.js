@@ -139,11 +139,25 @@ function listTrackedFiles() {
   return out.split('\0').filter(Boolean);
 }
 
-function scanText(content) {
+// npm copies a package's registry deprecation notice into package-lock.json verbatim, e.g.
+//   "deprecated": "Old versions of glob are not supported, ... by contacting <maintainer address>",
+// so a lockfile line of exactly that key carries the package maintainer's published contact, not
+// anything of ours. Only the e-mail rule is skipped on it; the host and tenant rules still apply, and
+// every other lockfile line is judged as usual. See:
+// https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json#packages
+const LOCKFILE_DEPRECATED_LINE = /^\s*"deprecated":\s*"/;
+
+function isLockfile(relPath) {
+  return typeof relPath === 'string' && path.basename(relPath) === 'package-lock.json';
+}
+
+function scanText(content, { relPath } = {}) {
   const violations = [];
+  const lockfile = isLockfile(relPath);
   const lines = content.split(/\r?\n/);
   lines.forEach((line, index) => {
     const lineNo = index + 1;
+    const skipEmail = lockfile && LOCKFILE_DEPRECATED_LINE.test(line);
 
     for (const [, subdomain] of line.matchAll(HOST_RE)) {
       if (!isPlaceholder(subdomain)) {
@@ -160,7 +174,7 @@ function scanText(content) {
       }
     }
 
-    for (const [, domain] of line.matchAll(EMAIL_RE)) {
+    for (const [, domain] of skipEmail ? [] : line.matchAll(EMAIL_RE)) {
       if (!isPlaceholderEmailDomain(domain)) {
         violations.push({ line: lineNo, detail: `real-looking e-mail domain "${domain}"` });
       }
@@ -193,7 +207,7 @@ function main() {
       continue;
     }
 
-    for (const v of scanText(content)) {
+    for (const v of scanText(content, { relPath })) {
       violations.push({ file: relPath, ...v });
     }
   }
