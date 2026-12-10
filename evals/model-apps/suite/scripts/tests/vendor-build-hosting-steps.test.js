@@ -285,6 +285,21 @@ test('compiler evidence: every option the build was handed is evidence - a defin
   await differs(() => evidenceOf({}, { core: { outfile: path.join(makeTempDir('vendor-evidence-out-'), 'other.js') } }), ['core.options']);
 });
 
+test('compiler evidence: only path-valued options are normalised - a banner or footer that reads like a path is source text, compared as written', TOOLS, async () => {
+  needTools();
+  // Each text starts with '/' and names a folder under /packages/, so it reads as an absolute path - but it is code the build emits.
+  const banner = (value) => ({ banner: { js: `/**/globalThis.x=${JSON.stringify(value)};/* /packages/cds-maker-sdk/src */` } });
+  const footer = (value) => ({ footer: { js: `/**/globalThis.y=${JSON.stringify(value)};/* /packages/cds-maker-sdk/src */` } });
+  const a = await evidenceOf({}, { core: banner('xA'), node: footer('yA') });
+  assert.deepEqual(evidenceDifferences(a, await evidenceOf({}, { core: banner('xA'), node: footer('yA') })), []);
+  const b = await evidenceOf({}, { core: banner('xB'), node: footer('yA') });
+  assert.deepEqual(evidenceDifferences(a, b), ['core.options']);
+  assert.deepEqual(evidenceDifferences(a, await evidenceOf({}, { core: banner('xA'), node: footer('yB') })), ['node.options']);
+  const identity = { sdkCoreSha256: 'c'.repeat(64), sdkNodeSha256: 'd'.repeat(64), typescriptVersion: '5.0.0', typescriptSha256: 'a'.repeat(64) };
+  const aliases = identityAliasesAfter({ identity, evidence: a, identityAliases: [] }, { ...identity, sdkCoreSha256: 'e'.repeat(64), evidence: b });
+  assert.equal(aliases[0].equivalent, false);
+});
+
 test('compiler evidence refuses an option it cannot record (a function other than a plugin), rather than leave it out', TOOLS, async () => {
   needTools();
   const root = makeTempDir('vendor-evidence-');
