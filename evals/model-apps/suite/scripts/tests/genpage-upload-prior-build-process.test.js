@@ -103,6 +103,17 @@ for (const [name, shape] of Object.entries(RESUMED)) {
   });
 }
 
+test('an update whose bind an earlier build\'s record wins sends the reads of a refusal before the bind, then only its read of the page it updates', () => {
+  const before = PRIOR['retry-update-other-source'].sent;
+  const answer = run('race-update');
+  assert.strictEqual(JSON.parse(answer.stdout).code, 'GENPAGE_TURN_STATE_INCOMPLETE');
+  assert.deepStrictEqual(answer.sent.slice(0, before.length), before);
+  const rest = answer.sent.slice(before.length);
+  assert.ok(rest.length > 0, 'the update reads its page before it binds');
+  // The page's row, its files and their contents, and its conversation: the read an update compares with the base marker, made before the bind.
+  for (const line of rest) assert.match(line, /^GET \/(uxagentprojects\(55555555-5555-4555-8555-555555555555\)|uxagentprojectfiles|agentconversationmessages)[?(/]/);
+});
+
 for (const name of ['retry-other-source', 'retry-update-other-source', 'retry-solution-other', 'race-other', 'race-update-other', 'retry-update-deployed-changed']) {
   test(`a turn the earlier build bound, run with another request or refused before the turn is looked at (${name}), answers as that build did`, () => {
     assert.deepStrictEqual(run(name), PRIOR[name]);
