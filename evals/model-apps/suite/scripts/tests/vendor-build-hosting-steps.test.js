@@ -97,6 +97,28 @@ test('the drift guard refuses an import of a redirected package, or of a subpath
   assert.deepEqual(redirectDifferences(metafile('node_modules/shell-telemetry-extra/index.js', 'shell-telemetry-extra'), redirects, cwd), []);
 });
 
+// Where the shim is, is a question about files, not spellings: on a case-sensitive file system SHIM.ts is another file than
+// shim.ts, and an import that reached it did not reach the shim; on a case-insensitive one the two spellings name one file.
+// The test makes a folder case-sensitive where the platform lets it (Windows: fsutil, on its own temporary folder only), and
+// otherwise runs the branch its file system has - so each CI platform proves the half it can.
+test('the drift guard compares the resolved shim as a file: another file whose name differs only in case is not the shim', () => {
+  const dir = makeTempDir('redirect-case-');
+  if (process.platform === 'win32') require('node:child_process').spawnSync('fsutil', ['file', 'setCaseSensitiveInfo', dir, 'enable'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(dir, 'shim.ts'), 'export const shim = 1;\n');
+  const caseSensitive = !fs.existsSync(path.join(dir, 'SHIM.ts'));
+  const redirects = { 'shell-telemetry': path.join(dir, 'shim.ts') };
+  const metafile = (resolved) => ({ inputs: { 'a.ts': { imports: [{ path: resolved, kind: 'import-statement', original: 'shell-telemetry' }] } } });
+  assert.deepEqual(redirectDifferences(metafile('shim.ts'), redirects, dir), []);
+  if (caseSensitive) {
+    fs.writeFileSync(path.join(dir, 'SHIM.ts'), 'export const shim = 2;\n');
+    assert.match(redirectDifferences(metafile('SHIM.ts'), redirects, dir).join('\n'), /resolved to SHIM\.ts, not the SDK's shim/);
+  } else {
+    assert.deepEqual(redirectDifferences(metafile('SHIM.ts'), redirects, dir), [], 'one file, spelled in another case');
+    fs.writeFileSync(path.join(dir, 'other.ts'), 'export const shim = 2;\n');
+    assert.match(redirectDifferences(metafile('other.ts'), redirects, dir).join('\n'), /resolved to other\.ts, not the SDK's shim/);
+  }
+});
+
 test('the provenance records the steps the build applied, in the inventory\'s order, and digests of the inventory and the step sources it took them from', () => {
   const { hostingSteps } = provenance();
   assert.deepEqual(hostingSteps.factories, ['hostedRedirectPlugin', 'unbundledSeamPlugin', 'hostGlobalsPlugin', 'loadTimeTimerPlugin', 'designerUuidPlugin']);
