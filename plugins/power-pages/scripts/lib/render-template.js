@@ -64,18 +64,7 @@ function renderTemplate({
   // Context is part of the placeholder because one source value can appear in both
   // HTML and JavaScript. Bare string placeholders default to HTML text encoding;
   // structured values default to JSON. RAW is reserved for code-owned markup.
-  const templateData = {
-    ...data,
-    CSP_NONCE: crypto.randomBytes(16).toString('base64'),
-  };
-  const result = template.replace(PLACEHOLDER_RE, (placeholder, explicitContext, key) => {
-    if (!(key in templateData)) {
-      return placeholder;
-    }
-
-    const context = explicitContext || (typeof templateData[key] === 'string' ? 'HTML' : 'JSON');
-    return renderValue(templateData[key], context);
-  });
+  const result = fillTemplate(template, data);
 
   // Warn about any unreplaced placeholders (helps catch typos)
   const remaining = result.match(PLACEHOLDER_RE);
@@ -123,6 +112,24 @@ function renderTemplate({
   if (emitStatus && !quiet) {
     console.log(JSON.stringify({ status: 'ok', output: outputPath }));
   }
+}
+
+// Same placeholder substitution renderTemplate() performs, returning the HTML instead of
+// writing it, for callers that compose or test the output in memory. Unknown
+// placeholders are left in place (renderTemplate warns about them).
+function fillTemplate(template, data) {
+  const templateData = {
+    ...data,
+    CSP_NONCE: crypto.randomBytes(16).toString('base64'),
+  };
+  return template.replace(PLACEHOLDER_RE, (placeholder, explicitContext, key) => {
+    if (!(key in templateData)) {
+      return placeholder;
+    }
+
+    const context = explicitContext || (typeof templateData[key] === 'string' ? 'HTML' : 'JSON');
+    return renderValue(templateData[key], context);
+  });
 }
 
 function escapeHtml(value) {
@@ -182,6 +189,7 @@ function parseArgs(argv) {
 
 module.exports = {
   renderTemplate,
+  fillTemplate,
   parseArgs,
   escapeHtml,
   escapeHtmlAttribute,

@@ -1,0 +1,388 @@
+{
+  "axeVersion": "4.13.0",
+  "rules": [
+    {
+      "id": "area-alt",
+      "criteria": [
+        "2.4.4",
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-allowed-attr",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-braille-equivalent",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-command-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-conditional-attr",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-deprecated-role",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-hidden-body",
+      "criteria": [
+        "1.3.1",
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-hidden-focus",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-input-field-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-meter-name",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "aria-progressbar-name",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "aria-prohibited-attr",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-required-attr",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-required-children",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "aria-required-parent",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "aria-roles",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-tab-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-toggle-field-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-tooltip-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-valid-attr",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "aria-valid-attr-value",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "autocomplete-valid",
+      "criteria": [
+        "1.3.5"
+      ]
+    },
+    {
+      "id": "avoid-inline-spacing",
+      "criteria": [
+        "1.4.12"
+      ]
+    },
+    {
+      "id": "blink",
+      "criteria": [
+        "2.2.2"
+      ]
+    },
+    {
+      "id": "button-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "bypass",
+      "criteria": [
+        "2.4.1"
+      ]
+    },
+    {
+      "id": "color-contrast",
+      "criteria": [
+        "1.4.3"
+      ]
+    },
+    {
+      "id": "definition-list",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "dlitem",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "document-title",
+      "criteria": [
+        "2.4.2"
+      ]
+    },
+    {
+      "id": "duplicate-id-aria",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "form-field-multiple-labels",
+      "criteria": [
+        "3.3.2"
+      ]
+    },
+    {
+      "id": "frame-focusable-content",
+      "criteria": [
+        "2.1.1"
+      ]
+    },
+    {
+      "id": "frame-title",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "frame-title-unique",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "html-has-lang",
+      "criteria": [
+        "3.1.1"
+      ]
+    },
+    {
+      "id": "html-lang-valid",
+      "criteria": [
+        "3.1.1"
+      ]
+    },
+    {
+      "id": "html-xml-lang-mismatch",
+      "criteria": [
+        "3.1.1"
+      ]
+    },
+    {
+      "id": "image-alt",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "input-button-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "input-image-alt",
+      "criteria": [
+        "1.1.1",
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "label",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "link-in-text-block",
+      "criteria": [
+        "1.4.1"
+      ]
+    },
+    {
+      "id": "link-name",
+      "criteria": [
+        "2.4.4",
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "list",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "listitem",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "marquee",
+      "criteria": [
+        "2.2.2"
+      ]
+    },
+    {
+      "id": "meta-refresh",
+      "criteria": [
+        "2.2.1"
+      ]
+    },
+    {
+      "id": "meta-viewport",
+      "criteria": [
+        "1.4.4"
+      ]
+    },
+    {
+      "id": "nested-interactive",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "no-autoplay-audio",
+      "criteria": [
+        "1.4.2"
+      ]
+    },
+    {
+      "id": "object-alt",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "role-img-alt",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "scrollable-region-focusable",
+      "criteria": [
+        "2.1.1",
+        "2.1.3"
+      ]
+    },
+    {
+      "id": "select-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "server-side-image-map",
+      "criteria": [
+        "2.1.1"
+      ]
+    },
+    {
+      "id": "summary-name",
+      "criteria": [
+        "4.1.2"
+      ]
+    },
+    {
+      "id": "svg-img-alt",
+      "criteria": [
+        "1.1.1"
+      ]
+    },
+    {
+      "id": "target-size",
+      "criteria": [
+        "2.5.8"
+      ]
+    },
+    {
+      "id": "td-headers-attr",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "th-has-data-cells",
+      "criteria": [
+        "1.3.1"
+      ]
+    },
+    {
+      "id": "valid-lang",
+      "criteria": [
+        "3.1.2"
+      ]
+    },
+    {
+      "id": "video-caption",
+      "criteria": [
+        "1.2.2"
+      ]
+    }
+  ]
+}

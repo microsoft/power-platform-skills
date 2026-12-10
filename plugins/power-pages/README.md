@@ -52,10 +52,10 @@ validation and retains a manual restart fallback when automation is unavailable.
 
 ## Skills
 
-The plugin provides 41 skills: 40 user-invocable skills and one model-only worker.
+The plugin provides 42 skills: 41 user-invocable skills and one model-only worker.
 They cover the full lifecycle of a Power Pages site - scaffolding,
 non-SPA authoring, deployment, data modeling, backend integration, authentication, localization,
-ALM and CI/CD, security review, performance analysis, testing, auditing, and platform migrations. Each user-invocable
+ALM and CI/CD, security review, performance analysis, testing, accessibility, auditing, and platform migrations. Each user-invocable
 skill is invoked conversationally - just describe what you want to do.
 Governance remains temporarily disabled pending Product approval and is not included in these counts.
 
@@ -583,6 +583,21 @@ Adds search engine optimization artifacts: `robots.txt`, `sitemap.xml`, and meta
 - Generates sitemap with production URLs
 - Adds viewport, charset, description, and social sharing meta tags
 
+#### `/audit-accessibility`
+
+> "Check my site for accessibility issues"
+
+Finds accessibility barriers on your deployed or local site and helps you fix them, so more people can use it.
+
+- Crawls your pages on desktop and mobile layouts, and audits menus, dialogs, tabs, and form validation that only appear after interaction
+- Combines axe-core WCAG 2.2 A/AA rules with keyboard, focus, reflow, text-resize, motion, and page-title checks
+- Links every issue to its success criterion in the W3C [WCAG 2.2 quick reference](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa) (Levels A and AA), quotes W3C's wording, and points to W3C's documented failures and techniques
+- Shows the status of all 55 WCAG 2.2 Level A and AA criteria, and turns every criterion automation can't confirm into a manual checklist
+- Produces matching Markdown and HTML reports in the same design as the plugin's other reports
+- Optionally audits signed-in pages — you sign in yourself, and the session is deleted when the audit ends
+- Writes a prioritized report to `docs/accessibility/`, maps issues to your source files, and offers fixes for your approval
+- Never submits forms or deploys changes without your permission
+
 #### `/analyze-performance`
 
 > "Check my site for performance anti-patterns"
@@ -690,14 +705,15 @@ A common end-to-end workflow looks like this:
 13. /add-seo                →  Search engine optimization
 14. /deploy-site            →  Push final changes live
 15. /test-site              →  Runtime smoke test on the live URL
-16. /security-review        →  Full security review (headers, firewall, scan, permissions)
-17. /plan-alm               →  Plan multi-environment promotion (planning only - produces the plan)
-18. /setup-solution         →  Package the site into a Dataverse solution
-19. /setup-pipeline         →  Set up the Power Platform pipeline
-20. /deploy-pipeline        →  Promote through staging → production (run per stage)
+16. /audit-accessibility    →  Accessibility audit across pages and interactive UI
+17. /security-review        →  Full security review (headers, firewall, scan, permissions)
+18. /plan-alm               →  Plan multi-environment promotion (planning only - produces the plan)
+19. /setup-solution         →  Package the site into a Dataverse solution
+20. /setup-pipeline         →  Set up the Power Platform pipeline
+21. /deploy-pipeline        →  Promote through staging → production (run per stage)
 ```
 
-> Steps 17–19 are the execution sequence `/plan-alm` recommends — you run them yourself; each detects the approved plan and keeps it updated. `/plan-alm` never runs them for you.
+> Steps 19–21 are the execution sequence `/plan-alm` recommends — you run them yourself; each detects the approved plan and keeps it updated. `/plan-alm` never runs them for you.
 
 Steps can be run independently — you don't need to follow this exact order. Each skill checks its own prerequisites and will tell you if something is missing. If something goes wrong, `/diagnose-deployment` pattern-matches deployment errors and `/report-issue` opens a pre-filled GitHub issue.
 
