@@ -98,6 +98,7 @@ function rejectionCases() {
   add("old vote field", (e) => { p(e).issues[0].vote = "up"; });
   add("schema version 1", (e) => { p(e).schemaVersion = 1; });
   add("text as dimension", (e) => { p(e).issues[0].dimension = SECRET; });
+  add("array dimension", (e) => { const i = p(e).issues[0]; i.dimension = [i.dimension]; });
   add("wrong category for dimension", (e) => { const i = p(e).issues[0]; i.category = i.category === "correctness" ? "over-exposure" : "correctness"; });
   add("unknown severity", (e) => { p(e).issues[0].severity = "critical"; });
   add("unsorted issues", (e) => { p(e).issues.reverse(); });
@@ -436,6 +437,7 @@ test("resolve-fix-selection accepts full issue titles copied from the report, ne
     minor("IS1", "internal-consistency", "Feedback deadbeef faced config drift"),
     minor("IS2", "internal-consistency", "Duplicate title here"),
     minor("IS3", "internal-consistency", "Duplicate title here"),
+    minor("IS4", "internal-consistency", "No plan"),
   ];
   const reportPath = path.join(dir, "permissions-audit.html");
   fs.writeFileSync(reportPath,
@@ -446,7 +448,7 @@ test("resolve-fix-selection accepts full issue titles copied from the report, ne
       categories: [
         { name: "Over-Exposure (Security)", score: scoreFromIssues(1, 2) },
         { name: "Under-Exposure (Usability & Coverage)", score: 5 },
-        { name: "Correctness (Validity & Alignment)", score: scoreFromIssues(0, 3) },
+        { name: "Correctness (Validity & Alignment)", score: scoreFromIssues(0, 4) },
       ],
       verdictReason: "Needs revision due to major issues such as customers reading internal agent notes.",
       reportPaths: [],
@@ -477,6 +479,13 @@ test("resolve-fix-selection accepts full issue titles copied from the report, ne
   r = resolve("Feedback deadbeef faced config drift");
   assert.deepEqual(ids(r), ["IS1"]);
   assert.deepEqual(r.unknown, [], "hex-looking words inside a title are not treated as ids");
+
+  r = resolve("No plan");
+  assert.deepEqual(ids(r), ["IS4"], "a short title matches as a whole line");
+  r = resolve("Please fix these:\n- No plan.\n2) Unused permission");
+  assert.deepEqual(ids(r), ["PC1", "IS4"], "bullets, numbering, and trailing punctuation are allowed around a whole-line title");
+  r = resolve("we have no plan yet");
+  assert.deepEqual(ids(r), [], "a short title inside prose does not match");
 
   r = resolve("Duplicate title here");
   assert.deepEqual(ids(r), []);

@@ -581,7 +581,7 @@ function validateFeedbackEvent(envelope) {
     if (typeof i.issueId !== 'string' || !R.issueId.test(i.issueId)) feedbackInvalid('issue_id');
     if (i.issueId <= previous) feedbackInvalid('issue_order');
     previous = i.issueId;
-    if (!Object.prototype.hasOwnProperty.call(FEEDBACK_CATEGORY_OF, i.dimension)) feedbackInvalid('dimension');
+    if (typeof i.dimension !== 'string' || !Object.prototype.hasOwnProperty.call(FEEDBACK_CATEGORY_OF, i.dimension)) feedbackInvalid('dimension');
     if (i.category !== FEEDBACK_CATEGORY_OF[i.dimension]) feedbackInvalid('category');
     if (i.severity !== 'major' && i.severity !== 'minor') feedbackInvalid('severity');
     if (i.useful !== 'yes' && i.useful !== 'no' && i.useful !== null) feedbackInvalid('useful');
@@ -607,6 +607,9 @@ const ANSWERS_STORE_KEY = 'ppAuditAnswers:v5:' + REPORT_ID;
 let answers = {};
 let sentSignature = null;
 let sending = false;
+// Held for the whole Submit (clipboard write + send) so a second click or an
+// answer change cannot interleave; `sending` only drives the "Sending" line.
+let submitting = false;
 let shownFixRequest = null;
 let fixCopied = null;
 let sendError = null;
@@ -640,7 +643,7 @@ function saveAnswers() {
   try { localStorage.setItem(ANSWERS_STORE_KEY, JSON.stringify({ answers: answers, sent: sentSignature })); } catch (e) { /* storage unavailable; answers stay in memory */ }
 }
 function setUseful(issueId, value) {
-  if (!FEEDBACK_ENABLED || !FINDING_OF.has(issueId) || sending) return;
+  if (!FEEDBACK_ENABLED || !FINDING_OF.has(issueId) || submitting) return;
   const a = answerOf(issueId);
   setAnswer(issueId, { useful: a.useful === value ? null : value, fix: a.fix });
   sendError = null;
@@ -649,7 +652,7 @@ function setUseful(issueId, value) {
   renderFeedbackPanel();
 }
 function toggleFix(issueId) {
-  if (!FINDING_OF.has(issueId) || sending) return;
+  if (!FINDING_OF.has(issueId) || submitting) return;
   const a = answerOf(issueId);
   setAnswer(issueId, { useful: a.useful, fix: !a.fix });
   sendError = null;
@@ -710,8 +713,8 @@ function renderFeedbackPanel() {
     ? 'Useful: <strong>' + yes + '</strong> yes &middot; <strong>' + no + '</strong> no &middot; <strong>' + fixCount + '</strong> of ' + ORDERED.length + ' selected to fix'
     : '<strong>' + fixCount + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' selected to fix';
   const btn = document.getElementById('feedbackSubmitBtn');
-  btn.disabled = sending || (!answersState().unsent && fixCount === 0);
-  btn.textContent = sending ? 'Submitting\u2026' : 'Submit';
+  btn.disabled = submitting || (!answersState().unsent && fixCount === 0);
+  btn.textContent = submitting ? 'Submitting\u2026' : 'Submit';
   renderSubmitResult();
 }
 function randomUuid() {
@@ -791,15 +794,18 @@ async function copyFixRequest() {
   renderSubmitResult();
 }
 async function submitFeedback() {
-  if (sending) return;
+  if (submitting) return;
+  submitting = true;
   const { signature, unsent } = answersState();
+  renderFeedbackPanel();
   if (fixIds().length > 0) await copyFixRequest();
-  if (!unsent) { renderFeedbackPanel(); return; }
+  if (!unsent) { submitting = false; renderFeedbackPanel(); return; }
   sendError = null;
   sending = true;
   renderFeedbackPanel();
   const result = await sendAnswers();
   sending = false;
+  submitting = false;
   if (result === 'sent') {
     sentSignature = signature;
     saveAnswers();
@@ -865,10 +871,21 @@ function renderFindings() {
     html = '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:14px;">No issues for this filter.</div>';
   }
   const open = new Set(Array.from(c.querySelectorAll('.finding-card.expanded')).map(card => card.id));
+  // Remember the focused answer control so keyboard users keep their place.
+  const active = document.activeElement;
+  const focus = active && c.contains(active) && active.dataset && FEEDBACK_RULES.issueId.test(active.dataset.issueId || '')
+    ? (active.dataset.fix ? '.fix-toggle[data-issue-id="' + active.dataset.issueId + '"]'
+      : active.dataset.useful === 'yes' || active.dataset.useful === 'no'
+        ? '.useful-btn[data-issue-id="' + active.dataset.issueId + '"][data-useful="' + active.dataset.useful + '"]' : null)
+    : null;
   c.innerHTML = html;
   c.querySelectorAll('.finding-card').forEach(card => {
     if (allExpanded || open.has(card.id)) card.classList.add('expanded');
   });
+  if (focus) {
+    const target = c.querySelector(focus);
+    if (target) target.focus({ preventScroll: true });
+  }
 }
 
 // Expand/Collapse All

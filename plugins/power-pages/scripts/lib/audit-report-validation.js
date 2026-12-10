@@ -99,7 +99,10 @@ function validateFindings(findings) {
     if (!finding || typeof finding !== "object" || Array.isArray(finding)) {
       throw new Error("Each FINDINGS entry must be an object.");
     }
-    const prefix = PREFIXES[finding.dimension];
+    // A non-string (for example ["table-coverage"]) would be coerced by the lookup.
+    const prefix = typeof finding.dimension === "string" && Object.prototype.hasOwnProperty.call(PREFIXES, finding.dimension)
+      ? PREFIXES[finding.dimension]
+      : undefined;
     if (!prefix) throw new Error(`Finding ${finding.id} has invalid dimension ${finding.dimension}.`);
     if (!new RegExp(`^${prefix}[1-9][0-9]*$`).test(finding.id)) {
       throw new Error(`Finding ${finding.id} must use the ${prefix} prefix for ${finding.dimension}.`);

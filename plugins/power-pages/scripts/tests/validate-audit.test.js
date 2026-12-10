@@ -220,6 +220,8 @@ test('validates the embedded AUDIT_RUN_ID', (t) => {
 test('rejects malformed findings', (t) => {
   expectFailure(t, { findings: (f) => { f[1].id = 'SP1'; } }, /SP1 must use the IS prefix/);
   expectFailure(t, { findings: (f) => { f[1].dimension = 'unknown'; } }, /invalid dimension unknown/);
+  expectFailure(t, { findings: (f) => { f[1].dimension = ['internal-consistency']; } }, /invalid dimension/);
+  expectFailure(t, { findings: (f) => { f[1].dimension = 'toString'; } }, /invalid dimension/);
   expectFailure(t, { findings: (f) => { f[1].severity = 'info'; } }, /invalid severity info/);
   expectFailure(t, { findings: (f) => { f[1] = { ...f[0] }; } }, /AH1 is listed more than once/);
   expectFailure(t, { findings: (f) => { f[1].fix = ''; } }, /IS1 needs a non-empty fix/);

@@ -11,7 +11,9 @@
 // clipboard. When the pasted text contains a "Fix selected issues: #..." line,
 // only that line is used. Otherwise the text may also contain issue titles
 // copied from the report: a title matches only when it appears in full
-// (case, spacing, and quote/dash style are ignored). Partial titles and
+// (case, spacing, and quote/dash style are ignored). Titles shorter than
+// MIN_TITLE_LENGTH match only as a whole line (an optional bullet or number
+// is allowed), never inside surrounding prose. Partial titles and
 // descriptions in the user's own words never match, so nothing is guessed.
 //
 // Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection "<pasted message>"
@@ -58,20 +60,37 @@ function normalizeText(text) {
 
 // Finds report titles that appear in full in the text, longest first; each
 // match is blanked out so a shorter title inside it cannot also match.
+// Normalized lines of the pasted text, without a leading bullet or number
+// and without surrounding quotes or trailing sentence punctuation.
+function textLines(text) {
+  return new Set(String(text || '').split(/\r?\n/)
+    .map((line) => normalizeText(line)
+      .replace(/^(?:[-*\u2022]|\d+[.)])\s+/, '')
+      .replace(/^["']+|["']+$/g, '')
+      .replace(/[.;,]+$/, '')
+      .trim())
+    .filter(Boolean));
+}
+
 function matchTitles(text, ordered) {
   let remaining = normalizeText(text);
+  const lines = textLines(text);
   const byTitle = new Map();
   for (const entry of ordered) {
     const title = normalizeText(entry.finding.title);
-    if (title.length < MIN_TITLE_LENGTH) continue;
+    if (!title) continue;
     if (!byTitle.has(title)) byTitle.set(title, []);
     byTitle.get(title).push(entry);
   }
   const matched = [];
   const ambiguous = [];
   for (const title of [...byTitle.keys()].sort((a, b) => b.length - a.length)) {
-    if (!remaining.includes(title)) continue;
-    remaining = remaining.split(title).join(' '.repeat(title.length));
+    if (title.length < MIN_TITLE_LENGTH) {
+      if (!lines.has(title)) continue;
+    } else {
+      if (!remaining.includes(title)) continue;
+      remaining = remaining.split(title).join(' '.repeat(title.length));
+    }
     const entries = byTitle.get(title);
     if (entries.length > 1) ambiguous.push(entries[0].finding.title);
     else matched.push(entries[0]);
