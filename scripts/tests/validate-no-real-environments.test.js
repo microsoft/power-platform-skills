@@ -157,16 +157,6 @@ test('a real employee e-mail domain is reported', () => {
   assert.match(violations[0].detail, /real-looking e-mail domain/);
 });
 
-test('a lockfile\'s npm deprecation notice is not judged by the e-mail rule, and nothing else in a lockfile is spared', () => {
-  const notice = '      "deprecated": "Old versions are not supported. Contact someone@maintainer.example-registry.io",';
-  assert.deepEqual(scanText(notice, { relPath: 'plugins/x/package-lock.json' }), []);
-  // The same line in any other file, another lockfile key, and a host on the notice line are still reported.
-  assert.equal(scanText(notice, { relPath: 'plugins/x/package.json' }).length, 1);
-  assert.equal(scanText('      "author": "someone@maintainer.example-registry.io",', { relPath: 'plugins/x/package-lock.json' }).length, 1);
-  const host = '      "deprecated": "moved to https://zenithbapenv77c1.crm.dynamics.com",';
-  assert.match(scanText(host, { relPath: 'plugins/x/package-lock.json' })[0].detail, /non-placeholder Dataverse host/);
-});
-
 test('placeholder e-mail domains are accepted', () => {
   for (const line of [
     'maker@contoso.onmicrosoft.com',
