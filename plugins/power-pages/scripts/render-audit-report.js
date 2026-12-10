@@ -9,11 +9,13 @@
  *   SITE_NAME, AUDIT_DESC, SUMMARY, FINDINGS_DATA, INVENTORY_DATA, SCORECARD_DATA (object or null),
  *   AUDIT_RUN_ID (random run id or null)
  *
- * FEEDBACK_CONFIG is computed here, never taken from the data file: issue
+ * REPORT_ID (a random UUID v4 that seeds the report's issue IDs) and
+ * FEEDBACK_CONFIG are computed here, never taken from the data file. Issue
  * voting is enabled only when the report has a run id and plugin telemetry is
  * allowed (not hard-disabled, provisioned, and the user has not opted out).
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { renderTemplate, parseArgs } = require('./lib/render-template');
@@ -36,6 +38,7 @@ try {
   console.error(`Data file not found or not valid JSON: ${dataPath}`);
   process.exit(1);
 }
+data.REPORT_ID = crypto.randomUUID();
 data.FEEDBACK_CONFIG = data.AUDIT_RUN_ID ? resolveFeedbackConfig() : null;
 
 renderTemplate({

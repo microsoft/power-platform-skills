@@ -68,6 +68,7 @@ function reportHtml(findings, scorecard, inventory = [], summary = 'Roles are we
     `const INVENTORY = ${JSON.stringify(inventory)};\n` +
     `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
     `const AUDIT_RUN_ID = ${JSON.stringify(auditRunId)};\n` +
+    'const REPORT_ID = "33333333-3333-4333-8333-333333333333";\n' +
     'const FEEDBACK_CONFIG = null;\n' +
     '</script></body></html>';
 }
@@ -169,6 +170,22 @@ test('requires a brief verdict reason that matches the issue counts', (t) => {
   cleanScorecard.verdictReason = 'No issues found.';
   outcome = runReport(writeReport(projectRoot, { html: reportHtml([], cleanScorecard, [], 'Nothing found. Safe to go.') }));
   assert.equal(outcome.status, 0, outcome.stderr);
+});
+
+test('requires a random REPORT_ID', (t) => {
+  const projectRoot = createTempProject(t);
+  const html = reportHtml(validFindings(), validScorecard());
+  for (const [replacement, pattern] of [
+    ['', /no REPORT_ID data/],
+    ['const REPORT_ID = null;\n', /REPORT_ID must be a random UUID v4/],
+    ['const REPORT_ID = "SITE_SECRET";\n', /REPORT_ID must be a random UUID v4/],
+    ['const REPORT_ID = __JSON_REPORT_ID__;\n', /unreplaced data placeholders/],
+  ]) {
+    const outcome = runReport(writeReport(projectRoot, { html: html.replace(/const REPORT_ID = .*;\n/, replacement) }));
+    assert.equal(outcome.status, 1, outcome.stdout);
+    assert.match(outcome.stderr, pattern);
+    assert.doesNotMatch(outcome.stderr, /SITE_SECRET/);
+  }
 });
 
 test('validates the embedded AUDIT_RUN_ID', (t) => {

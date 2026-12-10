@@ -34,7 +34,7 @@ const MAX_TOTAL_ISSUES = 999;
 const MAX_ANSWERED_ISSUES = 100;
 const MAX_EVENT_BYTES = 24576;
 const ISSUE_ID_RE = /^[0-9a-f]{64}$/;
-const ISSUE_HASH_PREFIX = "power-pages-audit-permissions-issue/v1";
+const ISSUE_HASH_PREFIX = "power-pages-audit-permissions-issue/v2";
 const PLUGIN_VERSION_RE = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,32})?$/;
 const STREAM_NAME_RE = /^[A-Za-z0-9_]{1,64}$/;
 const ENVELOPE_IKEY_RE = /^o:[0-9a-f]{32}$/;
@@ -95,15 +95,20 @@ function isCount(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-// Deterministic issue id: SHA-256 (lowercase hex) of a fixed prefix, the run
-// id, and the finding's canonical id, dimension, and severity, joined by
-// newlines. Only non-identifying values are hashed, so the id cannot be
-// reversed into a title, table, or site name, and it is identical on every
-// submission of the same report. The report's issueHash() must match.
-function issueHash(auditRunId, finding) {
+// Deterministic issue id: SHA-256 (lowercase hex) of a fixed prefix, the
+// report's random REPORT_ID, and the finding's canonical id, dimension, and
+// severity, joined by newlines. Only non-identifying values are hashed, so the
+// id cannot be reversed into a title, table, or site name. It is identical on
+// every submission of the same report and differs between reports (even with
+// no audit run id), so a fix selection copied from one report never resolves
+// against another. The report's issueHash() must match.
+function issueHash(reportId, finding) {
+  if (typeof reportId !== "string" || !UUID_V4_RE.test(reportId)) {
+    throw new Error("issueHash requires the report's REPORT_ID.");
+  }
   const input = [
     ISSUE_HASH_PREFIX,
-    auditRunId || "",
+    reportId,
     finding.id,
     finding.dimension,
     finding.severity,
@@ -125,7 +130,9 @@ function validateFeedbackPayload(payload) {
   if (payload.schemaVersion !== FEEDBACK_SCHEMA_VERSION) invalid("schema_version");
   if (typeof payload.auditRunId !== "string" || !UUID_V4_RE.test(payload.auditRunId)) invalid("run_id");
   if (!isCount(payload.totalIssueCount, 1, MAX_TOTAL_ISSUES)) invalid("total");
-  if (!Array.isArray(payload.issues) || payload.issues.length === 0) invalid("issues");
+  // An empty list is allowed: after an earlier submission, the report sends an
+  // empty replacement when the user clears every answer.
+  if (!Array.isArray(payload.issues)) invalid("issues");
   if (payload.issues.length > MAX_ANSWERED_ISSUES || payload.issues.length > payload.totalIssueCount) {
     invalid("issue_count");
   }

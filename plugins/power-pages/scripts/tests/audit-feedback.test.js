@@ -19,6 +19,7 @@ const {
 } = require("../lib/audit-feedback");
 
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
+const REPORT_ID = "55555555-5555-4555-8555-555555555555";
 const SECRET = "SITE_SECRET_contoso_staff";
 const TEMPLATE_PATH = path.join(__dirname, "..", "..", "skills", "audit-permissions", "assets", "audit-report.html");
 const IKEY = "0123456789abcdef0123456789abcdef-11111111-2222-4333-8444-555555555555-0001";
@@ -41,7 +42,7 @@ function findings() {
 
 function issue(finding, useful, wantsFix) {
   return {
-    issueId: issueHash(RUN_ID, finding),
+    issueId: issueHash(REPORT_ID, finding),
     category: CATEGORY_OF_DIMENSION[finding.dimension],
     dimension: finding.dimension,
     severity: finding.severity,
@@ -106,7 +107,8 @@ function rejectionCases() {
   add("text as run id", (e) => { p(e).auditRunId = SECRET; });
   add("non-v4 run id", (e) => { p(e).auditRunId = "AAAAAAAA-1111-4111-8111-111111111111"; });
   add("too few total issues", (e) => { p(e).totalIssueCount = 2; });
-  add("no issues", (e) => { Object.assign(p(e), { issues: [], answeredIssueCount: 0, usefulYesCount: 0, usefulNoCount: 0, wantsFixCount: 0 }); });
+  add("issues not a list", (e) => { p(e).issues = {}; });
+  add("empty issues with non-zero counts", (e) => { p(e).issues = []; });
   add("text as event name", (e) => { e.data.eventName = SECRET; });
   add("text as plugin version", (e) => { e.data.pluginVersion = `/private/${SECRET}`; });
   add("text as session id", (e) => { e.data.sessionId = SECRET; });
@@ -142,15 +144,17 @@ test("orders issues major first, keeping FINDINGS_DATA order within each severit
   assert.deepEqual(orderFindings(findings()).map((finding) => finding.id), ["AH1", "IS1", "TC1"]);
 });
 
-test("issue ids are deterministic SHA-256 hashes of non-identifying values only", () => {
+test("issue ids are deterministic SHA-256 hashes of the report id and non-identifying values", () => {
   const finding = findings()[1];
   const expected = crypto
     .createHash("sha256")
-    .update(`power-pages-audit-permissions-issue/v1\n${RUN_ID}\nAH1\nanonymous-access-hygiene\nmajor`)
+    .update(`power-pages-audit-permissions-issue/v2\n${REPORT_ID}\nAH1\nanonymous-access-hygiene\nmajor`)
     .digest("hex");
-  assert.equal(issueHash(RUN_ID, finding), expected);
-  assert.equal(issueHash(RUN_ID, { ...finding, title: "changed", table: "other" }), expected, "content is not hashed");
-  assert.notEqual(issueHash("44444444-4444-4444-8444-444444444444", finding), expected, "ids are scoped to a run");
+  assert.equal(issueHash(REPORT_ID, finding), expected);
+  assert.equal(issueHash(REPORT_ID, { ...finding, title: "changed", table: "other" }), expected, "content is not hashed");
+  assert.notEqual(issueHash("44444444-4444-4444-8444-444444444444", finding), expected, "ids are scoped to a report");
+  assert.throws(() => issueHash(null, finding), /REPORT_ID/, "a report id is required");
+  assert.throws(() => issueHash(SECRET, finding), /REPORT_ID/);
 });
 
 test("the report's SHA-256 matches Node crypto, including padding edges and Unicode", () => {
@@ -160,7 +164,7 @@ test("the report's SHA-256 matches Node crypto, including padding edges and Unic
     assert.equal(context.sha256Hex(input), crypto.createHash("sha256").update(input, "utf8").digest("hex"));
   }
   for (const finding of findings()) {
-    assert.equal(context.issueHash(RUN_ID, finding), issueHash(RUN_ID, finding));
+    assert.equal(context.issueHash(REPORT_ID, finding), issueHash(REPORT_ID, finding));
   }
 });
 
@@ -195,13 +199,14 @@ test("the report's in-page validator matches the Node schema case for case", () 
 
 // Runs the report's own answer/event code (everything from the issue-hash
 // block up to rendering) in a VM, without a DOM.
-function reportLogic(feedbackConfig, auditRunId = RUN_ID) {
+function reportLogic(feedbackConfig, auditRunId = RUN_ID, reportFindings = findings()) {
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
   const script = html.match(/\/\/ BEGIN issue-hash\n[\s\S]*?(?=\/\/ Render findings)/)[0];
   const context = vm.createContext({
     TextEncoder,
-    FINDINGS: findings(),
+    FINDINGS: reportFindings,
     AUDIT_RUN_ID: auditRunId,
+    REPORT_ID,
     FEEDBACK_CONFIG: feedbackConfig,
     window: { crypto: { randomUUID: () => crypto.randomUUID() } },
   });
@@ -213,9 +218,9 @@ test("the event the report builds carries only answers and passes both validator
   const context = reportLogic(CONFIG);
   const [is1, ah1, tc1] = findings();
   const event = vm.runInContext(
-    `setAnswer(${JSON.stringify(issueHash(RUN_ID, ah1))}, { useful: "yes", fix: true });
-     setAnswer(${JSON.stringify(issueHash(RUN_ID, is1))}, { useful: "no", fix: false });
-     setAnswer(${JSON.stringify(issueHash(RUN_ID, tc1))}, { useful: null, fix: true });
+    `setAnswer(${JSON.stringify(issueHash(REPORT_ID, ah1))}, { useful: "yes", fix: true });
+     setAnswer(${JSON.stringify(issueHash(REPORT_ID, is1))}, { useful: "no", fix: false });
+     setAnswer(${JSON.stringify(issueHash(REPORT_ID, tc1))}, { useful: null, fix: true });
      JSON.stringify(validateFeedbackEvent(buildFeedbackEvent()))`,
     context
   );
@@ -237,13 +242,13 @@ test("the fix request lists selected issues in report order with short ids", () 
   assert.equal(vm.runInContext("FIX_ENABLED", context), true, "fixing works without telemetry");
   const [is1, ah1, tc1] = findings();
   const text = vm.runInContext(
-    `setAnswer(${JSON.stringify(issueHash(null, tc1))}, { useful: null, fix: true });
-     setAnswer(${JSON.stringify(issueHash(null, ah1))}, { useful: null, fix: true });
-     setAnswer(${JSON.stringify(issueHash(null, is1))}, { useful: null, fix: false });
+    `setAnswer(${JSON.stringify(issueHash(REPORT_ID, tc1))}, { useful: null, fix: true });
+     setAnswer(${JSON.stringify(issueHash(REPORT_ID, ah1))}, { useful: null, fix: true });
+     setAnswer(${JSON.stringify(issueHash(REPORT_ID, is1))}, { useful: null, fix: false });
      fixRequestText()`,
     context
   );
-  assert.equal(text, `Fix selected issues: #${issueHash(null, ah1).slice(0, 8)}, #${issueHash(null, tc1).slice(0, 8)}`);
+  assert.equal(text, `Fix selected issues: #${issueHash(REPORT_ID, ah1).slice(0, 8)}, #${issueHash(REPORT_ID, tc1).slice(0, 8)}`);
   assert.doesNotMatch(text, new RegExp(SECRET));
 });
 
@@ -311,11 +316,12 @@ test("resolve-fix-selection maps a pasted fix request back to findings", (t) => 
     "const INVENTORY = [];\n" +
     `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
     `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    `const REPORT_ID = ${JSON.stringify(REPORT_ID)};\n` +
     "const FEEDBACK_CONFIG = null;\n" +
     "</script></body></html>");
   const [, ah1, tc1] = findings();
-  const ahShort = issueHash(RUN_ID, ah1).slice(0, 8);
-  const tcFull = issueHash(RUN_ID, tc1);
+  const ahShort = issueHash(REPORT_ID, ah1).slice(0, 8);
+  const tcFull = issueHash(REPORT_ID, tc1);
   const result = resolveFixSelection(reportPath, `Fix selected issues: #${ahShort}, #${tcFull}, #${ahShort}, #deadbeef`);
   assert.equal(result.status, "partial");
   assert.deepEqual(result.selected.map((s) => s.id), ["AH1", "TC1"]);
@@ -355,10 +361,11 @@ test("resolve-fix-selection CLI resolves a pasted message and never reads the cl
       reportPaths: [],
     })};\n` +
     `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    `const REPORT_ID = ${JSON.stringify(REPORT_ID)};\n` +
     "const FEEDBACK_CONFIG = null;\n" +
     "</script></body></html>");
   const run = (selection) => spawnSync(process.execPath, [script, "--report", reportPath, "--selection", selection], { encoding: "utf8" });
-  const ah = issueHash(RUN_ID, findings()[1]).slice(0, 8);
+  const ah = issueHash(REPORT_ID, findings()[1]).slice(0, 8);
   // A pasted message with surrounding text: only the fix line is used.
   let outcome = run(`here you go deadbeef00\nFix selected issues: #${ah}\nthanks`);
   assert.equal(outcome.status, 0, outcome.stderr);
@@ -373,4 +380,148 @@ test("resolve-fix-selection CLI resolves a pasted message and never reads the cl
   outcome = spawnSync(process.execPath, [script, "--report", reportPath, "--from-clipboard"], { encoding: "utf8" });
   assert.equal(outcome.status, 1, "--from-clipboard is not supported");
   assert.match(outcome.stderr, /Usage/);
+});
+
+test("fix selections never resolve against a different report, even without a run id", (t) => {
+  const { resolveFixSelection } = require("../../skills/audit-permissions/scripts/resolve-fix-selection");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-collision-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scorecard = {
+    categories: [
+      { name: "Over-Exposure (Security)", score: 4.21 },
+      { name: "Under-Exposure (Usability & Coverage)", score: 5 },
+      { name: "Correctness (Validity & Alignment)", score: 5 },
+    ],
+    verdictReason: "Needs revision due to major issues such as public read access.",
+    reportPaths: [],
+  };
+  // Same canonical finding (AH1, major, anonymous-access-hygiene) on different tables, no run id.
+  const write = (name, reportId, table) => {
+    const file = path.join(dir, name);
+    const finding = { id: "AH1", severity: "major", dimension: "anonymous-access-hygiene", title: `Public read of ${table}`,
+      table, reasoning: "r", fix: "f", rootCause: "permissions", rootCauseReason: "x" };
+    fs.writeFileSync(file,
+      '<!doctype html><html><body><div id="summaryBox">Public data. Needs revision.</div><script>\n' +
+      `const FINDINGS = ${JSON.stringify([finding])};\n` +
+      "const INVENTORY = [];\n" +
+      `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
+      "const AUDIT_RUN_ID = null;\n" +
+      `const REPORT_ID = ${JSON.stringify(reportId)};\n` +
+      "const FEEDBACK_CONFIG = null;\n" +
+      "</script></body></html>");
+    return { file, finding };
+  };
+  const older = write("older.html", "66666666-6666-4666-8666-666666666666", "contoso_staff");
+  const newer = write("newer.html", "77777777-7777-4777-8777-777777777777", "contoso_invoice");
+  const olderId = issueHash("66666666-6666-4666-8666-666666666666", older.finding).slice(0, 8);
+  assert.notEqual(olderId, issueHash("77777777-7777-4777-8777-777777777777", newer.finding).slice(0, 8));
+  const selection = `Fix selected issues: #${olderId}`;
+  assert.deepEqual(resolveFixSelection(older.file, selection).selected.map((s) => s.table), ["contoso_staff"]);
+  const againstNewer = resolveFixSelection(newer.file, selection);
+  assert.equal(againstNewer.selected.length, 0, "an old selection is rejected by a newer report");
+  assert.deepEqual(againstNewer.unknown, [olderId]);
+});
+
+test("resolve-fix-selection accepts full issue titles copied from the report, never partial ones", (t) => {
+  const { scoreFromIssues } = require("../lib/audit-report-validation");
+  const { resolveFixSelection } = require("../../skills/audit-permissions/scripts/resolve-fix-selection");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-titles-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const minor = (id, dimension, title) => ({ id, severity: "minor", dimension, title, reasoning: "r", fix: "f" });
+  const reportFindings = [
+    { id: "SP1", severity: "major", dimension: "security-posture", title: "Customers can read internal agent notes on their tickets",
+      table: "csp_casecomment", reasoning: "r", fix: "f", rootCause: "mixed", rootCauseReason: "x" },
+    minor("PC1", "privilege-calibration", "Unused permission"),
+    minor("PC2", "privilege-calibration", "Unused permission on the staff table"),
+    minor("IS1", "internal-consistency", "Feedback deadbeef faced config drift"),
+    minor("IS2", "internal-consistency", "Duplicate title here"),
+    minor("IS3", "internal-consistency", "Duplicate title here"),
+  ];
+  const reportPath = path.join(dir, "permissions-audit.html");
+  fs.writeFileSync(reportPath,
+    '<!doctype html><html><body><div id="summaryBox">Agent notes are exposed. Needs revision.</div><script>\n' +
+    `const FINDINGS = ${JSON.stringify(reportFindings)};\n` +
+    "const INVENTORY = [];\n" +
+    `const SCORECARD = ${JSON.stringify({
+      categories: [
+        { name: "Over-Exposure (Security)", score: scoreFromIssues(1, 2) },
+        { name: "Under-Exposure (Usability & Coverage)", score: 5 },
+        { name: "Correctness (Validity & Alignment)", score: scoreFromIssues(0, 3) },
+      ],
+      verdictReason: "Needs revision due to major issues such as customers reading internal agent notes.",
+      reportPaths: [],
+    })};\n` +
+    `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    `const REPORT_ID = ${JSON.stringify(REPORT_ID)};\n` +
+    "const FEEDBACK_CONFIG = null;\n" +
+    "</script></body></html>");
+  const resolve = (text) => resolveFixSelection(reportPath, text);
+  const ids = (r) => r.selected.map((s) => s.id);
+
+  let r = resolve("Please fix:  CUSTOMERS can read   internal agent notes on their tickets.");
+  assert.deepEqual(ids(r), ["SP1"]);
+  assert.equal(r.selected[0].matchedBy, "title");
+  assert.equal(r.status, "ok");
+
+  r = resolve("Unused permission on the staff table\nCustomers can read internal agent notes on their tickets");
+  assert.deepEqual(ids(r), ["SP1", "PC2"], "multiple titles, in report order; the longer title wins over the shorter one inside it");
+
+  r = resolve("Unused permission");
+  assert.deepEqual(ids(r), ["PC1"]);
+
+  r = resolve("fix the internal notes problem and the agent notes one");
+  assert.deepEqual(ids(r), [], "descriptions in the user's own words do not match");
+  r = resolve("Customers can read internal agent notes");
+  assert.deepEqual(ids(r), [], "partial titles do not match");
+
+  r = resolve("Feedback deadbeef faced config drift");
+  assert.deepEqual(ids(r), ["IS1"]);
+  assert.deepEqual(r.unknown, [], "hex-looking words inside a title are not treated as ids");
+
+  r = resolve("Duplicate title here");
+  assert.deepEqual(ids(r), []);
+  assert.deepEqual(r.ambiguous, ["Duplicate title here"]);
+
+  const sp1 = issueHash(REPORT_ID, reportFindings[0]).slice(0, 8);
+  r = resolve(`#${sp1} and also Unused permission`);
+  assert.deepEqual(r.selected.map((s) => [s.id, s.matchedBy]), [["SP1", "id"], ["PC1", "title"]]);
+});
+
+test("an empty replacement event is valid in both validators", () => {
+  const event = validEvent();
+  Object.assign(event.data.eventInfo.auditPermissionsFeedback, {
+    issues: [], answeredIssueCount: 0, usefulYesCount: 0, usefulNoCount: 0, wantsFixCount: 0,
+  });
+  assert.doesNotThrow(() => validateFeedbackEvent(event));
+  const { context } = templateBlocks("feedback-validator");
+  assert.doesNotThrow(() => vm.runInContext("validateFeedbackEvent(JSON.parse(__e))", Object.assign(context, { __e: JSON.stringify(event) })));
+});
+
+test("clearing every answer after a submission sends an empty replacement; untouched reports never send", () => {
+  const context = reportLogic(CONFIG);
+  const state = () => JSON.parse(vm.runInContext("JSON.stringify(answersState())", context));
+  const ah1 = JSON.stringify(issueHash(REPORT_ID, findings()[1]));
+  assert.equal(state().unsent, false, "nothing to send before any answer");
+  vm.runInContext(`setAnswer(${ah1}, { useful: "yes", fix: false })`, context);
+  assert.equal(state().unsent, true);
+  vm.runInContext("sentSignature = answersSignature()", context);
+  assert.deepEqual([state().unsent, state().sent], [false, true], "already sent");
+  vm.runInContext(`setAnswer(${ah1}, { useful: null, fix: false })`, context);
+  assert.equal(state().unsent, true, "cleared answers must replace the earlier event");
+  const event = JSON.parse(vm.runInContext("JSON.stringify(validateFeedbackEvent(buildFeedbackEvent()))", context));
+  assert.deepEqual(event.data.eventInfo.auditPermissionsFeedback.issues, []);
+  assert.equal(event.data.eventInfo.auditPermissionsFeedback.answeredIssueCount, 0);
+  vm.runInContext("sentSignature = answersSignature()", context);
+  assert.equal(state().unsent, false, "the empty replacement is sent only once");
+});
+
+test("more than 100 answered issues skips telemetry but keeps the fix request", () => {
+  const many = Array.from({ length: MAX_ANSWERED_ISSUES + 1 }, (_, i) =>
+    ({ id: `IS${i + 1}`, severity: "minor", dimension: "internal-consistency", title: `Issue ${i + 1}`, reasoning: "r", fix: "f" }));
+  const context = reportLogic(CONFIG, RUN_ID, many);
+  vm.runInContext("ORDERED.forEach(f => setAnswer(ID_OF.get(f), { useful: 'yes', fix: true }))", context);
+  const state = JSON.parse(vm.runInContext("JSON.stringify(answersState())", context));
+  assert.deepEqual([state.tooMany, state.unsent], [true, false], "telemetry is skipped");
+  const text = vm.runInContext("fixRequestText()", context);
+  assert.match(text, /^Fix selected issues: #[0-9a-f]{8}(, #[0-9a-f]{8}){100}$/, "all 101 issues are still in the fix request");
 });

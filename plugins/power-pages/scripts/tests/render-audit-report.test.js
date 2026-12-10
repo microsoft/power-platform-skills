@@ -139,3 +139,17 @@ test('ignores a FEEDBACK_CONFIG supplied in the data file', (t) => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(feedbackConfigOf(outputPath), null);
 });
+
+test('generates a fresh random REPORT_ID on every render and ignores one in the data file', (t) => {
+  const reportIdOf = (file) => JSON.parse(fs.readFileSync(file, 'utf8').match(/^const REPORT_ID = (.*);$/m)[1]);
+  const forged = '11111111-1111-4111-8111-111111111111';
+  const first = render(t, { ...SAMPLE_DATA, REPORT_ID: forged });
+  const second = render(t, { ...SAMPLE_DATA, AUDIT_RUN_ID: null });
+  assert.equal(first.result.status, 0, first.result.stderr);
+  assert.equal(second.result.status, 0, second.result.stderr);
+  const a = reportIdOf(first.outputPath);
+  const b = reportIdOf(second.outputPath);
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(a, forged);
+  assert.notEqual(a, b);
+});

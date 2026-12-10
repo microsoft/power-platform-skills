@@ -9,7 +9,10 @@
 //
 // The user pastes the message into the chat; this script never reads the
 // clipboard. When the pasted text contains a "Fix selected issues: #..." line,
-// only that line is used.
+// only that line is used. Otherwise the text may also contain issue titles
+// copied from the report: a title matches only when it appears in full
+// (case, spacing, and quote/dash style are ignored). Partial titles and
+// descriptions in the user's own words never match, so nothing is guessed.
 //
 // Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection "<pasted message>"
 
@@ -18,6 +21,10 @@ const { validateReport } = require('../../../scripts/lib/audit-report-validation
 const { issueHash, orderFindings } = require('../../../scripts/lib/audit-feedback');
 
 const FIX_SELECTION_RE = /fix selected issues:\s*(#?[0-9a-f]{8,64}(?:\s*,\s*#?[0-9a-f]{8,64})*)/i;
+// Issue IDs as the report shows them: "#" + 8+ hex characters, or a bare full
+// ID. Bare words of only a–f letters (for example inside a title) are ignored.
+const ID_TOKEN_RE = /#[0-9a-f]{8,64}\b|\b[0-9a-f]{16,64}\b|\b(?=[0-9a-f]*[0-9])[0-9a-f]{8,15}\b/g;
+const MIN_TITLE_LENGTH = 10;
 
 function parseArgs(argv) {
   const args = {};
@@ -36,26 +43,70 @@ function extractFixSelection(text) {
   return `Fix selected issues: ${ids.join(', ')}`;
 }
 
+// Lowercase, unify quotes/dashes, and collapse whitespace so a title copied
+// from the browser matches the report's title.
+function normalizeText(text) {
+  return String(text || '')
+    .normalize('NFKC')
+    .replace(/[\u2018\u2019\u201A\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+// Finds report titles that appear in full in the text, longest first; each
+// match is blanked out so a shorter title inside it cannot also match.
+function matchTitles(text, ordered) {
+  let remaining = normalizeText(text);
+  const byTitle = new Map();
+  for (const entry of ordered) {
+    const title = normalizeText(entry.finding.title);
+    if (title.length < MIN_TITLE_LENGTH) continue;
+    if (!byTitle.has(title)) byTitle.set(title, []);
+    byTitle.get(title).push(entry);
+  }
+  const matched = [];
+  const ambiguous = [];
+  for (const title of [...byTitle.keys()].sort((a, b) => b.length - a.length)) {
+    if (!remaining.includes(title)) continue;
+    remaining = remaining.split(title).join(' '.repeat(title.length));
+    const entries = byTitle.get(title);
+    if (entries.length > 1) ambiguous.push(entries[0].finding.title);
+    else matched.push(entries[0]);
+  }
+  return { matched, ambiguous };
+}
+
 function resolveFixSelection(reportPath, selection) {
   const report = validateReport(path.resolve(reportPath));
   const ordered = orderFindings(report.findings).map((finding) => ({
-    issueId: issueHash(report.auditRunId, finding),
+    issueId: issueHash(report.reportId, finding),
     finding,
   }));
-  const tokens = [...new Set((String(selection).toLowerCase().match(/#?\b[0-9a-f]{8,64}\b/g) || [])
+  const tokens = [...new Set((String(selection).toLowerCase().match(ID_TOKEN_RE) || [])
     .map((token) => token.replace(/^#/, '')))];
   const selected = [];
   const unknown = [];
   const ambiguous = [];
+  const add = (entry, matchedBy) => {
+    if (!selected.some((item) => item.issueId === entry.issueId)) selected.push({ ...entry, matchedBy });
+  };
   for (const token of tokens) {
     const matches = ordered.filter((entry) => entry.issueId.startsWith(token));
     if (matches.length === 0) unknown.push(token);
     else if (matches.length > 1) ambiguous.push(token);
-    else if (!selected.some((entry) => entry.issueId === matches[0].issueId)) selected.push(matches[0]);
+    else add(matches[0], 'id');
   }
+  const titles = matchTitles(selection, ordered);
+  titles.matched.forEach((entry) => add(entry, 'title'));
+  ambiguous.push(...titles.ambiguous);
+  selected.sort((a, b) => ordered.findIndex((e) => e.issueId === a.issueId) - ordered.findIndex((e) => e.issueId === b.issueId));
   return {
     status: unknown.length || ambiguous.length ? 'partial' : 'ok',
-    selected: selected.map(({ issueId, finding }) => ({
+    selected: selected.map(({ issueId, finding, matchedBy }) => ({
+      matchedBy,
       shortId: issueId.slice(0, 8),
       issueId,
       id: finding.id,
@@ -98,4 +149,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { extractFixSelection, resolveFixSelection };
+module.exports = { extractFixSelection, normalizeText, resolveFixSelection };

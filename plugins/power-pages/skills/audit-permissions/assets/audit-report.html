@@ -341,6 +341,10 @@ const SCORECARD = __JSON_SCORECARD_DATA__;
 const AUDIT_RUN_ID = __JSON_AUDIT_RUN_ID__;
 // Opaque random run id (UUID v4) used to join issue feedback to the audit run; null disables feedback.
 
+const REPORT_ID = __JSON_REPORT_ID__;
+// Random UUID v4 the renderer generates for this report (never from the agent).
+// Seeds issue IDs so fix selections from one report never match another.
+
 const FEEDBACK_CONFIG = __JSON_FEEDBACK_CONFIG__;
 // Set by the renderer (never by the agent): null hides voting; else the public
 // default-region collector settings { collectorUrl, iKey, eventStream, pluginVersion }.
@@ -465,16 +469,16 @@ function sha256Hex(text) {
   }
   return H.map(x => x.toString(16).padStart(8, '0')).join('');
 }
-// Deterministic issue id from non-identifying values only. Must match
-// issueHash() in scripts/lib/audit-feedback.js.
-function issueHash(auditRunId, f) {
-  return sha256Hex(['power-pages-audit-permissions-issue/v1', auditRunId || '', f.id, f.dimension, f.severity].join('\n'));
+// Deterministic issue id from the random REPORT_ID and non-identifying values
+// only. Must match issueHash() in scripts/lib/audit-feedback.js.
+function issueHash(reportId, f) {
+  return sha256Hex(['power-pages-audit-permissions-issue/v2', reportId, f.id, f.dimension, f.severity].join('\n'));
 }
 // END issue-hash
 
 // Display order: every major issue, then every minor issue, each group in FINDINGS order.
 const ORDERED = FINDINGS.filter(f => f.severity === 'major').concat(FINDINGS.filter(f => f.severity === 'minor'));
-const ID_OF = new Map(ORDERED.map(f => [f, issueHash(AUDIT_RUN_ID, f)]));
+const ID_OF = new Map(ORDERED.map(f => [f, issueHash(REPORT_ID, f)]));
 const FINDING_OF = new Map(ORDERED.map(f => [ID_OF.get(f), f]));
 
 // Filters
@@ -569,7 +573,7 @@ function validateFeedbackEvent(envelope) {
   if (p.schemaVersion !== 2) feedbackInvalid('schema_version');
   if (typeof p.auditRunId !== 'string' || !R.uuid.test(p.auditRunId)) feedbackInvalid('run_id');
   if (!feedbackCount(p.totalIssueCount, 1, R.maxTotal)) feedbackInvalid('total');
-  if (!Array.isArray(p.issues) || p.issues.length === 0) feedbackInvalid('issues');
+  if (!Array.isArray(p.issues)) feedbackInvalid('issues');
   if (p.issues.length > R.maxAnswered || p.issues.length > p.totalIssueCount) feedbackInvalid('issue_count');
   let yes = 0, no = 0, fix = 0, previous = '';
   p.issues.forEach(i => {
@@ -599,7 +603,7 @@ function validateFeedbackEvent(envelope) {
 // (report has a run id, telemetry allowed, user not opted out).
 const FIX_ENABLED = ORDERED.length > 0;
 const FEEDBACK_ENABLED = FEEDBACK_CONFIG !== null && typeof AUDIT_RUN_ID === 'string' && FEEDBACK_RULES.uuid.test(AUDIT_RUN_ID) && FIX_ENABLED;
-const ANSWERS_STORE_KEY = 'ppAuditAnswers:v4:' + (AUDIT_RUN_ID || sha256Hex(JSON.stringify(FINDINGS)).slice(0, 16));
+const ANSWERS_STORE_KEY = 'ppAuditAnswers:v5:' + REPORT_ID;
 let answers = {};
 let sentSignature = null;
 let sending = false;
@@ -653,17 +657,29 @@ function toggleFix(issueId) {
   renderFindings();
   renderFeedbackPanel();
 }
+// Whether answers need sending. A report with no answers never sends; once
+// answers were sent, clearing all of them sends an empty replacement so the
+// latest event per run reflects the user's current answers. More than
+// maxAnswered answers are never sent, but the fix request still works.
+function answersState() {
+  const ids = telemetryIds();
+  const signature = answersSignature();
+  const tooMany = ids.length > FEEDBACK_RULES.maxAnswered;
+  const unsent = FEEDBACK_ENABLED && !tooMany && signature !== sentSignature && (ids.length > 0 || sentSignature !== null);
+  const sent = FEEDBACK_ENABLED && sentSignature !== null && signature === sentSignature;
+  return { ids, signature, tooMany, unsent, sent };
+}
 // One combined result box after Submit: the outcome of sending answers (when
 // telemetry is allowed) followed by the next step, pasting the fix request
 // into the chat, so the user sees both together.
 function renderSubmitResult() {
   const box = document.getElementById('submitResult');
-  const ids = telemetryIds();
-  const unsent = FEEDBACK_ENABLED && ids.length > 0 && answersSignature() !== sentSignature;
+  const state = answersState();
   let line = '';
   if (sending) line = '<div class="result-line info">Sending your answers\u2026</div>';
   else if (sendError) line = '<div class="result-line error">' + sendError + '</div>';
-  else if (FEEDBACK_ENABLED && ids.length > 0 && !unsent) line = '<div class="result-line ok">&#10003; Thanks!</div>';
+  else if (FEEDBACK_ENABLED && state.tooMany) line = '<div class="result-line info">Answers for more than ' + FEEDBACK_RULES.maxAnswered + ' issues aren\u2019t sent.</div>';
+  else if (state.sent) line = '<div class="result-line ok">&#10003; Thanks!</div>';
   const text = fixRequestText();
   const showFix = !!text && shownFixRequest === text;
   let fix = '';
@@ -693,9 +709,8 @@ function renderFeedbackPanel() {
   document.getElementById('feedbackCounts').innerHTML = FEEDBACK_ENABLED
     ? 'Useful: <strong>' + yes + '</strong> yes &middot; <strong>' + no + '</strong> no &middot; <strong>' + fixCount + '</strong> of ' + ORDERED.length + ' selected to fix'
     : '<strong>' + fixCount + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' selected to fix';
-  const unsent = FEEDBACK_ENABLED && ids.length > 0 && answersSignature() !== sentSignature;
   const btn = document.getElementById('feedbackSubmitBtn');
-  btn.disabled = sending || (!unsent && fixCount === 0) || ids.length > FEEDBACK_RULES.maxAnswered;
+  btn.disabled = sending || (!answersState().unsent && fixCount === 0);
   btn.textContent = sending ? 'Submitting\u2026' : 'Submit';
   renderSubmitResult();
 }
@@ -777,10 +792,9 @@ async function copyFixRequest() {
 }
 async function submitFeedback() {
   if (sending) return;
-  const signature = answersSignature();
-  const shouldSend = FEEDBACK_ENABLED && telemetryIds().length > 0 && signature !== sentSignature;
+  const { signature, unsent } = answersState();
   if (fixIds().length > 0) await copyFixRequest();
-  if (!shouldSend) { renderFeedbackPanel(); return; }
+  if (!unsent) { renderFeedbackPanel(); return; }
   sendError = null;
   sending = true;
   renderFeedbackPanel();
