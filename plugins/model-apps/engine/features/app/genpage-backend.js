@@ -281,7 +281,7 @@ function createGenpageBackend(host) {
   }
   // What compiles a page is part of what a turn binds: the vendored compiler's identity (the SDK core and adapters, and TypeScript) is read from the committed
   // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (host/genpage-compiler-identity.js, handed in by the binding).
-  const { bundledCompilerIdentity, boundByRetiredSdk } = compiler.vendoredCompiler();
+  const { bundledCompilerIdentity, boundByRetiredSdk, boundByPriorBuild } = compiler.vendoredCompiler();
 
   // This attempt changed nothing, but an earlier one under the same id may be a create whose page only the turn's record names: run without the id, or under a new one, the
   // request could make that page a second time. So the way on is the record (made reachable again) or the earlier attempt (resolved) - never dropping the id to get past this.
@@ -621,7 +621,8 @@ function createGenpageBackend(host) {
       if (kept !== undefined && !/^[0-9a-f]{64}$/.test(kept)) {
         throw genpageError(`the turn intent of turn ${turnId} is not one a result gave (a SHA-256 in hex). Nothing was changed.`, { code: 'GENPAGE_ARGUMENT_INVALID', outcome: 'nothing', turnId });
       }
-      const request = normalizeTurnRequest({ operation, environment: env, args, compilerIdentity: turnCompilerOf(turnId) });
+      const vendored = !(deps.sdk || deps.createSdk || deps.typescript);
+      let request = normalizeTurnRequest({ operation, environment: env, args, compilerIdentity: turnCompilerOf(turnId) });
       const store = turnBindings;
       if (!store || typeof store.get !== 'function' || typeof store.bind !== 'function') {
         throw turnUnavailable(turnId, `turn ${turnId} cannot be held to one request here: no turn record store was given, and a turn id that is not recorded before the send could later carry another edit`);
@@ -630,11 +631,24 @@ function createGenpageBackend(host) {
       // Only null is "no record" (the store contract, host/page-turn-store.js); anything else - undefined included - is a record, and is held to be a complete one.
       const held = read === null ? null : validateTurnRecord(read, turnId);
       const wanted = operation === 'update' ? pageId : request.explicitPageId && request.explicitPageId.toLowerCase();
+      // The same operation, environment and page whose request differs only in the compiler: a record bound under a compiler this build no longer is.
+      const otherCompiler = (record, hash) => vendored && record.requestSha256 !== hash && record.operation === request.operation
+        && record.environmentFingerprint === request.environmentFingerprint;
+      // A record bound under an earlier build of the vendored SDK core (compiler-identity.js boundByPriorBuild): one whose page compile is the present one's is
+      // this very request, and goes on under that build's request (its record and intent kept); any other is refused with the advice to look first, before
+      // anything is sent or replayed - never taken for "another request", whose advice is to retry it.
+      const priorBuildOf = (record) => {
+        const prior = boundByPriorBuild(record, { operation, environment: env, args });
+        if (prior && !prior.equivalent) throw prior.refusal;
+        return prior ? prior.request : null;
+      };
       if (held) {
-        // The same operation, environment and page whose request differs only in the compiler: a record bound when the v1 SDK compiled pages. Refused with the advice to
-        // look first, not as "another request" with the advice to retry it - it may be this very request, sent under a compiler this tool no longer has.
-        if (held.requestSha256 !== request.requestSha256 && held.operation === request.operation && held.environmentFingerprint === request.environmentFingerprint
-          && (wanted === undefined || held.pageId === wanted) && !(deps.sdk || deps.createSdk || deps.typescript) && boundByRetiredSdk(held, { operation, environment: env, args })) throw retiredCompilerRecord(turnId);
+        // A record bound when the v1 SDK compiled pages is refused with the advice to look first, not as "another request" with the advice to retry it - it may be
+        // this very request, sent under a compiler this tool no longer has. One bound under an earlier build of the core goes on, or is refused, as priorBuildOf says.
+        if (otherCompiler(held, request.requestSha256) && (wanted === undefined || held.pageId === wanted)) {
+          if (boundByRetiredSdk(held, { operation, environment: env, args })) throw retiredCompilerRecord(turnId);
+          request = priorBuildOf(held) || request;
+        }
         const why = held.operation !== request.operation ? `it was bound to a page ${held.operation}, and this is a page ${request.operation}`
           : held.environmentFingerprint !== request.environmentFingerprint ? 'it was bound in another environment'
             : held.requestSha256 !== request.requestSha256 ? 'it was bound to other content, binding mode, messages, publication, receipt, compiler or effects'
@@ -643,11 +657,17 @@ function createGenpageBackend(host) {
       }
       // Record the id for `boundPageId` (or check the record it has) once the turn's messages are known: `turn` is what the SDK is handed ({ prompt, agentMessage? }).
       const bind = async (boundPageId, turn) => {
-        const mine = makeTurnRecord({ turnId, operation: request.operation, environmentFingerprint: request.environmentFingerprint, pageId: boundPageId, requestSha256: request.requestSha256, effectiveInputsSha256: hashEffectiveInputs({ turn, context: request.context }) });
+        const effectiveInputsSha256 = hashEffectiveInputs({ turn, context: request.context });
+        let mine = makeTurnRecord({ turnId, operation: request.operation, environmentFingerprint: request.environmentFingerprint, pageId: boundPageId, requestSha256: request.requestSha256, effectiveInputsSha256 });
         let final = held;
         if (!final) {
           const won = await turnStoreCall(turnId, 'written', () => store.bind(turnId, mine));
           final = validateTurnRecord(won, turnId);
+          // Another run won the bind under an earlier build of the SDK core: held to that build's alias as a held record is, before anything is sent.
+          if (otherCompiler(final, mine.requestSha256) && (wanted === undefined || final.pageId === wanted)) {
+            const prior = priorBuildOf(final);
+            if (prior) mine = makeTurnRecord({ turnId, operation: prior.operation, environmentFingerprint: prior.environmentFingerprint, pageId: boundPageId, requestSha256: prior.requestSha256, effectiveInputsSha256 });
+          }
         }
         const why = turnDifference(final, mine);
         // A create racing another run of the same request under the same id, with no page of its own to name, takes the page the record that won names: it is the same request,

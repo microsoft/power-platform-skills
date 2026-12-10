@@ -79,11 +79,56 @@ function vendoredCompiler(ports) {
       return false;
     }
   }
-  return { bundledCompilerIdentity, boundByRetiredSdk };
+  // The identities earlier builds of the vendored SDK core gave a turn, as the build that replaced them recorded each (cds-maker-sdk.provenance.json
+  // `identityAliases`, written by scripts/_vendor-build/build-sdk.js): the replaced core's and adapters' hashes, its TypeScript, and whether its page compile is
+  // EQUIVALENT to the present one's (the four digests of _vendor-build/compiler-evidence.js agree). A turn paused under such a build names that identity, so it is
+  // another request by hash; the alias says whether it is the same compile. Read only when a held record differs from the request, so a turn that matches the
+  // present compiler reads nothing more. An entry that is not that shape is skipped: it can only fail to recognise a record, which is then refused as before.
+  let aliases;
+  function priorIdentities() {
+    if (aliases === undefined) {
+      let listed;
+      try {
+        listed = readVendorJson('cds-maker-sdk.provenance.json').identityAliases;
+      } catch {
+        listed = undefined;
+      }
+      aliases = Object.freeze((Array.isArray(listed) ? listed : [])
+        .filter((a) => a && HEX64.test(a.sdkCoreSha256) && HEX64.test(a.sdkNodeSha256) && typeof a.typescriptVersion === 'string' && HEX64.test(a.typescriptSha256))
+        .map((a) => Object.freeze({
+          equivalent: a.equivalent === true,
+          identity: Object.freeze({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256: a.sdkCoreSha256, sdkNodeSha256: a.sdkNodeSha256, typescriptVersion: a.typescriptVersion, typescriptSha256: a.typescriptSha256 }),
+        })));
+    }
+    return aliases;
+  }
+  /**
+   * The earlier build `held` (a validated turn record) was bound under, when it is this request under one of those builds' identities, or null:
+   * `{ equivalent: true, request }` with `request` normalized under that identity (so the turn resumes on its own record), or `{ equivalent: false, refusal }`
+   * with the refusal to throw (GENPAGE_TURN_STATE_INCOMPLETE, the advice to look first). Asked, like boundByRetiredSdk, only of the vendored compiler.
+   * @param {{ operation: string, environment: string, args: object }} request what normalizeTurnRequest is given, without the compiler
+   */
+  function boundByPriorBuild(held, request) {
+    for (const alias of priorIdentities()) {
+      let normalized;
+      try {
+        normalized = normalizeTurnRequest({ ...request, compilerIdentity: alias.identity });
+      } catch {
+        return null;
+      }
+      if (normalized.requestSha256 !== held.requestSha256) continue;
+      return alias.equivalent ? { equivalent: true, request: normalized } : { equivalent: false, refusal: priorCompilerRecord(held.turnId) };
+    }
+    return null;
+  }
+  return { bundledCompilerIdentity, boundByRetiredSdk, boundByPriorBuild };
 }
 
 // It cannot be read as the same request now - the compiler is part of it - and an earlier attempt under it may be an unfinished create, so the advice is the
 // one every record that cannot establish the request gets: look before a new turn id.
 const retiredCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when the retired v1 SDK compiled pages, and that compiler no longer compiles them');
+// The same for a turn paused under an earlier build of the SDK core whose page compile is NOT the present one's: resuming it would send what that turn did not
+// bind, and treating it as a new request could make an unfinished create's page a second time.
+const priorCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when an earlier build of the SDK core compiled pages, and this build does not compile them the same way');
 
-module.exports = { vendoredCompiler, retiredCompilerRecord };
+module.exports = { vendoredCompiler, retiredCompilerRecord, priorCompilerRecord };
