@@ -6115,7 +6115,10 @@ the shim; no bundled input comes from the tool's own install; the shipped minifi
 `_vendor-build/production-scan.js` lists for the module it attributes the read to through the source map; every SDK error class
 keeps the prior core's `name` and `constructor.name`; the core loads no module and the adapters carry no second copy of a core
 module. The provenance records digests only: the steps (`hostingSteps`), the page-compile evidence of the core and the adapters
-(`compilerEvidence`), the error class spellings and the identity aliases; `--check` compares them too.
+(`compilerEvidence`: the compiled closure, its dependencies and import edges, every build option esbuild was handed, and the
+vendored TypeScript compiler hashed from its unpacked bytes), the error class spellings and the identity aliases; `--check`
+compares them too. A rebuild keeps the replaced build's aliases only when its core, Node adapters and TypeScript compiler are all
+the same.
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
