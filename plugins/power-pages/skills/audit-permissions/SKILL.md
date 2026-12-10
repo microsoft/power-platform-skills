@@ -97,7 +97,7 @@ Use exactly one of these fixed failure stages:
 
 Do not pass error messages, paths, table names, finding content, or other user/site data to the telemetry script. A telemetry completion failure does not change the audit outcome and must not trigger a second completion attempt.
 
-Per-issue feedback the user submits from the report is a separate, user-initiated telemetry event; see [Step 8.3](#83-submit-issue-feedback).
+Issue answers the user submits from the report are a separate, user-initiated telemetry event sent by the report page itself; see [Step 8.3](#83-issue-answers).
 
 ## Task Tracking
 
@@ -694,7 +694,7 @@ Write a temporary JSON data file (e.g., `<OUTPUT_DIR>/audit-data.json`) with the
 }
 ```
 
-`SITE_NAME`, `AUDIT_DESC`, `SUMMARY`, `FINDINGS_DATA`, `INVENTORY_DATA`, `SCORECARD_DATA`, and `AUDIT_RUN_ID` are the **required** keys the render script validates. Set `SCORECARD_DATA` to an object or `null` (see below). Set `AUDIT_RUN_ID` to the exact `auditRunId` returned by run initialization, or `null` when initialization returned none; the report uses it only to label the issue-feedback file, and a `null` value hides the feedback controls. Never put any other value there. In `SCORECARD_DATA.reportPaths`, list the absolute path to the HTML report — the Overview tab renders it so the user can open the report.
+`SITE_NAME`, `AUDIT_DESC`, `SUMMARY`, `FINDINGS_DATA`, `INVENTORY_DATA`, `SCORECARD_DATA`, and `AUDIT_RUN_ID` are the **required** keys the render script validates. Set `SCORECARD_DATA` to an object or `null` (see below). Set `AUDIT_RUN_ID` to the exact `auditRunId` returned by run initialization, or `null` when initialization returned none; the report uses it only to join issue answers to the run, and a `null` value hides the **Useful?** question and the answers telemetry (fix selection still works). The render script adds `FEEDBACK_CONFIG` itself (Step 8.3); never put it in the data file. Never put any other value there. In `SCORECARD_DATA.reportPaths`, list the absolute path to the HTML report — the Overview tab renders it so the user can open the report.
 
 **FINDINGS_DATA format** — this is the single consolidated **major/minor** issue list from Step 5.2 (one entry per issue; it is exactly what the score is computed from). Use the canonical issue id from Step 5 (e.g. `AH1`). For **major** issues, copy `rootCause` and `explanation` from that issue's Step 6 entry; omit both fields for minor issues:
 
@@ -760,7 +760,7 @@ Write a temporary JSON data file (e.g., `<OUTPUT_DIR>/audit-data.json`) with the
 }
 ```
 
-The report surfaces this data automatically. The **Overview** tab leads with the **Audit Summary**, then an **Issues** row (**major** and **minor** counts — the single problem tally, which is exactly what drives the score) and a **Verdict** section (**Safe to go** / **Needs revision**, computed from the major count in `FINDINGS_DATA`, with the one-line `verdictReason` directly beneath it, plus the per-category 1–5 score bars), plus the report paths. Every issue is **major** or **minor** — there is no critical/warning/info/pass tier anywhere in the report. The **Issues** tab lists each major/minor issue with its evidence and fix; each major issue also shows a root-cause badge (**Permissions only**, **Permissions + upstream**, or **Upstream: data model / site code / Web API settings**) and the one-sentence justification. Every issue carries a deterministic **issue ID**: the SHA-256 hex digest of `power-pages-audit-permissions-issue/v1`, `AUDIT_RUN_ID` (empty when `null`), and the finding's `id`, `dimension`, and `severity`, joined by newlines. The full ID appears in small text at the bottom of an issue when it is expanded; the tab lists all major issues first, then minor issues. The ID depends only on these non-identifying values, so it is the same on every submission of the same report and can't be reversed into a title, table, or site name. Each issue also shows its **category** and **dimension** buckets, and the tab filters by severity, category, and dimension. When `AUDIT_RUN_ID` is set, each issue also has 👍/👎 vote buttons and a **Submit votes** button that downloads an anonymous votes file (Step 8.3). The panel tells the user that only votes are shared, that site data stays private, and that votes help align the audit with real-world use.
+The report surfaces this data automatically. The **Overview** tab leads with the **Audit Summary**, then an **Issues** row (**major** and **minor** counts — the single problem tally, which is exactly what drives the score) and a **Verdict** section (**Safe to go** / **Needs revision**, computed from the major count in `FINDINGS_DATA`, with the one-line `verdictReason` directly beneath it, plus the per-category 1–5 score bars), plus the report paths. Every issue is **major** or **minor** — there is no critical/warning/info/pass tier anywhere in the report. The **Issues** tab lists each major/minor issue with its evidence and fix; each major issue also shows a root-cause badge (**Permissions only**, **Permissions + upstream**, or **Upstream: data model / site code / Web API settings**) and the one-sentence justification. Every issue carries a deterministic **issue ID**: the SHA-256 hex digest of `power-pages-audit-permissions-issue/v1`, `AUDIT_RUN_ID` (empty when `null`), and the finding's `id`, `dimension`, and `severity`, joined by newlines. The full ID appears in small text at the bottom of an issue when it is expanded; the tab lists all major issues first, then minor issues. The ID depends only on these non-identifying values, so it is the same on every submission of the same report and can't be reversed into a title, table, or site name. Each issue also shows its **category** and **dimension** buckets, and the tab filters by severity, category, and dimension. Each issue also has a **Fix this** toggle and, when telemetry is allowed, a **Useful? Yes / No** toggle; **Submit** copies a `Fix selected issues: #…` message for the chat and sends the answers directly from the report (Step 8.3). The panel tells the user that only answers are shared, that site data stays private, and that answers help align the audit with real-world use.
 
 ### 7.3 Render the HTML File
 
@@ -785,7 +785,7 @@ node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/validate-audit.js" \
 
 When local run initialization returned no run id, omit `--data` and `--auditRunId`; report validation must still run.
 
-Do not present or copy a report until validation succeeds. The validator reads `FINDINGS_DATA`, `INVENTORY_DATA`, and `SCORECARD_DATA` from the report and checks unique issue ids whose prefix matches the dimension, major/minor severities, non-empty `title`/`reasoning`/`fix`, a valid `rootCause` and `rootCauseReason` on every major finding (and none on minor findings), that the inventory is an array, the three category scores recomputed from the findings, a single-line `verdictReason` of at most 200 characters starting with the lead that matches the issue counts (Step 5.4), that `SUMMARY` states the verdict matching the major count (and neither verdict phrase on a partial audit), that `AUDIT_RUN_ID` is a random UUID or `null` (and equals `--auditRunId` when supplied), and leftover placeholders. When the run id and data path are supplied, the same deterministic command revalidates the source data, derives the closed aggregate metrics, and records successful completion and elapsed duration.
+Do not present or copy a report until validation succeeds. The validator reads `FINDINGS_DATA`, `INVENTORY_DATA`, and `SCORECARD_DATA` from the report and checks unique issue ids whose prefix matches the dimension, major/minor severities, non-empty `title`/`reasoning`/`fix`, a valid `rootCause` and `rootCauseReason` on every major finding (and none on minor findings), that the inventory is an array, the three category scores recomputed from the findings, a single-line `verdictReason` of at most 200 characters starting with the lead that matches the issue counts (Step 5.4), that `SUMMARY` states the verdict matching the major count (and neither verdict phrase on a partial audit), that `AUDIT_RUN_ID` is a random UUID or `null` (and equals `--auditRunId` when supplied), that `FEEDBACK_CONFIG` is `null` or Microsoft https collector settings (and `null` without a run id), and leftover placeholders. When the run id and data path are supplied, the same deterministic command revalidates the source data, derives the closed aggregate metrics, and records successful completion and elapsed duration.
 
 If validation fails, delete the report you just rendered, fix the named problem in the data file, render again to the same path, and rerun the validator. Do not repeat evidence gathering to fix a validation error.
 
@@ -823,34 +823,34 @@ Present a summary to the user:
 2. **Major issues count** — these need immediate attention
 3. **Minor issues count** — nice-to-have / forward-looking
 4. **Report location** — where the HTML report was saved
-5. **Feedback** — when `AUDIT_RUN_ID` is set, tell the user in one sentence that they can vote 👍/👎 on issues in the report's **Issues** tab, select **Submit votes**, and then say "submit my audit votes". Only votes are shared and site data stays private; votes help align the audit with real-world use (Step 8.3). Do not ask them to vote and do not wait for votes.
-6. **Ask the user** using `AskUserQuestion`: "Would you like me to fix any of these issues? I can create or update table permissions to resolve the major issues."
+5. **Choosing fixes in the report** — tell the user in one sentence that in the report's **Issues** tab they can select **Fix this** on the issues they want fixed, select **Submit**, and paste the copied `Fix selected issues: #…` message here. When the report also shows **Useful? Yes / No**, add that their answers help align the audit with real-world use; only answers are shared and site data stays private (Step 8.3). Do not wait for answers.
+6. **Ask the user** using `AskUserQuestion`: "Would you like me to fix any of these issues? Select **Fix this** on issues in the report and paste the copied message here, or tell me which issues to fix."
+
+If the user pastes a `Fix selected issues: #…` message (or similar), resolve it before fixing:
+
+```bash
+node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/resolve-fix-selection.js" \
+  --report "<OUTPUT_PATH>" \
+  --selection "<the user's message>"
+```
+
+Use the report from this audit; in a later session, use the newest `docs/permissions-audit*.html` report in the project. The script recomputes each issue ID from the report and returns the matching findings (`id`, `title`, `table`, `permission`, `scope`, `fix`, `rootCause`). If it lists `unknown` or `ambiguous` IDs, tell the user which ones did not match and fix only the matched issues. The pasted message is the user's choice of issues; treat it as accepting fixes for exactly those issues and route them as below.
 
 If the user wants fixes applied:
 
 - **For 403 / Web API access issues** (missing table permissions, missing CRUD flags, incorrect scope, missing append/appendto, missing `$expand` read coverage — any finding that would result in a 403 Forbidden response from the Power Pages Web API): Spawn the **table-permissions-architect** agent using the `Agent` tool. Pass it a prompt that includes the specific tables, the required CRUD flags, scope recommendations, and relationship details from the findings. The agent will analyze the site, propose a permissions plan, and create the correct table permission YAML files after user approval. Example prompt: `"Create table permissions for the following tables based on audit findings: <table1> needs Global scope with read:true; <table2> needs Parent scope under <parent_table> with read:true, create:true, append:true; <table3> needs appendto:true for lookups from <source_table>. The site project root is <PROJECT_ROOT>."`
 - **For non-permission issues** (e.g., unused permissions, scope-narrowing suggestions, other minor issues): explain what manual changes are needed or suggest running `/integrate-webapi` so the Web API settings architect can address site-setting-level issues.
 
-### 8.3 Submit Issue Feedback
+### 8.3 Issue Answers
 
-Run this only when the user says they submitted votes from the report (for example, "submit my audit votes" or "submit my audit feedback"). Never submit feedback on the user's behalf, and never create or edit a feedback file yourself.
+Each issue in the report's **Issues** tab has a **Fix this** toggle and, when telemetry is allowed, a **Useful? Yes / No** toggle. Both start unanswered. **Submit** does two independent things:
 
-Selecting **Submit votes** in the report downloads `permissions-audit-feedback-<AUDIT_RUN_ID>.json` to the browser's downloads folder. The browser may add a suffix such as ` (1)` when the user submits again. Use the newest file whose name starts with `permissions-audit-feedback-<AUDIT_RUN_ID>` in the user's downloads folder (`~/Downloads` on macOS/Linux, `%USERPROFILE%\Downloads` on Windows). If no such file exists, ask the user for its path. Then run:
+- **Fix request (always available).** When issues are selected to fix, the page copies `Fix selected issues: #<first 8 characters of each issue ID>, …` to the clipboard and shows it, in report order. Nothing is sent anywhere; the user pastes it into the chat and Step 8.2 resolves and fixes those issues. This works even when the user has opted out of telemetry.
+- **Answers telemetry (only when allowed).** The page validates one `audit_permissions_feedback_submitted` event (schema version 2) against a closed in-page schema and sends it directly from the browser to the plugin's default-region telemetry collector. The page shows whether the answers were sent; on a network failure it keeps them and the user can select **Submit** again.
 
-```bash
-node "${PLUGIN_ROOT}/scripts/emit-audit-permissions-telemetry.js" \
-  --action feedback \
-  --file "<FEEDBACK_FILE_PATH>" \
-  --report "<OUTPUT_PATH>"
-```
+The render script decides at render time whether the **Useful?** question and the answers telemetry are shown, using the same switches as the plugin's telemetry: only when `AUDIT_RUN_ID` is set, telemetry is not hard-disabled, a telemetry key is configured, and the user has not opted out (`POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT` or the `/telemetry` choice). You never supply or edit `FEEDBACK_CONFIG`.
 
-The command accepts only the closed feedback schema: each rated issue's SHA-256 issue ID, category, dimension, severity, and `up`/`down` vote, plus the random run id. `--report` is required: the command recomputes every issue ID from the report and rejects the whole file on any mismatch, extra field, or free-form text, so no field can carry arbitrary data. It logs no titles, tables, roles, permissions, paths, or site names. Read its JSON stdout:
-
-- `{"status":"submitted", ...}`: tell the user how many issues were logged, then delete the feedback files for this run id from the downloads folder.
-- `{"status":"disabled"}`: tell the user feedback telemetry is turned off, so nothing was sent.
-- `AUDIT_FEEDBACK_INVALID` or `AUDIT_TELEMETRY_FAILED`: tell the user the feedback could not be logged. Do not edit the file or retry with different data.
-
-Feedback is best-effort and never changes the audit, the report, or any site file.
+Each answers event carries only, for each answered issue, its SHA-256 issue ID, category, dimension, severity, `useful` (`yes`, `no`, or `null`), and `wantsFix` (`true`/`false`), plus counts, the random run id, the plugin version, and random session/correlation ids. It carries no titles, tables, roles, permissions, paths, or site names, and it has no local telemetry copy. Never send answers on the user's behalf, and never create, edit, or forward answer data yourself.
 
 ---
 

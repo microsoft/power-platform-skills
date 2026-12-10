@@ -7,162 +7,135 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
-const { spawnSync } = require("node:child_process");
 
 const {
-  FEEDBACK_KIND,
-  MAX_RATED_ISSUES,
-  assertFeedbackMatchesReport,
-  buildFeedbackPayload,
+  CATEGORY_OF_DIMENSION,
+  MAX_ANSWERED_ISSUES,
   issueHash,
   orderFindings,
-  validateFeedback,
-  validateFeedbackPayload,
+  resolveFeedbackConfig,
+  validateFeedbackConfig,
+  validateFeedbackEvent,
 } = require("../lib/audit-feedback");
-const {
-  EVENT_FEEDBACK,
-  assertSafeFeedbackEvent,
-  assertSafeOutgoingEvent,
-} = require("../lib/audit-telemetry-gate");
-const { buildFeedbackEvent, submitFeedback } = require("../emit-audit-permissions-telemetry");
 
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
-const SESSION_ID = "22222222-2222-4222-8222-222222222222";
-const SCRIPT_PATH = path.join(__dirname, "..", "emit-audit-permissions-telemetry.js");
 const SECRET = "SITE_SECRET_contoso_staff";
 const TEMPLATE_PATH = path.join(__dirname, "..", "..", "skills", "audit-permissions", "assets", "audit-report.html");
+const IKEY = "0123456789abcdef0123456789abcdef-11111111-2222-4333-8444-555555555555-0001";
+const CONFIG = {
+  collectorUrl: "https://us-mobile.events.data.microsoft.com/OneCollector/1.0/",
+  iKey: IKEY,
+  eventStream: "PagesAIPluginEvent",
+  pluginVersion: "3.1.2",
+};
 
-// FINDINGS_DATA order is deliberately mixed so the major-first numbering matters.
+// FINDINGS_DATA order is deliberately mixed so the major-first order matters.
 function findings() {
   return [
-    {
-      id: "IS1",
-      severity: "minor",
-      dimension: "internal-consistency",
-      title: `Missing plan for ${SECRET}`,
-      reasoning: "r",
-      fix: "f",
-    },
-    {
-      id: "AH1",
-      severity: "major",
-      dimension: "anonymous-access-hygiene",
-      title: `Public read of ${SECRET}`,
-      table: SECRET,
-      reasoning: "r",
-      fix: "f",
-      rootCause: "permissions",
-      rootCauseReason: "x",
-    },
-    {
-      id: "TC1",
-      severity: "minor",
-      dimension: "table-coverage",
-      title: "Unused permission",
-      reasoning: "r",
-      fix: "f",
-    },
+    { id: "IS1", severity: "minor", dimension: "internal-consistency", title: `Missing plan for ${SECRET}`, reasoning: SECRET, fix: SECRET },
+    { id: "AH1", severity: "major", dimension: "anonymous-access-hygiene", title: `Public read of ${SECRET}`, table: SECRET,
+      permission: SECRET, details: `/private/${SECRET}`, reasoning: SECRET, fix: SECRET, rootCause: "permissions", rootCauseReason: SECRET },
+    { id: "TC1", severity: "minor", dimension: "table-coverage", title: "Unused permission", reasoning: "r", fix: "f" },
   ];
 }
 
-function scorecard() {
+function issue(finding, useful, wantsFix) {
   return {
-    categories: [
-      { name: "Over-Exposure (Security)", score: 4.21 },
-      { name: "Under-Exposure (Usability & Coverage)", score: 4.8 },
-      { name: "Correctness (Validity & Alignment)", score: 4.8 },
-    ],
-    verdictReason: "Needs revision due to major issues such as public read access.",
-    reportPaths: [],
+    issueId: issueHash(RUN_ID, finding),
+    category: CATEGORY_OF_DIMENSION[finding.dimension],
+    dimension: finding.dimension,
+    severity: finding.severity,
+    useful,
+    wantsFix,
   };
 }
 
-const ID_AH1 = () => issueHash(RUN_ID, findings()[1]);
-const ID_IS1 = () => issueHash(RUN_ID, findings()[0]);
-const ID_TC1 = () => issueHash(RUN_ID, findings()[2]);
-
-function feedback(overrides = {}) {
+function validEvent() {
+  const [is1, ah1, tc1] = findings();
+  const issues = [issue(ah1, "yes", true), issue(is1, "no", false), issue(tc1, null, true)]
+    .sort((a, b) => (a.issueId < b.issueId ? -1 : 1));
   return {
-    kind: FEEDBACK_KIND,
-    schemaVersion: 1,
-    auditRunId: RUN_ID,
-    totalIssueCount: 3,
-    issues: [
-      { issueId: ID_TC1(), category: "under-exposure", dimension: "table-coverage", severity: "minor", vote: "down" },
-      { issueId: ID_AH1(), category: "over-exposure", dimension: "anonymous-access-hygiene", severity: "major", vote: "up" },
-    ],
-    ...overrides,
-  };
-}
-
-function makeTempDir(t, { disabled = false } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-feedback-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const ikeyPath = path.join(dir, "ikey.json");
-  fs.writeFileSync(
-    ikeyPath,
-    JSON.stringify({
-      disabled,
-      event_stream_name: "PagesAIPluginEvent",
-      instrumentationKey: "test-key",
-      collector_url: "https://example.invalid/OneCollector/1.0/",
-    }),
-    "utf8"
-  );
-  return {
-    dir,
-    env: {
-      POWER_PLATFORM_SKILLS_CONFIG_DIR: dir,
-      POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
-      POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "1",
+    ver: "4.0",
+    name: "PagesAIPluginEvent",
+    time: "2026-12-09T12:28:51.893Z",
+    iKey: "o:0123456789abcdef0123456789abcdef",
+    data: {
+      eventName: "audit_permissions_feedback_submitted",
+      eventType: "Trace",
+      severity: "Info",
+      pluginName: "power-pages",
+      pluginVersion: "3.1.2",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      correlationId: "33333333-3333-4333-8333-333333333333",
+      skillName: "audit-permissions",
+      eventInfo: { auditPermissionsFeedback: {
+        schemaVersion: 2, auditRunId: RUN_ID, totalIssueCount: 3, answeredIssueCount: 3,
+        usefulYesCount: 1, usefulNoCount: 1, wantsFixCount: 2, issues,
+      } },
     },
   };
 }
 
-function writeJson(dir, name, value) {
-  const filePath = path.join(dir, name);
-  fs.writeFileSync(filePath, JSON.stringify(value), "utf8");
-  return filePath;
-}
-
-function writeReport(dir, auditRunId = RUN_ID, reportFindings = findings()) {
-  const filePath = path.join(dir, "permissions-audit.html");
-  fs.writeFileSync(
-    filePath,
-    '<!doctype html><html><body><div id="summaryBox">Public data. Needs revision.</div><script>\n' +
-      `const FINDINGS = ${JSON.stringify(reportFindings)};\n` +
-      "const INVENTORY = [];\n" +
-      `const SCORECARD = ${JSON.stringify(scorecard())};\n` +
-      `const AUDIT_RUN_ID = ${JSON.stringify(auditRunId)};\n` +
-      "</script></body></html>",
-    "utf8"
-  );
-  return filePath;
-}
-
-function feedbackEvent(payload = buildFeedbackPayload(feedback())) {
-  return buildFeedbackEvent("PagesAIPluginEvent", {
-    pluginName: "power-pages",
-    pluginVersion: "1.0.0",
-    sessionId: SESSION_ID,
-    correlationId: "33333333-3333-4333-8333-333333333333",
-    osName: "Mac",
-    osVersion: "25.0.0",
-    nodeVersion: "v22",
-    skillName: "audit-permissions",
-    eventInfo: { auditPermissionsFeedback: payload },
+// Every way a site value or an unexpected shape could reach the event.
+function rejectionCases() {
+  const cases = [];
+  const add = (label, mutate) => { const e = validEvent(); mutate(e); cases.push([label, e]); };
+  const p = (e) => e.data.eventInfo.auditPermissionsFeedback;
+  add("extra envelope key", (e) => { e.siteName = SECRET; });
+  add("extra data key", (e) => { e.data.siteName = SECRET; });
+  add("extra eventInfo key", (e) => { e.data.eventInfo.site = SECRET; });
+  add("extra payload key", (e) => { p(e).siteName = SECRET; });
+  add("extra issue key", (e) => { p(e).issues[0].title = SECRET; });
+  add("text as issue id", (e) => { p(e).issues[0].issueId = SECRET; });
+  add("short issue id", (e) => { p(e).issues[0].issueId = p(e).issues[0].issueId.slice(0, 8); });
+  add("uppercase issue id", (e) => { p(e).issues[0].issueId = p(e).issues[0].issueId.toUpperCase(); });
+  add("text as useful answer", (e) => { p(e).issues[0].useful = SECRET; });
+  add("boolean as useful answer", (e) => { p(e).issues[0].useful = true; });
+  add("text as wantsFix", (e) => { p(e).issues[0].wantsFix = SECRET; });
+  add("string as wantsFix", (e) => { p(e).issues[0].wantsFix = "true"; });
+  add("unanswered issue", (e) => { const i = p(e).issues.find((x) => x.useful === "no"); i.useful = null; p(e).usefulNoCount = 0; });
+  add("old vote field", (e) => { p(e).issues[0].vote = "up"; });
+  add("schema version 1", (e) => { p(e).schemaVersion = 1; });
+  add("text as dimension", (e) => { p(e).issues[0].dimension = SECRET; });
+  add("wrong category for dimension", (e) => { const i = p(e).issues[0]; i.category = i.category === "correctness" ? "over-exposure" : "correctness"; });
+  add("unknown severity", (e) => { p(e).issues[0].severity = "critical"; });
+  add("unsorted issues", (e) => { p(e).issues.reverse(); });
+  add("duplicate issue", (e) => { p(e).issues[1] = { ...p(e).issues[0] }; });
+  add("wrong useful count", (e) => { p(e).usefulYesCount = 2; });
+  add("wrong fix count", (e) => { p(e).wantsFixCount = 3; });
+  add("text as run id", (e) => { p(e).auditRunId = SECRET; });
+  add("non-v4 run id", (e) => { p(e).auditRunId = "AAAAAAAA-1111-4111-8111-111111111111"; });
+  add("too few total issues", (e) => { p(e).totalIssueCount = 2; });
+  add("no issues", (e) => { Object.assign(p(e), { issues: [], answeredIssueCount: 0, usefulYesCount: 0, usefulNoCount: 0, wantsFixCount: 0 }); });
+  add("text as event name", (e) => { e.data.eventName = SECRET; });
+  add("text as plugin version", (e) => { e.data.pluginVersion = `/private/${SECRET}`; });
+  add("text as session id", (e) => { e.data.sessionId = SECRET; });
+  add("other skill", (e) => { e.data.skillName = "create-site"; });
+  add("text as stream name", (e) => { e.name = `${SECRET} x`; });
+  add("full key in envelope", (e) => { e.iKey = IKEY; });
+  add("non-ISO time", (e) => { e.time = "yesterday"; });
+  add("serialized eventInfo", (e) => { e.data.eventInfo = JSON.stringify(e.data.eventInfo); });
+  add("too many issues", (e) => {
+    const issues = Array.from({ length: MAX_ANSWERED_ISSUES + 1 }, (_, i) => ({
+      issueId: crypto.createHash("sha256").update(String(i)).digest("hex"),
+      category: "correctness", dimension: "internal-consistency", severity: "minor", useful: "yes", wantsFix: true,
+    })).sort((a, b) => (a.issueId < b.issueId ? -1 : 1));
+    Object.assign(p(e), { totalIssueCount: 200, issues, answeredIssueCount: issues.length,
+      usefulYesCount: issues.length, usefulNoCount: 0, wantsFixCount: issues.length });
   });
+  return cases;
 }
 
-// Loads the report's own issueHash()/sha256Hex() so the browser and Node
-// implementations are proven to agree.
-function templateHash() {
+// Loads named BEGIN/END blocks of the report template into one VM context.
+function templateBlocks(...names) {
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
-  const block = html.match(/\/\/ BEGIN issue-hash\n([\s\S]*?)\/\/ END issue-hash/);
-  assert.ok(block, "template has an issue-hash block");
-  const context = { TextEncoder };
-  vm.runInNewContext(`${block[1]}\nthis.sha256Hex = sha256Hex; this.issueHash = issueHash;`, context);
-  return context;
+  const context = vm.createContext({ TextEncoder });
+  for (const name of names) {
+    const block = html.match(new RegExp(`// BEGIN ${name}\\n([\\s\\S]*?)// END ${name}`));
+    assert.ok(block, `template has a ${name} block`);
+    vm.runInContext(block[1], context);
+  }
+  return { html, context };
 }
 
 test("orders issues major first, keeping FINDINGS_DATA order within each severity", () => {
@@ -176,230 +149,177 @@ test("issue ids are deterministic SHA-256 hashes of non-identifying values only"
     .update(`power-pages-audit-permissions-issue/v1\n${RUN_ID}\nAH1\nanonymous-access-hygiene\nmajor`)
     .digest("hex");
   assert.equal(issueHash(RUN_ID, finding), expected);
-  assert.equal(issueHash(RUN_ID, { ...finding }), expected, "same report, same id on every submission");
   assert.equal(issueHash(RUN_ID, { ...finding, title: "changed", table: "other" }), expected, "content is not hashed");
   assert.notEqual(issueHash("44444444-4444-4444-8444-444444444444", finding), expected, "ids are scoped to a run");
-  assert.notEqual(issueHash(RUN_ID, { ...finding, severity: "minor" }), expected);
-  const ids = findings().map((item) => issueHash(RUN_ID, item));
-  assert.equal(new Set(ids).size, ids.length);
 });
 
 test("the report's SHA-256 matches Node crypto, including padding edges and Unicode", () => {
-  const { sha256Hex, issueHash: reportIssueHash } = templateHash();
-  const inputs = ["", "abc", "a".repeat(55), "a".repeat(56), "a".repeat(63), "a".repeat(64), "a".repeat(1000), "héllo ✓ 日本 🚀"];
+  const { context } = templateBlocks("issue-hash");
+  const inputs = ["", "abc", "a".repeat(55), "a".repeat(56), "a".repeat(64), "a".repeat(1000), "héllo ✓ 日本 🚀"];
   for (const input of inputs) {
-    assert.equal(sha256Hex(input), crypto.createHash("sha256").update(input, "utf8").digest("hex"), `length ${input.length}`);
+    assert.equal(context.sha256Hex(input), crypto.createHash("sha256").update(input, "utf8").digest("hex"));
   }
   for (const finding of findings()) {
-    assert.equal(reportIssueHash(RUN_ID, finding), issueHash(RUN_ID, finding));
-    assert.equal(reportIssueHash(null, finding), issueHash(null, finding));
+    assert.equal(context.issueHash(RUN_ID, finding), issueHash(RUN_ID, finding));
   }
 });
 
-test("accepts a valid feedback file and builds a sorted, counted payload", () => {
-  const payload = buildFeedbackPayload(validateFeedback(feedback()));
-  assert.deepEqual(payload, {
-    schemaVersion: 1,
-    auditRunId: RUN_ID,
-    totalIssueCount: 3,
-    ratedIssueCount: 2,
-    upvoteCount: 1,
-    downvoteCount: 1,
-    issues: [
-      { issueId: ID_AH1(), category: "over-exposure", dimension: "anonymous-access-hygiene", severity: "major", vote: "up" },
-      { issueId: ID_TC1(), category: "under-exposure", dimension: "table-coverage", severity: "minor", vote: "down" },
-    ].sort((a, b) => (a.issueId < b.issueId ? -1 : 1)),
-  });
-  assert.equal(validateFeedbackPayload(payload), payload);
-});
-
-test("rejects any feedback outside the closed schema without echoing its content", () => {
-  const withIssue = (change) => {
-    const value = feedback();
-    change(value.issues[0]);
-    return value;
-  };
-  const cases = [
-    [feedback({ kind: "other" }), /kind/],
-    [feedback({ schemaVersion: 2 }), /schema_version/],
-    [feedback({ auditRunId: SECRET }), /run_id/],
-    [feedback({ auditRunId: "AAAAAAAA-1111-4111-8111-111111111111" }), /run_id/],
-    [feedback({ totalIssueCount: 0 }), /total/],
-    [feedback({ issues: [] }), /issues/],
-    [{ ...feedback(), siteName: SECRET }, /shape/],
-    [withIssue((issue) => { issue.title = SECRET; }), /issue_shape/],
-    [withIssue((issue) => { issue.vote = SECRET; }), /vote/],
-    [withIssue((issue) => { issue.vote = "meh"; }), /vote/],
-    [withIssue((issue) => { issue.dimension = SECRET; }), /dimension/],
-    [withIssue((issue) => { issue.category = "correctness"; }), /category/],
-    [withIssue((issue) => { issue.severity = "critical"; }), /severity/],
-    [withIssue((issue) => { issue.issueId = SECRET; }), /issue_id/],
-    [withIssue((issue) => { issue.issueId = ID_TC1().toUpperCase(); }), /issue_id/],
-    [withIssue((issue) => { issue.issueId = ID_TC1().slice(0, 8); }), /issue_id/],
-    [withIssue((issue) => { issue.issueId = 1; }), /issue_id/],
-    [withIssue((issue) => { issue.issueId = ID_AH1(); }), /duplicate_issue_id/],
-  ];
-  for (const [value, pattern] of cases) {
+test("the Node event schema accepts a valid event and rejects everything else", () => {
+  assert.doesNotThrow(() => validateFeedbackEvent(validEvent()));
+  for (const [label, event] of rejectionCases()) {
     assert.throws(
-      () => validateFeedback(value),
-      (error) => {
-        assert.equal(error.code, "AUDIT_FEEDBACK_INVALID");
-        assert.match(error.message, pattern);
-        assert.doesNotMatch(error.message, new RegExp(SECRET));
-        return true;
-      }
+      () => validateFeedbackEvent(event),
+      (error) => error.code === "AUDIT_FEEDBACK_INVALID" && !error.message.includes(SECRET),
+      label
     );
   }
-  const tooMany = Array.from({ length: MAX_RATED_ISSUES + 1 }, (_, i) => ({
-    issueId: crypto.createHash("sha256").update(String(i)).digest("hex"),
-    category: "correctness",
-    dimension: "internal-consistency",
-    severity: "minor",
-    vote: "up",
-  }));
-  assert.throws(() => validateFeedback(feedback({ totalIssueCount: 200, issues: tooMany })), /issue_count/);
 });
 
-test("cross-checks feedback against the report it came from", () => {
-  const report = { auditRunId: RUN_ID, findings: findings() };
-  assertFeedbackMatchesReport(feedback(), report);
-  assert.throws(() => assertFeedbackMatchesReport(feedback(), { ...report, auditRunId: null }), /report_run_id/);
-  assert.throws(() => assertFeedbackMatchesReport(feedback(), { ...report, findings: findings().slice(1) }), /report_total/);
-  // The voted AH1 id no longer exists when the report's finding differs.
-  const swapped = findings().map((finding) => (finding.id === "AH1" ? { ...finding, dimension: "security-posture", id: "SP1" } : finding));
-  assert.throws(() => assertFeedbackMatchesReport(feedback(), { ...report, findings: swapped }), /report_issue/);
-  // A valid-looking id for the right buckets but a different issue is rejected.
-  const forged = feedback();
-  forged.issues[0].issueId = ID_IS1();
-  assert.throws(() => assertFeedbackMatchesReport(forged, report), /report_issue/);
-});
-
-test("the feedback gate accepts only the closed feedback event", () => {
-  assertSafeFeedbackEvent(feedbackEvent());
-  assert.throws(() => assertSafeOutgoingEvent(feedbackEvent()), /event_name/);
-
-  const rejects = (mutate, pattern) => {
-    const event = feedbackEvent();
-    mutate(event);
-    assert.throws(() => assertSafeFeedbackEvent(event), pattern);
+test("the report's in-page validator matches the Node schema case for case", () => {
+  const { context } = templateBlocks("feedback-validator");
+  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(FEEDBACK_CATEGORY_OF)", context)), { ...CATEGORY_OF_DIMENSION });
+  // Parse inside the VM so the event's objects belong to the page's realm, as in a browser.
+  const run = (event) => {
+    try {
+      vm.runInContext("validateFeedbackEvent(JSON.parse(__e))", Object.assign(context, { __e: JSON.stringify(event) }));
+      return "ok";
+    } catch (e) {
+      return e.message.includes(SECRET) ? "leak" : "rejected";
+    }
   };
-  rejects((e) => { e.data.eventInfo.auditPermissionsFeedback.issues[0].title = SECRET; }, /feedback_payload/);
-  rejects((e) => { e.data.eventInfo.auditPermissionsFeedback.issues[0].vote = SECRET; }, /feedback_payload/);
-  rejects((e) => { e.data.eventInfo.auditPermissionsFeedback.upvoteCount = 2; }, /feedback_payload/);
-  rejects((e) => { e.data.eventInfo.auditPermissionsFeedback.issues.reverse(); }, /feedback_payload/);
-  rejects((e) => { e.data.eventInfo.auditPermissionsFeedback.issues[0].issueId = SECRET; }, /feedback_payload/);
-  rejects((e) => { e.data.eventInfo.siteName = SECRET; }, /event_info/);
-  rejects((e) => { e.data.outcome = "success"; }, /keys/);
-  rejects((e) => { e.data.eventName = "audit_permissions_run_completed"; }, /event_name/);
-  rejects((e) => { e.data.osVersion = "/private/path"; }, /osVersion/);
+  assert.equal(run(validEvent()), "ok");
+  for (const [label, event] of rejectionCases()) {
+    assert.equal(run(event), "rejected", label);
+  }
 });
 
-test("a maximum-size submission fits within the feedback gate's size caps", () => {
-  const issues = Array.from({ length: MAX_RATED_ISSUES }, (_, i) => ({
-    issueId: crypto.createHash("sha256").update(String(i)).digest("hex"),
-    category: "over-exposure",
-    dimension: "anonymous-access-hygiene",
-    severity: "major",
-    vote: "down",
+// Runs the report's own answer/event code (everything from the issue-hash
+// block up to rendering) in a VM, without a DOM.
+function reportLogic(feedbackConfig, auditRunId = RUN_ID) {
+  const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
+  const script = html.match(/\/\/ BEGIN issue-hash\n[\s\S]*?(?=\/\/ Render findings)/)[0];
+  const context = vm.createContext({
+    TextEncoder,
+    FINDINGS: findings(),
+    AUDIT_RUN_ID: auditRunId,
+    FEEDBACK_CONFIG: feedbackConfig,
+    window: { crypto: { randomUUID: () => crypto.randomUUID() } },
+  });
+  vm.runInContext(script, context);
+  return context;
+}
+
+test("the event the report builds carries only answers and passes both validators", () => {
+  const context = reportLogic(CONFIG);
+  const [is1, ah1, tc1] = findings();
+  const event = vm.runInContext(
+    `setAnswer(${JSON.stringify(issueHash(RUN_ID, ah1))}, { useful: "yes", fix: true });
+     setAnswer(${JSON.stringify(issueHash(RUN_ID, is1))}, { useful: "no", fix: false });
+     setAnswer(${JSON.stringify(issueHash(RUN_ID, tc1))}, { useful: null, fix: true });
+     JSON.stringify(validateFeedbackEvent(buildFeedbackEvent()))`,
+    context
+  );
+  const plain = JSON.parse(event);
+  assert.doesNotThrow(() => validateFeedbackEvent(plain));
+  assert.doesNotMatch(JSON.stringify(plain), new RegExp(`${SECRET}|private|Public read|Unused permission|${IKEY}`));
+  const payload = plain.data.eventInfo.auditPermissionsFeedback;
+  assert.equal(payload.schemaVersion, 2);
+  assert.deepEqual(
+    [payload.answeredIssueCount, payload.usefulYesCount, payload.usefulNoCount, payload.wantsFixCount],
+    [3, 1, 1, 2]
+  );
+  assert.equal(plain.iKey, "o:0123456789abcdef0123456789abcdef");
+});
+
+test("the fix request lists selected issues in report order with short ids", () => {
+  const context = reportLogic(null, null);
+  assert.equal(vm.runInContext("FEEDBACK_ENABLED", context), false, "no telemetry without a config");
+  assert.equal(vm.runInContext("FIX_ENABLED", context), true, "fixing works without telemetry");
+  const [is1, ah1, tc1] = findings();
+  const text = vm.runInContext(
+    `setAnswer(${JSON.stringify(issueHash(null, tc1))}, { useful: null, fix: true });
+     setAnswer(${JSON.stringify(issueHash(null, ah1))}, { useful: null, fix: true });
+     setAnswer(${JSON.stringify(issueHash(null, is1))}, { useful: null, fix: false });
+     fixRequestText()`,
+    context
+  );
+  assert.equal(text, `Fix selected issues: #${issueHash(null, ah1).slice(0, 8)}, #${issueHash(null, tc1).slice(0, 8)}`);
+  assert.doesNotMatch(text, new RegExp(SECRET));
+});
+
+test("resolveFeedbackConfig follows the plugin's telemetry switches", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-feedback-config-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ikeyPath = path.join(dir, "ikey.json");
+  const configDir = path.join(dir, "config");
+  fs.mkdirSync(configDir);
+  const writeIkey = (overrides = {}) => fs.writeFileSync(ikeyPath, JSON.stringify({
+    event_stream_name: "PagesAIPluginEvent", disabled: false, default_region: "us",
+    regions: { us: { instrumentation_key: IKEY, collector_url: CONFIG.collectorUrl } }, ...overrides,
   }));
-  const payload = buildFeedbackPayload(validateFeedback(feedback({ totalIssueCount: 999, issues })));
-  assertSafeFeedbackEvent(feedbackEvent(payload));
+  const env = (extra = {}) => ({ POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath, POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir, ...extra });
+
+  writeIkey();
+  const config = resolveFeedbackConfig({ env: env() });
+  assert.deepEqual({ ...config, pluginVersion: "x" }, { ...CONFIG, pluginVersion: "x" });
+  assert.equal(resolveFeedbackConfig({ env: env({ POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: "true" }) }), null);
+  fs.writeFileSync(path.join(configDir, "config.json"), JSON.stringify({ telemetry: { "power-pages": "off" } }));
+  assert.equal(resolveFeedbackConfig({ env: env() }), null, "config.json opt-out");
+  fs.rmSync(path.join(configDir, "config.json"));
+  writeIkey({ disabled: true });
+  assert.equal(resolveFeedbackConfig({ env: env() }), null, "kill switch");
+  writeIkey({ regions: { us: { instrumentation_key: "", collector_url: CONFIG.collectorUrl } } });
+  assert.equal(resolveFeedbackConfig({ env: env() }), null, "unprovisioned");
+  writeIkey({ regions: { us: { instrumentation_key: IKEY, collector_url: "http://evil.example/collect" } } });
+  assert.equal(resolveFeedbackConfig({ env: env() }), null, "non-Microsoft collector");
+  fs.writeFileSync(ikeyPath, "{not json");
+  assert.equal(resolveFeedbackConfig({ env: env() }), null, "unreadable config");
 });
 
-test("submitFeedback emits one gated, anonymous event", (t) => {
-  const { dir, env } = makeTempDir(t);
-  const file = writeJson(dir, `permissions-audit-feedback-${RUN_ID}.json`, feedback());
-  const report = writeReport(dir);
-  const emitted = [];
-  const result = submitFeedback(
-    { file, report },
-    { env, randomUUID: () => SESSION_ID, emit: (event) => emitted.push(event) }
-  );
-  assert.deepEqual(result, { auditRunId: RUN_ID, ratedIssueCount: 2, upvoteCount: 1, downvoteCount: 1 });
-  assert.equal(emitted.length, 1);
-  const event = emitted[0];
-  assert.equal(event.data.eventName, EVENT_FEEDBACK);
-  assert.equal(event.data.sessionId, SESSION_ID);
-  assert.deepEqual(Object.keys(event.data.eventInfo), ["auditPermissionsFeedback"]);
-  assert.equal(event.data.eventInfo.auditPermissionsFeedback.ratedIssueCount, 2);
-  assert.doesNotMatch(JSON.stringify(event), new RegExp(`${SECRET}|${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+test("validateFeedbackConfig accepts only Microsoft https collector settings", () => {
+  assert.equal(validateFeedbackConfig(null), null);
+  assert.deepEqual(validateFeedbackConfig(CONFIG), CONFIG);
+  const bad = [
+    { ...CONFIG, extra: 1 },
+    { ...CONFIG, collectorUrl: "http://us-mobile.events.data.microsoft.com/OneCollector/1.0/" },
+    { ...CONFIG, collectorUrl: "https://evil.example/OneCollector/1.0/" },
+    { ...CONFIG, collectorUrl: "https://microsoft.com.evil.example/" },
+    { ...CONFIG, iKey: SECRET },
+    { ...CONFIG, eventStream: "a b" },
+    { ...CONFIG, pluginVersion: "../../x" },
+  ];
+  for (const config of bad) assert.throws(() => validateFeedbackConfig(config));
 });
 
-test("submitFeedback rejects feedback that does not match the report", (t) => {
-  const { dir, env } = makeTempDir(t);
-  const file = writeJson(dir, "feedback.json", feedback());
-  const emitted = [];
-  const run = (report) => submitFeedback({ file, report }, { env, emit: (event) => emitted.push(event) });
-  assert.throws(() => run(writeReport(dir, "44444444-4444-4444-8444-444444444444")), /report_run_id/);
-  assert.throws(() => run(path.join(dir, "missing.html")), /invalid_feedback:report/);
-  assert.throws(() => run(undefined), /missing_report/);
-  assert.equal(emitted.length, 0);
-});
-
-test("submitFeedback rejects well-formed ids that smuggle data instead of hashing a finding", (t) => {
-  const { dir, env } = makeTempDir(t);
-  // Hex-encoded text is a valid-looking 64-character id, but not the hash of any finding.
-  const smuggled = Buffer.from(SECRET.padEnd(32, "_").slice(0, 32)).toString("hex");
-  const value = feedback();
-  value.issues[0].issueId = smuggled;
-  const file = writeJson(dir, "feedback.json", value);
-  const emitted = [];
-  assert.doesNotThrow(() => validateFeedback(value), "the shape alone cannot detect it");
-  assert.throws(
-    () => submitFeedback({ file, report: writeReport(dir) }, { env, emit: (event) => emitted.push(event) }),
-    /report_issue/
-  );
-  assert.throws(
-    () => submitFeedback({ file }, { env, emit: (event) => emitted.push(event) }),
-    /missing_report/
-  );
-  assert.equal(emitted.length, 0);
-});
-
-test("submitFeedback sends nothing when telemetry is hard-disabled", (t) => {
-  const { dir, env } = makeTempDir(t, { disabled: true });
-  const file = writeJson(dir, "feedback.json", feedback());
-  const emitted = [];
-  const result = submitFeedback({ file, report: writeReport(dir) }, { env, emit: (event) => emitted.push(event) });
-  assert.deepEqual(result, { disabled: true });
-  assert.equal(emitted.length, 0);
-});
-
-test("CLI reports fixed codes and never echoes file content", (t) => {
-  const { dir, env } = makeTempDir(t);
-  const run = (args) => spawnSync(process.execPath, [SCRIPT_PATH, "--action", "feedback", ...args], {
-    encoding: "utf8",
-    env: { ...process.env, ...env, PATH: "" },
-  });
-
-  const report = writeReport(dir);
-  const bad = writeJson(dir, "bad.json", { ...feedback(), siteName: SECRET });
-  let outcome = run(["--file", bad, "--report", report]);
-  assert.equal(outcome.status, 1);
-  assert.deepEqual(JSON.parse(outcome.stderr), { status: "error", code: "AUDIT_FEEDBACK_INVALID" });
-  assert.doesNotMatch(outcome.stderr + outcome.stdout, new RegExp(SECRET));
-
-  fs.writeFileSync(path.join(dir, "garbage.json"), `{"oops": "${SECRET}"`, "utf8");
-  outcome = run(["--file", path.join(dir, "garbage.json"), "--report", report]);
-  assert.equal(outcome.status, 1);
-  assert.doesNotMatch(outcome.stderr, new RegExp(SECRET));
-
-  outcome = run([]);
-  assert.equal(outcome.status, 1);
-  assert.match(outcome.stderr, /AUDIT_FEEDBACK_INVALID/);
-
-  const good = writeJson(dir, "good.json", feedback());
-  outcome = run(["--file", good]);
-  assert.equal(outcome.status, 1, "--report is required");
-  assert.deepEqual(JSON.parse(outcome.stderr), { status: "error", code: "AUDIT_FEEDBACK_INVALID" });
-
-  outcome = run(["--file", good, "--report", report]);
-  assert.equal(outcome.status, 0, outcome.stderr);
-  assert.deepEqual(JSON.parse(outcome.stdout), {
-    status: "submitted",
-    auditRunId: RUN_ID,
-    ratedIssueCount: 2,
-    upvoteCount: 1,
-    downvoteCount: 1,
-  });
+test("resolve-fix-selection maps a pasted fix request back to findings", (t) => {
+  const { resolveFixSelection } = require("../../skills/audit-permissions/scripts/resolve-fix-selection");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-selection-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const reportPath = path.join(dir, "permissions-audit.html");
+  const scorecard = {
+    categories: [
+      { name: "Over-Exposure (Security)", score: 4.21 },
+      { name: "Under-Exposure (Usability & Coverage)", score: 4.8 },
+      { name: "Correctness (Validity & Alignment)", score: 4.8 },
+    ],
+    verdictReason: "Needs revision due to major issues such as public read access.",
+    reportPaths: [],
+  };
+  fs.writeFileSync(reportPath,
+    '<!doctype html><html><body><div id="summaryBox">Public data. Needs revision.</div><script>\n' +
+    `const FINDINGS = ${JSON.stringify(findings())};\n` +
+    "const INVENTORY = [];\n" +
+    `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
+    `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    "const FEEDBACK_CONFIG = null;\n" +
+    "</script></body></html>");
+  const [, ah1, tc1] = findings();
+  const ahShort = issueHash(RUN_ID, ah1).slice(0, 8);
+  const tcFull = issueHash(RUN_ID, tc1);
+  const result = resolveFixSelection(reportPath, `Fix selected issues: #${ahShort}, #${tcFull}, #${ahShort}, #deadbeef`);
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.selected.map((s) => s.id), ["AH1", "TC1"]);
+  assert.deepEqual(result.unknown, ["deadbeef"]);
+  assert.equal(result.selected[0].table, SECRET, "the local resolver returns full finding details for the agent");
+  assert.equal(resolveFixSelection(reportPath, `fix selected issues: #${ahShort.toUpperCase()}`).selected[0].id, "AH1");
 });

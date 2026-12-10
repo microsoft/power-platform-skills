@@ -135,29 +135,40 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .filter-select-label{font-size:11px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;}
 .filter-summary{font-size:12px;color:var(--text-dim);margin-left:auto;}
 
-/* Issue index, buckets, and votes */
+/* Issue buckets and answer controls */
 .issue-id{margin-top:12px;font-size:10px;color:var(--text-dim);font-family:var(--mono);word-break:break-all;}
 .finding-main{flex:1;min-width:0;}
 .finding-buckets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
 .bucket{font-size:10px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);white-space:nowrap;}
-.vote-group{display:flex;gap:4px;flex-shrink:0;}
-.vote-btn{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius-sm);padding:1px 8px;cursor:pointer;font-size:13px;line-height:1.5;color:var(--text-dim);font-family:var(--sans);}
-.vote-btn:hover{border-color:var(--border-light);background:var(--surface2);}
-.vote-btn.vote-up.active{background:var(--pass-bg);border-color:var(--pass);color:var(--pass);}
-.vote-btn.vote-down.active{background:var(--critical-bg);border-color:var(--critical);color:var(--critical);}
+.answer-group{display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.answer-label{font-size:11px;color:var(--text-dim);margin-right:2px;}
+.useful-btn,.fix-toggle{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius-sm);padding:1px 8px;cursor:pointer;font-size:11px;font-weight:600;line-height:1.7;color:var(--text-dim);font-family:var(--sans);white-space:nowrap;}
+.useful-btn:hover,.fix-toggle:hover{border-color:var(--border-light);background:var(--surface2);}
+.useful-btn.useful-yes.active{background:var(--pass-bg);border-color:var(--pass);color:var(--pass);}
+.useful-btn.useful-no.active{background:var(--critical-bg);border-color:var(--critical);color:var(--critical);}
+.fix-toggle{margin-left:6px;}
+.fix-toggle.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);}
 
 /* Feedback panel */
 .feedback-panel{position:sticky;top:0;z-index:5;background:var(--surface);border:1px solid var(--accent-border);border-radius:var(--radius);padding:12px 16px;margin:14px 0 6px;box-shadow:var(--shadow-4);display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
 .feedback-stats{font-size:13px;color:var(--text);flex:1;min-width:200px;}
 .feedback-stats strong{color:var(--text-bright);}
 .feedback-title{font-size:14px;font-weight:700;color:var(--text-bright);margin-bottom:2px;}
-.feedback-details{font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:4px;}
-.feedback-details summary{cursor:pointer;color:var(--accent);font-weight:600;}
 .feedback-note{font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:2px;}
 .feedback-submit{padding:6px 14px;border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);}
 .feedback-submit:disabled{opacity:0.45;cursor:not-allowed;}
-.feedback-status{flex-basis:100%;font-size:12px;color:var(--pass);line-height:1.6;}
-.feedback-status code{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:3px;}
+.submit-result{flex-basis:100%;font-size:12px;line-height:1.7;border-radius:var(--radius-sm);}
+.submit-result.has-fix{background:var(--accent-bg);border:1px solid var(--accent-border);padding:10px 12px;}
+.result-line{font-weight:600;}
+.result-line.ok{color:var(--pass);}
+.result-line.error{color:var(--critical);font-weight:500;}
+.result-line.info{color:var(--text-dim);font-weight:500;}
+.next-step{font-size:13px;font-weight:700;color:var(--text-bright);margin-top:6px;}
+.next-step:first-child{margin-top:0;}
+.next-step-sub{font-weight:400;color:var(--text-dim);font-size:12px;}
+.fix-message{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;}
+.fix-message code{font-family:var(--mono);font-size:12px;color:var(--text-bright);background:var(--surface);border:1px solid var(--accent-border);border-radius:var(--radius-sm);padding:3px 8px;word-break:break-all;}
+.fix-copy{padding:1px 8px;border:1px solid var(--accent-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);}
 
 /* Responsive */
 @media(max-width:768px){
@@ -216,7 +227,7 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
             <span id="ovVerdict" style="font-size:30px;font-weight:800;line-height:1.2;">&mdash;</span>
           </div>
           <div id="ovVerdictNote" style="font-size:13px;color:var(--text);line-height:1.5;margin-bottom:4px;">&nbsp;</div>
-          <h3 style="margin-top:18px;">Category Scores</h3>
+          <h3 style="margin-top:18px;">Quality Scores <span style="font-size:12px;font-weight:400;color:var(--text-dim);">(1&ndash;5, higher is better)</span></h3>
           <div class="card" id="ovCategoryBox" style="line-height:1.7;"></div>
         </div>
 
@@ -253,16 +264,12 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
         </div>
         <div class="feedback-panel" id="feedbackPanel" style="display:none;">
           <div class="feedback-stats">
-            <div class="feedback-title">Help make this audit match real-world use</div>
+            <div class="feedback-title" id="feedbackTitle">Help make this audit match real-world use</div>
             <div id="feedbackCounts"></div>
-            <div class="feedback-note">Vote &#128077; or &#128078; on each issue, then submit. <strong>Only your votes are shared; your site data stays private.</strong></div>
-            <details class="feedback-details">
-              <summary>What's shared?</summary>
-              Each vote, with an anonymous issue ID and its category, dimension, and severity. No titles, tables, roles, permissions, file paths, or site names.
-            </details>
+            <div class="feedback-note" id="feedbackNote"></div>
           </div>
-          <button class="feedback-submit" id="feedbackSubmitBtn" disabled>Submit votes</button>
-          <div class="feedback-status" id="feedbackStatus" style="display:none;"></div>
+          <button class="feedback-submit" id="feedbackSubmitBtn" disabled>Submit</button>
+          <div class="submit-result" id="submitResult" role="status" aria-live="polite" style="display:none;"></div>
         </div>
         <div id="findingsContainer" style="margin-top:16px;"></div>
       </div>
@@ -330,6 +337,10 @@ const SCORECARD = __JSON_SCORECARD_DATA__;
 
 const AUDIT_RUN_ID = __JSON_AUDIT_RUN_ID__;
 // Opaque random run id (UUID v4) used to join issue feedback to the audit run; null disables feedback.
+
+const FEEDBACK_CONFIG = __JSON_FEEDBACK_CONFIG__;
+// Set by the renderer (never by the agent): null hides voting; else the public
+// default-region collector settings { collectorUrl, iKey, eventStream, pluginVersion }.
 
 // Tab navigation
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -506,70 +517,279 @@ function setFilter(key, value) {
   renderFindings();
 }
 
-// Feedback: one vote per issue, kept in localStorage per run so a reload keeps it.
-const FEEDBACK_ENABLED = typeof AUDIT_RUN_ID === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(AUDIT_RUN_ID) && ORDERED.length > 0;
-const FEEDBACK_STORE_KEY = 'ppAuditFeedback:v2:' + AUDIT_RUN_ID;
-const MAX_RATED_ISSUES = 100;
-let votes = {};
-function loadVotes() {
-  if (!FEEDBACK_ENABLED) return;
+// BEGIN feedback-validator
+// Closed schema for the feedback event, checked in the page immediately before
+// it is sent. Mirrors validateFeedbackEvent() in scripts/lib/audit-feedback.js;
+// tests run this exact block against the same cases. Fails closed: any
+// unexpected key, value, or size means nothing is sent.
+const FEEDBACK_CATEGORY_OF = {
+  'privilege-calibration': 'over-exposure', 'anonymous-access-hygiene': 'over-exposure', 'security-posture': 'over-exposure',
+  'intent-coverage': 'under-exposure', 'table-coverage': 'under-exposure', 'role-completeness': 'under-exposure',
+  'scope-correctness': 'correctness', 'data-model-alignment': 'correctness', 'internal-consistency': 'correctness'
+};
+const FEEDBACK_RULES = {
+  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  issueId: /^[0-9a-f]{64}$/,
+  pluginVersion: /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,32})?$/,
+  stream: /^[A-Za-z0-9_]{1,64}$/,
+  envelopeIKey: /^o:[0-9a-f]{32}$/,
+  time: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/,
+  maxTotal: 999, maxAnswered: 100, maxBytes: 24576
+};
+function feedbackInvalid(code) { throw new Error('invalid_feedback:' + code); }
+function feedbackExactKeys(value, keys) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  const actual = Object.keys(value);
+  return actual.length === keys.length && keys.every(k => actual.indexOf(k) !== -1);
+}
+function feedbackCount(v, min, max) { return Number.isInteger(v) && v >= min && v <= max; }
+function validateFeedbackEvent(envelope) {
+  const R = FEEDBACK_RULES;
+  if (!feedbackExactKeys(envelope, ['ver', 'name', 'time', 'iKey', 'data'])) feedbackInvalid('envelope');
+  if (envelope.ver !== '4.0') feedbackInvalid('ver');
+  if (typeof envelope.name !== 'string' || !R.stream.test(envelope.name)) feedbackInvalid('name');
+  if (typeof envelope.time !== 'string' || !R.time.test(envelope.time)) feedbackInvalid('time');
+  if (typeof envelope.iKey !== 'string' || !R.envelopeIKey.test(envelope.iKey)) feedbackInvalid('ikey');
+  const d = envelope.data;
+  if (!feedbackExactKeys(d, ['eventName', 'eventType', 'severity', 'pluginName', 'pluginVersion', 'sessionId', 'correlationId', 'skillName', 'eventInfo'])) feedbackInvalid('data_shape');
+  if (d.eventName !== 'audit_permissions_feedback_submitted') feedbackInvalid('event_name');
+  if (d.eventType !== 'Trace' || d.severity !== 'Info') feedbackInvalid('event_type');
+  if (d.pluginName !== 'power-pages' || d.skillName !== 'audit-permissions') feedbackInvalid('plugin');
+  if (typeof d.pluginVersion !== 'string' || !R.pluginVersion.test(d.pluginVersion)) feedbackInvalid('plugin_version');
+  ['sessionId', 'correlationId'].forEach(k => { if (typeof d[k] !== 'string' || !R.uuid.test(d[k])) feedbackInvalid(k); });
+  if (!feedbackExactKeys(d.eventInfo, ['auditPermissionsFeedback'])) feedbackInvalid('event_info');
+  const p = d.eventInfo.auditPermissionsFeedback;
+  if (!feedbackExactKeys(p, ['schemaVersion', 'auditRunId', 'totalIssueCount', 'answeredIssueCount', 'usefulYesCount', 'usefulNoCount', 'wantsFixCount', 'issues'])) feedbackInvalid('payload_shape');
+  if (p.schemaVersion !== 2) feedbackInvalid('schema_version');
+  if (typeof p.auditRunId !== 'string' || !R.uuid.test(p.auditRunId)) feedbackInvalid('run_id');
+  if (!feedbackCount(p.totalIssueCount, 1, R.maxTotal)) feedbackInvalid('total');
+  if (!Array.isArray(p.issues) || p.issues.length === 0) feedbackInvalid('issues');
+  if (p.issues.length > R.maxAnswered || p.issues.length > p.totalIssueCount) feedbackInvalid('issue_count');
+  let yes = 0, no = 0, fix = 0, previous = '';
+  p.issues.forEach(i => {
+    if (!feedbackExactKeys(i, ['issueId', 'category', 'dimension', 'severity', 'useful', 'wantsFix'])) feedbackInvalid('issue_shape');
+    if (typeof i.issueId !== 'string' || !R.issueId.test(i.issueId)) feedbackInvalid('issue_id');
+    if (i.issueId <= previous) feedbackInvalid('issue_order');
+    previous = i.issueId;
+    if (!Object.prototype.hasOwnProperty.call(FEEDBACK_CATEGORY_OF, i.dimension)) feedbackInvalid('dimension');
+    if (i.category !== FEEDBACK_CATEGORY_OF[i.dimension]) feedbackInvalid('category');
+    if (i.severity !== 'major' && i.severity !== 'minor') feedbackInvalid('severity');
+    if (i.useful !== 'yes' && i.useful !== 'no' && i.useful !== null) feedbackInvalid('useful');
+    if (i.wantsFix !== true && i.wantsFix !== false) feedbackInvalid('wants_fix');
+    if (i.useful === null && i.wantsFix === false) feedbackInvalid('unanswered');
+    if (i.useful === 'yes') yes += 1;
+    if (i.useful === 'no') no += 1;
+    if (i.wantsFix) fix += 1;
+  });
+  if (p.answeredIssueCount !== p.issues.length || p.usefulYesCount !== yes || p.usefulNoCount !== no || p.wantsFixCount !== fix) feedbackInvalid('counts');
+  if (new TextEncoder().encode(JSON.stringify(envelope)).length > R.maxBytes) feedbackInvalid('size');
+  return envelope;
+}
+// END feedback-validator
+
+// Per-issue answers: { useful: 'yes' | 'no' | null, fix: boolean }, kept in
+// localStorage so a reload keeps them. Choosing issues to fix always works;
+// sending answers to telemetry happens only when the renderer enabled it
+// (report has a run id, telemetry allowed, user not opted out).
+const FIX_ENABLED = ORDERED.length > 0;
+const FEEDBACK_ENABLED = FEEDBACK_CONFIG !== null && typeof AUDIT_RUN_ID === 'string' && FEEDBACK_RULES.uuid.test(AUDIT_RUN_ID) && FIX_ENABLED;
+const ANSWERS_STORE_KEY = 'ppAuditAnswers:v4:' + (AUDIT_RUN_ID || sha256Hex(JSON.stringify(FINDINGS)).slice(0, 16));
+let answers = {};
+let sentSignature = null;
+let sending = false;
+let shownFixRequest = null;
+let fixCopied = null;
+let sendError = null;
+function answerOf(id) { return answers[id] || { useful: null, fix: false }; }
+function setAnswer(id, next) {
+  if (!next.useful && !next.fix) delete answers[id];
+  else answers[id] = { useful: next.useful || null, fix: !!next.fix };
+}
+function answeredIds() { return Object.keys(answers).sort(); }
+function fixIds() { return ORDERED.map(f => ID_OF.get(f)).filter(id => answerOf(id).fix); }
+function telemetryIds() { return answeredIds().filter(id => answerOf(id).useful !== null || answerOf(id).fix); }
+function answersSignature() { return JSON.stringify(telemetryIds().map(id => [id, answerOf(id).useful, answerOf(id).fix])); }
+function fixRequestText() {
+  const ids = fixIds();
+  return ids.length ? 'Fix selected issues: ' + ids.map(id => '#' + id.slice(0, 8)).join(', ') : '';
+}
+function loadAnswers() {
+  if (!FIX_ENABLED) return;
   try {
-    const saved = JSON.parse(localStorage.getItem(FEEDBACK_STORE_KEY) || '{}');
-    Object.keys(saved).forEach(id => {
-      if (FINDING_OF.has(id) && (saved[id] === 'up' || saved[id] === 'down')) votes[id] = saved[id];
+    const saved = JSON.parse(localStorage.getItem(ANSWERS_STORE_KEY) || '{}');
+    const savedAnswers = saved && saved.answers && typeof saved.answers === 'object' ? saved.answers : {};
+    Object.keys(savedAnswers).forEach(id => {
+      const a = savedAnswers[id];
+      if (!FINDING_OF.has(id) || !a || typeof a !== 'object') return;
+      setAnswer(id, { useful: FEEDBACK_ENABLED && (a.useful === 'yes' || a.useful === 'no') ? a.useful : null, fix: a.fix === true });
     });
-  } catch (e) { votes = {}; }
+    sentSignature = typeof saved.sent === 'string' ? saved.sent : null;
+  } catch (e) { answers = {}; sentSignature = null; }
 }
-function saveVotes() {
-  try { localStorage.setItem(FEEDBACK_STORE_KEY, JSON.stringify(votes)); } catch (e) { /* storage unavailable; votes stay in memory */ }
+function saveAnswers() {
+  try { localStorage.setItem(ANSWERS_STORE_KEY, JSON.stringify({ answers: answers, sent: sentSignature })); } catch (e) { /* storage unavailable; answers stay in memory */ }
 }
-function setVote(issueId, vote) {
-  if (!FINDING_OF.has(issueId)) return;
-  if (votes[issueId] === vote) delete votes[issueId];
-  else votes[issueId] = vote;
-  saveVotes();
+function setUseful(issueId, value) {
+  if (!FEEDBACK_ENABLED || !FINDING_OF.has(issueId) || sending) return;
+  const a = answerOf(issueId);
+  setAnswer(issueId, { useful: a.useful === value ? null : value, fix: a.fix });
+  sendError = null;
+  saveAnswers();
   renderFindings();
   renderFeedbackPanel();
-  document.getElementById('feedbackStatus').style.display = 'none';
+}
+function toggleFix(issueId) {
+  if (!FINDING_OF.has(issueId) || sending) return;
+  const a = answerOf(issueId);
+  setAnswer(issueId, { useful: a.useful, fix: !a.fix });
+  sendError = null;
+  saveAnswers();
+  renderFindings();
+  renderFeedbackPanel();
+}
+// One combined result box after Submit: the outcome of sending answers (when
+// telemetry is allowed) followed by the next step, pasting the fix request
+// into the chat, so the user sees both together.
+function renderSubmitResult() {
+  const box = document.getElementById('submitResult');
+  const ids = telemetryIds();
+  const unsent = FEEDBACK_ENABLED && ids.length > 0 && answersSignature() !== sentSignature;
+  let line = '';
+  if (sending) line = '<div class="result-line info">Sending your answers\u2026</div>';
+  else if (sendError) line = '<div class="result-line error">' + sendError + '</div>';
+  else if (FEEDBACK_ENABLED && ids.length > 0 && !unsent) line = '<div class="result-line ok">&#10003; Thanks!</div>';
+  const text = fixRequestText();
+  const showFix = !!text && shownFixRequest === text;
+  let fix = '';
+  if (showFix) {
+    fix = '<div class="next-step">Next: paste this message into the chat to fix the selected issue' + (fixIds().length === 1 ? '' : 's') +
+      ' <span class="next-step-sub">' + (fixCopied === false ? '(copy it first)' : '(already copied to your clipboard)') + '</span></div>' +
+      '<div class="fix-message"><code id="fixRequestText">' + esc(text) + '</code><button class="fix-copy" id="fixCopyBtn">' + (fixCopied === false ? 'Copy' : 'Copy again') + '</button></div>';
+  }
+  if (!line && !fix) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.className = 'submit-result' + (fix ? ' has-fix' : '');
+  box.innerHTML = line + fix;
+  box.style.display = '';
 }
 function renderFeedbackPanel() {
   const panel = document.getElementById('feedbackPanel');
-  if (!FEEDBACK_ENABLED) { panel.style.display = 'none'; return; }
+  if (!FIX_ENABLED) { panel.style.display = 'none'; return; }
   panel.style.display = '';
-  const rated = Object.keys(votes).length;
-  const ups = Object.values(votes).filter(v => v === 'up').length;
-  document.getElementById('feedbackCounts').innerHTML =
-    '<strong>' + rated + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' voted' +
-    ' &middot; &#128077; ' + ups + ' &middot; &#128078; ' + (rated - ups);
-  document.getElementById('feedbackSubmitBtn').disabled = rated === 0 || rated > MAX_RATED_ISSUES;
+  const fixCount = fixIds().length;
+  const ids = telemetryIds();
+  const yes = ids.filter(id => answerOf(id).useful === 'yes').length;
+  const no = ids.filter(id => answerOf(id).useful === 'no').length;
+  document.getElementById('feedbackTitle').textContent = FEEDBACK_ENABLED ? 'Help make this audit match real-world use' : 'Fix issues with the agent';
+  document.getElementById('feedbackNote').innerHTML = FEEDBACK_ENABLED
+    ? 'For each issue, answer <strong>Useful?</strong> and select <strong>Fix this</strong> on the ones you want fixed, then <strong>Submit</strong>. <strong>Only your answers are shared; your site data stays private.</strong>'
+    : 'Select <strong>Fix this</strong> on the issues you want fixed, then <strong>Submit</strong> and paste the copied message into the chat.';
+  document.getElementById('feedbackCounts').innerHTML = FEEDBACK_ENABLED
+    ? 'Useful: <strong>' + yes + '</strong> yes &middot; <strong>' + no + '</strong> no &middot; <strong>' + fixCount + '</strong> of ' + ORDERED.length + ' selected to fix'
+    : '<strong>' + fixCount + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' selected to fix';
+  const unsent = FEEDBACK_ENABLED && ids.length > 0 && answersSignature() !== sentSignature;
+  const btn = document.getElementById('feedbackSubmitBtn');
+  btn.disabled = sending || (!unsent && fixCount === 0) || ids.length > FEEDBACK_RULES.maxAnswered;
+  btn.textContent = sending ? 'Submitting\u2026' : 'Submit';
+  renderSubmitResult();
 }
-function feedbackFileName() { return 'permissions-audit-feedback-' + AUDIT_RUN_ID + '.json'; }
-function submitFeedback() {
-  const issues = Object.keys(votes).sort().map(id => {
+function randomUuid() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  const b = window.crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+// Built only from allowlisted values: issue hash, category, dimension,
+// severity, the two answers, counts, the random run id, and fixed event
+// metadata. No finding text.
+function buildFeedbackEvent() {
+  const issues = telemetryIds().map(id => {
     const f = FINDING_OF.get(id);
-    return { issueId: id, category: categoryOf(f), dimension: f.dimension, severity: f.severity, vote: votes[id] };
+    const a = answerOf(id);
+    return { issueId: id, category: FEEDBACK_CATEGORY_OF[f.dimension], dimension: f.dimension, severity: f.severity, useful: a.useful, wantsFix: a.fix };
   });
-  if (!issues.length || issues.length > MAX_RATED_ISSUES) return;
-  const feedback = {
-    kind: 'power-pages-audit-permissions-feedback',
-    schemaVersion: 1,
-    auditRunId: AUDIT_RUN_ID,
-    totalIssueCount: ORDERED.length,
-    issues: issues
+  return {
+    ver: '4.0',
+    name: FEEDBACK_CONFIG.eventStream,
+    time: new Date().toISOString(),
+    iKey: 'o:' + FEEDBACK_CONFIG.iKey.split('-')[0],
+    data: {
+      eventName: 'audit_permissions_feedback_submitted',
+      eventType: 'Trace',
+      severity: 'Info',
+      pluginName: 'power-pages',
+      pluginVersion: FEEDBACK_CONFIG.pluginVersion,
+      sessionId: randomUuid(),
+      correlationId: randomUuid(),
+      skillName: 'audit-permissions',
+      eventInfo: { auditPermissionsFeedback: {
+        schemaVersion: 2,
+        auditRunId: AUDIT_RUN_ID,
+        totalIssueCount: ORDERED.length,
+        answeredIssueCount: issues.length,
+        usefulYesCount: issues.filter(i => i.useful === 'yes').length,
+        usefulNoCount: issues.filter(i => i.useful === 'no').length,
+        wantsFixCount: issues.filter(i => i.wantsFix).length,
+        issues: issues
+      } }
+    }
   };
-  const blob = new Blob([JSON.stringify(feedback, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = feedbackFileName();
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  const status = document.getElementById('feedbackStatus');
-  status.innerHTML = '&#10003; Votes saved to <code>' + esc(feedbackFileName()) + '</code> in your downloads folder. ' +
-    'To send them, tell the agent <strong>&ldquo;Submit my audit votes.&rdquo;</strong>';
-  status.style.display = '';
+}
+// Sends one event straight to the telemetry collector as a CORS "simple"
+// request (key in the query string, text/plain body) so no preflight is needed.
+async function sendAnswers() {
+  let envelope;
+  try {
+    envelope = validateFeedbackEvent(buildFeedbackEvent());
+  } catch (e) {
+    return 'invalid';
+  }
+  const wire = Object.assign({}, envelope, { data: Object.assign({}, envelope.data, { eventInfo: JSON.stringify(envelope.data.eventInfo) }) });
+  const url = FEEDBACK_CONFIG.collectorUrl +
+    '?cors=true&content-type=application/x-json-stream&client-id=NO_AUTH' +
+    '&apikey=' + encodeURIComponent(FEEDBACK_CONFIG.iKey) + '&upload-time=' + Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(wire) + '\n', signal: controller.signal });
+    let accepted = response.ok;
+    try { const body = await response.json(); if (body && typeof body.acc === 'number') accepted = accepted && body.acc >= 1; } catch (e) { /* no JSON body */ }
+    return accepted ? 'sent' : 'failed';
+  } catch (e) {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function copyFixRequest() {
+  const text = fixRequestText();
+  if (!text) return;
+  shownFixRequest = text;
+  try { await navigator.clipboard.writeText(text); fixCopied = true; } catch (e) { fixCopied = false; }
+  renderSubmitResult();
+}
+async function submitFeedback() {
+  if (sending) return;
+  const signature = answersSignature();
+  const shouldSend = FEEDBACK_ENABLED && telemetryIds().length > 0 && signature !== sentSignature;
+  if (fixIds().length > 0) await copyFixRequest();
+  if (!shouldSend) { renderFeedbackPanel(); return; }
+  sendError = null;
+  sending = true;
+  renderFeedbackPanel();
+  const result = await sendAnswers();
+  sending = false;
+  if (result === 'sent') {
+    sentSignature = signature;
+    saveAnswers();
+  } else {
+    sendError = result === 'invalid'
+      ? 'Your answers could not be prepared, so nothing was sent.'
+      : 'Couldn\u2019t send your answers (network or firewall). They\u2019re saved in this report; select <strong>Submit</strong> to try again.';
+  }
+  renderFeedbackPanel();
 }
 
 // Render findings
@@ -587,7 +807,7 @@ function renderFindings() {
     const fsev = escAttr(f.severity);
     const rc = rootCauseOf(f);
     const cat = categoryOf(f);
-    const vote = votes[hid];
+    const answer = answerOf(hid);
     html += '<div class="finding-card" id="finding-' + fid + '">' +
       '<div class="finding-header">' +
         '<span class="severity severity-' + fsev + '">' + esc(sev.label) + '</span>' +
@@ -600,9 +820,13 @@ function renderFindings() {
         '</div>' +
         (rc ? '<span class="rc ' + rc.cfg.cls + '">' + esc(rc.cfg.label) + '</span>' : '') +
         (f.table ? '<span class="finding-table">' + esc(f.table) + '</span>' : '') +
-        (FEEDBACK_ENABLED ? '<span class="vote-group">' +
-          '<button class="vote-btn vote-up' + (vote === 'up' ? ' active' : '') + '" data-vote="up" data-issue-id="' + escAttr(hid) + '" title="Useful, accurate issue" aria-label="Upvote issue ' + esc(shortId) + '" aria-pressed="' + (vote === 'up') + '">&#128077;</button>' +
-          '<button class="vote-btn vote-down' + (vote === 'down' ? ' active' : '') + '" data-vote="down" data-issue-id="' + escAttr(hid) + '" title="Not useful or inaccurate" aria-label="Downvote issue ' + esc(shortId) + '" aria-pressed="' + (vote === 'down') + '">&#128078;</button>' +
+        (FIX_ENABLED ? '<span class="answer-group">' +
+          (FEEDBACK_ENABLED ?
+            '<span class="answer-label">Useful?</span>' +
+            '<button class="useful-btn useful-yes' + (answer.useful === 'yes' ? ' active' : '') + '" data-useful="yes" data-issue-id="' + escAttr(hid) + '" aria-label="Issue ' + esc(shortId) + ' is useful" aria-pressed="' + (answer.useful === 'yes') + '">Yes</button>' +
+            '<button class="useful-btn useful-no' + (answer.useful === 'no' ? ' active' : '') + '" data-useful="no" data-issue-id="' + escAttr(hid) + '" aria-label="Issue ' + esc(shortId) + ' is not useful" aria-pressed="' + (answer.useful === 'no') + '">No</button>'
+            : '') +
+          '<button class="fix-toggle' + (answer.fix ? ' active' : '') + '" data-fix="1" data-issue-id="' + escAttr(hid) + '" title="Ask the agent to fix this issue" aria-label="Fix issue ' + esc(shortId) + '" aria-pressed="' + answer.fix + '">' + (answer.fix ? '&#9745;' : '&#9744;') + ' Fix this</button>' +
         '</span>' : '') +
         '<span class="finding-chevron">&#9654;</span>' +
       '</div>' +
@@ -719,8 +943,11 @@ document.getElementById('expandAllBtn').addEventListener('click', toggleExpandAl
 document.addEventListener('click', function(e) {
   var btn = e.target.closest('.filter-btn[data-filter]');
   if (btn) { setFilter('severity', btn.dataset.filter); return; }
-  var vb = e.target.closest('.vote-btn[data-vote]');
-  if (vb) { setVote(vb.dataset.issueId, vb.dataset.vote); return; }
+  var ub = e.target.closest('.useful-btn[data-useful]');
+  if (ub) { setUseful(ub.dataset.issueId, ub.dataset.useful); return; }
+  var fb = e.target.closest('.fix-toggle[data-fix]');
+  if (fb) { toggleFix(fb.dataset.issueId); return; }
+  if (e.target.closest('#fixCopyBtn')) { copyFixRequest(); return; }
   var hdr = e.target.closest('.finding-header');
   if (hdr) { hdr.closest('.finding-card').classList.toggle('expanded'); }
 });
@@ -729,7 +956,7 @@ document.getElementById('dimensionFilter').addEventListener('change', function(e
 document.getElementById('feedbackSubmitBtn').addEventListener('click', submitFeedback);
 
 // Init
-loadVotes();
+loadAnswers();
 renderFilterBar();
 renderFindings();
 renderFeedbackPanel();

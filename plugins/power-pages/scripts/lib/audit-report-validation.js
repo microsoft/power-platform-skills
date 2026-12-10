@@ -229,7 +229,7 @@ function validateSummary(html, scorecard, majorCount) {
 
 function validateReport(reportPath) {
   const html = fs.readFileSync(reportPath, "utf8");
-  if (/__(?:(?:HTML|ATTR|JSON|RAW)_)?(?:SITE_NAME|AUDIT_DESC|SUMMARY|FINDINGS_DATA|INVENTORY_DATA|SCORECARD_DATA|AUDIT_RUN_ID)__/.test(html)) {
+  if (/__(?:(?:HTML|ATTR|JSON|RAW)_)?(?:SITE_NAME|AUDIT_DESC|SUMMARY|FINDINGS_DATA|INVENTORY_DATA|SCORECARD_DATA|AUDIT_RUN_ID|FEEDBACK_CONFIG)__/.test(html)) {
     throw new Error("Audit report has unreplaced data placeholders.");
   }
   const script = scriptText(html);
@@ -240,6 +240,11 @@ function validateReport(reportPath) {
   const scorecard = readConst(script, "SCORECARD");
   validateScorecard(scorecard, findings);
   const auditRunId = validateAuditRunId(readConst(script, "AUDIT_RUN_ID"));
+  // Lazy: audit-feedback requires this module, so a top-level require would be circular.
+  const feedbackConfig = require("./audit-feedback").validateFeedbackConfig(readConst(script, "FEEDBACK_CONFIG"));
+  if (feedbackConfig !== null && auditRunId === null) {
+    throw new Error("FEEDBACK_CONFIG must be null when AUDIT_RUN_ID is null.");
+  }
   const issueCounts = countIssues(findings);
   return {
     findings,

@@ -111,6 +111,7 @@ function reportHtml(data) {
     `const INVENTORY = ${JSON.stringify(data.INVENTORY_DATA)};\n` +
     `const SCORECARD = ${JSON.stringify(data.SCORECARD_DATA)};\n` +
     `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    "const FEEDBACK_CONFIG = null;\n" +
     "</script></body></html>";
 }
 

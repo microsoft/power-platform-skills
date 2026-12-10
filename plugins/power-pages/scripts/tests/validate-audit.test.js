@@ -68,6 +68,7 @@ function reportHtml(findings, scorecard, inventory = [], summary = 'Roles are we
     `const INVENTORY = ${JSON.stringify(inventory)};\n` +
     `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
     `const AUDIT_RUN_ID = ${JSON.stringify(auditRunId)};\n` +
+    'const FEEDBACK_CONFIG = null;\n' +
     '</script></body></html>';
 }
 

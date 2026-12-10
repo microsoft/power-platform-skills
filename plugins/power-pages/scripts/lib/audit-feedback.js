@@ -1,35 +1,46 @@
 "use strict";
 
-// Validates the per-issue feedback file the audit report downloads when the
-// user rates issues and clicks Submit, and turns it into the closed
-// `auditPermissionsFeedback` telemetry payload.
+// Issue answers for the audit-permissions report.
 //
-// The file is untrusted input (it travels through the browser and the user's
-// downloads folder), so validation is a strict allowlist that fails closed:
-// exact keys, enum values only, bounded integers, and a bounded size. Nothing
-// is sanitized or dropped. Error messages are fixed strings that never echo
-// file content. The payload carries only each issue's hash id, its
-// category/dimension/severity buckets, and the vote, plus the opaque random
-// run id. No titles, tables, roles, permissions, paths, or site names.
+// For each issue the user can answer "Useful?" (yes/no) and select "Fix
+// this". The report page sends answers straight to the telemetry collector (there is no
+// Node hop), so the page carries its own closed validator. This module holds
+// the Node reference for the same rules, used by tests to prove the page's
+// validator accepts exactly the same events, plus the render-time decisions:
+//   - issueHash(): deterministic issue ids from non-identifying values only
+//   - resolveFeedbackConfig(): whether voting is enabled for this report, and
+//     the public collector settings it may use
+//   - validateFeedbackEvent(): the closed event schema (fails closed, never
+//     echoes values)
+//
+// A feedback event carries only: fixed event metadata, the plugin version,
+// random session/correlation ids, the random audit run id, counts, and
+// per-issue { issueId, category, dimension, severity, useful, wantsFix }. No
+// titles, tables, roles, permissions, paths, or site names.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const path = require("node:path");
 
-const {
-  CATEGORIES,
-  DIMENSIONS,
-  UUID_V4_RE,
-} = require("./audit-report-validation");
+const { CATEGORIES, DIMENSIONS, UUID_V4_RE } = require("./audit-report-validation");
 
-const FEEDBACK_KIND = "power-pages-audit-permissions-feedback";
-const FEEDBACK_SCHEMA_VERSION = 1;
-const FEEDBACK_VOTES = Object.freeze(["up", "down"]);
+const EVENT_FEEDBACK = "audit_permissions_feedback_submitted";
+const FEEDBACK_SCHEMA_VERSION = 2;
+const FEEDBACK_USEFUL = Object.freeze(["yes", "no", null]);
 const FEEDBACK_SEVERITIES = Object.freeze(["major", "minor"]);
 const FEEDBACK_CATEGORIES = Object.freeze(CATEGORIES.map((category) => category.id));
 const FEEDBACK_DIMENSIONS = Object.freeze(Object.keys(DIMENSIONS));
-const MAX_FEEDBACK_FILE_BYTES = 65536;
 const MAX_TOTAL_ISSUES = 999;
-const MAX_RATED_ISSUES = 100;
+const MAX_ANSWERED_ISSUES = 100;
+const MAX_EVENT_BYTES = 24576;
+const ISSUE_ID_RE = /^[0-9a-f]{64}$/;
+const ISSUE_HASH_PREFIX = "power-pages-audit-permissions-issue/v1";
+const PLUGIN_VERSION_RE = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,32})?$/;
+const STREAM_NAME_RE = /^[A-Za-z0-9_]{1,64}$/;
+const ENVELOPE_IKEY_RE = /^o:[0-9a-f]{32}$/;
+const INSTRUMENTATION_KEY_RE = /^[0-9a-f]{32}-[0-9A-Za-z-]{1,64}$/;
+const ISO_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const COLLECTOR_HOST_RE = /(^|\.)(microsoft\.com|azure\.cn)$/;
 
 const CATEGORY_OF_DIMENSION = Object.freeze(
   Object.fromEntries(
@@ -37,10 +48,30 @@ const CATEGORY_OF_DIMENSION = Object.freeze(
   )
 );
 
-const FILE_KEYS = Object.freeze(["kind", "schemaVersion", "auditRunId", "totalIssueCount", "issues"]);
-const ISSUE_KEYS = Object.freeze(["issueId", "category", "dimension", "severity", "vote"]);
-const ISSUE_ID_RE = /^[0-9a-f]{64}$/;
-const ISSUE_HASH_PREFIX = "power-pages-audit-permissions-issue/v1";
+const ENVELOPE_KEYS = Object.freeze(["ver", "name", "time", "iKey", "data"]);
+const DATA_KEYS = Object.freeze([
+  "eventName",
+  "eventType",
+  "severity",
+  "pluginName",
+  "pluginVersion",
+  "sessionId",
+  "correlationId",
+  "skillName",
+  "eventInfo",
+]);
+const PAYLOAD_KEYS = Object.freeze([
+  "schemaVersion",
+  "auditRunId",
+  "totalIssueCount",
+  "answeredIssueCount",
+  "usefulYesCount",
+  "usefulNoCount",
+  "wantsFixCount",
+  "issues",
+]);
+const ISSUE_KEYS = Object.freeze(["issueId", "category", "dimension", "severity", "useful", "wantsFix"]);
+const CONFIG_KEYS = Object.freeze(["collectorUrl", "iKey", "eventStream", "pluginVersion"]);
 
 function invalid(code) {
   const error = new Error(`invalid_feedback:${code}`);
@@ -60,15 +91,15 @@ function hasExactKeys(value, keys) {
   return actual.length === keys.length && keys.every((key) => actual.includes(key));
 }
 
-function isBoundedInteger(value, min, max) {
+function isCount(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-// Deterministic issue id: SHA-256 (lowercase hex) of the run id and the
-// finding's canonical id, dimension, and severity, joined by newlines. Only
-// non-identifying values are hashed, so the id cannot be reversed into a
-// title, table, or site name, and it is identical on every submission of the
-// same report. The report's issueHash() must produce the same value.
+// Deterministic issue id: SHA-256 (lowercase hex) of a fixed prefix, the run
+// id, and the finding's canonical id, dimension, and severity, joined by
+// newlines. Only non-identifying values are hashed, so the id cannot be
+// reversed into a title, table, or site name, and it is identical on every
+// submission of the same report. The report's issueHash() must match.
 function issueHash(auditRunId, finding) {
   const input = [
     ISSUE_HASH_PREFIX,
@@ -89,134 +120,146 @@ function orderFindings(findings) {
   ];
 }
 
-function validateFeedback(feedback) {
-  if (!hasExactKeys(feedback, FILE_KEYS)) invalid("shape");
-  if (feedback.kind !== FEEDBACK_KIND) invalid("kind");
-  if (feedback.schemaVersion !== FEEDBACK_SCHEMA_VERSION) invalid("schema_version");
-  if (typeof feedback.auditRunId !== "string" || !UUID_V4_RE.test(feedback.auditRunId)) {
-    invalid("run_id");
-  }
-  if (!isBoundedInteger(feedback.totalIssueCount, 1, MAX_TOTAL_ISSUES)) invalid("total");
-  if (!Array.isArray(feedback.issues) || feedback.issues.length === 0) invalid("issues");
-  if (feedback.issues.length > MAX_RATED_ISSUES || feedback.issues.length > feedback.totalIssueCount) {
+function validateFeedbackPayload(payload) {
+  if (!hasExactKeys(payload, PAYLOAD_KEYS)) invalid("payload_shape");
+  if (payload.schemaVersion !== FEEDBACK_SCHEMA_VERSION) invalid("schema_version");
+  if (typeof payload.auditRunId !== "string" || !UUID_V4_RE.test(payload.auditRunId)) invalid("run_id");
+  if (!isCount(payload.totalIssueCount, 1, MAX_TOTAL_ISSUES)) invalid("total");
+  if (!Array.isArray(payload.issues) || payload.issues.length === 0) invalid("issues");
+  if (payload.issues.length > MAX_ANSWERED_ISSUES || payload.issues.length > payload.totalIssueCount) {
     invalid("issue_count");
   }
-
-  const seen = new Set();
-  for (const issue of feedback.issues) {
+  let yes = 0;
+  let no = 0;
+  let fix = 0;
+  let previous = "";
+  for (const issue of payload.issues) {
     if (!hasExactKeys(issue, ISSUE_KEYS)) invalid("issue_shape");
     if (typeof issue.issueId !== "string" || !ISSUE_ID_RE.test(issue.issueId)) invalid("issue_id");
-    if (seen.has(issue.issueId)) invalid("duplicate_issue_id");
-    seen.add(issue.issueId);
+    if (issue.issueId <= previous) invalid("issue_order");
+    previous = issue.issueId;
     if (!FEEDBACK_DIMENSIONS.includes(issue.dimension)) invalid("dimension");
     if (issue.category !== CATEGORY_OF_DIMENSION[issue.dimension]) invalid("category");
     if (!FEEDBACK_SEVERITIES.includes(issue.severity)) invalid("severity");
-    if (!FEEDBACK_VOTES.includes(issue.vote)) invalid("vote");
+    if (!FEEDBACK_USEFUL.includes(issue.useful)) invalid("useful");
+    if (issue.wantsFix !== true && issue.wantsFix !== false) invalid("wants_fix");
+    if (issue.useful === null && issue.wantsFix === false) invalid("unanswered");
+    if (issue.useful === "yes") yes += 1;
+    if (issue.useful === "no") no += 1;
+    if (issue.wantsFix) fix += 1;
   }
-  return feedback;
-}
-
-// Optional cross-check against the validated report the feedback came from:
-// the run id, issue total, and each rated issue's buckets must match.
-function assertFeedbackMatchesReport(feedback, report) {
-  if (report.auditRunId !== feedback.auditRunId) invalid("report_run_id");
-  if (report.findings.length !== feedback.totalIssueCount) invalid("report_total");
-  const byId = new Map(report.findings.map((finding) => [issueHash(report.auditRunId, finding), finding]));
-  for (const issue of feedback.issues) {
-    const finding = byId.get(issue.issueId);
-    if (!finding || finding.dimension !== issue.dimension || finding.severity !== issue.severity) {
-      invalid("report_issue");
-    }
-  }
-}
-
-function readFeedbackFile(filePath) {
-  let raw;
-  try {
-    const stat = fs.statSync(filePath);
-    if (!stat.isFile() || stat.size > MAX_FEEDBACK_FILE_BYTES) invalid("file");
-    raw = fs.readFileSync(filePath, "utf8");
-  } catch (error) {
-    if (error && error.code === "AUDIT_FEEDBACK_INVALID") throw error;
-    invalid("file");
-  }
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return invalid("json");
-  }
-}
-
-function buildFeedbackPayload(feedback) {
-  const issues = [...feedback.issues]
-    .sort((a, b) => (a.issueId < b.issueId ? -1 : a.issueId > b.issueId ? 1 : 0))
-    .map((issue) => ({
-      issueId: issue.issueId,
-      category: issue.category,
-      dimension: issue.dimension,
-      severity: issue.severity,
-      vote: issue.vote,
-    }));
-  return {
-    schemaVersion: FEEDBACK_SCHEMA_VERSION,
-    auditRunId: feedback.auditRunId,
-    totalIssueCount: feedback.totalIssueCount,
-    ratedIssueCount: issues.length,
-    upvoteCount: issues.filter((issue) => issue.vote === "up").length,
-    downvoteCount: issues.filter((issue) => issue.vote === "down").length,
-    issues,
-  };
-}
-
-// Re-validates a built payload; the outbound gate calls this so the event can
-// only carry a shape that buildFeedbackPayload() could have produced.
-function validateFeedbackPayload(payload) {
-  const keys = [
-    "schemaVersion",
-    "auditRunId",
-    "totalIssueCount",
-    "ratedIssueCount",
-    "upvoteCount",
-    "downvoteCount",
-    "issues",
-  ];
-  if (!hasExactKeys(payload, keys)) invalid("payload_shape");
-  validateFeedback({
-    kind: FEEDBACK_KIND,
-    schemaVersion: payload.schemaVersion,
-    auditRunId: payload.auditRunId,
-    totalIssueCount: payload.totalIssueCount,
-    issues: payload.issues,
-  });
-  const ups = payload.issues.filter((issue) => issue.vote === "up").length;
   if (
-    payload.ratedIssueCount !== payload.issues.length ||
-    payload.upvoteCount !== ups ||
-    payload.downvoteCount !== payload.issues.length - ups
+    payload.answeredIssueCount !== payload.issues.length ||
+    payload.usefulYesCount !== yes ||
+    payload.usefulNoCount !== no ||
+    payload.wantsFixCount !== fix
   ) {
-    invalid("payload_counts");
-  }
-  for (let index = 1; index < payload.issues.length; index += 1) {
-    if (payload.issues[index - 1].issueId >= payload.issues[index].issueId) invalid("payload_order");
+    invalid("counts");
   }
   return payload;
 }
 
+// Validates the whole wire envelope before `eventInfo` is serialized. Every
+// key is fixed, every string is a constant, an enum, or a strictly formatted
+// id/version/time, and the size is capped. The report page runs the same
+// rules in validateFeedbackEvent() inside its BEGIN/END feedback-validator block.
+function validateFeedbackEvent(envelope) {
+  if (!hasExactKeys(envelope, ENVELOPE_KEYS)) invalid("envelope");
+  if (envelope.ver !== "4.0") invalid("ver");
+  if (typeof envelope.name !== "string" || !STREAM_NAME_RE.test(envelope.name)) invalid("name");
+  if (typeof envelope.time !== "string" || !ISO_TIME_RE.test(envelope.time)) invalid("time");
+  if (typeof envelope.iKey !== "string" || !ENVELOPE_IKEY_RE.test(envelope.iKey)) invalid("ikey");
+  const data = envelope.data;
+  if (!hasExactKeys(data, DATA_KEYS)) invalid("data_shape");
+  if (data.eventName !== EVENT_FEEDBACK) invalid("event_name");
+  if (data.eventType !== "Trace" || data.severity !== "Info") invalid("event_type");
+  if (data.pluginName !== "power-pages" || data.skillName !== "audit-permissions") invalid("plugin");
+  if (typeof data.pluginVersion !== "string" || !PLUGIN_VERSION_RE.test(data.pluginVersion)) {
+    invalid("plugin_version");
+  }
+  for (const key of ["sessionId", "correlationId"]) {
+    if (typeof data[key] !== "string" || !UUID_V4_RE.test(data[key])) invalid(key);
+  }
+  if (!hasExactKeys(data.eventInfo, ["auditPermissionsFeedback"])) invalid("event_info");
+  validateFeedbackPayload(data.eventInfo.auditPermissionsFeedback);
+  if (Buffer.byteLength(JSON.stringify(envelope), "utf8") > MAX_EVENT_BYTES) invalid("size");
+  return envelope;
+}
+
+function validateFeedbackConfig(config) {
+  if (config === null) return null;
+  if (!hasExactKeys(config, CONFIG_KEYS)) throw new Error("FEEDBACK_CONFIG has invalid properties.");
+  let url;
+  try {
+    url = new URL(config.collectorUrl);
+  } catch {
+    throw new Error("FEEDBACK_CONFIG.collectorUrl must be a URL.");
+  }
+  if (url.protocol !== "https:" || !COLLECTOR_HOST_RE.test(url.hostname) || url.search || url.hash) {
+    throw new Error("FEEDBACK_CONFIG.collectorUrl must be an https Microsoft collector URL.");
+  }
+  if (typeof config.iKey !== "string" || !INSTRUMENTATION_KEY_RE.test(config.iKey)) {
+    throw new Error("FEEDBACK_CONFIG.iKey is invalid.");
+  }
+  if (typeof config.eventStream !== "string" || !STREAM_NAME_RE.test(config.eventStream)) {
+    throw new Error("FEEDBACK_CONFIG.eventStream is invalid.");
+  }
+  if (typeof config.pluginVersion !== "string" || !PLUGIN_VERSION_RE.test(config.pluginVersion)) {
+    throw new Error("FEEDBACK_CONFIG.pluginVersion is invalid.");
+  }
+  return config;
+}
+
+// Decides at render time whether this report may send answers, using the
+// same switches as the plugin's Node telemetry: the repo kill switch
+// (`disabled` or an unreadable ikey.json), a provisioned default-region key,
+// and the user's transmission opt-out (env var or config.json). Returns the
+// public collector settings for the default region, or null to hide voting.
+// Never throws: any problem means no voting.
+function resolveFeedbackConfig(options = {}) {
+  const env = options.env || process.env;
+  const pluginRoot = options.pluginRoot || path.resolve(__dirname, "..", "..");
+  try {
+    const telemetryDir = path.join(pluginRoot, "scripts", "lib", "telemetry");
+    const ikeyPath = env.POWER_PLATFORM_SKILLS_IKEY_JSON || path.join(telemetryDir, "ikey.json");
+    const cfg = JSON.parse(fs.readFileSync(ikeyPath, "utf8"));
+    if (!cfg || cfg.disabled === true) return null;
+    const { isTransmissionOptedOut } = require("./telemetry/lib/user-config");
+    const configDir =
+      env.POWER_PLATFORM_SKILLS_CONFIG_DIR || path.join(require("node:os").homedir(), ".power-platform-skills");
+    if (isTransmissionOptedOut(configDir, "power-pages", env)) return null;
+    const region = cfg.regions && cfg.regions[cfg.default_region || "us"];
+    if (!region || !region.instrumentation_key || !region.collector_url) return null;
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(pluginRoot, ".claude-plugin", "plugin.json"), "utf8")
+    );
+    return validateFeedbackConfig({
+      collectorUrl: region.collector_url,
+      iKey: region.instrumentation_key,
+      eventStream: cfg.event_stream_name,
+      pluginVersion: manifest.version,
+    });
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
+  CATEGORY_OF_DIMENSION,
+  EVENT_FEEDBACK,
   FEEDBACK_CATEGORIES,
   FEEDBACK_DIMENSIONS,
-  FEEDBACK_KIND,
   FEEDBACK_SCHEMA_VERSION,
   FEEDBACK_SEVERITIES,
-  FEEDBACK_VOTES,
+  FEEDBACK_USEFUL,
   ISSUE_HASH_PREFIX,
   ISSUE_ID_RE,
-  MAX_RATED_ISSUES,
-  assertFeedbackMatchesReport,
-  buildFeedbackPayload,
+  MAX_EVENT_BYTES,
+  MAX_ANSWERED_ISSUES,
   issueHash,
   orderFindings,
-  readFeedbackFile,
-  validateFeedback,
+  resolveFeedbackConfig,
+  validateFeedbackConfig,
+  validateFeedbackEvent,
   validateFeedbackPayload,
 };

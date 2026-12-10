@@ -17,19 +17,11 @@ const { fireAndForget } = require("./lib/telemetry/lib/emit-spawn");
 const { readAiAgent } = require("./lib/telemetry/lib/agent-info");
 const {
   EVENT_COMPLETED,
-  EVENT_FEEDBACK,
   FAILURE_STAGES: FAILURE_STAGE_LIST,
   UUID_V4_RE,
-  assertSafeFeedbackEvent,
   assertSafeOutgoingEvent,
   isSafeContextToken,
 } = require("./lib/audit-telemetry-gate");
-const {
-  assertFeedbackMatchesReport,
-  buildFeedbackPayload,
-  readFeedbackFile,
-  validateFeedback,
-} = require("./lib/audit-feedback");
 
 const PLUGIN_ROOT = path.resolve(__dirname, "..");
 const TELEMETRY_DIR = path.join(__dirname, "lib", "telemetry");
@@ -171,11 +163,11 @@ function buildCompletionEvent(eventStreamName, input) {
   };
 }
 
-function dispatch(event, telemetry, env = process.env, emit = fireAndForget, gate = assertSafeOutgoingEvent) {
+function dispatch(event, telemetry, env = process.env, emit = fireAndForget) {
   // Last line of defense: nothing reaches the shared dispatcher (local mirror
   // or collector) unless the complete event passes the closed outbound schema.
   // Callers also run the gate earlier, before any irreversible state change.
-  gate(event);
+  assertSafeOutgoingEvent(event);
   emit(event, {
     // The audit completion event intentionally carries no PAC identity. The
     // existing Power Pages resolver therefore selects the configured default region.
@@ -427,74 +419,6 @@ function completeRun(args, options = {}) {
   };
 }
 
-function buildFeedbackEvent(eventStreamName, input) {
-  const data = pick(input, [
-    "pluginName",
-    "pluginVersion",
-    "sessionId",
-    "correlationId",
-    "osName",
-    "osVersion",
-    "nodeVersion",
-    "aiAgentName",
-    "aiAgentVersion",
-    "eventInfo",
-    "skillName",
-  ]);
-  return {
-    name: eventStreamName,
-    data: {
-      eventName: EVENT_FEEDBACK,
-      eventType: "Trace",
-      severity: "Info",
-      ...data,
-    },
-  };
-}
-
-// Sends the per-issue feedback the user submitted from the report. The file is
-// validated against a closed schema and cross-checked against the required
-// report it came from before an event is built; the outbound feedback gate runs
-// again before dispatch. Each call is one explicit, user-initiated submission.
-function submitFeedback(args, options = {}) {
-  const env = options.env || process.env;
-  const telemetry = readTelemetryConfig(env);
-  if (isHardDisabled(telemetry)) return { disabled: true };
-  if (!args.file || !args.report) {
-    const error = new Error(args.file ? "missing_report" : "missing_feedback_file");
-    error.code = "AUDIT_FEEDBACK_INVALID";
-    throw error;
-  }
-  const feedback = validateFeedback(readFeedbackFile(path.resolve(args.file)));
-  // The report is required: only the cross-check proves every issue id is the
-  // real hash of a finding, so ids and the run id cannot carry arbitrary data.
-  let report;
-  try {
-    report = validateReport(path.resolve(args.report));
-  } catch {
-    const error = new Error("invalid_feedback:report");
-    error.code = "AUDIT_FEEDBACK_INVALID";
-    throw error;
-  }
-  assertFeedbackMatchesReport(feedback, report);
-  const auditPermissionsFeedback = buildFeedbackPayload(feedback);
-  const event = buildFeedbackEvent(
-    telemetry.eventStreamName,
-    eventContext(
-      (options.randomUUID || crypto.randomUUID)(),
-      { auditPermissionsFeedback }
-    )
-  );
-  assertSafeFeedbackEvent(event);
-  dispatch(event, telemetry, env, options.emit, assertSafeFeedbackEvent);
-  return {
-    auditRunId: auditPermissionsFeedback.auditRunId,
-    ratedIssueCount: auditPermissionsFeedback.ratedIssueCount,
-    upvoteCount: auditPermissionsFeedback.upvoteCount,
-    downvoteCount: auditPermissionsFeedback.downvoteCount,
-  };
-}
-
 function fixedFailure(code) {
   process.stderr.write(`${JSON.stringify({ status: "error", code })}\n`);
   process.exitCode = 1;
@@ -523,16 +447,6 @@ function main() {
       process.stdout.write(`${JSON.stringify(output)}\n`);
       return;
     }
-    if (args.action === "feedback") {
-      try {
-        const result = submitFeedback({ file: args.file, report: args.report });
-        const output = result.disabled ? { status: "disabled" } : { status: "submitted", ...result };
-        process.stdout.write(`${JSON.stringify(output)}\n`);
-      } catch (error) {
-        fixedFailure(error && error.code === "AUDIT_FEEDBACK_INVALID" ? "AUDIT_FEEDBACK_INVALID" : "AUDIT_TELEMETRY_FAILED");
-      }
-      return;
-    }
     fixedFailure("AUDIT_TELEMETRY_USAGE");
   } catch (error) {
     const duplicate = error && error.code === "EEXIST" && args.action === "complete";
@@ -548,13 +462,11 @@ module.exports = {
   FAILURE_STAGES,
   beginRun,
   buildCompletionEvent,
-  buildFeedbackEvent,
   completeRun,
   durationFromState,
   failurePayload,
   parseArgs,
   pruneRunState,
-  submitFeedback,
   successPayload,
   validateLifecyclePayload,
 };
