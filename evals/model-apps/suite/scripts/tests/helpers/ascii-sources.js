@@ -35,13 +35,16 @@
 // then compares, for EVERY path, the working-tree bytes with the planned result in checkout form (the blob as `git cat-file
 // --filters` writes it here: identical, or LF written CRLF) - byte for byte, so a line-ending change Git would hide is found.
 // It rejects: a path added to or missing from the scope, an untracked file, an index entry that is neither the input nor the
-// planned blob or that has another mode, a working-tree path that is not a regular file (never followed) or whose executable bit
-// differs where Git records it, a file a filter / ident / working-tree-encoding attribute applies to or whose rewrite would change
+// planned blob or that has another mode, a working-tree path that is not a regular file or sits in a folder that is not one
+// (never followed) or whose executable bit differs where Git records it, a file a filter / ident / working-tree-encoding
+// attribute applies to whatever its printed value (read with `git check-attr --all` before any checkout form is made, so a
+// driver is never run - a driver may be NAMED `unset` or `unspecified`) or whose rewrite would change
 // Git's text-or-binary class (Git's checkout of the input does not show its checkout of the output), a change outside the scope,
 // invalid UTF-8 outside the exceptions, a named pcf copy pair with an end that is not a planned regular file, a pcf verbatim copy
 // that is not a byte copy of its planned source, and a subset copy that fails scripts/validate-plugin-copies.js's subset check on
 // the planned tree. All of that is done before anything is written; --write then writes the planned bytes of each path still in
-// its input form, so a rerun on a completed plan writes nothing.
+// its input form, so a rerun on a completed plan writes nothing. --verify loads no module of a working tree that failed the
+// file-type check or holds any link or special file under plugins/model-apps.
 //
 // THE PROOF (compareSources), run on every planned rewrite before it is accepted: the two syntax trees are the same node for
 // node (every string value and untagged-template cooked value equal, every regular expression and every tagged template's raw
@@ -724,19 +727,22 @@ function checkoutForms(root, entries, canonical) {
 }
 
 // The checkout attributes this tool cannot reproduce for bytes that are not yet a blob, per path: [[attribute, value]] for each one
-// set. `git check-attr -z --stdin` reads NUL-separated paths and answers `<path>\0<attribute>\0<value>\0` per path and attribute,
-// in request order; a value is `unspecified`, `unset`, `set` or the attribute's string (`filter` -> `lfs`, `working-tree-encoding`
-// -> `UTF-16`). text / eol are not here: their effect (none, or LF written CRLF) is the one checkoutForms reproduces.
-const UNSUPPORTED_ATTRIBUTES = ['filter', 'ident', 'working-tree-encoding'];
+// Git lists. `git check-attr --all -z --stdin` reads NUL-separated paths and answers `<path>\0<attribute>\0<value>\0` for every
+// attribute that is not unspecified, in request order, e.g. `plugins/a.js\0filter\0lfs\0` or `plugins/a.js\0text\0set\0`.
+// The printed value is NOT read: a filter driver may itself be named `unset` or `unspecified` (`a.js filter=unset` prints
+// `filter\0unset`, and Git runs `filter.unset.smudge`), so the strings cannot tell an active driver from a disabled one. Any
+// listed filter, ident or working-tree-encoding entry is refused, an explicitly disabled one (`-filter`) included.
+// text / eol are not here: their effect (none, or LF written CRLF) is the one checkoutForms reproduces.
+const UNSUPPORTED_ATTRIBUTES = new Set(['filter', 'ident', 'working-tree-encoding']);
 function checkoutAttributes(root, rels) {
   const result = rels.map(() => []);
   if (!rels.length) return result;
   const at = new Map(rels.map((rel, k) => [rel, k]));
-  const fields = git(root, ['check-attr', '-z', '--stdin', ...UNSUPPORTED_ATTRIBUTES], { input: `${rels.join('\0')}\0` }).split('\0');
+  const fields = git(root, ['check-attr', '--all', '-z', '--stdin'], { input: `${rels.join('\0')}\0` }).split('\0');
   for (let k = 0; k + 2 < fields.length; k += 3) {
     const [rel, attr, value] = fields.slice(k, k + 3);
     if (!at.has(rel)) throw new Error(`git check-attr: an answer for ${rel}, which was not asked`);
-    if (value !== 'unspecified' && value !== 'unset') result[at.get(rel)].push([attr, value]);
+    if (UNSUPPORTED_ATTRIBUTES.has(attr)) result[at.get(rel)].push([attr, value]);
   }
   return result;
 }
@@ -828,11 +834,15 @@ function planIn(root, rev, commit, mode, log, scratch) {
   for (const p of manifest.problems) problem(`MANIFEST ${MANIFEST_PATH}: ${p}`);
 
   const canonical = catFile(root, files.map((e) => e.oid));
-  const forms = checkoutForms(root, files, canonical);
   // checkoutForms only shows what Git does to the INPUT. A filter, an ident expansion or a working-tree encoding can leave the
   // input as it is and still change the ASCII output (a smudge that acts only on ASCII text, say), so any such attribute on a
-  // file in scope is refused outright rather than inferred from the input.
+  // file in scope is refused outright rather than inferred from the input. The attributes are read FIRST, and a file that has
+  // one is never passed to checkoutForms: `cat-file --filters` would run its driver.
   const attrs = checkoutAttributes(root, files.map((e) => e.rel));
+  const plain = files.map((e, k) => k).filter((k) => !attrs[k].length);
+  const plainForms = checkoutForms(root, plain.map((k) => files[k]), plain.map((k) => canonical[k]));
+  const forms = files.map(() => 'attribute');
+  plain.forEach((k, j) => { forms[k] = plainForms[j]; });
 
   // checkoutForms reads the input's form from Git; the output's form is the same only if Git's own text detection classes the
   // output as it classes the input. That detection (git convert.c, gather_stats + convert_is_binary) decides, under text=auto or
@@ -870,8 +880,8 @@ function planIn(root, rev, commit, mode, log, scratch) {
   const prefixesHeld = new Set();
   files.forEach((e, k) => {
     const C = canonical[k];
-    const transform = forms[k] === 'unknown' ? null : forms[k];
-    if (!transform) problem(`REFUSED ${e.rel}: its checkout form is neither its blob nor its blob with LF written CRLF (a filter this tool cannot reproduce)`);
+    const transform = forms[k] === 'unknown' || forms[k] === 'attribute' ? null : forms[k];
+    if (forms[k] === 'unknown') problem(`REFUSED ${e.rel}: its checkout form is neither its blob nor its blob with LF written CRLF (a filter this tool cannot reproduce)`);
     for (const [attr, value] of attrs[k]) problem(`REFUSED ${e.rel}: the checkout attribute ${attr}=${value} applies to it; this tool cannot know what it makes of the planned output`);
     let P = C;
     const exception = exceptionFor(e.rel);
@@ -916,7 +926,7 @@ function planIn(root, rev, commit, mode, log, scratch) {
   // PLANNED tree (the commit extracted, every planned file written over it), so a rewrite cannot make the two drift.
   if (copies.set.subset && copies.subset.length) {
     for (const p of [copies.set.subset.source, copies.set.subset.copy]) if (!canonicalOf.has(p)) problem(`COPY UNCHECKABLE ${copies.set.subset.copy}: ${p} is not a planned regular file in ${rev}; the subset copy cannot be checked`);
-    for (const r of records) if (!r.planned.equals(r.canonical)) fs.writeFileSync(path.join(scratch, r.rel), applyTransform(r.planned, r.transform));
+    for (const r of records) if (!r.planned.equals(r.canonical)) fs.writeFileSync(path.join(scratch, r.rel), r.planned);
     for (const f of copyValidator(scratch).checkSubset(scratch, copies.set.name, copies.set.subset)) {
       problem(`SUBSET DRIFT ${f.copy || copies.set.subset.copy}: ${f.kind} ${f.source || ''} (validate-plugin-copies' subset check on the planned tree)`);
     }
@@ -934,16 +944,35 @@ function planIn(root, rev, commit, mode, log, scratch) {
   }
   // With core.filemode on (Git's default; Git for Windows turns it off at init), Git records the working tree's executable bit.
   const fileMode = (() => { try { return git(root, ['config', '--type=bool', '--get', 'core.filemode']).trim() !== 'false'; } catch { return true; } })();
+  // The file-type preflight: the paths whose working-tree entry (or one of its folders) is not what the input commit has. They
+  // are never read or followed, and --verify does not load a working tree that holds one (require() would follow the link).
+  const nonRegular = new Set();
+  const folderKind = new Map();
+  const linkedFolder = (rel) => {
+    const parts = rel.split('/');
+    for (let i = 1; i < parts.length; i += 1) {
+      const dir = parts.slice(0, i).join('/');
+      if (!folderKind.has(dir)) {
+        let s = null;
+        try { s = fs.lstatSync(path.join(root, dir)); } catch { /* missing: the file's own check names it */ }
+        folderKind.set(dir, s === null || s.isDirectory() ? 'ok' : 'not a folder');
+      }
+      if (folderKind.get(dir) !== 'ok') return dir;
+    }
+    return null;
+  };
   for (const r of records) {
     const file = path.join(root, r.rel);
     const wantInput = applyTransform(r.canonical, r.transform);
     const wantPlanned = applyTransform(r.planned, r.transform);
     // lstat, not stat: a path that became a symlink or a folder is refused, never followed (a write through a link would land
-    // outside the scope).
+    // outside the scope). Its folders are checked too: lstat follows a folder that became a link (or a Windows junction).
+    const via = linkedFolder(r.rel);
+    if (via) { nonRegular.add(r.rel); problem(`NOT A REGULAR FILE ${r.rel}: its folder ${via} is not a folder in the working tree (a link, or a file); it is not followed`); continue; }
     let st = null;
     try { st = fs.lstatSync(file); } catch { /* missing */ }
     if (st === null) { problem(`MISSING ${r.rel}: in ${rev} but not in the working tree`); continue; }
-    if (!st.isFile()) { problem(`NOT A REGULAR FILE ${r.rel}: the working tree holds a ${st.isSymbolicLink() ? 'symbolic link' : st.isDirectory() ? 'folder' : 'special file'} where ${rev} has a file (mode ${r.mode}); it is not followed`); continue; }
+    if (!st.isFile()) { nonRegular.add(r.rel); problem(`NOT A REGULAR FILE ${r.rel}: the working tree holds a ${st.isSymbolicLink() ? 'symbolic link' : st.isDirectory() ? 'folder' : 'special file'} where ${rev} has a file (mode ${r.mode}); it is not followed`); continue; }
     if (fileMode && ((st.mode & 0o100) !== 0) !== (r.mode === '100755')) problem(`MODE ${r.rel}: the working tree's executable bit is not ${rev}'s mode ${r.mode}`);
     const W = fs.readFileSync(file);
     const crlfOnly = (x) => x.toString('latin1').replace(/\r\n/g, '\n');
@@ -979,7 +1008,7 @@ function planIn(root, rev, commit, mode, log, scratch) {
       problem(`${s.xy === '??' ? 'UNTRACKED' : 'UNCOMMITTED'} ${s.path}: commit it to the input first, so the output holds only this tool's changes`);
     }
   }
-  return { commit, files: records, problems, totals, manifest };
+  return { commit, files: records, problems, totals, manifest, nonRegular: [...nonRegular] };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -1036,28 +1065,38 @@ function fingerprintTree(repoRoot) {
   return result;
 }
 
+// The commit's files under these paths, written as their CANONICAL blob bytes. `git archive` is not used: it writes each file in
+// checkout form, so it would run a configured smudge filter - the very driver the planner refuses without running. Only regular
+// files (100644 / 100755) are written; a link or a submodule entry is not.
 function extractTree(root, rev, into) {
-  const archive = spawnSync('git', ['archive', '--format=tar', rev, '--', 'plugins/model-apps', 'plugins/pcf', 'scripts/validate-plugin-copies.js'], { cwd: root, maxBuffer: 1024 * 1024 * 1024 });
-  if (archive.status !== 0) throw new Error(`git archive ${rev} failed: ${archive.stderr}`);
-  // A tar stream is 512-byte blocks: a header (name at 0..100, size in octal at 124..136, type flag at 156, ustar prefix at
-  // 345..500), then the content padded to a whole block. Only regular files and folders are written; git archive writes no
-  // links for this tree, and a pax header ('x' / 'g') is skipped with its content.
-  const buf = archive.stdout;
-  for (let off = 0; off + 512 <= buf.length;) {
-    const header = buf.subarray(off, off + 512);
-    if (header.every((x) => x === 0)) break;
-    const str = (from, to) => header.subarray(from, to).toString('utf8').replace(/\0.*$/s, '');
-    const name = (str(345, 500) ? `${str(345, 500)}/` : '') + str(0, 100);
-    const size = parseInt(str(124, 136).trim() || '0', 8);
-    const type = String.fromCharCode(header[156]);
-    const body = buf.subarray(off + 512, off + 512 + size);
-    if (type === '5') fs.mkdirSync(path.join(into, name), { recursive: true });
-    else if (type === '0' || type === '\0') {
-      fs.mkdirSync(path.dirname(path.join(into, name)), { recursive: true });
-      fs.writeFileSync(path.join(into, name), body);
+  const entries = git(root, ['ls-tree', '-r', '-z', '--full-tree', rev, '--', 'plugins/model-apps', 'plugins/pcf', 'scripts/validate-plugin-copies.js'])
+    .split('\0').filter(Boolean).map((line) => {
+      const tab = line.indexOf('\t');
+      const [mode, type, oid] = line.slice(0, tab).split(' ');
+      return { mode, type, oid, rel: line.slice(tab + 1) };
+    }).filter((e) => e.type === 'blob' && /^100(?:644|755)$/.test(e.mode));
+  const blobs = catFile(root, entries.map((e) => e.oid));
+  entries.forEach((e, k) => {
+    fs.mkdirSync(path.dirname(path.join(into, e.rel)), { recursive: true });
+    fs.writeFileSync(path.join(into, e.rel), blobs[k]);
+  });
+}
+
+// Every entry under `dirRel` of the working tree that is neither a folder nor a regular file (a symbolic link, a Windows junction,
+// a special file), repository-relative. Dirent types come from readdir without following anything.
+function nonRegularEntries(root, dirRel) {
+  const found = [];
+  const walk = (rel) => {
+    let ents = [];
+    try { ents = fs.readdirSync(path.join(root, rel), { withFileTypes: true }); } catch { return; }
+    for (const ent of ents) {
+      const child = `${rel}/${ent.name}`;
+      if (ent.isDirectory()) walk(child);
+      else if (!ent.isFile()) found.push(child);
     }
-    off += 512 + Math.ceil(size / 512) * 512;
-  }
+  };
+  walk(dirRel);
+  return found;
 }
 
 function runFingerprint(repoRoot) {
@@ -1101,7 +1140,13 @@ function verify(root, rev, log, { load = true } = {}) {
   let problems = p.problems.length;
   const changed = p.files.filter((r) => !r.planned.equals(r.canonical)).length;
   let loaded = 0;
-  if (load) {
+  // Loading runs the working tree's code through require(), which follows links. A working tree that failed the file-type
+  // preflight (a tracked path that is now a link, a folder or a special file, or sits in a folder that is a link), or that holds
+  // any link or special file anywhere under plugins/model-apps (an untracked one too), is not loaded at all.
+  const unsafe = load ? [...new Set([...p.nonRegular, ...nonRegularEntries(root, 'plugins/model-apps')])].sort() : [];
+  for (const rel of unsafe) if (!p.nonRegular.includes(rel)) { log(`NOT A REGULAR FILE ${rel}: a link or special file in the working tree; it is not followed`); problems += 1; }
+  if (unsafe.length) log(`NOT LOADED: the working tree failed the file-type preflight (${unsafe.length} paths), so its modules are not loaded`);
+  if (load && !unsafe.length) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ascii-sources-'));
     try {
       extractTree(root, p.commit, scratch);

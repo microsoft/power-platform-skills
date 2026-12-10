@@ -485,34 +485,105 @@ test('a named copy pair with an end that is not a planned regular file is a prob
   assert.deepEqual(snapshot(sub.root), subBefore);
 });
 
-test('a checkout filter that leaves the input as it is but would change the ASCII output is refused, and nothing is written', () => {
-  const repo = plantRepo(BASE, { attributes: 'a.js filter=asciionly\n' });
-  // The smudge upper-cases a blob that is all ASCII and passes any other through: the input (it holds an e-acute) checks out as
-  // its blob, the planned output would not.
-  const smudge = path.join(repo.root, '.git', 'asciionly-smudge.js');
-  fs.writeFileSync(smudge, [
-    "const chunks = [];",
-    "process.stdin.on('data', (c) => chunks.push(c)).on('end', () => {",
-    '  const b = Buffer.concat(chunks);',
-    "  process.stdout.write(b.every((c) => c < 0x80) ? b.toString('latin1').toUpperCase() : b);",
-    '});',
-    '',
-  ].join('\n'));
-  const slash = (p) => p.split(path.sep).join('/');
-  repo.git('config', 'filter.asciionly.smudge', `"${slash(process.execPath)}" "${slash(smudge)}"`);
-  // The fixture, proved: Git checks the input out unchanged and the planned output out transformed.
-  const a = 'plugins/model-apps/engine/a.js';
-  assert.equal(repo.git('cat-file', '--filters', `HEAD:${a}`), A_JS.trim());
-  repo.put('planned-output.txt', A_OUT);
-  const outOid = repo.git('hash-object', '-w', 'planned-output.txt');
-  fs.rmSync(path.join(repo.root, 'planned-output.txt'));
-  assert.equal(repo.git('cat-file', '--filters', `--path=${a}`, outOid), A_OUT.toUpperCase().trim());
-  const before = snapshot(repo.root);
-  const out = logged();
-  assert.equal(tool.write(repo.root, out.log).written, 0);
-  assert.match(out.text(), /^REFUSED plugins\/model-apps\/engine\/a\.js: the checkout attribute filter=asciionly applies to it/m);
-  assert.match(out.text(), /^REFUSED plugins\/pcf\/engine\/a\.js: the checkout attribute filter=asciionly applies to it/m);
-  assert.deepEqual(snapshot(repo.root), before);
+// A driver may be named `unset` or `unspecified`: check-attr then prints the same strings it prints for a disabled or absent
+// attribute, and Git still runs the driver. Each name is planted; the smudge also records each run, to show the tool never ran it.
+for (const driver of ['asciionly', 'unset', 'unspecified']) {
+  test(`a checkout filter that leaves the input as it is but would change the ASCII output is refused, and nothing is written (driver "${driver}")`, () => {
+    const repo = plantRepo(BASE, { attributes: `a.js filter=${driver}\n` });
+    // The smudge upper-cases a blob that is all ASCII and passes any other through: the input (it holds an e-acute) checks out as
+    // its blob, the planned output would not.
+    const smudge = path.join(repo.root, '.git', 'smudge.js');
+    const ran = path.join(repo.root, '.git', 'smudge-ran');
+    fs.writeFileSync(smudge, [
+      `require('fs').appendFileSync(${JSON.stringify(ran)}, 'ran\\n');`,
+      'const chunks = [];',
+      "process.stdin.on('data', (c) => chunks.push(c)).on('end', () => {",
+      '  const b = Buffer.concat(chunks);',
+      "  process.stdout.write(b.every((c) => c < 0x80) ? b.toString('latin1').toUpperCase() : b);",
+      '});',
+      '',
+    ].join('\n'));
+    const slash = (p) => p.split(path.sep).join('/');
+    repo.git('config', `filter.${driver}.smudge`, `"${slash(process.execPath)}" "${slash(smudge)}"`);
+    const a = 'plugins/model-apps/engine/a.js';
+    // check-attr's own words for the two ambiguous names are the ones it uses for "no filter".
+    assert.equal(repo.git('check-attr', 'filter', '--', a), `${a}: filter: ${driver}`);
+    // The fixture, proved: Git runs the driver, checks the input out unchanged and the planned output out transformed.
+    assert.equal(repo.git('cat-file', '--filters', `HEAD:${a}`), A_JS.trim());
+    repo.put('planned-output.txt', A_OUT);
+    const outOid = repo.git('hash-object', '-w', 'planned-output.txt');
+    fs.rmSync(path.join(repo.root, 'planned-output.txt'));
+    assert.equal(repo.git('cat-file', '--filters', `--path=${a}`, outOid), A_OUT.toUpperCase().trim());
+    assert.ok(fs.existsSync(ran), 'Git ran the driver');
+    fs.rmSync(ran);
+    const before = snapshot(repo.root);
+    const out = logged();
+    assert.equal(tool.write(repo.root, out.log).written, 0);
+    assert.match(out.text(), new RegExp(`^REFUSED plugins/model-apps/engine/a\\.js: the checkout attribute filter=${driver} applies to it`, 'm'));
+    assert.match(out.text(), new RegExp(`^REFUSED plugins/pcf/engine/a\\.js: the checkout attribute filter=${driver} applies to it`, 'm'));
+    assert.deepEqual(snapshot(repo.root), before);
+    assert.ok(!fs.existsSync(ran), 'the tool read the attribute first and never ran the driver');
+  });
+}
+
+test('default --verify: a working tree that fails the file-type preflight is reported and none of its modules is loaded', () => {
+  const sub = 'plugins/model-apps/engine/sub';
+  const repo = plantRepo({ ...BASE, [`${sub}/c.js`]: 'module.exports = 3;\n' });
+  const input = repo.git('rev-parse', 'HEAD');
+  assert.equal(tool.write(repo.root, quiet).written, 2);
+  repo.git('add', '-u', '--', 'plugins');
+  // Outside the repository: modules that leave a mark when they are loaded.
+  const outside = makeTempDir('ascii-sources-outside-');
+  const marker = path.join(outside, 'loaded');
+  const marking = `require('fs').appendFileSync(${JSON.stringify(marker)}, __filename + '\\n');\nmodule.exports = 3;\n`;
+  fs.mkdirSync(path.join(outside, 'sub'));
+  fs.writeFileSync(path.join(outside, 'sub', 'c.js'), marking);
+  fs.mkdirSync(path.join(outside, 'extra'));
+  fs.writeFileSync(path.join(outside, 'extra', 'x.js'), marking);
+  const run = () => { const o = logged(); const r = tool.verify(repo.root, input, o.log); return { r, text: o.text() }; };
+  assert.equal(run().r.problems, 0, 'the clean output passes with loading');
+  assert.ok(!fs.existsSync(marker));
+  // A tracked folder replaced by a link (a junction on Windows, which needs no privilege) to the marking modules.
+  fs.rmSync(path.join(repo.root, sub), { recursive: true });
+  fs.symlinkSync(path.join(outside, 'sub'), path.join(repo.root, sub), 'junction');
+  let v = run();
+  assert.match(v.text, /^NOT A REGULAR FILE plugins\/model-apps\/engine\/sub\/c\.js: its folder plugins\/model-apps\/engine\/sub is not a folder/m);
+  assert.match(v.text, /^NOT LOADED: the working tree failed the file-type preflight/m);
+  assert.equal(v.r.loaded, 0);
+  assert.ok(!fs.existsSync(marker), 'no module behind the link was loaded');
+  fs.rmSync(path.join(repo.root, sub));
+  fs.mkdirSync(path.join(repo.root, sub));
+  fs.writeFileSync(path.join(repo.root, sub, 'c.js'), 'module.exports = 3;\n');
+  // An untracked link that a loader would walk into.
+  fs.symlinkSync(path.join(outside, 'extra'), path.join(repo.root, 'plugins/model-apps/engine/extra'), 'junction');
+  v = run();
+  assert.match(v.text, /^NOT A REGULAR FILE plugins\/model-apps\/engine\/extra: a link or special file/m);
+  assert.match(v.text, /^NOT LOADED: /m);
+  assert.equal(v.r.loaded, 0);
+  assert.ok(!fs.existsSync(marker));
+  fs.rmSync(path.join(repo.root, 'plugins/model-apps/engine/extra'));
+  // A tracked file replaced by a folder of the same name that holds a module (the loader would walk into it).
+  const ascii = 'plugins/model-apps/engine/ascii.js';
+  fs.rmSync(path.join(repo.root, ascii));
+  fs.mkdirSync(path.join(repo.root, ascii));
+  fs.writeFileSync(path.join(repo.root, ascii, 'inner.js'), marking);
+  v = run();
+  assert.match(v.text, /^NOT A REGULAR FILE plugins\/model-apps\/engine\/ascii\.js: the working tree holds a folder /m);
+  assert.match(v.text, /^NOT LOADED: /m);
+  assert.equal(v.r.loaded, 0);
+  assert.ok(!fs.existsSync(marker), 'no module in the folder was loaded');
+  fs.rmSync(path.join(repo.root, ascii), { recursive: true });
+  // A tracked file replaced by a file link, where the platform lets an unprivileged process make one.
+  fs.writeFileSync(path.join(outside, 'ascii.js'), marking);
+  let linked = true;
+  try { fs.symlinkSync(path.join(outside, 'ascii.js'), path.join(repo.root, ascii), 'file'); } catch (error) { if (error.code !== 'EPERM') throw error; linked = false; }
+  if (linked) {
+    v = run();
+    assert.match(v.text, /^NOT A REGULAR FILE plugins\/model-apps\/engine\/ascii\.js: the working tree holds a symbolic link/m);
+    assert.match(v.text, /^NOT LOADED: /m);
+    assert.equal(v.r.loaded, 0);
+    assert.ok(!fs.existsSync(marker));
+  }
 });
 
 test("the comparison gate: a non-ASCII directive prologue reaches it, beside a rewritable file, and neither file is written", () => {
