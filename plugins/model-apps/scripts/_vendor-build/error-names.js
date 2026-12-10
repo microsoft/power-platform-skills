@@ -294,7 +294,9 @@ function measureErrorNames(ts, code, map, { sdkRoots = [], mapped = null, realmG
   return { names: out, refusals: [] };
 }
 
-/** One line per difference between two measurements (`measureErrorNames(...).names`); empty when they are the same. */
+/** One line per difference between two measurements (`measureErrorNames(...).names`); empty when they are the same. A name
+ * either side could not measure (null) is a difference even when both are null: "not measured" is not a spelling, and passing
+ * it would let a constructor the measurement never reached ship under any name. */
 function errorNameDifferences(recorded, built) {
   const out = [];
   for (const digest of new Set([...Object.keys(recorded), ...Object.keys(built)])) {
@@ -303,7 +305,8 @@ function errorNameDifferences(recorded, built) {
     if (!a) { out.push(`${b.identity}: new in this core, with no recorded spelling`); continue; }
     if (!b) { out.push(`${a.identity || digest}: recorded, but not in this core`); continue; }
     for (const field of ['spelling', 'instanceName', 'instanceConstructorName']) {
-      if (a[field] !== b[field]) out.push(`${b.identity}: ${field} was ${JSON.stringify(a[field])}, is ${JSON.stringify(b[field])}`);
+      if (a[field] === null || a[field] === undefined || b[field] === null || b[field] === undefined) out.push(`${b.identity}: ${field} could not be measured (recorded ${JSON.stringify(a[field] ?? null)}, built ${JSON.stringify(b[field] ?? null)})`);
+      else if (a[field] !== b[field]) out.push(`${b.identity}: ${field} was ${JSON.stringify(a[field])}, is ${JSON.stringify(b[field])}`);
     }
   }
   return out.sort();
