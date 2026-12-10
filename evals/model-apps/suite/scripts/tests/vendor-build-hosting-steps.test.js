@@ -24,7 +24,7 @@ const { makeTempDir } = require('./helpers/temp-dirs');
 const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 const { readInventory, registrationDifferences, redirectDifferences, BUILD_PLUGINS } = require('../../../../../plugins/model-apps/scripts/_vendor-build/hosting-steps.js');
 const { scanCore, productionRefusal, freeReferences, ALLOWED_FREE_READS } = require('../../../../../plugins/model-apps/scripts/_vendor-build/production-scan.js');
-const { recordingEsbuild, compilerEvidence, evidenceDifferences } = require('../../../../../plugins/model-apps/scripts/_vendor-build/compiler-evidence.js');
+const { recordingEsbuild, compilerEvidence, evidenceDifferences, vendoredTypescriptSha256, identityAliasesAfter } = require('../../../../../plugins/model-apps/scripts/_vendor-build/compiler-evidence.js');
 
 const BUILD_DIR = path.join(PLUGIN_ROOT, 'scripts', '_vendor-build');
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
@@ -269,6 +269,71 @@ test('compiler evidence: a change to compiled code, a dependency, a resolution e
   await differs(() => evidenceOf({ 'packages/cds-maker-sdk/tsconfig.json': '{ "compilerOptions": { "target": "es2021", "useDefineForClassFields": true } }\n' }), ['core.code', 'core.resolution']);
   await differs(() => evidenceOf({}, { typescriptSha256: 'b'.repeat(64) }), ['typescript']);
   await differs(() => evidenceOf({ 'packages/cds-maker-sdk/src/node/where.ts': 'export const where = () => "typescript.js";\n' }), ['node.code']);
+});
+
+test('compiler evidence: every option the build was handed is evidence - a define other than NODE_ENV, a banner, a keep-names - and a folder that only says where the build ran is not', TOOLS, async () => {
+  needTools();
+  const a = await evidenceOf({});
+  const differs = async (variant, expected) => assert.deepEqual(evidenceDifferences(a, await variant()), expected);
+  await differs(() => evidenceOf({}, { core: { define: { __PAGE_KIND__: '"form"' } } }), ['core.options']);
+  await differs(() => evidenceOf({}, { node: { define: { __PAGE_KIND__: '"form"' } } }), ['node.options']);
+  await differs(() => evidenceOf({}, { core: { banner: { js: '/* another */' } } }), ['core.options']);
+  await differs(() => evidenceOf({}, { core: { keepNames: true } }), ['core.options']);
+  // The output's folder, the working folder and the dependency folder are where a build ran (two scratch folders of one tree);
+  // the output file's name is part of what it emits (its map comment).
+  await differs(() => evidenceOf({}, { core: { outfile: path.join(makeTempDir('vendor-evidence-out-'), 'core.js') } }), []);
+  await differs(() => evidenceOf({}, { core: { outfile: path.join(makeTempDir('vendor-evidence-out-'), 'other.js') } }), ['core.options']);
+});
+
+test('compiler evidence refuses an option it cannot record (a function other than a plugin), rather than leave it out', TOOLS, async () => {
+  needTools();
+  const root = makeTempDir('vendor-evidence-');
+  write(root, EVIDENCE_TREE);
+  const recorder = recordingEsbuild(esbuild);
+  const base = { absWorkingDir: root, bundle: true, write: false, logLevel: 'silent', target: 'es2021', format: 'cjs' };
+  await recorder.esbuild.build({ ...base, entryPoints: ['packages/cds-maker-sdk/src/entry.ts'], outfile: path.join(root, 'core.js'), platform: 'browser' });
+  await recorder.esbuild.build({ ...base, entryPoints: ['packages/cds-maker-sdk/src/node/entry.ts'], outfile: path.join(root, 'node.js'), platform: 'node' });
+  const [core, node] = recorder.builds;
+  const withFunction = { ...core, options: { ...core.options, banner: { js: () => '/* computed */' } } };
+  assert.throws(() => compilerEvidence({ esbuild, core: withFunction, node, cwd: root, sdkRoots: [root], typescriptSha256: 'a'.repeat(64) }), /banner\.js/);
+});
+
+// A vendored TypeScript folder as the plugin ships it: the brotli-compressed minified compiler and the provenance that records it.
+function typescriptVendor(text, recorded = text) {
+  const zlib = require('node:zlib');
+  const dir = makeTempDir('vendor-ts-');
+  fs.mkdirSync(path.join(dir, 'typescript'));
+  fs.writeFileSync(path.join(dir, 'typescript', 'typescript.min.js.br'), zlib.brotliCompressSync(Buffer.from(text)));
+  const hash = require('node:crypto').createHash('sha256').update(recorded).digest('hex');
+  fs.writeFileSync(path.join(dir, 'typescript', 'PROVENANCE.json'), JSON.stringify({ version: '5.8.3', minified: { sha256: hash, bytes: Buffer.byteLength(recorded) } }));
+  return { dir, hash };
+}
+
+test('compiler evidence: the TypeScript compiler is read from its bytes, which must be the compiler its provenance records', () => {
+  const one = typescriptVendor('var ts = 1;\n');
+  const other = typescriptVendor('var ts = 2;\n');
+  assert.equal(vendoredTypescriptSha256(one.dir), one.hash);
+  assert.notEqual(vendoredTypescriptSha256(one.dir), vendoredTypescriptSha256(other.dir), 'another compiler is another hash');
+  // The bytes changed, the provenance did not: reading the provenance alone would take this for the recorded compiler.
+  const stale = typescriptVendor('var ts = 2;\n', 'var ts = 1;\n');
+  assert.throws(() => vendoredTypescriptSha256(stale.dir), /does not match its provenance/);
+  // The plugin's own vendored compiler is the one its provenance records.
+  assert.equal(vendoredTypescriptSha256(VENDOR), JSON.parse(fs.readFileSync(path.join(VENDOR, 'typescript', 'PROVENANCE.json'), 'utf8')).minified.sha256);
+});
+
+test('a rebuild keeps the replaced build\'s aliases only when it reproduces its whole identity: another TypeScript compiler alone is a new alias', () => {
+  const evidence = { core: { code: 'c' }, node: { code: 'n' }, typescript: 't1' };
+  const prior = {
+    identity: { sdkCoreSha256: 'c'.repeat(64), sdkNodeSha256: 'd'.repeat(64), typescriptVersion: '5.8.3', typescriptSha256: 'e'.repeat(64) },
+    evidence, identityAliases: [{ sdkCoreSha256: '1'.repeat(64), equivalent: true }],
+  };
+  const same = { sdkCoreSha256: 'c'.repeat(64), sdkNodeSha256: 'd'.repeat(64), typescriptSha256: 'e'.repeat(64), evidence };
+  assert.deepEqual(identityAliasesAfter(prior, same), prior.identityAliases);
+  const otherCompiler = { ...same, typescriptSha256: 'f'.repeat(64), evidence: { ...evidence, typescript: 't2' } };
+  assert.deepEqual(identityAliasesAfter(prior, otherCompiler), [
+    { ...prior.identity, equivalent: false, evidence },
+    { sdkCoreSha256: '1'.repeat(64), equivalent: false },
+  ]);
 });
 
 test('the provenance records the replaced build\'s identity as an alias, not equivalent, with evidence that differs from this build\'s exactly where the two builds differ', () => {
