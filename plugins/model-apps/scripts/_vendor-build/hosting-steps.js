@@ -103,6 +103,22 @@ function registrationDifferences({ factories }, stepNames, registered, buildPlug
 }
 
 /**
+ * Whether two absolute paths name one file. The same spelling does; otherwise only the file system can say: lower-casing both
+ * would take `SHIM.ts` for `shim.ts` where the file system is case-sensitive (Linux, a case-sensitive NTFS folder), and they are
+ * two files there. So two spellings are one file only when both exist with the same device and inode (NTFS answers the file id).
+ */
+function sameFile(a, b) {
+  if (a === b) return true;
+  try {
+    const x = fs.statSync(a, { bigint: true });
+    const y = fs.statSync(b, { bigint: true });
+    return x.ino !== 0n && x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Every import in a build's metafile of a redirected package, or a subpath of it, that did not resolve to the SDK's shim
  * for it. `redirects` maps the package name to the shim the source build must reach (absolute); the metafile's import
  * records carry the specifier as written (`original`) and what it resolved to (`path`, relative to `cwd`):
@@ -119,7 +135,7 @@ function redirectDifferences(metafile, redirects, cwd) {
       const name = names.find((n) => spec === n || spec.startsWith(`${n}/`));
       if (!name) continue;
       const resolved = imp.external ? null : path.resolve(cwd, imp.path);
-      if (!resolved || resolved.toLowerCase() !== path.resolve(redirects[name]).toLowerCase()) {
+      if (!resolved || !sameFile(resolved, path.resolve(redirects[name]))) {
         out.push(`${importer} imports ${spec === name ? 'a redirected package' : 'a subpath of a redirected package'}, which resolved to ${imp.external ? 'an external' : imp.path}, not the SDK's shim`);
       }
     }
