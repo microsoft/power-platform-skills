@@ -22,7 +22,7 @@ const BACKEND = {
   ambient: ['randomUUID', 'currentDateNow', 'currentMathRandom', 'setTimer', 'clearTimer', 'cloneStructured', 'currentRmSync', 'bytesOf', 'decodeUtf8Fatal'],
 };
 const ANSWERS = {
-  'compiler.vendoredCompiler': () => ({ bundledCompilerIdentity: { compiler: 'probe' }, boundByRetiredSdk: () => false, boundByPriorBuild: () => null }),
+  'compiler.vendoredCompiler': () => ({ bundledCompilerIdentity: { compiler: 'probe' }, boundUnderOtherCompiler: () => null }),
   'ambient.currentDateNow': () => () => 0,
   'ambient.currentMathRandom': () => () => 0.5,
 };

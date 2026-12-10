@@ -121,7 +121,24 @@ function vendoredCompiler(ports) {
     }
     return null;
   }
-  return { bundledCompilerIdentity, boundByRetiredSdk, boundByPriorBuild };
+  /**
+   * A turn record of this operation, environment and page (`wanted`, when given) whose request is not `requestSha256`, held to the compilers this build no longer
+   * is: refused (throws) when it was bound under the retired v1 SDK (asked only when the caller hands `retired`, the refusal it makes for that) or under an earlier
+   * build of the core whose page compile is not this one's; that build's request when its compile is this one's (the turn resumes on its own record and intent);
+   * otherwise null, and the caller's own comparison decides. Throwing here, before the caller sends or replays anything, is what keeps a paused turn from going on
+   * under a compile it did not bind.
+   * @param {{ requestSha256: string, operation: string, environmentFingerprint: string, wanted?: string|null, input: object, retired?: (turnId: string) => Error }} at
+   *   `input`: what normalizeTurnRequest is given, without the compiler
+   */
+  function boundUnderOtherCompiler(record, { requestSha256, operation, environmentFingerprint, wanted, input, retired = null }) {
+    if (record.requestSha256 === requestSha256 || record.operation !== operation || record.environmentFingerprint !== environmentFingerprint) return null;
+    if (wanted !== undefined && record.pageId !== wanted) return null;
+    if (retired && boundByRetiredSdk(record, input)) throw retired(record.turnId);
+    const prior = boundByPriorBuild(record, input);
+    if (prior && !prior.equivalent) throw prior.refusal;
+    return prior ? prior.request : null;
+  }
+  return { bundledCompilerIdentity, boundByRetiredSdk, boundByPriorBuild, boundUnderOtherCompiler };
 }
 
 // It cannot be read as the same request now - the compiler is part of it - and an earlier attempt under it may be an unfinished create, so the advice is the
