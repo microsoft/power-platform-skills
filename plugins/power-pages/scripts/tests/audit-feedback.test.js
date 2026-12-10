@@ -534,3 +534,59 @@ test("more than 100 answered issues skips telemetry but keeps the fix request", 
   const text = vm.runInContext("fixRequestText()", context);
   assert.match(text, /^Fix selected issues: #[0-9a-f]{8}(, #[0-9a-f]{8}){100}$/, "all 101 issues are still in the fix request");
 });
+
+test("--ids-only keeps report discovery from matching a title in the wrong report", (t) => {
+  const { spawnSync } = require("node:child_process");
+  const { resolveFixSelection } = require("../../skills/audit-permissions/scripts/resolve-fix-selection");
+  const script = path.join(__dirname, "..", "..", "skills", "audit-permissions", "scripts", "resolve-fix-selection.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-ids-only-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { scoreFromIssues } = require("../lib/audit-report-validation");
+  const write = (name, reportId, table) => {
+    const finding = { id: "TC1", severity: "major", dimension: "table-coverage", title: "Missing read permission",
+      table, reasoning: "r", fix: `Grant read on ${table}`, rootCause: "permissions", rootCauseReason: "x" };
+    const file = path.join(dir, name);
+    fs.writeFileSync(file,
+      '<!doctype html><html><body><div id="summaryBox">Reads fail. Needs revision.</div><script>\n' +
+      `const FINDINGS = ${JSON.stringify([finding])};\n` +
+      "const INVENTORY = [];\n" +
+      `const SCORECARD = ${JSON.stringify({
+        categories: [
+          { name: "Over-Exposure (Security)", score: 5 },
+          { name: "Under-Exposure (Usability & Coverage)", score: scoreFromIssues(1, 0) },
+          { name: "Correctness (Validity & Alignment)", score: 5 },
+        ],
+        verdictReason: "Needs revision due to major issues such as a missing read permission.",
+        reportPaths: [],
+      })};\n` +
+      "const AUDIT_RUN_ID = null;\n" +
+      `const REPORT_ID = ${JSON.stringify(reportId)};\n` +
+      "const FEEDBACK_CONFIG = null;\n" +
+      "</script></body></html>");
+    return { file, finding, reportId };
+  };
+  const older = write("older.html", "88888888-8888-4888-8888-888888888888", "contoso_staff");
+  const newer = write("newer.html", "99999999-9999-4999-8999-999999999999", "contoso_invoice");
+
+  // Titles are not report-scoped: both reports resolve the same pasted title.
+  assert.deepEqual(resolveFixSelection(older.file, "Missing read permission").selected.map((s) => s.table), ["contoso_staff"]);
+  assert.deepEqual(resolveFixSelection(newer.file, "Missing read permission").selected.map((s) => s.table), ["contoso_invoice"]);
+
+  // Discovery mode ignores titles, so the newest-first search cannot pick the wrong report by title.
+  assert.deepEqual(resolveFixSelection(newer.file, "Missing read permission", { idsOnly: true }).selected, []);
+
+  // Copied IDs still resolve, and only against their own report.
+  const olderId = issueHash(older.reportId, older.finding).slice(0, 8);
+  const message = `Fix selected issues: #${olderId}`;
+  assert.deepEqual(resolveFixSelection(newer.file, message, { idsOnly: true }).unknown, [olderId]);
+  assert.deepEqual(resolveFixSelection(older.file, message, { idsOnly: true }).selected.map((s) => s.table), ["contoso_staff"]);
+
+  // CLI flag.
+  const run = (file, text) => spawnSync(process.execPath, [script, "--report", file, "--selection", text, "--ids-only"], { encoding: "utf8" });
+  let outcome = run(newer.file, "Missing read permission");
+  assert.equal(outcome.status, 1);
+  assert.equal(JSON.parse(outcome.stderr).code, "NO_MATCHING_ISSUES");
+  outcome = run(older.file, message);
+  assert.equal(outcome.status, 0, outcome.stderr);
+  assert.deepEqual(JSON.parse(outcome.stdout).selected.map((s) => s.table), ["contoso_staff"]);
+});

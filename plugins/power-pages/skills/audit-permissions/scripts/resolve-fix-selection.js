@@ -16,7 +16,11 @@
 // is allowed), never inside surrounding prose. Partial titles and
 // descriptions in the user's own words never match, so nothing is guessed.
 //
-// Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection "<pasted message>"
+// Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection "<pasted message>" [--ids-only]
+//
+// Issue IDs are unique to one report; titles are not. Use --ids-only when
+// searching several reports for the one a selection came from, so a title
+// cannot resolve against the wrong report.
 
 const path = require('path');
 const { validateReport } = require('../../../scripts/lib/audit-report-validation');
@@ -33,6 +37,7 @@ function parseArgs(argv) {
   for (let i = 2; i < argv.length; i += 1) {
     if (argv[i] === '--report') args.report = argv[++i];
     else if (argv[i] === '--selection') args.selection = argv[++i];
+    else if (argv[i] === '--ids-only') args.idsOnly = true;
   }
   return args;
 }
@@ -98,7 +103,7 @@ function matchTitles(text, ordered) {
   return { matched, ambiguous };
 }
 
-function resolveFixSelection(reportPath, selection) {
+function resolveFixSelection(reportPath, selection, { idsOnly = false } = {}) {
   const report = validateReport(path.resolve(reportPath));
   const ordered = orderFindings(report.findings).map((finding) => ({
     issueId: issueHash(report.reportId, finding),
@@ -118,7 +123,7 @@ function resolveFixSelection(reportPath, selection) {
     else if (matches.length > 1) ambiguous.push(token);
     else add(matches[0], 'id');
   }
-  const titles = matchTitles(selection, ordered);
+  const titles = idsOnly ? { matched: [], ambiguous: [] } : matchTitles(selection, ordered);
   titles.matched.forEach((entry) => add(entry, 'title'));
   ambiguous.push(...titles.ambiguous);
   selected.sort((a, b) => ordered.findIndex((e) => e.issueId === a.issueId) - ordered.findIndex((e) => e.issueId === b.issueId));
@@ -157,7 +162,7 @@ if (require.main === module) {
   }
   const selection = extractFixSelection(args.selection) || args.selection;
   try {
-    const result = resolveFixSelection(args.report, selection);
+    const result = resolveFixSelection(args.report, selection, { idsOnly: Boolean(args.idsOnly) });
     if (result.selected.length === 0) {
       fail({ code: 'NO_MATCHING_ISSUES', unknown: result.unknown, ambiguous: result.ambiguous });
     }

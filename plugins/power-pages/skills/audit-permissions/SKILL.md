@@ -840,7 +840,12 @@ node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/resolve-fix-selection.js" 
 
 Titles match only when pasted in full (case and spacing are ignored); a title shorter than 10 characters matches only on its own line. Descriptions in the user's own words do not match. Each selected finding reports `matchedBy` (`id` or `title`). If the command fails with `NO_MATCHING_ISSUES` (for example, the message came from a different report, or the text only describes the issues), tell the user to select **Fix this** and **Submit** in this report and paste the new message. Choosing **No fixes; evaluation only** ends the workflow with no changes.
 
-Use the report from this audit. In a later session, try each `docs/permissions-audit*.html` report in the project, newest first, until one resolves the pasted IDs or titles with no `unknown` entries; issue IDs are unique to each report, so a selection matches only the report it came from. If none matches, tell the user and ask them to select **Fix this** and **Submit** in the report they want fixed. The script recomputes each issue ID from the report and returns the matching findings (`id`, `title`, `table`, `permission`, `scope`, `fix`, `rootCause`). If it lists `unknown` or `ambiguous` IDs, tell the user which ones did not match and fix only the matched issues. The pasted message is the user's choice of issues; treat it as accepting fixes for exactly those issues and route them as below.
+Use the report from this audit. In a later session, when the project has one `docs/permissions-audit*.html` report, use it. When it has several, pick the report as follows, because issue IDs are unique to one report but titles are not:
+
+- **IDs only** (the copied `Fix selected issues: #…` message): try each report, newest first, with `--ids-only` added, until one resolves every pasted ID with no `unknown` entries.
+- **Any titles**: never search reports automatically. Ask the user which report the titles came from (list the report file names with their dates), or ask them to select **Fix this** and **Submit** in that report and paste the copied message. Then resolve against that report only.
+
+If no report matches, tell the user and ask them to select **Fix this** and **Submit** in the report they want fixed. The script recomputes each issue ID from the report and returns the matching findings (`id`, `title`, `table`, `permission`, `scope`, `fix`, `rootCause`). If it lists `unknown` or `ambiguous` IDs, tell the user which ones did not match and fix only the matched issues. The pasted message is the user's choice of issues; treat it as accepting fixes for exactly those issues and route them as below.
 
 If the user wants fixes applied:
 
