@@ -1,0 +1,451 @@
+{
+  "single": {
+    "proof": {
+      "value": {
+        "ok": true,
+        "name": "Agent",
+        "persona": {
+          "persona": "Agent",
+          "jobs": [
+            {
+              "name": "Privileges read from the environment",
+              "privileges": [
+                {
+                  "entity": "account",
+                  "access": [
+                    "create",
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "scope": "organization"
+                }
+              ]
+            }
+          ]
+        },
+        "roleId": "a0000000-0000-4000-8000-000000000001",
+        "held": {
+          "map": [
+            [
+              "f0000000-0000-4000-8000-000000000001",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000002",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000003",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000004",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000021",
+              "Global"
+            ]
+          ]
+        }
+      }
+    },
+    "personaBytes": "{\"persona\":\"Agent\",\"jobs\":[{\"name\":\"Privileges read from the environment\",\"privileges\":[{\"entity\":\"account\",\"access\":[\"create\",\"read\",\"write\",\"delete\"],\"scope\":\"organization\"}]}]}",
+    "grantsAccount": {
+      "value": null
+    },
+    "calls": [
+      [
+        "queryRecords",
+        "businessunit",
+        {
+          "select": [
+            "businessunitid"
+          ],
+          "filter": "_parentbusinessunitid_value eq null",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "role",
+        {
+          "select": [
+            "roleid",
+            "name",
+            "description",
+            "ismanaged"
+          ],
+          "filter": "name eq 'Agent' and _businessunitid_value eq b0000000-0000-4000-8000-000000000001",
+          "top": 5
+        }
+      ],
+      [
+        "queryRecords",
+        "solution",
+        {
+          "select": [
+            "solutionid"
+          ],
+          "filter": "uniquename eq 'contoso_sol'",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "solutioncomponent",
+        {
+          "select": [
+            "objectid",
+            "componenttype",
+            "rootcomponentbehavior"
+          ],
+          "filter": "_solutionid_value eq c0000000-0000-4000-8000-000000000001 and (componenttype eq 20)",
+          "paginate": true
+        }
+      ],
+      [
+        "queryRecords",
+        "appmodule",
+        {
+          "select": [
+            "appmoduleid"
+          ],
+          "filter": "uniquename eq 'contoso_app'",
+          "top": 1
+        }
+      ],
+      [
+        "get",
+        "/appmodules(e0000000-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+      ],
+      [
+        "queryRecords",
+        "roleprivileges",
+        {
+          "select": [
+            "privilegeid",
+            "privilegedepthmask"
+          ],
+          "filter": "roleid eq a0000000-0000-4000-8000-000000000001",
+          "paginate": true
+        }
+      ],
+      [
+        "get",
+        "/EntityDefinitions?$select=LogicalName,Privileges"
+      ],
+      [
+        "getEntityPrivileges",
+        "appmodule"
+      ],
+      [
+        "getEntityPrivileges",
+        "account"
+      ]
+    ]
+  },
+  "overlap": {
+    "proof": {
+      "value": {
+        "ok": true,
+        "name": "Agent",
+        "persona": {
+          "persona": "Agent",
+          "jobs": [
+            {
+              "name": "Privileges read from the environment",
+              "privileges": [
+                {
+                  "entity": "account",
+                  "access": [
+                    "create",
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "scope": "organization"
+                }
+              ]
+            }
+          ]
+        },
+        "roleId": "a0000000-0000-4000-8000-000000000001",
+        "held": {
+          "map": [
+            [
+              "f0000000-0000-4000-8000-000000000001",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000002",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000003",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000004",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000021",
+              "Global"
+            ]
+          ]
+        }
+      }
+    },
+    "personaBytes": "{\"persona\":\"Agent\",\"jobs\":[{\"name\":\"Privileges read from the environment\",\"privileges\":[{\"entity\":\"account\",\"access\":[\"create\",\"read\",\"write\",\"delete\"],\"scope\":\"organization\"}]}]}",
+    "grantsAccount": {
+      "value": null
+    },
+    "calls": [
+      [
+        "queryRecords",
+        "businessunit",
+        {
+          "select": [
+            "businessunitid"
+          ],
+          "filter": "_parentbusinessunitid_value eq null",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "role",
+        {
+          "select": [
+            "roleid",
+            "name",
+            "description",
+            "ismanaged"
+          ],
+          "filter": "name eq 'Agent' and _businessunitid_value eq b0000000-0000-4000-8000-000000000001",
+          "top": 5
+        }
+      ],
+      [
+        "queryRecords",
+        "solution",
+        {
+          "select": [
+            "solutionid"
+          ],
+          "filter": "uniquename eq 'contoso_sol'",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "solutioncomponent",
+        {
+          "select": [
+            "objectid",
+            "componenttype",
+            "rootcomponentbehavior"
+          ],
+          "filter": "_solutionid_value eq c0000000-0000-4000-8000-000000000001 and (componenttype eq 20)",
+          "paginate": true
+        }
+      ],
+      [
+        "queryRecords",
+        "appmodule",
+        {
+          "select": [
+            "appmoduleid"
+          ],
+          "filter": "uniquename eq 'contoso_app'",
+          "top": 1
+        }
+      ],
+      [
+        "get",
+        "/appmodules(e0000000-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+      ],
+      [
+        "getAbsolute",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/appmodules(e0000000-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid&$skiptoken=p2"
+      ],
+      [
+        "queryRecords",
+        "roleprivileges",
+        {
+          "select": [
+            "privilegeid",
+            "privilegedepthmask"
+          ],
+          "filter": "roleid eq a0000000-0000-4000-8000-000000000001",
+          "paginate": true
+        }
+      ],
+      [
+        "get",
+        "/EntityDefinitions?$select=LogicalName,Privileges"
+      ],
+      [
+        "getEntityPrivileges",
+        "appmodule"
+      ],
+      [
+        "getEntityPrivileges",
+        "account"
+      ]
+    ]
+  },
+  "overlapCase": {
+    "proof": {
+      "value": {
+        "ok": true,
+        "name": "Agent",
+        "persona": {
+          "persona": "Agent",
+          "jobs": [
+            {
+              "name": "Privileges read from the environment",
+              "privileges": [
+                {
+                  "entity": "account",
+                  "access": [
+                    "create",
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "scope": "organization"
+                }
+              ]
+            }
+          ]
+        },
+        "roleId": "a0000000-0000-4000-8000-000000000001",
+        "held": {
+          "map": [
+            [
+              "f0000000-0000-4000-8000-000000000001",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000002",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000003",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000004",
+              "Global"
+            ],
+            [
+              "f0000000-0000-4000-8000-000000000021",
+              "Global"
+            ]
+          ]
+        }
+      }
+    },
+    "personaBytes": "{\"persona\":\"Agent\",\"jobs\":[{\"name\":\"Privileges read from the environment\",\"privileges\":[{\"entity\":\"account\",\"access\":[\"create\",\"read\",\"write\",\"delete\"],\"scope\":\"organization\"}]}]}",
+    "grantsAccount": {
+      "value": null
+    },
+    "calls": [
+      [
+        "queryRecords",
+        "businessunit",
+        {
+          "select": [
+            "businessunitid"
+          ],
+          "filter": "_parentbusinessunitid_value eq null",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "role",
+        {
+          "select": [
+            "roleid",
+            "name",
+            "description",
+            "ismanaged"
+          ],
+          "filter": "name eq 'Agent' and _businessunitid_value eq b0000000-0000-4000-8000-000000000001",
+          "top": 5
+        }
+      ],
+      [
+        "queryRecords",
+        "solution",
+        {
+          "select": [
+            "solutionid"
+          ],
+          "filter": "uniquename eq 'contoso_sol'",
+          "top": 1
+        }
+      ],
+      [
+        "queryRecords",
+        "solutioncomponent",
+        {
+          "select": [
+            "objectid",
+            "componenttype",
+            "rootcomponentbehavior"
+          ],
+          "filter": "_solutionid_value eq c0000000-0000-4000-8000-000000000001 and (componenttype eq 20)",
+          "paginate": true
+        }
+      ],
+      [
+        "queryRecords",
+        "appmodule",
+        {
+          "select": [
+            "appmoduleid"
+          ],
+          "filter": "uniquename eq 'contoso_app'",
+          "top": 1
+        }
+      ],
+      [
+        "get",
+        "/appmodules(e0000000-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+      ],
+      [
+        "getAbsolute",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/appmodules(e0000000-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid&$skiptoken=p2"
+      ],
+      [
+        "queryRecords",
+        "roleprivileges",
+        {
+          "select": [
+            "privilegeid",
+            "privilegedepthmask"
+          ],
+          "filter": "roleid eq a0000000-0000-4000-8000-000000000001",
+          "paginate": true
+        }
+      ],
+      [
+        "get",
+        "/EntityDefinitions?$select=LogicalName,Privileges"
+      ],
+      [
+        "getEntityPrivileges",
+        "appmodule"
+      ],
+      [
+        "getEntityPrivileges",
+        "account"
+      ]
+    ]
+  }
+}
