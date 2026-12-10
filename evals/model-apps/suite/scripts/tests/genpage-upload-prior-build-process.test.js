@@ -9,7 +9,8 @@
 //     own record exactly as the earlier build's own retry did, the record and its intent unchanged; when it does not, it is refused as an incomplete record
 //     (GENPAGE_TURN_STATE_INCOMPLETE and the advice to look first, exit 1) after only the reads that come before the turn is bound, nothing written and the
 //     record left as it was - never as another request (GENPAGE_TURN_ID_REUSED), which would invite a second create under a new id;
-//   - the same when the earlier build's record wins the exclusive bind of a new run (a race);
+//   - the same when the earlier build's record wins the exclusive bind of a new run (a race), for a create and for an update - whose read of the page it
+//     updates comes before the bind, so it is made before the record that won is seen, as the earlier build made it;
 //   - a turn that is NOT the same request, or a refusal that comes before the turn is looked at (the deployed page changed), answers as the earlier build did.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test, after } = require('node:test');
@@ -69,9 +70,12 @@ for (const name of ['create', 'update', 'paused', 'solution', 'solution-missing'
 }
 
 // Each resumes a record the earlier build bound for the same request. The refusal has the keys the earlier build's own refusal of a turn bound to ANOTHER
-// request has at the same point (`retry-*-other*` for a record found before the bind, `race-other` for one that wins it): the same shape, other words, and the very requests that refusal
+// request has at the same point (`retry-*-other*` for a record found before the bind, `race-other` and `race-update-other` for one that wins it): the same shape, other words, and the very requests that refusal
 // made - the reads before the turn is looked at, so a refusal that came later (after the page or the update read) sends more and fails.
-const RESUMED = { retry: 'retry-other-source', 'retry-page-differs': 'retry-other-source', 'retry-update': 'retry-update-other-source', 'retry-solution-case': 'retry-solution-other', race: 'race-other' };
+const RESUMED = {
+  retry: 'retry-other-source', 'retry-page-differs': 'retry-other-source', 'retry-update': 'retry-update-other-source', 'retry-solution-case': 'retry-solution-other',
+  race: 'race-other', 'race-update': 'race-update-other',
+};
 
 for (const [name, shape] of Object.entries(RESUMED)) {
   test(`a turn the earlier build bound (${name}) is refused as an incomplete record when that build is not equivalent: reads only, nothing written`, () => {
@@ -99,7 +103,7 @@ for (const [name, shape] of Object.entries(RESUMED)) {
   });
 }
 
-for (const name of ['retry-other-source', 'retry-update-other-source', 'retry-solution-other', 'race-other', 'retry-update-deployed-changed']) {
+for (const name of ['retry-other-source', 'retry-update-other-source', 'retry-solution-other', 'race-other', 'race-update-other', 'retry-update-deployed-changed']) {
   test(`a turn the earlier build bound, run with another request or refused before the turn is looked at (${name}), answers as that build did`, () => {
     assert.deepStrictEqual(run(name), PRIOR[name]);
   });

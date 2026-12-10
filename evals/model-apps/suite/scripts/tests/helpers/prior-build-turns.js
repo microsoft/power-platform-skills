@@ -59,6 +59,10 @@ const SCENARIOS = [
   { name: 'retry-solution-other', from: 'paused-solution', source: OTHER_SOURCE, world: AFTER_PAUSE, flags: ['--solution', 'MYSOLUTION', '--page-id', MINTED], env: { FAKE_SOLUTIONS: SOLUTIONS } },
   // The record that wins the bind is the same turn bound to another request (the solution it joins).
   { name: 'race-other', plant: 'paused-solution', world: WORLD },
+  // An update whose exclusive bind finds the record another run bound for this update, or for another (its content). An update reads the page it updates
+  // before it binds (to compare it with the base marker), so that read is made before the record that won is seen.
+  { name: 'race-update', ...UPDATE, plant: 'update', world: WORLD },
+  { name: 'race-update-other', ...UPDATE, plant: 'update', source: OTHER_SOURCE, world: WORLD },
 ];
 
 // A run's folder named in its own output: as is, JSON-escaped once (stdout) and twice (an error message quoted inside the JSON line).
