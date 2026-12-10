@@ -44,9 +44,13 @@ function batchAnswer(body) {
   return lines.join('\r\n');
 }
 
-/** One real SDK over the fake; `read(xml)` runs the delete on that document. `dispose()` removes its workspace folder. */
-async function bundleSitemapReader() {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+/**
+ * One real SDK over the fake; `read(xml)` runs the delete on that document. `dispose()` removes its workspace folder.
+ * `pluginRoot` is the model-apps plugin folder whose bundle reads (default: this checkout's); another build's folder is how the
+ * documents that build refused are recorded (strict-xml-oracle.test.js, STRICT_XML_ORACLE_RECORD).
+ */
+async function bundleSitemapReader(pluginRoot) {
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(pluginRoot ? path.resolve(pluginRoot, 'scripts', 'host', 'sdk-bundle.js') : BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sitemap-reader-'));
   let xml = '';
   let deletes = 0;

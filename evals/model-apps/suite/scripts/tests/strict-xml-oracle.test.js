@@ -19,10 +19,16 @@
 // from the process any more. Because a parser installed beside the tests is not the code that runs, the oracle is itself held to the
 // bundle: a sample of every corpus is also read by the bundle's OWN sitemap reader (the app delete, helpers/bundle-sitemap-reader.js),
 // and the two must agree - the bundle reads a document only where the oracle reads it the same, and refuses every document the
-// oracle refuses (it may refuse more: it adds a well-formedness check of its own, which only ever keeps a page, so it may refuse a
-// document the reader here reads too). STRICT_XML_ORACLE_BUNDLE_EVERY sets the sample (default every 40th; 1 reads all).
+// oracle refuses. It may refuse more - it adds a well-formedness check of its own, which only ever keeps a page - but only the
+// documents the earlier build refused, for the same reason: fixtures/strict-xml-bundle-stricter.json pins them (a digest of each
+// document the oracle reads and that build's bundle refused, and of its reason), recorded with every document of every corpus read by
+// that build's bundle: STRICT_XML_ORACLE_RECORD=<its plugins/model-apps folder> node --test strict-xml-oracle.test.js rewrites it.
+// STRICT_XML_ORACLE_BUNDLE_EVERY sets the sample (default every 40th; 1 reads all).
 const test = require('node:test');
 const assert = require('node:assert');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { navigationGenPageIds } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-pages.js');
 const { xmldomOracle, skipWithoutOracle } = require('./helpers/xmldom-oracle.js');
 const { bundleSitemapReader } = require('./helpers/bundle-sitemap-reader.js');
@@ -36,20 +42,31 @@ const NAV = 'SiteMap/Area/Group';
 // The documents of the generated corpus. 6,000 damaged ones take a few seconds; STRICT_XML_ORACLE_DOCS=300000 is a longer run for whoever changes the reader.
 const GENERATED = Number(process.env.STRICT_XML_ORACLE_DOCS) || 6000;
 
-const BUNDLE_EVERY = Math.max(1, Number(process.env.STRICT_XML_ORACLE_BUNDLE_EVERY) || 40);
+// The build whose refusals are being recorded (its plugins/model-apps folder), or none: the pin is then read and held to.
+const RECORD = process.env.STRICT_XML_ORACLE_RECORD;
+const PIN_FILE = path.join(__dirname, 'fixtures', 'strict-xml-bundle-stricter.json');
+// { generated: the GENERATED it was recorded at, stricter: [<12 hex of the document's sha256><8 hex of the sha256 of the earlier build's
+// refusal>, ...] } - digests, not the documents or the words, which would make the pin some 800 KB.
+const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
+const PIN = RECORD ? { generated: GENERATED, stricter: new Map() } : (({ generated, stricter }) => ({ generated, stricter: new Map(stricter.map((e) => [e.slice(0, 12), e.slice(12)])) }))(JSON.parse(fs.readFileSync(PIN_FILE, 'utf8')));
+const BUNDLE_EVERY = RECORD ? 1 : Math.max(1, Number(process.env.STRICT_XML_ORACLE_BUNDLE_EVERY) || 40);
 const SKIP = skipWithoutOracle();
 
 let Parser;
 let bundle;
-// How many documents the bundle read, and how many of them it refused although the oracle read them (allowed: see the header).
+// How many documents the bundle read, and how many of them it refused although the oracle read them (allowed only as pinned: see the header).
 const crossed = { read: 0, ok: 0, refused: 0, stricter: 0 };
 test.before(async () => {
   if (SKIP) return;
   Parser = xmldomOracle().DOMParser;
-  bundle = await bundleSitemapReader();
+  bundle = await bundleSitemapReader(RECORD);
 });
 test.after(() => {
   if (bundle) bundle.dispose();
+  if (RECORD && !SKIP) {
+    const stricter = [...PIN.stricter].map(([doc, why]) => doc + why).sort();
+    fs.writeFileSync(PIN_FILE, `${JSON.stringify({ generated: PIN.generated, stricter }, null, 2)}\n`);
+  }
 });
 
 // What normalizeGuid does in the bundle (the reader that its app delete takes the pages to retain with): a GUID, or one in braces, lower-cased; anything else throws.
@@ -383,24 +400,37 @@ function judge(xml, sdk = sdkReads(xml)) {
 
 // Holds the oracle, and the reader, to the bundle's own sitemap reader on every BUNDLE_EVERY-th document of a corpus (`n` counts them).
 // The bundle reads a document only where the oracle reads it, and retains the same pages; it refuses every document the oracle refuses
-// (the first branch), and may refuse more.
-async function crossCheck(n, xml, sdk) {
+// (the first branch), and refuses more only where the earlier build did, for the same reason. `pinned` is false for a document past
+// the corpus the pin was recorded at (a longer STRICT_XML_ORACLE_DOCS run), where the earlier build's answer is not known.
+async function crossCheck(n, xml, sdk, pinned = true) {
   if (n % BUNDLE_EVERY !== 0) return null;
   const got = await bundle.read(xml);
   crossed.read += 1;
+  const key = sha(xml).slice(0, 12);
+  const earlier = PIN.stricter.get(key);
   if (got.ok) {
     crossed.ok += 1;
     if (!sdk.ok) return `the bundle's reader reads it, retaining [${got.any}], but the oracle refuses it (${sdk.why}): ${show(xml)}`;
     if (JSON.stringify(got.any) !== JSON.stringify(sdk.any)) return `the bundle's reader retains [${got.any}] but the oracle [${sdk.any}]: ${show(xml)}`;
+    if (pinned && earlier !== undefined) return `the bundle's reader reads it, but the earlier build refused it: ${show(xml)}`;
     return null;
   }
   crossed.refused += 1;
   // Refusing more is the safe direction (the whole delete is refused, so every page is kept), and the bundle's own well-formedness
-  // check refuses some documents xmldom reads - an unbound prefix, CDATA outside the root. The replaced build refused exactly the
-  // same documents, so it is counted, not failed. But a refusal the bundle's PARSER reported, the oracle must report too: the reason
-  // then reads "(warning: ...)", "(error: ...)" or "(fatalError: ...)", where the well-formedness check reads "(not well-formed: ...)".
+  // check refuses some documents xmldom reads - an unbound prefix, CDATA outside the root. But a refusal the bundle's PARSER
+  // reported, the oracle must report too: the reason then reads "(warning: ...)", "(error: ...)" or "(fatalError: ...)", where the
+  // well-formedness check reads "(not well-formed: ...)". And any other refusal of a document the oracle reads must be one the
+  // earlier build made, in the same words: a new one is a change in what the CLI deletes.
   if (sdk.ok && /\((?:warning|error|fatalError): /.test(got.why)) return `the bundle's parser refuses it (${got.why}) but the oracle reads it: ${show(xml)}`;
-  if (sdk.ok) crossed.stricter += 1;
+  if (sdk.ok) {
+    crossed.stricter += 1;
+    if (RECORD) PIN.stricter.set(key, sha(got.why).slice(0, 8));
+    else if (pinned && earlier !== sha(got.why).slice(0, 8)) {
+      return earlier === undefined
+        ? `the bundle refuses it (${got.why}) but the oracle reads it, and the earlier build read it: ${show(xml)}`
+        : `the bundle refuses it (${got.why}), where the earlier build refused it for another reason: ${show(xml)}`;
+    }
+  }
   return null;
 }
 
@@ -433,7 +463,7 @@ test('ORACLE: generated documents whose answer is known — every real entry is 
     const got = readable(xml);
     if (JSON.stringify(got) !== JSON.stringify(ids)) problems.push(`expected [${ids}], got ${got === null ? 'unreadable' : `[${got}]`}: ${show(xml)}`);
     const sdk = sdkReads(xml);
-    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk);
+    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk, i < PIN.generated / 4);
     if (wrong) problems.push(wrong);
     if (/<!--|<!\[CDATA\[|<\?pi/.test(xml)) withDecoys += 1;
   }
@@ -450,7 +480,7 @@ test('ORACLE: damaged documents — a fragment inserted anywhere, a stretch remo
     const base = i % 3 === 0 ? generated(rand).xml : bases[Math.floor(rand() * bases.length)];
     const xml = i % 2 === 0 ? damaged(rand, base) : insertedAtBoundary(rand, base);
     const sdk = sdkReads(xml);
-    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk);
+    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk, i < PIN.generated);
     if (wrong) problems.push(wrong);
     seen[readable(xml) === null ? 'unreadable' : 'readable'] += 1;
     if (!sdk.ok) seen.sdkRefused += 1;
@@ -469,7 +499,7 @@ test('ORACLE: documents built from what the SDK\'s parser misreads — end tags 
   for (let i = 0; i < GENERATED / 2; i += 1) {
     const xml = quirky(rand);
     const sdk = sdkReads(xml);
-    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk);
+    const wrong = judge(xml, sdk) || await crossCheck(i, xml, sdk, i < PIN.generated / 2);
     if (wrong) problems.push(wrong);
     seen[readable(xml) === null ? 'unreadable' : 'readable'] += 1;
     if (!sdk.ok) seen.sdkRefused += 1;
@@ -521,6 +551,8 @@ test('ORACLE: the oracle is the parser the bundle reads with - the bundle read a
     assert.strictEqual(await crossCheck(0, xml, sdk), null, `the bundle agrees on ${show(xml)}`);
   }
   assert.ok(crossed.ok >= 2 && crossed.refused >= 2, `the bundle both read and refused documents: ${JSON.stringify(crossed)}`);
-  // Listed change BC-18: the bundle binds xmldom to its own module; it writes no DOMParser, XMLSerializer or Node on the process.
+  // A build being recorded is an earlier one, which wrote these names; the build under test must not.
+  if (RECORD) return;
+  // The bundle binds xmldom to its own module: it writes no DOMParser, XMLSerializer or Node on the process, and no window or document.
   for (const name of ['DOMParser', 'XMLSerializer', 'Node', 'window', 'document']) assert.strictEqual(typeof globalThis[name], 'undefined', `globalThis.${name} after the bundle read ${crossed.read} sitemaps`);
 });
