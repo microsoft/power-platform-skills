@@ -74,7 +74,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   Normalize an id before use: take the first item of an array, treat empty, `'undefined'`, and `'null'` as missing, and show a not-found state with a way back.
 - Send only the params each target route lists. `push` a record drill-down, `navigate` to a singleton (a tab, Profile, a form), and `replace` for sign-in and sign-out.
 - Lock every async save, in this shape, which the validator checks: `if (isSubmitting) return; setIsSubmitting(true); try { ... } finally { setIsSubmitting(false); }`, with `disabled={isSubmitting}` and a label swap (`Save` → `Saving…`).
-- Lock navigation the same way: `if (isNavigating) return; setIsNavigating(true);` before the router call, and `setIsNavigating(false)` when the screen regains focus (`useFocusEffect`).
+- Lock navigation synchronously with a `useRef(false)` guard before the router call; reset on returning focus (`useFocusEffect`) or synchronous failure. State alone is not a same-tick lock; router calls return `void`, so never unlock in `finally`. Handle cancelled/no-op navigation without leaving the lock stuck.
 - Profile alone signs out: a visible `Sign out` button that confirms, calls `useAuth().signOut()` from `@microsoft/power-apps-native-host`, then `router.replace('/login')`.
   `useAuth()` returns `{ isLoading, isSignedIn, account, signOut }`, where `account` is `{ username, tenantId } | null`; the web preview may leave it null, so show the account only when present.
 
@@ -85,7 +85,8 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 - Empty states name the domain ("No inspections scheduled today") and offer the next action.
 - A row or card shows status one way: a left stripe (`borderLeftWidth`) with a plain text label, or a `StatusPill`.
 - Error copy is the screen's own ("Couldn't load today's inspections."), with the hook's message as supporting detail.
-- A form sits in a `KeyboardAvoidingView` (`behavior={Platform.OS === 'ios' ? 'padding' : undefined}`), uses `@react-native-community/datetimepicker` for dates, reads a Tamagui `Input` through `onChangeText`, and on success calls `router.back()`.
+- A form uses `KeyboardAvoidingView` with a behavior on both native platforms (normally `padding`) and the actual native-header offset, not a guessed status-bar-plus-44 value. Preserve host keyboard configuration; report an Android `pan`/`padding` conflict to the orchestrator. Read a Tamagui `Input` through `onChangeText`; successful saves call `router.back()`.
+- Native date pickers stay behind shared platform fields with editable web controls; missing wrappers are `NEEDS_CONTEXT` for the orchestrator. Narrow platform UI branches may supply web search bound to the same query. Use Tamagui `AlertDialog` for cross-platform confirmations, never web-inert `Alert.alert`.
 - An action that cannot run yet is disabled with a one-line reason beside it.
 
 ### Tamagui
@@ -95,7 +96,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   A raw React Native element takes its colour from `useThemeTokens()` (`theme.accentBase`).
 - Style a primary button with explicit frame and text: `<Button bg="$accentBase"><Button.Text color="$accentOnAccent">Mark complete</Button.Text></Button>`; text props go on `Button.Text`.
 - Icons are `Ionicons` from `@expo/vector-icons`.
-- Keep titles clear of the status bar and actions clear of the home indicator and tab bar: a `SafeAreaView` from `react-native-safe-area-context` around the screen, and `BottomActionBar` for a sticky bottom action.
+- Cover safe-area edges once: native chrome or explicit `SafeAreaView` edges, never both. Use `BottomActionBar` for a sticky bottom action.
 - Content reads left-aligned, Tamagui's default; centre only empty states.
 - Give icon-only controls an `aria-label` and keep touch targets at least 44pt.
 - Dates display through `Intl.DateTimeFormat(undefined, {...})` or the `@/utils` formatters, and save as ISO strings.

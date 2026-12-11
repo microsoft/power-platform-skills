@@ -66,7 +66,7 @@ test('local workflows carry unverified compatibility without gating installation
   assert.match(lifecycle, /packageCompatibility: "unverified"/);
   assert.match(lifecycle, /not a resolved release or evidence\s+of native support/);
   assert.match(lifecycle, /If Dev Player actually fails,\s+invoke `\/debug-app`/);
-  assert.match(lifecycle, /Deployment still requires\s+strict project\/base validation/);
+  assert.match(lifecycle, /Deployment does not require strict project\/base validation/);
   const shared = read('shared/shared-instructions.md');
   const validation = shellBlocks(shared).find(block => block.includes('scripts/validate-mobile-files.js'));
   assert.match(validation, /--local-development/);
@@ -334,7 +334,7 @@ test('README uses the documented VS Code plugin install route for this marketpla
   assert.doesNotMatch(readme, /@agentPlugins/);
 });
 
-test('deployment instructions require all three actual selected-base values', () => {
+test('explicit base diagnostics remain separate from deployment', () => {
   const commands = shellBlocks(lifecycle).find(block => block.includes('--base-version'));
   assert.ok(commands);
   for (const option of ['version', 'fingerprint', 'runtime-version']) {
@@ -342,4 +342,7 @@ test('deployment instructions require all three actual selected-base values', ()
   }
   assert.match(lifecycle, /Obtain all three values[\s\S]*from the selected deployment target/);
   assert.match(lifecycle, /not by copying expected policy values just to pass/);
+  assert.match(lifecycle, /For a separate native compatibility diagnostic/);
+  assert.match(lifecycle, /It does not run this resolver or ask for base metadata/);
+  assert.doesNotMatch(read('skills/deploy/SKILL.md'), /--base-version|resolve-mobile-release\.js/);
 });

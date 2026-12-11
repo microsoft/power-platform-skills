@@ -58,31 +58,31 @@ for (const [operation, publicPermission, permissionApi, launchApi] of [
     return { functions: cameraFunctions(api, warnings), warnings, launches: () => launches };
   }
 
-  test(`${operation} maps permission rejection without launching or throwing`, async () => {
+  test(`${operation} requests permission only where the operation requires it`, async () => {
     const h = harness(
       async () => { throw new Error('native permission unavailable'); },
       async () => ({ canceled: true }),
     );
     const result = await h.functions[operation]();
     assert.equal(result.ok, false);
-    assert.equal(result.reason, 'error');
-    assert.equal(result.message, 'native permission unavailable');
-    assert.equal(h.launches(), 0);
+    assert.equal(result.reason, operation === 'takePhoto' ? 'error' : 'cancelled');
+    if (operation === 'takePhoto') assert.equal(result.message, 'native permission unavailable');
+    assert.equal(h.launches(), operation === 'takePhoto' ? 0 : 1);
     assert.equal(await h.functions[publicPermission](), false);
     assert.deepEqual(h.warnings, ['Device permission request failed (error).']);
   });
 
   test(`${operation} distinguishes denied permission from failed or missing APIs`, async () => {
     const denied = harness(async () => ({ status: 'denied' }), async () => ({ canceled: true }));
-    assert.equal((await denied.functions[operation]()).reason, 'permission-denied');
+    assert.equal((await denied.functions[operation]()).reason, operation === 'takePhoto' ? 'permission-denied' : 'cancelled');
     assert.equal(await denied.functions[publicPermission](), false);
-    assert.equal(denied.launches(), 0);
+    assert.equal(denied.launches(), operation === 'takePhoto' ? 0 : 1);
     assert.deepEqual(denied.warnings, []);
 
     const missing = harness(undefined, async () => ({ canceled: true }));
-    assert.equal((await missing.functions[operation]()).reason, 'unsupported');
+    assert.equal((await missing.functions[operation]()).reason, operation === 'takePhoto' ? 'unsupported' : 'cancelled');
     assert.equal(await missing.functions[publicPermission](), false);
-    assert.equal(missing.launches(), 0);
+    assert.equal(missing.launches(), operation === 'takePhoto' ? 0 : 1);
     assert.deepEqual(missing.warnings, ['Device permission request failed (unsupported).']);
   });
 
@@ -186,13 +186,39 @@ test('public and planner capability tables agree with artifact package prerequis
   }
 });
 
-test('scanner permission failures are handled and rendered, not left as rejected effects', () => {
+test('scanner permission is user-triggered with recovery, and blur unmounts the preview', () => {
   const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
   assert.ok(scanner);
   assert.match(scanner, /async function requestScannerPermission\(\)[\s\S]*try[\s\S]*await requestPermission\(\);[\s\S]*catch[\s\S]*setPermissionError/);
-  assert.match(scanner, /if \(permissionError\)[\s\S]*<Text>\{permissionError\}<\/Text>/);
-  assert.match(scanner, /!permissionAttemptedRef\.current/);
-  assert.doesNotMatch(scanner, /^\s+requestPermission\(\);$/m);
+  assert.match(scanner, /permissionError.*<Text accessibilityRole="alert">/);
+  assert.match(scanner, /Grant Camera Access.*Open Settings/);
+  assert.match(scanner, /onPress=\{\(\) => void requestScannerPermission\(\)\}/);
+  assert.match(scanner, /await Linking\.openSettings\(\)/);
+  assert.doesNotMatch(scanner, /React\.useEffect\([\s\S]*?await requestPermission\(\)/);
+  assert.match(scanner, /const isFocused = useIsFocused\(\)/);
+  assert.match(scanner, /import \{ useIsFocused \} from 'expo-router'/);
+  assert.doesNotMatch(scanner, /from '@react-navigation\//);
+  assert.match(camera, /For older hosts, verify that export/);
+  assert.match(scanner, /\{isFocused \? <CameraView[\s\S]*?\/> : null\}/);
+});
+
+test('image bytes use the modern File API and propagate read errors', async () => {
+  const body = /async function readUriAsBase64\(uri: string\): Promise<string> \{([\s\S]*?)\n\}/.exec(camera)?.[1];
+  assert.ok(body);
+  const seen = [];
+  const read = vm.runInNewContext(`(async function(uri) {${body}\n})`, {
+    File: class {
+      constructor(uri) { seen.push(uri); }
+      async base64() {
+        if (seen.at(-1) === 'file:///missing.jpg') throw new Error('Unreadable image');
+        return 'aW1hZ2U=';
+      }
+    },
+  });
+  assert.equal(await read('/photo.jpg'), 'aW1hZ2U=');
+  assert.equal(await read('file:///photo.jpg'), 'aW1hZ2U=');
+  assert.deepEqual(seen, ['file:///photo.jpg', 'file:///photo.jpg']);
+  await assert.rejects(read('file:///missing.jpg'), /Unreadable image/);
 });
 
 test('camera summary reports only fulfilled requested artifacts and conditional examples', () => {

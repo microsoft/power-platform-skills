@@ -625,8 +625,10 @@ const theme = useTheme()
 
 ## Keyboard wrapper (forms)
 
+[Expo recommends a behavior on both platforms](https://docs.expo.dev/guides/keyboard-handling/#keyboard-avoiding-view). Under a native header, resolve `headerHeight` with the installed SDK's header-height API (SDK 57: `useHeaderHeight` from `expo-router/react-navigation`); it already includes the status bar. With no native header use `0`. Preserve host configuration; Android `pan` plus `padding` double-adjusts content, so return the configuration conflict to the orchestrator rather than changing it from a screen.
+
 ```tsx
-<KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+<KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
   <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
     {/* form fields */}
   </ScrollView>

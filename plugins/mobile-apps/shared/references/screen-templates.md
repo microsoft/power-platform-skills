@@ -463,7 +463,8 @@ Every tappable element needs a visible press state. Use Tamagui's `pressStyle` â
 
 | Element | pressStyle |
 |---|---|
-| Card / list row | `pressStyle={{ scale: 0.98, opacity: 0.85 }}` |
+| Full-width list row | `pressStyle={{ bg: '$color3' }}` |
+| Standalone card | Restrained scale/dim only when motion policy allows |
 | Primary button | `pressStyle={{ scale: 0.96, opacity: 0.9 }}` (Tamagui Button has this built in) |
 | Icon button (chromeless) | `pressStyle={{ opacity: 0.5 }}` |
 | Tab bar item | Handled by Expo Router â€” do not override |

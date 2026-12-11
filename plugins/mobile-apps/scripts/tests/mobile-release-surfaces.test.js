@@ -9,7 +9,7 @@ const { shellBlocks } = require('./helpers/markdown-shell-blocks');
 
 const pluginRoot = path.resolve(__dirname, '../..');
 const read = (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8');
-const entrySkills = ['add-native', 'deploy', 'edit-app', 'debug-app', 'report-issue'];
+const entrySkills = ['add-native', 'edit-app', 'debug-app', 'report-issue'];
 const nativeHelpers = ['add-camera', 'add-geolocation', 'add-pdf-report', 'add-pdf-viewer', 'add-pen-input'];
 // architecture-planner is the screens-first fork of native-app-planner, so it carries the same contract.
 const agents = ['native-app-planner', 'architecture-planner', 'screen-planner', 'screen-builder', 'data-model-architect', 'offline-profile-architect'];
@@ -137,42 +137,33 @@ test('release links are valid local references from every owned surface', () => 
   }
 });
 
-test('deploy checks both actual intended base versions and fingerprints before build and every push', () => {
+test('deploy uses installed commands without version or Wrap base matching', () => {
   const source = read('skills/deploy/SKILL.md');
-  for (const platform of ['android', 'ios']) {
-    assert.ok(source.includes(`${resolver} --platform ${platform} --base-version "<actual-intended-${platform}-base-version>" --base-fingerprint "<actual-intended-${platform}-base-fingerprint>"`));
-  }
-  assert.ok(source.indexOf('### Step 1.2') < source.indexOf('### Step 1.5'));
-  assert.match(source, /Missing selection is a blocker/);
-  assert.match(source, /version label alone does not[\s\S]{0,60}prove matching native runtime content/);
-  assert.match(source, /missing or mismatched fingerprint blocks/);
-  assert.match(source, /requirements-only[\s\S]{0,70}cannot authorize deployment/);
-  assert.match(source, /Unknown\/missing package contracts or base metadata[\s\S]{0,120}STOP/);
-  assert.match(source, /--base-runtime-version/);
-  assert.match(source, /no `deploy without compatibility` override/);
-  assert.match(source, /Re-run Step 1\.2[\s\S]{0,160}fingerprints before this push/);
-  assert.match(source, /Hermes magic bytes[\s\S]{0,180}compatibility/);
-  assert.match(source, /not.*newest bundled template|never use the newest bundled template/);
+  assert.match(source, /Use the app's installed package scripts and Power Apps CLI unchanged/);
+  assert.match(source, /Do not run release resolution/);
+  assert.doesNotMatch(source, /resolve-mobile-release\.js|mobile-release-lifecycle\.md|version-check\.md/);
+  assert.doesNotMatch(source, /--base-(?:version|fingerprint|runtime-version)|--host-version|--template-version|--requirements-only/);
+  assert.doesNotMatch(source, /process\.versions|Node version gate|Re-run Step 1\.2/);
+  const shared = read('shared/shared-instructions.md');
+  assert.match(shared, /except\s+`\/deploy`[\s\S]{0,100}without version checks/);
+  assert.match(shared, /deployment-owned file edits[\s\S]{0,120}without\s+native version admission/);
+  assert.match(read('shared/version-check.md'), /not this file's version checks or release\/base matching/);
 });
 
 test('multi-command native admission blocks propagate the first resolver failure', t => {
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mobile-admission-gate-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bash = bashExecutable();
-  for (const [file, marker] of [
-    ['skills/add-native/add-pdf-report/SKILL.md', "const required='expo-print'"],
-    ['skills/deploy/SKILL.md', '--platform android'],
-  ]) {
-    const block = shellBlocks(read(file)).find(value => value.includes(marker));
-    assert.ok(block, file);
-    const command = block.replaceAll('<working_dir>', root.replaceAll('\\', '/').replaceAll("'", "'\\''"));
-    const probe = 'count=0\nnode() { count=$((count + 1)); if [ \"$count\" -eq 1 ]; then return 23; fi; printf \"unexpected-followup\"; }\n';
-    const result = spawnSync(bash, ['-s'], {
-      input: probe + command, encoding: 'utf8', timeout: 10000,
-    });
-    assert.equal(result.status, 23, file);
-    assert.equal(result.stdout, '', 'No later successful command may hide native admission failure');
-  }
+  const file = 'skills/add-native/add-pdf-report/SKILL.md';
+  const block = shellBlocks(read(file)).find(value => value.includes("const required='expo-print'"));
+  assert.ok(block, file);
+  const command = block.replaceAll('<working_dir>', root.replaceAll('\\', '/').replaceAll("'", "'\\''"));
+  const probe = 'count=0\nnode() { count=$((count + 1)); if [ \"$count\" -eq 1 ]; then return 23; fi; printf \"unexpected-followup\"; }\n';
+  const result = spawnSync(bash, ['-s'], {
+    input: probe + command, encoding: 'utf8', timeout: 10000,
+  });
+  assert.equal(result.status, 23, file);
+  assert.equal(result.stdout, '', 'No later successful command may hide native admission failure');
 });
 test('deployment retains app-ID two-pass packaging, offline reconciliation, and user confirmation', () => {
   const source = read('skills/deploy/SKILL.md');
@@ -375,7 +366,7 @@ test('source-only editing and JS planning stay available without a native compat
   assert.match(version, /immutable, prebuilt native runtime/);
   assert.match(version, /does not prebuild or compile new native code/);
   assert.match(version, /--base-fingerprint <fingerprint>/);
-  assert.match(version, /Missing or[\s\S]{0,30}mismatched fingerprint blocks deployment/);
+  assert.match(version, /Missing or[\s\S]{0,30}mismatched fingerprint fails the diagnostic/);
   assert.doesNotMatch(version, /Adding a native capability =|Pinned version|JSON\.stringify\(require\('\.\/app\.json'\)/);
 });
 
@@ -436,7 +427,7 @@ test('production workflows use published packages without advertising retired di
   assert.match(lifecycle, /Do not delete profiles,/);
   assert.match(lifecycle, /native artifact hashes/);
   assert.match(lifecycle, /database upgrades[\s\S]{0,10}need separate device tests/);
-  assert.match(read('skills/deploy/SKILL.md'), /Reject any `--diagnostic-artifacts`[\s\S]{0,100}before building or pushing/);
+  assert.doesNotMatch(read('skills/deploy/SKILL.md'), /--diagnostic-artifacts|local-diagnostic-only/);
   assert.match(read('skills/debug-app/SKILL.md'), /actual[\s\S]{0,10}supported counters/);
 });
 

@@ -41,7 +41,8 @@ Scan requirements and wizard answers. Map matches to design decisions.
 | "minimal", "clean", "simple" | Reinforce default — no changes |
 | "professional", "corporate", "business" | Reinforce default — no changes |
 | custom font name (e.g. "use Outfit", "we use DM Sans") | Install that font via `expo-font` |
-| "no animations", "reduce motion" | Disable all animations, add `reduceMotion` config |
+| "no animations" | Disable animations |
+| "reduce motion" | Remove translation/scale/overshoot; retain gentle state feedback per shared motion guidance |
 
 ### Industry detection
 

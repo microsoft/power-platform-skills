@@ -86,7 +86,7 @@ The structure is generic, but the content must be domain-specific: inspection ap
 - Primary actions → bottom of screen (easy thumb reach). Destructive → harder to reach + confirm.
 - Touch targets: minimum 44×44pt. Use `hitSlop` on small elements.
 - One-handed use is the default phone posture: frequent actions live in the lower half or in native bottom chrome; top-right actions are secondary or mirrored by an accessible row/menu action.
-- `pressStyle={{ scale: 0.97 }}` for cards/rows, `opacity: 0.85` for buttons. Not both at full intensity.
+- Full-width rows highlight on press; buttons/standalone cards may dim or scale slightly when motion policy allows. Avoid scaling every row.
 - Swipe actions: always provide a visible button alternative.
 
 ### Input Ergonomics

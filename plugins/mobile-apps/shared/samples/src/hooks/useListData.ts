@@ -53,13 +53,18 @@ export function useListData<T>(
   mockDataRef.current = opts?.mockData;
   const manualRef = useRef(opts?.manual);
   manualRef.current = opts?.manual;
+  const requestId = useRef(0);
+  const focused = useRef(true);
 
   const load = useCallback(async (isRefresh = false) => {
+    if (!focused.current) return;
+    const request = ++requestId.current;
     try {
       if (!isRefresh) setLoading(true);
       setError(null);
 
       const result = await fetchRef.current();
+      if (request !== requestId.current || !focused.current) return;
 
       if (result.error) {
         const msg = typeof result.error === 'object' && result.error !== null && 'message' in result.error
@@ -72,19 +77,29 @@ export function useListData<T>(
         setItems(data.length > 0 ? data : (mockDataRef.current ?? []));
       }
     } catch (e) {
+      if (request !== requestId.current || !focused.current) return;
       setError(e instanceof Error ? e.message : 'Unexpected error');
       if (mockDataRef.current) setItems(mockDataRef.current);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === requestId.current && focused.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       if (!manualRef.current) {
         void load(false);
       }
+      // Connector promises may not support AbortSignal; invalidate instead.
+      // https://docs.expo.dev/versions/v55.0.0/sdk/router/#usefocuseffecteffect
+      return () => {
+        focused.current = false;
+        requestId.current += 1;
+      };
     }, [load]),
   );
 

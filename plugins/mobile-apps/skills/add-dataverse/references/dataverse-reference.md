@@ -384,25 +384,7 @@ Uploads a file or image to a record column. Accepts a standard browser `File` ob
 - `fileDisplayName` — optional friendly name shown in Dataverse; defaults to `file.name`
 - Returns a result object with `success`, `data`, and `error` fields; for uploads, `data` is empty
 
-```tsx
-const [uploading, setUploading] = useState(false);
-
-const handleUpload = async () => {
-  setUploading(true);
-  const result = await AccountsService.upload(recordId, columnName, selectedFile, displayName);
-  setUploading(false);
-  if (result.error) {
-    showToast('Upload failed: ' + result.error.message, 'error');
-  } else {
-    showToast('File uploaded successfully', 'success');
-    onUploadSuccess?.();  // refresh parent list
-  }
-};
-
-<button onClick={handleUpload} disabled={uploading}>
-  {uploading ? 'Uploading...' : 'Upload'}
-</button>
-```
+The browser `File` signature above is not a native URI-upload recipe. Native forms use the installed host's FilePicker/ImagePicker contract in [native-controls.md](../../../shared/references/native-controls.md); do not construct browser `File`/`Blob` objects or HTML buttons in a native screen.
 
 ### `downloadFile(id, columnName)`
 

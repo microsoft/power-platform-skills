@@ -41,12 +41,8 @@ const item = {
 // CORRECT - Filter by string value
 const activeItems = items.filter(i => i.Status === "Active");
 
-// CORRECT - Use in select dropdown
-<select value={formData.Status}>
-  <option value="Active">Active</option>
-  <option value="Inactive">Inactive</option>
-  <option value="Pending">Pending</option>
-</select>
+// Bind these strings to the supported native picker/Tamagui controls, not HTML select/option.
+const statusChoices = ["Active", "Inactive", "Pending"];
 
 // WRONG - Don't use numeric values like Dataverse
 { Status: 0 }      // SharePoint expects "Active", not 0

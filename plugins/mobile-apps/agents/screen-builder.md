@@ -44,6 +44,9 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   Release-matched installed APIs take precedence over illustrative samples in
   this file; do not adopt a newer host/Tamagui/Expo API merely because an example
   uses it. For an unavailable required API, return `NEEDS_CONTEXT`, not a shim.
+  Official version-matched Expo documentation is the API source of truth, ahead
+  of skill recipes. SDK 56+ app code must not import `@react-navigation/*`;
+  use the documented `expo-router` entry points ([migration](https://docs.expo.dev/router/migrate/sdk-55-to-56/)).
 - **MANDATORY progress reporting.** Every step in the workflow has a `**Print before starting:**` block. You MUST emit that exact line as a plain text message to the orchestrator before doing the step's work, prefixed with `[<screen_name>]` so parallel builds can be told apart. Do not skip, do not paraphrase. Without these prints, the user sees nothing for 30–60 seconds while N screens build in parallel.
 - **HARD RULE - every record, mutation, domain type, and device action comes from `@/hooks/data` when `src/hooks/data/` exists.** Check `<working_dir>/src/hooks/data/` before anything else.
   - **Data-layer mode** (the folder exists: every app `/create-mobile-app` builds in its screens first order): import data hooks, domain types, and device actions only from `@/hooks/data`, as [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) defines, and follow [Data access](#data-access-data-layer-mode) and [Device actions](#device-actions). Never import `@/generated/...`, `@/native/...`, or `@/hooks/data/fixtures/...`, never call `fetch` or `axios`, and never edit `src/hooks/data/`; `scripts/check-data-layer.js` fails any screen that crosses this boundary. The single exception is the real barcode scanner view once it exists (`data_mode: wired`; see Device actions). Write the screen so it compiles and behaves the same on sample data and on real data, because wiring later replaces only the data layer.
@@ -66,11 +69,11 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 - **Home screen is always `app/(app)/home.tsx`.** If your `target_file` ends in `app/(app)/index.tsx` and your screen is the app's main landing screen, the path is wrong — it must be `app/(app)/home.tsx` (route `/(app)/home`). The template's `app/index.tsx` hardcodes a redirect to `/(app)/home`; writing `index.tsx` causes an "Unmatched route" crash on launch.
 - **Read only your screen's spec — with one exception: `### Navigation Contracts`.** Open `native-app-plan.md`, find the section under `## Screens` → `### Per-Screen Specs` → your screen, and use only that for layout/data/state decisions. **However, you MUST also read the `### Navigation Contracts` table** (sibling section under `## Screens`) before writing any `router.push(...)` or `useLocalSearchParams<...>` call. The contracts table is the ONE place cross-screen knowledge lives — it tells you what query/path params each route accepts so a caller and a receiver agree. Locked conventions: `?editId=<guid>` for create-or-edit forms (never `?id=` / `?recordId=`); `[id]` for primary entity path param; `[<entity>Id]` for nested entities; all param values typed `string`. If a route you need to push to is NOT in the Navigation Contracts table, STOP and report `BLOCKED [<screen_name>]: route <path> not in Navigation Contracts — need planner clarification on params.` Do not invent params.
 
-- **HARD RULE — Route Intent Matrix + tap idempotency.** Navigation APIs are NOT interchangeable. Apply this matrix exactly: (1) **singleton destinations** (`/(app)/workout/form`, `/(app)/recovery/form`, `/login`, and any route the plan marks singleton) use `router.navigate(...)`, never `router.push(...)`; (2) **entity detail drill-down** routes use `router.push(...)`; (3) **auth/guard redirects** use `router.replace(...)`. Any primary navigation CTA (`Start`, `Continue`, `Open`, `Next`) must be double-tap safe: lock with `isNavigating`, early-return when true, set lock before calling router, and unlock in `finally` (or after transition callback). On iOS this prevents duplicate transitions and accidental double stack entries.
+- **HARD RULE — Route Intent Matrix + tap idempotency.** Navigation APIs are NOT interchangeable. Apply this matrix exactly: (1) **singleton destinations** (`/(app)/workout/form`, `/(app)/recovery/form`, `/login`, and any route the plan marks singleton) use `router.navigate(...)`, never `router.push(...)`; (2) **entity detail drill-down** routes use `router.push(...)`; (3) **auth/guard redirects** use `router.replace(...)`. Primary navigation CTAs use the synchronous ref lock and focus/failure reset in [navigation guardrails](${PLUGIN_ROOT}/shared/references/mobile-ui-patterns.md#navigation-and-submit-idempotency-guardrails). Router calls return `void`; never unlock immediately in `finally` or rely on state alone.
 
 - **HARD RULE — Profile owns sign-out, but is not sign-out-only.** Every generated app has a Profile screen at `/(app)/profile`. If your assigned screen is Profile, render the planned app-specific profile sections first, then a visible text button labeled `Sign out` exactly where the spec places it. Use `signOut` from `useAuth()`; do not call `pa auth logout`, clear storage manually, or invent a custom auth service. Confirm before signing out, then call `signOut()` and `router.replace('/login')`. Non-Profile screens must not add sign-out actions.
 
-- **HARD RULE — `useLocalSearchParams<{}>` type for THIS screen MUST be the EXACT union from the Navigation Contracts row, not a synthesized "what this screen needs" type.** The planner enforces param-union: every param ANY sender pushes to your route is listed in the contracts table for your route. Your `useLocalSearchParams<{}>` declaration MUST include every one of those params (path params required, query params optional with `?`). Even if your screen's content only uses some of them, the OTHERS are still received from senders and must be declared so they're typed correctly — undeclared params are silently dropped at runtime, breaking the senders.
+- **HARD RULE — `useLocalSearchParams<{}>` type for THIS screen MUST be the EXACT union from the Navigation Contracts row, not a synthesized "what this screen needs" type.** Include every contracted param (path params required, query params optional with `?`), even when this screen uses only some. This is a repository typing convention: [generics provide static types](https://docs.expo.dev/router/reference/url-parameters/#statically-typed-url-parameters), not runtime filtering or validation.
 
   **Example — `/inspections/[id]/defect` from a real plan:**
   ```
@@ -79,14 +82,15 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   ```
   ```tsx
   // CORRECT — verbatim union from contract
-  const { id, zone, editId, defectId } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     id: string;
     zone?: string;
     editId?: string;
     defectId?: string;
   }>();
+  const { id, defectId } = params; // Destructure only what this screen uses.
 
-  // WRONG — synthesized "what this screen needs"; drops walkaround.tsx's `zone` param
+  // WRONG — incomplete contract typing; runtime params are not removed.
   const { id, defectId } = useLocalSearchParams<{ id: string; defectId?: string }>();
   ```
 
@@ -112,13 +116,13 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   |---|---|
   | Layout containers: `YStack`, `XStack`, `ZStack` | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
   | Visual primitives: `Text`, `Button`, `Input`, `Form`, `Card`, `Separator`, `Spinner`, `Switch` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
-  | Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `<Stack.Screen options={{ presentation: 'modal' \| 'formSheet', headerSearchBarOptions, headerLargeTitle }}>` |
+  | Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, and SDK-matched large titles (SDK 57: `headerLargeTitleEnabled`) |
   | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
   |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
   |  | Capabilities: only packages/versions in the app's resolved native inventory; controls use approved wrappers and release-conditional subpaths. In data-layer mode screens reach these only through device actions from `@/hooks/data`, never by importing them; legacy mode follows the `src/native/` wrapper rule in [Legacy Mode Rules](#legacy-mode-rules). |
   |  | Animations: Reanimated |
 
-  **Translation rule:** when the Expo `building-native-ui` skill shows `<View style={{ padding: 16, gap: 8 }}>`, write `<YStack p="$4" gap="$2">`. When it shows `<Stack.Screen options={{...}}>`, copy that **verbatim** — Tamagui never replaces navigation primitives.
+  **Translation rule:** translate applicable Expo container styles into Tamagui tokens (`<YStack p="$4" gap="$2">`), not navigation primitives. Match navigation options to the installed SDK; never copy newer APIs verbatim.
 
 - **API boundary.** Tamagui components follow Tamagui 2 and Config v5; `react-native` components and Expo Router keep their native APIs. See Step 2c for the exact prop contract.
 - **Import shared code via `@/` aliases, never re-roll.** `<working_dir>/src/components/index.tsx` is guaranteed to exist (seeded by template preparation). Import from `'@/components'`, `'@/hooks'`, `'@/hooks/data'` (data-layer mode), `'@/utils'`, `'@/tokens'`. Do NOT inline these — the whole point is consistency across screens. Do NOT create or modify `src/components/`, `src/hooks/`, `src/utils/`, `src/tokens/` — if they appear missing, STOP and report `BLOCKED [<screen_name>]: src/components/index.tsx is missing` so the orchestrator can fix the prerequisite step.
@@ -149,18 +153,21 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   3. **Children-exist-but-filter-narrowed** — the parent has children but the active filter / search / chip excluded them. Copy mentions the active filter (`"No critical defects in the last 7 days"`). CTA: `Clear filter` (or `Show all <entity>`) that resets the chip / search state.
 
   Pick the branch in the same hook/selector that produced `data` so the empty state always matches reality. NEVER show the parent-saved-no-children CTA when the parent does not exist — the create call fails because there is no parent record to reference (legacy mode: the create call will 400 on the missing `@odata.bind`). Top-level lists with no filter and no parent dependency may still render `"No <entity> yet"` + a single create CTA.
-- **Forms MUST wrap content in `KeyboardAvoidingView`.** On iOS the keyboard covers the submit button without it. Code idiom (adapt from `shared/samples/screen-form.tsx` without copying that screen's layout/content):
+- **Forms MUST avoid the keyboard on both native platforms.** Follow the [shared keyboard recipe](${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md#keyboard-wrapper-forms). SDK 57 example beneath a native header:
   ```tsx
-  import { KeyboardAvoidingView, Platform } from 'react-native';
-  // ...
+  import { KeyboardAvoidingView } from 'react-native';
+  import { useHeaderHeight } from 'expo-router/react-navigation';
+
+  const headerHeight = useHeaderHeight();
   <KeyboardAvoidingView
-    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    keyboardVerticalOffset={insets.top + 44}
+    behavior="padding"
+    keyboardVerticalOffset={headerHeight}
     style={{ flex: 1 }}
   >
     <ScrollView ...>{/* fields */}</ScrollView>
   </KeyboardAvoidingView>
   ```
+  With no native header, use offset `0`; older hosts use their installed header-height API. Do not add the status-bar inset again.
 - **Form submit success → `router.back()` by default.** For ordinary create/edit forms, call the mutation, return early with an inline error when `!result.ok`, then `router.back()` (legacy mode: `await Service.create(payload); router.back();`). The parent list refreshes on its own: data hooks invalidate their entity's queries (legacy mode: its `useFocusEffect` or React Query invalidation). Do not push/replace after a normal Save.
 - **Submit idempotency is mandatory.** Every async save handler must be duplicate-safe. Required pattern: `if (isSubmitting) return; setIsSubmitting(true); try { ... } finally { setIsSubmitting(false); }` (or the mutation hook's `saving` flag, or React Query `isPending` in legacy mode, wired to disabled UI). Primary submit CTA must disable while busy and label-swap (`Save` → `Saving…`). Errors must keep the user on the same screen with values preserved; only successful save may exit or navigate.
 - **Post-save exit contract.** On successful save, default to `router.back()` (safe exit). Use `router.replace(...)` only for explicit redirect flows in the spec (auth and create-then-continue). If there is no back history (`!router.canGoBack()`), fall back to the parent route declared in Navigation Contracts using `router.navigate(...)`.
@@ -169,7 +176,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   - **Writing to Dataverse (legacy mode):** `new Date(value).toISOString()`. Never `.toString()`, never `.toLocaleString()`, never `.toDateString()` — those emit local-timezone strings that arrive on the server with wrong-day bugs.
   - **DateTimePicker output:** the value is a local-time `Date`. If your field is date-only (`DateOnly` in Dataverse), strip the time first: `new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString()`. Otherwise the user picks "April 30" in Sydney and Dataverse stores "April 29".
   - **Displaying to user:** `new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))`. Pass `undefined` for locale (uses device locale), never hard-code `'en-US'`. Never call `.toLocaleString()` without an explicit options object — output varies wildly by platform.
-- **DateTimePicker component — use `@react-native-community/datetimepicker` (already in template).** Never render a plain `<Input>` for a date field — the module is available, use it.
+- **Native DateTimePicker — use the installed `@react-native-community/datetimepicker`.** The recipe below is for iOS/Android, not web. Preview date entry uses an approved shared platform field as [Web preview compatibility](#web-preview-compatibility) describes; do not assume the native module is a web no-op.
   ```tsx
   import DateTimePicker from '@react-native-community/datetimepicker';
   import { Platform } from 'react-native';
@@ -314,9 +321,9 @@ Lock the triggering control while the action is pending, as for submits. A capab
 In `data_mode: preview` the user reviews your screen in a browser through react-native-web, so it has to render and work there.
 
 - Build from libraries that have web implementations: Tamagui, React Native core, Expo Router, `@expo/vector-icons`, `react-native-safe-area-context`, `expo-status-bar`, Reanimated, gesture handler, the native host's theme and auth hooks, and `@/hooks/data`. Device behaviour goes through device actions.
-- Write one code path. Screen code has no `Platform.OS === 'web'` or `EXPO_OS` web branches; existing `ios`/`android` branches, such as `KeyboardAvoidingView` behaviour, stay.
-- Keep every step of a primary flow in visible UI. `Alert.alert` does nothing on web, so use it only to confirm a destructive action (delete, discard, sign out); validation errors, save failures, and success states render on screen.
-- Native-only chrome (the date picker, `headerSearchBarOptions`, `headerLargeTitle`) is inert on web and appears on the device. Keep it as the rules above require, without web substitutes.
+- Share domain/data logic; narrow platform UI branches are allowed ([Expo guidance](https://docs.expo.dev/router/advanced/platform-specific-modules/)). Native-only modules stay behind shared platform wrappers. If a required date-field wrapper is missing, return `NEEDS_CONTEXT` for the orchestrator to supply it; do not edit shared files yourself.
+- Keep every step of a primary flow usable. Use a cross-platform Tamagui `AlertDialog` for delete/discard/sign-out confirmation, not web-inert `Alert.alert`; render validation errors, save failures, and success states on screen.
+- Native headers/search may be absent on web: provide a visible search input bound to the same query. Date entry must remain editable through the shared field. Keep native controls on iOS/Android; the [community date picker supports those platforms only](https://docs.expo.dev/versions/v57.0.0/sdk/date-time-picker/).
 - On web `useAuth()` always reports a signed-in user and `signOut` does nothing, so the preview shows Profile signed in. Write the sign-out flow for the device as specified.
 
 ## Quality pass
@@ -392,7 +399,7 @@ Compact specs are expected. Before reporting `NEEDS_CONTEXT`, first check `### S
 
 Also read `<working_dir>/app/(app)/home.tsx` for **code idioms only** — how safe-area insets are consumed, how Tamagui tokens are spelled, how `useSafeAreaInsets()` is imported. Do NOT use its layout structure as a starting point for your screen — home.tsx has a different purpose, density, and design context than your assigned screen.
 
-Apply the **Tamagui × Expo scope rule** from Hard Rules above. The Expo `building-native-ui` skill (if available) is the source of truth for navigation, gestures, sheets, modals, search bars, native tabs, and library preferences. Tamagui replaces inline `style={{...}}` and bare `<View>` containers in those examples — nothing else.
+Apply the **Tamagui × Expo scope rule** above. Resolve APIs from official version-matched Expo docs; host-advertised Expo skills may supplement them. The installed Power Apps Host/connector contract limits available capabilities; do not install skills/packages or replace providers to follow an upstream example.
 
 ## Step 1a — Read `## Design Direction` (if present)
 
@@ -563,8 +570,8 @@ Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on th
 | Mood | What to write |
 |---|---|
 | functional | Standard Expo Router tab bar and stack header. No custom header components. `headerShown: true` with default styling. Chrome is invisible by design — users don't notice it |
-| atmospheric | Large title on tab-root screens: `headerLargeTitle: true` in `Stack.Screen options`. Stack headers use `headerTransparent: true` on detail screens. Pass `contentInsetAdjustmentBehavior="automatic"` to `ScrollView` so content scrolls under the large title |
-| cinematic | Detail screens: `headerShown: false` — build the back button inline in the screen. Tab bar hidden on detail screens: add `tabBarStyle: { display: 'none' }` to `Stack.Screen options`. Content fills to safe-area edges (`pt={insets.top}`). Navigation chrome must not compete with content |
+| atmospheric | Large title on tab-root screens: use the installed SDK's large-title option (SDK 57: `headerLargeTitleEnabled: true`). Stack headers use `headerTransparent: true` on detail screens. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container without duplicate top padding |
+| cinematic | Detail screens: `headerShown: false` — build the back button inline, with explicit uncovered safe-area edges. Tab-bar visibility belongs to the owning navigator, never `Stack.Screen`: request the orchestrator's layout change rather than editing layouts or passing `tabBarStyle` to Stack |
 
 ---
 
@@ -574,7 +581,7 @@ Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on th
 |---|---|
 | none | No `entering`/`exiting` props. No `withSpring` / `withTiming`. `pressStyle` only |
 | functional-only | Skeleton→data: `entering={FadeIn.duration(150)}` on data container only. `pressStyle` on interactive elements |
-| enriched | + screen root: `entering={FadeInUp.duration(250)}`. List rows: `entering={FadeInDown.delay(i * 40)}` capped at 5 items |
+| enriched | Optional rare/first-time entrance; routine screens and list visits appear immediately |
 | immersive | + hero element: `entering={ZoomIn.duration(400)}`. Scroll-driven header shadow via `interpolate`. `BounceIn` on celebration elements |
 
 Write only the animations matching the policy. Do not add animations not in the policy.
@@ -713,13 +720,12 @@ Before writing the TSX, print a brief summary of what you're about to write. Thi
 **Print before starting** (this is the longest step):
 > "→ [<screen_name>] Writing TSX (layout + states + actions). ~10–30 seconds."
 
-Write `<target_file>` with this skeleton, filled in from your spec. In data-layer mode the orchestrator's skeleton already holds the imports and hook calls: keep them, and take only the layout and the loading, error, and populated branches from the template below, driven by the hook results. The template's `load` callback and `useFocusEffect` are the legacy-mode data path.
+Fill `<target_file>` from your spec, preserving the orchestrator's imports and hook calls. This illustrative list uses a data-layer hook beneath native chrome. Legacy mode replaces that hook with the existing bounded `useListData` or cursor hook according to the spec, never a handwritten loader. Other archetypes retain their assigned hook shapes. Hooks own request invalidation/cleanup and focus refresh; keep cached content visible during refresh errors.
 
 ```tsx
 import React from 'react';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { FlatList, RefreshControl, KeyboardAvoidingView, Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -737,8 +743,8 @@ import { useThemeTokens, useThemeControl, lightTheme } from '@microsoft/power-ap
 // Only import useThemeControl and lightTheme in screens that need an in-app theme picker or per-user brand.
 // Remove unused imports when the screen has no theme-switching logic.
 
-// Data-layer mode: hooks, domain types, and device actions come from '@/hooks/data' (already in the skeleton).
-// import { useInspectionList, capturePhoto, type Inspection } from '@/hooks/data';
+// Data-layer mode: keep the assigned skeleton's entity hook.
+import { useInspectionList } from '@/hooks/data';
 
 // Legacy mode only: generated services your spec calls
 // import { <Name>Service } from '../../src/generated/services/<Name>Service';
@@ -750,7 +756,8 @@ import { useThemeTokens, useThemeControl, lightTheme } from '@microsoft/power-ap
 // import { startTracking, stopTracking, isTracking } from '../../src/native/geolocation';
 
 export default function <ScreenName>Screen() {
-  const insets = useSafeAreaInsets();
+  // Native chrome owns the safe-area edges in this example.
+  // Custom full-screen chrome instead pads only its uncovered edges.
   // theme gives access to ThemeTokens (accentBase, surface0-4, text0-3, etc.)
   // from the nearest ThemeProvider — use for controls and raw-RN elements only.
   // Tamagui layout primitives (YStack/XStack/Text/Button) still use $token syntax.
@@ -761,50 +768,14 @@ export default function <ScreenName>Screen() {
   //   resetTheme();                                       // restore
   const router = useRouter();
 
-  // Data-layer mode: the skeleton's hook call replaces the state, loader, and useFocusEffect below, e.g.
-  //   const { items, loading, refreshing, error, onRefresh, refetch } = useInspectionList();
-  // and the error branch's "Try again" calls refetch(). Legacy mode keeps the loader.
-
-  // State for your data calls + UI
-  const [data, setData] = React.useState</* type */ | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  // Loader is a useCallback so useFocusEffect + onRefresh can both call it.
-  const load = React.useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) setRefreshing(true); else setLoading(true);
-      setError(null);
-      // const result = await CrXxxInspectionService.getAll({
-      //   maxPageSize: 50,
-      //   orderBy: ['createdon desc', 'crxxx_inspectionid asc'],
-      //   select: ['crxxx_name', 'crxxx_status', 'createdon'],
-      // });
-      // setData(result.data ?? []);
-    } catch (e: any) {
-      console.error('[<screen_name>] load failed', e);             // raw to logs
-      setError("Couldn't load <thing>. Pull down to try again."); // friendly to user
-    } finally {
-      if (isRefresh) setRefreshing(false); else setLoading(false);
-    }
-  }, []);
-
-  // Re-fetch on focus, NOT just on mount. React Navigation keeps screens
-  // mounted when a child is pushed; useEffect would not re-run on pop-back
-  // and the user would see stale data after creates/edits in a child screen.
-  useFocusEffect(
-    React.useCallback(() => {
-      void load(false);
-    }, [load])
-  );
+  const { items: data, loading, refreshing, error, onRefresh, refetch } = useInspectionList();
 
   // Loading — use skeleton shapes that mirror the populated layout, NOT a centered spinner.
   // The skeleton wrapper MUST match the populated wrapper byte-for-byte (same insets, padding, gap)
   // so the screen does not visibly jump when data arrives.
-  if (loading) {
+  if (loading && data.length === 0) {
     return (
-      <YStack flex={1} bg="$background" pt={insets.top} p="$4" gap="$4">
+      <YStack flex={1} bg="$background" p="$4" gap="$4">
         <StatusBar style="auto" />
         {/* Example: 3 card-shaped skeletons for a list screen */}
         {Array.from({ length: 3 }).map((_, i) => (
@@ -817,14 +788,14 @@ export default function <ScreenName>Screen() {
     );
   }
 
-  if (error) {
+  if (error && data.length === 0) {
     return (
       <YStack flex={1} items="center" justify="center" p="$4" gap="$3">
         <StatusBar style="auto" />
         <Ionicons name="alert-circle" size={40} color={theme.red10?.val} />
         <Text fontSize="$5" fontWeight="700">Something went wrong</Text>
         <Text color="$color10" text="center">{error}</Text>
-        <Button onPress={() => load(false)}>Try again</Button>
+        <Button onPress={refetch}>Try again</Button>
       </YStack>
     );
   }
@@ -833,15 +804,20 @@ export default function <ScreenName>Screen() {
     <YStack
       flex={1}
       bg="$background"
-      pt={insets.top}
-      pb={insets.bottom}
     >
       <StatusBar style="auto" /> {/* set to "light" if header is dark, "dark" if light */}
+      {error ? (
+        <XStack p="$4" gap="$2" items="center">
+          <Text flex={1} accessibilityRole="alert">Couldn't refresh inspections.</Text>
+          <Button onPress={refetch}>Retry</Button>
+        </XStack>
+      ) : null}
       {/* layout from spec — for FlatList screens:
         <FlatList
-          data={data ?? []}
+          data={data}
+          contentInsetAdjustmentBehavior="automatic"
           keyExtractor={(item) => item.id} // legacy mode: String(item.id ?? item.cr123_xxxid)
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           renderItem={({ item }) => <Row item={item} />}
         />
       */}
@@ -889,7 +865,7 @@ Before finishing the screen, mentally verify:
 5. **Text truncation** — titles use `numberOfLines={1}`, descriptions use `numberOfLines={2}`
 6. **Font weights** — screen title `fontWeight="700"`, section headers `fontWeight="600"`, body inherits default
 7. **Button hierarchy** — Tamagui 2 does not forward text-style props from `Button` to its label. Primary actions use a confirmed Config v5 theme such as `<Button theme="blue">`, a shared action component, or explicit frame/text composition: `<Button bg="$blue10"><Button.Text color="$color1">Save</Button.Text></Button>`. NEVER put `color`, `fontSize`, or `fontWeight` directly on `Button`, and never use `theme="active"` / `theme="primary"` unless that exact theme is defined in the project's `tamagui.config.ts`. If host-theme token resolution still renders the CTA as pale or disabled-looking, move primary styling into a shared app button component with explicit brand-locked colors. Destructive actions use verified danger tokens or a confirmed theme; secondary actions use `variant="outlined"` or `chromeless`.
-8. **pressStyle** on tappable cards uses `{{ scale: 0.98 }}` (no opacity-only)
+8. **Press feedback** — full-width rows highlight their background; buttons and standalone cards may scale slightly or dim, subject to motion policy.
 9. **Accessibility** — Tamagui controls use ARIA props; React Native controls use native accessibility props. Label icon-only controls and give custom interactive stacks an appropriate role.
 10. **Color and contrast** — follows 60/30/10 rule: 60% `$background`/`$surface0`, 30% `$color2`–`$color4` or `$surface1`–`$surface3`, 10% `$blue10`/`$accentBase`. Readable text/icons never use `$color8` or weaker; inactive tabs, helper text, metadata, modal body copy, and icon affordances use `$color10` or stronger.
 11. **Monospace for data** — IDs, timestamps, coordinates, currency use `fontFamily="$mono"`
@@ -903,9 +879,9 @@ Before finishing the screen, mentally verify:
 20. **Palette warmth** — if the plan specifies a custom palette or industry, surfaces and text must use the named palette tokens (not raw grays like `#f5f5f5`/`#1a1a1a`). Even default Tamagui tokens have hue tinting — use `$background`/`$color2`/`$color12`, never hardcoded hex gray.
 21. **Dark mode quality** — dark mode is a designed inversion, not a raw swap. Background should be near-black with hue tint (not pure `#000`), text should be warm cream (not pure `#fff`), accent colors brighten, and shadows are replaced with surface elevation (`$color3` on `$color2`). See `color-palette-architecture.md` dark mode rules.
 22. **FlatList has `keyExtractor`** using a stable ID field, never the index.
-23. **Lists have pull-to-refresh** via `<RefreshControl />` wired to the list hook's `refreshing` and `onRefresh` (legacy mode: the same loader as `useFocusEffect`).
+23. **Lists have pull-to-refresh** via `<RefreshControl />` wired to the list hook's `refreshing` and `onRefresh`.
 24. **Lists use `ListEmptyComponent`** — empty state is inside the FlatList, never a conditional branch above it. Pull-to-refresh must work even when the list is empty.
-24. **Forms wrap content in `<KeyboardAvoidingView>`** with `behavior="padding"` on iOS.
+24. **Forms avoid the keyboard on both native platforms** with the shared keyboard recipe and actual header offset.
 25. **Form submit calls `router.back()` on success by default.** Data-layer mode: branch on the `MutationResult`, keep the form and show `result.message` inline when `!result.ok`, and when the workflow continues into the created record, navigate with `result.value.id`. Legacy mode exception: create-then-navigate workflows that immediately continue into the created record MUST pre-generate a Dataverse GUID with `newId()` from `@/utils` (which wraps `Crypto.randomUUID()`), include it as the primary ID field in the create payload, then navigate using that known ID. Do not read the new ID from `result.data`, and do not refetch/search after create just to find it. Never use meaningful/sensitive IDs, and do not use this exception for normal saves, bulk inserts, or sample data unless an immediate follow-up operation requires the ID.
 25. **Route intent matrix is enforced in code.** Singleton routes use `router.navigate(...)`; detail drill-down uses `router.push(...)`; auth/guard redirects use `router.replace(...)`. `router.push(...)` to known singleton routes is a generation error.
 25. **Dynamic route IDs are validated before use.** Data-layer mode: normalize array params, treat missing, `'undefined'`, and `'null'` as no id, and pass every other id to the hook unchanged (see [Data access](#data-access-data-layer-mode)). Legacy mode: use the shared Dataverse GUID normalizer before every Dataverse call. Every detail/edit/upload route MUST import `normalizeDataverseGuid` from `@/utils`; never write an inline UUID/GUID regex. Normalize array-valued Expo params first, then call the helper:
@@ -930,12 +906,12 @@ Before finishing the screen, mentally verify:
 35. **Color tokens are explicit** — grep your TSX before returning DONE: `grep -E '(color|bg|borderColor)="\$[a-z]+"' <file>` and verify EVERY match resolves to a token you saw in `tamagui.config.ts` at Step 2c. Any `$color` / `$bg` / `$primary` / `$text` (un-suffixed shorthand or stock guess) is an automatic fail — fix to a numbered (`$color12`) or brand-aliased (`$brandText`) token before returning. **This is the #1 silent-render bug in the plugin's history.**
 36. **Button themes are not semantic shortcuts.** Grep your TSX for `theme="active"`, `theme="primary"`, and similar generic theme names. If the theme name was not present in `tamagui.config.ts`, replace it with explicit tokens (`bg`, `color`, `borderColor`) or a shared component. Primary CTAs must never look disabled because a guessed theme fell back to a neutral surface.
 37. **No raw hex outside `brand/tokens.ts`** — grep `grep -E '#[0-9a-fA-F]{3,8}' <file>` should return zero matches in your screen file. If you find one: replace with the corresponding `$token` for Tamagui primitives, or with `theme.<tokenName>` for raw RN elements.
-38. **Mobile chrome from screenshots** — headers/titles never clip under the status area; use `SafeAreaView` or `pt={insets.top}` in every loading/error/populated branch. FABs, snackbars, and sticky CTAs use `b={insets.bottom + 16}` or `b={tabBarHeight + insets.bottom + 16}` rather than a bare `b={16}`. If a screen has `BottomActionBar`, sticky form actions, or a FAB, `SafeAreaView` includes `edges={['top', 'bottom']}`.
+38. **Mobile chrome** — follow the inset-ownership rule below in every loading/error/populated branch. Native headers, tab bars, scroll adjustment and explicit padding must not count the same inset twice.
 39. **Status cues are not doubled** — list rows use either a left status stripe with text OR a status pill, not both. Detail screens with Fail/Error states use a compact status band or tinted summary area; avoid a huge red hero that makes the record look like an app error unless the spec explicitly asks for emergency-mode field visibility.
 40. **Input ergonomics** — Tamagui inputs use web-standard props (`inputMode`, `type`, `enterKeyHint`, `autoComplete`, `onChange`, `onKeyDown`, `readOnly`). React Native inputs keep native props. Prefer native or bounded controls over free text when the data permits.
 41. **Progress preservation** — validation errors, failed saves, and refetches never clear user-entered values. Short forms guard dirty cancel/back; long or multi-step forms autosave a local draft and show a resume/discard prompt instead of starting over.
 42. **Dynamic type and one-handed reach** — never set `allowFontScaling={false}` on readable text. Common actions stay reachable near the bottom or in native bottom chrome; top-right actions are secondary and have an accessible fallback.
-43. **Navigation/submit idempotency checks** — navigation handlers and submit handlers are duplicate-tap safe. Primary nav CTA uses `isNavigating` lock and submit CTA uses `isSubmitting`/`isPending` lock with disabled state + label swap; failed saves do not pop/replace.
+43. **Navigation/submit idempotency checks** — primary navigation uses a synchronous ref lock with focus/failure reset; submit uses `isSubmitting`/`isPending` with disabled state + label swap. Failed saves do not pop/replace.
 44. **Buttons never silently no-op.** If an action depends on required state (`record`, `id`, selected row, loaded service data), either guarantee that state exists before rendering the button, or render the button disabled with a visible reason. Do not write handlers like `if (!record) return;` on an enabled visible button.
 
 ### Operational UX rules (control density + trust)
@@ -943,7 +919,7 @@ Before finishing the screen, mentally verify:
 Apply these to every generated screen unless the per-screen spec explicitly overrides them. These rules prevent screens from looking technically correct but operationally weak.
 
 43. **Primary action placement is consistent.** The workflow's main action lives in `BottomActionBar` or a bottom-reachable card CTA. Do not put the primary submit/start/sign-off action as plain header text. Header actions are for Back/Cancel, lightweight secondary actions, or native navigation affordances.
-44. **Bottom actions clear the tab bar and home indicator.** Use shared `BottomActionBar` for sticky form/review/sign-off actions. If custom bottom UI is required, use `pb={insets.bottom + 20}` or `b={insets.bottom + 20}` and keep at least `$4` visual breathing room above tab/native chrome.
+44. **Bottom actions clear the tab bar and home indicator.** Use shared `BottomActionBar` for sticky form/review/sign-off actions. Custom bottom UI adds an inset only when no navigator/shared component already owns that edge; keep at least `$4` visual breathing room above chrome.
 45. **Disabled actions explain why.** If a primary action is disabled, render one short reason near the action using readable `$color10` or stronger text. Examples: `Select a flight to continue`, `Complete all zones before sign-off`, `Resolve or override critical defects first`. Never leave a disabled button as the only feedback.
 46. **Create actions use the right label shape.** On Home/dashboard/workflow screens, visible primary CTAs are labeled (`New inspection`, `Start walkaround`) and may include a leading `add` icon. Do not use an icon-only `+` as the only Home CTA. On a List/queue screen, an icon-only `FloatingActionButton` is acceptable only when it is the single obvious create action; it MUST still pass `label="New <entity>"` so the component can expose an `aria-label`. If there are multiple create-like actions or the entity is not obvious, use `extended` so the visible button reads `+ New <entity>`.
 47. **Filter chips are compact and horizontal.** For 4+ filters, use shared `FilterChipRow` or a horizontal `ScrollView` chip row. Chips are controls, not cards: height 32-40pt, modest horizontal padding, no equal-width expansion, no wrapping into multiple rows unless this is a dedicated filter panel. Include counts when available (`Submitted 3`).
@@ -1002,7 +978,7 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
 
 ### Native polish rules (safe-area)
 
-37. **`SafeAreaView` MUST include the bottom edge whenever the screen has any bottom-anchored UI.** Use `edges={['top', 'bottom']}` for: forms with action rows at the bottom of a `ScrollView`, lists where the last row should clear the home indicator, dashboards/detail with a primary CTA bar. Use `edges={['top']}` ONLY when an embedded tab bar (in `(app)/_layout.tsx`) already eats the bottom inset for you — and even then, prefer `['top', 'bottom']` and let the tab bar reserve its own space. The default (`edges` omitted = all four) is also acceptable.
+37. **Each safe-area edge has one owner.** Visible native headers and opaque tab bars normally reserve their edges; use automatic scroll insets for supported native chrome and explicit safe-area edges only where uncovered. Custom/full-screen chrome owns its own insets. Do not add a bottom edge already consumed by a tab bar, or combine top padding with the same automatic inset.
 
   For full-screen capture/scanner modals, the header row (`Cancel`, title, close icon) MUST be inside the same safe-area wrapper as the preview/content. Never render modal header chrome above/outside `SafeAreaView`.
 
@@ -1017,7 +993,7 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
     </YStack>
     ```
 
-    Without this, FABs and bottom CTAs sit under the iPhone home indicator (34pt area) and become un-tappable on Face-ID devices. Ship-blocker on iOS.
+    Apply that offset only to an uncovered edge; inside an already inset container or above a tab bar, use its reserved geometry without adding the home-indicator inset again.
 
 38. **Submit button MUST disable + indicate progress while the mutation is in flight.** Every primary action button on a `Form` (or `Detail`-with-edits) screen that triggers an async write MUST:
 
@@ -1042,13 +1018,14 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
 
 ### Native chrome + connectivity rules
 
-40. **Tab-root List screens MUST use `headerLargeTitle` + `headerSearchBarOptions`.** Never build a custom Tamagui header with a manual `Input` search bar for Tab-root List screens. Use native iOS navigation chrome:
+40. **Tab-root List screens use native large titles + `headerSearchBarOptions` on iOS.** Use the installed SDK's options; this example is SDK 57:
 
     ```tsx
     <Stack.Screen
       options={{
         title: 'Inspections',
-        headerLargeTitle: true,
+        headerShown: true,
+        headerLargeTitleEnabled: true,
         headerSearchBarOptions: {
           placeholder: 'Search inspections…',
           onChangeText: (e) => setSearchQuery(e.nativeEvent.text),
@@ -1057,32 +1034,16 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
     />
     ```
 
-    The large title collapses on scroll (iOS Settings / Mail / App Store). On Android it degrades to a standard toolbar. Pass `contentInsetAdjustmentBehavior="automatic"` to your `ScrollView` or `FlatList` so content scrolls under the collapsing header. Detail and Form screens pushed onto the stack do NOT use large title — they use `headerShown: true` with standard height.
+    Enable the owning Stack header even when its layout defaults to hidden; hide only redundant outer headers. SDK 57 deprecates `headerLargeTitle` in favor of `headerLargeTitleEnabled`; retain the older name only for hosts that require it ([reference](https://docs.expo.dev/versions/v57.0.0/sdk/router/#nativestacknavigationoptions)). On Android use supported toolbar/search behavior; on web provide visible search bound to the same query. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container without duplicating its top inset. Detail and Form screens use standard-height headers.
 
 41. **Connectivity UI follows the approved specification.** Apply
     [`shared/references/connectivity-intent-ownership.md`](../shared/references/connectivity-intent-ownership.md).
     Implement connectivity diagnostics or app-owned sync UI only when the
     approved per-screen specification names that product feature.
 
-42. **Layout animations on list add/remove.** Every `FlatList` that supports create or delete MUST animate insertions and removals. Wrap `renderItem` content in Reanimated `Animated.View` with `entering`, `exiting`, and `layout` props:
+42. **List motion is optional, not an entrance on every visit.** App motion policy and OS reduced motion take precedence. Use layout feedback for actual insert/remove changes only when allowed; skip entrance choreography on routine loads. For an approved rare stagger, use `index < 5 ? ... : undefined`, not a capped delay on every row. Follow [shared motion guidance](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md#motion-and-interruption).
 
-    ```tsx
-    import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
-
-    renderItem={({ item, index }) => (
-      <Animated.View
-        entering={FadeInDown.delay(Math.min(index, 5) * 40)}
-        exiting={FadeOutLeft.duration(200)}
-        layout={LinearTransition.springify()}
-      >
-        <RowContent item={item} />
-      </Animated.View>
-    )}
-    ```
-
-    Without layout animations, new rows appear instantly and deleted rows leave a gap that closes with a jump — the #2 tell that an app isn't native (iOS `UITableView` animates by default). `LinearTransition` makes sibling rows shift smoothly when one is added or removed. Cap `entering` delay at index 5 (rest render instantly — avoids slow initial paint on long lists).
-
-44. **Native date/time pickers — NEVER use a Sheet calendar or plain Input for date fields.** If a form field is a `date` or `datetime` field (legacy mode: maps to a `datetime` or `DateOnly` Dataverse column), you MUST use `@react-native-community/datetimepicker` (already in template). The recipe in rule 27 (DateTimePicker component) is the ONLY acceptable form-field pattern. This does not prohibit an approved `react-native-calendars` calendar-management screen; that library is for browsing/managing schedules, not editing one Dataverse date field. The planner spec may say "date picker Sheet" or "date picker" — both mean the native picker, not a custom Tamagui Sheet with a calendar grid. Specifically forbidden:
+44. **Native date/time pickers — no Sheet calendar or plain Input for native date fields.** For iOS/Android `date` or `datetime` form fields (legacy: `datetime` or `DateOnly` columns), use the installed `@react-native-community/datetimepicker` through the approved platform field. Web uses its editable platform control, not the native picker. This does not prohibit an approved `react-native-calendars` calendar-management screen for browsing/managing schedules. On native, specifically forbidden:
     - `<Sheet>` containing a custom calendar component
     - `<Input type="date">` (not a React Native date control)
     - `<Input>` with manual date string parsing
@@ -1430,7 +1391,7 @@ Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an 
 
 - **Haptics usage.** When the screen spec includes haptics, import `triggerImpact`, `triggerNotification`, or `triggerSelection` from `src/native/haptics`. Use impact feedback for deliberate presses, selection feedback when a selected value changes, and notification feedback only after a success, warning, or error outcome is known. Inspect the wrapper result and log a non-OK result without turning an otherwise successful operation into a failure. Haptics supplement visible state; buttons, banners, inline errors, and selected states must remain understandable when vibration is unavailable or disabled. Do not trigger haptics during render, loading loops, or repeated list events.
 
-- **React Query (`@tanstack/react-query`) is the default for server state.** The template ships it (`package.json`), and current `@microsoft/power-apps-native-host` wraps the app with `QueryClientProvider` inside `PowerAppsProvider`. **Never re-wire the provider from a screen file** and never construct a new `QueryClient` inside a component. Use `useQuery` for reads, `useMutation` for writes (create / update / delete), `useInfiniteQuery` for cursor-paginated lists, and `useQueryClient()` for invalidation. The raw `useEffect` + `useState` skeleton in Step 3 is only a fallback for screens where the spec explicitly excludes React Query (rare). Required usage rules:
+- **React Query (`@tanstack/react-query`) owns query-backed server state.** The template ships it (`package.json`), and current `@microsoft/power-apps-native-host` wraps the app with `QueryClientProvider` inside `PowerAppsProvider`. **Never re-wire the provider from a screen file** or construct a new `QueryClient` inside a component. Keep the assigned shared hook: bounded `useListData` and cursor hooks own their existing lifecycles; do not replace them or add a second loader. For query-backed legacy screens use `useQuery`, `useMutation`, `useInfiniteQuery`, and `useQueryClient()` as appropriate:
   - **Query keys are arrays starting with the entity, then params.** Examples: `['inspections']`, `['inspections', { status: 'open' }]`, `['inspection', id]`. Consistent shape lets `queryClient.invalidateQueries({ queryKey: ['inspections'] })` from a sibling mutation invalidate every variant in one line.
   - **After every successful mutation, invalidate the affected query keys.** Pattern:
     ```tsx
@@ -1444,31 +1405,13 @@ Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an 
     ```
     Without invalidation, the parent list shows stale data after the user pops back. This is the most common React Query bug in this plugin's generated screens.
   - **Loading button rule (#38) consumes `isPending`.** A submit button on a `useMutation` flow MUST disable while `isPending`, label-swap, and trigger visible success state inside `onSuccess` (green pill / banner / snackbar). When the approved screen spec includes haptics, call `triggerNotification('success')` after setting that visible success state and handle its result as described above.
-  - **Focus refetch is handled by React Query** — see the `useFocusEffect` rule below for the exception. Do NOT pair `useQuery` with `useFocusEffect`; pick one.
-- **Refresh on focus, never on mount.** Data loading on a screen MUST use `useFocusEffect` from `expo-router` wrapped in `React.useCallback` — NEVER `useEffect` with `[]`/`[loadX]` dependencies for the initial fetch on a list, detail, or any screen the user can navigate back to. `useEffect` only runs on mount; React Navigation keeps screens mounted when a child is pushed, so popping back to the list never re-fetches and the user sees stale data after a create/update/delete in a child screen. `useFocusEffect` re-runs every time the screen regains focus (mount AND re-focus), which is what users expect.
-  - **Required import:** `import { useFocusEffect } from 'expo-router';` — not `@react-navigation/native`.
-  - **Required pattern:**
+  - **Route focus is not remount or app focus.** Do not assume `refetchOnMount` or Query's app-focus defaults refresh a retained native route. Use one focus policy in the owning hook; when it does not already handle route focus and the spec needs it, pair the query with memoized `useFocusEffect` invalidation, not another network loader:
     ```tsx
-    useFocusEffect(
-      React.useCallback(() => {
-        void loadProjects(false);
-      }, [loadProjects])
-    );
-    ```
-  - **Forbidden pattern (will cause stale data after navigation):**
-    ```tsx
-    React.useEffect(() => {
-      void loadProjects(false);
-    }, [loadProjects]);
-    ```
-  - **Exception — React Query:** if you use `useQuery`, set `refetchOnMount: 'always'`. Do NOT rely on focus defaults alone; pair `useQuery` with `useFocusEffect` to invalidate/refetch on native screen focus:
-    ```tsx
-    useFocusEffect(useCallback(() => {
+    useFocusEffect(React.useCallback(() => {
       queryClient.invalidateQueries({ queryKey: ['myData'] });
-    }, []));
+    }, [queryClient]));
     ```
-    This ensures data refreshes when navigating back to the screen.
-  - **Exception — truly one-shot effects:** subscriptions, timers, analytics events fired once per session may use `useEffect`. Anything that reads remote data must use `useFocusEffect` or React Query.
+- **Focus lifecycle has one owner.** Shared data hooks already manage focus; screens must not duplicate it. For a required manual detail/read path without a shared/query owner, use memoized `useFocusEffect` from `expo-router` and cancel or invalidate pending work in cleanup on blur, dependency change, or unmount ([Expo guidance](https://docs.expo.dev/router/reference/focus-handling/)). An obsolete response must never update current screen state. One-shot subscriptions/timers may still use `useEffect` with cleanup.
 
 - **Create-then-navigate flows pre-generate the Dataverse primary ID — narrow exception only.** Dataverse system-generated IDs are preferred for normal creates. Use a client-generated ID only when the next step needs the new record immediately (detail route, walkaround/stepper, child rows, file/photo upload, or any `router.replace/push` to the created record). NEVER depend on `result.data?.<primaryid>` and NEVER do a post-create `getAll` lookup to rediscover the record — the SDK returns 204 No Content with no record ID. Use `newId()` from `@/utils` and send the value as the primary ID field in the create payload so the app knows the ID before the POST leaves.
   ```tsx

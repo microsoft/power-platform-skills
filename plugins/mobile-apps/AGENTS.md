@@ -8,7 +8,7 @@ This file provides guidance to AI Agents when working with the **mobile-app** pl
 
 A plugin for building and deploying **Power Apps code apps that run as native mobile + web apps** using Expo + React Native + TypeScript. Connects to Power Platform via connectors using the standard `pa app add data-source` workflow.
 
-`/create-mobile-app` selects an exact published template package, acquires it only into a new/empty folder after approval, installs its lockfile after separate approval, then inspects and prepares it. Existing fresh installed folders use advisory local-development compatibility checks, not blocking admission before installation/startup. See [mobile-release-lifecycle.md](shared/references/mobile-release-lifecycle.md); strict compatibility remains required for deployment.
+`/create-mobile-app` selects an exact published template package, acquires it only into a new/empty folder after approval, installs its lockfile after separate approval, then inspects and prepares it. Existing fresh installed folders use advisory local-development compatibility checks, not blocking admission before installation/startup. See [mobile-release-lifecycle.md](shared/references/mobile-release-lifecycle.md). `/deploy` uses installed build scripts and CLI without version or Wrap base matching.
 
 ## Local Development
 
@@ -63,7 +63,8 @@ Local workflows and their children follow the
 [local-development policy](shared/references/mobile-release-lifecycle.md#local-installation-and-startup-are-not-release-admission-gates):
 use `--local-development` on the resolver and changed-file validator; retain
 unverified compatibility without blocking installation/startup. Deployment
-keeps strict first-party package/base validation.
+does not run release resolution or require Wrap base versions/fingerprints;
+preserve build, payload-integrity, app-ID, offline and environment approval gates.
 
 Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `src/playerConfig.ts`, `fingerprint.config.js`, or `native-runtime.json` unless those files exist in the synced main template.
 
@@ -244,6 +245,8 @@ Mobile Apps bundles the canonical stdlib-only telemetry helpers from the repo-ro
 - **CI:** Every Mobile Apps test job must set `POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT=1`. The single positive wire test clears that backstop only in its child process and routes the event to `POWER_PLATFORM_SKILLS_FAKE_HTTPS`; all other positive tests remain opted out and exercise the local mirror.
 
 ## Decisions made
+
+- Expo guidance is subordinate to the installed Host/SDK contract. Shared UI/gesture references own inset, motion and native acceptance guidance; do not duplicate those rules in leaf skills or introduce automated device checks.
 
 - ✅ Markdown plan with Mermaid as the durable source, plus a living HTML plan and edit-progress page for user-visible status
 - ✅ **Architecture-first approval gates** in the planner (data platform + native APIs + connectors → conditional Dataverse model → screen plan)

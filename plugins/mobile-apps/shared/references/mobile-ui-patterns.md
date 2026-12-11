@@ -114,7 +114,7 @@ First-run or empty-account state. Elements: illustration, 1-sentence value prop,
 
 ## Universal checklist (every screen)
 
-- [ ] Wrapped in `SafeAreaView` from `react-native-safe-area-context`
+- [ ] Each safe-area edge has one owner: native chrome/scroll adjustment or explicit safe-area padding, never both
 - [ ] Uses Tamagui `YStack`/`XStack` for layout, not raw `View`
 - [ ] All spacing via tokens (`$1`-`$10`), not literals
 - [ ] All colors via verified theme tokens (`$background`, `$color12`), not hex
@@ -209,7 +209,26 @@ Rules:
   - Singleton destinations (`/(app)/workout/form`, `/(app)/recovery/form`, `/login`, and planner-marked singleton routes) use `router.navigate(...)`
   - Detail drill-down routes use `router.push(...)`
   - Auth/guard redirects use `router.replace(...)`
-- Every primary navigation action is duplicate-tap safe with an `isNavigating` lock (`if (isNavigating) return;` then set true before route call and clear in `finally`).
+- Primary navigation uses a synchronous ref lock; state alone does not guard taps before re-render. [Router methods return `void`](https://docs.expo.dev/versions/v57.0.0/sdk/router/#imperativerouter), so do not clear the lock in `finally`. Reset on returning focus or a synchronous failure; handle cancelled/no-op navigation so the lock cannot stick.
+
+```tsx
+const navigatingRef = React.useRef(false);
+useFocusEffect(React.useCallback(() => {
+  navigatingRef.current = false;
+}, []));
+
+function openRecord(id: string) {
+  if (navigatingRef.current) return;
+  navigatingRef.current = true;
+  try {
+    router.push({ pathname: '/(app)/inspections/[id]', params: { id } });
+  } catch (error) {
+    navigatingRef.current = false;
+    throw error;
+  }
+}
+```
+
 - Every async submit/save action is idempotent with `isSubmitting` or React Query `isPending` lock.
 - Busy submit CTA behavior is mandatory: disabled while pending + label swap (`Save` -> `Saving...`).
 - Error path is mandatory: failed submits stay on-screen with user input preserved; never auto-pop/replace on error.

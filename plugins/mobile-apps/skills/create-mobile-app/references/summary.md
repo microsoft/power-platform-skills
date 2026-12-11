@@ -31,6 +31,7 @@ Approval wait : <N ms> (excluded from agent performance)
 Execution     : scaffold <N ms or not recorded> | mutation <N ms or not recorded>
 App Insights  : <enabled for selected customer-owned resource | disabled>
 Dev server    : Metro running on port <port>
+Native checks : <user-confirmed checks | not tested>
 Build plan    : docs/create-app-plan.html
 Debug logs    : .powernative/metro-logs/
 ─────────────────────────────────────────────

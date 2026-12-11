@@ -4,7 +4,7 @@ Run this on every screen before marking it done.
 
 ## Must-have
 
-- [ ] `SafeAreaView` wraps the screen content
+- [ ] Native chrome or explicit safe-area padding covers each edge once, including loading/error states
 - [ ] Every icon-only Tamagui `Pressable`/`Button` has `aria-label="..."`
 - [ ] Every interactive Tamagui element has `role` (`button`, `link`, `heading`, `tab`, `switch`, etc.)
 - [ ] Tamagui toggle buttons use `aria-pressed`; checkboxes use `aria-checked`; tabs/options use `aria-selected`
@@ -14,6 +14,7 @@ Run this on every screen before marking it done.
 - [ ] Yellow/orange badges do not use white text unless contrast has been measured; use a light tint plus dark status text by default
 - [ ] Never rely on color alone — pair with icon or text
 - [ ] Dynamic type supported (do NOT set `allowFontScaling={false}`)
+- [ ] Motion respects OS reduced motion and the approved app policy; avoid translation, scale and overshoot when reduced
 - [ ] Layout works at the largest system text size; text can wrap/truncate intentionally without overlapping controls
 - [ ] Focus order matches visual order (don't set `importantForAccessibility` unless needed)
 - [ ] Keyboard-accessible (inputs reachable via next/prev)

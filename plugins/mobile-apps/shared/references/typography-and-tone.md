@@ -6,7 +6,7 @@
 
 ## Font Pairing Catalog
 
-Each pairing is tested in Expo/React Native with `expo-font` + Tamagui's `createFont`. Choose based on the aesthetic direction from `design-planning.md`.
+Choose based on `design-planning.md`. For static files, map every used numeric weight to its loaded alias through the installed Tamagui `face` contract; loading separate aliases does not connect them automatically. Preserve host-provided font mappings.
 
 ### Pairing 1: Lora + Inter (Editorial)
 
@@ -18,6 +18,7 @@ import { createFont } from '@tamagui/core'
 
 const headingFont = createFont({
   family: 'Lora',
+  face:          { 400: { normal: 'Lora' }, 600: { normal: 'Lora-SemiBold' }, 700: { normal: 'Lora-Bold' } },
   size:          { 4: 16, 5: 20, 6: 24, 7: 28, 8: 34, 9: 42 },
   lineHeight:    { 4: 22, 5: 26, 6: 30, 7: 34, 8: 40, 9: 48 },
   weight:        { 4: '400', 6: '600', 7: '700' },
@@ -118,7 +119,7 @@ Dark mode note: Playfair's thin strokes can disappear at small sizes on dark bac
 
 ## Font Loading Pattern
 
-Complete copy-paste block for `expo-font` + Tamagui wiring:
+Merge into the existing root/provider and splash lifecycle; do not replace host wiring or introduce a second splash owner. Runtime loading avoids a native rebuild. See [Expo font loading](https://docs.expo.dev/versions/v55.0.0/sdk/font/#usage).
 
 ```tsx
 // app/_layout.tsx
@@ -126,7 +127,7 @@ import { PowerAppsProvider } from '@microsoft/power-apps-native-host'
 import { useFonts } from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
-import { useColorScheme } from 'react-native'
+import { Text, useColorScheme } from 'react-native'
 
 import tamaguiConfig from '../tamagui.config'
 
@@ -134,7 +135,7 @@ SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
   const colorScheme = useColorScheme()
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     // Replace with your chosen pairing
     Lora: require('../assets/fonts/Lora-Regular.ttf'),
     'Lora-SemiBold': require('../assets/fonts/Lora-SemiBold.ttf'),
@@ -142,9 +143,10 @@ export default function RootLayout() {
   })
 
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync()
-  }, [fontsLoaded])
+    if (fontsLoaded || fontError) SplashScreen.hideAsync()
+  }, [fontsLoaded, fontError])
 
+  if (fontError) return <Text accessibilityRole="alert">Unable to load app fonts: {fontError.message}</Text>
   if (!fontsLoaded) return null
 
   return (
@@ -162,7 +164,7 @@ export default function RootLayout() {
 ```tsx
 // tamagui.config.ts
 // Keep the existing imports, factory call, exports, and module augmentation.
-// Replace only customConfig inside the customization markers.
+// Merge approved font keys into existing customConfig; preserve themes and other settings.
 import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig'
 import { defaultConfig } from '@tamagui/config/v5'
 import { createFont } from '@tamagui/core'

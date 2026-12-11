@@ -14,11 +14,11 @@ model: sonnet
 
 Builds the mobile app in the current directory and pushes it to the Power Platform environment recorded in `power.config.json`.
 
-This skill checks the app-matched verified release and actual selected bases
-before building and pushing. Read
-[release lifecycle](../../shared/references/mobile-release-lifecycle.md).
-Native compatibility is a separate gate from artifact format, environment
-confirmation, offline coverage, and TypeScript.
+Use the app's installed package scripts and Power Apps CLI unchanged.
+Do not run release resolution, compare Host/Expo/React Native versions, or ask
+for Wrap base versions, runtime counters, or fingerprints. Deployment builds
+and uploads app artifacts; it does not select or certify a native Wrap base.
+Do not install or upgrade dependencies to make deployment proceed.
 
 ## Out of scope (deliberately)
 
@@ -28,7 +28,7 @@ confirmation, offline coverage, and TypeScript.
 
 ## Workflow
 
-1. Check memory bank → 1.2 Verified release + selected bases → 1.3 Build/upload contract → 1.5 App ID preflight → 2. Web build → 2.4 Native packages + staging → 2.5 Offline profile coverage gate → 3. Deploy → 4. Update memory bank
+1. Check memory bank → 1.3 Build/upload contract → 1.5 App ID preflight → 2. Web build → 2.4 Native packages + staging → 2.5 Offline profile coverage gate → 3. Deploy → 4. Update memory bank
 
 ---
 
@@ -42,56 +42,6 @@ Read `memory-bank.md` from the project root if present. Capture:
 
 If absent, continue — the project may have been created without the plugin. Re-derive env from `power.config.json` if needed.
 
-### Step 1.2 — Verified release and actual intended bases
-
-Reject any `--diagnostic-artifacts` selection or `local-diagnostic-only` context
-before building or pushing. Local test archives and APK metadata never authorize
-tenant/store deployment, even when their hashes and counters match. Do not
-silently replace the selection with a published/default release.
-
-Resolve the app's installed/locked template, host, Expo, React Native, and
-native inventory; never use the newest bundled template as its runtime allowlist.
-
-```bash
-cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
-node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>'
-```
-
-Then obtain the **actual intended base version, native runtime version and fingerprint** for each target
-from the selected deployment target's verifiable metadata. Do not silently
-substitute the policy's expected values, assume “latest”, or claim a player/base
-is available because its package exists on npm. Missing selection is a blocker.
-If the target cannot expose these values, STOP; a version label alone does not
-prove matching native runtime content.
-
-```bash
-cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
-node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --platform android --base-version "<actual-intended-android-base-version>" --base-fingerprint "<actual-intended-android-base-fingerprint>" --base-runtime-version "<actual-intended-android-runtime-version>" || exit $?
-node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --platform ios --base-version "<actual-intended-ios-base-version>" --base-fingerprint "<actual-intended-ios-base-fingerprint>" --base-runtime-version "<actual-intended-ios-runtime-version>" || exit $?
-```
-
-Every resolver invocation must succeed. Unknown/missing package contracts or base metadata
-STOP before build/push. npm publication does not attest regional base availability;
-that selection and publication check belongs to Wrap, not a skills catalogue.
-Each deployment check requires `--platform`, `--base-version`, and
-`--base-fingerprint` together, plus `--base-runtime-version`. The native runtime
-and fingerprint must exactly match the published host contract; a missing or mismatched fingerprint blocks.
-`--requirements-only` is planning-only and cannot authorize deployment.
-There is no `deploy without compatibility` override. A successful web preview,
-Metro run, native import, or Hermes magic check is not evidence of native
-compatibility. A newer plugin/template is not an app upgrade.
-
-Keep only the sanitized resolved tuple and selected base versions/fingerprints in the
-deployment summary; never dump raw app/auth/config files. Re-run these checks
-before each push and after any manifest, lockfile, host, native inventory, or
-base selection change, including the first-deploy second pass.
-
-Package inclusion, OS declarations, runtime grants, and actual use remain
-distinct. Disabling controls does not remove unused default Android permissions.
-Different declarations require another verified base; optional per-customer
-permission wrapping is deferred. Do not edit plugins/permissions or run a local
-native build to bypass a mismatch.
-
 ### Step 1.3 — Resolve the build and upload directories
 
 From the same `<working_dir>`, inspect the app's `package.json`, installed Host
@@ -100,7 +50,7 @@ documentation/scripts, and `power.config.json`. Resolve the installed CLI per
 native output directory, configured upload directory, and web entry point
 before running a build.
 
-For the published Host **1.0.4** / template package **0.1.4**, the contract is:
+The common command/output layout is:
 
 | App command | Output | Owner |
 |---|---|---|
@@ -108,10 +58,10 @@ For the published Host **1.0.4** / template package **0.1.4**, the contract is:
 | `npm run bundle:android` | `dist/index.android.bundle.hbc` and `dist/powerapps-customer-assets-android/` | Host native package producer |
 | `npm run bundle:ios` | `dist/main.jsbundle.hbc` and `dist/powerapps-customer-assets-ios/` | Host native package producer |
 
-These are version-specific examples, not pins or permission to update an older
-app. Prefer the app's supported `bundle:web` command. If an older/customized app
-uses a declared `build` script instead, inspect its installed release contract
-and review its actual outputs; do not invent aliases, fetch newer tooling, or
+Confirm this layout from the app's installed scripts/documentation, not package
+version matching. Prefer its `bundle:web` command. If the app uses a declared
+`build` script instead, review its documented behavior and actual outputs;
+do not invent aliases, fetch newer tooling, or
 fall back to a raw Expo export that omits Host-owned web preparation.
 
 The grouped `pa` CLI uses `buildPath` and `buildEntryPoint` in
@@ -172,7 +122,7 @@ npm run type-check || exit $?
 npm run bundle:web || exit $?
 ```
 
-For a different supported script contract, use the commands and output directory
+For a different installed script contract, use the commands and output directory
 reviewed in Step 1.3. If TypeScript is declared without a `type-check` script,
 use the installed `npx --no-install tsc --noEmit`; do not add scripts or silently
 skip type-checking.
@@ -197,16 +147,6 @@ not yet the final upload directory. Do not copy only `index.html`.
 
 **Print before starting:**
 > "→ Compiling the native Hermes bundle and hash-addressed asset package for iOS and Android. No JavaScript is compiled inside the wrap pipeline — it only consumes these prebuilt files. ~1–3 minutes."
-
-**Node version gate (required).** Follow
-[version-check.md](../../shared/version-check.md) and any higher engine
-requirements of the resolved release. Check the common Node 22+ floor first:
-
-```bash
-node -e 'const major=Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("Node 22+ required; also check resolved release engines"); process.exit(1); }'
-```
-If this or a release-specific engine check fails, STOP and ask the user to
-switch to a supported Node version. Do not fetch newer native dependencies.
 
 The web build above produces the hosted entry point in the reviewed web output
 directory (`dist-web/` for the current contract). Native **wrapped** apps
@@ -270,9 +210,8 @@ native bundles and matching asset directories next to the web entry point.
 
 **Verify before continuing** — STOP on any failure (never push a web-only build for a native-wrapped app):
 
-This checks packaging only. Hermes magic bytes identify the file format, not
-bytecode/engine ABI, Expo/RN, native module, player, or selected-base
-compatibility; Step 1.2 must also pass for both platforms.
+This checks packaging only. Hermes magic bytes identify the file format;
+successful packaging is not native runtime certification.
 
 ```bash
 cd -- '<reviewed-upload-root>' || exit $?
@@ -288,8 +227,8 @@ test -f powerapps-customer-assets-ios/manifest.json     || { echo "MISSING ios m
 echo "✓ native package + asset manifests present"
 ```
 
-The example expects the current Host's `index.html` entry point. If the reviewed
-release uses another entry point, verify the configured file instead. Confirm
+The example expects `index.html`. If the app configures another entry point,
+verify that file instead. Confirm
 each manifest's platform, bundle path/hash, and referenced assets agree with the
 staged files; file presence alone is not an integrity check.
 
@@ -344,10 +283,7 @@ Do not push until the gate is resolved (reconciled to `in-sync`, or explicitly o
 
 **Telemetry checkpoint: `push_app_to_power_platform`**
 
-Re-run Step 1.2 for the app and both actual intended base versions and
-fingerprints before this push. Neither the environment override nor the
-offline override can waive it.
-Also recheck the Step 1.3 upload path and entry point against the unchanged
+Recheck the Step 1.3 upload path and entry point against the unchanged
 configuration, and verify the complete staged payload from this build pass.
 
 **Resolve and confirm the target environment FIRST.** `pa app push` deploys to the environment configured in `power.config.json`. Resolve that ID to a Dataverse URL so the user catches drift before pushing.
@@ -402,7 +338,7 @@ If deploy fails, report the error and STOP — do not retry silently. Common fix
 |---|---|
 | `pa app push` auth error, wrong user, or multiple accounts | Follow shared-instructions command-failure handling. `az login` / `az account set` does not switch the standalone Power Apps CLI account. |
 | Environment mismatch | Re-run `$PA app init -t MobileApp --display-name <name> --environment-id <id> --non-interactive` in a fresh/app root for the intended target|
-| `$PA` is empty (`PA_KIND=none` — CLI not installed) | Ask the user to restore the resolved release's existing exact locked dependencies in the project root, then re-resolve `$PA` per [cli-binary.md](${PLUGIN_ROOT}/shared/cli-binary.md). Never fall back to a bare `npx pa` or `npx power-apps`, a newer host/native package or an unrelated global CLI. |
+| `$PA` is empty (`PA_KIND=none` — CLI not installed) | Ask the user to restore the project's existing locked dependencies in the project root, then re-resolve `$PA` per [cli-binary.md](${PLUGIN_ROOT}/shared/cli-binary.md). Never fall back to a bare `npx pa` or `npx power-apps`, a newer host/native package or an unrelated global CLI. |
 
 ### Step 4 — Update memory bank
 
@@ -412,8 +348,7 @@ If `memory-bank.md` exists, increment the version (`v1.0.0` → `v1.1.0`) and up
 - Last deployed timestamp
 - App URL (if captured)
 - Append a row to the **Build history** section: `| v1.1.0 | <timestamp> | deploy | success |`
-- Record the sanitized verified release tuple and both actual selected base
-  versions/fingerprints; record native device validation separately from packaging success.
+- Record build/upload results; record native device validation separately from packaging success.
 
 Print the summary card:
 
@@ -452,6 +387,5 @@ If they want to compile a native binary locally, they run the platform-specific 
 
 ## Reference
 
-- [`shared/version-check.md`](${PLUGIN_ROOT}/shared/version-check.md) — min versions (only Always-required tier matters here)
 - [`shared/memory-bank.md`](${PLUGIN_ROOT}/shared/memory-bank.md) — Build history schema
 - [`shared/references/offline-profile-reconciliation.md`](${PLUGIN_ROOT}/shared/references/offline-profile-reconciliation.md) — Step 2.5 offline coverage gate

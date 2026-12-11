@@ -284,13 +284,15 @@ function findEmptyStateAntiPattern(content) {
 function findSafeAreaProblems(content) {
   const violations = [];
   const hasScreenChrome = /<SafeAreaView\b|useSafeAreaInsets\s*\(/.test(content);
-  const looksLikeScreen = /export\s+default\s+function\s+\w*Screen\b|<FlatList\b|<ScrollView\b|<ScreenHeader\b|<StatusBar\b/.test(content);
+  // A route may inherit native headers/tab insets from its layout. Only
+  // custom chrome establishes a local need; a bare list cannot prove one.
+  const hasCustomChrome = /<ScreenHeader\b/.test(content);
 
-  if (looksLikeScreen && !hasScreenChrome) {
+  if (hasCustomChrome && !hasScreenChrome) {
     violations.push({
       rule: 'missing-safe-area-chrome',
       match: 'screen content without SafeAreaView/useSafeAreaInsets',
-      fix: 'Wrap screen content in SafeAreaView from react-native-safe-area-context or apply pt={insets.top} from useSafeAreaInsets(). Top headers must never render under the iOS/Android status area.',
+      fix: 'Check the owning navigator first. Give custom chrome only its uncovered safe-area edges; do not duplicate native header/tab or automatic scroll insets.',
     });
   }
 
@@ -303,16 +305,6 @@ function findSafeAreaProblems(content) {
       rule: 'absolute-bottom-without-inset',
       match: tag.slice(0, 180),
       fix: 'Offset absolute FABs, snackbars, and sticky CTAs with b={insets.bottom + 16} (or tabBarHeight + inset) so controls clear the home indicator and tab bar.',
-    });
-  }
-
-  const bottomActionBar = /<BottomActionBar\b/.test(content);
-  const safeAreaTopOnly = /<SafeAreaView\b[^>]*edges=\{\s*\[\s*['"]top['"]\s*\]\s*\}/.test(content);
-  if (bottomActionBar && safeAreaTopOnly) {
-    violations.push({
-      rule: 'bottom-ui-safe-area-top-only',
-      match: '<SafeAreaView edges={[\'top\']}> ... <BottomActionBar>',
-      fix: 'Use edges={[\'top\', \'bottom\']} whenever the screen has BottomActionBar, sticky form actions, or other bottom-anchored UI.',
     });
   }
 
@@ -509,7 +501,6 @@ function buildBlockMessage(filePath, violations) {
     'empty-state-branched-above-flatlist': 'EmptyState branched above FlatList (breaks pull-to-refresh on empty list)',
     'missing-safe-area-chrome': 'Screen content can clip under the status/header area',
     'absolute-bottom-without-inset': 'Bottom-anchored controls can collide with tab bar/home indicator',
-    'bottom-ui-safe-area-top-only': 'Bottom UI requires bottom safe-area handling',
     'loading-branch-missing-safe-area': 'Loading branch can bypass safe-area wrapper',
     'error-branch-missing-safe-area': 'Error branch can bypass safe-area wrapper',
     'scanner-loader-outside-overlay': 'Scanner loader must be overlayed in camera preview',
@@ -577,7 +568,6 @@ function isAutoFixable(violation) {
     'custom-pressable-missing-role',
     'nested-touch-targets',
     'dynamic-type-disabled',
-    'bottom-ui-safe-area-top-only',
   ].includes(violation.rule);
 }
 

@@ -17,6 +17,78 @@ function read(relativePath) {
   return fs.readFileSync(path.join(pluginRoot, relativePath), 'utf8');
 }
 
+test('inset checks allow navigator-owned edges without forcing duplicate screen padding', () => {
+  const source = read('hooks/validate-screen-quality.js');
+  const body = /function findSafeAreaProblems\(content\) \{[\s\S]*?\n\}/.exec(source)?.[0];
+  assert.ok(body);
+  const check = vm.runInNewContext(`(${body})`);
+  assert.strictEqual(check('<FlatList contentInsetAdjustmentBehavior="automatic" />').length, 0);
+  assert.strictEqual(check('<StatusBar style="auto" /><FlatList />').length, 0);
+  assert.strictEqual(check("<SafeAreaView edges={['top']}><BottomActionBar /></SafeAreaView>").length, 0);
+  assert.ok(check('<ScreenHeader title="Custom" />').some(issue => issue.rule === 'missing-safe-area-chrome'));
+});
+
+test('native search explicitly enables its Stack header and motion obeys policy', () => {
+  const builder = read('agents/screen-builder.md');
+  const search = builder.slice(builder.indexOf('40. **Tab-root List'), builder.indexOf('41. **Connectivity'));
+  assert.match(search, /headerShown: true/);
+  const start = builder.indexOf('42. **List motion');
+  const motion = builder.slice(start, builder.indexOf('44. **', start));
+  assert.match(motion, /motion policy and OS reduced motion take precedence/);
+  assert.doesNotMatch(motion, /MUST animate|Math\.min\(index/);
+});
+
+test('cancelled swipe springs do not commit delete or archive', () => {
+  const source = read('shared/references/universal-patterns.md');
+  const start = source.indexOf('function SwipeRow(');
+  const recipe = source.slice(start, source.indexOf('  const rowStyle', start));
+  assert.ok(start >= 0);
+  for (const [action, distance] of [['delete', -140], ['archive', 80]]) {
+    for (const finished of [false, true]) {
+      const calls = [];
+      const handlers = {};
+      let complete;
+      const gesture = {
+        activeOffsetX() { return this; },
+        onStart(fn) { handlers.start = fn; return this; },
+        onUpdate(fn) { handlers.update = fn; return this; },
+        onEnd(fn) { handlers.end = fn; return this; },
+      };
+      vm.runInNewContext(`${recipe}\n}\nSwipeRow({ item, onDelete, onArchive });`, {
+        Gesture: { Pan: () => gesture },
+        useSharedValue: value => ({ value }),
+        withSpring: (value, config, callback) => { complete = callback; return value; },
+        cancelAnimation: () => { if (complete) complete(false); },
+        runOnJS: fn => fn,
+        onDelete: id => calls.push(['delete', id]),
+        onArchive: id => calls.push(['archive', id]),
+        item: { id: 'item' },
+      });
+      handlers.start();
+      handlers.update({ translationX: distance });
+      handlers.end();
+      assert.strictEqual(typeof complete, 'function');
+      if (finished) complete(true);
+      else handlers.start();
+      assert.deepStrictEqual(calls, finished ? [[action, 'item']] : []);
+    }
+  }
+});
+
+test('font loading failure settles the sample splash lifecycle', () => {
+  const source = read('shared/references/typography-and-tone.md');
+  const effect = /useEffect\(\(\) => \{([\s\S]*?)\n  \}, \[fontsLoaded/.exec(source)?.[1];
+  assert.ok(effect);
+  for (const [fontsLoaded, fontError, expected] of [[false, null, 0], [true, null, 1], [false, new Error('font failed'), 1]]) {
+    let hides = 0;
+    vm.runInNewContext(effect, {
+      fontsLoaded, fontError,
+      SplashScreen: { hideAsync: () => { hides += 1; } },
+    });
+    assert.strictEqual(hides, expected);
+  }
+});
+
 test('base Tamagui config inherits the generated-screen semantic contract from the host', () => {
   const config = read('template/tamagui.config.ts');
   assert.match(config, /createPowerAppsTamaguiConfig/);
@@ -62,6 +134,99 @@ test('navigation ref guards must reset unless the route performs a terminal repl
 
   assert.strictEqual(hasNavigationTapGuard(reusableNavigation), false);
   assert.strictEqual(hasNavigationTapGuard(resettableNavigation), true);
+  assert.strictEqual(hasNavigationTapGuard(resettableNavigation.replace('catch', 'finally')), false);
+  assert.strictEqual(hasNavigationTapGuard(`
+    if (isNavigating) return;
+    setIsNavigating(true);
+    try { router.push('/details'); }
+    finally { setIsNavigating(false); }
+  `), false);
+});
+
+test('the navigation recipe blocks same-tick taps and resets on returning focus or failure', () => {
+  const source = read('shared/references/mobile-ui-patterns.md');
+  const recipe = /```tsx\n(const navigatingRef = React\.useRef\(false\);[\s\S]*?)\n```/.exec(source)?.[1];
+  assert.ok(recipe);
+  assert.strictEqual(hasNavigationTapGuard(recipe), true);
+  let onFocus;
+  let fail = false;
+  const calls = [];
+  const context = vm.createContext({
+    React: { useRef: current => ({ current }), useCallback: fn => fn },
+    useFocusEffect: fn => { onFocus = fn; },
+    router: {
+      push: route => {
+        if (fail) throw new Error('Navigation failed');
+        calls.push(route.params.id);
+      },
+    },
+  });
+  vm.runInContext(recipe.replace('id: string', 'id'), context);
+  onFocus();
+  context.openRecord('first');
+  context.openRecord('duplicate');
+  assert.deepStrictEqual(calls, ['first']);
+  onFocus();
+  context.openRecord('after-return');
+  assert.deepStrictEqual(calls, ['first', 'after-return']);
+  onFocus();
+  fail = true;
+  assert.throws(() => context.openRecord('failed'), /Navigation failed/);
+  fail = false;
+  context.openRecord('retry');
+  assert.deepStrictEqual(calls, ['first', 'after-return', 'retry']);
+});
+
+test('keyboard and preview recipes preserve usable controls on supported platforms', () => {
+  const builder = read('agents/screen-builder.md');
+  const preview = read('agents/preview-screen-builder.md');
+  const keyboard = read('shared/references/tamagui-component-recipes.md');
+  const form = read('shared/samples/screen-form.tsx');
+  for (const source of [builder, keyboard, form]) {
+    assert.match(source, /behavior="padding"/);
+    assert.doesNotMatch(source, /behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
+  }
+  assert.match(builder, /useHeaderHeight.*from 'expo-router\/react-navigation'/);
+  assert.match(builder, /keyboardVerticalOffset=\{headerHeight\}/);
+  assert.doesNotMatch(builder, /keyboardVerticalOffset=\{insets\.top \+ 44\}/);
+  assert.match(keyboard, /Android `pan` plus `padding` double-adjusts/);
+  for (const source of [builder, preview]) {
+    assert.match(source, /Tamagui `AlertDialog`/);
+    assert.match(source, /editable web|Date entry must remain editable/);
+    assert.match(source, /NEEDS_CONTEXT/);
+  }
+  assert.doesNotMatch(builder, /without web substitutes|use it only to confirm a destructive action/);
+  assert.match(read('agents/screen-planner.md'), /orchestrator provide a missing wrapper before dispatching builders/);
+});
+
+test('the screen skeleton reuses its data owner without duplicate insets or refresh loaders', () => {
+  const builder = read('agents/screen-builder.md');
+  const start = builder.indexOf('Fill `<target_file>`');
+  const skeleton = builder.slice(start, builder.indexOf('### Adapt the skeleton', start));
+  assert.ok(start >= 0);
+  assert.match(skeleton, /useInspectionList\(\)/);
+  assert.match(skeleton, /if \(loading && data\.length === 0\)/);
+  assert.match(skeleton, /if \(error && data\.length === 0\)/);
+  assert.match(skeleton, /onRefresh=\{onRefresh\}/);
+  assert.doesNotMatch(skeleton, /const load =|setLoading|pt=\{insets\.top\}|pb=\{insets\.bottom\}/);
+  assert.match(builder, /Do not assume `refetchOnMount` or Query's app-focus defaults/);
+  assert.match(builder, /cancel or invalidate pending work in cleanup/);
+  assert.doesNotMatch(builder, /Do NOT pair `useQuery` with `useFocusEffect`/);
+});
+
+test('SDK 57 route recipes use supported option owners without claiming runtime type filtering', () => {
+  const builder = read('agents/screen-builder.md');
+  const planner = read('agents/screen-planner.md');
+  for (const source of [builder, planner]) {
+    assert.match(source, /headerLargeTitleEnabled: true/);
+    assert.doesNotMatch(source, /headerLargeTitle: true/);
+    assert.match(source, /older hosts|older name/);
+  }
+  const cinematic = builder.split('\n').find(line => line.startsWith('| cinematic |'));
+  assert.match(cinematic, /owning navigator, never `Stack\.Screen`/);
+  assert.match(cinematic, /orchestrator/);
+  assert.match(builder, /not runtime filtering or validation/);
+  assert.doesNotMatch(builder, /undeclared params are silently dropped at runtime/);
 });
 
 test('root runtime owns context but not route content edges', () => {
