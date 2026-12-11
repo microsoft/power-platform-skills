@@ -19,7 +19,7 @@
 // throw purely on a non-2xx HTTP status. An answer that is not a success comes back with the access
 // token taken out of it, and so does a transport failure's text (see "The access token, taken out of what a
 // service says"): the SDK quotes such a body in the message a script prints. A success is returned untouched.
-const { scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../support/token-scrub.js');
+const { scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../support/token-scrub.js');
 const { isBytes, bytesView } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
 const { takeUrlAnswer } = require('../ports/url.js');
@@ -628,11 +628,11 @@ const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sl
  *   asked as that module says - a client given none sends exactly as it always did - and
  *   `throttle`, the budget a run allows itself for waiting out a throttled service (engine/transport/throttle-budget.js: `fits`, `spend`, `announce`, `decline`, `note`), which every wait this client takes for a throttled answer (HTTP 429) is
  *   then drawn from - see `waitOutThrottle`. A client given none waits exactly as it always did, and the pcf plugin, which has none, never passes one.
- * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void }} [options] - what only the run transport passes, and only for a gated session whose read policy
+ * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void, ownKeyCopies?: boolean }} [options] - what only the run transport passes, and only for a gated session whose read policy
  *   admits nothing but bodyless GETs (run-transport.js `openSession`): `resendSafeReads`, re-send such a GET the port failed after
  *   dispatch was possible, by its words (answer-evidence.js mayResendSafeRead), as the command line's socket did. It is kept apart
  *   from `deps` so that a client made without it looks up exactly what it always did on the host's object - an ungated caller's
- *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`).
+ *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`). `ownKeyCopies`, read once and only as an own property, on only when exactly true: a hosted run's session's failure answers are copied by token-scrub.js `scrubOwnKeys`, each key the copy's own.
  * @returns {{get,post,patch,delete,put,postRaw,patchRaw}}
  */
 function createHttpClient(orgUrl, deps, options) {
@@ -652,8 +652,8 @@ function createHttpClient(orgUrl, deps, options) {
   const noteToken = typeof host.noteToken === 'function' ? host.noteToken : () => {};
   const toHostBytes = typeof host.toHostBytes === 'function' ? host.toHostBytes : (bytes) => bytes;
   // A session whose read policy admits only bodyless GETs may re-send one the port failed after dispatch was possible, by its words
-  // (answer-evidence.js mayResendSafeRead) - so its reads retry as the command line's did. Off unless the session says so.
-  const resendSafeReads = options !== undefined && options.resendSafeReads === true;
+  // (answer-evidence.js mayResendSafeRead) - so its reads retry as the command line's did. Off unless the session says so; `ownKeyCopies` (an own `true` only) as well.
+  const resendSafeReads = options !== undefined && options.resendSafeReads === true, ownKeyCopies = options !== undefined && Object.hasOwn(options, 'ownKeyCopies') && options.ownKeyCopies === true;
   // Same-origin guard: this client attaches an Azure bearer token for the org, and the SDK always
   // calls back with a FULL URL under that org (instanceUrl + /api/data/v9.x/...). To keep the
   // credential boundary fail-closed, construction requires a Dataverse environment ORIGIN (the same
@@ -771,7 +771,7 @@ function createHttpClient(orgUrl, deps, options) {
   };
   const isAmbiguousAnswer = (res) => Boolean(res.error) || res.statusCode >= 500 || (res.statusCode === 429 && !isServiceProtectionRefusal(res));
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
-  const scrubValue = (value) => [...tokensSent].reduce((out, sent) => scrubAnswer(out, sent), value);
+  const scrubValue = (value) => [...tokensSent].reduce((out, sent) => (ownKeyCopies ? scrubOwnKeys : scrubAnswer)(out, sent), value);
   // Bytes are returned as they are unless they hold the token as text: bytes that are not text, or hold no token, are never decoded into something else.
   // They are read as UTF-8 in the replacing mode, which keeps a byte order mark, and written back as UTF-8 only when a token came out of them.
   const scrubBytes = (bytes) => {

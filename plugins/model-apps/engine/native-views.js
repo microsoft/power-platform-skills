@@ -229,7 +229,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     tokens = tokensForCall({ source, cache: makeCache(), makeCache, scope });
   }
   let transport = null;
-  // The reading of an older socket is a LOCAL host's (run-transport.js takeReading): a hosting host's run keeps the engine's own.
+  // The reading of an older socket is a LOCAL host's (run-transport.js takeReading): a hosting host's run keeps the engine's own, and copies a failure's answer key by key as its own (`hosted`).
   if (invocation.reading !== undefined && facts.profile !== 'local') throw new TypeError('openNative: only a local host hands the run the reading of its socket');
   const recordLimits = recordLimitsOf(invocation.recordLimits, facts.profile);
   const recordFolder = recordFolderOf(invocation.recordFolder, facts.profile);
@@ -276,7 +276,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     makeError,
     deadlineMs: invocation.deadlineMs,
     maxResponseBytes: invocation.maxResponseBytes,
-    ...(invocation.reading !== undefined ? { reading: invocation.reading } : {}),
+    ...(invocation.reading !== undefined ? { reading: invocation.reading } : {}), ...(facts.profile !== 'local' ? { hosted: true } : {}),
     warn,
   });
   const root = createSessionRoot({

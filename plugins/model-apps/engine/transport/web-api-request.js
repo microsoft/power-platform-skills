@@ -9,6 +9,8 @@ const { dataverseOrigin, requireDataverseOrigin } = require('../contract/dataver
 const tokenScrub = () => require('../support/token-scrub.js');
 // Required at the first read-only request, not when the module loads: the general request never reads it.
 const readPolicy = () => require('./read-policy.js');
+// Required at the first hosted answer, not when the module loads: a local run never reads it (nor the host's clock for it).
+const hostedMetadata = () => require('./hosted-response-metadata.js');
 
 // Every path must stay under this root (it is the version the command line has always sent).
 const WEB_API_ROOT = '/api/data/v9.2/';
@@ -165,6 +167,47 @@ function withoutSecrets(value, secrets, depth = 0) {
   return out;
 }
 
+// What a hosted run answers of the port's answer (create-with-profile.js derives `hosted` from the profile, never from the caller),
+// made in one pass, each step before the next looks at more of it:
+//   1. Admitted as a record (hosted-response-metadata.js isRecord: an ordinary object of any realm, or one with no prototype), by its
+//      type and prototype alone: a callable, a list, null, a primitive or a class instance is refused, no member of it looked at.
+//   2. Its `headers` looked at once, through the descriptor, so a getter in its place is refused without being run. Asked for
+//      (`includeHeaders: true`), a map held as data is read and an absent one is none; an own undefined or an accessor, or a map
+//      nobody asked for (an empty one too), is refused.
+//   3. Its keys read once, then status and data in the order it holds them, each as Object.entries reads a member (its descriptor,
+//      then one read when it is listed): a getter of either runs once, as on the command line, and one of a member a hosted answer
+//      has no place for (`droppedHeaders`, the port's own `responseMetadata`) never runs.
+//   4. Only once both are read, each is copied as withoutSecrets copies a member, one level down, onto a new plain object - so no
+//      getter inside the data runs before the status is read - and, asked for, the facts the engine read from the map
+//      (hosted-response-metadata.js) are added as `responseMetadata`. The map itself never is.
+function hostedAnswer(answer, secrets, { includeHeaders, now }) {
+  // Its words name no header and quote nothing the port answered; the operation's answer is the engine's fixed failure in any case.
+  const refused = () => new Error('the environment port answered no record, or response headers the request did not ask for, or not as plain text');
+  if (!hostedMetadata().isRecord(answer)) throw refused();
+  const headers = Object.getOwnPropertyDescriptor(answer, 'headers');
+  if (headers && (!Object.hasOwn(headers, 'value') || headers.value === undefined || includeHeaders !== true)) throw refused();
+  const members = [];
+  for (const key of Reflect.ownKeys(answer)) {
+    if (key !== 'status' && key !== 'data') continue;
+    const held = Object.getOwnPropertyDescriptor(answer, key);
+    if (held && held.enumerable) members.push([key, answer[key]]);
+  }
+  const out = {};
+  for (const [key, value] of members) {
+    Object.defineProperty(out, key, { value: withoutSecrets(value, secrets, 1), enumerable: true, writable: true, configurable: true });
+  }
+  if (includeHeaders === true) {
+    let metadata;
+    try {
+      metadata = hostedMetadata().hostedResponseMetadata(headers ? headers.value : undefined, { now, holdsCredential: (text) => holdsSecret(text, secrets) });
+    } catch {
+      throw refused();
+    }
+    Object.defineProperty(out, 'responseMetadata', { value: metadata, enumerable: true, writable: true, configurable: true });
+  }
+  return out;
+}
+
 // Whether a thrown value holds a token anywhere: a string; or an object's own properties of any kind, keys included - an Error's
 // message, stack and cause are not enumerable - down its chain of causes. Read by descriptor, so no getter of the thrower's runs;
 // a value that cannot be read, or is nested deeper than MAX_THROWN_DEPTH, is treated as holding one (fail closed).
@@ -201,10 +244,12 @@ function thrownWords(value) {
  * Send one request under the general request tool's rules, or refuse it (INVALID_INPUT naming its input field) before the port is
  * called and before any token is read.
  * @param {{ input: object, failure: Function, CODES: object, facts: { parseUrl: Function }, tokens: object | null | undefined, safe?: boolean,
- *   readOnly?: boolean, boundOrigin: () => string, send: (request: object, options: object) => Promise<object> }} run - eadOnly holds
+ *   hosted?: false | { now: (() => number) | null }, readOnly?: boolean, boundOrigin: () => string,
+ *   send: (request: object, options: object) => Promise<object> }} run - hosted (the engine's, from the profile) answers as
+ *   hostedAnswer does, with the host's clock for a Retry-After date; eadOnly holds
  *   the path to a read (webApiTarget).
  */
-async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = false, readOnly = false, boundOrigin, send }) {
+async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = false, hosted = false, readOnly = false, boundOrigin, send }) {
   // Each refusal names its input field as a finding: what the safe envelope keeps of an INVALID_INPUT, whose text it drops (the
   // text can quote the caller's URL or path back). The path's type needs no check of its own: the input shape refuses a non-text one.
   const refuse = (message, field) => failure(CODES.INVALID_INPUT, message, { details: { field }, safe: { findings: [{ code: 'invalid', path: [field] }] } });
@@ -263,6 +308,7 @@ async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = 
     if (!holdsSecret(error, secrets)) throw error;
     throw new Error(scrubText(thrownWords(error), secrets));
   }
+  if (hosted) return hostedAnswer(answer, secrets, { includeHeaders, now: hosted.now });
   return withoutSecrets(answer, secrets);
 }
 

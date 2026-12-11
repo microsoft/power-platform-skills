@@ -20,7 +20,7 @@
 //   attempt  one physical send. The port's retries - a 401 answered by reading a token afresh and sending again, a 429 or 5xx
 //            waited out, a failed connection sent again - are the general request's and stay its own; this operation asks the
 //            port for one attempt (`once`), so a refused, throttled or failed read is answered as it came. No port follows a
-//            redirect for either operation: one is answered with its status and headers.
+//            redirect for either operation: one is answered with its status (and, on the command line, its headers).
 // Every other rule is dataverse.request's own, run by the same code (engine/transport/web-api-request.js) on this input: the
 // environment is the one the host is bound to, the URL is built and checked under the bound origin and the Web API root (so another
 // origin, a `//host` path or a scheme is refused), and the timeout is bounded. What the port answers or throws has every JWT-shaped
@@ -28,7 +28,7 @@
 // is not known to that code, and is not looked for. Sharing the code keeps one set of rules for both: a fix to how a path is read
 // reaches the read tool too. Like every operation, this one makes its own port calls (the two arrows in run) and hands them to that
 // code.
-const { WEB_API_ANSWER } = require('./shared/web-api-answer.js'); // the answer's schema is dataverse.request's own
+const { WEB_API_ANSWER, HOSTED_WEB_API_ANSWER, HOSTED_INPUT_DESCRIPTIONS } = require('./shared/web-api-answer.js'); // the answer's schemas are dataverse.request's own
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { sendWebApiRequest } = lazyFunctions(() => require('../transport/web-api-request.js'));
 
@@ -41,7 +41,7 @@ module.exports = {
   calls: { environment: ['origin', 'request'] },
   services: ['url'],
   conditionalServices: [],
-  uses: ['failure', 'safe'],
+  uses: ['failure', 'safe', 'hosted'],
   tokens: 'environment',
   features: 'none',
   input: {
@@ -54,13 +54,15 @@ module.exports = {
       timeout: { type: 'number', description: 'the request timeout in milliseconds (the port\'s default when absent)' },
     },
   },
-  async run({ input, ports, failure, CODES, facts, tokens, safe = false }) {
+  async run({ input, ports, failure, CODES, facts, tokens, safe = false, hosted = false }) {
     return sendWebApiRequest({
       input: { env: input.env, method: 'GET', path: input.path, body: null, includeHeaders: input.includeHeaders, timeout: input.timeout },
-      failure, CODES, facts, tokens, safe, readOnly: true,
+      failure, CODES, facts, tokens, safe, hosted, readOnly: true,
       boundOrigin: () => ports.environment.origin(),
       send: (sent, options) => ports.environment.request(sent, { ...options, once: true }),
     });
   },
   result: WEB_API_ANSWER,
+  hostedResult: HOSTED_WEB_API_ANSWER,
+  hostedInputDescriptions: HOSTED_INPUT_DESCRIPTIONS,
 };

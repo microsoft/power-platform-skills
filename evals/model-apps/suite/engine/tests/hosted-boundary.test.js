@@ -308,8 +308,8 @@ test('2. the hosted read-only request is GET only: opened under hosting, a write
 // One port call is one physical attempt for the read-only request: the port's retries (a 401 read afresh and sent again, a 429 or
 // 5xx waited out and sent again, a failed connection sent again) are the general request's, which the command line keeps, and are
 // switched off for this operation alone. The port follows no redirect for any operation: an answer that points elsewhere, off the
-// origin included, is handed back as it came. Recorded below the port: the in-memory port's wire, held to the Node port's by the
-// conformance cases.
+// origin included, is answered as it came, by its status. Recorded below the port: the in-memory port's wire, held to the Node port's
+// by the conformance cases.
 test('2. the hosted read-only request is one physical attempt: a 401, a 503, a failed connection and an off-origin redirect are each answered after one send', async () => {
   const opened = engineOf(registeredEngine({ hostingOn: ['dataverse.read'] }));
   const runOnce = async (answers, input = { env: ORIGIN, path: 'appmodules' }) => {
@@ -330,7 +330,9 @@ test('2. the hosted read-only request is one physical attempt: a 401, a 503, a f
   const elsewhere = 'https://other.example/api/data/v9.2/appmodules';
   const redirected = await runOnce([{ method: 'GET', status: 302, body: null, headers: { location: elsewhere } }], { env: ORIGIN, path: 'appmodules', includeHeaders: true });
   assert.equal(redirected.answer.result.status, 302);
-  assert.equal(redirected.answer.result.headers.location, elsewhere);
+  // Answered as it came, not followed; a hosted run answers only the facts the engine reads from the headers, so not where it points.
+  assert.deepEqual(redirected.answer.result, { status: 302, data: null, responseMetadata: {} });
+  assert.ok(!JSON.stringify(redirected.answer).includes(elsewhere));
   assert.deepEqual(redirected.sends.map((s) => s.url), [`${API}/appmodules`]);
   assert.deepEqual(violations(redirected.sends), []);
 });

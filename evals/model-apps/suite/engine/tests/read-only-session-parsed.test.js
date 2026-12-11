@@ -383,6 +383,36 @@ test('the options are refused in the parent\'s words; noteParsed is read once, a
   assert.deepEqual(told, [answer.body], 'the one validated is the one called');
 });
 
+test('ownKeyCopies, an own true read once, copies a failure\'s answer keeping its own __proto__ key; without it the copy is made as before', async () => {
+  const TOKEN = 'eyJ0eXAiOiJKV1QifQ.read-session-test-token';
+  const failure = () => json(404, `{"error":{"message":"bearer ${TOKEN}"},"__proto__":{"polluted":"${TOKEN}"}}`);
+  const failed = async (options) => (await clientWith([failure()], options).get(`${API}/accounts`)).body;
+  let reads = 0;
+  const owned = await failed({ resendSafeReads: false, get ownKeyCopies() { reads += 1; return true; } });
+  assert.equal(reads, 1, 'read once');
+  assert.equal(Object.getPrototypeOf(owned), Object.prototype);
+  assert.deepEqual(Object.keys(owned), ['error', '__proto__']);
+  assert.equal(JSON.stringify(owned), '{"error":{"message":"bearer <token>"},"__proto__":{"polluted":"<token>"}}');
+  // Absent, inherited or anything but true, the key is assigned as the shared scrubber assigns it: it sets the copy's prototype.
+  const others = [undefined, ...[false, 1, 'true', null].map((ownKeyCopies) => ({ resendSafeReads: false, ownKeyCopies })), Object.assign(Object.create({ ownKeyCopies: true }), { resendSafeReads: false })];
+  for (const options of others) {
+    const copied = await failed(options);
+    assert.deepEqual(Object.keys(copied), ['error']);
+    assert.equal(copied.polluted, '<token>');
+  }
+});
+
+test('scrubOwnKeys copies what scrubAnswer copies for any answer without an own __proto__ key: keys, strings, arrays and the depth bound', () => {
+  const { scrubAnswer, scrubOwnKeys } = require('../../../../../plugins/model-apps/engine/support/token-scrub.js');
+  const TOKEN = 'eyJ0eXAiOiJKV1QifQ.read-session-test-token';
+  let deep = { leaf: TOKEN };
+  for (let i = 0; i < 120; i += 1) deep = { [`k${i}`]: [deep] };
+  for (const answer of [null, 7, TOKEN, [TOKEN, { [TOKEN]: TOKEN }], { a: { b: [1, null, true, `x ${TOKEN} y`] }, [`key ${TOKEN}`]: 'v' }, deep]) {
+    assert.equal(JSON.stringify(scrubOwnKeys(answer, TOKEN)), JSON.stringify(scrubAnswer(answer, TOKEN)));
+  }
+  assert.match(JSON.stringify(scrubOwnKeys(deep, TOKEN)), /"<too deeply nested to scrub>"/);
+});
+
 // A record given as an own accessor is not an absent one: the getter is never run, and it is no WeakSet, so every raw read is refused
 // by the result refusal; other members are copied as before.
 // An accessor's descriptor has no own `value`; with one planted on Object.prototype, `'value' in` would still find it there.

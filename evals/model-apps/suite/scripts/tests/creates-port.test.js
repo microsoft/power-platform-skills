@@ -388,7 +388,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // can rule out a parser check.
 // An apply that grants reaches admission, changed-only classification, the grant boundary and request shapes, and the table identity
 // it confirmed. A dry run that grants reaches the approval key and the live labels. All seven files are in the static route.
-const TODAYS_ROUTE = { modules: 759, sha256: 'fde10ebc7ced1503252ad99f123320088dd034a460dfc1fd5077384564d84394' };
+// 760 with engine/transport/hosted-response-metadata.js, what a hosted Web API answer says of its response headers: the general
+// request module names it (it loads it only for a hosted answer, so the command line never does) - no stable-identity module.
+const TODAYS_ROUTE = { modules: 760, sha256: '1c1789c1099b0bc2d82fe749a16f8a0ae6369ad2ad822515d1d49c86f405f2e3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

@@ -66,7 +66,7 @@ const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('.
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices } = require('./services.js');
-const { pinPorts, countedFacts, usesTokens, operationContext } = require('./bindings.js');
+const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput } = require('./bindings.js');
 const { lazyFunctions } = require('./support/lazy-functions.js');
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = lazyFunctions(() => require('./native-views.js'));
 // Loaded at the first run of an engine that reads with it: a host that hands its own reading (below) loads none of it.
@@ -267,7 +267,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
           ...refusedVariants(op),
           // The engine services a view of it needs that this host lacks: listed only when one is missing (services.js).
           ...((listed) => (listed.missingServices ? { missingServices: rows(op.id, 'missingServices', listed.missingServices) } : listed))(describeServices(op, services.available)),
-          input: JSON.parse(JSON.stringify(op.input)),
+          input: describedInput(op, profile.name !== 'local'),
         })),
       features: SPEC_FEATURES.filter(featureAllowed).map(({ key, summary }) => ({ key, summary })), policyOnly: policyOnlyListing(profile),
     };
@@ -370,7 +370,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles
     // the run is read now, once, never from the descriptor again (a pending run does not own it): `id`, the lookup key (findChecked verified the descriptor declares it); the refusal hook, under safe diagnostics only, read once BEFORE `mutates` (so a hook whose read turns `mutates` true is seen); `mutates`; `schema`, the record's.
     const refusal = full ? undefined : found.op.refusal;
-    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: op.result, input, copy: snap.copy, hooks: given, notices: decision.notices, native };
+    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
@@ -505,7 +505,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, stockBuildCliPlan: stockBuildCliPlan && id === 'app.plan' }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, hosted: hostedView(profile.name !== 'local', tokenSource && tokenSource.source), stockBuildCliPlan: stockBuildCliPlan && id === 'app.plan' }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;

@@ -231,9 +231,9 @@ function backoffUntilClosed(sleep, ms, signal) {
  *     { client: object, close(): Promise<void> },
  *   redact(text: string): string, tokenCount(): number }}
  */
-// `writeSettings`: the gated settings of every write session of this transport, or undefined (createTeardownWriteTransport).
+// `writeSettings`: the gated settings of every write session of this transport, or undefined (createTeardownWriteTransport). `parts.hosted`: only an own data `true` (a hosted run, native-views.js; read by descriptor, so no getter runs) makes each client with http-client.js `ownKeyCopies`.
 function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = undefined) {
-  const { clock, entropy, getToken, dataverseOrigin, makeError, deadlineMs, maxResponseBytes, answerLimits } = parts || {};
+  const { clock, entropy, getToken, dataverseOrigin, makeError, deadlineMs, maxResponseBytes, answerLimits } = parts || {}; const hostedOwn = Object.getOwnPropertyDescriptor(parts || {}, 'hosted'), hosted = Boolean(hostedOwn && Object.hasOwn(hostedOwn, 'value') && hostedOwn.value === true);
   if (typeof makeError !== 'function') throw new TypeError('createRunTransport: makeError is required');
   // The host's services are taken ONCE, here, before the root opens anything: each method is read and bound now, and every session
   // is made from these captures. A port a session re-read later could have changed under the run, and a service missing a method
@@ -326,7 +326,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     request, getToken, now: () => clock.now(), random, sleep, parseDate, dataverseOrigin, url, noteToken,
     ...(throttleBudget ? { throttle } : {}), ...(reading && reading.toHostBytes ? { toHostBytes: reading.toHostBytes } : {}),
     ...(tokenFailureMessage ? { tokenFailureMessage } : {}), ...hooks,
-  }, ...(resendSafeReads || noteParsed ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}) }] : []));
+  }, ...(resendSafeReads || noteParsed || hosted === true ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}), ...(hosted === true ? { ownKeyCopies: true } : {}) }] : []));
 
   // A session's gate (a gate run's connection of role 'dataverse', engine/gates/gate-run.js), taken before anything of the session
   // is opened: its two members read once as own data, its decisions made here with the no-effect screen and the session's

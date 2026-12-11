@@ -358,6 +358,47 @@ test('a faulted read session is never published: a call after close, swallowed, 
   assert.deepEqual(host.stagingState(), { fragments: null, tree: {}, spec: null, baseline: null, unpublished: 0 });
 });
 
+// A failure's body a token was sent for is copied with the token taken out before the SDK sees it (transport/http-client.js
+// `deliver`). A hosted session's copy keeps each key the body has as its own: a `__proto__` key stays a key and sets no
+// prototype, so the answer is plain data the read-only session hands out. A local session's copy is made as it always was.
+test('a hosted read session keeps a failure body\'s own __proto__ key as data; a local one answers as before', async () => {
+  const { admitNative, openNative } = require('../../../../../plugins/model-apps/engine/native-views.js');
+  const BODY = '{"error":{"code":"0x80040217","message":"Does not exist","__proto__":{"nested":1}},"__proto__":{"polluted":1}}';
+  const readOnce = async (profile) => {
+    const host = hostFor();
+    host.http.expect({ method: 'GET', path: '/api/data/v9.2/appmodules', reply: { status: 404, body: BODY } });
+    const admitted = admitNative(appRead, invocationOf(host), profile);
+    assert.ok(admitted.native, JSON.stringify(admitted));
+    const { ports } = openNative({
+      op: appRead, native: admitted.native, input: { app: 'contoso_app' }, scope: { note() {} },
+      parseUrl: contractParse(takeUrl(host.ports.url).port), warn: () => {},
+    });
+    let answer;
+    const outcome = await ports.session.read(async (sessions) => { answer = await sessions.app.dataverse.getAbsolute(`${TARGET}/api/data/v9.2/appmodules`); return 'read'; });
+    host.assertDone();
+    return { outcome, answer };
+  };
+  const hosted = await readOnce('hosting');
+  assert.equal(hosted.outcome.status, 'ok', hosted.outcome.error && hosted.outcome.error.message);
+  const { body } = hosted.answer;
+  assert.equal(hosted.answer.status, 404);
+  for (const [value, own] of [[body, { polluted: 1 }], [body.error, { nested: 1 }]]) {
+    assert.equal(Object.getPrototypeOf(value), Object.prototype);
+    assert.ok(Object.hasOwn(value, '__proto__'));
+    assert.deepEqual(Object.getOwnPropertyDescriptor(value, '__proto__'), { value: own, enumerable: true, writable: true, configurable: true });
+    assert.equal(value.polluted, undefined);
+    assert.equal(value.nested, undefined);
+  }
+  assert.deepEqual(Object.keys(body), ['error', '__proto__']);
+  assert.deepEqual(Object.keys(body.error), ['code', 'message', '__proto__']);
+  assert.equal(JSON.stringify(body), BODY);
+  // Today's local copy assigns each key, so its `__proto__` sets the copy's prototype, which no read-only session hands out.
+  const local = await readOnce('local');
+  assert.equal(local.outcome.status, 'failed');
+  assert.equal(local.outcome.error.code, 'SESSION_RESULT_UNAPPROVED');
+  assert.equal(local.answer, undefined);
+});
+
 test('the registry refuses a native descriptor that does not declare its views, or names a view the engine does not have', () => {
   const { checkDescriptor } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
   assert.doesNotThrow(() => checkDescriptor(appRead));

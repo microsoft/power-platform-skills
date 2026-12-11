@@ -33,9 +33,10 @@ async function until(predicate) {
 const sends = (host) => host.events.filter((e) => e.port === 'http' && e.op === 'send');
 const sleeps = (host) => host.events.filter((e) => e.port === 'clock' && e.op === 'sleep');
 
-function transportOver(host, overrides = {}) {
+// `shape` makes the parts the transport is handed of the parts this helper builds (an own, inherited or accessor member, say).
+function transportOver(host, overrides = {}, shape = (parts) => parts) {
   const asked = [];
-  const run = createRunTransport({
+  const run = createRunTransport(shape({
     http: host.ports.http,
     clock: host.ports.clock,
     entropy: host.ports.entropy,
@@ -48,7 +49,7 @@ function transportOver(host, overrides = {}) {
     deadlineMs: host.time.now() + 600_000,
     maxResponseBytes: 1024 * 1024,
     ...overrides,
-  });
+  }));
   return { run, asked };
 }
 // admitSend that records what it was asked, then applies the read policy.
@@ -526,6 +527,32 @@ test('redact takes every token the run sent out of a text, and nothing it did no
   assert.equal(run.redact(`the gateway said ${TOKEN}.`), 'the gateway said <token>.');
   session.close();
   host.assertDone();
+});
+
+// `parts.hosted` is the engine's own (native-views.js sets it on a hosted run): only an own `true` held as data makes each client
+// copy a failure's answer keeping its own keys (http-client.js `ownKeyCopies`). One the parts inherit, or answer through an accessor
+// (which is not run), leaves the copy as it always was: its `__proto__` key sets the copy's prototype.
+test('only an own hosted: true makes a run\'s clients copy a failure keeping its own __proto__ key; an inherited or accessor one does not', async () => {
+  const BODY = '{"error":{"code":"0x80040217"},"__proto__":{"polluted":1}}';
+  let accessorReads = 0;
+  const copied = async (shape) => {
+    const host = createMemoryHost({ credentials: 'engine' });
+    host.http.expect({ method: 'GET', path: APPS, reply: { status: 404, body: BODY } });
+    const { run } = transportOver(host, {}, shape);
+    const session = run.openSession({ admitSend: policy.admitSend, report: stray });
+    const answer = await session.client.get(`${ORIGIN}${APPS}`);
+    await session.close();
+    host.assertDone();
+    return { keys: Object.keys(answer.body), polluted: answer.body.polluted };
+  };
+  assert.deepEqual(await copied((parts) => ({ ...parts, hosted: true })), { keys: ['error', '__proto__'], polluted: undefined });
+  for (const [what, shape] of [
+    ['absent', (parts) => parts],
+    ['inherited', (parts) => Object.assign(Object.create({ hosted: true }), parts)],
+    ['an accessor', (parts) => Object.defineProperty({ ...parts }, 'hosted', { get: () => { accessorReads += 1; return true; }, enumerable: true })],
+    ['not true', (parts) => ({ ...parts, hosted: 'true' })],
+  ]) assert.deepEqual(await copied(shape), { keys: ['error'], polluted: 1 }, what);
+  assert.equal(accessorReads, 0, 'the accessor ran');
 });
 
 test('a Retry-After HTTP date is read against the clock, and the policy waits until it on the clock port', async () => {

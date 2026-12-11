@@ -33,10 +33,11 @@
 // and this operation takes JWT-shaped text and every token the run obtained out of whatever the port answers or throws - a plain
 // string, an object, an Error with its own properties and its chain of causes - so a token the port or the environment repeats,
 // one the engine never saw or one in a place the engine does not read, does not reach the caller either. A hosted answer is the data itself (the
-// `requested` text class, contract/result-schema.js): the reason a caller runs the tool.
+// `requested` text class, contract/result-schema.js): the reason a caller runs the tool. It never carries the response's header map:
+// asked for headers, it answers only what the engine read from them (web-api-request.js hostedAnswer, `hostedResult` below).
 //
 // The URL is read with the host's URL parser (the `url` engine service): the engine has none of its own and hand-rolls none.
-const { WEB_API_ANSWER } = require('./shared/web-api-answer.js');
+const { WEB_API_ANSWER, HOSTED_WEB_API_ANSWER, HOSTED_INPUT_DESCRIPTIONS } = require('./shared/web-api-answer.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 // Every rule is in the shared request module, loaded at the first run: dataverse.read sends its GETs through the same rules.
 const { sendWebApiRequest } = lazyFunctions(() => require('../transport/web-api-request.js'));
@@ -50,7 +51,7 @@ module.exports = {
   calls: { environment: ['origin', 'request'] },
   services: ['url'],
   conditionalServices: [],
-  uses: ['failure', 'safe'],
+  uses: ['failure', 'safe', 'hosted'],
   tokens: 'environment',
   features: 'none',
   input: {
@@ -66,14 +67,17 @@ module.exports = {
       confirm: { type: 'boolean', description: 'true to send a DELETE: one is refused without it' },
     },
   },
-  async run({ input, ports, failure, CODES, facts, tokens, safe = false }) {
+  async run({ input, ports, failure, CODES, facts, tokens, safe = false, hosted = false }) {
     // The port is reached through these two calls alone; the shared module runs every guard above before either.
     return sendWebApiRequest({
-      input, failure, CODES, facts, tokens, safe,
+      input, failure, CODES, facts, tokens, safe, hosted,
       boundOrigin: () => ports.environment.origin(),
       send: (request, options) => ports.environment.request(request, options),
     });
   },
   // The status is the environment's number; the data and headers are what it answered: what the caller asked for, handed back.
   result: WEB_API_ANSWER,
+  // Hosted, the headers are never answered: only the facts the engine read from them, when asked for.
+  hostedResult: HOSTED_WEB_API_ANSWER,
+  hostedInputDescriptions: HOSTED_INPUT_DESCRIPTIONS,
 };

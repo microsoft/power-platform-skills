@@ -131,8 +131,16 @@ for (const c of pinCases.requestCases()) {
     const pin = golden('dataverse-request', c.id);
     assert.deepEqual(comparable(h.wire()), comparable(onWire(pin)));
     assert.equal(answer.ok, pin.exit === 0, JSON.stringify(answer));
-    // What a host is answered is what the command line printed: the status, the data and the headers, not just whether each is there.
-    if (answer.ok) assert.deepEqual(answer.result, JSON.parse(pin.stdout));
+    // What a host is answered is what the command line printed: the status and the data, not just whether each is there. A hosted run
+    // asked for headers answers, in their place, the facts the engine read from them (none, of these).
+    if (answer.ok) {
+      const printed = JSON.parse(pin.stdout);
+      if (profile === 'hosting' && printed.headers !== undefined) {
+        delete printed.headers;
+        printed.responseMetadata = {};
+      }
+      assert.deepEqual(answer.result, printed);
+    }
     assert.deepEqual(h.waits(), []);
     await h.judge();
   });
@@ -207,7 +215,8 @@ test('the registered hosting profile refuses dataverse.request by name in a bare
 });
 
 // Every guard of dataverse.request, held in the realm as on Node (engine/tests/dataverse-request-guards.test.js): the same hostile
-// typed inputs refused before any request or token read, and no token in what a run hands back. One realm runs them all.
+// typed inputs refused before any request or token read, no token in what a run hands back, and what dataverse.request and
+// dataverse.read answer of the response headers. One realm runs them all.
 test('every guard of dataverse.request holds in a bare V8 host', async () => {
   const realms = probeRealm();
   const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });

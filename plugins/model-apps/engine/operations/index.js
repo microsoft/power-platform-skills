@@ -215,5 +215,5 @@ const PATH_TOKENS = Object.freeze({
 });
 // What a descriptor may declare of the engine itself: its services and the views of a run (engine/services.js SERVICES,
 // engine/bindings.js USES), for registry.js checkDescriptor.
-const DECLARABLE = Object.freeze({ services: Object.freeze(['url', 'facts']), uses: Object.freeze(['warn', 'failure', 'safe', 'wrote']) });
+const DECLARABLE = Object.freeze({ services: Object.freeze(['url', 'facts']), uses: Object.freeze(['warn', 'failure', 'safe', 'wrote', 'hosted']) });
 module.exports = { DESCRIPTORS, IMPLEMENTATIONS, PATH_TOKENS, DECLARABLE };

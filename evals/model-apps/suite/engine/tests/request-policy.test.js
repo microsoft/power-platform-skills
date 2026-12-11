@@ -84,7 +84,7 @@ test('hosting refuses dataverse.request by its cell before any port; with the ce
     origin: () => ENV,
     request: async (request, { tokens } = {}) => {
       sent.push({ ...request, token: tokens ? tokens.get(ENV) : null });
-      return { status: request.method === 'POST' ? 204 : 200, data: request.method === 'POST' ? null : { UserId: 'user-1' }, headers: {} };
+      return { status: request.method === 'POST' ? 204 : 200, data: request.method === 'POST' ? null : { UserId: 'user-1' }, ...(request.includeHeaders ? { headers: {} } : {}) };
     },
   };
   const tokens = { read: () => ({ token: TOKEN, expiresOn: null }), now: () => 0, identity: () => 'maker' };
@@ -93,7 +93,7 @@ test('hosting refuses dataverse.request by its cell before any port; with the ce
 
   const read = await hosted.run({ op: 'dataverse.request', input });
   assert.equal(read.ok, true, JSON.stringify(read.error));
-  assert.deepEqual(read.result, { status: 200, data: { UserId: 'user-1' }, headers: {} });
+  assert.deepEqual(read.result, { status: 200, data: { UserId: 'user-1' } });
   const write = await hosted.run({ op: 'dataverse.request', input: { ...input, method: 'POST', path: 'accounts', body: { name: 'Contoso' } } });
   assert.equal(write.ok, true, JSON.stringify(write.error));
   assert.equal(write.result.status, 204);

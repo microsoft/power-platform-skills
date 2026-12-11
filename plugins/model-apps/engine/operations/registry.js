@@ -23,14 +23,19 @@
 //                              given input adds ({ services, when, applies(input) }). A run that needs one the host did not give
 //                              is refused at admission (SERVICE_UNAVAILABLE), and describe() offers no operation whose own are absent;
 //   uses                     - the views beyond its input, ports and services that run() is handed: 'warn', 'failure' (with
-//                              CODES), 'safe', 'wrote' (bindings.js operationContext);
+//                              CODES), 'safe', 'wrote', 'hosted' (bindings.js operationContext);
 //   tokens                   - the capability whose port its run's tokens go to; only a run whose input needs that port reads the
 //                              token source, the identity or the redactor (bindings.js usesTokens);
 //   features                 - 'spec' when every App Spec feature the input spec uses must be allowed, 'none' when it only reads;
 //   run(ctx)                 - the work, handed a frozen context of exactly what it declares - never the mode name;
 //   result                   - the schema of its successful answer (result-schema.js): each field's type and text class, from which a
 //                              safe answer is assembled. Checked here, when the descriptor is first asked for: an operation without
-//                              one, or with a broken one, is the engine's defect and throws there rather than inside a run.
+//                              one, or with a broken one, is the engine's defect and throws there rather than inside a run;
+//   hostedResult             - optional: the schema of its successful answer on a hosted engine, where that answer differs from
+//                              the command line's (create-with-profile.js admit). Checked as `result` is;
+//   hostedInputDescriptions  - optional: by input property name, the words a hosted engine's describe() gives that property in
+//                              place of its own description, where what it answers differs there (bindings.js describedInput).
+//                              A plain object of text, each name one the input declares.
 // Order is the catalogue order. The list itself is generated (./index.js) from one declaration file per operation,
 // engine/operations/catalog/<id>.json, so registering an operation edits only that operation's own files.
 //
@@ -113,7 +118,7 @@ function inputPropertyProblem(property) {
 
 // THE SINGLE READ. The engine goes by a record of the descriptor, not by the descriptor: each member it uses read ONCE into a local, in
 // this order - `id` (the lookup key, never a read: findChecked compared `op.id` with it, once), `input` and `run` as the descriptor
-// HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `admit`, `capabilities`,
+// HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `hostedResult`, `hostedInputDescriptions`, `admit`, `capabilities`,
 // `conditionalCapabilities`, `services`, `conditionalServices`, `uses`, `tokens`, `calls`, `legacy`, `admitTokens`, `native`,
 // `views`, `publishes`, `variants`, `features`, `summary` - and frozen. The check below, describe() and every run read only the
 // record, so what was checked is what is described and run. `mutates` and `refusal` are not in it: admission reads them once, at its
@@ -179,6 +184,8 @@ function readDescriptor(op, id) {
   const method = Object.getOwnPropertyDescriptor(op, 'run');
   const work = method && 'value' in method ? method.value : undefined;
   const result = schemaCopy(member(op, 'result'));
+  const hostedResult = schemaCopy(member(op, 'hostedResult'));
+  const hostedInputDescriptions = schemaCopy(member(op, 'hostedInputDescriptions'));
   const admit = member(op, 'admit');
   if (admit !== undefined) code(admit, 'admit');
   const capabilities = list(member(op, 'capabilities'), 'capabilities', name, false);
@@ -203,7 +210,7 @@ function readDescriptor(op, id) {
   // `'run'` is quoted, as in the property read above: the engine-crossings ratchet allows the name `run` in engine/operations/ only
   // as an operation's own method, so the registry names it as a string (architecture.js scanOperationModule, form 3).
   return Object.freeze({
-    id, input, 'run': work, result, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, legacy,
+    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, legacy,
     admitTokens, native, views, publishes, variants, features, summary,
   });
 }
@@ -263,6 +270,20 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   // What else the input holds is read too - describe() hands it out whole - so it is plain data like what was checked above.
   const looseInput = plainDataProblem(input, 'input');
   if (looseInput) throw new TypeError(`operation '${op.id}': ${looseInput}`);
+  // A hosted engine's words for an input property stand in that property's description (bindings.js describedInput): text, held as
+  // the input's own declarations are held, for a property the input declares - so no description names one a request cannot give.
+  const described = op.hostedInputDescriptions;
+  if (described !== undefined) {
+    const fault = !isPlain(described) ? ' must be a plain object of text, by input property name'
+      : Object.getOwnPropertySymbols(described).length ? ' holds a member under a symbol, which names no input property'
+        : Object.getOwnPropertyNames(described).map((name) => {
+          const words = held(described, name);
+          if (words.accessor) return `.${name} must be held as data, not through an accessor`;
+          if (words.enumerable !== true || typeof words.value !== 'string') return `.${name} must be listed text`;
+          return Object.prototype.hasOwnProperty.call(properties, name) ? null : `.${name} names a property the input does not declare`;
+        }).find((problem) => problem !== null);
+    if (fault) throw new TypeError(`operation '${op.id}': hostedInputDescriptions${fault}`);
+  }
   if (op.admitTokens !== undefined && !(Array.isArray(op.admitTokens) && op.admitTokens.every((t) => typeof t === 'string'))) {
     throw new TypeError(`operation '${op.id}': admitTokens must list the names its own admission may quote`);
   }
@@ -287,6 +308,11 @@ function checkDescriptor(descriptor, id = descriptor.id) {
   const looseResult = plainDataProblem(op.result, 'result');
   if (looseResult) throw new TypeError(`operation '${op.id}': ${looseResult}`);
   checkSchema(op.result, op.id);
+  if (op.hostedResult !== undefined) {
+    const looseHosted = plainDataProblem(op.hostedResult, 'hostedResult');
+    if (looseHosted) throw new TypeError(`operation '${op.id}': ${looseHosted}`);
+    checkSchema(op.hostedResult, op.id);
+  }
   // A method listed for a capability the operation never needs could not be checked before the call it names, so it is a defect here.
   const needed = [...op.capabilities, ...op.conditionalCapabilities.map((c) => c.capability)];
   // What it declares of the engine itself: a service it names is one the engine has, a view it asks for in `uses` is one a run can be

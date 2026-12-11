@@ -136,3 +136,21 @@ test('a descriptor whose input is not an object\'s shape, whose required list ha
     ['a bound function, whatever it is bound to', (class Run {}).bind(null)],
   ]) assert.doesNotThrow(() => checkDescriptor({ ...shape({}), run }), what);
 });
+
+// What a hosted engine describes of an input property in place of its own description (describe() under a hosting profile): text,
+// for a property the input declares, held as data - so a description never names a property a request cannot give.
+test('a descriptor\'s hosted input descriptions are text for properties its input declares, held as data', () => {
+  const described = (hostedInputDescriptions) => ({ ...appList, input: { type: 'object', required: [], properties: { probe: { type: 'string', description: 'local words' } } }, hostedInputDescriptions });
+  assert.doesNotThrow(() => checkDescriptor(described({ probe: 'hosted words' })));
+  assert.doesNotThrow(() => checkDescriptor(described(undefined)));
+  assert.doesNotThrow(() => checkDescriptor(described(Object.assign(Object.create(null), { probe: 'hosted words' }))));
+  for (const [what, value] of [
+    ['a property the input does not declare', { other: 'hosted words' }],
+    ['words that are not text', { probe: 5 }],
+    ['a list', ['hosted words']],
+    ['text in place of the object', 'hosted words'],
+    ['words answered by an accessor', Object.defineProperty({}, 'probe', { get: () => 'hosted words', enumerable: true })],
+    ['words under a symbol', { [Symbol('probe')]: 'hosted words' }],
+    ['words for a property the object inherits', Object.create({ probe: 'hosted words' })],
+  ]) assert.throws(() => checkDescriptor(described(value)), /hostedInputDescriptions/, what);
+});
