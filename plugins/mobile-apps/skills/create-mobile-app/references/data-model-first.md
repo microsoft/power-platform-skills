@@ -14,6 +14,11 @@ sample data → Mobile Offline Profile offer for Dataverse apps → native
 capabilities and connectors → navigation and screens → validation, preview,
 and summary.
 
+If the proposed Screen Map replaces an existing Home, bind that decision at
+the screen-plan gate. Use the `starterHomeSha256` from this app's acquisition;
+if unavailable or different, show the current Home and offer **Keep** or
+**Replace this Home**. Record the SHA-256 of the bytes actually approved.
+
 ---
 
 ## TypeScript Gate Policy — no quality compromise
@@ -908,6 +913,7 @@ const result = prepareMobileTemplate({
   workingDir: <JSON_STRING_OF_WORKING_DIR>,
   displayName: <JSON_STRING_OF_DISPLAY_NAME>,
   slug: <JSON_STRING_OF_SLUG>,
+  requireTailwind: true,
 });
 process.stdout.write(`${JSON.stringify(result)}\n`);
 NODE
@@ -1235,10 +1241,10 @@ If the user picked path (c) Skip in the cost picker, the skill returns immediate
 
 #### Branch B — Skip path preview (user picked path c — no `brand/` files)
 
-The user skipped the design system but still deserves to see their screens before code is written. Render a preview with Field/Ops defaults:
+The user skipped the design system but still deserves to see their screens before code is written. Render a preview with the domain-matched default preset (`showcase` for retail/catalog/boutique, `airline` for aviation ops, or `polished-inspection` for ops/asset apps):
 
 1. **Print:**
-   > "→ Design system skipped — rendering screen preview with Field/Ops defaults so you can validate the layout before code is written."
+   > "→ Design system skipped — rendering screen preview with domain-matched defaults so you can validate the layout before code is written."
 
 2. **Render `_plan_preview.html`** — read the screen specs from `native-app-plan.md` `## Screens` section and render key screens (one List + one Form + one Detail, first match per archetype) using the `tamagui-html-mapping.md` reference and industry-inferred defaults from `## Design Direction`. Write to `<working_dir>/_plan_preview.html`.
 
@@ -1649,6 +1655,9 @@ If the directory is empty (no data sources added yet), still write the section w
 
 This step analyzes the per-screen specs and generates **shared code that multiple screens will use** plus **typed skeleton files** for each screen. Builders then fill in the JSX rather than starting from zero. This cuts builder output by ~50% and eliminates import-path guessing errors.
 
+Style new app-specific components and screens with `className` on Tamagui
+Tailwind primitives.
+
 ---
 
 #### 10.8a — Analyze plan for cross-screen patterns
@@ -1685,6 +1694,9 @@ If no cross-screen patterns are found (e.g. only 2 screens total with no overlap
 
 #### 10.8b — Generate screen skeletons
 
+The UI imports below are for new apps. When `/edit-app` reuses a skeleton,
+match the existing app's styling instead; do not introduce a Tailwind dependency.
+
 For each screen in the plan's Screen Map that will be built by a screen-builder, write a **typed skeleton** file at its `target_file` path. The skeleton contains:
 
 1. All imports (components, hooks, utils, services, types) pre-resolved
@@ -1697,7 +1709,8 @@ For each screen in the plan's Screen Map that will be built by a screen-builder,
 import React from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input, Spinner } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Input, Spinner } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
@@ -1736,7 +1749,8 @@ export default function <ScreenName>() {
 import React from 'react';
 import { FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Input } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
@@ -1768,7 +1782,8 @@ Do NOT use the bounded skeleton for a screen whose spec says `Pagination: cursor
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, BottomActionBar, InfoRow } from '@/components';
@@ -1797,7 +1812,8 @@ export default function <ScreenName>() {
 import React, { useState } from 'react';
 import { Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { YStack, Text, Button, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, Input } from 'tamagui';
 import { ModalHeader, FormField, RowPick } from '@/components';
 import { <Service> } from '@/generated/services/<Service>';
 
@@ -1821,7 +1837,8 @@ export default function <ScreenName>() {
 import React from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@microsoft/power-apps-native-host';
 
@@ -1856,7 +1873,7 @@ export default function <ScreenName>() {
 - If a service is NOT in the Generated Services table, still write the import but add `// TODO(connector-not-yet-added)` above it.
 - Profile skeletons may also include generated service/model imports when the Profile spec's `Profile content` or `Data` fields require persisted app-specific user context. Keep the sign-out helper regardless of whether Profile also loads data.
 - The skeleton is a **valid TypeScript file** (compiles with `return null`) — builders replace the `return null` with real JSX.
-- Do NOT write skeletons for screens that already exist in the template (e.g. `home.tsx` if it's already present).
+- Skip existing template screens except a new app's explicitly assigned Home. Immediately before writing its skeleton, compare the current Home's SHA-256 with the gate's approved digest. If the file already holds an unchanged run-owned skeleton from an interrupted screens-phase continuation (contains `// TODO: screen-builder fills JSX here` and `return null`), treat it as resumable rather than a customer edit and allow its builder to run. Otherwise, if the digest differs or the maker chose Keep, preserve the file and do not schedule its builder. Never apply this creation exception in `/edit-app`.
 - The Profile skeleton must keep the `handleSignOut` helper and wire the planned `Sign out` button to it. Do not inline a second auth/logout path, and do not make Profile a sign-out-only screen.
 - Do not merge sign-out imports or helpers into non-Profile screen skeletons. The Profile screen is the only sign-out owner.
 - **Never destructure `user`, `account`, `profile`, or `claims` from `useAuth()`** — those fields do not exist on `AuthState`. The only fields are `isLoading`, `isAuthReady`, `isSignedIn`, `error`, `acquireToken`, `signIn`, `signOut`. If the screen needs the signed-in user's name/email, add a `// TODO: decode ID token claim` comment — do not invent a field.
@@ -1904,7 +1921,7 @@ Before the first wave, do a one-shot probe to confirm `Task` can spawn `mobile-a
 > "→ [Step 11/13] Building <N> screens in <W> wave(s) of up to 5 concurrent.
 > Wave 1/<W> starting: <comma-separated screen names in this wave>."
 
-Read the `## Screens` section's per-screen specs. For each screen the plan marks as new (skip baseline screens already in template), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
+Read the `## Screens` section's per-screen specs. For each assigned screen with a skeleton (including a replaced starter Home, never a kept screen), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
 
 ```
 Spawn N agents (parallel): mobile-app:screen-builder
@@ -1916,6 +1933,7 @@ Each prompt:
   target_file: <working_dir>/<File from Screen Map>
   plan_path: <working_dir>/native-app-plan.md
   skeleton_exists: true
+  styling_context: <inspected Tamagui version and tailwindAvailable: true>
 
   Follow screen-builder.md. Build from the user's compact per-screen spec, shared conventions, and design direction — inherited defaults are intentional, and samples are API/import references only, not layouts to copy. A typed skeleton already exists at your target_file with all imports and hook calls pre-resolved from the Generated Services table + per-screen `**Data**` field — fill in the JSX, do not discard imports. The skeleton file IS the import source of truth; the plan no longer documents per-screen imports separately. Return per AGENTS.md rule #10: literal first line is `DONE` / `DONE_WITH_CONCERNS:` / `NEEDS_CONTEXT:` / `BLOCKED:`, then a blank line, then the one-line summary.
 ```

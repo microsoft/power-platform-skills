@@ -1,10 +1,13 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { createSkillPhaseA, createSkillPhaseB, createSkillWorkflow } = require('./helpers/create-skill');
+const { shellBlocks } = require('./helpers/markdown-shell-blocks');
 
 const pluginRoot = path.resolve(__dirname, '..', '..');
 const createSkill = createSkillWorkflow();
@@ -242,6 +245,23 @@ test('the first screen reaches the phone while the rest are still building', () 
   assert.ok(phaseA.indexOf('#### 6.4') < phaseA.indexOf('### Step 7 —'));
 });
 
+test('the preview waits for a scheduled Home, not a kept Home with no builder', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-home-wait-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [block] = shellBlocks(section(createSkillPhaseA(), '#### 6.3', '#### 6.4'));
+  const wait = block.slice(block.indexOf('\n') + 1, block.indexOf('node "${PLUGIN_ROOT}/scripts/check-web-preview.js"'))
+    .replaceAll('<entry>', 'home');
+  const home = 'app/(app)/home.tsx';
+  fs.mkdirSync(path.join(dir, '.tmp/built'), { recursive: true });
+  for (const scheduled of [false, true]) {
+    fs.writeFileSync(path.join(dir, '.tmp/scaffold.json'), JSON.stringify({ entry: { file: home }, placeholders: scheduled ? [home] : [] }));
+    if (scheduled) fs.writeFileSync(path.join(dir, '.tmp/built/home.done'), 'DONE\n');
+    const result = spawnSync('bash', ['-c', `sleep() { exit 53; }\n${wait}`], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), scheduled ? 'DONE' : '');
+  }
+});
+
 test('SKILL.md stays small enough to keep Phase A fast', () => {
   // Every model turn re-reads what the run has loaded, so the orchestrator file's size is paid
   // on every Phase A turn. Phase B detail belongs in references/make-it-real.md.
@@ -408,7 +428,7 @@ test('screen completeness repair belongs to graph planning before approval', () 
   // Create drafts its own graph: the completeness checks run before its gate, in the reference
   // the orchestrator follows, and the renderer enforces the mechanical ones.
   const guide = fs.readFileSync(path.join(pluginRoot, 'skills', 'create-mobile-app', 'references', 'screen-graph.md'), 'utf8');
-  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*list and a detail[\s\S]*`opens` target exists/);
+  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*clear workflow path[\s\S]*`opens` target exists/);
 });
 
 test('missing screen graph context returns to approval instead of retrying specs', () => {

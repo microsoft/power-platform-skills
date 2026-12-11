@@ -8,6 +8,12 @@ The native host owns the baseline Tamagui contract. Generated applications
 must extend that contract rather than copying its semantic aliases, color
 parsing, contrast selection, animations, or font fallback into each app.
 
+First follow [version-matched authoring](../../../shared/references/tamagui-versioned-authoring.md).
+The semantic names below remain the same across versions: v2 references them
+as `$surface0`; v3 uses `surface0` or Tailwind `bg-surface0`. Keep Config v5
+values and approved custom themes when adding v3/Tailwind support; do not
+silently replace them with Config v6.
+
 ## Goal
 
 - Keep `$surface0`-`$surface3`, `$mediaSurface`, `$accent*`, `$text*`, status

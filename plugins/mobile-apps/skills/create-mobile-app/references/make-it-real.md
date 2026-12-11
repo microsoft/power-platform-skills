@@ -366,7 +366,7 @@ The preview's screens were built for speed by `preview-screen-builder`, from the
 Now that the specs (Step 9.0) and the design system (Step 9.2) exist, `screen-builder` brings each one to its full Hard Rules and Quality checklist, in place, keeping the layout and behaviour the user approved.
 This runs on every path, `--no-design` included.
 
-Spawn one `mobile-app:screen-builder` per built screen, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once:
+Spawn one `mobile-app:screen-builder` per built screen, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once. Exclude a Home the maker chose to keep or whose replacement approval went stale:
 
 ```
 Spawn agent: mobile-app:screen-builder
@@ -379,6 +379,7 @@ Prompt:
   plan_path: <working_dir>/native-app-plan.md
   data_mode: preview
   spec_source: built
+  styling_context: <inspected Tamagui version and tailwindAvailable: true; preserve the screen's utility classes>
   plugin_root: ${PLUGIN_ROOT}
 
   Follow screen-builder.md's Quality pass; ${PLUGIN_ROOT} in it means plugin_root. Return per

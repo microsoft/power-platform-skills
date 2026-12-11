@@ -149,3 +149,11 @@ test('a Drawer graph is refused at the gate unless the app installs @react-navig
   fs.mkdirSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'), { recursive: true });
   assert.equal(renderScreenGraph({ workingDir: root }).status, 'ok', 'an app that installs it may use Drawer');
 });
+
+test('a Drawer graph is accepted on Expo SDK 57 apps using built-in expo-router/drawer', (t) => {
+  const drawer = { ...graph(), navigation: 'Drawer' };
+  const root = project(t, drawer, '# App\n\n## Screens\n');
+  fs.mkdirSync(path.join(root, 'node_modules', 'expo-router', 'build', 'react-navigation', 'drawer'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'node_modules', 'react-native-drawer-layout'), { recursive: true });
+  assert.equal(renderScreenGraph({ workingDir: root }).status, 'ok', 'built-in expo-router/drawer satisfies Drawer');
+});

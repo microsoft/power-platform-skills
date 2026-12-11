@@ -31,15 +31,17 @@
  * 2 (bad arguments). `writtenFiles` lists every file this run created or changed, for the skill's
  * changed-file gate.
  *
- * Ownership: a file is rewritten only when it is missing, still identical to the plugin template,
- * or carries this script's marker, so a rerun after a screen graph change never overwrites a screen
- * a builder already wrote.
+ * Home replacement is bound to the acquired starter or to the exact file reviewed by the maker
+ * (--replace-home-if-sha256). A rerun may also refresh this script's unedited placeholder.
  */
 
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { optionalFileSha256 } = require('./lib/mobile-package-artifacts');
+const { inspectTamaguiSupport, newAppTailwindProblem } = require('./inspect-tamagui-support');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_ROOT = path.join(PLUGIN_ROOT, 'template');
@@ -265,27 +267,49 @@ ${screens}
   return `${LAYOUT_MARKER}\n${out}`;
 }
 
-function placeholder(screen) {
-  return `${PLACEHOLDER_MARKER}
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Spinner, Text, YStack } from 'tamagui';
+function markedHome(body) {
+  return `${PLACEHOLDER_MARKER} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
+}
+
+function placeholder(screen, navigation = 'Stack') {
+  const usesBottomTabs = navigation === 'Tabs' || navigation === 'Tabs + Stack';
+  const edges = usesBottomTabs ? "['top']" : "['top', 'bottom']";
+  const body = `import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, View } from '@tamagui/tailwind';
+import { Spinner } from 'tamagui';
 
 export default function ${pascalCase(screen.name)}Placeholder() {
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-      <YStack flex={1} items="center" justify="center" gap="$3" px="$6" bg="$surface0">
+    <SafeAreaView edges={${edges}} style={{ flex: 1 }}>
+      <View className="flex-1 items-center justify-center gap-3 px-6 bg-surface0">
         <Spinner size="large" />
-        <Text fontSize="$7" fontWeight="700" color="$text0" text="center">
+        <Text className="text-7 font-bold text-text0 text-center">
           {${JSON.stringify(screen.name)}}
         </Text>
-        <Text fontSize="$4" color="$text2" text="center">
+        <Text className="text-4 text-text2 text-center">
           Building this screen. It replaces this message as soon as it is ready.
         </Text>
-      </YStack>
+      </View>
     </SafeAreaView>
   );
 }
 `;
+  return screen.file === ENTRY_FILE ? markedHome(body) : `${PLACEHOLDER_MARKER}\n${body}`;
+}
+
+function canReplaceHome(root, expectedSha256, placeholderText) {
+  const actual = optionalFileSha256(root, ENTRY_FILE);
+  if (actual === null) {
+    if (expectedSha256 !== undefined) throw new Blocked(`${ENTRY_FILE} was removed after review. Recheck the screen graph before creating Home.`);
+    return true;
+  }
+  if (actual === expectedSha256) return true;
+  const current = fs.readFileSync(path.join(root, ENTRY_FILE), 'utf8').replace(/\r\n/g, '\n');
+  if (!current.startsWith(PLACEHOLDER_MARKER)) return false;
+  // The label may change between graph revisions. Trust the marker only if the generated body is intact.
+  const previousFormat = PLACEHOLDER_MARKER + placeholderText.slice(placeholderText.indexOf('\n'));
+  return current === markedHome(current.slice(current.indexOf('\n') + 1))
+    || current === previousFormat;
 }
 
 /** True when `relative` may be (re)written: absent, untouched template, or ours. */
@@ -305,29 +329,49 @@ function writeIfChanged(root, relative, content, written) {
   written.push(relative);
 }
 
+function hasDrawerSupport(root) {
+  if (fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
+    return true;
+  }
+  // Expo SDK 57's expo-router bundles react-navigation/drawer internally alongside react-native-drawer-layout.
+  return (
+    fs.existsSync(path.join(root, 'node_modules', 'expo-router', 'build', 'react-navigation', 'drawer'))
+    && fs.existsSync(path.join(root, 'node_modules', 'react-native-drawer-layout'))
+  );
+}
+
 /**
  * Why `navigation` cannot be built in this app, or null when it can. Drawer navigation imports
- * `expo-router/drawer`, which needs `@react-navigation/drawer`, and the template does not install
- * it. The screen graph renderer runs this before the screen graph gate, so the user never approves
- * a graph that Step 5 then refuses; this script runs it again in case the graph changed since.
+ * `expo-router/drawer`, which is built into Expo SDK 57's expo-router (with
+ * `react-native-drawer-layout`) and requires `@react-navigation/drawer` on older templates.
  */
 function navigationProblem(root, navigation) {
-  if (navigation === 'Drawer' && !fs.existsSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'))) {
-    return 'Drawer navigation needs @react-navigation/drawer, which this template does not install. Plan Tabs + Stack or Stack navigation instead.';
+  if (navigation === 'Drawer' && !hasDrawerSupport(root)) {
+    return 'Drawer navigation needs @react-navigation/drawer (or Expo SDK 57 built-in expo-router/drawer), which is not installed in this app. Plan Tabs + Stack or Stack navigation instead.';
   }
   return null;
 }
 
-function scaffoldPreviewScreens({ workingDir, graph }) {
+function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   const root = path.resolve(workingDir);
   if (!fs.existsSync(path.join(root, 'app'))) throw new Blocked(`${root} has no app/ folder; run this from a prepared template`);
+  if (replaceHomeIfSha256 !== undefined && (typeof replaceHomeIfSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(replaceHomeIfSha256))) {
+    throw new Blocked('--replace-home-if-sha256 requires the SHA-256 of the acquired or explicitly reviewed Home.');
+  }
   const { navigation, screens } = normalizeGraph(graph);
 
-  if (!screens.some((s) => s.file === ENTRY_FILE)) {
+  const entryScreen = screens.find((s) => s.file === ENTRY_FILE);
+  if (!entryScreen) {
     throw new Blocked(`the root index redirects to /(app)/home, so the screen graph must assign ${ENTRY_FILE}`);
   }
   const unbuildable = navigationProblem(root, navigation);
   if (unbuildable) throw new Blocked(unbuildable);
+  const stylingProblem = newAppTailwindProblem(inspectTamaguiSupport(root));
+  if (stylingProblem) throw new Blocked(stylingProblem);
+  // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
+  if (!entryScreen.kept) {
+    canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen, navigation));
+  }
 
   const folders = folderTree(screens);
   const written = [];
@@ -378,11 +422,16 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
   const placeholders = [];
   for (const screen of screens) {
     if (screen.kept) continue;
-    if (!owned(root, screen.file, PLACEHOLDER_MARKER)) {
+    const content = placeholder(screen, navigation);
+    const canReplace = screen.file === ENTRY_FILE
+      ? canReplaceHome(root, replaceHomeIfSha256, content)
+      : owned(root, screen.file, PLACEHOLDER_MARKER);
+    if (!canReplace) {
       kept.push(screen.file);
+      if (screen.file === ENTRY_FILE) warnings.push(`Kept ${ENTRY_FILE}: no matching starter or replacement approval. No Home builder was scheduled.`);
       continue;
     }
-    writeIfChanged(root, screen.file, placeholder(screen), written);
+    writeIfChanged(root, screen.file, content, written);
     placeholders.push(screen.file);
   }
 
@@ -401,18 +450,20 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
 
 function parseArgs(argv) {
   const options = {};
+  const flags = { '--working-dir': 'workingDir', '--screens-file': 'screensFile', '--replace-home-if-sha256': 'replaceHomeIfSha256' };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
-    if (flag === '--working-dir' || flag === '--screens-file') {
+    if (Object.hasOwn(flags, flag)) {
       const value = argv[i + 1];
       if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
-      options[flag === '--working-dir' ? 'workingDir' : 'screensFile'] = value;
+      if (Object.hasOwn(options, flags[flag])) throw new Error(`duplicate argument ${flag}`);
+      options[flags[flag]] = value;
       i += 1;
     } else {
       throw new Error(`unknown argument ${flag}`);
     }
   }
-  if (!options.workingDir || !options.screensFile) throw new Error('usage: scaffold-preview-screens.js --working-dir <app root> --screens-file <screens.json>');
+  if (!options.workingDir || !options.screensFile) throw new Error('usage: scaffold-preview-screens.js --working-dir <app root> --screens-file <screens.json> [--replace-home-if-sha256 <digest>]');
   return options;
 }
 
@@ -426,9 +477,9 @@ if (require.main === module) {
   }
   try {
     const graph = JSON.parse(fs.readFileSync(options.screensFile, 'utf8'));
-    process.stdout.write(`${JSON.stringify(scaffoldPreviewScreens({ workingDir: options.workingDir, graph }))}\n`);
+    process.stdout.write(`${JSON.stringify(scaffoldPreviewScreens({ ...options, graph }))}\n`);
   } catch (error) {
-    if (!(error instanceof Blocked) && !(error instanceof SyntaxError)) throw error;
+    if (!(error instanceof Blocked) && !(error instanceof SyntaxError) && error.code !== 'MOBILE_RELEASE_BLOCKED') throw error;
     process.stdout.write(`${JSON.stringify({ status: 'blocked', reason: error.message })}\n`);
     process.exitCode = 1;
   }

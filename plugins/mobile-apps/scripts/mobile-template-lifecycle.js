@@ -8,6 +8,7 @@ const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const { runCliSync, CliLaunchError } = require('./lib/process-runner');
 const { withNpmContext } = require('./lib/npm-context');
+const { optionalFileSha256 } = require('./lib/mobile-package-artifacts');
 const { planPublishedUpdate, readSourceRequirements } = require('./lib/mobile-published-packages');
 const {
   selectRelease,
@@ -142,11 +143,12 @@ function acquireTemplate(destination, releaseId, options = {}) {
       throw new Error('Template CLI inspection failed or returned an unsupported manifest');
     }
     assertTemplateManifest(manifest, release);
+    const starterHomeSha256 = optionalFileSha256(packageRoot, 'template/app/(app)/home.tsx');
     assertEmptyDestination(target);
     execute(process.execPath, [executable, target], staging);
     const created = readJson(path.join(target, 'app.json')).expo?.extra?.powerappsNative;
     assertTemplateManifest({ ...created, templatePackage: manifest.templatePackage }, release);
-    return { release: summarizeRelease(release), installedDependencies: false };
+    return { release: summarizeRelease(release), installedDependencies: false, starterHomeSha256 };
   } finally {
     // This is only the unique temporary package install, never the customer's target.
     fs.rmSync(staging, { recursive: true, force: true });
