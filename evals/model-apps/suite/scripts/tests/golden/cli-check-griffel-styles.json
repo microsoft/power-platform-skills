@@ -1,0 +1,741 @@
+{
+  "contract/file-is-a-folder": {
+    "argv": [
+      "--file",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/out\",\"error\":\"--file could not be read: EISDIR\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/file-not-found": {
+    "argv": [
+      "--file",
+      "missing.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/missing.tsx\",\"error\":\"--file could not be read: ENOENT\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/file-with-bom": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/page.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/file-without-value": {
+    "argv": [
+      "--file"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--file is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--file is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--file is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-card-gallery/page.tsx": {
+    "argv": [
+      "--file",
+      "in/1-account-card-gallery/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/1-account-card-gallery/page.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-cards-verified-columns/account-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/1-account-cards-verified-columns/account-gallery.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/1-account-cards-verified-columns/account-gallery.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-identity-mismatch-proceeds/widgets.tsx": {
+    "argv": [
+      "--file",
+      "in/10-identity-mismatch-proceeds/widgets.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/10-identity-mismatch-proceeds/widgets.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/candidate-list.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/candidate-list.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/candidate-list.tsx\",\"calls\":1,\"problems\":[{\"code\":\"scroll-context-padding\",\"line\":133,\"column\":9,\"element\":\"div\",\"message\":\"the page scrolls, but its <div> at line 133 fills its container (100%) and has vertical padding in the default content-box model, so it is taller than its container by that padding and the end of the page stays cut off below the visible area. Add boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of that <div>) (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/hiring-metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/hiring-metrics.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/hiring-metrics.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":81,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 81 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 81), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page/interview-schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-multi-page/interview-schedule.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/11-recruitment-multi-page/interview-schedule.tsx\",\"calls\":1,\"problems\":[{\"code\":\"scroll-context-padding\",\"line\":106,\"column\":9,\"element\":\"div\",\"message\":\"the page scrolls, but its <div> at line 106 fills its container (100%) and has vertical padding in the default content-box model, so it is taller than its container by that padding and the end of the page stays cut off below the visible area. Add boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of that <div>) (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/candidate-list.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/candidate-list.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/candidate-list.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":446,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 446 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 446), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/hiring-metrics-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/hiring-metrics-dashboard.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/hiring-metrics-dashboard.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":560,\"column\":9,\"element\":\"main\",\"message\":\"the page has no scroll context: nothing from its top <main> at line 560 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <main> at line 560), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real/interview-schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/11-recruitment-pages-real/interview-schedule.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/11-recruitment-pages-real/interview-schedule.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/12-account-plan-revision/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/12-account-plan-revision/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/12-account-plan-revision/account-list.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/13-contact-localization/page.tsx": {
+    "argv": [
+      "--file",
+      "in/13-contact-localization/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/13-contact-localization/page.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/account-edit.tsx": {
+    "argv": [
+      "--file",
+      "in/14-account-list-edit-collision/account-edit.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/14-account-list-edit-collision/account-edit.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/14-account-list-edit-collision/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/14-account-list-edit-collision/account-list.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/before/account-edit.tsx": {
+    "argv": [
+      "--file",
+      "in/before/account-edit.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/account-edit.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision/before/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/before/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/account-list.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/15-support-tickets-real/support-tickets.tsx": {
+    "argv": [
+      "--file",
+      "in/15-support-tickets-real/support-tickets.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/15-support-tickets-real/support-tickets.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":352,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 352 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 352), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/16-account-list/account-list.tsx": {
+    "argv": [
+      "--file",
+      "in/16-account-list/account-list.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/16-account-list/account-list.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/17-weather-mock-data/weather-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/17-weather-mock-data/weather-dashboard.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/17-weather-mock-data/weather-dashboard.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":146,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 146 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 146), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/18-sharepoint-connectors/sharepoint-docs.tsx": {
+    "argv": [
+      "--file",
+      "in/18-sharepoint-connectors/sharepoint-docs.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/18-sharepoint-connectors/sharepoint-docs.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":236,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 236 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 236), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/19-add-weather-connector/weather-panel.tsx": {
+    "argv": [
+      "--file",
+      "in/19-add-weather-connector/weather-panel.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/19-add-weather-connector/weather-panel.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":227,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 227 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 227), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard-real/sales-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/2-mock-dashboard-real/sales-dashboard.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/2-mock-dashboard-real/sales-dashboard.tsx\",\"calls\":1,\"problems\":[{\"code\":\"unsupported-shorthand\",\"property\":\"borderColor\",\"line\":342,\"column\":13,\"longhands\":[\"borderTopColor\",\"borderRightColor\",\"borderBottomColor\",\"borderLeftColor\"],\"within\":[\"kpiCard\",\":hover\"],\"value\":\"tokens.colorNeutralStroke1\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\",\"0\"],\"message\":\"`borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor.\"},{\"code\":\"unsupported-shorthand\",\"property\":\"borderWidth\",\"line\":492,\"column\":9,\"longhands\":[\"borderTopWidth\",\"borderRightWidth\",\"borderBottomWidth\",\"borderLeftWidth\"],\"within\":[\"srOnly\"],\"value\":\"0\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\"],\"message\":\"`borderWidth` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth.\"},{\"code\":\"unsupported-shorthand\",\"property\":\"borderColor\",\"line\":547,\"column\":9,\"longhands\":[\"borderTopColor\",\"borderRightColor\",\"borderBottomColor\",\"borderLeftColor\"],\"within\":[\"growthBadgePositive\"],\"value\":\"\\\"transparent\\\"\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\"],\"message\":\"`borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor.\"},{\"code\":\"unsupported-shorthand\",\"property\":\"borderColor\",\"line\":552,\"column\":9,\"longhands\":[\"borderTopColor\",\"borderRightColor\",\"borderBottomColor\",\"borderLeftColor\"],\"within\":[\"growthBadgeNegative\"],\"value\":\"\\\"transparent\\\"\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\"],\"message\":\"`borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor.\"},{\"code\":\"scroll-context-unproven\",\"line\":1070,\"column\":9,\"element\":\"div\",\"reason\":\"style-expression\",\"message\":\"the check cannot prove the page scrolls: the inline style is not an object written in place (line 1070). The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Write height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\", minHeight: 0 as the last keys of the inline style of the page's top <div> at line 1070 — style={{ …, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\", minHeight: 0 }}, and a style given as an expression becomes style={{ ...thatExpression, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\", minHeight: 0 }} — and make style its last attribute: an inline style wins over every class, so the check can read it (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard/dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/2-mock-dashboard/dashboard.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/2-mock-dashboard/dashboard.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":295,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 295 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 295), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/20-upload-preservation/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/20-upload-preservation/revenue.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/20-upload-preservation/revenue.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":12,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 12 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 12), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/overview.tsx": {
+    "argv": [
+      "--file",
+      "in/before/overview.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/before/overview.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":29,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 29 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 29), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/pet-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/before/pet-gallery.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/before/pet-gallery.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":11,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 11 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 11), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/before/pet.tsx": {
+    "argv": [
+      "--file",
+      "in/before/pet.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/before/pet.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":20,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 20 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 20), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/overview.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/overview.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/22-navigation-contract/overview.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":29,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 29 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 29), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/pet-gallery.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/pet-gallery.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/22-navigation-contract/pet-gallery.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":11,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 11 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 11), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract/pet.tsx": {
+    "argv": [
+      "--file",
+      "in/22-navigation-contract/pet.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/22-navigation-contract/pet.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":20,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 20 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 20), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/23-worker-completeness/page.tsx": {
+    "argv": [
+      "--file",
+      "in/23-worker-completeness/page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/23-worker-completeness/page.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":9,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 9 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 9), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/24-custom-api-lifecycle/page.tsx": {
+    "argv": [
+      "--file",
+      "in/24-custom-api-lifecycle/page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/24-custom-api-lifecycle/page.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":9,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 9 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 9), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/24-custom-api-lifecycle/stages/with-api.tsx": {
+    "argv": [
+      "--file",
+      "in/stages/with-api.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/stages/with-api.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":48,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 48 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 48), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/list.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/list.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/25-solution-package/list.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":9,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 9 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 9), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/metrics.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/25-solution-package/metrics.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":9,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 9 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 9), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package/schedule.tsx": {
+    "argv": [
+      "--file",
+      "in/25-solution-package/schedule.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/25-solution-package/schedule.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":9,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 9 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 9), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/26-customer-lookup/customer-lookup.tsx": {
+    "argv": [
+      "--file",
+      "in/26-customer-lookup/customer-lookup.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/26-customer-lookup/customer-lookup.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":371,\"column\":5,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 371 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 371), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/27-page-error-helper/order-approvals.tsx": {
+    "argv": [
+      "--file",
+      "in/27-page-error-helper/order-approvals.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/27-page-error-helper/order-approvals.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":307,\"column\":5,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 307 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 307), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/3-contacts-edit-search-sort/before/page.tsx": {
+    "argv": [
+      "--file",
+      "in/before/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/before/page.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/3-contacts-edit-search-sort/page.tsx": {
+    "argv": [
+      "--file",
+      "in/3-contacts-edit-search-sort/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/3-contacts-edit-search-sort/page.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/4-case-wizard/page.tsx": {
+    "argv": [
+      "--file",
+      "in/4-case-wizard/page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/4-case-wizard/page.tsx\",\"calls\":1,\"problems\":[{\"code\":\"unsupported-shorthand\",\"property\":\"borderBlockEnd\",\"line\":66,\"column\":9,\"longhands\":[\"borderBlockEndWidth\",\"borderBlockEndStyle\",\"borderBlockEndColor\"],\"within\":[\"reviewRow\"],\"value\":\"`1px solid ${tokens.colorNeutralStroke2}`\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\"],\"message\":\"`borderBlockEnd` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderBlockEndWidth, borderBlockEndStyle, borderBlockEndColor.\"},{\"code\":\"no-scroll-context\",\"line\":129,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 129 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 129), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/5-kanban-task-board/task-board.tsx": {
+    "argv": [
+      "--file",
+      "in/5-kanban-task-board/task-board.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/5-kanban-task-board/task-board.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":331,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 331 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 331), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/6-traffic-analytics-mock/traffic-dashboard.tsx": {
+    "argv": [
+      "--file",
+      "in/6-traffic-analytics-mock/traffic-dashboard.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/6-traffic-analytics-mock/traffic-dashboard.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":348,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 348 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 348), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-new-entities/page.tsx": {
+    "argv": [
+      "--file",
+      "in/7-job-candidates-new-entities/page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/7-job-candidates-new-entities/page.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-verified-columns/job-candidates.tsx": {
+    "argv": [
+      "--file",
+      "in/7-job-candidates-verified-columns/job-candidates.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/7-job-candidates-verified-columns/job-candidates.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/8-account-metrics-new-app/account-metrics.tsx": {
+    "argv": [
+      "--file",
+      "in/8-account-metrics-new-app/account-metrics.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/8-account-metrics-new-app/account-metrics.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":551,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 551 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 551), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/9-project-tracker-new-entities/project-tracker.tsx": {
+    "argv": [
+      "--file",
+      "in/9-project-tracker-new-entities/project-tracker.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/9-project-tracker-new-entities/project-tracker.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":659,\"column\":9,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 659 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 659), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\"). That element is a flex column, which shrinks its items to fit once its height is bounded: give flexShrink: 0 to each of its items that clips its own content (a Card, or a box with an overflow key), or they are squeezed and cut off inside.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/stable-turn-retry/ordinary/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/ordinary/revenue.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/ordinary/revenue.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":12,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 12 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 12), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/stable-turn-retry/revenue.tsx": {
+    "argv": [
+      "--file",
+      "in/stable-turn-retry/revenue.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/in/stable-turn-retry/revenue.tsx\",\"calls\":1,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":12,\"column\":10,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 12 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Add height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" to the \\\"root\\\" slot of useStyles (the class of the page's top <div> at line 12), and delete any overflow key or shorthands.overflow(…) from that slot (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/empty-file": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/page.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/no-scroll-context": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/page.tsx\",\"calls\":0,\"problems\":[{\"code\":\"no-scroll-context\",\"line\":2,\"column\":41,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 2 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Write height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" as the last keys of the inline style of the page's top <div> at line 2 — style={{ …, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" }}, and a style given as an expression becomes style={{ ...thatExpression, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" }} — and make style its last attribute: an inline style wins over every class, so the check can read it (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/no-scroll-context-existing": {
+    "argv": [
+      "--file",
+      "page.tsx",
+      "--existing"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/page.tsx\",\"calls\":0,\"problems\":[],\"notes\":[{\"code\":\"no-scroll-context\",\"line\":2,\"column\":41,\"element\":\"div\",\"message\":\"the page has no scroll context: nothing from its top <div> at line 2 down both has a bounded height and scrolls. The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar. Write height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" as the last keys of the inline style of the page's top <div> at line 2 — style={{ …, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" }}, and a style given as an expression becomes style={{ ...thatExpression, height: \\\"100%\\\", overflowY: \\\"auto\\\", boxSizing: \\\"border-box\\\" }} — and make style its last attribute: an inline style wins over every class, so the check can read it (references/rules.md, \\\"Page Layout\\\").\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/shorthand": {
+    "argv": [
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"filePath\":\"<RUN>/page.tsx\",\"calls\":1,\"problems\":[{\"code\":\"unsupported-shorthand\",\"property\":\"borderWidth\",\"line\":3,\"column\":40,\"longhands\":[\"borderTopWidth\",\"borderRightWidth\",\"borderBottomWidth\",\"borderLeftWidth\"],\"within\":[\"root\"],\"value\":\"\\\"1px\\\"\",\"owner\":\"useStyles\",\"branch\":0,\"arms\":[\"0\"],\"message\":\"`borderWidth` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth.\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample-existing/1-account-grid.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/1-account-grid.tsx",
+      "--existing"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/1-account-grid.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample-existing/10-detail-with-pageinput.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/10-detail-with-pageinput.tsx",
+      "--existing"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/10-detail-with-pageinput.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample-existing/11-kanban-with-dnd.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/11-kanban-with-dnd.tsx",
+      "--existing"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/11-kanban-with-dnd.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/1-account-grid.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/1-account-grid.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/1-account-grid.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/10-detail-with-pageinput.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/10-detail-with-pageinput.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/10-detail-with-pageinput.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/11-kanban-with-dnd.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/11-kanban-with-dnd.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/11-kanban-with-dnd.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/12-dialog-form-overlay.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/12-dialog-form-overlay.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/12-dialog-form-overlay.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/13-custom-api-invocation.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/13-custom-api-invocation.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/13-custom-api-invocation.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/2-wizard-multi-step.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/2-wizard-multi-step.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/2-wizard-multi-step.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/3-account-crud-dataverse.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/3-account-crud-dataverse.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/3-account-crud-dataverse.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/4-file-upload.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/4-file-upload.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/4-file-upload.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/5-navigation-sidebar.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/5-navigation-sidebar.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/5-navigation-sidebar.tsx\",\"calls\":0,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/6-comprehensive-form.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/6-comprehensive-form.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/6-comprehensive-form.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/7-responsive-cards.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/7-responsive-cards.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/7-responsive-cards.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/8-dashboard-with-charts.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/8-dashboard-with-charts.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/8-dashboard-with-charts.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/9-list-with-caching.tsx": {
+    "argv": [
+      "--file",
+      "in/samples/9-list-with-caching.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"filePath\":\"<RUN>/in/samples/9-list-with-caching.tsx\",\"calls\":1,\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

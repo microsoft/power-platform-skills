@@ -1,0 +1,46 @@
+{
+  "description": "Production files (scripts, engine, hooks; tests and vendored bundles excluded) over 600 lines, with their line counts. A file may grow 25 lines past its number; a file not listed may not pass 600.",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "why": {
+    "linesOverBudget › scripts/lib/telemetry/lib/local-log.js": "A byte copy of shared/telemetry/lib/local-log.js, the telemetry library the adopting plugins bundle (shared/telemetry/tests/bundled-copies.test.js keeps every copy equal to the source), not model-apps code. It passed 600 lines when the shared library added its session clean-up. This entry is not an exact pin: like every entry here it allows 25 lines of growth (to 819) before failing. The copy may not be edited or split in this plugin; a split belongs in shared/telemetry/lib."
+  },
+  "groups": {
+    "linesOverBudget": {
+      "engine/contract/app-spec.js": 5137,
+      "engine/contract/artifact-intent.js": 604,
+      "engine/contract/spec-lint.js": 697,
+      "engine/features/app/genpage-backend.js": 2121,
+      "engine/features/app/sitemap-pages.js": 728,
+      "engine/features/commands/command-state-run.js": 888,
+      "engine/features/configuration/configuration-artifacts.js": 3135,
+      "engine/features/configuration/configuration-create-bindings.js": 1601,
+      "engine/features/configuration/configuration-create-plan.js": 926,
+      "engine/features/configuration/configuration-create-state.js": 1326,
+      "engine/features/configuration/configuration-protected.js": 1933,
+      "engine/features/dashboards/dashboard-plain-publication.js": 608,
+      "engine/features/dashboards/dashboard-reconcile.js": 1940,
+      "engine/features/forms/form-layout-reconcile.js": 2287,
+      "engine/features/pages/griffel-styles.js": 1519,
+      "engine/features/pages/page-scroll.js": 1355,
+      "engine/features/pages/pageref-resolver.js": 1097,
+      "engine/features/pages/source-literals.js": 5139,
+      "engine/features/process-flows/bpf-settlement.js": 1159,
+      "engine/features/process-flows/rule-settlement.js": 1086,
+      "engine/features/tables/entity-provision.js": 3442,
+      "engine/gates/publication-barrier.js": 1002,
+      "engine/managed/app-components.js": 865,
+      "engine/managed/form-caption-sharing.js": 606,
+      "engine/managed/managed-bindings.js": 2973,
+      "engine/managed/managed-feature-contract.js": 1527,
+      "engine/teardown/apply.js": 1607,
+      "engine/transport/http-client.js": 1070,
+      "engine/transport/run-transport.js": 631,
+      "scripts/host/apply-snapshot-store.js": 773,
+      "scripts/host/dataverse-auth.js": 911,
+      "scripts/host/node/records.js": 619,
+      "scripts/host/safe-fs.js": 621,
+      "scripts/host/temp-workspace.js": 968,
+      "scripts/lib/telemetry/lib/local-log.js": 794
+    }
+  }
+}

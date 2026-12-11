@@ -26,12 +26,19 @@ function fakeSdk({ rows = {}, gets = {} } = {}) {
       const value = rows[table];
       return typeof value === 'function' ? value(options) : (value || []);
     },
-    dataverse: {
-      get: async (url) => {
-        calls.push({ get: url });
-        const value = gets[url];
-        return typeof value === 'function' ? value(url) : value;
-      },
+    // The SDK's governed read (Discovery readResource): a 2xx answers { kind, status, body, paging }, and any other status
+    // throws the SDK's ConnectionError, worded as the real one is (pcf-dataverse-real-bundle.test.js reads it from the bundle),
+    // and carrying the answered body as its non-enumerable `cause`, which is where the where-used reason is read from.
+    readResource: async (request) => {
+      calls.push({ get: request.path, ...(request.plane ? { plane: request.plane } : {}) });
+      const value = gets[request.path];
+      const res = typeof value === 'function' ? value(request.path) : value;
+      if (res && res.status >= 200 && res.status < 300) return { kind: 'json', status: res.status, body: res.body, paging: { complete: true, pagesRead: 1 } };
+      const status = res ? res.status : 404;
+      const said = res && res.body && res.body.error && res.body.error.message;
+      const err = Object.assign(new Error(`HTTP ${status} from https://contoso.crm.dynamics.com/api/data/v9.0${request.path}: ${said || 'request failed'}`), { code: 'CONNECTION_ERROR', statusCode: status });
+      Object.defineProperty(err, 'cause', { value: res ? res.body : undefined, enumerable: false });
+      throw err;
     },
   };
 }
@@ -59,11 +66,12 @@ function stripJsComments(text) {
     .replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-test('makePcfSdk initializes the vendored SDK with the provided workspace and client', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-sdk-'));
+test('makePcfSdk binds the vendored SDK\'s record queries and governed reads to the provided client, and opens no workspace', async () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-sdk-')), 'workspace');
   try {
+    const sent = [];
     const httpClient = {
-      get: async () => ({ status: 200, headers: {}, body: {} }),
+      get: async (url) => { sent.push(String(url)); return { status: 200, headers: {}, body: { formxml: '<f />' } }; },
       post: async () => ({ status: 204, headers: {}, body: {} }),
       patch: async () => ({ status: 204, headers: {}, body: {} }),
       put: async () => ({ status: 204, headers: {}, body: {} }),
@@ -73,10 +81,11 @@ test('makePcfSdk initializes the vendored SDK with the provided workspace and cl
     const sdk = await makePcfSdk('https://contoso.crm.dynamics.com', dir, httpClient);
 
     assert.equal(typeof sdk.queryRecords, 'function');
-    assert.equal(typeof sdk.dataverse.get, 'function');
-    assert.equal(fs.existsSync(dir), true);
+    assert.equal(await readFormXml(sdk, '22222222-2222-2222-2222-222222222222'), '<f />');
+    assert.deepEqual(sent, ['https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(22222222-2222-2222-2222-222222222222)?$select=formxml'], 'the read goes through the client it was given');
+    assert.equal(fs.existsSync(dir), false, 'PCF only reads, so nothing is written to a workspace');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -177,6 +186,36 @@ test('PCF production modules do not build OData filters with the unsupported in 
   assert.deepEqual(offenders, []);
 });
 
+// Every marketplace install of pcf copies this folder, so it holds only what pcf loads or a check reads: the SDK's hosted core
+// (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The v1
+// bundle (1.5 MB) that model-apps keeps as a test oracle has no reader in pcf, so pcf does not carry a copy of it.
+test('the pcf vendor folder ships only the SDK hosted core and its records: no bundle that pcf never loads', () => {
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.provenance.json', 'cds-maker-sdk.v2.core.cjs']);
+});
+
+// pcf runs on the SDK bundle's native families and never loads another bundle. Checked in a child process, so no other test's
+// require can add or hide a bundle.
+test('making the PCF SDK and loading every pcf library module loads the SDK bundle and never the retired bundle', () => {
+  const { spawnSync } = require('node:child_process');
+  const child = `
+    const fs = require('fs'); const path = require('path');
+    const lib = process.argv[1];
+    for (const name of fs.readdirSync(lib)) if (/\\.js$/.test(name)) require(path.join(lib, name));
+    const http = { get: async () => ({ status: 200, headers: {}, body: { value: [] } }) };
+    for (const verb of ['post', 'patch', 'put', 'delete']) http[verb] = http.get;
+    require(path.join(lib, 'pcf-dataverse.js')).makePcfSdk('https://contoso.crm.dynamics.com', 'unused', http).then(() => {
+      process.stdout.write(JSON.stringify(Object.keys(require.cache).filter((f) => /cds-maker-sdk[^\\\\/]*\\.cjs$/.test(f)).map((f) => path.basename(f))));
+    });
+  `;
+  const run = spawnSync(process.execPath, ['-e', child, path.join(__dirname, '..', 'lib')], {
+    env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  assert.equal(run.status, 0, run.stderr.slice(0, 2000));
+  assert.deepEqual(JSON.parse(run.stdout), ['cds-maker-sdk.v2.core.cjs']);
+});
+
 test('findForm resolves by GUID and reports zero or several matches with candidates', async () => {
   const id = '22222222-2222-2222-2222-222222222222';
   const byId = fakeSdk({ rows: { systemform: [{ formid: id, name: 'Main', type: 2 }] } });
@@ -205,6 +244,7 @@ test('readFormXml reads draft and published layers with explicit status checks',
     `/systemforms(${formId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`,
     `/systemforms(${formId})?$select=formxml`,
   ]);
+  assert.deepEqual(sdk.calls.map((c) => c.plane), ['unpublished', 'published'], 'the draft is read on the unpublished plane RetrieveUnpublished requires');
 
   await assert.rejects(readFormXml(fakeSdk({ gets: { [`/systemforms(${formId})?$select=formxml`]: { status: 404, body: {} } } }), formId, { layer: 'published' }), /HTTP 404/);
 });

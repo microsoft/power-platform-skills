@@ -1,0 +1,226 @@
+{
+  "contract/env-without-value": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd",
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/write-page-plan.js --spec @<app-folder>/app-spec.json --working-dir <dir> [--env <orgUrl>] [--app <label>] [--languages <text>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/write-page-plan.js --spec @<app-folder>/app-spec.json --working-dir <dir> [--env <orgUrl>] [--app <label>] [--languages <text>]\n",
+    "files": {}
+  },
+  "contract/plan-path-is-a-folder": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "refusing to write the page plan to <RUN>/wd/app-builder-page-plan.md: it is not a plain file (a link, junction, hard link or folder). Remove it and re-run.\n",
+    "files": {}
+  },
+  "contract/spec-not-found": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: ENOENT: no such file or directory, open '<RUN>/app-spec.json'\n",
+    "files": {}
+  },
+  "contract/spec-only": {
+    "argv": [
+      "--spec",
+      "@app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/write-page-plan.js --spec @<app-folder>/app-spec.json --working-dir <dir> [--env <orgUrl>] [--app <label>] [--languages <text>]\n",
+    "files": {}
+  },
+  "contract/spec-unparseable": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/spec-with-bom": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/spec-without-value": {
+    "argv": [
+      "--spec",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --spec requires a value\nUsage: node scripts/write-page-plan.js --spec @<app-folder>/app-spec.json --working-dir <dir> [--env <orgUrl>] [--app <label>] [--languages <text>]\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/write-page-plan.js --spec @<app-folder>/app-spec.json --working-dir <dir> [--env <orgUrl>] [--app <label>] [--languages <text>]\n",
+    "files": {}
+  },
+  "contract/working-dir-is-a-file": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "refusing to write the page plan into <RUN>/wd: it exists and is not a directory\n",
+    "files": {}
+  },
+  "plan/changed-only": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Order Overview\",\"key\":\"overview\",\"file\":\"overview.tsx\",\"dataMode\":\"dataverse\",\"intent\":false},{\"name\":\"Order Detail\",\"key\":\"detail\",\"file\":\"detail.tsx\",\"dataMode\":\"dataverse\",\"intent\":false}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "aead720e1f69213d3c3b96e4fe3d21c4d9d766506e72fa25e8da5eff539e9d0f"
+    }
+  },
+  "plan/name-scope": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Revenue \\\"FY\\\"\",\"key\":\"straight-quote\",\"file\":\"straight-quote.tsx\",\"dataMode\":\"mock\",\"intent\":true},{\"name\":\"Clerk's Queue\",\"key\":\"apostrophe\",\"file\":\"apostrophe.tsx\",\"dataMode\":\"mock\",\"intent\":true},{\"name\":\"Revenue “FY”\",\"key\":\"typographic\",\"file\":\"typographic.tsx\",\"dataMode\":\"mock\",\"intent\":true}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "c6e77f2d31a3137d5ca91969707b334e3cae4ea5ce5f2a41034241aff74b770b"
+    }
+  },
+  "plan/orders-multipage": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Overview\",\"key\":\"overview\",\"file\":\"overview.tsx\",\"dataMode\":\"dataverse\",\"intent\":true},{\"name\":\"Order Detail\",\"key\":\"order-detail\",\"file\":\"order-detail.tsx\",\"dataMode\":\"dataverse\",\"intent\":true}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "928b868627e6a537d3f5d862bc3102f2108dd2a682fd35aa7b3ef92a89785eb4"
+    }
+  },
+  "plan/orders-rewrites-earlier-plan": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Overview\",\"key\":\"overview\",\"file\":\"overview.tsx\",\"dataMode\":\"dataverse\",\"intent\":true},{\"name\":\"Order Detail\",\"key\":\"order-detail\",\"file\":\"order-detail.tsx\",\"dataMode\":\"dataverse\",\"intent\":true}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "928b868627e6a537d3f5d862bc3102f2108dd2a682fd35aa7b3ef92a89785eb4"
+    }
+  },
+  "plan/orders-with-env-app-languages": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "Orders",
+      "--languages",
+      "English (1033) only"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Overview\",\"key\":\"overview\",\"file\":\"overview.tsx\",\"dataMode\":\"dataverse\",\"intent\":true},{\"name\":\"Order Detail\",\"key\":\"order-detail\",\"file\":\"order-detail.tsx\",\"dataMode\":\"dataverse\",\"intent\":true}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "d30e8f876e6293a3402f56dc86f8c5c3f843968dbff5b9c54d078b0dceb9aa2c"
+    }
+  },
+  "plan/page-roundtrip": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"planPath\":\"<RUN>/wd/app-builder-page-plan.md\",\"pages\":[{\"name\":\"Revenue \\\"FY\\\"\",\"key\":\"revenue\",\"file\":\"revenue.tsx\",\"dataMode\":\"dataverse\",\"intent\":true},{\"name\":\"Clerk's Guide\",\"key\":\"help\",\"file\":\"help.tsx\",\"dataMode\":\"mock\",\"intent\":true},{\"name\":\"Archived Orders\",\"key\":\"archive\",\"file\":\"archive.tsx\",\"dataMode\":\"dataverse\",\"intent\":true}]}\n",
+    "stderr": "",
+    "files": {
+      "wd/app-builder-page-plan.md": "69578e4229b5599a06fa4dc39f0728a531afe61588596c704514b04f665456a1"
+    }
+  },
+  "plan/project-tracker": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: buildPagePlan: the App Spec declares no pages[]\n",
+    "files": {}
+  },
+  "plan/support-desk": {
+    "argv": [
+      "--spec",
+      "@app-spec.json",
+      "--working-dir",
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: buildPagePlan: the App Spec declares no pages[]\n",
+    "files": {}
+  }
+}

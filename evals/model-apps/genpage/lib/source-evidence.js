@@ -1,6 +1,6 @@
 'use strict';
 
-const { blankNonCodePreservingTemplateExpressions } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankNonCodePreservingTemplateExpressions } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { jsxElements, unreadableElements } = require('./tsx-structure.js');
 const { transparentBoundary } = require('./page-error-canonical.js');
 

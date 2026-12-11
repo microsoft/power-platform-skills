@@ -1,0 +1,306 @@
+'use strict';
+// An owned deep copy of plain data, with no structuredClone and no JSON round trip, for values that cross from a host into the engine
+// (or between two runs) and must not be changed afterwards by whoever handed them over.
+//
+// Plain data is: null, booleans, strings, numbers, arrays, objects, and Uint8Array. For those the copy is what structuredClone gives,
+// with this realm's prototypes whatever realm the value came from. The edges, decided:
+//   kept      -0, NaN and ±Infinity (JSON would write 0 and null); '__proto__' as an own key, defined, never assigned (an assignment
+//             would set the copy's prototype); an object with no prototype stays one (structuredClone gives it Object.prototype, and a
+//             null-prototype object is usually a lookup table that must not inherit 'constructor' or 'toString').
+//   copied    a value reached by two paths becomes two copies, as JSON would make it (structuredClone keeps one), so no part of a
+//             copy is an alias of another; a Uint8Array, a Buffer included, becomes a plain Uint8Array of its own bytes (bytes.js).
+//   refused   (SUPPORT_NOT_PLAIN_DATA) undefined, anywhere — JSON would drop it from an object and write null in an array, and either
+//             silently changes what a caller meant; functions, symbols, BigInt; any object that is not an ordinary object or array (a
+//             class instance, Map, Set, Date, RegExp, Error, a boxed primitive, an Array subclass, any other typed array, ArrayBuffer,
+//             DataView, WeakMap, WeakRef …); an accessor property (reading it would run code); a non-enumerable property or a symbol
+//             key (a copy would drop it); an array hole, or an array property that is not an index.
+//   refused   (SUPPORT_CYCLE) a value that contains itself; (SUPPORT_TOO_DEEP) objects and arrays nested more than maxDepth deep;
+//             (SUPPORT_TOO_LARGE) more than maxNodes values in all; (SUPPORT_DETACHED_BYTES) a Uint8Array whose bytes cannot be
+//             read; (SUPPORT_NOT_PLAIN_DATA) a Uint8Array when the caller passed bytes: false, before any byte is copied;
+//             (SUPPORT_BAD_OPTION) a maxDepth that is not a whole number from 1 to MAX_DEPTH_LIMIT, a maxNodes that is not a whole
+//             number of at least 1, or a bytes, freeze, ownRealm or nullPrototype that is not a Boolean.
+//
+// ownRealm: true narrows plain data to THIS realm's: an object's prototype must be null or this realm's Object.prototype, an array's
+// this realm's Array.prototype, and bytes must inherit from this realm's Uint8Array.prototype — anything of another realm is refused
+// (SUPPORT_NOT_PLAIN_DATA), checked by identity before any member of the value is read. For a boundary whose contract is that the
+// other side hands over data already made in this realm (the sdk port's realm rule, ports/sdk.js), where copying a live graph of
+// another realm would accept what the contract excludes. Without it, another realm's plain data is copied as described here.
+// nullPrototype: false refuses an object with no prototype (SUPPORT_NOT_PLAIN_DATA). Nothing about such an object names its realm,
+// so ownRealm alone cannot tell a local lookup table from a live one of another realm; a boundary that must prove the realm of
+// what it admits (the sdk port's results, transport/read-only-session.js) passes it. Everywhere else the default keeps it.
+// The bound, by option: maxDepth alone (the default, DEFAULT_MAX_DEPTH) bounds nesting. maxNodes bounds the number of values —
+// every object, array and leaf counts one — and given without maxDepth it is the only bound: the walk is iterative, so any depth
+// within the budget is copied without exhausting the call stack, and the budget bounds the work and the copy's size whatever the
+// shape. Both together bound both. freeze: true freezes each object and array of the copy as soon as it is filled, so a caller
+// that wants a frozen copy does not walk it a second time (a byte copy is not frozen: a typed array's elements cannot be).
+//
+// What an object IS is read from its internal slots, never from its prototype alone, because a prototype can be changed after the
+// object is made: Object.setPrototypeOf(new Date(0), null) is still a Date, and copying it as an empty object loses the date. Each
+// brand is asked of the intrinsic that reads that slot (Map's size getter, RegExp's source getter, ArrayBuffer's byteLength …),
+// captured when this module loads; each throws for anything without the slot and runs no code of the value's. A Date, an Error and
+// the arguments object are told by Object.prototype.toString's built-in tag instead (https://tc39.es/ecma262/#sec-object.prototype.tostring
+// reads it from the [[DateValue]], [[ErrorData]] and [[ParameterMap]] slots): Error and arguments have no method that reads their slot,
+// and engine code names no member of Date but UTC and parse, because an alias of Date reaches the clock. The tag is read only once the
+// value is known to have no symbol key (so no Symbol.toStringTag of its own) and a null or Object.prototype prototype.
+// The prototype is then checked too, by what it is: an object's must be null or some realm's Object.prototype, an array's some realm's
+// Array.prototype. A realm's Object.prototype is recognised as an object with no prototype whose own `constructor` is a native function
+// named Object whose own non-writable `prototype` is it; a look-alike — a null-prototype `p` with `p.constructor = F` and
+// `F.prototype = p` — passed the old shape test and copied Object.create(p) as {}.
+//
+// The brand probes are a stated list, not an exhaustive one: the built-ins named above, and nothing else. Another exotic object whose
+// prototype was replaced — an Intl.Locale set to Object.prototype, say — has none of the slots probed and no own properties, so it is
+// copied as {}. So is a SharedArrayBuffer, a WeakRef or a FinalizationRegistry whose prototype was replaced: a host need not have
+// those constructors, so the engine does not name them to probe. The helper therefore requires ordinary data from the same runtime
+// (what JSON.parse or an object literal builds, and Uint8Array); with its own prototype every such object is refused, as above.
+// Not decidable in plain JavaScript, so not claimed: a Proxy cannot be told from its target, so one is read through its traps like any
+// object (a caller that may be handed one already runs code when it reads it); and a Promise, a generator or a built-in iterator whose
+// prototype was replaced has no side-effect-free brand check (Promise.prototype.then would read and call into the value), so one with
+// no own properties is copied as an empty object. With their own prototypes, all three are refused as above.
+//
+// The walk is iterative, with its own stack, so any depth up to maxDepth is copied without exhausting the call stack (15,000 nested
+// arrays used to throw an uncoded RangeError under maxDepth 15,001). maxDepth is capped at MAX_DEPTH_LIMIT so a caller cannot ask
+// for an unbounded walk.
+//
+// ADOPTED (adopt: true, with freeze: true and bytes: false): the value is its own copy, checked by the same walk and frozen in
+// place, object by object, instead of copied — the same refusals at the same paths, the same bounds, and a result that is the value
+// itself. It is for a value whose maker hands it over and keeps no reference to it, and that it made entirely of fresh objects
+// and lists of this realm, filled index by index and key by key with data properties (the Node host's encoding of a command
+// line's request, scripts/host/engine-node-core.js): the brand probes, which tell an exotic object whose prototype was replaced,
+// are skipped (such an object has no slot to find), and a list's keys are not listed (it has no key but its indices and length;
+// a hole is still refused index by index). A value it would copy is never adopted, so nothing a maker could change afterwards is
+// frozen or kept: the engine adopts only what its host has said it made (engine/create-with-profile.js, `ownedInputs`).
+//
+// MADE HERE (made: a WeakSet the caller keeps for one run): a frozen copy this module made (freeze: true, copied or adopted) holds
+// only objects and lists it made or adopted, and none can be changed, so none has a slot to find. Its top value and that value's
+// own members are put in `made` (a few entries per copy, held no longer than the copy), and a later copy, given the same set, OF
+// one of them — an operation's mutable copy of its frozen input, engine/snapshot.js — skips the brand probes for everything under
+// it: the same walk, the same checks, the same result, without throwing and catching up to thirteen TypeErrors per object (seconds
+// for a spec of a hundred thousand rows). The set is the caller's, never this module's, so one run's copies say nothing to another.
+
+const { SUPPORT_CODES, supportError } = require('./errors.js');
+const { isBytes, ownedCopy } = require('./bytes.js');
+
+const DEFAULT_MAX_DEPTH = 64;
+const MAX_DEPTH_LIMIT = 100000;
+
+const apply = Reflect.apply;
+const getter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
+// WeakSet's own methods, called on `made` by brand (see MADE HERE above), so a set whose methods were replaced runs no code.
+const WEAK_SET_HAS = WeakSet.prototype.has;
+const WEAK_SET_ADD = WeakSet.prototype.add;
+const objectToString = Object.prototype.toString;
+const isPrototypeOf = Object.prototype.isPrototypeOf;
+// Function.prototype.toString, reached as the prototype of Object (a function). The `Function` global is kept out of engine code,
+// statically and in the strict realm, because calling it makes code from text; this method only prints, and for a built-in function
+// ECMA-262 fixes what it prints (https://tc39.es/ecma262/#sec-function.prototype.tostring: `function Object() { [native code] }`).
+// No other check tells a realm's own Object or Array constructor from a class made to look like one without calling it.
+const functionToString = Object.getPrototypeOf(Object).toString;
+const NATIVE_OBJECT = /^function Object\(\) \{\s*\[native code\]\s*\}$/;
+const NATIVE_ARRAY = /^function Array\(\) \{\s*\[native code\]\s*\}$/;
+
+// [what the value is, the intrinsic that reads that slot, its arguments]; a call that does not throw means the value has the slot.
+// Only constructors every ECMAScript host has are named: SharedArrayBuffer, WeakRef and FinalizationRegistry are optional in a
+// host, and engine code does not name a global a host may lack, so those three are not probed (see the limits above).
+const BRANDS = Object.freeze([
+  ['a RegExp', getter(RegExp.prototype, 'source'), []],
+  ['a Map', getter(Map.prototype, 'size'), []],
+  ['a Set', getter(Set.prototype, 'size'), []],
+  ['a WeakMap', WeakMap.prototype.has, [{}]],
+  ['a WeakSet', WeakSet.prototype.has, [{}]],
+  ['a boxed number', Number.prototype.valueOf, []],
+  ['a boxed string', String.prototype.valueOf, []],
+  ['a boxed boolean', Boolean.prototype.valueOf, []],
+  ['a boxed symbol', Symbol.prototype.valueOf, []],
+  ['a boxed bigint', BigInt.prototype.valueOf, []],
+  ['an ArrayBuffer', getter(ArrayBuffer.prototype, 'byteLength'), []],
+  ['a DataView', getter(DataView.prototype, 'buffer'), []],
+  ['a typed array', getter(Object.getPrototypeOf(Uint8Array.prototype), 'buffer'), []],
+].map(Object.freeze));
+// Object.prototype.toString's built-in tags for slots read by no method above ('Array' and 'Function' are told apart before this).
+const TAGGED = Object.freeze({ '[object Date]': 'a Date', '[object Error]': 'an Error', '[object Arguments]': 'an arguments object' });
+
+function exoticBrand(value) {
+  for (const [what, read, args] of BRANDS) {
+    try {
+      apply(read, value, args);
+      return what;
+    } catch {
+      // Not this brand.
+    }
+  }
+  return TAGGED[apply(objectToString, value, [])];
+}
+
+// Whether `fn` is a realm's own Object or Array constructor and `proto` is its `prototype`: a native function (a user function, a
+// bound function and a Proxy all print otherwise) with that name, whose `prototype` is non-writable as the built-in's is.
+function isNativeConstructorOf(fn, nativePattern, proto) {
+  if (typeof fn !== 'function' || !nativePattern.test(apply(functionToString, fn, []))) return false;
+  const link = Object.getOwnPropertyDescriptor(fn, 'prototype');
+  return Boolean(link && 'value' in link && link.value === proto && !link.writable);
+}
+
+function ownConstructor(proto) {
+  const ctor = Object.getOwnPropertyDescriptor(proto, 'constructor');
+  return ctor && 'value' in ctor ? ctor.value : undefined;
+}
+
+function isObjectPrototype(proto) {
+  if (proto === Object.prototype) return true;
+  if (proto === null || Object.getPrototypeOf(proto) !== null) return false;
+  return isNativeConstructorOf(ownConstructor(proto), NATIVE_OBJECT, proto);
+}
+
+function isArrayPrototype(proto) {
+  if (proto === Array.prototype) return true;
+  if (proto === null || !Array.isArray(proto) || !isObjectPrototype(Object.getPrototypeOf(proto))) return false;
+  return isNativeConstructorOf(ownConstructor(proto), NATIVE_ARRAY, proto);
+}
+
+function refuse(code, message, path) {
+  return supportError(code, `${message} at ${path.length ? path.join('/') : 'the top'}`, { path: [...path] });
+}
+
+function dataDescriptor(source, key, path) {
+  const descriptor = Object.getOwnPropertyDescriptor(source, key);
+  if (!('value' in descriptor)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an accessor property is not plain data', path);
+  if (!descriptor.enumerable) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a non-enumerable property is not plain data', path);
+  return descriptor.value;
+}
+
+// The empty copy of the object or array `value` and the keys to fill it with, once `value` is known to be plain at this level.
+// Adopted (see `adopt` below), `value` is its own copy: the same checks of its prototype and keys, then `value` itself, unfilled.
+function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere) {
+  const proto = Object.getPrototypeOf(value);
+  if (proto === null && !nullPrototype) {
+    throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object with no prototype cannot be proven to be of this realm, so it is not plain data here', path);
+  }
+  if (ownRealm && proto !== null && proto !== Object.prototype && proto !== Array.prototype) {
+    throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a value of another realm (or no plain object of this one) is not plain data here', path);
+  }
+  // An adopted array was filled index by index, 0 to its length, by its maker and has no other key: its keys are not listed, so a
+  // list of n entries makes no n key strings beside it, and a hole is still refused, index by index, as it is filled.
+  const keys = adopt && Array.isArray(value) ? null : Reflect.ownKeys(value);
+  if (Array.isArray(value)) {
+    if (proto !== Array.prototype && (ownRealm || !isArrayPrototype(proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an Array subclass is not plain data', path);
+    const length = value.length;
+    // An array's own keys are its indices then 'length'; anything more is a property a copy would drop, anything less a hole.
+    if (!adopt && keys.length !== length + 1) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array with a hole or an extra property is not plain data', path);
+    return { copy: adopt ? value : new Array(length), keys: length, isArray: true };
+  }
+  if (keys.some((key) => typeof key === 'symbol')) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
+  if (proto !== null && !isObjectPrototype(proto)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
+  // An adopted object was made by its maker as {} or Object.create(null), and one under a frozen copy made here was made here (MADE
+  // HERE above): neither has an internal slot to probe for.
+  const brand = adopt || madeHere ? undefined : exoticBrand(value);
+  if (brand !== undefined) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${brand} is not plain data, whatever its prototype`, path);
+  return { copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false };
+}
+
+/**
+ * An owned deep copy of `value`, which must be plain data (see above).
+ * @template T
+ * @param {T} value
+ * @param {{ maxDepth?: number, maxNodes?: number, bytes?: boolean, freeze?: boolean, adopt?: boolean, made?: WeakSet<object> }} [options] maxDepth: how deep
+ *   objects and arrays may nest (at most MAX_DEPTH_LIMIT; default DEFAULT_MAX_DEPTH, or no depth bound when maxNodes is given);
+ *   maxNodes: how many values the copy may hold in all; bytes: false refuses a Uint8Array; freeze: true freezes each object and array
+ *   of the copy; adopt: true makes `value` its own copy (see ADOPTED below), and needs freeze: true and bytes: false;
+ *   made: the caller's record of the frozen copies made with it (see MADE HERE above)
+ * @returns {T}
+ */
+function clonePlain(value, options) {
+  const given = (key) => (options && options[key] !== undefined ? options[key] : undefined);
+  const maxNodes = given('maxNodes') === undefined ? Infinity : given('maxNodes');
+  if (maxNodes !== Infinity && (!Number.isSafeInteger(maxNodes) || maxNodes < 1)) {
+    throw supportError(SUPPORT_CODES.BAD_OPTION, 'maxNodes must be a whole number of at least 1');
+  }
+  const maxDepth = given('maxDepth') !== undefined ? given('maxDepth') : maxNodes === Infinity ? DEFAULT_MAX_DEPTH : Infinity;
+  if (given('maxDepth') !== undefined && (!Number.isSafeInteger(maxDepth) || maxDepth < 1 || maxDepth > MAX_DEPTH_LIMIT)) {
+    throw supportError(SUPPORT_CODES.BAD_OPTION, `maxDepth must be a whole number from 1 to ${MAX_DEPTH_LIMIT}`);
+  }
+  for (const key of ['bytes', 'freeze', 'ownRealm', 'nullPrototype', 'adopt']) {
+    if (given(key) !== undefined && typeof given(key) !== 'boolean') throw supportError(SUPPORT_CODES.BAD_OPTION, `${key} must be a Boolean`);
+  }
+  const bytes = given('bytes') !== false;
+  const freeze = given('freeze') === true;
+  const adopt = given('adopt') === true;
+  if (adopt && (!freeze || bytes)) throw supportError(SUPPORT_CODES.BAD_OPTION, 'adopt needs freeze: true and bytes: false');
+  const ownRealm = given('ownRealm') === true;
+  const nullPrototype = given('nullPrototype') !== false;
+  const made = given('made');
+  if (made !== undefined) {
+    try {
+      apply(WEAK_SET_HAS, made, [made]);
+    } catch {
+      throw supportError(SUPPORT_CODES.BAD_OPTION, 'made must be a WeakSet');
+    }
+  }
+  let nodes = 0;
+  // `path` names the value being looked at; `stack` holds one frame per object or array being filled, outermost first, and
+  // `ancestors` the same objects, so a value met again inside itself is a cycle and a value met twice elsewhere is two copies.
+  const path = [];
+  const stack = [];
+  const ancestors = new Set();
+  // The copy of a leaf, or the empty copy of an object or array, whose frame is then pushed to be filled.
+  const enter = (item) => {
+    nodes += 1;
+    if (nodes > maxNodes) throw refuse(SUPPORT_CODES.TOO_LARGE, `the value holds more than ${maxNodes} values`, path);
+    if (item === null || typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') return item;
+    if (typeof item !== 'object') throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${typeof item} is not plain data`, path);
+    if (isBytes(item)) {
+      if (!bytes) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'bytes are not accepted here', path);
+      if (ownRealm && !apply(isPrototypeOf, Uint8Array.prototype, [item])) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'bytes of another realm are not plain data here', path);
+      return ownedCopy(item);
+    }
+    if (ancestors.has(item)) throw refuse(SUPPORT_CODES.CYCLE, 'the value contains itself', path);
+    if (stack.length >= maxDepth) throw refuse(SUPPORT_CODES.TOO_DEEP, `objects and arrays nest more than ${maxDepth} deep`, path);
+    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere);
+    stack.push({ source: item, copy: shell.copy, keys: shell.keys, isArray: shell.isArray, next: 0 });
+    ancestors.add(item);
+    return shell.copy;
+  };
+  const madeHere = made !== undefined && value !== null && typeof value === 'object' && apply(WEAK_SET_HAS, made, [value]);
+  const root = enter(value);
+  while (stack.length) {
+    const frame = stack[stack.length - 1];
+    const count = frame.isArray ? frame.keys : frame.keys.length;
+    if (frame.next === count) {
+      stack.pop();
+      ancestors.delete(frame.source);
+      if (freeze) Object.freeze(frame.copy);
+      // Every frame but the root's was entered under a key of its parent, which its last value leaves on `path`.
+      if (stack.length) path.pop();
+      continue;
+    }
+    const at = frame.next;
+    frame.next += 1;
+    const depth = stack.length;
+    let item;
+    if (frame.isArray) {
+      path.push(at);
+      if (!Object.hasOwn(frame.source, at)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array hole is not plain data', path);
+      item = enter(dataDescriptor(frame.source, String(at), path));
+      if (!adopt) frame.copy[at] = item;
+    } else {
+      const key = frame.keys[at];
+      path.push(key);
+      item = enter(dataDescriptor(frame.source, key, path));
+      if (!adopt) Object.defineProperty(frame.copy, key, { value: item, enumerable: true, writable: true, configurable: true });
+    }
+    // A leaf is done at once; an object or array keeps its key on `path` until its own frame is filled.
+    if (stack.length === depth) path.pop();
+  }
+  if (made !== undefined && freeze && root !== null && typeof root === 'object' && !isBytes(root)) {
+    apply(WEAK_SET_ADD, made, [root]);
+    // An object's own members, not a list's entries: an input is an object of a few members, and a list of many would cost an
+    // entry each.
+    if (!Array.isArray(root)) {
+      for (const key of Object.keys(root)) {
+        const member = root[key];
+        if (member !== null && typeof member === 'object' && !isBytes(member)) apply(WEAK_SET_ADD, made, [member]);
+      }
+    }
+  }
+  return root;
+}
+
+module.exports = { clonePlain, isObjectPrototype, isArrayPrototype, DEFAULT_MAX_DEPTH, MAX_DEPTH_LIMIT };

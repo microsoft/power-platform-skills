@@ -1,0 +1,17 @@
+{
+  "id": "app.list",
+  "order": 130,
+  "module": "app-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.list": "on"
+  },
+  "hosting": {
+    "app.list": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

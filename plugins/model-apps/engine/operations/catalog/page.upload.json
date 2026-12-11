@@ -1,0 +1,19 @@
+{
+  "id": "page.upload",
+  "order": 370,
+  "module": "page-upload.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "page.upload": "on"
+  },
+  "hosting": {
+    "page.upload": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "page.upload": "its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's source files, base markers and turn records, which no host binds; offering page uploads to a hosted author is its own reviewed change"
+    }
+  }
+}

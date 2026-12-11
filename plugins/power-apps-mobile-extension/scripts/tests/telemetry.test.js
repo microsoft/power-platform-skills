@@ -14,7 +14,7 @@ const { run: control } = require("../telemetry-config");
 const { spawnSync } = require("node:child_process");
 const https = require("node:https");
 const { EventEmitter } = require("node:events");
-const { appendLocal, pruneOldSessions, ROTATE_BYTES } = require("../lib/telemetry/lib/local-log");
+const { appendLocal, pruneOldSessions, ROTATE_BYTES, PRUNE_STATE_FILE } = require("../lib/telemetry/lib/local-log");
 
 function fixture(context, disabled = false) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pam-telemetry-test-"));
@@ -511,6 +511,8 @@ test("mirror cleanup prunes stale sessions and rollover preserves old contents",
   const old = path.join(sessions, "test-session", "events.jsonl");
   const staleTime = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
   fs.utimesSync(old, staleTime, staleTime);
+  // The first session already ran this interval's sweep; forget it so the next is due.
+  fs.rmSync(path.join(sessions, PRUNE_STATE_FILE), { force: true });
   appendLocal({ data: { ...sample(), sessionId: "new-session" } }, options);
   assert.ok(!fs.existsSync(old));
   const recent = path.join(sessions, "new-session", "events.jsonl");

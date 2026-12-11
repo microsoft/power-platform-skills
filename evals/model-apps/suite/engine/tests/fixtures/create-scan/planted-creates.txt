@@ -1,0 +1,11 @@
+// A planted file for the create register's scan (engine/tests/create-kinds-register.test.js): it is never loaded or
+// run, only read as text, to prove the scan reports creating calls that have no register entry. Kept as .txt so no
+// module rule or loader treats it as source.
+async function plant(sdk, provision, ctx, ports) {
+  await sdk.createRecordsBulk('contoso_ticket', [{ contoso_name: 'a' }]);
+  await provision.addSolutionComponent({ componentId: '00000000-0000-0000-0000-000000000001', componentType: 1, solutionUniqueName: 'Contoso' });
+  await ctx.sdk.seedRecordGraph([], {});
+  await ports.environment.createSolution({ uniquename: 'Contoso' });
+  await ports.environment.queryRecords('solution', {});
+  await sdk.queryRecords('contoso_ticket', {});
+}

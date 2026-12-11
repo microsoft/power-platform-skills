@@ -24,7 +24,8 @@ hook (~5ms when disabled, ~3-5s otherwise — incl. when the user opted out)
   │
   └─ fireAndForget(event, opts)         ← shared/telemetry/lib/emit-spawn.js
        │
-       └─ spawn(emit-dispatcher.js, detached)   ← runs in background
+       └─ spawn(emit-dispatcher.js, detached)   ← runs in background, in the root of its own drive
+                                                   (never the caller's folder, which it would keep locked on Windows)
             ├─ read ikey.json (null/unreadable → HARD OFF)
             ├─ kill switch (cfg.disabled) → exit   ← HARD OFF: no local log, no POST
             ├─ sanitizeData (FIELD_TYPES allowlist)
@@ -52,8 +53,41 @@ diagnostic mirror — so an opted-out run still writes the session's `events.jso
 The mirror is laid out per-plugin, per-session at
 `~/.power-platform-skills/telemetry/<pluginName>/sessions/<sessionId>/events.jsonl`,
 so a user can hand over one self-contained file per problem. Session directories
-older than 14 days are pruned best-effort whenever a new session starts, and an
-individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
+older than 14 days are pruned best-effort: when a new session starts and the last
+sweep is at least 15 minutes old, one sweep runs. A sweep that starts a new pass reads
+the next part of the sessions folder's listing (up to 100,000 entries), first skipping,
+by name only, the entries earlier passes already read; when the listing reaches its end,
+the next pass starts again from the top. Each sweep checks up to 2,000 directories, and
+whatever it does not reach is saved to `.prune-queue`, so the next sweep resumes there
+without reading the folder again. The queue holds folder names only (about 4 MB for
+100,000 typical session ids), is written only when a pass needs more than one sweep, and is
+deleted when the pass finishes; a queue that could not be deleted is removed by the
+next sweep. Everything one sweep does, listing and skipping included, stops after
+about 250 ms; the budget is checked between file operations, so one slow operation
+(for example removing a large folder) can overrun it. When no sweep is due, retention
+adds one small file read to a new session. A session directory is removed only when
+its `events.jsonl` is older than 14 days, or, if it has none, the directory itself is;
+a directory whose `events.jsonl` is a link, a folder or anything else that is not a
+regular file is kept. On a machine with more session directories than one sweep
+covers, an expired directory can remain past 14 days until a pass reaches it. Every
+directory is reached within one trip through the listing only if the listing order
+stays the same between passes; if the order changes, coverage is best-effort. A
+sessions folder so large or slow that a sweep cannot even skip to where the last pass
+stopped within its budget is cleaned only as far as one sweep reads. Besides the queue,
+the sweep keeps `.prune-state.json` (time of the last sweep and where to continue) and
+`.prune.lock`. The lock only avoids duplicate work: a run releases only its own lock,
+though a run paused for more than five minutes between checking and removing it can
+remove a newer run's lock. Two sweeps that overlap are harmless; neither removes
+anything a single sweep would keep. A lock left by a run that stopped, a state file or
+lock dated in the future after a clock change, or a state file that cannot be parsed
+does not hold clean-up off. These files are written complete under a temporary name
+and then renamed (the lock: linked) into place, and are checked without following links
+just before each use (a check another process could race; this clean-up does not
+defend against that). If something other
+than a regular file (a folder, a link) is at one of their names, clean-up is skipped
+and that object is left alone. A session entry that is a link or junction is never
+followed or removed.
+An individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
 
 ### Current adopters
 
@@ -372,6 +406,7 @@ Every module exposes injectable test seams via `opts._xxx` properties so tests r
 - `agent-info.js` — `opts._exec` swaps `execFileSync`
 - `emit-from-prompt.js` — `opts._emit`, `opts._readPacAuth`, `opts._readAgentInfo`
 - `emit-dispatcher.js` — `POWER_PLATFORM_SKILLS_FAKE_HTTPS` env var captures the would-be POST to a probe file; `POWER_PLATFORM_SKILLS_IKEY` / `POWER_PLATFORM_SKILLS_COLLECTOR` bypass resolver.js / static-key resolution
+- `local-log.js` — `pruneOldSessions(configDir, plugin, now, { _maxEntries, _maxListed, _timeBudgetMs })` runs one sweep at a chosen time and budget
 - `session.js` — `_resetCache()` clears the per-process session-id cache between tests; `getSessionId(override)` accepts an explicit id (no filesystem state to redirect)
 
 Follow this pattern for any new module.

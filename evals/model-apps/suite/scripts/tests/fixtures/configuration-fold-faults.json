@@ -1,0 +1,2780 @@
+{
+  "library:lost": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body c01e9f4860044559",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_Site create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_List CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site"
+        ]
+      },
+      "sha": "4b432d5be1cccb47"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body f9ea3d0944f3047e",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_List create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "653ee888e82becb2"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body 80416fdc5896ee4b",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase update",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "4ae98f5b1870b5fc"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body ebfdc5e4cdd5fb31",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase ENVIRONMENT_VARIABLE_VALUE_UNSETTLED "
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase"
+        ]
+      },
+      "sha": "a24ca02ee77451fb"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 58f81776893bccdc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ]
+      },
+      "sha": "4246ddfe5abde92e"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body cd3a96cde9fcb76a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ]
+      },
+      "sha": "8dc4b58fff30239d"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /duplicaterules body 5f87649d65c15d78",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ]
+      },
+      "sha": "b5b7be0ecb7acddd"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "a70de863c768d1ec"
+    },
+    {
+      "at": 9,
+      "faulted": "PATCH /solutions(<g1>) body bd9251b1257673a6",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [
+          "solutionVersion ContosoSol CONFIGURATION_WRITE_UNKNOWN CONNECTION_ERROR"
+        ],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "ebabd3b3c7c0c06a"
+    }
+  ],
+  "library:401": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body c01e9f4860044559",
+      "first": {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_Site create-outcome-unknown CONNECTION_ERROR"
+        ],
+        "refused": [
+          "environmentVariable contoso_List CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "sha": "60309aeb66bd5704"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body f9ea3d0944f3047e",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_List create-outcome-unknown CONNECTION_ERROR"
+        ],
+        "refused": [
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site"
+        ]
+      },
+      "sha": "54f8c5d1c9531c95"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body 80416fdc5896ee4b",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown CONNECTION_ERROR"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "1e8ad02a55153578"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body ebfdc5e4cdd5fb31",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase ENVIRONMENT_VARIABLE_VALUE_UNSETTLED "
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase update",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "0755f60270086c38"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 58f81776893bccdc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [
+          "connectionReference contoso_sp CONNECTION_ERROR"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "b73a1a4e4adad7b4"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body cd3a96cde9fcb76a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g10>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [
+          "customApi contoso_Calc CONNECTION_ERROR"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "15b01c872aa650df"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /duplicaterules body 5f87649d65c15d78",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown CONNECTION_ERROR"
+        ],
+        "refused": [
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g2>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ]
+      },
+      "sha": "2389e19fda464a1e"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "32bf3c7375a5a25a"
+    },
+    {
+      "at": 9,
+      "faulted": "PATCH /solutions(<g1>) body bd9251b1257673a6",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "solutionVersion ContosoSol CONNECTION_ERROR"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ]
+      },
+      "sha": "eabc0e13683da363"
+    }
+  ],
+  "library:412": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body c01e9f4860044559",
+      "first": {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_Site create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "environmentVariable contoso_List CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "sha": "2ea7451649a2e039"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body f9ea3d0944f3047e",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_List create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site"
+        ]
+      },
+      "sha": "672177325aefe427"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body 80416fdc5896ee4b",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "160f7e23a89771bd"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body ebfdc5e4cdd5fb31",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase ENVIRONMENT_VARIABLE_VALUE_UNSETTLED "
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase update",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "0755f60270086c38"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 58f81776893bccdc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase"
+        ]
+      },
+      "sha": "62d66e5c2b36a2f3"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body cd3a96cde9fcb76a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ]
+      },
+      "sha": "f43437d6cbddd83f"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /duplicaterules body 5f87649d65c15d78",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown ARTIFACT_ALREADY_EXISTS"
+        ],
+        "refused": [
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g2>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ]
+      },
+      "sha": "cf1f8641d6bf0153"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "32bf3c7375a5a25a"
+    },
+    {
+      "at": 9,
+      "faulted": "PATCH /solutions(<g1>) body bd9251b1257673a6",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [
+          "solutionVersion ContosoSol CONFIGURATION_WRITE_UNKNOWN VERSION_CONFLICT"
+        ],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ]
+      },
+      "sha": "9c4a6a50ed940cd6"
+    }
+  ],
+  "library:429": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body c01e9f4860044559",
+      "first": {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_Site create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_List CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "sha": "2d2de3515e15255b"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body f9ea3d0944f3047e",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_List create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site"
+        ]
+      },
+      "sha": "d71ac7b11be3eb68"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body 80416fdc5896ee4b",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "5504a0ba9833a428"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body ebfdc5e4cdd5fb31",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase ENVIRONMENT_VARIABLE_VALUE_UNSETTLED "
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase update",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "0755f60270086c38"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 58f81776893bccdc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase"
+        ]
+      },
+      "sha": "f42a840775912688"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body cd3a96cde9fcb76a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ]
+      },
+      "sha": "ee4fd321c8fee4ad"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /duplicaterules body 5f87649d65c15d78",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g2>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ]
+      },
+      "sha": "7f8efabd19aac7cf"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "32bf3c7375a5a25a"
+    },
+    {
+      "at": 9,
+      "faulted": "PATCH /solutions(<g1>) body bd9251b1257673a6",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [
+          "solutionVersion ContosoSol CONFIGURATION_WRITE_UNKNOWN CONNECTION_ERROR"
+        ],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ]
+      },
+      "sha": "5092da0ef7a289c4"
+    }
+  ],
+  "library:500": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body c01e9f4860044559",
+      "first": {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_Site create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_List CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "sha": "2d2de3515e15255b"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body f9ea3d0944f3047e",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_List create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "environmentVariable contoso_ApiBase CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site"
+        ]
+      },
+      "sha": "d71ac7b11be3eb68"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body 80416fdc5896ee4b",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "5504a0ba9833a428"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body ebfdc5e4cdd5fb31",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "environmentVariable contoso_ApiBase ENVIRONMENT_VARIABLE_VALUE_UNSETTLED "
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase update",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List"
+        ]
+      },
+      "sha": "0755f60270086c38"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 58f81776893bccdc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g8>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase"
+        ]
+      },
+      "sha": "f42a840775912688"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body cd3a96cde9fcb76a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ]
+      },
+      "sha": "ee4fd321c8fee4ad"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /duplicaterules body 5f87649d65c15d78",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown PUSH_OUTCOME_UNKNOWN"
+        ],
+        "refused": [
+          "solutionVersion ContosoSol CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g2>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ]
+      },
+      "sha": "7f8efabd19aac7cf"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create",
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email",
+          "solutionVersion ContosoSol"
+        ]
+      },
+      "sha": "1ae6663edf590b69"
+    },
+    {
+      "at": 9,
+      "faulted": "PATCH /solutions(<g1>) body bd9251b1257673a6",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g7>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_Site create",
+          "environmentVariable contoso_List create",
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [
+          "solutionVersion ContosoSol CONFIGURATION_WRITE_UNKNOWN CONNECTION_ERROR"
+        ],
+        "refused": [],
+        "unchanged": []
+      },
+      "next": {
+        "writes": [
+          "PATCH /solutions(<g1>) 204"
+        ],
+        "saved": [
+          "solutionVersion ContosoSol update"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_Site",
+          "environmentVariable contoso_List",
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ]
+      },
+      "sha": "5092da0ef7a289c4"
+    }
+  ],
+  "runtime:lost": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body 803db0c2a02e6f35",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e1c138984c607e10"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body 35bbfaf0a04c86ec",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g10>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "ec40a22b93cad1f9"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body bcfe859140262eb0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "7fd65f0a4693b13a"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body bff855c1f1f5e1dc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "9907608580cab9ee"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 2626b088ed058cfe",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "c29a2a468737381e"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body 5c4ef856f7d56cf0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "b3a090b50191951f"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /customapirequestparameters body 569c30ad7471c833",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "9835f69e9c6987a3"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /customapirequestparameters body aaa4dd0936454149",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "a39d783cde9879e6"
+    },
+    {
+      "at": 9,
+      "faulted": "POST /customapiresponseproperties body f4eccfbd3cc4fd14",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "a59e3ac284a8ff65"
+    },
+    {
+      "at": 10,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "2cca2970b0ae619c"
+    },
+    {
+      "at": 11,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "671ce93d163672bb"
+    },
+    {
+      "at": 12,
+      "faulted": "POST /AddSolutionComponent body d7c8f9f937e589bc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "26fc38868a4f58e2"
+    },
+    {
+      "at": 13,
+      "faulted": "POST /duplicaterules body 1461b5c4d594ccfb",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "7f51805f000b241a"
+    },
+    {
+      "at": 14,
+      "faulted": "POST /duplicateruleconditions body bdabda1500097069",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "89a9559a557cf6a0"
+    },
+    {
+      "at": 15,
+      "faulted": "POST /AddSolutionComponent body dceab1468e9e2f95",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e2aa9543c5dc5370"
+    },
+    {
+      "at": 16,
+      "faulted": "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "halt": {
+          "code": "configuration-create-publication-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "daeb15226152f66f"
+    }
+  ]
+}

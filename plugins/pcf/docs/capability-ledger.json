@@ -1,0 +1,497 @@
+{
+  "about": "Every capability the PCF plugin's local CLI has today. See AGENTS.md, \"Capability ledger\".",
+  "documented": {
+    "Toolchain doctor and compatibility matrix": {
+      "status": "🧪 tested",
+      "servedBy": ["script:pcf-doctor.js"],
+      "tests": ["scripts/tests/pcf-doctor.test.js"]
+    },
+    "Templates": {
+      "status": "🧪 tested",
+      "servedBy": ["script:pcf-scaffold.js", "script:pcf-ci-build.js"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js", "scripts/tests/pcf-ci-build.test.js"]
+    },
+    "Recipes": {
+      "status": "🧪 tested, with partial live evidence",
+      "servedBy": ["script:pcf-scaffold.js", "script:pcf-ci-build.js"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js", "scripts/tests/pcf-ci-build.test.js"]
+    },
+    "Intent, plan and scaffold": {
+      "status": "🧪 tested",
+      "servedBy": ["script:write-pcf-plan.js", "script:pcf-scaffold.js"],
+      "tests": ["scripts/tests/pcf-intent.test.js", "scripts/tests/pcf-scaffold.test.js"]
+    },
+    "Quality gates": {
+      "status": "🧪 tested",
+      "servedBy": ["script:pcf-gates.js", "script:lint-pcf.js", "script:pcf-build.js"],
+      "tests": ["scripts/tests/pcf-gates.test.js", "scripts/tests/pcf-lint-cli.test.js"]
+    },
+    "Doctor and upgrade": {
+      "status": "🧪 tested",
+      "servedBy": ["script:pcf-doctor.js", "script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-doctor.test.js", "scripts/tests/pcf-upgrade.test.js"]
+    },
+    "Deploy": {
+      "status": "✅ verified live",
+      "servedBy": ["script:check-auth.js", "script:pcf-push.js"],
+      "tests": ["scripts/tests/pcf-push.test.js", "scripts/tests/pcf-check-auth.test.js"]
+    },
+    "Binding verification": {
+      "status": "mixed evidence",
+      "servedBy": ["script:verify-pcf.js"],
+      "tests": ["scripts/tests/pcf-verify-cli.test.js"]
+    },
+    "Inventory and where-used": {
+      "status": "✅ verified live",
+      "servedBy": ["script:pcf-inventory.js"],
+      "tests": ["scripts/tests/pcf-inventory.test.js"]
+    },
+    "Power Pages": {
+      "status": "🧪 tested and 📋 guided",
+      "servedBy": ["script:pcf-gates.js", "script:lint-pcf.js"],
+      "tests": ["scripts/tests/pcf-gates.test.js", "scripts/tests/pcf-lint-cli.test.js"]
+    },
+    "Canvas apps": {
+      "status": "📋 guided",
+      "servedBy": ["script:pcf-gates.js", "script:pcf-push.js"],
+      "tests": ["scripts/tests/pcf-gates.test.js", "scripts/tests/pcf-push.test.js"]
+    },
+    "Unattended mode": {
+      "status": "🧪 tested",
+      "servedBy": ["script:resolve-interaction-mode.js"],
+      "tests": ["scripts/tests/pcf-exit-writes-inventory.test.js"]
+    },
+    "Not covered in this release": {
+      "status": "",
+      "kind": "guidance"
+    },
+    "Known limitations": {
+      "status": "",
+      "kind": "guidance"
+    }
+  },
+  "scripts": {
+    "check-auth.js": {
+      "servedBy": ["script:check-auth.js"],
+      "flags": ["env", "require-pac"],
+      "tests": ["scripts/tests/pcf-check-auth.test.js"],
+      "passedBy": {
+        "--env": "scripts/tests/pcf-check-auth.test.js",
+        "--require-pac": "scripts/tests/pcf-check-auth.test.js"
+      },
+      "untestedFlags": [],
+      "note": "Also takes the environment URL as its one positional argument."
+    },
+    "check-version.js": {
+      "servedBy": ["script:check-version.js"],
+      "sourceFlags": [],
+      "notFlags": [],
+      "tests": ["scripts/tests/pcf-check-version.test.js"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Takes no flags; the --show-prefix and --quiet in its source are git's."
+    },
+    "lint-pcf.js": {
+      "servedBy": ["script:lint-pcf.js"],
+      "flags": ["manifest", "project", "hosts", "against", "strict"],
+      "tests": ["scripts/tests/pcf-lint-cli.test.js"],
+      "passedBy": {
+        "--manifest": "scripts/tests/pcf-cli-json-contract.test.js",
+        "--project": "scripts/tests/pcf-cli-json-contract.test.js",
+        "--hosts": "scripts/tests/pcf-lint-cli.test.js",
+        "--against": "scripts/tests/pcf-lint-cli.test.js",
+        "--strict": "scripts/tests/pcf-lint-cli.test.js"
+      },
+      "untestedFlags": []
+    },
+    "pcf-build.js": {
+      "servedBy": ["script:pcf-build.js"],
+      "flags": ["project", "mode", "no-clean"],
+      "tests": ["scripts/tests/pcf-build.test.js"],
+      "passedBy": {
+        "--project": "scripts/tests/pcf-build.test.js",
+        "--no-clean": "scripts/tests/pcf-build.test.js"
+      },
+      "untestedFlags": ["--mode"]
+    },
+    "pcf-ci-build.js": {
+      "servedBy": ["script:pcf-ci-build.js"],
+      "flags": ["all", "templates", "template", "recipe", "latest", "keep", "package", "npm-cli"],
+      "tests": ["scripts/tests/pcf-ci-build.test.js"],
+      "passedBy": {
+        "--all": "scripts/tests/pcf-ci-build.test.js",
+        "--templates": "scripts/tests/pcf-ci-build.test.js",
+        "--latest": "scripts/tests/pcf-cli-flags.test.js",
+        "--keep": "scripts/tests/pcf-cli-flags.test.js"
+      },
+      "untestedFlags": ["--npm-cli", "--package", "--recipe", "--template"]
+    },
+    "pcf-doctor.js": {
+      "servedBy": ["script:pcf-doctor.js"],
+      "flags": ["project", "hosts", "needs", "npm-cli"],
+      "tests": ["scripts/tests/pcf-doctor.test.js"],
+      "passedBy": {
+        "--project": "scripts/tests/pcf-cli-json-contract.test.js",
+        "--hosts": "scripts/tests/pcf-doctor.test.js",
+        "--needs": "scripts/tests/pcf-doctor.test.js",
+        "--npm-cli": "scripts/tests/pcf-doctor.test.js"
+      },
+      "untestedFlags": []
+    },
+    "pcf-gates.js": {
+      "servedBy": ["script:pcf-gates.js"],
+      "flags": ["project", "hosts", "skip"],
+      "tests": ["scripts/tests/pcf-gates.test.js"],
+      "passedBy": {
+        "--project": "scripts/tests/pcf-gates.test.js",
+        "--hosts": "scripts/tests/pcf-skill-docs.test.js",
+        "--skip": "scripts/tests/pcf-gates.test.js"
+      },
+      "untestedFlags": []
+    },
+    "pcf-inventory.js": {
+      "servedBy": ["script:pcf-inventory.js"],
+      "flags": ["env", "control", "include-managed", "where-used", "workspace"],
+      "tests": ["scripts/tests/pcf-inventory.test.js"],
+      "passedBy": {
+        "--env": "scripts/tests/pcf-inventory.test.js",
+        "--control": "scripts/tests/pcf-inventory.test.js",
+        "--include-managed": "scripts/tests/pcf-inventory.test.js",
+        "--where-used": "scripts/tests/pcf-inventory.test.js",
+        "--workspace": "scripts/tests/pcf-inventory.test.js"
+      },
+      "untestedFlags": [],
+      "note": "--workspace is accepted and ignored: pcf opens no SDK workspace and writes no .maker-workspace folder."
+    },
+    "pcf-push.js": {
+      "servedBy": ["script:pcf-push.js"],
+      "flags": ["project", "env", "solution", "publisher-prefix", "incremental", "verbosity", "allow-dev-bundle", "no-verify"],
+      "tests": ["scripts/tests/pcf-push.test.js"],
+      "passedBy": {
+        "--project": "scripts/tests/pcf-push.test.js",
+        "--env": "scripts/tests/pcf-push.test.js",
+        "--solution": "scripts/tests/pcf-push.test.js",
+        "--publisher-prefix": "scripts/tests/pcf-push.test.js",
+        "--incremental": "scripts/tests/pcf-push.test.js",
+        "--verbosity": "scripts/tests/pcf-push.test.js",
+        "--allow-dev-bundle": "scripts/tests/pcf-push.test.js",
+        "--no-verify": "scripts/tests/pcf-push.test.js"
+      },
+      "untestedFlags": []
+    },
+    "pcf-scaffold.js": {
+      "servedBy": ["script:pcf-scaffold.js"],
+      "flags": ["template", "namespace", "name", "out", "recipe", "hosts", "display-name", "description", "install", "list", "npm-cli"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js"],
+      "passedBy": {
+        "--template": "scripts/tests/pcf-scaffold.test.js",
+        "--namespace": "scripts/tests/pcf-scaffold.test.js",
+        "--name": "scripts/tests/pcf-scaffold.test.js",
+        "--out": "scripts/tests/pcf-scaffold.test.js",
+        "--recipe": "scripts/tests/pcf-scaffold.test.js",
+        "--install": "scripts/tests/pcf-scaffold.test.js",
+        "--list": "scripts/tests/pcf-scaffold.test.js",
+        "--npm-cli": "scripts/tests/pcf-scaffold.test.js"
+      },
+      "untestedFlags": ["--description", "--display-name", "--hosts"]
+    },
+    "pcf-upgrade.js": {
+      "servedBy": ["script:pcf-upgrade.js"],
+      "flags": ["project", "hosts", "apply", "steps", "allow-dirty", "no-install", "npm-cli"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"],
+      "passedBy": {
+        "--project": "scripts/tests/pcf-upgrade.test.js",
+        "--hosts": "scripts/tests/pcf-upgrade.test.js",
+        "--apply": "scripts/tests/pcf-upgrade.test.js",
+        "--steps": "scripts/tests/pcf-upgrade.test.js",
+        "--allow-dirty": "scripts/tests/pcf-upgrade.test.js",
+        "--no-install": "scripts/tests/pcf-upgrade.test.js"
+      },
+      "untestedFlags": ["--npm-cli"]
+    },
+    "resolve-interaction-mode.js": {
+      "servedBy": ["script:resolve-interaction-mode.js"],
+      "sourceFlags": ["non-interactive"],
+      "flagSource": ["scripts/host/interaction-mode.js"],
+      "notFlags": [],
+      "tests": ["scripts/tests/pcf-exit-writes-inventory.test.js"],
+      "passedBy": {},
+      "untestedFlags": ["--non-interactive"]
+    },
+    "run-tests.js": {
+      "servedBy": ["script:run-tests.js"],
+      "sourceFlags": [],
+      "notFlags": [],
+      "tests": ["scripts/tests/pcf-exit-writes-inventory.test.js", "scripts/tests/run-tests.test.js"],
+      "passedBy": {},
+      "untestedFlags": [],
+      "note": "Takes no flags; runs every *.test.js under scripts/tests (its --test is node's)."
+    },
+    "telemetry-config.js": {
+      "servedBy": ["script:telemetry-config.js"],
+      "flags": ["action"],
+      "tests": ["scripts/tests/telemetry-control.test.js"],
+      "passedBy": {
+        "--action": "scripts/tests/telemetry-control.test.js"
+      },
+      "untestedFlags": [],
+      "note": "--action takes on, off or status; positional arguments are refused."
+    },
+    "verify-pcf.js": {
+      "servedBy": ["script:verify-pcf.js"],
+      "flags": ["env", "control", "version", "table", "form", "column", "control-id", "clients", "param", "intent", "workspace"],
+      "tests": ["scripts/tests/pcf-verify-cli.test.js"],
+      "passedBy": {
+        "--env": "scripts/tests/pcf-printers-whole-before-exit.test.js",
+        "--control": "scripts/tests/pcf-result-whole-before-exit.test.js",
+        "--version": "scripts/tests/pcf-verify-cli.test.js",
+        "--table": "scripts/tests/pcf-result-whole-before-exit.test.js",
+        "--form": "scripts/tests/pcf-result-whole-before-exit.test.js",
+        "--column": "scripts/tests/pcf-result-whole-before-exit.test.js",
+        "--clients": "scripts/tests/pcf-verify-cli.test.js",
+        "--param": "scripts/tests/pcf-verify-cli.test.js",
+        "--intent": "scripts/tests/pcf-skill-docs.test.js",
+        "--workspace": "scripts/tests/pcf-verify-cli.test.js"
+      },
+      "untestedFlags": ["--control-id"],
+      "note": "--workspace is accepted and ignored: pcf opens no SDK workspace and writes no .maker-workspace folder."
+    },
+    "write-pcf-plan.js": {
+      "servedBy": ["script:write-pcf-plan.js"],
+      "flags": ["intent", "manifest", "out"],
+      "tests": ["scripts/tests/pcf-intent.test.js"],
+      "passedBy": {
+        "--intent": "scripts/tests/pcf-intent.test.js",
+        "--manifest": "scripts/tests/pcf-skill-docs.test.js",
+        "--out": "scripts/tests/pcf-intent.test.js"
+      },
+      "untestedFlags": []
+    }
+  },
+  "hooks": {
+    "PreToolUse Skill|skill › hooks/run-skill-pretool-telemetry.js": {
+      "servedBy": ["hook:hooks/run-skill-pretool-telemetry.js"],
+      "tests": ["scripts/tests/telemetry-hook-pretool.test.js"]
+    },
+    "PreToolUse Write|Edit|MultiEdit › hooks/validate-write-safety.js": {
+      "servedBy": ["hook:hooks/validate-write-safety.js"],
+      "tests": ["scripts/tests/validate-write-safety.test.js"]
+    },
+    "UserPromptSubmit › hooks/run-user-prompt-telemetry.js": {
+      "servedBy": ["hook:hooks/run-user-prompt-telemetry.js"],
+      "tests": ["scripts/tests/telemetry-hook-userprompt.test.js"]
+    }
+  },
+  "journeys": {
+    "pcf/SKILL.md › Critical startup": {
+      "kind": "guidance"
+    },
+    "pcf/SKILL.md › Routing": {
+      "kind": "guidance"
+    },
+    "pcf/SKILL.md › Modes — detect, then confirm": {
+      "kind": "guidance"
+    },
+    "pcf/SKILL.md › Phase 0 — preflight": {
+      "kind": "journey",
+      "servedBy": ["script:check-auth.js", "script:pcf-doctor.js"],
+      "tests": ["scripts/tests/pcf-check-auth.test.js", "scripts/tests/pcf-doctor.test.js"]
+    },
+    "pcf/SKILL.md › Phase 1 — design → intent → plan approval": {
+      "kind": "journey",
+      "servedBy": ["script:write-pcf-plan.js"],
+      "tests": ["scripts/tests/pcf-intent.test.js"]
+    },
+    "pcf/SKILL.md › Phase 2 — scaffold": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-scaffold.js"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js"]
+    },
+    "pcf/SKILL.md › Phase 3 — implement": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/SKILL.md › Phase 4 — gates loop": {
+      "kind": "journey",
+      "servedBy": ["script:lint-pcf.js", "script:pcf-build.js", "script:pcf-gates.js"],
+      "tests": ["scripts/tests/pcf-result-whole-before-exit.test.js", "scripts/tests/pcf-build.test.js", "scripts/tests/pcf-gates.test.js"]
+    },
+    "pcf/SKILL.md › Phase 5 — Pages compatibility gate": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-gates.js", "script:pcf-push.js"],
+      "tests": ["scripts/tests/pcf-gates.test.js", "scripts/tests/pcf-push.test.js"]
+    },
+    "pcf/SKILL.md › Phase 6 — deploy": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-push.js"],
+      "tests": ["scripts/tests/pcf-push.test.js"]
+    },
+    "pcf/SKILL.md › Phase 7 — bind": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/SKILL.md › Phase 8 — verify and optional runtime check": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-inventory.js", "script:verify-pcf.js"],
+      "tests": ["scripts/tests/pcf-inventory.test.js", "scripts/tests/pcf-result-whole-before-exit.test.js"]
+    },
+    "pcf/SKILL.md › Phase 9 — Pages site configuration and canvas setup": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/SKILL.md › Upgrade and inventory shortcuts": {
+      "kind": "journey",
+      "servedBy": ["script:lint-pcf.js", "script:pcf-inventory.js"],
+      "tests": ["scripts/tests/pcf-result-whole-before-exit.test.js", "scripts/tests/pcf-inventory.test.js"]
+    },
+    "pcf/SKILL.md › Reporting and evidence levels": {
+      "kind": "guidance"
+    },
+    "pcf/create-flow.md › 1. Design questions": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-scaffold.js"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js"]
+    },
+    "pcf/create-flow.md › 2. Write `pcf-intent.json`": {
+      "kind": "journey",
+      "servedBy": ["script:write-pcf-plan.js"],
+      "tests": ["scripts/tests/pcf-intent.test.js"]
+    },
+    "pcf/create-flow.md › 3. Render and approve the plan": {
+      "kind": "journey",
+      "servedBy": ["script:write-pcf-plan.js"],
+      "tests": ["scripts/tests/pcf-intent.test.js"]
+    },
+    "pcf/create-flow.md › 4. Scaffold": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-scaffold.js"],
+      "tests": ["scripts/tests/pcf-scaffold.test.js"]
+    },
+    "pcf/create-flow.md › 5. Implement": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/create-flow.md › 6. Gates loop": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-build.js", "script:pcf-gates.js"],
+      "tests": ["scripts/tests/pcf-build.test.js", "scripts/tests/pcf-gates.test.js"]
+    },
+    "pcf/bind-flow.md › Modern designer field binding": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/bind-flow.md › Classic designer field binding": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/bind-flow.md › Sub-grid and dataset binding": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/bind-flow.md › Power Apps grid customizer": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/bind-flow.md › Verify binding": {
+      "kind": "journey",
+      "servedBy": ["script:verify-pcf.js"],
+      "tests": ["scripts/tests/pcf-verify-cli.test.js"]
+    },
+    "pcf/bind-flow.md › Unbind and teardown": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-inventory.js"],
+      "tests": ["scripts/tests/pcf-inventory.test.js"]
+    },
+    "pcf/deploy-flow.md › Push for development verification": {
+      "kind": "journey",
+      "servedBy": ["script:check-auth.js", "script:lint-pcf.js", "script:pcf-gates.js", "script:pcf-push.js"],
+      "tests": ["scripts/tests/pcf-printers-whole-before-exit.test.js", "scripts/tests/pcf-result-whole-before-exit.test.js", "scripts/tests/pcf-gates.test.js"]
+    },
+    "pcf/deploy-flow.md › Import succeeded but old version runs": {
+      "kind": "guidance"
+    },
+    "pcf/deploy-flow.md › Release packaging": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/deploy-flow.md › Pipeline examples": {
+      "kind": "guidance"
+    },
+    "pcf/deploy-flow.md › After deploy": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-inventory.js", "script:verify-pcf.js"],
+      "tests": ["scripts/tests/pcf-inventory.test.js", "scripts/tests/pcf-result-whole-before-exit.test.js"]
+    },
+    "pcf/pages-flow.md › Common gates": {
+      "kind": "journey",
+      "servedBy": ["script:lint-pcf.js", "script:pcf-gates.js", "script:write-pcf-plan.js"],
+      "tests": ["scripts/tests/pcf-result-whole-before-exit.test.js", "scripts/tests/pcf-gates.test.js", "scripts/tests/pcf-printers-whole-before-exit.test.js"]
+    },
+    "pcf/pages-flow.md › Journey 1 — form field": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/pages-flow.md › Not supported in this release — dataset controls on Pages": {
+      "kind": "guidance"
+    },
+    "pcf/pages-flow.md › Journey 2 — standalone Liquid": {
+      "kind": "journey",
+      "servedBy": ["agent"],
+      "tests": ["scripts/tests/pcf-skill-docs.test.js"]
+    },
+    "pcf/pages-flow.md › Web API, permissions and security": {
+      "kind": "guidance"
+    },
+    "pcf/pages-flow.md › Acceptance checklist": {
+      "kind": "guidance"
+    },
+    "pcf/upgrade-flow.md › Sequence": {
+      "kind": "journey",
+      "servedBy": ["script:lint-pcf.js", "script:pcf-doctor.js", "script:pcf-gates.js", "script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-result-whole-before-exit.test.js", "scripts/tests/pcf-doctor.test.js", "scripts/tests/pcf-gates.test.js"]
+    },
+    "pcf/upgrade-flow.md › STANDARD_TO_VIRTUAL": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"]
+    },
+    "pcf/upgrade-flow.md › FLUENT_8_TO_9": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"]
+    },
+    "pcf/upgrade-flow.md › PAGES_VIRTUAL_TO_STANDARD": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"]
+    },
+    "pcf/upgrade-flow.md › ESLINT_FLAT_CONFIG": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"]
+    },
+    "pcf/upgrade-flow.md › DECLARE_FEATURES": {
+      "kind": "journey",
+      "servedBy": ["script:pcf-upgrade.js"],
+      "tests": ["scripts/tests/pcf-upgrade.test.js"]
+    },
+    "telemetry/telemetry-workflow.md › Steps": {
+      "kind": "journey",
+      "servedBy": ["script:telemetry-config.js"],
+      "tests": ["scripts/tests/telemetry-control.test.js"]
+    },
+    "telemetry/telemetry-workflow.md › What to know": {
+      "kind": "guidance"
+    }
+  }
+}

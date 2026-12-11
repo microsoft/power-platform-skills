@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', '26-customer-lookup');
 const PAGE = fs.readFileSync(path.join(FIXTURE, 'customer-lookup.tsx'), 'utf8');
@@ -27,7 +27,7 @@ const HELPERS = ['LOOKUP_GUID', 'LOOKUP_QUALIFIED', 'normalizeLookupReference', 
 
 let typescript;
 const ts = () => (typescript ||= loadVendoredTypeScript());
-// The vendored SDK's own compile options, exactly (plugins/model-apps/scripts/tests/iteration-emit.test.js holds them to what the bundle
+// The vendored SDK's own compile options, exactly (evals/model-apps/suite/scripts/tests/iteration-emit.test.js holds them to what the bundle
 // stores), and those of a compiler without iterator support: a test is never made to pass by changing either.
 const sdkCompile = (source, { iteratorSupport = true } = {}) => ts().transpileModule(source, {
   compilerOptions: { target: ts().ScriptTarget.ES5, module: ts().ModuleKind.ES2020, jsx: ts().JsxEmit.React, ...(iteratorSupport ? { downlevelIteration: true } : {}) },

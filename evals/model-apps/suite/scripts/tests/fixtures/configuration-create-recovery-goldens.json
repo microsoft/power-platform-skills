@@ -1,0 +1,1485 @@
+[
+  {
+    "step": "context: four reads",
+    "answer": [
+      true,
+      true,
+      false
+    ],
+    "reads": []
+  },
+  {
+    "step": "context refused: a write rides along",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-shape-refused: this configuration create is not a supported shape, or it does not fit in the saved state: recovery accepts exactly the four read ports and nothing that can write. Next step: Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-shape-refused",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "recovery accepts exactly the four read ports and nothing that can write",
+        "nextStep": "Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path."
+      }
+    },
+    "reads": []
+  },
+  {
+    "step": "context refused: not an object",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-shape-refused: this configuration create is not a supported shape, or it does not fit in the saved state: recovery needs its read ports. Next step: Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-shape-refused",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "recovery needs its read ports",
+        "nextStep": "Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path."
+      }
+    },
+    "reads": []
+  },
+  {
+    "step": "context refused: a read is not a function",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-shape-refused: this configuration create is not a supported shape, or it does not fit in the saved state: recovery accepts exactly the four read ports and nothing that can write. Next step: Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-shape-refused",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "recovery accepts exactly the four read ports and nothing that can write",
+        "nextStep": "Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path."
+      }
+    },
+    "reads": []
+  },
+  {
+    "step": "save a setting",
+    "answer": "00000000-0000-4000-8000-000000000003",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "observe refused: not a recovery context",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-shape-refused: this configuration create is not a supported shape, or it does not fit in the saved state: recovery reads only through a read-only recovery context. Next step: Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-shape-refused",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "recovery reads only through a read-only recovery context",
+        "nextStep": "Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "observe: nothing created",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "outcome": "configuration-create-row-missing",
+      "observedPublicSha256": "b2392e6d1e8564fbd8befa6c8331e34573f699d3d74ec77c91009d2e49e75bb9",
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "key": "contoso_Setting",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "missing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "key": "contoso_Setting.value",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "missing"
+        }
+      ],
+      "children": {
+        "status": "complete",
+        "unexpected": 0
+      },
+      "membership": [],
+      "lifecycle": null
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "inspect: nothing created",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "state": "open",
+      "root": {
+        "kind": "env-definition",
+        "key": "contoso_Setting",
+        "id": "00000000-0000-4000-8000-000000000001"
+      },
+      "dispatch": "possibly-dispatched",
+      "publication": null,
+      "observation": {
+        "unitId": "00000000-0000-4000-8000-000000000003",
+        "outcome": "configuration-create-row-missing",
+        "observedPublicSha256": "b2392e6d1e8564fbd8befa6c8331e34573f699d3d74ec77c91009d2e49e75bb9",
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "kind": "env-definition",
+            "key": "contoso_Setting",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "missing"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "kind": "env-value",
+            "key": "contoso_Setting.value",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "missing"
+          }
+        ],
+        "children": {
+          "status": "complete",
+          "unexpected": 0
+        },
+        "membership": [],
+        "lifecycle": null
+      },
+      "halt": {
+        "name": "ConfigurationCreateHalt",
+        "message": "configuration-create-row-missing: a recorded configuration row is absent (unit 00000000-0000-4000-8000-000000000003, env-definition, root 00000000-0000-4000-8000-000000000001). Next step: For a row this plugin was creating, complete it explicitly with a create at the same recorded id, or defer the unit. For a row that existed before, resolve the conflict or defer; it is never recreated automatically.",
+        "fields": {
+          "name": "ConfigurationCreateHalt",
+          "code": "configuration-create-row-missing",
+          "retry": "never",
+          "transient": false,
+          "unitId": "00000000-0000-4000-8000-000000000003",
+          "rootId": "00000000-0000-4000-8000-000000000001",
+          "rootKind": "env-definition",
+          "reason": null,
+          "nextStep": "For a row this plugin was creating, complete it explicitly with a create at the same recorded id, or defer the unit. For a row that existed before, resolve the conflict or defer; it is never recreated automatically."
+        }
+      },
+      "nextStep": "For a row this plugin was creating, complete it explicitly with a create at the same recorded id, or defer the unit. For a row that existed before, resolve the conflict or defer; it is never recreated automatically.",
+      "manualCompletion": [
+        {
+          "kind": "env-definition",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "parentId": null,
+          "key": "contoso_Setting",
+          "public": {
+            "description": null,
+            "displayname": "Setting",
+            "schemaname": "contoso_Setting",
+            "type": 100000000
+          },
+          "privateFields": [
+            "defaultValue",
+            "valueSchema"
+          ]
+        },
+        {
+          "kind": "env-value",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "parentId": "00000000-0000-4000-8000-000000000001",
+          "key": "contoso_Setting.value",
+          "public": {
+            "schemaname": "contoso_Setting"
+          },
+          "privateFields": [
+            "value"
+          ]
+        }
+      ]
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "observe: all created",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "outcome": "match",
+      "observedPublicSha256": "4638fa33a0f0b09e70b1d7ec2215ebad9862395e4ec995ad867846a1b7675c89",
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "key": "contoso_Setting",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "match"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "key": "contoso_Setting.value",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "match"
+        }
+      ],
+      "children": {
+        "status": "complete",
+        "unexpected": 0
+      },
+      "membership": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "status": "member"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "status": "member"
+        }
+      ],
+      "lifecycle": null
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)",
+      "env-definition(00000000-0000-4000-8000-000000000001)/children",
+      "membership(00000000-0000-4000-8000-000000000001)",
+      "membership(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "inspect: all created",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "state": "open",
+      "root": {
+        "kind": "env-definition",
+        "key": "contoso_Setting",
+        "id": "00000000-0000-4000-8000-000000000001"
+      },
+      "dispatch": "possibly-dispatched",
+      "publication": null,
+      "observation": {
+        "unitId": "00000000-0000-4000-8000-000000000003",
+        "outcome": "match",
+        "observedPublicSha256": "4638fa33a0f0b09e70b1d7ec2215ebad9862395e4ec995ad867846a1b7675c89",
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "kind": "env-definition",
+            "key": "contoso_Setting",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "kind": "env-value",
+            "key": "contoso_Setting.value",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          }
+        ],
+        "children": {
+          "status": "complete",
+          "unexpected": 0
+        },
+        "membership": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "kind": "env-definition",
+            "status": "member"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "kind": "env-value",
+            "status": "member"
+          }
+        ],
+        "lifecycle": null
+      },
+      "halt": null,
+      "nextStep": "Prepare an accept-current resolution for this unit, then resolve it with the approval token.",
+      "manualCompletion": []
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)",
+      "env-definition(00000000-0000-4000-8000-000000000001)/children",
+      "membership(00000000-0000-4000-8000-000000000001)",
+      "membership(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "observe: the root differs",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "outcome": "configuration-create-content-conflict",
+      "observedPublicSha256": "aa49fe2f8e626650c38ac1aad5ebd4fc436bf921f9296a2fd16909edaf48e76f",
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "key": "contoso_Setting",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "content-conflict"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "key": "contoso_Setting.value",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "match"
+        }
+      ],
+      "children": {
+        "status": "complete",
+        "unexpected": 0
+      },
+      "membership": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "status": "member"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "status": "member"
+        }
+      ],
+      "lifecycle": null
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)",
+      "env-definition(00000000-0000-4000-8000-000000000001)/children",
+      "membership(00000000-0000-4000-8000-000000000001)",
+      "membership(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "observe: a read fails",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000003",
+      "outcome": "configuration-create-graph-unreadable",
+      "observedPublicSha256": "7e4e59e628cf05a0053f9e2078d76132ac871e46981983f8ec5e719d6d352d79",
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "key": "contoso_Setting",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "unreadable"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "key": "contoso_Setting.value",
+          "role": "create",
+          "dispatch": "dispatched",
+          "status": "match"
+        }
+      ],
+      "children": {
+        "status": "complete",
+        "unexpected": 0
+      },
+      "membership": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "env-definition",
+          "status": "member"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "env-value",
+          "status": "member"
+        }
+      ],
+      "lifecycle": null
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000001)",
+      "env-value(00000000-0000-4000-8000-000000000002)",
+      "env-definition(00000000-0000-4000-8000-000000000001)/children",
+      "membership(00000000-0000-4000-8000-000000000001)",
+      "membership(00000000-0000-4000-8000-000000000002)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "save a rule",
+    "answer": "00000000-0000-4000-8000-000000000008",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 6,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    },\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000008\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000009\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"duplicate-rule\",\n        \"key\": \"contoso_rule\",\n        \"id\": \"00000000-0000-4000-8000-000000000006\"\n      },\n      \"publicIntentSha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n      \"publicPlanSha256\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n      \"rows\": [\n        {\n          \"kind\": \"duplicate-rule\",\n          \"key\": \"contoso_rule\",\n          \"id\": \"00000000-0000-4000-8000-000000000006\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseentityname\": \"account\",\n            \"iscasesensitive\": false,\n            \"matchingentityname\": \"account\",\n            \"name\": \"contoso_rule\"\n          },\n          \"privateFields\": []\n        },\n        {\n          \"kind\": \"rule-condition\",\n          \"key\": \"contoso_rule.name\",\n          \"id\": \"00000000-0000-4000-8000-000000000007\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000006\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseattributename\": \"name\",\n            \"matchingattributename\": \"name\",\n            \"operatorcode\": 0\n          },\n          \"privateFields\": []\n        }\n      ],\n      \"publication\": {\n        \"dispatch\": \"prepared\"\n      },\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "inspect: a rule created and published",
+    "answer": {
+      "unitId": "00000000-0000-4000-8000-000000000008",
+      "state": "open",
+      "root": {
+        "kind": "duplicate-rule",
+        "key": "contoso_rule",
+        "id": "00000000-0000-4000-8000-000000000006"
+      },
+      "dispatch": "possibly-dispatched",
+      "publication": "prepared",
+      "observation": {
+        "unitId": "00000000-0000-4000-8000-000000000008",
+        "outcome": "match",
+        "observedPublicSha256": "bd5cbf3c4f263e32d51b250511c8db00b877d1b88508f00b8cf343b6055428e1",
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "kind": "duplicate-rule",
+            "key": "contoso_rule",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "kind": "rule-condition",
+            "key": "contoso_rule.name",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          }
+        ],
+        "children": {
+          "status": "complete",
+          "unexpected": 0
+        },
+        "membership": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "kind": "duplicate-rule",
+            "status": "member"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "kind": "rule-condition",
+            "status": "member"
+          }
+        ],
+        "lifecycle": {
+          "expected": "published",
+          "observed": "published"
+        }
+      },
+      "halt": null,
+      "nextStep": "Prepare an accept-current resolution for this unit, then resolve it with the approval token.",
+      "manualCompletion": []
+    },
+    "reads": [
+      "duplicate-rule(00000000-0000-4000-8000-000000000006)",
+      "rule-condition(00000000-0000-4000-8000-000000000007)",
+      "duplicate-rule(00000000-0000-4000-8000-000000000006)/children",
+      "membership(00000000-0000-4000-8000-000000000006)",
+      "membership(00000000-0000-4000-8000-000000000007)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 6,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    },\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000008\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000009\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"duplicate-rule\",\n        \"key\": \"contoso_rule\",\n        \"id\": \"00000000-0000-4000-8000-000000000006\"\n      },\n      \"publicIntentSha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n      \"publicPlanSha256\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n      \"rows\": [\n        {\n          \"kind\": \"duplicate-rule\",\n          \"key\": \"contoso_rule\",\n          \"id\": \"00000000-0000-4000-8000-000000000006\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseentityname\": \"account\",\n            \"iscasesensitive\": false,\n            \"matchingentityname\": \"account\",\n            \"name\": \"contoso_rule\"\n          },\n          \"privateFields\": []\n        },\n        {\n          \"kind\": \"rule-condition\",\n          \"key\": \"contoso_rule.name\",\n          \"id\": \"00000000-0000-4000-8000-000000000007\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000006\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseattributename\": \"name\",\n            \"matchingattributename\": \"name\",\n            \"operatorcode\": 0\n          },\n          \"privateFields\": []\n        }\n      ],\n      \"publication\": {\n        \"dispatch\": \"prepared\"\n      },\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: open units",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-pending: an interrupted configuration create unit in this workspace is not resolved (unit 00000000-0000-4000-8000-000000000003, env-definition, root 00000000-0000-4000-8000-000000000001). Next step: Run configuration-recovery.js inspect for this app folder, then explicitly accept the current state, complete the recorded missing work at the recorded ids, or defer the unit.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-pending",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000003",
+        "rootId": "00000000-0000-4000-8000-000000000001",
+        "rootKind": "env-definition",
+        "reason": null,
+        "nextStep": "Run configuration-recovery.js inspect for this app folder, then explicitly accept the current state, complete the recorded missing work at the recorded ids, or defer the unit."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 6,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    },\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000008\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000009\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"duplicate-rule\",\n        \"key\": \"contoso_rule\",\n        \"id\": \"00000000-0000-4000-8000-000000000006\"\n      },\n      \"publicIntentSha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n      \"publicPlanSha256\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n      \"rows\": [\n        {\n          \"kind\": \"duplicate-rule\",\n          \"key\": \"contoso_rule\",\n          \"id\": \"00000000-0000-4000-8000-000000000006\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseentityname\": \"account\",\n            \"iscasesensitive\": false,\n            \"matchingentityname\": \"account\",\n            \"name\": \"contoso_rule\"\n          },\n          \"privateFields\": []\n        },\n        {\n          \"kind\": \"rule-condition\",\n          \"key\": \"contoso_rule.name\",\n          \"id\": \"00000000-0000-4000-8000-000000000007\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000006\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseattributename\": \"name\",\n            \"matchingattributename\": \"name\",\n            \"operatorcode\": 0\n          },\n          \"privateFields\": []\n        }\n      ],\n      \"publication\": {\n        \"dispatch\": \"prepared\"\n      },\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: another environment",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-context-mismatch: the environment, solution, app or authoring language differs from the one the configuration create state was recorded for (unit 00000000-0000-4000-8000-000000000003, env-definition, root 00000000-0000-4000-8000-000000000001). Next step: Resolve or defer the recorded units with the recorded environment, solution, app and language first. Do not copy or reset the state file to bypass this.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-context-mismatch",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000003",
+        "rootId": "00000000-0000-4000-8000-000000000001",
+        "rootKind": "env-definition",
+        "reason": null,
+        "nextStep": "Resolve or defer the recorded units with the recorded environment, solution, app and language first. Do not copy or reset the state file to bypass this."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000005\",\n  \"revision\": 6,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000003\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000004\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Setting\",\n        \"id\": \"00000000-0000-4000-8000-000000000001\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Setting\",\n          \"id\": \"00000000-0000-4000-8000-000000000001\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Setting\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Setting.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000002\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000001\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Setting\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    },\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000008\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000009\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"duplicate-rule\",\n        \"key\": \"contoso_rule\",\n        \"id\": \"00000000-0000-4000-8000-000000000006\"\n      },\n      \"publicIntentSha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n      \"publicPlanSha256\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n      \"rows\": [\n        {\n          \"kind\": \"duplicate-rule\",\n          \"key\": \"contoso_rule\",\n          \"id\": \"00000000-0000-4000-8000-000000000006\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseentityname\": \"account\",\n            \"iscasesensitive\": false,\n            \"matchingentityname\": \"account\",\n            \"name\": \"contoso_rule\"\n          },\n          \"privateFields\": []\n        },\n        {\n          \"kind\": \"rule-condition\",\n          \"key\": \"contoso_rule.name\",\n          \"id\": \"00000000-0000-4000-8000-000000000007\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000006\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"baseattributename\": \"name\",\n            \"matchingattributename\": \"name\",\n            \"operatorcode\": 0\n          },\n          \"privateFields\": []\n        }\n      ],\n      \"publication\": {\n        \"dispatch\": \"prepared\"\n      },\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "save to accept",
+    "answer": "00000000-0000-4000-8000-000000000012",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: intent changed",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-intent-changed: the current declaration does not describe the configuration create attempt that was recorded (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010). Next step: Inspect the recorded attempt; restore its declaration to resolve it, or defer it. Its recorded ids and projections are not replaced.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-intent-changed",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "rootId": "00000000-0000-4000-8000-000000000010",
+        "rootKind": "env-definition",
+        "reason": null,
+        "nextStep": "Inspect the recorded attempt; restore its declaration to resolve it, or defer it. Its recorded ids and projections are not replaced."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: unknown mode",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-shape-refused: this configuration create is not a supported shape, or it does not fit in the saved state: the resolution is not accept-current, defer or cancel-unsent. Next step: Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-shape-refused",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "the resolution is not accept-current, defer or cancel-unsent",
+        "nextStep": "Correct or split the declaration, or use a plugin version that supports it. Nothing falls back to another create path."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: another environment",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-context-mismatch: the environment, solution, app or authoring language differs from the one the configuration create state was recorded for (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010). Next step: Resolve or defer the recorded units with the recorded environment, solution, app and language first. Do not copy or reset the state file to bypass this.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-context-mismatch",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "rootId": "00000000-0000-4000-8000-000000000010",
+        "rootKind": "env-definition",
+        "reason": null,
+        "nextStep": "Resolve or defer the recorded units with the recorded environment, solution, app and language first. Do not copy or reset the state file to bypass this."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept: prepare",
+    "answer": {
+      "token": "4.0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e",
+      "revision": 4,
+      "privateAcknowledgmentRequired": true,
+      "observation": {
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "outcome": "match",
+        "observedPublicSha256": "fa9d6ee23400644d3648cc254c31bd85498f04231c44f601b4c191974680bf1a",
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "kind": "env-definition",
+            "key": "contoso_Accept",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "kind": "env-value",
+            "key": "contoso_Accept.value",
+            "role": "create",
+            "dispatch": "dispatched",
+            "status": "match"
+          }
+        ],
+        "children": {
+          "status": "complete",
+          "unexpected": 0
+        },
+        "membership": [
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "kind": "env-definition",
+            "status": "member"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "kind": "env-value",
+            "status": "member"
+          }
+        ],
+        "lifecycle": null
+      }
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000010)",
+      "env-value(00000000-0000-4000-8000-000000000011)",
+      "env-definition(00000000-0000-4000-8000-000000000010)/children",
+      "membership(00000000-0000-4000-8000-000000000010)",
+      "membership(00000000-0000-4000-8000-000000000011)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 4,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"accept-current\",\n        \"nonceSha256\": \"4caaad9b331e92ac5ccb3adf8fb1d023a3f5d66d895d9362c4fc184dae4e649f\",\n        \"observedPublicSha256\": \"fa9d6ee23400644d3648cc254c31bd85498f04231c44f601b4c191974680bf1a\",\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": true\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: a stale token",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010): the approval token does not belong to the saved state. Next step: Inspect and prepare again. No service write occurred.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-approval-stale",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "rootId": "00000000-0000-4000-8000-000000000010",
+        "rootKind": "env-definition",
+        "reason": "the approval token does not belong to the saved state",
+        "nextStep": "Inspect and prepare again. No service write occurred."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 4,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"accept-current\",\n        \"nonceSha256\": \"4caaad9b331e92ac5ccb3adf8fb1d023a3f5d66d895d9362c4fc184dae4e649f\",\n        \"observedPublicSha256\": \"fa9d6ee23400644d3648cc254c31bd85498f04231c44f601b4c191974680bf1a\",\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": true\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: the private values not reviewed",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-private-review-required: the public state matches, but the private values (defaults, current values, secret references, connections) cannot be proved (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010). Next step: Review the current private values in the environment and resolve again with --accept-current-private-state, or defer the unit. A settings file alone is not proof.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-private-review-required",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "rootId": "00000000-0000-4000-8000-000000000010",
+        "rootKind": "env-definition",
+        "reason": null,
+        "nextStep": "Review the current private values in the environment and resolve again with --accept-current-private-state, or defer the unit. A settings file alone is not proof."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 4,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"accept-current\",\n        \"nonceSha256\": \"4caaad9b331e92ac5ccb3adf8fb1d023a3f5d66d895d9362c4fc184dae4e649f\",\n        \"observedPublicSha256\": \"fa9d6ee23400644d3648cc254c31bd85498f04231c44f601b4c191974680bf1a\",\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": true\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept refused: the snapshot is not invalidated",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-persistence-uncertain: a configuration create state change could not be saved and verified (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010): the apply snapshot could not be invalidated. Next step: Stop. When storage is healthy, inspect the saved state. An earlier saved state is not promised to remain.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-persistence-uncertain",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000012",
+        "rootId": "00000000-0000-4000-8000-000000000010",
+        "rootKind": "env-definition",
+        "reason": "the apply snapshot could not be invalidated",
+        "nextStep": "Stop. When storage is healthy, inspect the saved state. An earlier saved state is not promised to remain.",
+        "transition": "resolve"
+      }
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000010)",
+      "env-value(00000000-0000-4000-8000-000000000011)",
+      "env-definition(00000000-0000-4000-8000-000000000010)/children",
+      "membership(00000000-0000-4000-8000-000000000010)",
+      "membership(00000000-0000-4000-8000-000000000011)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 4,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000012\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000013\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Accept\",\n        \"id\": \"00000000-0000-4000-8000-000000000010\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Accept\",\n          \"id\": \"00000000-0000-4000-8000-000000000010\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Accept\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Accept.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000011\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000010\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Accept\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"accept-current\",\n        \"nonceSha256\": \"4caaad9b331e92ac5ccb3adf8fb1d023a3f5d66d895d9362c4fc184dae4e649f\",\n        \"observedPublicSha256\": \"fa9d6ee23400644d3648cc254c31bd85498f04231c44f601b4c191974680bf1a\",\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": true\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "accept: resolve",
+    "answer": {
+      "halt": {
+        "name": "ConfigurationCreateHalt",
+        "message": "configuration-create-reconciled: the local configuration create state was resolved (unit 00000000-0000-4000-8000-000000000012, env-definition, root 00000000-0000-4000-8000-000000000010): the unit was accepted as it is now. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+        "fields": {
+          "name": "ConfigurationCreateHalt",
+          "code": "configuration-create-reconciled",
+          "retry": "never",
+          "transient": false,
+          "unitId": "00000000-0000-4000-8000-000000000012",
+          "rootId": "00000000-0000-4000-8000-000000000010",
+          "rootKind": "env-definition",
+          "reason": "the unit was accepted as it is now",
+          "nextStep": "Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+          "transition": "resolve"
+        }
+      },
+      "state": {
+        "schema": 1,
+        "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+        "solutionUniqueName": "ContosoSolution",
+        "appUniqueName": "contoso_app",
+        "authoringLanguageCode": 1033,
+        "epoch": "00000000-0000-4000-8000-000000000014",
+        "revision": 5,
+        "units": []
+      },
+      "removed": true,
+      "deferred": false
+    },
+    "reads": [
+      "env-definition(00000000-0000-4000-8000-000000000010)",
+      "env-value(00000000-0000-4000-8000-000000000011)",
+      "env-definition(00000000-0000-4000-8000-000000000010)/children",
+      "membership(00000000-0000-4000-8000-000000000010)",
+      "membership(00000000-0000-4000-8000-000000000011)"
+    ],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 5,\n  \"units\": []\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: nothing left",
+    "answer": {
+      "quarantineIds": [],
+      "acknowledged": false,
+      "deferredUnits": 0
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000014\",\n  \"revision\": 5,\n  \"units\": []\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "save to defer",
+    "answer": "00000000-0000-4000-8000-000000000049",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "defer refused: still declared",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-pending: an interrupted configuration create unit in this workspace is not resolved (unit 00000000-0000-4000-8000-000000000049, env-definition, root 00000000-0000-4000-8000-000000000047): the build still declares or depends on the root of the unit to defer. Next step: Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-pending",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000049",
+        "rootId": "00000000-0000-4000-8000-000000000047",
+        "rootKind": "env-definition",
+        "reason": "the build still declares or depends on the root of the unit to defer",
+        "nextStep": "Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 3,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "defer: prepare",
+    "answer": {
+      "token": "4.3435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f50515253",
+      "revision": 4,
+      "privateAcknowledgmentRequired": false,
+      "observation": null
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 4,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"defer\",\n        \"nonceSha256\": \"2cd2326e402d778f0d4ce126bab88163f3379c47a8dec3de97f818c8fd60c9bd\",\n        \"observedPublicSha256\": null,\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": false\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "defer: resolve",
+    "answer": {
+      "halt": {
+        "name": "ConfigurationCreateHalt",
+        "message": "configuration-create-reconciled: the local configuration create state was resolved (unit 00000000-0000-4000-8000-000000000049, env-definition, root 00000000-0000-4000-8000-000000000047): the unit was deferred. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+        "fields": {
+          "name": "ConfigurationCreateHalt",
+          "code": "configuration-create-reconciled",
+          "retry": "never",
+          "transient": false,
+          "unitId": "00000000-0000-4000-8000-000000000049",
+          "rootId": "00000000-0000-4000-8000-000000000047",
+          "rootKind": "env-definition",
+          "reason": "the unit was deferred",
+          "nextStep": "Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+          "transition": "resolve"
+        }
+      },
+      "state": {
+        "schema": 1,
+        "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+        "solutionUniqueName": "ContosoSolution",
+        "appUniqueName": "contoso_app",
+        "authoringLanguageCode": 1033,
+        "epoch": "00000000-0000-4000-8000-000000000051",
+        "revision": 5,
+        "units": [
+          {
+            "unitId": "00000000-0000-4000-8000-000000000049",
+            "attemptId": "00000000-0000-4000-8000-000000000050",
+            "state": "deferred",
+            "root": {
+              "kind": "env-definition",
+              "key": "contoso_Defer",
+              "id": "00000000-0000-4000-8000-000000000047"
+            },
+            "publicIntentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "publicPlanSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "rows": [
+              {
+                "kind": "env-definition",
+                "key": "contoso_Defer",
+                "id": "00000000-0000-4000-8000-000000000047",
+                "parentId": null,
+                "role": "create",
+                "dispatch": "dispatched",
+                "public": {
+                  "description": null,
+                  "displayname": "Setting",
+                  "schemaname": "contoso_Defer",
+                  "type": 100000000
+                },
+                "privateFields": [
+                  "defaultValue",
+                  "valueSchema"
+                ]
+              },
+              {
+                "kind": "env-value",
+                "key": "contoso_Defer.value",
+                "id": "00000000-0000-4000-8000-000000000048",
+                "parentId": "00000000-0000-4000-8000-000000000047",
+                "role": "create",
+                "dispatch": "dispatched",
+                "public": {
+                  "schemaname": "contoso_Defer"
+                },
+                "privateFields": [
+                  "value"
+                ]
+              }
+            ],
+            "publication": null,
+            "offer": null
+          }
+        ]
+      },
+      "removed": false,
+      "deferred": true
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 5,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"deferred\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: a deferred unit",
+    "answer": {
+      "quarantineIds": [],
+      "acknowledged": false,
+      "deferredUnits": 1
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 5,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"deferred\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight refused: the deferred root declared by name",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-pending: an interrupted configuration create unit in this workspace is not resolved (unit 00000000-0000-4000-8000-000000000049, env-definition, root 00000000-0000-4000-8000-000000000047): the build declares or depends on the root of a deferred unit. Next step: Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-pending",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000049",
+        "rootId": "00000000-0000-4000-8000-000000000047",
+        "rootKind": "env-definition",
+        "reason": "the build declares or depends on the root of a deferred unit",
+        "nextStep": "Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 5,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"deferred\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight refused: a dependency on it",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-pending: an interrupted configuration create unit in this workspace is not resolved (unit 00000000-0000-4000-8000-000000000049, env-definition, root 00000000-0000-4000-8000-000000000047): the build declares or depends on the root of a deferred unit. Next step: Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-pending",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000049",
+        "rootId": "00000000-0000-4000-8000-000000000047",
+        "rootKind": "env-definition",
+        "reason": "the build declares or depends on the root of a deferred unit",
+        "nextStep": "Remove the root, its aliases and everything that depends on it from the declaration, or resolve the unit first."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 5,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"deferred\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "deferred units excluded",
+    "answer": [
+      null,
+      null
+    ],
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000051\",\n  \"revision\": 5,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000049\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000050\",\n      \"state\": \"deferred\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Defer\",\n        \"id\": \"00000000-0000-4000-8000-000000000047\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Defer\",\n          \"id\": \"00000000-0000-4000-8000-000000000047\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Defer\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Defer.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000048\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000047\",\n          \"role\": \"create\",\n          \"dispatch\": \"dispatched\",\n          \"public\": {\n            \"schemaname\": \"contoso_Defer\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "save to cancel",
+    "answer": "00000000-0000-4000-8000-000000000086",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000088\",\n  \"revision\": 1,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000086\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000087\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Cancel\",\n        \"id\": \"00000000-0000-4000-8000-000000000084\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Cancel\",\n          \"id\": \"00000000-0000-4000-8000-000000000084\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Cancel\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Cancel.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000085\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000084\",\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"schemaname\": \"contoso_Cancel\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "cancel: prepare",
+    "answer": {
+      "token": "2.595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778",
+      "revision": 2,
+      "privateAcknowledgmentRequired": false,
+      "observation": null
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000088\",\n  \"revision\": 2,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000086\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000087\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Cancel\",\n        \"id\": \"00000000-0000-4000-8000-000000000084\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Cancel\",\n          \"id\": \"00000000-0000-4000-8000-000000000084\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Cancel\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Cancel.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000085\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000084\",\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"schemaname\": \"contoso_Cancel\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": {\n        \"mode\": \"cancel-unsent\",\n        \"nonceSha256\": \"8c486d5306300a63d9afb8daa4bd795dc2aa9736bb9e138a30b0c23943cb8044\",\n        \"observedPublicSha256\": null,\n        \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n        \"privateAcknowledgmentRequired\": false\n      }\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "cancel: resolve",
+    "answer": {
+      "halt": {
+        "name": "ConfigurationCreateHalt",
+        "message": "configuration-create-reconciled: the local configuration create state was resolved (unit 00000000-0000-4000-8000-000000000086, env-definition, root 00000000-0000-4000-8000-000000000084): the unit was cancelled before anything was sent. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+        "fields": {
+          "name": "ConfigurationCreateHalt",
+          "code": "configuration-create-reconciled",
+          "retry": "never",
+          "transient": false,
+          "unitId": "00000000-0000-4000-8000-000000000086",
+          "rootId": "00000000-0000-4000-8000-000000000084",
+          "rootKind": "env-definition",
+          "reason": "the unit was cancelled before anything was sent",
+          "nextStep": "Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+          "transition": "resolve"
+        }
+      },
+      "state": {
+        "schema": 1,
+        "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+        "solutionUniqueName": "ContosoSolution",
+        "appUniqueName": "contoso_app",
+        "authoringLanguageCode": 1033,
+        "epoch": "00000000-0000-4000-8000-000000000088",
+        "revision": 3,
+        "units": []
+      },
+      "removed": true,
+      "deferred": false
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000088\",\n  \"revision\": 3,\n  \"units\": []\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "preflight refused: an unreadable receipt",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-state-invalid: the saved configuration create state is missing a counterpart, malformed, an unsupported version, or could not be verified: the saved file is not complete JSON. Next step: Keep the file and correct access to it; restore a trustworthy copy if one exists. If none exists, run configuration-recovery.js resolve --resolution quarantine-unreadable --acknowledge-unknown-dispatch to keep its bytes beside an unknown-dispatch marker. Never delete it as a reset; teardown is blocked too.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-state-invalid",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "the saved file is not complete JSON",
+        "nextStep": "Keep the file and correct access to it; restore a trustworthy copy if one exists. If none exists, run configuration-recovery.js resolve --resolution quarantine-unreadable --acknowledge-unknown-dispatch to keep its bytes beside an unknown-dispatch marker. Never delete it as a reset; teardown is blocked too."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.v1.json",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "quarantine the receipt",
+    "answer": {
+      "quarantineId": "00000000-0000-4000-8000-000000000121",
+      "halt": {
+        "name": "ConfigurationCreateHalt",
+        "message": "configuration-create-reconciled: the local configuration create state was resolved: quarantine 00000000-0000-4000-8000-000000000121 is deferred with its dispatch unknown. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+        "fields": {
+          "name": "ConfigurationCreateHalt",
+          "code": "configuration-create-reconciled",
+          "retry": "never",
+          "transient": false,
+          "unitId": null,
+          "rootId": null,
+          "rootKind": null,
+          "reason": "quarantine 00000000-0000-4000-8000-000000000121 is deferred with its dispatch unknown",
+          "nextStep": "Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.",
+          "transition": "quarantine"
+        }
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: unrelated work goes on",
+    "answer": {
+      "quarantineIds": [
+        "00000000-0000-4000-8000-000000000121"
+      ],
+      "acknowledged": false,
+      "deferredUnits": 0
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "preflight refused: configuration work, not acknowledged",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-quarantined: this workspace holds a quarantine of configuration create state whose dispatch is unknown: 1 quarantine(s) are not acknowledged. Next step: Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-quarantined",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "1 quarantine(s) are not acknowledged",
+        "nextStep": "Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "preflight refused: a look-alike acknowledgment",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-quarantined: this workspace holds a quarantine of configuration create state whose dispatch is unknown: the acknowledgment was not validated at the build entry point. Next step: Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-quarantined",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "the acknowledgment was not validated at the build entry point",
+        "nextStep": "Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "acknowledgment refused: none named",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-quarantined: this workspace holds a quarantine of configuration create state whose dispatch is unknown: quarantine 00000000-0000-4000-8000-000000000121 is not acknowledged. Next step: Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-quarantined",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "quarantine 00000000-0000-4000-8000-000000000121 is not acknowledged",
+        "nextStep": "Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "acknowledgment refused: one not held",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-approval-stale: the approval no longer matches the saved state, the observation or the request: the acknowledgment names a quarantine this workspace does not hold. Next step: Inspect and prepare again. No service write occurred.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-approval-stale",
+        "retry": "never",
+        "transient": false,
+        "unitId": null,
+        "rootId": null,
+        "rootKind": null,
+        "reason": "the acknowledgment names a quarantine this workspace does not hold",
+        "nextStep": "Inspect and prepare again. No service write occurred."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "acknowledgment",
+    "answer": [
+      {
+        "quarantineIds": [
+          "00000000-0000-4000-8000-000000000121"
+        ]
+      },
+      true,
+      false
+    ],
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "preflight: acknowledged",
+    "answer": {
+      "quarantineIds": [
+        "00000000-0000-4000-8000-000000000121"
+      ],
+      "acknowledged": true,
+      "deferredUnits": 0
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ]
+    ]
+  },
+  {
+    "step": "save beside the quarantine",
+    "answer": "00000000-0000-4000-8000-000000000125",
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ],
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000127\",\n  \"revision\": 1,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000125\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000126\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Held\",\n        \"id\": \"00000000-0000-4000-8000-000000000123\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Held\",\n          \"id\": \"00000000-0000-4000-8000-000000000123\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Held\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Held.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000124\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000123\",\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"schemaname\": \"contoso_Held\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  },
+  {
+    "step": "cancel refused: a quarantine is held",
+    "error": {
+      "name": "ConfigurationCreateHalt",
+      "message": "configuration-create-quarantined: this workspace holds a quarantine of configuration create state whose dispatch is unknown (unit 00000000-0000-4000-8000-000000000125, env-definition, root 00000000-0000-4000-8000-000000000123): a unit cannot be cancelled while the workspace holds a quarantine. Next step: Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker.",
+      "fields": {
+        "name": "ConfigurationCreateHalt",
+        "code": "configuration-create-quarantined",
+        "retry": "never",
+        "transient": false,
+        "unitId": "00000000-0000-4000-8000-000000000125",
+        "rootId": "00000000-0000-4000-8000-000000000123",
+        "rootKind": "env-definition",
+        "reason": "a unit cannot be cancelled while the workspace holds a quarantine",
+        "nextStep": "Build without configuration changes for unrelated work, or run a separate build with --acknowledge-quarantined-configuration naming every quarantine id, accepting that it may resend creates at the same stable ids. Keep the archive and the marker."
+      }
+    },
+    "reads": [],
+    "files": [
+      [
+        "configuration-create-state.quarantine.00000000-0000-4000-8000-000000000121.json",
+        "{\n  \"schema\": 1,\n  \"quarantineId\": \"00000000-0000-4000-8000-000000000121\",\n  \"state\": \"deferred\",\n  \"dispatch\": \"unknown\",\n  \"scope\": \"workspace-configuration\",\n  \"archive\": \"configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin\"\n}\n"
+      ],
+      [
+        "configuration-create-state.unreadable.00000000-0000-4000-8000-000000000121.bin",
+        "not json"
+      ],
+      [
+        "configuration-create-state.v1.json",
+        "{\n  \"schema\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"solutionUniqueName\": \"ContosoSolution\",\n  \"appUniqueName\": \"contoso_app\",\n  \"authoringLanguageCode\": 1033,\n  \"epoch\": \"00000000-0000-4000-8000-000000000127\",\n  \"revision\": 1,\n  \"units\": [\n    {\n      \"unitId\": \"00000000-0000-4000-8000-000000000125\",\n      \"attemptId\": \"00000000-0000-4000-8000-000000000126\",\n      \"state\": \"open\",\n      \"root\": {\n        \"kind\": \"env-definition\",\n        \"key\": \"contoso_Held\",\n        \"id\": \"00000000-0000-4000-8000-000000000123\"\n      },\n      \"publicIntentSha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"publicPlanSha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"rows\": [\n        {\n          \"kind\": \"env-definition\",\n          \"key\": \"contoso_Held\",\n          \"id\": \"00000000-0000-4000-8000-000000000123\",\n          \"parentId\": null,\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"description\": null,\n            \"displayname\": \"Setting\",\n            \"schemaname\": \"contoso_Held\",\n            \"type\": 100000000\n          },\n          \"privateFields\": [\n            \"defaultValue\",\n            \"valueSchema\"\n          ]\n        },\n        {\n          \"kind\": \"env-value\",\n          \"key\": \"contoso_Held.value\",\n          \"id\": \"00000000-0000-4000-8000-000000000124\",\n          \"parentId\": \"00000000-0000-4000-8000-000000000123\",\n          \"role\": \"create\",\n          \"dispatch\": \"prepared\",\n          \"public\": {\n            \"schemaname\": \"contoso_Held\"\n          },\n          \"privateFields\": [\n            \"value\"\n          ]\n        }\n      ],\n      \"publication\": null,\n      \"offer\": null\n    }\n  ]\n}\n"
+      ]
+    ]
+  }
+]

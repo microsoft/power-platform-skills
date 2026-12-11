@@ -2,7 +2,7 @@
 'use strict';
 // Pre-dispatch gate for /genpage: are the page files a plan names safe to hand to parallel workers?
 //
-// The rule itself lives in lib/page-file-targets.js (shared with /app-builder and the evals). This
+// The rule itself lives in host/page-file-targets.js (shared with /app-builder and the evals). This
 // wrapper exists so the orchestrator — an AI following SKILL.md — gets a yes/no answer it cannot talk
 // itself past: a traversal, an absolute path or two case-colliding names are easy to spot by eye, but
 // a directory junction that points outside the working directory is not.
@@ -18,8 +18,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFileProblems, pagesTables } = require('./lib/page-file-targets.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { pageFileProblems, pagesTables } = require('./host/page-file-targets.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 function checkPageFiles({ planPath, workingDir }) {
   if (!planPath) return { exit: 1, result: { ok: false, error: '--plan is required' } };
@@ -35,7 +35,7 @@ function checkPageFiles({ planPath, workingDir }) {
     return { exit: 1, result: { ok: false, error: `${abs} has table rows in a Pages section that are not its File table's rows (rows ahead of its header, a second delimiter row, a table with no File column beside it, or two File columns), so which files they name cannot be read — re-plan with the one table` } };
   }
   // Refused, not read by the first: a Pages table quoted in the requirements (fenced or not) decided the
-  // files checked here while the workers wrote the real table's (lib/page-file-targets.js).
+  // files checked here while the workers wrote the real table's (host/page-file-targets.js).
   if (tables.length > 1) {
     return { exit: 1, result: { ok: false, error: `${abs} has ${tables.length} Pages tables with a File column, so which one the pages come from is ambiguous (a table quoted in the requirements counts too) — re-plan with exactly one` } };
   }
@@ -59,7 +59,7 @@ function parseArgv(argv) {
 if (require.main === module) {
   const { exit, result } = checkPageFiles(parseArgv(process.argv.slice(2)));
   // The result lists every file and problem of the plan, and the process exits right after it: the write is
-  // made blocking first, or a pipe on Linux and macOS takes only what fits at once (lib/output-redaction.js).
+  // made blocking first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exit(exit);

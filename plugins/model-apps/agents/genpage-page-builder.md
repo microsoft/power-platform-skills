@@ -433,7 +433,7 @@ export default GeneratedComponent;
   - TimePicker from `@fluentui/react-timepicker-compat`
 - **Single-file architecture** — all components, utilities, styles in one `.tsx` file
 - **No external libraries** — only React, Fluent UI V9, approved Fluent icons, D3.js for charts
-  (see `references/supported-dependencies.md`; `scripts/lib/supported-dependencies.js`
+  (see `references/supported-dependencies.md`; `engine/features/pages/supported-dependencies.js`
   is the source of truth for the generated package names, versions, and feature gates)
 - **makeStyles with tokens** — no inline styles for static values. Tokens are the default look:
   a `Maker-requested:` style in the plan's Design Preferences replaces them for the values it sets

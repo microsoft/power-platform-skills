@@ -31,7 +31,7 @@ Call `list_desktop_flows`. Present in table: Name | Status | Created | Modified
 ### Run Desktop Flow
 1. Call `list_desktop_flows` to find the flow (if name given, use `name` filter)
 2. Optionally call `list_machine_groups` to target a specific group
-3. Call `run_desktop_flow` with optional `machineGroup`, `body` (input data), `timeout`
+3. Tell the user which desktop flow (and machine group) you are about to run, then call `run_desktop_flow` with optional `machineGroup`, `body` (input data), `timeout`. The confirmation form is the user's confirmation, so do not ask in chat first; it may run automation on a machine with real side effects
 4. Report: session status (Waiting/InProgress/Failed/Cancelled/Succeeded), outputs
 
 ### Machine Infrastructure

@@ -1,0 +1,19 @@
+{
+  "id": "app.create",
+  "order": 360,
+  "module": "app-create.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.create": "on"
+  },
+  "hosting": {
+    "app.create": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.create": "its environment port is an az token and maker SDK workspaces on the local disk (the app's and the page backend's), which no host binds; offering app creation to a hosted author is its own reviewed change"
+    }
+  }
+}

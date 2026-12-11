@@ -1,0 +1,42 @@
+{
+  "source": {
+    "route": "older",
+    "commit": "ae8294e6d",
+    "note": "download-engine-route.test.js cases run through main({ legacyRead: true }) over the lifecycle fake (kitchenSinkSpec): the WARNING/NOTE lines of a lossy download whose staging folder cannot be removed (the output folder as <out>, / as the separator); a draft app named by its id — its result, lines and file hashes, ids named by order of appearance (byIdOrder); and the names a published app whose saved layer cases its unique name otherwise was stamped with"
+  },
+  "cases": {
+    "a staging folder that cannot be removed": {
+      "lines": [
+        "WARNING: dashboard 'Overview' (00000000-0000-4000-8000-0000000000aa) could not be read: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(00000000-0000-4000-8000-0000000000aa)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber: systemforms With Id = 00000000-0000-4000-8000-0000000000aa Does Not Exist",
+        "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup",
+        "WARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.",
+        "NOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.",
+        "NOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.",
+        "WARNING: the download's staging folder <out>/.download-pages.<id>.tmp could not be removed (EIO): delete it.",
+        "WARNING: 1 sitemap subarea(s) could not be round-tripped: DashBoard:00000000-0000-4000-8000-0000000000aa (Overview). Cause: dashboard 'Overview' (00000000-0000-4000-8000-0000000000aa) could not be read: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(00000000-0000-4000-8000-0000000000aa)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber: systemforms With Id = 00000000-0000-4000-8000-0000000000aa Does Not Exist. A rebuild from this spec will DROP them from the app nav."
+      ]
+    },
+    "a draft app named by its id": {
+      "ok": [
+        true
+      ],
+      "said": "WARNING: relationship 'contoso_contoso_task_account + contoso_contoso_task_contact' on 'contoso_task' is not carried into the spec: lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\nWARNING: 1 form(s) are restricted to specific security roles (contoso_project.Project). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\nNOTE: this download does not reconstruct forms[], views[], charts[], commands[] — 5 forms, 9 views, 1 chart, 3 commands on 3 table(s) are absent from the rebuildable spec.\n  They are NOT lost: every one is listed under `descriptionInventory` in app-spec.json, and they remain on the deployed app.\n  Rebuilding into THIS environment leaves them untouched. Rebuilding into a DIFFERENT environment will NOT recreate them —\n  re-declare the ones you need in forms[], views[], charts[], commands[], or copy them with a solution export.\n    contoso_project — forms: Information, Project; views: Active Projects, Inactive Projects, Open Projects; charts: Projects by Priority; commands: Approve, Escalate, More\n    contoso_tag — forms: Information; views: Active Tag Catalog, Inactive Tag Catalog\n    contoso_task — forms: Information, Task; views: Active Task Items, Inactive Task Items, My Open Tasks, Open Tasks\nNOTE: 1 relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.\n  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a\n  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.\n    - contoso_task: contoso_contoso_task_account + contoso_contoso_task_contact — lookup 'contoso_customer' is polymorphic (targets account, contact) and relationships[] declares exactly one referenced table per lookup\n",
+      "files": {
+        ".maker-workspace/last-applied.json": "3ac972b82ccd0b460ec73c84838f73a40c8a49d188174d3a93ce98e430371dd8",
+        "app-spec.json": "9f8a068a1baa36fb877e7d7f0ed55eb50deb91034c1a48d9a5c311b05379be23",
+        "pages/<id 3>/config.json": "9019e70d50c41e8f2e5669628bcfd4228bf499939b9ca8f7cd3ec9165f8bc122",
+        "pages/<id 3>/page.tsx": "a6f87a353dc97563aaa007e73b2c51859bd1b5faff440162d419b393c63c2569",
+        "pages/<id 3>/prompt.txt": "b35bc7bfb24c2938ab0bdc9d0b66d7c0b068b4ed3254633f220fb875e2357314"
+      },
+      "baselineUniqueName": "contoso_kitchensink",
+      "lastAppliedName": "contoso_kitchensink"
+    },
+    "a published app whose saved layer cases its unique name otherwise": {
+      "ok": [
+        true
+      ],
+      "specName": "CONTOSO_KITCHENSINK",
+      "lastAppliedName": "contoso_kitchensink"
+    }
+  }
+}

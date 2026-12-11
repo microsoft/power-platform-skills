@@ -6,7 +6,7 @@
 // user sees, which function is nested in another) rather than whether some word appears in it.
 //
 // No parser: the plugin ships dependency-free and the harness grades with its own pure primitives.
-// Everything is read from the plugin's lexer view (scripts/lib/source-literals.js `blankLiterals`),
+// Everything is read from the plugin's lexer view (engine/features/pages/source-literals.js `blankLiterals`),
 // where every comment, string, template, regex body and JSX text run is blanked to spaces and the
 // offsets stay 1:1 with the source, so a `>`, `{` or `=>` inside a label never moves a bracket count,
 // and the original text at the same offsets gives the value back. The one question put to the page
@@ -29,7 +29,7 @@
 //   - a function's scope is a body `{…}` (or an arrow's expression) found from `=>` and `function`;
 //     a declaration with no semicolon may run on into the next statement.
 
-const { blankLiterals, commentRanges, ofTakesOperand } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankLiterals, commentRanges, ofTakesOperand } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { renderedText, characterReferences, hasReference } = require('./jsx-references.js');
 
 const IDENT_CHAR = /[\w$]/;

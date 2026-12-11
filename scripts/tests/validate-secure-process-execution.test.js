@@ -63,6 +63,7 @@ const FAILING_FIXTURES = new Map([
   ['parenthesized-namespace-method.js', 'nonconstant-shell-command'],
   ['parenthesized-require.js', 'nonconstant-shell-command'],
   ['pre-fix-activation.js', 'dynamic-shell-command'],
+  ['private-field-alias.js', 'nonconstant-shell-command'],
   ['quoted-shell-true.js', 'shell-true'],
   ['shadowed-constant.js', 'nonconstant-shell-command'],
   ['shell-true.js', 'shell-true'],
@@ -101,7 +102,7 @@ test('production path rules are explicit and exclude tests, fixtures, generated,
     'plugins/power-pages/scripts/tool.cjs',
     'plugins/model-apps/hooks/hook.js',
     'plugins/model-apps/scripts/tool.js',
-    'plugins/model-apps/scripts/lib/process-runner.js',
+    'plugins/model-apps/scripts/host/process-runner.js',
     'plugins/model-apps/scripts/_vendor-build/build.js',
   ];
   const rejected = [
@@ -113,7 +114,7 @@ test('production path rules are explicit and exclude tests, fixtures, generated,
     'plugins/power-pages/skills/example/references/tool.js',
     'plugins/power-pages/scripts/tool.json',
     'plugins/model-apps/scripts/tests/tool.test.js',
-    'plugins/model-apps/scripts/vendor/cds-maker-sdk.cjs',
+    'plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs',
     'plugins/model-apps/skills/example/scripts/tool.js',
   ];
 
@@ -207,8 +208,8 @@ test('audited exception schema requires a review reason', () => {
 test('repository-wide audit is clean, and the only audited exceptions are the process runner and the telemetry library', () => {
   const result = auditRepository(REPOSITORY_ROOT);
   assert.deepEqual(result.findings, []);
-  const modelAppsRunner = AUDITED_EXCEPTIONS.filter((e) => e.path === 'plugins/model-apps/scripts/lib/process-runner.js');
-  const pcfRunner = AUDITED_EXCEPTIONS.filter((e) => e.path === 'plugins/pcf/scripts/lib/process-runner.js');
+  const modelAppsRunner = AUDITED_EXCEPTIONS.filter((e) => e.path === 'plugins/model-apps/scripts/host/process-runner.js');
+  const pcfRunner = AUDITED_EXCEPTIONS.filter((e) => e.path === 'plugins/pcf/scripts/host/process-runner.js');
   assert.equal(modelAppsRunner.length, 8, 'the model-apps runner: four child_process calls, two rules each');
   assert.equal(pcfRunner.length, 8, 'the pcf runner copy: four child_process calls, two rules each');
   const telemetry = AUDITED_EXCEPTIONS.filter((e) => /\/scripts\/lib\/telemetry\/lib\/native-exec\.js$/.test(e.path));
@@ -220,7 +221,7 @@ test('repository-wide audit is clean, and the only audited exceptions are the pr
   assert.ok(telemetry.every((e) => e.rule === 'nonconstant-executable'), 'the telemetry call keeps shell:false provable');
   assert.equal(AUDITED_EXCEPTIONS.length, modelAppsRunner.length + pcfRunner.length + telemetry.length, 'nothing else is excepted');
   assert.deepEqual(result.audited, AUDITED_EXCEPTIONS);
-  assert.ok(result.files.includes('plugins/model-apps/scripts/lib/dataverse-auth.js'), 'model-apps scripts are in scope');
+  assert.ok(result.files.includes('plugins/model-apps/scripts/host/dataverse-auth.js'), 'model-apps scripts are in scope');
   assert.ok(result.files.length > 100, 'expected a repository-wide production scan');
 });
 
@@ -230,8 +231,8 @@ test('CLI audit emits actionable diagnostics and succeeds for the repository', (
   });
 
   assert.equal(result.status, 0, result.stderr);
-  assert.equal((result.stdout.match(/^AUDITED plugins\/model-apps\/scripts\/lib\/process-runner\.js /gm) || []).length, 8);
-  assert.equal((result.stdout.match(/^AUDITED plugins\/pcf\/scripts\/lib\/process-runner\.js /gm) || []).length, 8);
+  assert.equal((result.stdout.match(/^AUDITED plugins\/model-apps\/scripts\/host\/process-runner\.js /gm) || []).length, 8);
+  assert.equal((result.stdout.match(/^AUDITED plugins\/pcf\/scripts\/host\/process-runner\.js /gm) || []).length, 8);
   assert.equal((result.stdout.match(/^AUDITED plugins\/[a-z-]+\/scripts\/lib\/telemetry\/lib\/native-exec\.js /gm) || []).length, 3);
   assert.match(result.stdout, /validation passed \(\d+ production files, 19 audited exceptions\)/);
 });

@@ -1,0 +1,3 @@
+# Released-writer page-ownership records: their bytes are the fixture (see provenance.json), so Git must not
+# rewrite their line endings on Windows checkouts.
+* -text

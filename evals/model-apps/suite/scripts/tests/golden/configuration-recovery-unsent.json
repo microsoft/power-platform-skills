@@ -1,0 +1,138 @@
+{
+ "runs": [
+  {
+   "argv": [
+    "inspect",
+    "--app-dir",
+    "<tmp>/unsent-script",
+    "--env",
+    "https://contoso.crm.dynamics.com"
+   ],
+   "status": 0,
+   "stdout": {
+    "sha": "d7262b47a4cfa241",
+    "length": 3801
+   },
+   "stderr": "",
+   "requests": [
+    "[\"GET\",\"/customapis(<g2>)?$select=customapiid,uniquename,name,displayname,description,bindingtype,boundentitylogicalname,isfunction,isprivate,allowedcustomprocessingsteptype,workflowsdkstepenabled,executeprivilegename\",404,null]",
+    "[\"GET\",\"/customapirequestparameters(<g3>)?$select=customapirequestparameterid,uniquename,name,displayname,description,type,logicalentityname,isoptional,_customapiid_value\",404,null]",
+    "[\"GET\",\"/customapiresponseproperties(<g4>)?$select=customapiresponsepropertyid,uniquename,name,displayname,description,type,logicalentityname,_customapiid_value\",404,null]"
+   ],
+   "effects": [],
+   "files": [
+    "<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json 5ded0d71288898b0",
+    "<tmp>/unsent-script/app-spec.json 8e02fad067c6f273"
+   ]
+  },
+  {
+   "argv": [
+    "prepare",
+    "--app-dir",
+    "<tmp>/unsent-script",
+    "--env",
+    "https://contoso.crm.dynamics.com",
+    "--unit",
+    "<g1>",
+    "--resolution",
+    "cancel-unsent"
+   ],
+   "status": 0,
+   "stdout": "{\"ok\":true,\"command\":\"prepare\",\"unitId\":\"<g1>\",\"resolution\":\"cancel-unsent\",\"approvalToken\":\"2.<h5>\",\"revision\":2,\"privateAcknowledgmentRequired\":false,\"observation\":null,\"serviceReads\":0,\"nextStep\":\"Run resolve --resolution cancel-unsent --unit <g1> --approval-token 2.<h5>. The token works once, and only while nothing in the workspace or the environment has changed.\"}\n",
+   "stderr": "",
+   "requests": [],
+   "effects": [
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "open <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock",
+    "open <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock",
+    "rm <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "open <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "open <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp w",
+    "writeFile fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp",
+    "fsync fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp",
+    "rename <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp -> <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json",
+    "rm <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "rm <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock"
+   ],
+   "files": [
+    "<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json c96269642a0cf7ca",
+    "<tmp>/unsent-script/app-spec.json 8e02fad067c6f273"
+   ]
+  },
+  {
+   "argv": [
+    "resolve",
+    "--app-dir",
+    "<tmp>/unsent-script",
+    "--env",
+    "https://contoso.crm.dynamics.com",
+    "--unit",
+    "<g1>",
+    "--resolution",
+    "cancel-unsent",
+    "--approval-token",
+    "2.<h5>"
+   ],
+   "status": 1,
+   "stdout": "{\"ok\":false,\"command\":\"resolve\",\"code\":\"configuration-create-reconciled\",\"retry\":\"never\",\"error\":\"configuration-create-reconciled: the local configuration create state was resolved (unit <g1>, custom-api, root <g2>): the unit was cancelled before anything was sent. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.\",\"unitId\":\"<g1>\",\"rootId\":\"<g2>\",\"rootKind\":\"custom-api\",\"reason\":\"the unit was cancelled before anything was sent\",\"nextStep\":\"Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.\",\"transition\":\"resolve\",\"resolution\":\"cancel-unsent\",\"removed\":true,\"deferred\":false,\"serviceReads\":0}\n",
+   "stderr": "configuration-create-reconciled: the local configuration create state was resolved (unit <g1>, custom-api, root <g2>): the unit was cancelled before anything was sent. Next step: Start a fresh build; this is not a successful build. A quarantine stays fenced: omit configuration, or explicitly acknowledge its possible resend for that later build.\n",
+   "requests": [],
+   "effects": [
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "open <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock",
+    "open <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock",
+    "rm <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "open <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "rm <tmp>/unsent-script/.maker-workspace/apply-snapshot.lock",
+    "mkdir <tmp>/unsent-script/.maker-workspace",
+    "writeFile <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "open <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock wx",
+    "write fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "open <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp w",
+    "writeFile fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp",
+    "fsync fd:<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp",
+    "rename <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.<atomic>.tmp -> <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json",
+    "rm <tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json.lock",
+    "rm <tmp>/unsent-script/.maker-workspace/app-build.<h6>.lock"
+   ],
+   "files": [
+    "<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json 4629beff889d37f8",
+    "<tmp>/unsent-script/app-spec.json 8e02fad067c6f273"
+   ]
+  },
+  {
+   "argv": [
+    "inspect",
+    "--app-dir",
+    "<tmp>/unsent-script",
+    "--env",
+    "https://contoso.crm.dynamics.com"
+   ],
+   "status": 0,
+   "stdout": "{\"ok\":true,\"command\":\"inspect\",\"workspaceDir\":\"<tmp>/unsent-script/.maker-workspace\",\"receipt\":\"valid\",\"revision\":3,\"quarantines\":[],\"orphanArchives\":[],\"unknownEntries\":0,\"units\":[],\"serviceReads\":0,\"clear\":true,\"nextSteps\":[\"Nothing to recover: no configuration create is recorded in this workspace.\"]}\n",
+   "stderr": "",
+   "requests": [],
+   "effects": [],
+   "files": [
+    "<tmp>/unsent-script/.maker-workspace/configuration-create-state.v1.json 4629beff889d37f8",
+    "<tmp>/unsent-script/app-spec.json 8e02fad067c6f273"
+   ]
+  }
+ ]
+}

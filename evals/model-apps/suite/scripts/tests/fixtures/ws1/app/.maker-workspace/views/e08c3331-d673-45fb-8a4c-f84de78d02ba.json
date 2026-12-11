@@ -1,0 +1,41 @@
+{
+  "id": "e08c3331-d673-45fb-8a4c-f84de78d02ba",
+  "name": "My Open Tasks",
+  "description": "",
+  "entityLogicalName": "contoso_task",
+  "queryType": 0,
+  "isDefault": false,
+  "columns": [
+    {
+      "name": "contoso_title",
+      "width": 100,
+      "order": 0
+    },
+    {
+      "name": "contoso_hours",
+      "width": 100,
+      "order": 1
+    }
+  ],
+  "filters": {
+    "type": "and",
+    "conditions": [
+      {
+        "attribute": "statecode",
+        "operator": "eq",
+        "value": "0"
+      },
+      {
+        "attribute": "ownerid",
+        "operator": "eq-userid"
+      },
+      {
+        "attribute": "contoso_done",
+        "operator": "eq",
+        "value": "0"
+      }
+    ],
+    "groups": []
+  },
+  "sort": []
+}

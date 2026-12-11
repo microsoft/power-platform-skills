@@ -1,0 +1,464 @@
+{
+ "barrier alone": {
+  "makes": [
+   [
+    "url#1",
+    "require barrier"
+   ],
+   [
+    "bytes#1",
+    "require barrier"
+   ],
+   [
+    "url#2",
+    "require barrier"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1,
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ },
+ "pin screen, then barrier": {
+  "makes": [
+   [
+    "url#1",
+    "require pin"
+   ],
+   [
+    "bytes#1",
+    "require pin"
+   ],
+   [
+    "url#2",
+    "require barrier"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1,
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ },
+ "withhold-all, then barrier": {
+  "makes": [
+   [
+    "url#1",
+    "require all"
+   ],
+   [
+    "url#2",
+    "require barrier"
+   ],
+   [
+    "bytes#1",
+    "require barrier"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#2.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#2.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1,
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ },
+ "pin screen and withhold-all, then barrier": {
+  "makes": [
+   [
+    "url#1",
+    "require pin"
+   ],
+   [
+    "bytes#1",
+    "require pin"
+   ],
+   [
+    "url#2",
+    "require all"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1,
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ },
+ "withhold-all and pin screen, then barrier": {
+  "makes": [
+   [
+    "url#1",
+    "require all"
+   ],
+   [
+    "url#2",
+    "require pin"
+   ],
+   [
+    "bytes#1",
+    "require pin"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#2.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#2.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1,
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#2.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ },
+ "barrier, then pin screen and withhold-all": {
+  "makes": [
+   [
+    "url#1",
+    "require barrier"
+   ],
+   [
+    "bytes#1",
+    "require barrier"
+   ],
+   [
+    "url#2",
+    "require barrier"
+   ]
+  ],
+  "steps": [
+   {
+    "step": "make two barriers",
+    "answer": "made",
+    "sent": 0,
+    "reads": {}
+   },
+   {
+    "step": "publish of the held table (text body)",
+    "answer": 204,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   },
+   {
+    "step": "publish of another table (Buffer body)",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 1,
+     "bytes#1.text": 1
+    }
+   },
+   {
+    "step": "write beside the hold",
+    "answer": 204,
+    "sent": 1,
+    "reads": {}
+   },
+   {
+    "step": "create under a pin",
+    "answer": 204,
+    "sent": 1,
+    "reads": {
+     "url#1.parse": 2
+    }
+   },
+   {
+    "step": "batch under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1,
+     "url#2.parse": 1
+    }
+   },
+   {
+    "step": "publish under withhold-all",
+    "answer": 409,
+    "sent": 0,
+    "reads": {
+     "url#1.parse": 1
+    }
+   }
+  ],
+  "sent": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml",
+   "PATCH https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(00000000-0000-0000-0000-000000000001)",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.2/contoso_projects"
+  ]
+ }
+}

@@ -1,0 +1,224 @@
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
+// solution.addPage and dataverse.request run in a bare V8 realm with no Node — the engine bundled from the engine folder
+// (helpers/registered-engine.js), evaluated in a strict realm that throws on any Node global (helpers/strict-sdk-realms.js
+// engineRealm) — over the in-memory environment port (helpers/memory-environment.js) evaluated in the same realm, and the requests
+// that leave that port are compared with the ones the command line sent for the same input under Node, as
+// scripts/tests/page-write-scripts-pinned.test.js recorded them (golden/page-write-pins-*.json, the socket-level entries): method,
+// URL, headers, body, order and count — a retry is one more. Both runs serve the same scripted environment
+// (scripts/tests/helpers/page-pin-cases.js), and port-conformance/environment.js holds the in-memory port and the Node port to one
+// behaviour, retries and waits included.
+//
+// The engine runs under the hosting profile with safe diagnostics, as a host runs it, except the one pin whose method the hosting
+// profile refuses (FETCH, which the command line still sends): that one runs under the local profile. These runs use a hosting
+// profile that sets the dataverse.request cell on itself (helpers/dataverse-request-guards.js probeEngineApi, evaluated in the realm);
+// the last tests hold the registered one, which has it on for a host that supplies the environment port and the url service, to the
+// same requests, and to a refusal by name when either is absent. Only text crosses the bridge.
+// Each run ends with the realm drained and judged: no timer, no pending job, nothing the strict realm trapped.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { registeredEngine } = require('./helpers/registered-engine.js');
+const { engineRealm, disposeSdkRealm } = require('./helpers/strict-sdk-realms.js');
+const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { MEMORY_ENVIRONMENT_SOURCE } = require('./helpers/memory-environment.js');
+const { ENV: GUARD_ENV, JWT, guardCases, judgeGuardCase, RUN_GUARD_CASE_SOURCE, PROBE_ENGINE_API_SOURCE } = require('./helpers/dataverse-request-guards.js');
+const { parseArgs } = require('../../scripts/tests/helpers/entry-argv.js');
+const pinCases = require('../../scripts/tests/helpers/page-pin-cases.js');
+
+const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
+const { engineDir } = registeredEngine();
+test.after(disposeSdkRealm);
+
+// A realm with the engine, and the engine API the runs use: the registered profiles, but hosting with dataverse.request on.
+function probeRealm() {
+  const realms = engineRealm({ root: engineDir, more: { withProfile: 'create-with-profile.js' } });
+  const probe = realms.realm.evaluate(`(${PROBE_ENGINE_API_SOURCE})`, { filename: 'dataverse-request-probe.js', owner: 'driver' });
+  return { ...realms, probeApi: probe(realms.engineApi, realms.withProfile.createEngineWithProfile, realms.engineApi.PROFILES) };
+}
+
+// Evaluated in the engine realm: the in-memory port, the host's URL parser (Node's, outside, as text), an optional token source,
+// and the engine over them.
+function compose(engineApi, makeEnvironment, outer) {
+  const { origin, answersText, token, hostUrl, profile, sourceToken } = outer;
+  const environment = makeEnvironment({ origin, answers: JSON.parse(answersText), token });
+  const url = { parse: (text, base) => JSON.parse(hostUrl(String(text), base === undefined ? undefined : String(base))) };
+  const ports = { environment: { origin: environment.origin, request: environment.request, ensureOk: environment.ensureOk } };
+  if (sourceToken) ports.tokens = { read: () => ({ token: sourceToken }), now: () => 0, identity: () => 'maker' };
+  const engine = engineApi.createEngine(ports, { profile, capabilities: ['environment'], diagnostics: profile === 'hosting' ? 'safe' : 'full', services: { url } });
+  const plain = (answer) => (answer.ok ? answer : { ok: false, error: { code: answer.error.code, message: answer.error.message, ...(answer.error.findings ? { findings: answer.error.findings } : {}), ...(answer.error.cause ? { cause: String(answer.error.cause.message) } : {}) } });
+  return {
+    run: (op, inputText) => engine.run({ op, input: JSON.parse(inputText) }).then((answer) => JSON.stringify(plain(answer))),
+    wire: () => JSON.stringify(environment.wire()),
+    waits: () => JSON.stringify(environment.waits()),
+  };
+}
+
+/** A fresh realm and engine for one run: `{ run(op, input) -> answer, wire, waits, judge }`. */
+function host({ origin = pinCases.ENV, answers = [], token = pinCases.PIN_TOKEN, profile = 'hosting', sourceToken = null } = {}) {
+  const realms = probeRealm();
+  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
+  const hostUrl = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
+  const driver = made(realms.probeApi, makeEnvironment, realms.bridge.toInner({ origin, answersText: JSON.stringify(answers), token, hostUrl, profile, sourceToken }));
+  return {
+    run: async (op, input) => JSON.parse(await driver.run(op, JSON.stringify(input))),
+    wire: () => JSON.parse(driver.wire()),
+    waits: () => JSON.parse(driver.waits()),
+    judge: async () => {
+      await realms.realm.drain();
+      assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the realm');
+    },
+  };
+}
+
+// The command line's argument handling, as the two entry scripts do it, so the operation gets the input the script hands it.
+const listOf = (value) => (value || '').split(',').map((s) => s.trim()).filter(Boolean);
+function addPageInput(argv) {
+  const { positional, flags } = parseArgs(argv);
+  const [, solutionUniqueName, appId] = positional;
+  return { solutionUniqueName, ...(appId === undefined ? {} : { appId }), pageIds: listOf(flags['page-ids']), connectionRefs: listOf(flags['connection-refs']) };
+}
+function requestInput(argv) {
+  const { positional, flags } = parseArgs(argv);
+  const [env, methodRaw, apiPath] = positional;
+  const method = methodRaw.toUpperCase();
+  return {
+    env, method, path: apiPath,
+    body: flags.body !== undefined ? JSON.parse(flags.body) : null,
+    includeHeaders: flags['include-headers'] === true,
+    ...(flags.timeout !== undefined ? { timeout: Number(flags.timeout) } : {}),
+    confirm: method === 'DELETE',
+  };
+}
+
+// The socket-level requests of a pin, as the recorder wrote them (GUIDs renamed `<guid-N>` in order of first appearance); the realm's,
+// renamed the same way, with lower-cased header names.
+const golden = (script, id) => require(path.join(GOLDEN, `page-write-pins-${script}.json`))[id];
+const onWire = (pin) => pin.requests.filter((r) => r.via === 'makeRequest' || r.via === 'client').map(({ method, url, headers, body }) => ({ method, url, headers, body }));
+function comparable(requests) {
+  const names = new Map();
+  const rename = (s) => (typeof s === 'string' ? s.replace(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, (g) => {
+    if (!names.has(g.toLowerCase())) names.set(g.toLowerCase(), `<guid-${names.size + 1}>`);
+    return names.get(g.toLowerCase());
+  }) : s);
+  return requests.map(({ method, url, headers, body }) => ({
+    method,
+    url: rename(url),
+    headers: Object.fromEntries(Object.keys(headers).map((h) => [h.toLowerCase(), rename(String(headers[h]))]).sort(([a], [b]) => (a < b ? -1 : 1))),
+    body: rename(body),
+  }));
+}
+
+for (const c of pinCases.addPageCases()) {
+  test(`solution.addPage in a bare V8 host sends what add-page-to-solution.js sent: ${c.id}`, async () => {
+    const h = host({ origin: c.argv[0], answers: c.answers, token: c.noToken ? null : pinCases.PIN_TOKEN });
+    const answer = await h.run('solution.addPage', addPageInput(c.argv));
+    const pin = golden('add-page-to-solution', c.id);
+    assert.deepEqual(comparable(h.wire()), comparable(onWire(pin)));
+    assert.equal(answer.ok, pin.exit === 0, JSON.stringify(answer));
+    assert.deepEqual(h.waits(), []);
+    await h.judge();
+  });
+}
+
+const LOCAL_ONLY = new Set(['pin/bad-method']);
+for (const c of pinCases.requestCases()) {
+  test(`dataverse.request in a bare V8 host sends what dataverse-request.js sent: ${c.id}`, async () => {
+    const profile = LOCAL_ONLY.has(c.id) ? 'local' : 'hosting';
+    const h = host({ answers: c.answers, token: c.noToken ? null : pinCases.PIN_TOKEN, profile });
+    const answer = await h.run('dataverse.request', requestInput(c.argv));
+    const pin = golden('dataverse-request', c.id);
+    assert.deepEqual(comparable(h.wire()), comparable(onWire(pin)));
+    assert.equal(answer.ok, pin.exit === 0, JSON.stringify(answer));
+    // What a host is answered is what the command line printed: the status, the data and the headers, not just whether each is there.
+    if (answer.ok) assert.deepEqual(answer.result, JSON.parse(pin.stdout));
+    assert.deepEqual(h.waits(), []);
+    await h.judge();
+  });
+}
+
+test('a hosted request whose answer is throttled waits as the command line does, and answers the data', async () => {
+  const h = host({ answers: [{ method: 'GET', status: 429, body: null, once: true }, { method: 'GET', status: 200, body: { UserId: pinCases.PAGE } }] });
+  const answer = await h.run('dataverse.request', { env: pinCases.ENV, method: 'GET', path: 'WhoAmI', body: null, includeHeaders: false });
+  assert.deepEqual(answer, { ok: true, op: 'dataverse.request', result: { status: 200, data: { UserId: pinCases.PAGE } }, warnings: [] });
+  assert.equal(h.wire().length, 2);
+  assert.deepEqual(h.waits(), [2000]);
+  await h.judge();
+});
+
+test('a hosted solution.addPage signs with the token source the host gave, and answers no token', async () => {
+  const sourceToken = 'hosted-add-page-source-token-0123456789';
+  const c = pinCases.addPageCases().find((x) => x.id === 'pin/app-pages-refs');
+  const h = host({ origin: c.argv[0], answers: c.answers, sourceToken });
+  const answer = await h.run('solution.addPage', addPageInput(c.argv));
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  const bearers = [...new Set(h.wire().map((r) => r.headers.Authorization))];
+  assert.deepEqual(bearers, [`Bearer ${sourceToken}`]);
+  assert.ok(!JSON.stringify(answer).includes(sourceToken));
+  await h.judge();
+});
+test('solution.addPage in a bare V8 host with no environment port is refused naming the port, before any request', async () => {
+  const realms = probeRealm();
+  const registered = realms.engineApi.createEngine({}, { profile: 'hosting', capabilities: [], diagnostics: 'safe' });
+  const probe = realms.probeApi.createEngine({}, { profile: 'hosting', capabilities: [], diagnostics: 'safe' });
+  for (const [engine, op, input] of [[registered, 'solution.addPage', { solutionUniqueName: 'ContosoCore', appId: pinCases.APP, pageIds: [], connectionRefs: [] }],
+    [probe, 'dataverse.request', { env: pinCases.ENV, method: 'GET', path: 'WhoAmI', confirm: false }]]) {
+    const answer = await engine.run({ op, input });
+    assert.equal(answer.ok, false, op);
+    assert.equal(answer.error.code, 'CAPABILITY_UNAVAILABLE', op);
+    assert.match(JSON.stringify(answer.error), /environment/, op);
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), []);
+});
+
+// The registered hosting profile has dataverse.request on (a host that supplies the environment port and the url service runs it):
+// a hosted run sends what the probe profile's run sends, and without the url service it is refused by name with nothing sent.
+test('the registered hosting profile runs dataverse.request in a bare V8 host, and refuses it by name without the url service', async () => {
+  const hostUrl = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
+  const answers = [{ method: 'GET', status: 200, body: { UserId: pinCases.PAGE } }];
+  const input = JSON.stringify({ env: pinCases.ENV, method: 'GET', path: 'WhoAmI', body: null, confirm: false });
+  const runs = [];
+  for (const api of ['engineApi', 'probeApi']) {
+    const realms = probeRealm();
+    const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+    const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
+    const driver = made(realms[api], makeEnvironment, realms.bridge.toInner({ origin: pinCases.ENV, answersText: JSON.stringify(answers), token: pinCases.PIN_TOKEN, hostUrl, profile: 'hosting', sourceToken: null }));
+    runs.push({ answer: JSON.parse(await driver.run('dataverse.request', input)), wire: JSON.parse(driver.wire()) });
+    await realms.realm.drain();
+    assert.deepEqual(realms.realm.leaks(), []);
+  }
+  assert.equal(runs[0].answer.ok, true, JSON.stringify(runs[0].answer));
+  assert.equal(runs[0].wire.length, 1);
+  assert.deepEqual(runs[0], runs[1], 'the registered profile runs it as the probe profile does');
+  const realms = probeRealm();
+  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const environment = makeEnvironment({ origin: pinCases.ENV, answers: [], token: pinCases.PIN_TOKEN });
+  const noUrl = realms.engineApi.createEngine({ profile: 'hosting', environment: { origin: environment.origin, request: environment.request } });
+  const refused = await noUrl.run({ op: 'dataverse.request', input: JSON.parse(input) });
+  assert.equal(refused.error.code, 'SERVICE_UNAVAILABLE', JSON.stringify(refused));
+  assert.deepEqual(JSON.parse(JSON.stringify(refused.error.details)), { operation: 'dataverse.request', service: 'url' });
+  assert.deepEqual(JSON.parse(JSON.stringify(environment.wire())), []);
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), []);
+});
+
+// Every guard of dataverse.request, held in the realm as on Node (engine/tests/dataverse-request-guards.test.js): the same hostile
+// typed inputs refused before any request or token read, and no token in what a run hands back. One realm runs them all.
+test('every guard of dataverse.request holds in a bare V8 host', async () => {
+  const realms = probeRealm();
+  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const runCase = realms.realm.evaluate(`(${RUN_GUARD_CASE_SOURCE})`, { filename: 'dataverse-request-guards.js', owner: 'driver' });
+  const hostUrl = realms.bridge.toInner((text, base) => JSON.stringify(nodeUrlFacts(text, base)));
+  for (const c of guardCases()) {
+    const out = JSON.parse(await runCase(realms.probeApi, makeEnvironment, hostUrl, JSON.stringify(c), GUARD_ENV, JWT));
+    try {
+      judgeGuardCase(assert, c, out);
+    } catch (error) {
+      error.message = `${c.id}: ${error.message}`;
+      throw error;
+    }
+  }
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), []);
+});
