@@ -590,3 +590,25 @@ test("--ids-only keeps report discovery from matching a title in the wrong repor
   assert.equal(outcome.status, 0, outcome.stderr);
   assert.deepEqual(JSON.parse(outcome.stdout).selected.map((s) => s.table), ["contoso_staff"]);
 });
+
+test("every explicit Submit sends a fresh snapshot, so another tab's submission is never left as the latest", () => {
+  const tabA = reportLogic(CONFIG);
+  const tabB = reportLogic(CONFIG);
+  const ah1 = JSON.stringify(issueHash(REPORT_ID, findings()[1]));
+  const shouldSend = (tab) => vm.runInContext("shouldSendAnswers()", tab);
+  const markSent = (tab) => vm.runInContext("sentSignature = answersSignature()", tab);
+
+  assert.equal(shouldSend(tabA), false, "an untouched report sends nothing");
+  vm.runInContext(`setAnswer(${ah1}, { useful: "yes", fix: false })`, tabA);
+  assert.equal(shouldSend(tabA), true);
+  markSent(tabA); // A submits Yes
+  vm.runInContext(`setAnswer(${ah1}, { useful: "no", fix: false })`, tabB);
+  markSent(tabB); // B submits No: the latest event is now No
+  assert.equal(shouldSend(tabA), true, "A's next Submit resends Yes even though A's answers look unchanged");
+  const event = JSON.parse(vm.runInContext("JSON.stringify(validateFeedbackEvent(buildFeedbackEvent()))", tabA));
+  assert.deepEqual(event.data.eventInfo.auditPermissionsFeedback.issues.map((i) => i.useful), ["yes"]);
+
+  vm.runInContext(`setAnswer(${ah1}, { useful: null, fix: false })`, tabA);
+  assert.equal(shouldSend(tabA), true, "after a submission, clearing every answer sends an empty replacement");
+  assert.equal(shouldSend(reportLogic(null)), false, "nothing is sent when telemetry is off");
+});

@@ -685,6 +685,14 @@ function answersState() {
   const sent = FEEDBACK_ENABLED && sentSignature !== null && signature === sentSignature;
   return { ids, signature, tooMany, unsent, sent };
 }
+// Every explicit Submit sends a fresh snapshot of the current answers, even if
+// they look unchanged: another tab of this report may have sent different
+// answers since this tab last sent. A report that was never answered sends
+// nothing; after a submission, clearing every answer sends an empty one.
+function shouldSendAnswers() {
+  const state = answersState();
+  return FEEDBACK_ENABLED && !state.tooMany && (state.ids.length > 0 || sentSignature !== null);
+}
 // One combined result box after Submit: the outcome of sending answers (when
 // telemetry is allowed) followed by the next step, pasting the fix request
 // into the chat, so the user sees both together.
@@ -824,12 +832,11 @@ async function submitFeedback() {
   submitted = false;
   pulsePending = true;
   sendError = null;
-  const { signature, unsent } = answersState();
+  const { signature } = answersState();
+  const shouldSend = shouldSendAnswers();
   renderFeedbackPanel();
   if (fixIds().length > 0) await copyFixRequest();
-  // Answers identical to the last sent event need no resend: telemetry's latest
-  // event already has them, so this click just confirms with "Thanks!".
-  if (!unsent) { submitting = false; submitted = true; renderFeedbackPanel(); return; }
+  if (!shouldSend) { submitting = false; submitted = true; renderFeedbackPanel(); return; }
   sending = true;
   renderFeedbackPanel();
   const result = await sendAnswers();
