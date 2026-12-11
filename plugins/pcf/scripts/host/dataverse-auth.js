@@ -15,10 +15,10 @@ const outputRedaction = require('./output-redaction.js');
 // its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring host/sdk-http-client.js, which
 // requires this one.
 const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
-const { mayResend } = require('../../engine/transport/answer-evidence.js');
+const { mayResend, rawPostCapture, RAW_REQUEST } = require('../../engine/transport/answer-evidence.js');
 
 // The environment origin and the Web API URL checks (host/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
-const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
+const { dataverseOrigin, requireDataverseOrigin, webApiUrl, webApiRest } = require('./dataverse-origin.js');
 
 /**
  * Gets an Azure CLI access token for the given Dataverse environment URL.
@@ -330,16 +330,16 @@ async function preflightAuth(envUrl, deps = {}) {
  * @returns {Promise<{statusCode: number, body: string, headers?: object} | {error: string, code?: string, incompleteResponse?: boolean, statusCode?: number}>}
  */
 function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHeaders = false, timeout = 60000, binary = false }) {
+  const capture = rawPostCapture(headers); // a raw POST's attempt alone: a private mark on its headers (host/raw-post-send.js)
   return new Promise((resolve) => {
     const https = require('https');
     const http = require('http');
     const u = new URL(url);
     const mod = u.protocol === 'https:' ? https : http;
-    // Set once the status line and headers arrive. Every failure after that point is reported as an
-    // incomplete RESPONSE, not as a request that never reached the server: the server answered, so a
-    // POST may already have been applied and must not be replayed blindly (see dataverseRequest and
-    // sdk-http-client). That includes a timeout or a socket error that fires while the body is still
-    // streaming - they are delivered on the request, not the response, but the answer had arrived.
+    // Set once the status line and headers arrive. Every failure after that point is reported as an incomplete RESPONSE, not as a request that never reached
+    // the server: the server answered, so a POST may already have been applied and must not be replayed blindly (see dataverseRequest and sdk-http-client).
+    // That includes a timeout or a socket error that fires while the body is still streaming - they are delivered on the request, not the response, but the
+    // answer had arrived.
     let answeredStatus = null;
     // `code` is Node's own code for a failure of the request itself - `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID` - and is reported beside the message
     // only when Node gave one (`req.on('error')` below). The message cannot say what the failure was: a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything
@@ -367,14 +367,12 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         res.on('end', () => {
           const bytes = Buffer.concat(chunks);
           const result = { statusCode: res.statusCode, body: binary ? bytes : bytes.toString('utf8') };
-          if (includeHeaders) result.headers = res.headers;
+          if (capture) capture.finish(result, res, includeHeaders, http); else if (includeHeaders) result.headers = res.headers;
           resolve(result);
         });
-        // A response cut off after its headers (the connection reset or closed mid-body) emits
-        // 'aborted' / 'error' / 'close' but never 'end', and the socket timeout cannot fire on a
-        // closed socket - so without these the promise never settled. A bounded fan-out that waits
-        // for its in-flight writes before reporting a failure (mapLimit) then waited forever.
-        // Resolving `{ error }` is the same contract as a request-level failure; a later call is a no-op.
+        // A response cut off after its headers (the connection reset or closed mid-body) emits 'aborted' / 'error' / 'close' but never 'end', and the socket
+        // timeout cannot fire on a closed socket - so without these the promise never settled. A bounded fan-out that waits for its in-flight writes before
+        // reporting a failure (mapLimit) then waited forever. Resolving `{ error }` is the same contract as a request-level failure; a later call is a no-op.
         res.on('aborted', () => fail('Response aborted before it completed'));
         res.on('error', (e) => fail(`Response failed before it completed: ${e.message}`));
         res.on('close', () => {
@@ -382,6 +380,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         });
       }
     );
+    if (capture) capture.open(req, http);
     req.on('error', (e) => fail(e.message, e.code));
     req.on('timeout', () => {
       req.destroy();
@@ -394,7 +393,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
 
 /**
  * Makes a Dataverse Web API request with built-in auth, retry, and JSON handling.
- * Retries up to 2 times: refreshes token on 401, backs off on 429/500/502/503.
+ * Retries up to 2 times: refreshes token on 401, backs off on 429/500/502/503 - but a raw POST, as host/raw-post-send.js rules.
  * @param {string} envUrl - Dataverse environment URL (no trailing slash needed)
  * @param {string} method - GET, POST, PATCH, DELETE
  * @param {string} apiPath - Path after /api/data/v9.2/ (e.g. "EntityDefinitions")
@@ -408,6 +407,10 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
  *   timers included - frozen) and send again. `false` hands the 401 back as it is, for a caller that is running
  *   other work alongside and will decide where to retry (check-auth's early WhoAmI).
  * @returns {Promise<{status: number, data: any, headers?: object}>}
+ *
+ * Each attempt's answer is judged by the raw request's send rule (host/raw-post-send.js, engine/transport/answer-evidence.js): a POST - but
+ * the root AddSolutionComponent action - is sent again only on an answer that proves the earlier attempt did nothing, and after a
+ * lost, cut or server-error answer it REJECTS with one line naming the read that settles it, rather than risk a second create.
  */
 async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {}) {
   // The validated origin, never the caller's text, is what the token is requested for and sent to,
@@ -421,13 +424,11 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   const acquireToken = opts.getToken || getAuthToken;
   const send = opts.request || makeRequest;
 
-  // `token` lets a caller that has ALREADY acquired one hand it over instead of paying for a second
-  // `az account get-access-token`, which cold-starts the Azure CLI's Python runtime (seconds, not
-  // milliseconds, on Windows). `preflightAuth` is the case that matters: it deliberately fetches a
-  // token first so it can tell "not signed in" apart from "signed in but rejected" - two genuinely
-  // different diagnoses - and would otherwise fetch the very same token twice in a row.
-  // The 401 refresh path below still re-acquires from the CLI, because a preset token that has just
-  // been rejected is exactly the thing that must not be retried.
+  // `token` lets a caller that has ALREADY acquired one hand it over instead of paying for a second `az account get-access-token`, which cold-starts the Azure
+  // CLI's Python runtime (seconds, not milliseconds, on Windows). `preflightAuth` is the case that matters: it deliberately fetches a token first so it can
+  // tell "not signed in" apart from "signed in but rejected" - two genuinely different diagnoses - and would otherwise fetch the very same token twice in a
+  // row. The 401 refresh path below still re-acquires from the CLI, because a preset token that has just been rejected is exactly the thing that must not be
+  // retried.
   let token = presetToken || acquireToken(cleanUrl, { fresh: false });
   if (!token) {
     throw new Error(tokenFailureMessage(cleanUrl, `Failed to get Azure CLI token for ${cleanUrl}. Run 'az login' first.`));
@@ -443,7 +444,7 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   const scrubValue = (value) => [...tokensSent].reduce((out, sent) => scrubAnswer(out, sent), value);
 
   const maxRetries = once === true ? 0 : 2; // opts.once (dataverse.read's): one attempt, as every retry is gated on it
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  const nextOptions = () => {
     if (token.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(token);
     outputRedaction.noteToken(token);
     const headers = {
@@ -454,13 +455,19 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
       ...extraHeaders,
     };
     if (bodyStr) headers['Content-Type'] = 'application/json; charset=utf-8';
+    return { url, method, headers, body: bodyStr, includeHeaders, timeout };
+  };
 
-    const res = await send({ url, method, headers, body: bodyStr, includeHeaders, timeout });
+  // A POST but the root AddSolutionComponent action, as sent, follows the raw request's send rule (host/raw-post-send.js, loaded for it alone); all else runs the loop below.
+  const rest = typeof method === 'string' && /^post$/i.test(method) ? webApiRest(url) : undefined;
+  if (rest !== undefined && !RAW_REQUEST.isExempt(rest)) return require('./raw-post-send.js').sendRawPost({ rest, send, nextOptions, attempts: maxRetries + 1, refreshOn401, includeHeaders,
+    scrubText, scrubValue, freshToken: () => (token = acquireToken(cleanUrl, { fresh: true })), refreshFailed: () => tokenFailureMessage(cleanUrl, "Token refresh failed. Run 'az login' again.") });
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await send(nextOptions());
 
     if (res.error) {
-      // The server answered and the body was then cut off (makeRequest's incompleteResponse). A POST
-      // creates or runs something, so it may already have been applied; re-sending it can create a
-      // second row. Report the uncertain outcome instead - reads and idempotent methods still retry.
+      // The server answered and the body was then cut off (makeRequest's incompleteResponse). A POST that reaches this loop (the root
+      // AddSolutionComponent action) may already have been applied, so it is reported, not re-sent; reads and idempotent methods still retry.
       if (res.incompleteResponse && String(method).toUpperCase() === 'POST') {
         throw new Error(`Request failed: ${scrubText(res.error)} \u2014 the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Check the result before running it again.`);
       }
@@ -510,9 +517,8 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
  */
 function ensureOk(res, context, deps = {}) {
   if (res.status >= 200 && res.status < 300) return res;
-  // A 401 from Dataverse frequently carries NO body at all, so `data` is null and interpolating it
-  // yields the literal "HTTP 401 - null". Found by live verification; the unit fixtures all supplied
-  // a message, so nothing caught it.
+  // A 401 from Dataverse frequently carries NO body at all, so `data` is null and interpolating it yields the literal "HTTP 401 - null". Found by live
+  // verification; the unit fixtures all supplied a message, so nothing caught it.
   const raw = res?.data?.error?.message || (typeof res.data === 'string' ? res.data : (res.data == null ? null : JSON.stringify(res.data)));
   const msg = raw || '(no response body)';
   if (res.status === 401) {

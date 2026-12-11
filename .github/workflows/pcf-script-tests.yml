@@ -51,6 +51,7 @@ on:
             - "plugins/model-apps/scripts/lib/telemetry/skill-completed.js"
             - "plugins/model-apps/scripts/lib/telemetry/ikey.json"
             - "plugins/model-apps/scripts/host/dataverse-auth.js"
+            - "plugins/model-apps/scripts/host/raw-post-send.js"
             - "plugins/model-apps/scripts/check-auth.js"
             - "plugins/model-apps/scripts/resolve-interaction-mode.js"
             - "plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs"

@@ -4,6 +4,8 @@
 // dataverseRequest. A failure Node reported is re-sent exactly as when the older socket (makeRequest) reported it; a failure the
 // port alone decided once dispatch was possible is never re-sent (engine/transport/answer-evidence.js) — except a SAFE read by a
 // client made to re-send one (`resendSafeReads`, the teardown preview's sessions), which is judged by its words as before.
+// The raw loop's POST is stricter still (answer-evidence.js RAW_REQUEST): only a stamped not-sent is sent again, and any other
+// failure stops it once, as an unknown outcome - whatever socket or words reported it.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,19 +38,22 @@ const policy = (socket, method) => {
   const client = createAzHttpClient(ORG, { request: socket.request, getToken: () => 'TOK', sleep: async () => {} });
   return method === 'GET' ? client.get(RECORD) : method === 'PATCH' ? client.patch(RECORD, { name: 'a' }) : client.post(`${ORG}/api/data/v9.2/accounts`, { name: 'a' });
 };
-async function attempts(run, socket, method) {
-  await run(socket, method).then(() => assert.fail('the send failed every time'), (error) => assert.match(error.message, /^Request failed: /));
+async function attempts(run, socket, method, words = /^Request failed: /) {
+  await run(socket, method).then(() => assert.fail('the send failed every time'), (error) => assert.match(error.message, words));
   return socket.sends.length;
 }
+// The raw loop's stop for a POST whose outcome is unknown.
+const UNKNOWN = (what) => new RegExp(`^POST outcome unknown \\(${what}\\); this attempt was not retried\\. Settle it with GET accounts\\(<primary-key>\\) before resending\\.$`);
 
 const RESET = { kind: 'no-answer', cause: 'reset', phase: 'before-headers' };
 const NODE_RESET = { message: 'socket hang up', code: 'ECONNRESET' };
 
 test('a failure the port alone decided after dispatch is sent once: the raw loop no longer repeats a POST three times', async () => {
   for (const method of ['POST', 'PATCH', 'DELETE', 'GET']) {
-    assert.equal(await attempts(raw, portSocket({ kind: 'no-answer', cause: 'other', phase: 'before-headers' }), method), 1, method);
-    assert.equal(await attempts(raw, portSocket(RESET), method), 1, `${method} reset`);
-    assert.equal(await attempts(raw, portSocket({ kind: 'no-answer', cause: 'too-large', phase: 'during-body', status: 200 }), method), 1, `${method} too-large`);
+    const lost = method === 'POST' ? UNKNOWN('transport failure') : undefined;
+    assert.equal(await attempts(raw, portSocket({ kind: 'no-answer', cause: 'other', phase: 'before-headers' }), method, lost), 1, method);
+    assert.equal(await attempts(raw, portSocket(RESET), method, lost), 1, `${method} reset`);
+    assert.equal(await attempts(raw, portSocket({ kind: 'no-answer', cause: 'too-large', phase: 'during-body', status: 200 }), method, method === 'POST' ? UNKNOWN('incomplete response') : undefined), 1, `${method} too-large`);
   }
 });
 
@@ -70,11 +75,22 @@ test('a failure Node reported is re-sent as often as when makeRequest reported i
   for (const [outcome, words, answer] of cases) {
     for (const [name, run] of [['raw', raw], ['policy', policy]]) {
       for (const method of ['GET', 'PATCH', 'POST']) {
+        if (name === 'raw' && method === 'POST') continue;
         const now = await attempts(run, portSocket(outcome, words), method);
         const before = await attempts(run, oldSocket(answer), method);
         assert.equal(now, before, `${name} ${method} ${outcome.cause} ${outcome.phase || outcome.kind}`);
       }
     }
+  }
+  // The raw loop's POST reads no words: a stamped not-sent is sent again (Node's words for it change nothing), every other failure
+  // - the older socket's, which carries no evidence, included - stops after one send.
+  const [reset, timeout, dns, cut] = cases;
+  assert.equal(await attempts(raw, portSocket(reset[0], reset[1]), 'POST', UNKNOWN('transport failure')), 1);
+  assert.equal(await attempts(raw, portSocket(timeout[0], timeout[1]), 'POST', UNKNOWN('transport failure')), 1);
+  assert.equal(await attempts(raw, portSocket(dns[0], dns[1]), 'POST'), 3);
+  assert.equal(await attempts(raw, portSocket(cut[0], cut[1]), 'POST', UNKNOWN('incomplete response')), 1);
+  for (const [, , answer] of cases) {
+    assert.equal(await attempts(raw, oldSocket(answer), 'POST', UNKNOWN(answer.incompleteResponse ? 'incomplete response' : 'transport failure')), 1, answer.error);
   }
 });
 
@@ -82,9 +98,12 @@ test('nothing dispatched may be sent again: a not-sent the port decided alone ke
   const refused = { kind: 'not-sent', cause: 'other' };
   const old = { error: 'The request failed' };
   for (const method of ['POST', 'GET']) {
-    assert.equal(await attempts(raw, portSocket(refused), method), await attempts(raw, oldSocket(old), method), method);
+    if (method === 'GET') assert.equal(await attempts(raw, portSocket(refused), method), await attempts(raw, oldSocket(old), method), method);
     assert.equal(await attempts(policy, portSocket(refused), method), await attempts(policy, oldSocket(old), method), method);
   }
+  // The raw loop's POST: the not-sent keeps all three attempts; the older socket's failure, which proves nothing, is sent once.
+  assert.equal(await attempts(raw, portSocket(refused), 'POST'), 3);
+  assert.equal(await attempts(raw, oldSocket(old), 'POST', UNKNOWN('transport failure')), 1);
 });
 
 test('a send the invocation itself ended — cancelled, or past its one deadline, by the port alone — is not sent again by either loop', async () => {
@@ -173,4 +192,49 @@ test('a client made without the option asks its host\'s object nothing new, and 
   for (const bad of [null, 'yes', {}, { resendSafeReads: 'true' }, { resendSafeReads: 1 }]) {
     assert.throws(() => createHttpClient(ORG, host, bad), /createHttpClient: options are \{ resendSafeReads: boolean \}/, String(JSON.stringify(bad)));
   }
+});
+
+// What host/dataverse-auth.js dataverseRequest reads of each answer handed to it through its injected `request` seam, field by field and
+// in order, with Node's clock (helpers/request-observation.js records it; helpers/request-observation-cases.js holds the requests).
+// A request the raw POST rule does not govern - another method, or the root AddSolutionComponent action as the URL sends it - runs the
+// loop of the base commit unchanged: BASE is that commit's own run of each one, recorded by the same harness over its own module. A raw
+// POST reads each part of its answer once in each case, in a fixed order, and decides on what it read (GOVERNED in the cases file).
+const path = require('node:path');
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { observeRequest } = require('./helpers/request-observation.js');
+const { UNGOVERNED, GOVERNED } = require('./helpers/request-observation-cases.js');
+
+const AUTH = path.join(PLUGIN_ROOT, 'scripts', 'host', 'dataverse-auth.js');
+
+// The base commit's run of each UNGOVERNED request (faa02ec47, the commit before the raw POST rule), as the harness recorded it there.
+/* eslint-disable quotes */
+const BASE = {
+  'a GET whose connection dropped is sent again': {"trace":["answer0.error","answer0.incompleteResponse","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":200,"data":{"value":[]},"headers":"none"},"sent":2,"waits":[],"tokenReads":[false]},
+  'a GET answered 401 reads a fresh token and is sent again': {"trace":["answer0.error","answer0.statusCode","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":200,"data":{"value":[]},"headers":"none"},"sent":2,"waits":[],"tokenReads":[false,true]},
+  'a GET answered 503 waits and is sent again': {"trace":["answer0.error","answer0.statusCode","answer0.statusCode","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":200,"data":{"value":[]},"headers":"none"},"sent":2,"waits":[2000],"tokenReads":[false]},
+  'a GET whose failure has empty words is read as the older loop read it': {"trace":["answer0.error","answer0.statusCode","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":200,"data":{"value":[]},"headers":"none"},"sent":2,"waits":[],"tokenReads":[false,true]},
+  'a GET cancelled before it was sent is not sent again': {"trace":["answer0.error","answer0.incompleteResponse","answer0.error"],"ended":{"error":"Request failed: The operation was aborted"},"sent":1,"waits":[],"tokenReads":[false]},
+  'a GET sent once hands its 503 back': {"trace":["answer0.error","answer0.statusCode","answer0.statusCode","answer0.body","answer0.statusCode","answer0.statusCode","answer0.statusCode"],"ended":{"status":503,"data":null,"headers":"none"},"sent":1,"waits":[],"tokenReads":[false]},
+  'a PATCH answered 412 hands back its headers': {"trace":["answer0.error","answer0.statusCode","answer0.statusCode","answer0.body","answer0.body","answer0.statusCode","answer0.statusCode","answer0.statusCode","answer0.headers"],"ended":{"status":412,"data":{"error":{"code":"0x80060882","message":"The version of the existing record does not match."}},"headers":"given"},"sent":1,"waits":[],"tokenReads":[false]},
+  'the AddSolutionComponent action answered 503 waits and is sent again': {"trace":["answer0.error","answer0.statusCode","answer0.statusCode","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":204,"data":null,"headers":"none"},"sent":2,"waits":[2000],"tokenReads":[false]},
+  'the AddSolutionComponent action cut off after its status is not sent again': {"trace":["answer0.error","answer0.incompleteResponse","answer0.error","answer0.statusCode"],"ended":{"error":"Request failed: aborted \u2014 the server had already answered 201, so this POST may have been applied; it was not re-sent. Check the result before running it again."},"sent":1,"waits":[],"tokenReads":[false]},
+  'the AddSolutionComponent action reached through a dot segment keeps the older loop': {"trace":["answer0.error","answer0.statusCode","answer0.statusCode","answer1.error","answer1.statusCode","answer1.statusCode","answer1.body","answer1.statusCode","answer1.statusCode","answer1.statusCode"],"ended":{"status":204,"data":null,"headers":"none"},"sent":2,"waits":[2000],"tokenReads":[false]},
+
+};
+/* eslint-enable quotes */
+
+test('a request the raw POST rule does not govern reads its answers as the base commit did, field by field, and ends as it did', async () => {
+  const ran = {};
+  for (const [name, spec] of Object.entries(UNGOVERNED)) ran[name] = await observeRequest(AUTH, spec);
+  assert.deepEqual(ran, BASE);
+});
+
+test('a raw POST reads each part of its answer once, in the fixed order, and decides on what it read', async () => {
+  const ran = {};
+  const expected = {};
+  for (const [name, c] of Object.entries(GOVERNED)) {
+    ran[name] = await observeRequest(AUTH, c.spec);
+    expected[name] = c.expected;
+  }
+  assert.deepEqual(ran, expected);
 });

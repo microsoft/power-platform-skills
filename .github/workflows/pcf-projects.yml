@@ -25,6 +25,7 @@ on:
             - "plugins/pcf/scripts/host/cli-failure.js"
             - "plugins/pcf/engine/contract/cli-failure.js"
             - "plugins/pcf/scripts/host/dataverse-auth.js"
+            - "plugins/pcf/scripts/host/raw-post-send.js"
             - "plugins/pcf/engine/contract/nearest-name.js"
             - "plugins/pcf/scripts/host/output-redaction.js"
             - "plugins/pcf/engine/contract/output-redaction.js"

@@ -54,10 +54,13 @@ function compose(engineApi, makeEnvironment, outer) {
   };
 }
 
+// The in-memory port composed in a realm, on the host's clock (Node's, read only for a Retry-After date): the realm's own Date throws.
+const memoryEnvironmentIn = (realms) => realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' })(realms.bridge.toInner({ now: () => Date.now() }));
+
 /** A fresh realm and engine for one run: `{ run(op, input) -> answer, wire, waits, judge }`. */
 function host({ origin = pinCases.ENV, answers = [], token = pinCases.PIN_TOKEN, profile = 'hosting', sourceToken = null } = {}) {
   const realms = probeRealm();
-  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const makeEnvironment = memoryEnvironmentIn(realms);
   const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
   const hostUrl = (text, base) => JSON.stringify(nodeUrlFacts(text, base));
   const driver = made(realms.probeApi, makeEnvironment, realms.bridge.toInner({ origin, answersText: JSON.stringify(answers), token, hostUrl, profile, sourceToken }));
@@ -155,6 +158,64 @@ test('a hosted request whose answer is throttled waits as the command line does,
   await h.judge();
 });
 
+test('a hosted POST refused by the service protection limits until a date ahead waits as the command line does, on the host\'s clock', async () => {
+  const h = host({ answers: [
+    { method: 'POST', status: 429, body: { error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }, headers: { 'retry-after': 'Fri, 31 Dec 2100 23:59:59 GMT' }, once: true },
+    { method: 'POST', status: 204, body: null },
+  ] });
+  const answer = await h.run('dataverse.request', { env: pinCases.ENV, method: 'POST', path: 'accounts', body: { name: 'A' }, includeHeaders: false });
+  assert.deepEqual(answer, { ok: true, op: 'dataverse.request', result: { status: 204, data: null }, warnings: [] });
+  assert.equal(h.wire().length, 2);
+  assert.deepEqual(h.waits(), [2000]);
+  await h.judge();
+});
+
+// The Retry-After rule, run by the in-memory port inside the strict realm, on a clock the host hands in: the realm's own Date throws.
+// Evaluated in the realm; answers, per case, what the request ended with, the waits, and the attempts.
+function retryAfterTable(makeEnvironment, casesText, clocks) {
+  const cases = JSON.parse(casesText);
+  const out = [];
+  return cases.reduce((chain, c) => chain.then(() => {
+    const environment = makeEnvironment({ origin: 'https://contoso.crm.dynamics.com', clock: clocks[c.clock], answers: [
+      { method: 'POST', status: 429, body: { error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }, headers: { 'retry-after': c.value }, once: true },
+      { method: 'POST', status: 204, body: null },
+    ] });
+    return environment.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }).then((answer) => answer.status, (error) => String(error.message))
+      .then((ended) => { out.push({ ended, waits: environment.waits(), sent: environment.wire().length }); });
+  }), Promise.resolve()).then(() => JSON.stringify(out));
+}
+
+test('the in-memory port in a bare V8 host reads Retry-After by the rule, and the host\'s clock only for a date', async () => {
+  const fixed = Date.UTC(2015, 5, 30, 23, 59, 0);
+  const reads = [];
+  const clocks = {
+    fixed: { now: () => { reads.push('fixed'); return fixed; } },
+    broken: { now: () => { reads.push('broken'); throw new Error('the clock was read'); } },
+  };
+  const retried = { ended: 204, waits: [2000], sent: 2 };
+  const handedBack = { ended: 429, waits: [], sent: 1 };
+  const cases = [
+    [{ value: `1${'0'.repeat(309)}`, clock: 'broken' }, retried],
+    [{ value: '0', clock: 'broken' }, handedBack],
+    [{ value: 'soon', clock: 'broken' }, handedBack],
+    [{ value: 'Tue, 30 Jun 2015 23:59:60 GMT', clock: 'fixed' }, retried],
+    [{ value: 'Tuesday, 30-Jun-15 23:59:30 GMT', clock: 'fixed' }, retried],
+    [{ value: 'Tue Jun 30 23:59:30 2015', clock: 'fixed' }, retried],
+    [{ value: 'Tue, 30 Jun 2015 23:58:00 GMT', clock: 'fixed' }, handedBack],
+    [{ value: 'Mon, 30 Jun 2015 23:59:30 GMT', clock: 'fixed' }, handedBack],
+    [{ value: 'Tue, 30 Jun 2015 23:59:30 GMT', clock: 'broken' }, handedBack],
+  ];
+  const realms = probeRealm();
+  const makeEnvironment = memoryEnvironmentIn(realms);
+  const table = realms.realm.evaluate(`(${retryAfterTable})`, { filename: 'retry-after-table.js', owner: 'driver' });
+  const out = JSON.parse(await table(makeEnvironment, JSON.stringify(cases.map(([c]) => c)), realms.bridge.toInner(clocks)));
+  cases.forEach(([c, expected], i) => assert.deepEqual(out[i], expected, c.value.slice(0, 40)));
+  // Only the real dates asked the time, each once: five of them, the last on the clock that fails; the wrong weekday asked none.
+  assert.deepEqual(reads, ['fixed', 'fixed', 'fixed', 'fixed', 'broken']);
+  await realms.realm.drain();
+  assert.deepEqual(realms.realm.leaks(), []);
+});
+
 test('a hosted solution.addPage signs with the token source the host gave, and answers no token', async () => {
   const sourceToken = 'hosted-add-page-source-token-0123456789';
   const c = pinCases.addPageCases().find((x) => x.id === 'pin/app-pages-refs');
@@ -190,7 +251,7 @@ test('the registered hosting profile refuses dataverse.request by name in a bare
   const runs = [];
   for (const api of ['engineApi', 'probeApi']) {
     const realms = probeRealm();
-    const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+    const makeEnvironment = memoryEnvironmentIn(realms);
     const made = realms.realm.evaluate(`(${compose.toString()})`, { filename: 'page-write-ops-compose.js', owner: 'driver' });
     const driver = made(realms[api], makeEnvironment, realms.bridge.toInner({ origin: pinCases.ENV, answersText: JSON.stringify(answers), token: pinCases.PIN_TOKEN, hostUrl, profile: 'hosting', sourceToken: null }));
     runs.push({ answer: JSON.parse(await driver.run('dataverse.request', input)), wire: JSON.parse(driver.wire()) });
@@ -203,7 +264,7 @@ test('the registered hosting profile refuses dataverse.request by name in a bare
   assert.equal(runs[1].answer.ok, true, JSON.stringify(runs[1].answer));
   assert.equal(runs[1].wire.length, 1);
   const realms = probeRealm();
-  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const makeEnvironment = memoryEnvironmentIn(realms);
   const environment = makeEnvironment({ origin: pinCases.ENV, answers: [], token: pinCases.PIN_TOKEN });
   const noUrl = realms.probeApi.createEngine({ environment: { origin: environment.origin, request: environment.request } }, { profile: 'hosting', capabilities: ['environment'], diagnostics: 'safe' });
   const refused = await noUrl.run({ op: 'dataverse.request', input: JSON.parse(input) });
@@ -219,7 +280,7 @@ test('the registered hosting profile refuses dataverse.request by name in a bare
 // dataverse.read answer of the response headers. One realm runs them all.
 test('every guard of dataverse.request holds in a bare V8 host', async () => {
   const realms = probeRealm();
-  const makeEnvironment = realms.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' });
+  const makeEnvironment = memoryEnvironmentIn(realms);
   const runCase = realms.realm.evaluate(`(${RUN_GUARD_CASE_SOURCE})`, { filename: 'dataverse-request-guards.js', owner: 'driver' });
   const hostUrl = realms.bridge.toInner((text, base) => JSON.stringify(nodeUrlFacts(text, base)));
   for (const c of guardCases()) {

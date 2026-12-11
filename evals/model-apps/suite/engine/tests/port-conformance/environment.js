@@ -3,9 +3,10 @@
 // dataverse.request), for any host: what each request puts on the wire, and the retry policy every host keeps — host/dataverse-auth.js
 // dataverseRequest's, which is what the command line has always run.
 //
-//   registerEnvironmentConformance(label, ({ origin, answers, token, refreshedToken }) => ({ port, wire(), waits() }))
+//   registerEnvironmentConformance(label, ({ origin, answers, token, refreshedToken }) => ({ port, wire(), waits(), handovers() }))
 //     answers: the scripted environment (helpers/memory-environment.js); wire(): each request sent, { method, url, headers, body };
-//     waits(): each backoff, in milliseconds.
+//     waits(): each backoff, in milliseconds; handovers(): how many of those attempts may have reached the service (all but those
+//     whose scripted failure carries `not-sent` evidence the port accepts as proof that nothing left).
 // Run on the in-memory port (engine/tests/environment-port-conformance.test.js) and on the Node one
 // (scripts/tests/environment-port-conformance.test.js), so a proof run over the in-memory port says what the Node port does.
 
@@ -160,9 +161,306 @@ function registerEnvironmentConformance(label, makeFixture) {
     { method: 'POST', error: 'Connection closed before the response completed', incompleteResponse: true, statusCode: 201 },
   ], async ({ port, wire }) => {
     await assert.rejects(port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }), {
-      message: 'Request failed: Connection closed before the response completed — the server had already answered 201, so this POST may have been applied; it was not re-sent. Check the result before running it again.',
+      message: 'POST outcome unknown (incomplete response); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.',
     });
     assert.equal(wire().length, 1);
+  });
+
+  // A POST creates or runs something: once it may have reached the service, it is sent again (the 401 refresh policy aside) only on
+  // evidence it was not sent, was refused before execution, or was rolled back. A lost or cut answer, or another 5xx, stops
+  // with an unknown outcome and the read that settles it, and the answer scripted behind the
+  // first one - the success a second send would have drawn - is still there for the next request: it was never consumed.
+  // `handovers()` counts the attempts that may have reached the service; an attempt the port proved never left is on the wire record
+  // too, as each attempt is, but is no hand-over.
+  const unknownWords = (what, collection) => `POST outcome unknown (${what}); this attempt was not retried. Settle it with GET ${collection}(<primary-key>) before resending.`;
+  const thenCreated = (collection, first) => [{ method: 'POST', pathIncludes: collection, ...first, once: true }, { method: 'POST', pathIncludes: collection, status: 204, body: null }];
+  const stillCreated = async (port, collection) => assert.equal((await port.request({ method: 'POST', path: collection, body: { name: 'A' } })).status, 204);
+
+  run('a POST answered 500, 502, 503 or 504 is sent once, its outcome unknown, and the success behind it is never consumed', [
+    ...thenCreated('accounts', { status: 500, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } }),
+    ...thenCreated('contacts', { status: 502, body: null }),
+    ...thenCreated('appointments', { status: 503, body: null }),
+    ...thenCreated('tasks', { status: 504, body: null }),
+  ], async ({ port, wire, waits, handovers }) => {
+    for (const [collection, status] of [['accounts', 500], ['contacts', 502], ['appointments', 503], ['tasks', 504]]) {
+      const [sent, handed] = [wire().length, handovers()];
+      await assert.rejects(port.request({ method: 'POST', path: collection, body: { name: 'A' } }), { message: unknownWords(`HTTP ${status}`, collection) });
+      assert.equal(wire().length - sent, 1, `${status}: one attempt`);
+      await stillCreated(port, collection);
+      assert.equal(handovers() - handed, 2);
+    }
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST whose answer was lost or cut off is sent once, its outcome unknown, whatever the failure\'s words', [
+    ...thenCreated('accounts', { error: 'socket hang up' }),
+    ...thenCreated('contacts', { error: 'read ECONNRESET', evidence: { kind: 'no-answer', cause: 'reset', phase: 'before-headers', diagnosed: true } }),
+    ...thenCreated('appointments', { error: 'Request timed out', evidence: { kind: 'no-answer', cause: 'timeout', phase: 'before-headers', diagnosed: false } }),
+    ...thenCreated('tasks', { error: 'read ECONNRESET', evidence: { kind: 'no-answer', cause: 'reset', phase: 'during-body', status: 201, diagnosed: true } }),
+    ...thenCreated('annotations', { error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', evidence: { kind: 'no-answer', cause: 'dns-temporary', diagnosed: true } }),
+  ], async ({ port, wire, waits, handovers }) => {
+    for (const [collection, what] of [['accounts', 'transport failure'], ['contacts', 'transport failure'], ['appointments', 'transport failure'], ['tasks', 'incomplete response'], ['annotations', 'transport failure']]) {
+      const [sent, handed] = [wire().length, handovers()];
+      await assert.rejects(port.request({ method: 'POST', path: collection, body: { name: 'A' } }), { message: unknownWords(what, collection) });
+      assert.equal(wire().length - sent, 1, `${collection}: one attempt`);
+      await stillCreated(port, collection);
+      assert.equal(handovers() - handed, 2);
+    }
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST\'s failure is judged by its dispatch evidence before its words: a status or a cut answer is an unknown outcome on the first attempt', [
+    ...thenCreated('accounts', { error: '', incompleteResponse: true, statusCode: 401 }),
+    ...thenCreated('contacts', { error: 'connect ECONNREFUSED 127.0.0.1:443', statusCode: 401, evidence: { kind: 'not-sent', cause: 'refused', diagnosed: true } }),
+    ...thenCreated('tasks', { error: '', evidence: { kind: 'no-answer', cause: 'reset', phase: 'during-body', status: 201, diagnosed: true } }),
+  ], async ({ port, wire, waits, handovers }) => {
+    for (const collection of ['accounts', 'contacts', 'tasks']) {
+      const [sent, handed] = [wire().length, handovers()];
+      await assert.rejects(port.request({ method: 'POST', path: collection, body: { name: 'A' } }), { message: unknownWords('incomplete response', collection) });
+      assert.equal(wire().length - sent, 1, `${collection}: one attempt`);
+      await stillCreated(port, collection);
+      assert.equal(handovers() - handed, 2, `${collection}: an attempt that drew a status was handed over`);
+    }
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST answered 500 whose message only ends like the service\'s deadlock field is sent once, its outcome unknown', [
+    ...thenCreated('accounts', { status: 500, body: { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. NotCRM ErrorCode: 0 Sql ErrorCode: 0 Sql Number: 1205' } } }),
+  ], async ({ port, wire, waits }) => {
+    await assert.rejects(port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }), { message: unknownWords('HTTP 500', 'accounts') });
+    assert.equal(wire().length, 1);
+    await stillCreated(port, 'accounts');
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST proved never to have left is sent again at once, with the same token', [
+    { method: 'POST', error: 'getaddrinfo ENOTFOUND contoso.crm.dynamics.com', evidence: { kind: 'not-sent', cause: 'dns', diagnosed: true }, once: true },
+    { method: 'POST', error: 'connect ECONNREFUSED 127.0.0.1:443', evidence: { kind: 'not-sent', cause: 'refused', diagnosed: true }, once: true },
+    { method: 'POST', status: 204, body: null },
+  ], async ({ port, wire, waits, handovers }) => {
+    const asked = [];
+    const tokens = { get: (resource, { fresh = false } = {}) => { asked.push([resource, fresh]); return 'source-token-0123456789abcdef'; } };
+    assert.deepEqual(await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }, { tokens }), { status: 204, data: null });
+    assert.equal(wire().length, 3);
+    assert.equal(handovers(), 1);
+    assert.deepEqual(waits(), []);
+    assert.deepEqual(asked, [[ORIGIN, false]]);
+  });
+
+  run('a POST that never left because the invocation ended - cancelled, or past its deadline - fails at once, with no re-send', [
+    { method: 'POST', pathIncludes: 'accounts', error: 'The operation was aborted', evidence: { kind: 'not-sent', cause: 'cancelled', diagnosed: false } },
+    { method: 'POST', pathIncludes: 'contacts', error: 'Request timed out', evidence: { kind: 'not-sent', cause: 'timeout', diagnosed: false } },
+  ], async ({ port, wire, handovers }) => {
+    await assert.rejects(port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }), { message: 'Request failed: The operation was aborted' });
+    await assert.rejects(port.request({ method: 'POST', path: 'contacts', body: { name: 'A' } }), { message: 'Request failed: Request timed out' });
+    assert.equal(wire().length, 2);
+    assert.equal(handovers(), 0);
+  });
+
+  run('a POST proved never to have left on every attempt fails with its own words after the third', [
+    { method: 'POST', error: 'getaddrinfo ENOTFOUND contoso.crm.dynamics.com', evidence: { kind: 'not-sent', cause: 'dns', diagnosed: true } },
+  ], async ({ port, wire, handovers }) => {
+    await assert.rejects(port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }), { message: 'Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com' });
+    assert.equal(wire().length, 3);
+    assert.equal(handovers(), 0);
+  });
+
+  const DEADLOCK = { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } };
+  const PROTECTION = (code = '0x80072322') => ({ error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } });
+  run('a POST the service rolled back as a deadlock victim is sent again after 2 s, with no token read afresh', [
+    { method: 'POST', status: 500, body: DEADLOCK, once: true },
+    { method: 'POST', status: 204, body: null },
+  ], async ({ port, wire, waits, handovers }) => {
+    const asked = [];
+    const tokens = { get: (resource, { fresh = false } = {}) => { asked.push([resource, fresh]); return 'source-token-0123456789abcdef'; } };
+    assert.equal((await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }, { tokens })).status, 204);
+    assert.equal(wire().length, 2);
+    assert.equal(handovers(), 2);
+    assert.deepEqual(waits(), [2000]);
+    assert.deepEqual(asked, [[ORIGIN, false]]);
+  });
+
+  run('a POST a deadlock victim on every attempt is answered 500 after the third', [{ method: 'POST', status: 500, body: DEADLOCK }], async ({ port, wire, waits }) => {
+    const answer = await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } });
+    assert.deepEqual(answer, { status: 500, data: DEADLOCK });
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), [2000, 4000]);
+  });
+
+  const AHEAD = new Date(Date.now() + 3600000).toUTCString();
+  run('a POST refused by the service protection limits with a wait asked is sent again on the attempt\'s schedule', [
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION(), headers: { 'retry-after': '7' }, once: true },
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION('0x80072326'), headers: { 'retry-after': AHEAD }, once: true },
+    { method: 'POST', pathIncludes: 'accounts', status: 204, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal((await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } })).status, 204);
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), [2000, 4000]);
+  });
+
+  run('a POST answered 429 by anything but a service protection refusal that asked a wait is answered after one attempt', [
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION('0x80071151'), headers: { 'retry-after': '7' } },
+    { method: 'POST', pathIncludes: 'contacts', status: 429, body: PROTECTION('0x80040216'), headers: { 'retry-after': '7' } },
+    { method: 'POST', pathIncludes: 'appointments', status: 429, body: PROTECTION(), headers: { 'retry-after': '0' } },
+    { method: 'POST', pathIncludes: 'tasks', status: 429, body: PROTECTION() },
+    { method: 'POST', pathIncludes: 'annotations', status: 429, body: PROTECTION(), headers: { 'retry-after': 'Thu, 01 Jan 2015 00:00:00 GMT' } },
+    { method: 'POST', pathIncludes: 'emails', status: 429, body: PROTECTION(), headers: { 'retry-after': 'soon' } },
+  ], async ({ port, wire, waits }) => {
+    for (const collection of ['accounts', 'contacts', 'appointments', 'tasks', 'annotations', 'emails']) {
+      const answer = await port.request({ method: 'POST', path: collection, body: { name: 'A' } });
+      assert.equal(answer.status, 429, collection);
+      assert.equal(answer.headers, undefined, `${collection}: the headers read for the decision are not handed back unasked`);
+    }
+    assert.equal(wire().length, 6);
+    assert.deepEqual(waits(), []);
+  });
+
+  // RFC 9110 section 10.2.3: delay-seconds is any run of digits, so its length never makes a wait vanish; an HTTP-date must name a real
+  // instant, its weekday included, and the UTC leap second 23:59:60 is one (https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7).
+  run('a POST refused by the service protection limits is sent again on a delay of any length and on a leap second ahead', [
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION(), headers: { 'retry-after': `1${'0'.repeat(309)}` }, once: true },
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION(), headers: { 'retry-after': 'Fri, 31 Dec 2100 23:59:60 GMT' }, once: true },
+    { method: 'POST', pathIncludes: 'accounts', status: 204, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal(await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }).then((answer) => answer.status, (error) => error.message), 204);
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), [2000, 4000]);
+  });
+
+  run('a POST refused by the service protection limits with a date whose weekday is wrong, or a leap second off the minute\'s end, is answered 429 after one attempt', [
+    { method: 'POST', pathIncludes: 'accounts', status: 429, body: PROTECTION(), headers: { 'retry-after': 'Mon, 01 Jan 2100 00:00:00 GMT' } },
+    { method: 'POST', pathIncludes: 'contacts', status: 429, body: PROTECTION(), headers: { 'retry-after': 'Fri, 31 Dec 2100 23:58:60 GMT' } },
+    { method: 'POST', pathIncludes: 'tasks', status: 429, body: PROTECTION(), headers: { 'retry-after': 'Mon Jan  1 00:00:00 2100' } },
+  ], async ({ port, wire, waits }) => {
+    for (const collection of ['accounts', 'contacts', 'tasks']) {
+      assert.equal(await port.request({ method: 'POST', path: collection, body: { name: 'A' } }).then((answer) => answer.status, (error) => error.message), 429, collection);
+    }
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), []);
+  });
+
+  // The exemption is the path a socket sends (https://url.spec.whatwg.org/#concept-basic-url-parser): a dot segment is resolved there, so
+  // x/../ reaches the action; an extra slash, an encoded separator or an encoded letter is sent as written and is not the root action.
+  const NO_READ = 'POST outcome unknown (HTTP 503); this attempt was not retried. No single settling read can be determined; verify the action\'s effect before resending.';
+  run('a POST to the AddSolutionComponent action behind an extra slash, an encoded separator or an encoded letter is sent once, its outcome unknown', [
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 503, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 204, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 503, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 204, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 503, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 204, body: null, once: true },
+  ], async ({ port, wire, waits }) => {
+    for (const target of ['/AddSolutionComponent', 'x%2F..%2FAddSolutionComponent', '%41ddSolutionComponent']) {
+      const sent = wire().length;
+      assert.equal(await port.request({ method: 'POST', path: target, body: { ComponentId: '1' } }).then((answer) => answer.status, (error) => error.message), NO_READ, target);
+      assert.equal(wire().length - sent, 1, `${target}: one attempt`);
+      assert.equal(wire()[sent].url, `${ROOT}${target}`, `${target}: sent as given`);
+      assert.equal((await port.request({ method: 'POST', path: target, body: { ComponentId: '1' } })).status, 204);
+    }
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST refused by the service protection limits on every attempt is answered 429 after the third', [
+    { method: 'POST', status: 429, body: PROTECTION(), headers: { 'retry-after': '7' } },
+  ], async ({ port, wire, waits }) => {
+    const answer = await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' }, includeHeaders: true });
+    assert.equal(answer.status, 429);
+    assert.equal(answer.headers['retry-after'], '7');
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), [2000, 4000]);
+  });
+
+  run('a POST shares one budget across a lost-before-sending attempt and a 401, and refreshes the token only for the 401', [
+    { method: 'POST', error: 'connect ECONNREFUSED 127.0.0.1:443', evidence: { kind: 'not-sent', cause: 'refused', diagnosed: true }, once: true },
+    { method: 'POST', status: 401, body: null, once: true },
+    { method: 'POST', status: 401, body: null, once: true },
+    { method: 'POST', status: 204, body: null },
+  ], async ({ port, wire, waits, handovers }) => {
+    assert.equal((await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } })).status, 401);
+    assert.deepEqual(wire().map((r) => r.headers.Authorization), [`Bearer ${TOKEN}`, `Bearer ${TOKEN}`, `Bearer ${REFRESHED}`]);
+    assert.equal(handovers(), 2);
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST answered 401 on every attempt is answered 401 after the third, the token read afresh each time', [{ method: 'POST', status: 401, body: null }], async ({ port, wire }) => {
+    const asked = [];
+    const tokens = { get: (resource, { fresh = false } = {}) => { asked.push([resource, fresh]); return fresh ? 'source-token-fresh-0123456789abcdef' : 'source-token-0123456789abcdef'; } };
+    assert.equal((await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }, { tokens })).status, 401);
+    assert.equal(wire().length, 3);
+    assert.deepEqual(asked, [[ORIGIN, false], [ORIGIN, true], [ORIGIN, true]]);
+  });
+
+  run('a POST whose token cannot be read afresh after a 401 fails, with no further send', [{ method: 'POST', status: 401, body: null }], async ({ port, wire }) => {
+    const tokens = { get: (_resource, { fresh = false } = {}) => (fresh ? null : 'source-token-0123456789abcdef') };
+    await assert.rejects(port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }, { tokens }), /Token refresh failed/);
+    assert.equal(wire().length, 1);
+  });
+
+  run('with once, a POST is sent one time: a deadlock victim is answered, a never-sent attempt fails, and a 503 is an unknown outcome', [
+    { method: 'POST', pathIncludes: 'accounts', status: 500, body: DEADLOCK },
+    { method: 'POST', pathIncludes: 'contacts', error: 'getaddrinfo ENOTFOUND contoso.crm.dynamics.com', evidence: { kind: 'not-sent', cause: 'dns', diagnosed: true } },
+    { method: 'POST', pathIncludes: 'appointments', status: 503, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal((await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }, { once: true })).status, 500);
+    await assert.rejects(port.request({ method: 'POST', path: 'contacts', body: { name: 'A' } }, { once: true }), { message: 'Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com' });
+    await assert.rejects(port.request({ method: 'POST', path: 'appointments', body: { name: 'A' } }, { once: true }), { message: unknownWords('HTTP 503', 'appointments') });
+    assert.equal(wire().length, 3);
+    assert.deepEqual(waits(), []);
+  });
+
+  run('a POST answered 408, 425 or 204 is handed back after one attempt, its headers only when asked', [
+    { method: 'POST', pathIncludes: 'accounts', status: 408, body: null },
+    { method: 'POST', pathIncludes: 'contacts', status: 425, body: null },
+    { method: 'POST', pathIncludes: 'appointments', status: 204, body: null, headers: { 'odata-entityid': `${ROOT}appointments(1)` } },
+  ], async ({ port, wire, waits }) => {
+    assert.deepEqual(await port.request({ method: 'POST', path: 'accounts', body: { name: 'A' } }), { status: 408, data: null });
+    assert.deepEqual(await port.request({ method: 'POST', path: 'contacts', body: { name: 'A' } }), { status: 425, data: null });
+    assert.deepEqual(await port.request({ method: 'POST', path: 'appointments', body: { name: 'A' } }), { status: 204, data: null });
+    assert.deepEqual((await port.request({ method: 'POST', path: 'appointments', body: { name: 'A' }, includeHeaders: true })).headers, { 'content-type': 'application/json', 'odata-entityid': `${ROOT}appointments(1)` });
+    assert.equal(wire().length, 4);
+    assert.deepEqual(waits(), []);
+  });
+
+  run('the root AddSolutionComponent action keeps the older loop, in any letter case and with a trailing slash', [
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 503, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 204, body: null, once: true },
+    { method: 'POST', pathIncludes: 'addsolutioncomponent/', error: 'socket hang up', once: true },
+    { method: 'POST', pathIncludes: 'addsolutioncomponent/', status: 204, body: null, once: true },
+    { method: 'POST', pathIncludes: 'ADDSOLUTIONCOMPONENT', status: 504, body: null },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent?', error: 'Connection closed before the response completed', incompleteResponse: true, statusCode: 200 },
+  ], async ({ port, wire, waits }) => {
+    assert.equal((await port.request({ method: 'POST', path: 'AddSolutionComponent', body: { ComponentId: '1' } })).status, 204);
+    assert.deepEqual(waits(), [2000]);
+    assert.equal((await port.request({ method: 'POST', path: 'addsolutioncomponent/', body: { ComponentId: '1' } })).status, 204);
+    assert.equal((await port.request({ method: 'POST', path: 'ADDSOLUTIONCOMPONENT', body: { ComponentId: '1' } })).status, 504);
+    await assert.rejects(port.request({ method: 'POST', path: 'AddSolutionComponent?x=1', body: { ComponentId: '1' } }), {
+      message: 'Request failed: Connection closed before the response completed — the server had already answered 200, so this POST may have been applied; it was not re-sent. Check the result before running it again.',
+    });
+    assert.equal(wire().length, 6);
+    assert.deepEqual(waits(), [2000]);
+  });
+
+  run('the AddSolutionComponent action reached through a dot segment is the action the service runs, and keeps the older loop; its URL is sent as given', [
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 503, body: null, once: true },
+    { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 204, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal(await port.request({ method: 'POST', path: 'x/../AddSolutionComponent', body: { ComponentId: '1' } }).then((answer) => answer.status, (error) => error.message), 204);
+    assert.deepEqual(wire().map((r) => r.url), [`${ROOT}x/../AddSolutionComponent`, `${ROOT}x/../AddSolutionComponent`]);
+    assert.deepEqual(waits(), [2000]);
+  });
+
+  run('a write that is not a POST keeps the older loop: a 502 waits and goes again, a 504 is answered, a lost answer is sent again', [
+    { method: 'PATCH', pathIncludes: 'accounts(1)', status: 502, body: null, once: true },
+    { method: 'PATCH', pathIncludes: 'accounts(1)', status: 204, body: null },
+    { method: 'PATCH', pathIncludes: 'accounts(2)', status: 504, body: null },
+    { method: 'DELETE', pathIncludes: 'accounts(3)', error: 'socket hang up', once: true },
+    { method: 'DELETE', pathIncludes: 'accounts(3)', status: 204, body: null },
+  ], async ({ port, wire, waits }) => {
+    assert.equal((await port.request({ method: 'PATCH', path: 'accounts(1)', body: { name: 'B' } })).status, 204);
+    assert.equal((await port.request({ method: 'PATCH', path: 'accounts(2)', body: { name: 'B' } })).status, 504);
+    assert.equal((await port.request({ method: 'DELETE', path: 'accounts(3)', body: null })).status, 204);
+    assert.equal(wire().length, 5);
+    assert.deepEqual(waits(), [2000]);
   });
 
   run('the token sent is taken out of an answer that is not a success, and out of a failure', [

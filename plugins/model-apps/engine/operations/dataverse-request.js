@@ -23,9 +23,11 @@
 //   timeout  when given, a finite number of milliseconds above 0 and at most MAX_TIMEOUT_MS.
 //   headers  none of the caller's: the input shape has no such field, so the port sets every header itself.
 //
-// What the port keeps (it is the host's transport, and these are properties of how it sends): the token, the retries (a POST whose
-// answer was cut off is never sent again: it may have been applied), and taking every token it sent out of an answer that is not a
-// success. On the command line that is host/dataverse-auth.js dataverseRequest; the in-memory port (engine/tests/helpers/
+// What the port keeps (it is the host's transport, and these are properties of how it sends): the token, the retries (the raw
+// request's send rule, engine/transport/answer-evidence.js RAW_REQUEST: a POST - but the root AddSolutionComponent action - whose
+// answer was lost, cut off or a server error is never sent again, as it may have been applied - but a proved deadlock's 500, which
+// the service rolled back, is sent again while attempts remain and its last is returned; the port rejects with one line naming a
+// read that settles it, or saying no single read can), and taking every token it sent out of an answer that is not a success. On the command line that is host/dataverse-auth.js dataverseRequest; the in-memory port (engine/tests/helpers/
 // memory-environment.js) is held to the same conformance cases.
 //
 // What the run hands back carries no token, under either profile: the run's token goes to the port through the engine's token source

@@ -295,9 +295,17 @@ test('dataverseRequest does not replay a POST whose response was cut off, but re
     dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, {
       getToken: () => 'TOK', request: async () => { posts += 1; return cut(201); },
     }),
-    /already answered 201, so this POST may have been applied; it was not re-sent/,
+    (error) => error.message === 'POST outcome unknown (incomplete response); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.',
   );
   assert.strictEqual(posts, 1);
+  // The AddSolutionComponent action keeps the older loop, and with it the older words.
+  await assert.rejects(
+    dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'AddSolutionComponent', { ComponentType: 300 }, {
+      getToken: () => 'TOK', request: async () => { posts += 1; return cut(201); },
+    }),
+    /already answered 201, so this POST may have been applied; it was not re-sent/,
+  );
+  assert.strictEqual(posts, 2);
   let gets = 0;
   const res = await dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'accounts', null, {
     getToken: () => 'TOK',
@@ -305,6 +313,161 @@ test('dataverseRequest does not replay a POST whose response was cut off, but re
   });
   assert.strictEqual(res.status, 200);
   assert.strictEqual(gets, 2);
+});
+
+// A request the send rule does not govern (every method but POST, and the AddSolutionComponent action) is read exactly as the older
+// loop read it: the same fields of the socket's answer, in the same order, so a socket whose answer reads differently (a getter, a
+// proxy) sees no difference. Each answer records the fields read from it.
+const recordedAnswer = (fields, reads) => {
+  const answer = {};
+  for (const [name, value] of Object.entries(fields)) {
+    Object.defineProperty(answer, name, { enumerable: true, get() { reads.push(name); if (value instanceof Error) throw value; return value; } });
+  }
+  return answer;
+};
+
+test('dataverseRequest reads a GET\'s answers as the older loop did: the same fields in the same order, and never a failure\'s status', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const reads = [];
+  const answers = [
+    { error: 'socket hang up', incompleteResponse: undefined, statusCode: new Error('a failure\'s status was read') },
+    { error: undefined, statusCode: 401, body: '' },
+    { error: undefined, statusCode: 200, body: '{"value":[]}', headers: {} },
+  ];
+  let sent = 0;
+  const outcome = await dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'accounts', null, {
+    getToken: () => 'TOK', request: async () => recordedAnswer(answers[sent++], reads),
+  }).then((res) => res, (error) => error.message);
+  assert.deepEqual(outcome, { status: 200, data: { value: [] } });
+  assert.strictEqual(sent, 3);
+  assert.deepEqual(reads, [
+    'error', 'incompleteResponse',
+    'error', 'statusCode',
+    'error', 'statusCode', 'statusCode', 'body', 'body', 'statusCode', 'statusCode', 'statusCode',
+  ]);
+});
+
+test('dataverseRequest hands back a GET whose failure has empty words as the older loop did, after one send', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  let sent = 0;
+  const res = await dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'accounts', null, { getToken: () => 'TOK', request: async () => { sent += 1; return { error: '' }; } });
+  assert.deepEqual(res, { status: undefined, data: null });
+  assert.strictEqual(sent, 1);
+});
+
+// A POST's answer is read field by field, each fact path once, and decided on what was read: a field read twice could answer differently each time.
+// Each value below is what the field answers on its first, second, ... read (the last one from then on; an Error is thrown).
+const changingAnswer = (fields) => {
+  const answer = {};
+  for (const [name, values] of Object.entries(fields)) {
+    let read = 0;
+    Object.defineProperty(answer, name, { enumerable: true, get() { const value = values[Math.min(read++, values.length - 1)]; if (value instanceof Error) throw value; return value; } });
+  }
+  return answer;
+};
+// dataverseRequest's backoff is Node's own setTimeout: recorded, and made to elapse at once.
+async function withoutWaiting(waits, body) {
+  const realSetTimeout = global.setTimeout;
+  global.setTimeout = (fn, ms, ...rest) => { waits.push(ms); return realSetTimeout(fn, 0, ...rest); };
+  try { return await body(); } finally { global.setTimeout = realSetTimeout; }
+}
+
+test('dataverseRequest stops a POST whose failure has empty words and a status after one send, however its words read later, with no token read afresh', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  let sent = 0;
+  const tokens = [];
+  const outcome = await dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, {
+    getToken: (_origin, { fresh }) => { tokens.push(fresh); return 'TOK'; },
+    request: async () => (sent++ === 0 ? changingAnswer({ error: ['', undefined], statusCode: [401] }) : { statusCode: 204, body: '' }),
+  }).then((res) => res, (error) => error.message);
+  assert.strictEqual(outcome, 'POST outcome unknown (incomplete response); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.');
+  assert.strictEqual(sent, 1);
+  assert.deepEqual(tokens, [false]);
+});
+
+test('dataverseRequest hands back a POST\'s 204 whose words would fail if read a second time', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  let sent = 0;
+  const outcome = await dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, {
+    getToken: () => 'TOK', request: async () => { sent += 1; return changingAnswer({ error: [undefined, new Error('the words were read twice')], statusCode: [204], body: [''] }); },
+  }).then((res) => res, (error) => error.message);
+  assert.deepEqual(outcome, { status: 204, data: null });
+  assert.strictEqual(sent, 1);
+});
+
+// The clock is the host's Date.now, read only for a Retry-After that is a date: a request that needs no time never reads it.
+async function withBrokenClock(body) {
+  const own = Object.getOwnPropertyDescriptor(Date, 'now');
+  let reads = 0;
+  Object.defineProperty(Date, 'now', { configurable: true, get() { reads += 1; throw new Error('the clock was read'); } });
+  try { return { outcome: await body().then((res) => res, (error) => error.message), reads }; } finally { Object.defineProperty(Date, 'now', own); }
+}
+const PROTECTION_429 = (retryAfter) => ({ statusCode: 429, headers: { 'retry-after': retryAfter }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) });
+
+test('dataverseRequest sends a GET and a POST without reading the clock, and a 429 whose Retry-After is no date reads none either', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const send = (method, answers) => {
+    let sent = 0;
+    return dataverseRequest('https://contoso.crm.dynamics.com', method, 'accounts', method === 'POST' ? { name: 'A' } : null, { getToken: () => 'TOK', request: async () => answers[Math.min(sent++, answers.length - 1)] });
+  };
+  assert.deepEqual(await withBrokenClock(() => send('GET', [{ statusCode: 200, body: '{"value":[]}' }])), { outcome: { status: 200, data: { value: [] } }, reads: 0 });
+  assert.deepEqual(await withBrokenClock(() => send('POST', [{ statusCode: 204, body: '' }])), { outcome: { status: 204, data: null }, reads: 0 });
+  const waits = [];
+  const soon = await withoutWaiting(waits, () => withBrokenClock(() => send('POST', [PROTECTION_429('soon'), { statusCode: 204, body: '' }])));
+  assert.deepEqual([soon.outcome.status, soon.reads], [429, 0]);
+  // A date asks the time once; a clock that fails asks no wait, and the 429 is handed back.
+  const dated = await withoutWaiting(waits, () => withBrokenClock(() => send('POST', [PROTECTION_429('Wed, 30 Sep 2099 10:00:20 GMT'), { statusCode: 204, body: '' }])));
+  assert.deepEqual([dated.outcome.status, dated.reads], [429, 1]);
+  assert.deepEqual(waits, []);
+});
+
+test('dataverseRequest reads the Retry-After its socket kept past the caller\'s headers, without reading those headers', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const { stampRetryAfter } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
+  const throttled = () => {
+    const answer = { statusCode: 429, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) };
+    Object.defineProperty(answer, 'headers', { enumerable: true, get() { throw new Error('the caller\'s headers were read'); } });
+    return stampRetryAfter(answer, ['7']);
+  };
+  let sent = 0;
+  const waits = [];
+  const outcome = await withoutWaiting(waits, () => dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, {
+    getToken: () => 'TOK', request: async () => (sent++ === 0 ? throttled() : { statusCode: 204, body: '' }),
+  }).then((res) => res, (error) => error.message));
+  assert.deepEqual(outcome, { status: 204, data: null });
+  assert.strictEqual(sent, 2);
+  assert.deepEqual(waits, [2000]);
+});
+
+test('dataverseRequest reads a raw POST\'s headers once: the Retry-After it decided on is the one handed back, cleaned of the token', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const TOKEN = 'syntheticTokenLongEnoughToBeScrubbed0123456789';
+  let sent = 0;
+  let reads = 0;
+  const headers = { 'content-type': 'application/json', 'x-echo': `Bearer ${TOKEN}` };
+  Object.defineProperty(headers, 'retry-after', { enumerable: true, get() { reads += 1; if (reads > 1) throw new Error('the Retry-After was read twice'); return '0'; } });
+  const body = JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } });
+  const outcome = await dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, {
+    getToken: () => TOKEN, includeHeaders: true, request: async () => { sent += 1; return { statusCode: 429, headers, body }; },
+  }).then((res) => res, (error) => error.message);
+  assert.deepEqual(outcome, { status: 429, data: JSON.parse(body), headers: { 'content-type': 'application/json', 'x-echo': 'Bearer <token>', 'retry-after': '0' } });
+  assert.strictEqual(sent, 1);
+  assert.strictEqual(reads, 1);
+});
+
+test('dataverseRequest reads no clock for an RFC 850 Retry-After that is no date in any century, and reads it for one that is', async () => {
+  const { dataverseRequest } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const send = (retryAfter) => {
+    let sent = 0;
+    const answers = [PROTECTION_429(retryAfter), { statusCode: 204, body: '' }];
+    return dataverseRequest('https://contoso.crm.dynamics.com', 'POST', 'accounts', { name: 'A' }, { getToken: () => 'TOK', request: async () => answers[Math.min(sent++, 1)] });
+  };
+  const waits = [];
+  const impossible = await withoutWaiting(waits, () => withBrokenClock(() => send('Tuesday, 31-Feb-15 12:00:00 GMT')));
+  assert.deepEqual([impossible.outcome.status, impossible.reads], [429, 0]);
+  const possible = await withoutWaiting(waits, () => withBrokenClock(() => send('Wednesday, 30-Sep-26 10:00:20 GMT')));
+  assert.deepEqual([possible.outcome.status, possible.reads], [429, 1]);
+  assert.deepEqual(waits, []);
 });
 
 // --- the access token is not in what a call that did not succeed reports ---------------------------------------------------------------------------
@@ -361,9 +524,15 @@ test('dataverseRequest takes the token out of the text of a transport failure â€
     dataverseRequest(ORG_URL, 'GET', 'WhoAmI', null, { getToken: () => ECHOED, request: async () => ({ error: `socket hang up while sending Authorization: Bearer ${ECHOED}` }) }),
     (error) => error.message === 'Request failed: socket hang up while sending Authorization: Bearer <token>',
   );
+  const cutOff = async () => ({ error: `reset (${ECHOED.split('.')[1]})`, incompleteResponse: true, statusCode: 201 });
   await assert.rejects(
-    dataverseRequest(ORG_URL, 'POST', 'accounts', { name: 'A' }, { getToken: () => ECHOED, request: async () => ({ error: `reset (${ECHOED.split('.')[1]})`, incompleteResponse: true, statusCode: 201 }) }),
+    dataverseRequest(ORG_URL, 'POST', 'AddSolutionComponent', { ComponentType: 300 }, { getToken: () => ECHOED, request: cutOff }),
     (error) => error.message === 'Request failed: reset (<token>) â€” the server had already answered 201, so this POST may have been applied; it was not re-sent. Check the result before running it again.',
+  );
+  // Any other POST stops with words built from templates alone: nothing of the failure's text is in them.
+  await assert.rejects(
+    dataverseRequest(ORG_URL, 'POST', 'accounts', { name: 'A' }, { getToken: () => ECHOED, request: cutOff }),
+    (error) => error.message === 'POST outcome unknown (incomplete response); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.',
   );
 });
 

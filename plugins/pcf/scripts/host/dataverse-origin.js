@@ -55,4 +55,16 @@ function webApiUrl(origin, apiPath) {
   return url;
 }
 
-module.exports = { dataverseOrigin, requireDataverseOrigin, webApiUrl };
+/**
+ * The path a request to `url` sends after the Web API root, or null when it is not under it: Node's URL parser resolves dot
+ * segments (`%2e` spellings too) and keeps other escapes as written, and makeRequest sends that `pathname`. The raw request's send rule tells the exempt
+ * AddSolutionComponent action by it (engine/transport/answer-evidence.js isExempt), so a spelling is read as it goes on the wire.
+ * @param {string} url - e.g. "https://contoso.crm.dynamics.com/api/data/v9.2/accounts"
+ * @returns {string|null} e.g. "accounts"
+ */
+function webApiRest(url) {
+  const sent = new URL(url).pathname;
+  return sent.startsWith(WEB_API_ROOT) ? sent.slice(WEB_API_ROOT.length) : null;
+}
+
+module.exports = { dataverseOrigin, requireDataverseOrigin, webApiUrl, webApiRest };

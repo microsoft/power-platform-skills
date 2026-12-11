@@ -390,7 +390,11 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // it confirmed. A dry run that grants reaches the approval key and the live labels. All seven files are in the static route.
 // 760 with engine/transport/hosted-response-metadata.js, what a hosted Web API answer says of its response headers: the general
 // request module names it (it loads it only for a hosted answer, so the command line never does) - no stable-identity module.
-const TODAYS_ROUTE = { modules: 760, sha256: '1c1789c1099b0bc2d82fe749a16f8a0ae6369ad2ad822515d1d49c86f405f2e3' };
+// 761 with scripts/host/raw-post-send.js, a raw POST's own send loop. This static walk counts every literal require, lazy ones too,
+// and reaches it by one lazy edge: host/dataverse-auth.js dataverseRequest requires it on demand, only when it sends a POST the raw
+// request's send rule governs, so the walk counting it does not mean a build loads it (the raw request command's runtime load counts
+// are held separately, in command-module-count.test.js). Every module it requires was already on the route - no stable-identity module.
+const TODAYS_ROUTE = { modules: 761, sha256: 'b3e03ab48eaf1b59b25ca99015fa21dd1e9f70a4bd7adb95b313ddc1328829f2' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

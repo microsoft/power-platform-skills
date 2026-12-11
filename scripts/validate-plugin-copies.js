@@ -48,6 +48,7 @@ const COPY_SETS = [
       ['scripts/host/contract-host.js', 'scripts/host/contract-host.js'],
       ['engine/transport/http-client.js', 'engine/transport/http-client.js'],
       ['engine/transport/answer-evidence.js', 'engine/transport/answer-evidence.js'],
+      ['scripts/host/raw-post-send.js', 'scripts/host/raw-post-send.js'],
       ['engine/context/request-scope.js', 'engine/context/request-scope.js'],
       ['engine/context/mark-join.js', 'engine/context/mark-join.js'],
       ['engine/transport/send-hooks.js', 'engine/transport/send-hooks.js'],

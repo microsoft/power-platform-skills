@@ -265,6 +265,89 @@ authoring); the vendored SDK owns the **deterministic Dataverse mechanics** (cre
 script's behavioral spec is in [`../AGENTS.md`](../AGENTS.md); the App Spec shape is
 [`../references/app-spec-schema.md`](../references/app-spec-schema.md).
 
+## Raw POST retries
+
+The raw request entry - `scripts/host/dataverse-auth.js` `dataverseRequest`, the command line's
+`dataverse-request.js`, and the port behind `solution.addPage` - decides what each governed POST attempt
+leads to with one rule: `rawRequestRules` in `engine/transport/answer-evidence.js`. The other port is the
+in-memory one the test suite uses (`evals/model-apps/suite/engine/tests/helpers/memory-environment.js`).
+Both ports use the same decision function. It caches each fact path it requests.
+
+**Why a POST is not simply sent again.** A POST creates or runs something. Once it may have reached the
+service, only a complete answer says what it did. A gateway's 502, 503 or 504, a reset, a timeout, or an
+answer cut off can each sit in front of a create that committed, and sending the same request again
+makes a second row (or runs the action twice). So, apart from the existing 401 refresh policy, a governed
+POST is retried only on evidence it was not sent, was refused before execution, or was rolled back, and
+only while an attempt remains:
+
+| Answer to a POST | What happens |
+|---|---|
+| Evidence that the request never left (a not-sent stamp) | Sent again only while an attempt remains, and not when the invocation itself ended (cancelled, or past its deadline): every later send would end the same way. Otherwise reported as an error ("Request failed:" and the failure's words, passed through the token scrubber), and not sent again |
+| HTTP 401 | Retried with a fresh token only when refresh is enabled and an attempt remains; otherwise the 401 is returned. This is the existing refresh policy, not proof that the request did not run |
+| HTTP 429 from the [service protection limits](https://learn.microsoft.com/power-apps/developer/data-platform/api-limits#retry-operations) whose `Retry-After` asks for a wait | Sent again after a wait only while an attempt remains (the documented refusal to start a request); on the last attempt, returned as the result, its body (and its headers, when requested) passed through the token scrubber |
+| HTTP 500 that is the service's own SQL deadlock victim (rolled back) | Sent again after a wait only while an attempt remains; on the last attempt, returned as the result, its body (and its headers, when requested) passed through the token scrubber |
+| Any other failure, or any other 5xx, after the POST may have left | Stopped as an unknown outcome: not sent again, and the error names a read that settles it, or says no single read can |
+| Any other complete answer (408, 425, a customization lock's 429, a 4xx) | Returned as the result (a non-success answer's body, and its headers when requested, passed through the token scrubber) |
+
+The read named for an unknown outcome comes from fixed templates chosen by the shape of the path sent,
+never from the response body, the query or the answer.
+
+The one POST that keeps the older retry loop is the root
+[`AddSolutionComponent`](https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/addsolutioncomponent)
+action (what `solution.addPage` sends): adding a component that is already in the solution changes
+nothing, so sending it again is safe. Every other method keeps the older loop too.
+
+**The order an attempt's facts are read in.** The rule asks for each fact in this order, and only while
+it can still change the outcome:
+
+| Fact | What it is |
+|---|---|
+| `evidence`, `evidence.status`, `evidence.phase`, `evidence.kind`, `evidence.cause` | The port's private stamp: whether there is one, and its fields |
+| `error`, `incompleteResponse`, `statusCode` | The answer's shape |
+| `data`, then `data.error` (`data.Error` for a 500 whose `error` is not an object) and its code; a 500's message only for the generic SQL error code | The body as the port reads it, for a 429 or 500 that may be sent again: its envelope, code and message, nothing else |
+| `retryAfter` | The `Retry-After` values the socket captured privately: `[]` for a captured 429 with none, undefined when there was no capture |
+| `headers`, its keys, the key that names `Retry-After` (and its first item) | Otherwise the public headers' field of that name, its first value |
+| `now` | The host's time, read only for a date that can be a real one |
+
+An attempt ends in one of four answers; `sent` is false only for an attempt proved never to have left:
+
+- `{ act: 'retry', waitMs, refresh }`: send again after `waitMs`, with a fresh token when `refresh` is set.
+  The rule answers it only while an attempt remains.
+- `{ act: 'return' }`: hand the answer back.
+- `{ act: 'fail' }`: report the failure as an error, its words passed through the token scrubber (a request proved never sent, and not sent again).
+- `{ act: 'unknown', words }`: stop; the POST may have been applied, and `words` say so and name a read that settles it, or say no single read can.
+
+Facts are read through `factsOf(supply)`. `supply(name)` is asked for a fact the first time it is
+needed, and its value (`undefined`, or a throw kept as unreadable) answers later asks for that fact. Values
+inside a fact are cached by fact path, so a value reached by two different paths is read once for each:
+
+- `fact.at(name, key, ...)` reads one key of the value before it (undefined when that value is not an object).
+- `fact.keysOf(name, ...)` reads an object's own enumerable keys.
+- `fact.kept(name)` answers a fact a port hands back.
+- `fact.copy(...)` builds a plain copy of a value from those same reads (an array by its `length` and
+  indexes, an object by its keys).
+
+`kept` and `copy` re-throw what a read threw. Both ports use the same decision function. It caches each fact path it requests.
+
+**Retry-After.** The value is read as
+[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.retry-after) defines it: delay-seconds, or an
+[HTTP-date](https://www.rfc-editor.org/rfc/rfc9110#http.date), either an IMF-fixdate or one of the two
+obsolete forms a recipient must also read:
+
+```
+Retry-After: 20
+Retry-After: Wed, 30 Sep 2026 10:00:20 GMT        IMF-fixdate
+Retry-After: Wednesday, 30-Sep-26 10:00:20 GMT    rfc850-date: the two-digit year is the next year ending so
+                                                  (from now), unless that is more than 50 years ahead:
+                                                  then the century before
+Retry-After: Wed Sep 30 10:00:20 2026             asctime-date (UTC); a one-digit day is led by a space
+```
+
+A date must match one of these forms exactly, with names case-sensitive, and be a real date on its
+weekday. `23:59:60` (a leap second) is a valid second; `:60` anywhere else is not. Delay-seconds asks
+for a wait when any digit is not 0, however long it is. Any other text (an ISO date, a zone other than
+GMT, a signed or decimal number) asks for no wait. Only spaces and tabs around the value are trimmed.
+The rule asks for the clock only for a date that can be a real one.
 ## Eval suite
 
 ### /genpage — 3-layer suite

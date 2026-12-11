@@ -49,12 +49,16 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // never load it (SDK_FAMILIES below). The grant:role: approval keys (GRANT_KEYS below) are not in it: the sample spec declares no
 // grant, and its plan neither shows a key nor checks an --authorize grant:role: token, so it never loads the module that makes them.
 // A plan that does either loads it when it first needs it (a plan with a grant, and a stray token, below).
+// The raw request command (dataverse-request.js) decides each attempt by the send rule in engine/transport/answer-evidence.js, a module
+// every run of it already loaded: its usage answer loads 37 modules, and a path refused before any send 75.
 const PINS = Object.freeze({
   help: { first: 207, exit: 207 },
   lint: { first: 109, exit: 109 },
   'dry plan': { first: 485, exit: 485 },
   verify: { first: 134, exit: 134 },
   download: { first: 137, exit: 137 },
+  'raw request usage': { first: 37, exit: 37 },
+  'raw request refused path': { first: 75, exit: 75 },
 });
 const SDK_FAMILIES = 'engine/support/sdk-families.js';
 const BUILD_APPLY_TOKEN = 'scripts/host/command-line-build.js';
@@ -102,7 +106,11 @@ function assertWithinPins(name, { loaded, atFirstOutput, children }) {
     + 'module is needed by every run, raise the pin and say why.';
   assert.ok(atFirstOutput.length <= PINS[name].first, `${name} had loaded ${atFirstOutput.length} plugin modules at its first output, more than its pin of ${PINS[name].first}. ${advice} Loaded:\n${atFirstOutput.join('\n')}`);
   assert.ok(loaded.length <= PINS[name].exit, `${name} loaded ${loaded.length} plugin modules by its exit, more than its pin of ${PINS[name].exit}. ${advice} Loaded:\n${loaded.join('\n')}`);
+  // The raw request command's pins are exact: its send rule may load no module it did not, and a count that fell would hide one that
+  // was swapped in for another.
+  if (EXACT.has(name)) assert.deepEqual([atFirstOutput.length, loaded.length], [PINS[name].first, PINS[name].exit], `${name}: its modules at first output and at exit`);
 }
+const EXACT = new Set(['raw request usage', 'raw request refused path']);
 
 test('a usage answer of the build command loads no engine, no operation, no build facade and no build writer', () => {
   const { dir } = appFolder();
@@ -179,6 +187,22 @@ for (const [name, script] of [['verify', 'verify-model-app.js'], ['download', 'd
     assert.deepEqual(operationFilesOf(ran.loaded), []);
   });
 }
+
+test('the raw request command answers its usage, and refuses a path that leaves the Web API root, with the modules it always loaded', () => {
+  const { dir } = appFolder();
+  const usage = run('dataverse-request.js', [], dir);
+  assert.equal(usage.status, 1, usage.stderr);
+  assert.match(usage.stderr, /Usage/);
+  assertWithinPins('raw request usage', usage);
+  const refused = run('dataverse-request.js', ['https://contoso.crm.dynamics.com', 'POST', '../x', '--body', '{}'], dir);
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /leaves the Dataverse Web API root/);
+  assertWithinPins('raw request refused path', refused);
+  for (const ran of [usage, refused]) {
+    assert.ok(ran.loaded.includes('scripts/dataverse-request.js'), 'the raw request command ran (control)');
+    assert.ok(!ran.loaded.includes('engine/index.js'), 'the raw request command constructed the engine');
+  }
+});
 
 // The counter itself: a file is counted when its load returns, whatever the cache holds by then. A module that takes itself out of
 // the cache while it is evaluated loaded all the same - and one whose evaluation threw did not.

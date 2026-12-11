@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
-// General-purpose Dataverse OData Web API wrapper with built-in auth + retry.
-// Use this as an escape hatch when a higher-level operation script
-// (provision-entities.js / provision-solution.js) does not cover what you need.
+// General-purpose Dataverse OData Web API wrapper with built-in auth + retry. Use this as an escape hatch when a
+// higher-level operation script (provision-entities.js / provision-solution.js) does not cover what you need.
 //
 // Usage:
 //   node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers]
@@ -25,7 +24,8 @@
 //
 // Exit codes:
 //   0 - Request completed (check status field for HTTP result)
-//   1 - Fatal error (no token, invalid args, network failure after retries)
+//   1 - Fatal error (no token, invalid args, network failure after retries), or a POST (but AddSolutionComponent) whose answer was lost, cut off
+//       or a 5xx other than a proved deadlock's 500 (resent while attempts remain): not resent; stderr says "POST outcome unknown" + a read that settles it, or that no single read can
 
 const { dataverseRequest, socketForBody, parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth');
 const { makeWritesBlocking } = require('./host/output-redaction.js');

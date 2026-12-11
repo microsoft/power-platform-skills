@@ -45,7 +45,7 @@ const { takeHttp, takeHttpOutcome, answerLimits, SINGLETON_HEADERS, readSingleto
 const { createCancelController } = require('../ports/cancel.js');
 const { isBytes, bytesView } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
-const { stampAnswerEvidence } = require('./answer-evidence.js');
+const { stampAnswerEvidence, stampRetryAfter, rawPostCapture } = require('./answer-evidence.js');
 const { requestHeaders, requestTarget } = require('./request-form.js');
 
 // makeRequest's default idle limit, when a caller gives no `timeout`.
@@ -155,6 +155,7 @@ function createLegacyRequest(host, shared) {
   // Each attempt's one reading (readingOf), by its port call: the transport's own map when it hands one (run-transport.js, so
   // its drain reader and its sessions' requests share each attempt's reading), else this request's own.
   const readings = shared instanceof WeakMap ? shared : new WeakMap();
+  const governedCalls = new WeakSet(); // the port calls whose headers are marked (portCall)
 
   // The reply's headers merged: the host's merge when it gives an object, else mergedHeaders.
   function merged(headers) {
@@ -196,9 +197,12 @@ function createLegacyRequest(host, shared) {
 
   // The port call of one request, made from `options` with nothing sent: the body's bytes, the method, the target without its
   // fragment and the caller's headers in Node's form (requestHeaders), the deadline and the cancel signal. A body that is neither
-  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket.
+  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket. A raw POST's
+  // attempt (its headers privately marked, answer-evidence.js markRawPostCapture) is kept in `governedCalls`: a 429 to such
+  // a call carries the Retry-After values of the port's outcome (answerOf).
   function portCall(options) {
     let body;
+    let given;
     // makeRequest wrote a body only when it was truthy: '' and null are none; a text is its UTF-8 bytes; bytes are as they are.
     if (options.body) {
       if (typeof options.body === 'string') body = encodeText(options.body);
@@ -206,10 +210,10 @@ function createLegacyRequest(host, shared) {
       else throw new TypeError('request: a body is a text or bytes');
     }
     const idle = options.timeout === undefined ? DEFAULT_IDLE_MS : options.timeout;
-    return {
+    const call = {
       method: String(options.method || 'GET').toUpperCase(),
       url: requestTarget(String(options.url)),
-      headers: requestHeaders(options.headers),
+      headers: requestHeaders(given = options.headers),
       // An empty body of bytes is still a body: makeRequest wrote it (Node then framed the request), so it goes with a
       // Content-Length of 0 where the host puts that header, not where Node adds one to a request it was given no body for.
       ...(body !== undefined ? { body } : {}),
@@ -220,6 +224,8 @@ function createLegacyRequest(host, shared) {
       maxResponseBytes,
       cancel,
     };
+    if (rawPostCapture(given)) governedCalls.add(call);
+    return call;
   }
 
   // ONE reading of one attempt's outcome: the port contract's reading of it and, for a reply, the headers it is read by and its
@@ -254,6 +260,9 @@ function createLegacyRequest(host, shared) {
       }
       const answer = { statusCode: outcome.status, body: flags.binary ? toHostBytes(outcome.body) : decodeText(outcome.body) };
       if (flags.includeHeaders) answer.headers = { ...merged(headers), ...single };
+      // A 429 to a call with marked headers gets the Retry-After values the port's outcome carries, past the view above (answer-evidence.js
+      // stampRetryAfter): the raw request's send rule reads them there, and the caller's headers stay the view. One to a call with unmarked headers has none.
+      if (outcome.status === 429 && governedCalls.has(call)) stampRetryAfter(answer, Object.prototype.hasOwnProperty.call(outcome.headers, 'retry-after') ? outcome.headers['retry-after'] : []);
       return answer;
     }
     const { words, diagnosed } = wordsOf(raw, outcome);

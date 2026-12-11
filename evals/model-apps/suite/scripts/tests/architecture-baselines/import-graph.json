@@ -952,6 +952,7 @@
       "scripts/host/publication-pin-screen.js": 0,
       "scripts/host/push-outcome.js": 2,
       "scripts/host/push-preview.js": 7,
+      "scripts/host/raw-post-send.js": 0,
       "scripts/host/read-operation.js": 1,
       "scripts/host/record-lease.js": 2,
       "scripts/host/rename-retry.js": 0,

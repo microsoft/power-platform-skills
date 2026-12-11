@@ -165,7 +165,7 @@ async function runOneObject(compose) {
   return { answers, sent: JSON.parse(host.sent()) };
 }
 const inWorker = (realmed) => runOneObject(realmed.realm.evaluate(`(${composeOneObject})`, { filename: 'one-object-driver.js', owner: 'driver' })(
-  realmed.engine, realmed.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})`, { filename: 'memory-environment.js', owner: 'driver' })));
+  realmed.engine, realmed.realm.evaluate(`(${MEMORY_ENVIRONMENT_SOURCE})({ now: () => Date.now() })`, { filename: 'memory-environment.js', owner: 'driver' })));
 
 test('one capability object composes the engine in the worker\'s globals: a read and a write send and answer what they do on Node', async () => {
   const realm = await inWorker(opened);
