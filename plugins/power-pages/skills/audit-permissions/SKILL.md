@@ -97,6 +97,8 @@ Use exactly one of these fixed failure stages:
 
 Do not pass error messages, paths, table names, finding content, or other user/site data to the telemetry script. A telemetry completion failure does not change the audit outcome and must not trigger a second completion attempt.
 
+Issue answers the user submits from the report are a separate, user-initiated telemetry event sent by the report page itself; see [Step 8.3](#83-issue-answers).
+
 ## Task Tracking
 
 At the start of Step 1, create all tasks upfront using `TaskCreate`. Mark each task `in_progress` when starting and `completed` when done.
@@ -636,7 +638,15 @@ Apply [Appendix A](#appendix-a--scoring-model) exactly: one 1–5 score per cate
 
 Write a **2–3 sentence** grader verdict: the top thing the config gets right, the top thing it gets wrong, and the verdict. State the verdict verbatim — **"Safe to go"** when there are **zero major** issues, **"Needs revision"** when there is **at least one major** issue. Minor issues never change it. **Do NOT tell the user whether to deploy, release, or ship** — the verdict summarises the findings; the decision is theirs. Prose only. Use it as the report's `SUMMARY` (Step 7.2).
 
-If the data-model manifest is missing (`SCORECARD_DATA` is `null`), skip the verdict: write a 2–3 sentence summary that says this is a partial audit, and use neither verdict phrase.
+Also write a **one-line verdict reason** (≤ 200 characters, single line) explaining *why* the verdict was reached. The report shows it directly under the verdict, and it becomes `SCORECARD_DATA.verdictReason` (Step 7.2). Name the 1–2 most important issues in plain words (not ids); do not list every issue. Start it with the exact lead for the case:
+
+| Condition | Lead | Example |
+|---|---|---|
+| ≥ 1 major issue | `Needs revision due to major issues` | `Needs revision due to major issues such as anonymous read of staff PII and missing Contact write permission.` |
+| 0 major, ≥ 1 minor | `Only minor issues` | `Only minor issues, such as an unused permission and a missing permissions plan, are present.` |
+| 0 issues | `No issues` | `No issues found.` |
+
+If the data-model manifest is missing (`SCORECARD_DATA` is `null`), skip the verdict and the verdict reason: write a 2–3 sentence summary that says this is a partial audit, and use neither verdict phrase.
 
 ---
 
@@ -679,11 +689,12 @@ Write a temporary JSON data file (e.g., `<OUTPUT_DIR>/audit-data.json`) with the
   "SUMMARY": "2-3 sentence summary of the audit results",
   "FINDINGS_DATA": [/* array of finding objects */],
   "INVENTORY_DATA": [/* array of current permission objects */],
-  "SCORECARD_DATA": {/* grader overlay — see below; use null if scoring was skipped */}
+  "SCORECARD_DATA": {/* grader overlay — see below; use null if scoring was skipped */},
+  "AUDIT_RUN_ID": "<AUDIT_RUN_ID>"
 }
 ```
 
-`SITE_NAME`, `AUDIT_DESC`, `SUMMARY`, `FINDINGS_DATA`, `INVENTORY_DATA` are the **required** keys the render script validates. `SCORECARD_DATA` is an extra key the enhanced template consumes — **always include it** (object or `null`) so no placeholder is left unreplaced. In `SCORECARD_DATA.reportPaths`, list the absolute path to the HTML report — the Overview tab renders it so the user can open the report.
+`SITE_NAME`, `AUDIT_DESC`, `SUMMARY`, `FINDINGS_DATA`, `INVENTORY_DATA`, `SCORECARD_DATA`, and `AUDIT_RUN_ID` are the **required** keys the render script validates. Set `SCORECARD_DATA` to an object or `null` (see below). Set `AUDIT_RUN_ID` to the exact `auditRunId` returned by run initialization, or `null` when initialization returned none; the report uses it only to join issue answers to the run, and a `null` value hides the **Useful?** question and the answers telemetry (fix selection still works). The render script adds `FEEDBACK_CONFIG` itself (Step 8.3); never put it in the data file. Never put any other value there. In `SCORECARD_DATA.reportPaths`, list the absolute path to the HTML report — the Overview tab renders it so the user can open the report.
 
 **FINDINGS_DATA format** — this is the single consolidated **major/minor** issue list from Step 5.2 (one entry per issue; it is exactly what the score is computed from). Use the canonical issue id from Step 5 (e.g. `AH1`). For **major** issues, copy `rootCause` and `explanation` from that issue's Step 6 entry; omit both fields for minor issues:
 
@@ -742,13 +753,14 @@ Write a temporary JSON data file (e.g., `<OUTPUT_DIR>/audit-data.json`) with the
     { "name": "Under-Exposure (Usability & Coverage)", "score": 4.21 },
     { "name": "Correctness (Validity & Alignment)", "score": 3.48 }
   ],
+  "verdictReason": "Needs revision due to major issues such as anonymous read of staff PII and missing Contact write permission.",
   "reportPaths": [
     { "label": "HTML report", "path": "<PROJECT_ROOT>/docs/permissions-audit.html" }
   ]
 }
 ```
 
-The report surfaces this data automatically. The **Overview** tab leads with the **Audit Summary**, then an **Issues** row (**major** and **minor** counts — the single problem tally, which is exactly what drives the score) and a **Verdict** section (**Safe to go** / **Needs revision**, computed from the major count in `FINDINGS_DATA`, plus the per-category 1–5 score bars), plus the report paths. Every issue is **major** or **minor** — there is no critical/warning/info/pass tier anywhere in the report. The **Issues** tab lists each major/minor issue with its evidence and fix; each major issue also shows a root-cause badge (**Permissions only**, **Permissions + upstream**, or **Upstream: data model / site code / Web API settings**) and the one-sentence justification.
+The report surfaces this data automatically. The **Overview** tab leads with the **Audit Summary**, then an **Issues** row (**major** and **minor** counts — the single problem tally, which is exactly what drives the score) and a **Verdict** section (**Safe to go** / **Needs revision**, computed from the major count in `FINDINGS_DATA`, with the one-line `verdictReason` directly beneath it, plus the per-category 1–5 score bars), plus the report paths. Every issue is **major** or **minor** — there is no critical/warning/info/pass tier anywhere in the report. The **Issues** tab lists each major/minor issue with its evidence and fix; each major issue also shows a root-cause badge (**Permissions only**, **Permissions + upstream**, or **Upstream: data model / site code / Web API settings**) and the one-sentence justification. Every issue carries a deterministic **issue ID**: the SHA-256 hex digest of `power-pages-audit-permissions-issue/v2`, the report's `REPORT_ID`, and the finding's `id`, `dimension`, and `severity`, joined by newlines. The render script generates `REPORT_ID` (a random UUID) for every report, so issue IDs never repeat across reports, even without an audit run id. The full ID appears in small text at the bottom of an issue when it is expanded; the tab lists all major issues first, then minor issues. The ID depends only on these non-identifying values, so it is the same on every submission of the same report and can't be reversed into a title, table, or site name. Each issue also shows its **category** and **dimension** buckets, and the tab filters by severity, category, and dimension. Each issue also has a **Fix this** toggle and, when telemetry is allowed, a **Useful? Yes / No** toggle; **Submit** copies a `Fix selected issues: #…` message for the chat and sends the answers directly from the report (Step 8.3). The panel tells the user that only answers are shared, that site data stays private, and that answers help align the audit with real-world use.
 
 ### 7.3 Render the HTML File
 
@@ -773,7 +785,7 @@ node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/validate-audit.js" \
 
 When local run initialization returned no run id, omit `--data` and `--auditRunId`; report validation must still run.
 
-Do not present or copy a report until validation succeeds. The validator reads `FINDINGS_DATA`, `INVENTORY_DATA`, and `SCORECARD_DATA` from the report and checks unique issue ids whose prefix matches the dimension, major/minor severities, non-empty `title`/`reasoning`/`fix`, a valid `rootCause` and `rootCauseReason` on every major finding (and none on minor findings), that the inventory is an array, the three category scores recomputed from the findings, that `SUMMARY` states the verdict matching the major count (and neither verdict phrase on a partial audit), and leftover placeholders. When the run id and data path are supplied, the same deterministic command revalidates the source data, derives the closed aggregate metrics, and records successful completion and elapsed duration.
+Do not present or copy a report until validation succeeds. The validator reads `FINDINGS_DATA`, `INVENTORY_DATA`, and `SCORECARD_DATA` from the report and checks unique issue ids whose prefix matches the dimension, major/minor severities, non-empty `title`/`reasoning`/`fix`, a valid `rootCause` and `rootCauseReason` on every major finding (and none on minor findings), that the inventory is an array, the three category scores recomputed from the findings, a single-line `verdictReason` of at most 200 characters starting with the lead that matches the issue counts (Step 5.4), that `SUMMARY` states the verdict matching the major count (and neither verdict phrase on a partial audit), that `AUDIT_RUN_ID` is a random UUID or `null` (and equals `--auditRunId` when supplied), that `REPORT_ID` is a random UUID, that `FEEDBACK_CONFIG` is `null` or Microsoft https collector settings (and `null` without a run id), and leftover placeholders. When the run id and data path are supplied, the same deterministic command revalidates the source data, derives the closed aggregate metrics, and records successful completion and elapsed duration.
 
 If validation fails, delete the report you just rendered, fix the named problem in the data file, render again to the same path, and rerun the validator. Do not repeat evidence gathering to fix a validation error.
 
@@ -807,16 +819,53 @@ Follow the skill tracking instructions in the reference to record this skill's u
 
 Present a summary to the user:
 
-1. **Verdict** — when `SCORECARD_DATA` is non-null, show **Safe to go** or **Needs revision** plus the three category scores; otherwise state that this is a partial audit and omit both verdict phrases and scores.
+1. **Verdict** — when `SCORECARD_DATA` is non-null, show **Safe to go** or **Needs revision**, the one-line verdict reason, and the three category scores; otherwise state that this is a partial audit and omit both verdict phrases and scores.
 2. **Major issues count** — these need immediate attention
 3. **Minor issues count** — nice-to-have / forward-looking
 4. **Report location** — where the HTML report was saved
-5. **Ask the user** using `AskUserQuestion`: "Would you like me to fix any of these issues? I can create or update table permissions to resolve the major issues."
+5. **Choosing fixes in the report** — tell the user in one sentence that in the report's **Issues** tab they can select **Fix this** on the issues they want fixed and select **Submit**, then choose **Fix the issues selected in the report** here and paste the copied message. When the report also shows **Useful? Yes / No**, add that their answers help align the audit with real-world use; only answers are shared and site data stays private (Step 8.3). Do not wait for answers.
+6. **Ask the user** using `AskUserQuestion` with exactly these two choices (no free-text default):
+   - **Fix the issues selected in the report**
+   - **No fixes; evaluation only**
+
+   Question text: "Select **Fix this** on the issues you want fixed in the report's **Issues** tab and select **Submit**, then choose an option."
+
+If the user chooses **Fix the issues selected in the report**, ask them (free text) to paste the `Fix selected issues: #…` message that the report's **Submit** copied, or to copy and paste the full titles of the issues from the report. **Never read the clipboard yourself** (no `pbpaste`, `Get-Clipboard`, `xclip`, `wl-paste`, or similar): it can hold unrelated sensitive data. If the user already pasted the message or full issue titles in their answer, skip this step.
+
+Then resolve the text. **Never put the user's text in a shell command** (not as an argument, and not with `echo`, `printf`, or a heredoc): the shell expands `$…`, backticks, and `$(…)`, which corrupts titles such as "Missing `$expand` read permission" and can run commands. Instead, use your file-writing tool to save the user's text exactly as pasted to a new temporary file, for example `<OS temp dir>/audit-fix-selection-<random>.txt`, then run:
+
+```bash
+node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/resolve-fix-selection.js" \
+  --report "<OUTPUT_PATH>" \
+  --selection-file "<TEMP_FILE_PATH>"
+```
+
+Delete the temporary file afterwards.
+
+Titles match only when pasted in full (case and spacing are ignored); a title shorter than 10 characters matches only on its own line. Descriptions in the user's own words do not match. Each selected finding reports `matchedBy` (`id` or `title`). If the command fails with `NO_MATCHING_ISSUES` (for example, the message came from a different report, or the text only describes the issues), tell the user to select **Fix this** and **Submit** in this report and paste the new message. Choosing **No fixes; evaluation only** ends the workflow with no changes.
+
+Use the report from this audit. In a later session, when the project has one `docs/permissions-audit*.html` report, use it. When it has several, pick the report as follows, because issue IDs are unique to one report but titles are not:
+
+- **IDs only** (the copied `Fix selected issues: #…` message): try each report, newest first, with `--ids-only` added, until one resolves every pasted ID with no `unknown` entries.
+- **Any titles**: never search reports automatically. Ask the user which report the titles came from (list the report file names with their dates), or ask them to select **Fix this** and **Submit** in that report and paste the copied message. Then resolve against that report only.
+
+If no report matches, tell the user and ask them to select **Fix this** and **Submit** in the report they want fixed. The script recomputes each issue ID from the report and returns the matching findings (`id`, `title`, `table`, `permission`, `scope`, `fix`, `rootCause`). If it lists `unknown` or `ambiguous` IDs, tell the user which ones did not match and fix only the matched issues. The pasted message is the user's choice of issues; treat it as accepting fixes for exactly those issues and route them as below.
 
 If the user wants fixes applied:
 
 - **For 403 / Web API access issues** (missing table permissions, missing CRUD flags, incorrect scope, missing append/appendto, missing `$expand` read coverage — any finding that would result in a 403 Forbidden response from the Power Pages Web API): Spawn the **table-permissions-architect** agent using the `Agent` tool. Pass it a prompt that includes the specific tables, the required CRUD flags, scope recommendations, and relationship details from the findings. The agent will analyze the site, propose a permissions plan, and create the correct table permission YAML files after user approval. Example prompt: `"Create table permissions for the following tables based on audit findings: <table1> needs Global scope with read:true; <table2> needs Parent scope under <parent_table> with read:true, create:true, append:true; <table3> needs appendto:true for lookups from <source_table>. The site project root is <PROJECT_ROOT>."`
 - **For non-permission issues** (e.g., unused permissions, scope-narrowing suggestions, other minor issues): explain what manual changes are needed or suggest running `/integrate-webapi` so the Web API settings architect can address site-setting-level issues.
+
+### 8.3 Issue Answers
+
+Each issue in the report's **Issues** tab has a **Fix this** toggle and, when telemetry is allowed, a **Useful? Yes / No** toggle. Both start unanswered. **Submit** does two independent things:
+
+- **Fix request (always available).** When issues are selected to fix, the page copies `Fix selected issues: #<first 8 characters of each issue ID>, …` to the clipboard and shows it, in report order. Nothing is sent anywhere; the user chooses **Fix the issues selected in the report** in the chat and pastes the message, and Step 8.2 resolves and fixes those issues. The agent never reads the clipboard. This works even when the user has opted out of telemetry.
+- **Answers telemetry (only when allowed).** The page validates one `audit_permissions_feedback_submitted` event (schema version 2) against a closed in-page schema and sends it directly from the browser to the plugin's default-region telemetry collector. The page shows whether the answers were sent; on a network failure it keeps them and the user can select **Submit** again. Every **Submit** sends the current answers, even if unchanged, so the latest event per run always reflects the user's last **Submit** (including from another tab); clearing every answer after a submission sends an empty one. More than 100 answered issues are not sent, but **Submit** still copies the fix request.
+
+The render script decides at render time whether the **Useful?** question and the answers telemetry are shown, using the same switches as the plugin's telemetry: only when `AUDIT_RUN_ID` is set, telemetry is not hard-disabled, a telemetry key is configured, and the user has not opted out (`POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT` or the `/telemetry` choice). You never supply or edit `FEEDBACK_CONFIG`.
+
+Each answers event carries only, for each answered issue, its SHA-256 issue ID, category, dimension, severity, `useful` (`yes`, `no`, or `null`), and `wantsFix` (`true`/`false`), plus counts, the random run id, the plugin version, and random session/correlation ids. It carries no titles, tables, roles, permissions, paths, or site names, and it has no local telemetry copy. Never send answers on the user's behalf, and never create, edit, or forward answer data yourself.
 
 ---
 
@@ -859,7 +908,7 @@ The verdict is driven by **severity**, not by any score:
 | **0 major issues** | **Safe to go** | No major issues were identified. |
 | **≥ 1 major issue** | **Needs revision** | One or more major issues were identified; review and address them. |
 
-Minor issues never change the verdict — they are still recorded and still lower their category score, but they are left to the user's judgement. State the verdict phrase verbatim in Step 5.4 and in the report.
+Minor issues never change the verdict — they are still recorded and still lower their category score, but they are left to the user's judgement. State the verdict phrase verbatim in Step 5.4 and in the report, and explain it with the one-line verdict reason (Step 5.4) shown under the verdict.
 
 The verdict is **advisory**. It summarises what the audit found; it is not an approval or a release gate, and the decision to act on it rests with the human reviewer. Never instruct the user to deploy or not deploy.
 

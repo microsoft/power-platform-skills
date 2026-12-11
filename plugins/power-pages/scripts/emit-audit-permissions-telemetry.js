@@ -283,6 +283,7 @@ function successPayload(args) {
     throw error;
   }
   if (
+    report.auditRunId !== args.runId ||
     !isDeepStrictEqual(report.findings, data.FINDINGS_DATA) ||
     !isDeepStrictEqual(report.scorecard, data.SCORECARD_DATA)
   ) {

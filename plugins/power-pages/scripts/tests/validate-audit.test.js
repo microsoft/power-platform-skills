@@ -57,20 +57,24 @@ function validScorecard() {
       { name: 'Under-Exposure (Usability & Coverage)', score: 5 },
       { name: 'Correctness (Validity & Alignment)', score: 4.8 },
     ],
+    verdictReason: 'Needs revision due to major issues such as anonymous read of staff contact details.',
     reportPaths: [{ label: 'HTML report', path: 'docs/permissions-audit.html' }],
   };
 }
 
-function reportHtml(findings, scorecard, inventory = [], summary = 'Roles are well separated, but staff contacts are public. Needs revision.') {
+function reportHtml(findings, scorecard, inventory = [], summary = 'Roles are well separated, but staff contacts are public. Needs revision.', auditRunId = null) {
   return `<!doctype html><html><body><div class="card" id="summaryBox">${summary}</div><script>\n` +
     `const FINDINGS = ${JSON.stringify(findings)};\n` +
     `const INVENTORY = ${JSON.stringify(inventory)};\n` +
     `const SCORECARD = ${JSON.stringify(scorecard)};\n` +
+    `const AUDIT_RUN_ID = ${JSON.stringify(auditRunId)};\n` +
+    'const REPORT_ID = "33333333-3333-4333-8333-333333333333";\n' +
+    'const FEEDBACK_CONFIG = null;\n' +
     '</script></body></html>';
 }
 
-function writeReport(projectRoot, { findings = validFindings(), scorecard = validScorecard(), html } = {}) {
-  return writeProjectFile(projectRoot, 'docs/permissions-audit.html', html ?? reportHtml(findings, scorecard));
+function writeReport(projectRoot, { findings = validFindings(), scorecard = validScorecard(), html, auditRunId = null } = {}) {
+  return writeProjectFile(projectRoot, 'docs/permissions-audit.html', html ?? reportHtml(findings, scorecard, [], undefined, auditRunId));
 }
 
 function runReport(reportPath) {
@@ -125,6 +129,7 @@ test('requires the summary to state the computed verdict', (t) => {
   const minorOnly = validFindings().slice(1);
   const minorScorecard = validScorecard();
   minorScorecard.categories[0].score = 5;
+  minorScorecard.verdictReason = 'Only minor issues, such as a missing permissions plan, are present.';
   const cases = [
     [reportHtml(validFindings(), validScorecard(), [], 'Staff contacts are public. Safe to go.'), /must state the verdict "Needs revision"/],
     [reportHtml(minorOnly, minorScorecard, [], 'Only a missing plan. Needs revision.'), /must state the verdict "Safe to go"/],
@@ -140,9 +145,83 @@ test('requires the summary to state the computed verdict', (t) => {
   assert.equal(outcome.status, 0, outcome.stderr);
 });
 
+test('requires a brief verdict reason that matches the issue counts', (t) => {
+  expectFailure(t, { scorecard: (s) => { delete s.verdictReason; } }, /verdictReason must be a non-empty string/);
+  expectFailure(t, { scorecard: (s) => { s.verdictReason = '  '; } }, /verdictReason must be a non-empty string/);
+  expectFailure(t, { scorecard: (s) => { s.verdictReason = 'Needs revision due to major issues\nsuch as public staff data.'; } }, /single line/);
+  expectFailure(t, { scorecard: (s) => { s.verdictReason = `Needs revision due to major issues such as ${'x'.repeat(200)}`; } }, /at most 200 characters/);
+  expectFailure(t, { scorecard: (s) => { s.verdictReason = 'Only minor issues, such as a missing plan, are present.'; } }, /must start with "Needs revision due to major issues"/);
+
+  const projectRoot = createTempProject(t);
+  const minorOnly = validFindings().slice(1);
+  const minorScorecard = validScorecard();
+  minorScorecard.categories[0].score = 5;
+  minorScorecard.verdictReason = 'Needs revision due to major issues such as a missing plan.';
+  let outcome = runReport(writeReport(projectRoot, { html: reportHtml(minorOnly, minorScorecard, [], 'Only a missing plan. Safe to go.') }));
+  assert.equal(outcome.status, 1, outcome.stdout);
+  assert.match(outcome.stderr, /must start with "Only minor issues"/);
+
+  const cleanScorecard = validScorecard();
+  cleanScorecard.categories = cleanScorecard.categories.map((c) => ({ ...c, score: 5 }));
+  cleanScorecard.verdictReason = 'Only minor issues are present.';
+  outcome = runReport(writeReport(projectRoot, { html: reportHtml([], cleanScorecard, [], 'Nothing found. Safe to go.') }));
+  assert.equal(outcome.status, 1, outcome.stdout);
+  assert.match(outcome.stderr, /must start with "No issues"/);
+  cleanScorecard.verdictReason = 'No issues found.';
+  outcome = runReport(writeReport(projectRoot, { html: reportHtml([], cleanScorecard, [], 'Nothing found. Safe to go.') }));
+  assert.equal(outcome.status, 0, outcome.stderr);
+});
+
+test('requires a random REPORT_ID', (t) => {
+  const projectRoot = createTempProject(t);
+  const html = reportHtml(validFindings(), validScorecard());
+  for (const [replacement, pattern] of [
+    ['', /no REPORT_ID data/],
+    ['const REPORT_ID = null;\n', /REPORT_ID must be a random UUID v4/],
+    ['const REPORT_ID = "SITE_SECRET";\n', /REPORT_ID must be a random UUID v4/],
+    ['const REPORT_ID = __JSON_REPORT_ID__;\n', /unreplaced data placeholders/],
+  ]) {
+    const outcome = runReport(writeReport(projectRoot, { html: html.replace(/const REPORT_ID = .*;\n/, replacement) }));
+    assert.equal(outcome.status, 1, outcome.stdout);
+    assert.match(outcome.stderr, pattern);
+    assert.doesNotMatch(outcome.stderr, /SITE_SECRET/);
+  }
+});
+
+test('validates the embedded AUDIT_RUN_ID', (t) => {
+  const projectRoot = createTempProject(t);
+  const runId = '11111111-1111-4111-8111-111111111111';
+  const html = (value) => reportHtml(validFindings(), validScorecard(), [], undefined, value);
+
+  let outcome = runReport(writeReport(projectRoot, { html: html(runId) }));
+  assert.equal(outcome.status, 0, outcome.stderr);
+
+  for (const bad of ['SITE_SECRET', 'AAAAAAAA-1111-4111-8111-111111111111', 42]) {
+    outcome = runReport(writeReport(projectRoot, { html: html(bad) }));
+    assert.equal(outcome.status, 1, outcome.stdout);
+    assert.match(outcome.stderr, /AUDIT_RUN_ID must be a random UUID v4 or null/);
+    assert.doesNotMatch(outcome.stderr, /SITE_SECRET/);
+  }
+
+  outcome = runReport(writeReport(projectRoot, { html: html(runId).replace(/const AUDIT_RUN_ID = .*;\n/, '') }));
+  assert.equal(outcome.status, 1, outcome.stdout);
+  assert.match(outcome.stderr, /no AUDIT_RUN_ID data/);
+
+  outcome = runReport(writeReport(projectRoot, { html: html(runId).replace(/const AUDIT_RUN_ID = .*;/, 'const AUDIT_RUN_ID = __JSON_AUDIT_RUN_ID__;') }));
+  assert.equal(outcome.status, 1, outcome.stdout);
+  assert.match(outcome.stderr, /unreplaced data placeholders/);
+
+  const reportPath = writeReport(projectRoot, { html: html(null) });
+  outcome = spawnSync(process.execPath, [VALIDATOR_PATH, '--report', reportPath, '--auditRunId', runId], { encoding: 'utf8' });
+  assert.equal(outcome.status, 1, outcome.stdout);
+  assert.match(outcome.stderr, /does not match --auditRunId/);
+});
+
 test('rejects malformed findings', (t) => {
   expectFailure(t, { findings: (f) => { f[1].id = 'SP1'; } }, /SP1 must use the IS prefix/);
   expectFailure(t, { findings: (f) => { f[1].dimension = 'unknown'; } }, /invalid dimension unknown/);
+  expectFailure(t, { findings: (f) => { f[1].dimension = ['internal-consistency']; } }, /invalid dimension/);
+  expectFailure(t, { findings: (f) => { f[1].dimension = 'toString'; } }, /invalid dimension/);
   expectFailure(t, { findings: (f) => { f[1].severity = 'info'; } }, /invalid severity info/);
   expectFailure(t, { findings: (f) => { f[1] = { ...f[0] }; } }, /AH1 is listed more than once/);
   expectFailure(t, { findings: (f) => { f[1].fix = ''; } }, /IS1 needs a non-empty fix/);
@@ -234,7 +313,7 @@ test('validated report and source data record successful lifecycle completion to
 
   const findings = validFindings();
   const scorecard = validScorecard();
-  const reportPath = writeReport(projectRoot, { findings, scorecard });
+  const reportPath = writeReport(projectRoot, { findings, scorecard, auditRunId });
   const dataPath = writeProjectFile(
     projectRoot,
     'audit-data.json',
@@ -288,7 +367,7 @@ test('valid report with unreconcilable source data is recorded as a failed run',
   assert.equal(started.status, 0, started.stderr);
   const auditRunId = JSON.parse(started.stdout).auditRunId;
 
-  const reportPath = writeReport(projectRoot);
+  const reportPath = writeReport(projectRoot, { auditRunId });
   // The data file no longer matches the rendered report (one finding dropped).
   const dataPath = writeProjectFile(
     projectRoot,
@@ -332,7 +411,7 @@ test('a telemetry module that cannot load never breaks report validation or the 
 
   const findings = validFindings();
   const scorecard = validScorecard();
-  const reportPath = writeReport(projectRoot, { findings, scorecard });
+  const reportPath = writeReport(projectRoot, { findings, scorecard, auditRunId: '11111111-1111-4111-8111-111111111111' });
 
   // Report-only validation must not even load telemetry.
   let outcome = run(['--report', reportPath]);

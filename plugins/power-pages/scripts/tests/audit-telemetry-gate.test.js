@@ -60,6 +60,7 @@ function metricsData() {
         { name: "Under-Exposure (Usability & Coverage)", score: 5 },
         { name: "Correctness (Validity & Alignment)", score: 5 },
       ],
+      verdictReason: "Needs revision due to major issues such as public table access.",
     },
   };
 }
