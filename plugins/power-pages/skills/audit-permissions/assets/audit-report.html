@@ -693,6 +693,11 @@ function shouldSendAnswers() {
   const state = answersState();
   return FEEDBACK_ENABLED && !state.tooMany && (state.ids.length > 0 || sentSignature !== null);
 }
+// Submit is available whenever a click would do something: send answers
+// (same rule as the send itself) or copy a fix request.
+function submitEnabled() {
+  return shouldSendAnswers() || fixIds().length > 0;
+}
 // One combined result box after Submit: the outcome of sending answers (when
 // telemetry is allowed) followed by the next step, pasting the fix request
 // into the chat, so the user sees both together.
@@ -745,8 +750,7 @@ function renderFeedbackPanel() {
     ? 'Useful: <strong>' + yes + '</strong> yes &middot; <strong>' + no + '</strong> no &middot; <strong>' + fixCount + '</strong> of ' + ORDERED.length + ' selected to fix'
     : '<strong>' + fixCount + '</strong> of ' + ORDERED.length + ' issue' + (ORDERED.length === 1 ? '' : 's') + ' selected to fix';
   const btn = document.getElementById('feedbackSubmitBtn');
-  const pending = answersState();
-  btn.disabled = submitting || (pending.ids.length === 0 && fixCount === 0 && !pending.unsent);
+  btn.disabled = submitting || !submitEnabled();
   btn.textContent = submitting ? 'Submitting\u2026' : 'Submit';
   renderSubmitResult();
 }

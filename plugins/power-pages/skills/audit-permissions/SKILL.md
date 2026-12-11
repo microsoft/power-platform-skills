@@ -830,13 +830,17 @@ Present a summary to the user:
 
    Question text: "Select **Fix this** on the issues you want fixed in the report's **Issues** tab and select **Submit**, then choose an option."
 
-If the user chooses **Fix the issues selected in the report**, ask them (free text) to paste the `Fix selected issues: #…` message that the report's **Submit** copied, or to copy and paste the full titles of the issues from the report. **Never read the clipboard yourself** (no `pbpaste`, `Get-Clipboard`, `xclip`, `wl-paste`, or similar): it can hold unrelated sensitive data. If the user already pasted the message or full issue titles in their answer, skip this step. Then resolve the text:
+If the user chooses **Fix the issues selected in the report**, ask them (free text) to paste the `Fix selected issues: #…` message that the report's **Submit** copied, or to copy and paste the full titles of the issues from the report. **Never read the clipboard yourself** (no `pbpaste`, `Get-Clipboard`, `xclip`, `wl-paste`, or similar): it can hold unrelated sensitive data. If the user already pasted the message or full issue titles in their answer, skip this step.
+
+Then resolve the text. **Never put the user's text in a shell command** (not as an argument, and not with `echo`, `printf`, or a heredoc): the shell expands `$…`, backticks, and `$(…)`, which corrupts titles such as "Missing `$expand` read permission" and can run commands. Instead, use your file-writing tool to save the user's text exactly as pasted to a new temporary file, for example `<OS temp dir>/audit-fix-selection-<random>.txt`, then run:
 
 ```bash
 node "${PLUGIN_ROOT}/skills/audit-permissions/scripts/resolve-fix-selection.js" \
   --report "<OUTPUT_PATH>" \
-  --selection "<the user's message>"
+  --selection-file "<TEMP_FILE_PATH>"
 ```
+
+Delete the temporary file afterwards.
 
 Titles match only when pasted in full (case and spacing are ignored); a title shorter than 10 characters matches only on its own line. Descriptions in the user's own words do not match. Each selected finding reports `matchedBy` (`id` or `title`). If the command fails with `NO_MATCHING_ISSUES` (for example, the message came from a different report, or the text only describes the issues), tell the user to select **Fix this** and **Submit** in this report and paste the new message. Choosing **No fixes; evaluation only** ends the workflow with no changes.
 

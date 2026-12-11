@@ -365,7 +365,12 @@ test("resolve-fix-selection CLI resolves a pasted message and never reads the cl
     `const REPORT_ID = ${JSON.stringify(REPORT_ID)};\n` +
     "const FEEDBACK_CONFIG = null;\n" +
     "</script></body></html>");
-  const run = (selection) => spawnSync(process.execPath, [script, "--report", reportPath, "--selection", selection], { encoding: "utf8" });
+  let n = 0;
+  const run = (selection) => {
+    const file = path.join(dir, `selection-${n++}.txt`);
+    fs.writeFileSync(file, selection, "utf8");
+    return spawnSync(process.execPath, [script, "--report", reportPath, "--selection-file", file], { encoding: "utf8" });
+  };
   const ah = issueHash(REPORT_ID, findings()[1]).slice(0, 8);
   // A pasted message with surrounding text: only the fix line is used.
   let outcome = run(`here you go deadbeef00\nFix selected issues: #${ah}\nthanks`);
@@ -582,7 +587,12 @@ test("--ids-only keeps report discovery from matching a title in the wrong repor
   assert.deepEqual(resolveFixSelection(older.file, message, { idsOnly: true }).selected.map((s) => s.table), ["contoso_staff"]);
 
   // CLI flag.
-  const run = (file, text) => spawnSync(process.execPath, [script, "--report", file, "--selection", text, "--ids-only"], { encoding: "utf8" });
+  let n = 0;
+  const run = (file, text) => {
+    const selectionFile = path.join(dir, `selection-${n++}.txt`);
+    fs.writeFileSync(selectionFile, text, "utf8");
+    return spawnSync(process.execPath, [script, "--report", file, "--selection-file", selectionFile, "--ids-only"], { encoding: "utf8" });
+  };
   let outcome = run(newer.file, "Missing read permission");
   assert.equal(outcome.status, 1);
   assert.equal(JSON.parse(outcome.stderr).code, "NO_MATCHING_ISSUES");
@@ -611,4 +621,68 @@ test("every explicit Submit sends a fresh snapshot, so another tab's submission 
   vm.runInContext(`setAnswer(${ah1}, { useful: null, fix: false })`, tabA);
   assert.equal(shouldSend(tabA), true, "after a submission, clearing every answer sends an empty replacement");
   assert.equal(shouldSend(reportLogic(null)), false, "nothing is sent when telemetry is off");
+});
+
+test("Submit stays enabled for a previously submitted empty snapshot", () => {
+  const tabA = reportLogic(CONFIG);
+  const tabB = reportLogic(CONFIG);
+  const ah1 = JSON.stringify(issueHash(REPORT_ID, findings()[1]));
+  const enabled = (tab) => vm.runInContext("submitEnabled()", tab);
+  const markSent = (tab) => vm.runInContext("sentSignature = answersSignature()", tab);
+
+  assert.equal(enabled(tabA), false, "an untouched report has nothing to submit");
+  vm.runInContext(`setAnswer(${ah1}, { useful: "yes", fix: false })`, tabA);
+  markSent(tabA);
+  vm.runInContext(`setAnswer(${ah1}, { useful: null, fix: false })`, tabA);
+  markSent(tabA); // A submits an empty replacement
+  vm.runInContext(`setAnswer(${ah1}, { useful: "no", fix: false })`, tabB);
+  markSent(tabB); // B submits No: the latest event is now B's
+  assert.equal(enabled(tabA), true, "A can resubmit its empty snapshot");
+  assert.equal(vm.runInContext("shouldSendAnswers()", tabA), true, "button and send use the same rule");
+  assert.equal(enabled(reportLogic(null)), false, "with telemetry off and no fix selected there is nothing to submit");
+});
+
+test("resolve-fix-selection reads pasted text from a file, so shell syntax is neither expanded nor run", (t) => {
+  const { spawnSync } = require("node:child_process");
+  const { scoreFromIssues } = require("../lib/audit-report-validation");
+  const script = path.join(__dirname, "..", "..", "skills", "audit-permissions", "scripts", "resolve-fix-selection.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-fix-shell-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const marker = path.join(dir, "PWNED");
+  const titles = [
+    "Missing $expand read permission",
+    "Grant `whoami` style access to contacts",
+    `Escalation reads $(touch ${marker}) everywhere`,
+  ];
+  const reportFindings = titles.map((title, i) => ({ id: `TC${i + 1}`, severity: "minor", dimension: "table-coverage", title, reasoning: "r", fix: "f" }));
+  const reportPath = path.join(dir, "permissions-audit.html");
+  fs.writeFileSync(reportPath,
+    '<!doctype html><html><body><div id="summaryBox">Reads fail. Safe to go.</div><script>\n' +
+    `const FINDINGS = ${JSON.stringify(reportFindings)};\n` +
+    "const INVENTORY = [];\n" +
+    `const SCORECARD = ${JSON.stringify({
+      categories: [
+        { name: "Over-Exposure (Security)", score: 5 },
+        { name: "Under-Exposure (Usability & Coverage)", score: scoreFromIssues(0, 3) },
+        { name: "Correctness (Validity & Alignment)", score: 5 },
+      ],
+      verdictReason: "Only minor issues, such as missing read permissions, are present.",
+      reportPaths: [],
+    })};\n` +
+    "const AUDIT_RUN_ID = null;\n" +
+    `const REPORT_ID = ${JSON.stringify(REPORT_ID)};\n` +
+    "const FEEDBACK_CONFIG = null;\n" +
+    "</script></body></html>");
+  const selectionFile = path.join(dir, "selection.txt");
+  fs.writeFileSync(selectionFile, titles.join("\n"), "utf8");
+  const outcome = spawnSync(process.execPath, [script, "--report", reportPath, "--selection-file", selectionFile], { encoding: "utf8" });
+  assert.equal(outcome.status, 0, outcome.stderr);
+  assert.deepEqual(JSON.parse(outcome.stdout).selected.map((s) => s.id), ["TC1", "TC2", "TC3"], "titles with $, backticks, and $( ) match verbatim");
+  assert.equal(fs.existsSync(marker), false, "nothing in the pasted text is executed");
+
+  const inline = spawnSync(process.execPath, [script, "--report", reportPath, "--selection", titles[0]], { encoding: "utf8" });
+  assert.equal(inline.status, 1, "inline --selection is not accepted");
+  assert.match(inline.stderr, /--selection-file/);
+  const missing = spawnSync(process.execPath, [script, "--report", reportPath, "--selection-file", path.join(dir, "nope.txt")], { encoding: "utf8" });
+  assert.equal(JSON.parse(missing.stderr).code, "INVALID_SELECTION_FILE");
 });

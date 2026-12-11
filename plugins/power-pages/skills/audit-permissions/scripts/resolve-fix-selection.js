@@ -16,12 +16,18 @@
 // is allowed), never inside surrounding prose. Partial titles and
 // descriptions in the user's own words never match, so nothing is guessed.
 //
-// Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection "<pasted message>" [--ids-only]
+// Usage: node resolve-fix-selection.js --report <permissions-audit.html> --selection-file <path> [--ids-only]
+//
+// The user's text is read from a UTF-8 file, never from a command-line
+// argument: interpolating pasted text into a shell command would expand
+// `$name`, backticks, and `$(...)` (corrupting titles such as
+// "Missing $expand read permission") and could execute commands.
 //
 // Issue IDs are unique to one report; titles are not. Use --ids-only when
 // searching several reports for the one a selection came from, so a title
 // cannot resolve against the wrong report.
 
+const fs = require('fs');
 const path = require('path');
 const { validateReport } = require('../../../scripts/lib/audit-report-validation');
 const { issueHash, orderFindings } = require('../../../scripts/lib/audit-feedback');
@@ -31,12 +37,13 @@ const FIX_SELECTION_RE = /fix selected issues:\s*(#?[0-9a-f]{8,64}(?:\s*,\s*#?[0
 // ID. Bare words of only a–f letters (for example inside a title) are ignored.
 const ID_TOKEN_RE = /#[0-9a-f]{8,64}\b|\b[0-9a-f]{16,64}\b|\b(?=[0-9a-f]*[0-9])[0-9a-f]{8,15}\b/g;
 const MIN_TITLE_LENGTH = 10;
+const MAX_SELECTION_BYTES = 64 * 1024;
 
 function parseArgs(argv) {
   const args = {};
   for (let i = 2; i < argv.length; i += 1) {
     if (argv[i] === '--report') args.report = argv[++i];
-    else if (argv[i] === '--selection') args.selection = argv[++i];
+    else if (argv[i] === '--selection-file') args.selectionFile = argv[++i];
     else if (argv[i] === '--ids-only') args.idsOnly = true;
   }
   return args;
@@ -156,11 +163,19 @@ function fail(payload) {
 
 if (require.main === module) {
   const args = parseArgs(process.argv);
-  if (!args.report || typeof args.selection !== 'string') {
-    process.stderr.write('Usage: resolve-fix-selection.js --report <path> --selection "<pasted message>"\n');
+  if (!args.report || typeof args.selectionFile !== 'string') {
+    process.stderr.write('Usage: resolve-fix-selection.js --report <path> --selection-file <path> [--ids-only]\n');
     process.exit(1);
   }
-  const selection = extractFixSelection(args.selection) || args.selection;
+  let text;
+  try {
+    const stat = fs.statSync(path.resolve(args.selectionFile));
+    if (!stat.isFile() || stat.size > MAX_SELECTION_BYTES) fail({ code: 'INVALID_SELECTION_FILE' });
+    text = fs.readFileSync(path.resolve(args.selectionFile), 'utf8');
+  } catch {
+    fail({ code: 'INVALID_SELECTION_FILE' });
+  }
+  const selection = extractFixSelection(text) || text;
   try {
     const result = resolveFixSelection(args.report, selection, { idsOnly: Boolean(args.idsOnly) });
     if (result.selected.length === 0) {
