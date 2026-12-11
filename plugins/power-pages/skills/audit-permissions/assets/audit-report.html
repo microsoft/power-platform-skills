@@ -650,6 +650,15 @@ function loadAnswers() {
     sentSignature = typeof saved.sent === 'string' ? saved.sent : null;
   } catch (e) { answers = {}; sentSignature = null; }
 }
+// The last-sent snapshot is shared by every tab showing this report (through
+// localStorage). Re-read it before deciding whether to send, so a submission
+// from another tab is never mistaken for this tab's answers.
+function syncSentFromStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ANSWERS_STORE_KEY) || '{}');
+    if (saved && typeof saved.sent === 'string') sentSignature = saved.sent;
+  } catch (e) { /* storage unavailable; keep this tab's snapshot */ }
+}
 function saveAnswers() {
   try { localStorage.setItem(ANSWERS_STORE_KEY, JSON.stringify({ answers: answers, sent: sentSignature })); } catch (e) { /* storage unavailable; answers stay in memory */ }
 }
@@ -824,6 +833,7 @@ async function submitFeedback() {
   submitted = false;
   pulsePending = true;
   sendError = null;
+  syncSentFromStorage();
   const { signature, unsent } = answersState();
   renderFeedbackPanel();
   if (fixIds().length > 0) await copyFixRequest();
