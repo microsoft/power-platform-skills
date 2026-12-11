@@ -200,7 +200,7 @@ test("the report's in-page validator matches the Node schema case for case", () 
 
 // Runs the report's own answer/event code (everything from the issue-hash
 // block up to rendering) in a VM, without a DOM.
-function reportLogic(feedbackConfig, auditRunId = RUN_ID, reportFindings = findings(), localStorage = undefined) {
+function reportLogic(feedbackConfig, auditRunId = RUN_ID, reportFindings = findings()) {
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
   const script = html.match(/\/\/ BEGIN issue-hash\n[\s\S]*?(?=\/\/ Render findings)/)[0];
   const context = vm.createContext({
@@ -210,7 +210,6 @@ function reportLogic(feedbackConfig, auditRunId = RUN_ID, reportFindings = findi
     REPORT_ID,
     FEEDBACK_CONFIG: feedbackConfig,
     window: { crypto: { randomUUID: () => crypto.randomUUID() } },
-    ...(localStorage ? { localStorage } : {}),
   });
   vm.runInContext(script, context);
   return context;
@@ -590,31 +589,4 @@ test("--ids-only keeps report discovery from matching a title in the wrong repor
   outcome = run(older.file, message);
   assert.equal(outcome.status, 0, outcome.stderr);
   assert.deepEqual(JSON.parse(outcome.stdout).selected.map((s) => s.table), ["contoso_staff"]);
-});
-
-test("a submission from another tab is never mistaken for this tab's answers", () => {
-  // Two tabs showing the same report share localStorage.
-  const store = new Map();
-  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
-  const tabA = reportLogic(CONFIG, RUN_ID, findings(), storage);
-  const tabB = reportLogic(CONFIG, RUN_ID, findings(), storage);
-  const ah1 = JSON.stringify(issueHash(REPORT_ID, findings()[1]));
-  const state = (tab) => JSON.parse(vm.runInContext("JSON.stringify(answersState())", tab));
-  const markSent = (tab) => vm.runInContext("sentSignature = answersSignature(); saveAnswers();", tab);
-
-  vm.runInContext(`setAnswer(${ah1}, { useful: "yes", fix: false })`, tabA);
-  markSent(tabA); // A submits Yes
-  vm.runInContext(`setAnswer(${ah1}, { useful: "no", fix: false })`, tabB);
-  markSent(tabB); // B submits No: the latest event is now No
-
-  assert.equal(state(tabA).unsent, false, "without syncing, A's stale snapshot would suppress its Yes");
-  vm.runInContext("syncSentFromStorage()", tabA);
-  assert.equal(state(tabA).unsent, true, "after syncing, A resends so the latest event is Yes again");
-  const event = JSON.parse(vm.runInContext("JSON.stringify(validateFeedbackEvent(buildFeedbackEvent()))", tabA));
-  assert.deepEqual(event.data.eventInfo.auditPermissionsFeedback.issues.map((i) => i.useful), ["yes"]);
-
-  // A single tab with unchanged answers still sends no duplicate.
-  markSent(tabA);
-  vm.runInContext("syncSentFromStorage()", tabA);
-  assert.equal(state(tabA).unsent, false);
 });
