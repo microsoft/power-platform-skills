@@ -78,3 +78,29 @@ test('deepMerge preserves nested defaults while overlaying values', () => {
   assert.equal(merged.b.x, 99);
   assert.equal(merged.b.y, 20);
 });
+
+test('classifyTier returns unknown for nullish, non-finite, and non-numeric values', () => {
+  assert.equal(classifyTier(undefined, 20, 50), 'unknown');
+  assert.equal(classifyTier(null, 20, 50), 'unknown');
+  assert.equal(classifyTier(Number.NaN, 20, 50), 'unknown');
+  assert.equal(classifyTier(Number.POSITIVE_INFINITY, 20, 50), 'unknown');
+  assert.equal(classifyTier(Number.NEGATIVE_INFINITY, 20, 50), 'unknown');
+  assert.equal(classifyTier('not-a-number', 20, 50), 'unknown');
+  assert.equal(classifyTier('10', 20, 50), 'unknown');
+});
+
+test('deepMerge and loadConfig ignore omitted projectRoot and top-level JSON arrays', () => {
+  assert.equal(loadConfig().thresholds.maxSolutionSizeMB, DEFAULTS.maxSolutionSizeMB);
+  const base = { a: 1 };
+  assert.deepEqual(deepMerge(base, [1, 2]), base);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alm-thresh-arr-'));
+  try {
+    fs.writeFileSync(path.join(tmp, '.alm-config.json'), '[1, 2]');
+    const cfg = loadConfig(tmp);
+    assert.equal(cfg['0'], undefined);
+    assert.equal(cfg.thresholds.maxSolutionSizeMB, DEFAULTS.maxSolutionSizeMB);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
