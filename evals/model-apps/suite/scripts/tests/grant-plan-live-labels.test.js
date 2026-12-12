@@ -10,13 +10,13 @@ const assert = require('node:assert');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
+const { declarationProblems, INLINE_ROUTES } = require('./helpers/fake-routes.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 const CALLER = '11111111-0000-4000-8000-000000000003';
 const ROOT_BU = '11111111-0000-4000-8000-000000000002';
 const ROLE = '11111111-0000-4000-8000-000000000009';
-const META = '22222222-0000-4000-8000-000000000001';
 const TICKET_KEY = 'grant:role:dispatcher@root/contoso_ticket/read=user';
 const ACCOUNT_KEY = 'grant:role:dispatcher@root/account/read=user';
 const CONTACT_KEY = 'grant:role:sales%20manager@root/contact/read=businessUnit';
@@ -44,6 +44,8 @@ const privilegeId = (table, type) => {
   const n = ['appmodule', 'account', 'contact', 'contoso_ticket'].indexOf(table) * 2 + TYPES.indexOf(type) + 1;
   return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 };
+// Each table's own MetadataId: the all-tables answer is checked against what each table's own read said.
+const metadataIdOf = (table) => `22222222-0000-4000-8000-${String(['appmodule', 'account', 'contact', 'contoso_ticket'].indexOf(table) + 1).padStart(12, '0')}`;
 const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false, _createdby_value: CALLER, _modifiedby_value: CALLER };
 
 // The environment as a Dataverse Web API answers the dry run's GETs ({ status, body }). Paths arrive with or without their leading '/':
@@ -51,14 +53,25 @@ const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false
 //   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1
 //   roles?$select=roleid%2Cdescription%2C…&$filter=name%20eq%20'Dispatcher'%20and%20_businessunitid_value%20eq%20<bu>
 //   EntityDefinitions(LogicalName='account')?$select=LogicalName%2CMetadataId%2CPrivileges
-//   privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id>%20or%20…
+//   EntityDefinitions?$select=LogicalName%2CPrivileges    every table, each with its MetadataId (which tables each privilege applies to)
+//   privilegeobjecttypecodeses?...                       404 for the previously requested spelling in live verification
 // `env` says what is there: `persona` the Dispatcher rows, `salesManager` the Sales Manager rows, `present` the tables that exist,
-// `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table it also applies to.
+// `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table whose `Privileges` also list it.
 function environment(env = {}) {
   const { persona = [], salesManager = [{ roleid: ROLE, ismanaged: false, _businessunitid_value: ROOT_BU }], present = ['appmodule', 'account', 'contact'], unreadable = [], shared = {} } = env;
   const requests = [];
+  // A table's definition as the platform answers it: its own privileges, then any privilege of another table it also applies to.
+  const definitionOf = (t) => ({
+    LogicalName: t, MetadataId: metadataIdOf(t),
+    Privileges: [
+      ...TYPES.map((type) => ({ Name: `prv${type}${t}`, PrivilegeId: privilegeId(t, type), PrivilegeType: type, CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true })),
+      ...Object.entries(shared).filter(([, extra]) => extra === t).map(([id]) => ({ Name: 'prvShared', PrivilegeId: id, PrivilegeType: 'Read', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true })),
+    ],
+  });
   const answer = (raw) => {
     const apiPath = decodeURIComponent(String(raw).replace(/^\//, ''));
+    // The first resource is checked before any pattern below (helpers/fake-routes.js): a name not declared is an unknown route.
+    if (!INLINE_ROUTES['grant-plan-live-labels'].admits(apiPath)) return { status: 404, body: {} };
     if (unreadable.some((prefix) => apiPath.startsWith(prefix))) return { status: 500, body: {} };
     if (/^WhoAmI/.test(apiPath)) return { status: 200, body: { UserId: CALLER } };
     if (/^businessunits\?/.test(apiPath)) return { status: 200, body: { value: [{ businessunitid: ROOT_BU }] } };
@@ -67,20 +80,17 @@ function environment(env = {}) {
     if (table) {
       const t = table[1];
       if (!present.includes(t)) return { status: 404, body: {} };
-      return { status: 200, body: { LogicalName: t, MetadataId: META, Privileges: TYPES.map((type) => ({ Name: `prv${type}${t}`, PrivilegeId: privilegeId(t, type), PrivilegeType: type, CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true })) } };
+      return { status: 200, body: definitionOf(t) };
     }
-    if (/^privilegeobjecttypecodeses\?/.test(apiPath)) {
-      const ids = [...apiPath.matchAll(/_privilegeid_value eq ([0-9a-f-]{36})/g)].map((m) => m[1]);
-      const tableOf = (id) => ['appmodule', 'account', 'contact', 'contoso_ticket'].find((t) => TYPES.some((type) => privilegeId(t, type) === id));
-      return { status: 200, body: { value: ids.flatMap((id) => [{ objecttypecode: tableOf(id), _privilegeid_value: id }, ...(shared[id] ? [{ objecttypecode: shared[id], _privilegeid_value: id }] : [])]) } };
-    }
+    if (/^EntityDefinitions\?/.test(apiPath) && /Privileges/.test(apiPath)) return { status: 200, body: { value: [...present.map(definitionOf), { LogicalName: 'contoso_unrelated', MetadataId: '22222222-0000-4000-8000-0000000000ff', Privileges: [] }] } };
+    if (/^privilegeobjecttypecodeses\?/.test(apiPath)) return { status: 404, body: { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } } };
     return { status: 404, body: {} };
   };
   const refuse = (method) => async () => { requests.push([method]); throw new Error(`a dry run sent a ${method}`); };
   const sdk = {
     queryRecords: async () => [],
     dataverse: {
-      get: async (apiPath) => { requests.push(['GET', apiPath]); return answer(apiPath); },
+      get: async (apiPath, options) => { requests.push(['GET', apiPath, options]); return answer(apiPath); },
       post: refuse('POST'), patch: refuse('PATCH'), put: refuse('PUT'), delete: refuse('DELETE'),
     },
   };
@@ -181,6 +191,20 @@ test('a dry run asked not to read the environment reads nothing for its grants',
   assert.deepStrictEqual(requests, []);
 });
 
+// The live plan sends one map request with `Consistency: Strong` if it has privilege IDs to check.
+// This test checks that neither plan uses the historical reverse route and a grant-free plan sends no map request.
+test('live: a plan with privilege IDs sends one map request with Consistency: Strong; a grant-free plan sends none', async () => {
+  const { requests, lines } = await dryRun(spec());
+  assert.ok(!lines.some((l) => /could not be read completely/.test(l)), lines.join('\n'));
+  const map = requests.filter(([, apiPath]) => /^\/?EntityDefinitions\?/.test(apiPath)).map(([method, apiPath, options]) => [method, apiPath.replace(/^\//, ''), options && options.headers]);
+  assert.deepStrictEqual(map, [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  assert.ok(!requests.some(([, apiPath]) => /privilegeobjecttypecodes/i.test(apiPath)), 'the private set is never asked for');
+  const free = spec({ roleGrants: false, flow: false });
+  delete free.personas;
+  const none = await dryRun(free);
+  assert.ok(!none.requests.some(([, apiPath]) => /^\/?EntityDefinitions\?/.test(apiPath)), JSON.stringify(none.requests));
+});
+
 // The reader the live dry run hands the admission's fact reading is a GET and nothing else: a write planted in that reading — a method
 // and body passed beside the path, or a write method looked up on the reader — still sends a GET or nothing, never the write.
 test('a write planted in the live dry run\'s fact reading sends no write: the reader it is handed only GETs', async (t) => {
@@ -201,4 +225,37 @@ test('a write planted in the live dry run\'s fact reading sends no write: the re
   assert.strictEqual(planted[1], 'no post');
   assert.deepStrictEqual(requests.filter(([method]) => method !== 'GET'), []);
   assert.ok(requests.some(([method, path]) => method === 'GET' && /AddPrivilegesRole/.test(path)), 'the planted path went out as a GET');
+});
+
+// The reader forwards one request header, on one read: `Consistency: Strong` on the privilege map's own path. Headers handed with any
+// other path, or beside that one, never reach the client, so a reading that asks for more cannot change the request sent.
+test('the live dry run\'s reader sends Consistency: Strong on the map read alone, and no other header it is handed', async (t) => {
+  const admission = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
+  const planPath = require.resolve('../../../../../plugins/model-apps/engine/build/grant-plan.js');
+  const real = admission.readGrantFacts;
+  const MAP = 'EntityDefinitions?$select=LogicalName%2CPrivileges';
+  delete require.cache[planPath];
+  admission.readGrantFacts = async (s, ports) => {
+    await ports.read('roles?$select=roleid', { headers: { Consistency: 'Strong' } });
+    await ports.read(MAP, { headers: { Consistency: 'Strong', MSCRMCallerID: '12121212-0000-4000-8000-000000000012', Prefer: 'odata.maxpagesize=1' } });
+    await ports.read(MAP, { headers: { Consistency: 'Eventual' } });
+    return real(s, ports);
+  };
+  t.after(() => { admission.readGrantFacts = real; delete require.cache[planPath]; });
+  const { requests } = await dryRun(spec({ flow: false }));
+  assert.deepStrictEqual(requests.filter(([, apiPath]) => apiPath === 'roles?$select=roleid' || apiPath === MAP).slice(0, 3), [
+    ['GET', 'roles?$select=roleid', undefined],
+    ['GET', MAP, { headers: { Consistency: 'Strong' } }],
+    ['GET', MAP, undefined],
+  ]);
+});
+
+// The environment above answers only the first resources it declares (helpers/fake-routes.js INLINE_ROUTES), checked before its
+// patterns: a served name's neighbour (`WhoAmI_not_a_served_set`, which /^WhoAmI/ would match) is answered as an unknown route, and the
+// historical private-set spelling 404. dataverse-route-names.test.js holds the declared names to the service-document fixture.
+test('the dry run\'s environment answers only the first resources it declares, and the historical private-set spelling 404', async () => {
+  const { sdk } = environment();
+  const send = async (method, where) => (method === 'GET' ? (await sdk.dataverse.get(where)).status : sdk.dataverse.post(where));
+  assert.strictEqual(await send('GET', '/WhoAmI'), 200);
+  assert.deepStrictEqual(await declarationProblems(INLINE_ROUTES['grant-plan-live-labels'], send), []);
 });

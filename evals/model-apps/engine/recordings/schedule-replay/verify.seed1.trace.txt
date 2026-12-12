@@ -75,7 +75,7 @@ s37 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CR
 s38 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)?$select=formid #-
   <- s38 200 #eaede3bd6a7c
 s39 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
-  <- s36 200 #66b9cb32af1b
+  <- s36 200 #11af54cc780b
 s40 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
 s41 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
 s42 GET /WhoAmI #-
@@ -113,7 +113,7 @@ s57 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_p
 s58 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
   <- s58 200 #5a3037b32f7a
 s59 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s48 200 #a2d0b32f9408
+  <- s48 200 #c35f1f47f8a3
 s60 GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName #-
   <- s54 200 #3e1b7f008e29
   <- s53 200 #acb4debbde34
@@ -148,7 +148,7 @@ s74 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #-
   <- s73 200 #f8dd8c28a9d6
 s75 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 80363cdb-4967-4dad-93d7-80ff364b72ba #-
 s76 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
-  <- s76 200 #adf2a81eb05e
+  <- s76 200 #e948d44babb9
   <- s74 200 #103f050ec42c
 s77 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #-
   <- s75 200 #e5073f0abc46

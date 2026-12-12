@@ -10,8 +10,9 @@
 //                                                                               MetadataId when the read's $select names it, and
 //                                                                               IsBPFEntity (true for a table made with `bpf: true`, a business
 //                                                                               process flow's backing table) when it names that
-//   GET  privilegeobjecttypecodeses?$filter=_privilegeid_value eq <id> or …     the table each privilege applies to
-//   GET  EntityDefinitions?$select=LogicalName,Privileges                      every table's privileges
+//   GET  EntityDefinitions?$select=LogicalName,Privileges                      every fake table's privileges and MetadataId, as seen in the
+//                                                                               captured response
+//   GET  privilegeobjecttypecodeses?...                                        404 for the previously requested spelling in live verification
 //   GET  EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName roleprivilegescollection (the set is irregular)
 //   GET  WhoAmI()                                                               the caller (a role it reuses must be created by it)
 //   GET  businessunits?$filter=_parentbusinessunitid_value eq null             the root business unit
@@ -28,6 +29,7 @@
 // roleprivileges bitmask (1 Basic, 2 Local, 4 Deep, 8 Global).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/replaceprivilegesrole
 const crypto = require('node:crypto');
+const { declareRoutes } = require('./fake-routes.js');
 
 const ROOT_BU = 'b0000000-0000-4000-8000-000000000001';
 const CHILD_BU = 'b0000000-0000-4000-8000-000000000002';
@@ -39,6 +41,13 @@ const ORG_OWNED = { types: ['Create', 'Read', 'Write', 'Delete', 'Append', 'Appe
 // The caller every SDK over the wire signs in as: the creator of every role it makes, and of every role `addRole` adds unless told.
 const CALLER = 'a0000000-0000-4000-8000-0000000000c1';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// The first resources this wire serves (helpers/fake-routes.js), checked before any route pattern below: any other first resource is
+// handed to the wire underneath, as before, whatever a pattern here would match. `privilegeobjecttypecodeses` is declared UNSERVED:
+// it is answered 404, as a live environment answers it.
+const ROUTES = declareRoutes({
+  served: ['EntityDefinitions', 'WhoAmI', 'businessunits', 'roles', 'roleprivilegescollection', 'privileges', 'solutions', 'solutioncomponents', 'appmodules'],
+  unserved: ['privilegeobjecttypecodeses'],
+});
 
 // A stable id per name, so a test can name a privilege without reading it back.
 function idOf(name) {
@@ -100,6 +109,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
   const tablesRow = (name, select) => ({ LogicalName: name, ...(selects(select, 'MetadataId') ? { MetadataId: idOf(`table:${name}`) } : {}), ...(selects(select, 'IsBPFEntity') ? { IsBPFEntity: bpfTables.has(name) } : {}), Privileges: tables.get(name) });
 
   function apply(method, p, q, body, apiRoot) {
+    if (!ROUTES.admits(p)) return null;
     let m = /^EntityDefinitions\(LogicalName='([^']+)'\)$/i.exec(p);
     if (m && method === 'GET') {
       const name = lcName(m[1]);
@@ -107,7 +117,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
       if (name === 'roleprivileges') return json(200, { LogicalName: name, EntitySetName: 'roleprivilegescollection' });
       return null;
     }
-    if (/^EntityDefinitions$/i.test(p) && method === 'GET' && /Privileges/.test(q.get('$select') || '')) return json(200, { value: [...tables.keys()].sort().map(tablesRow) });
+    if (/^EntityDefinitions$/i.test(p) && method === 'GET' && /Privileges/.test(q.get('$select') || '')) return json(200, { value: [...tables.keys()].sort().map((name) => tablesRow(name, 'MetadataId')) });
     if (/^WhoAmI(\(\))?$/i.test(p) && method === 'GET') return json(200, { UserId: CALLER, BusinessUnitId: ROOT_BU, OrganizationId: 'a0000000-0000-4000-8000-0000000000f1' });
     if (/^businessunits$/i.test(p) && method === 'GET') {
       const units = [{ businessunitid: ROOT_BU, _parentbusinessunitid_value: null }, { businessunitid: CHILD_BU, _parentbusinessunitid_value: ROOT_BU }];
@@ -140,10 +150,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
       const r = t && roles.get(t[1]);
       return json(200, { value: r ? [...r.held].map(([privilegeid, privilegedepthmask]) => ({ privilegeid, privilegedepthmask })) : [] });
     }
-    if (/^privilegeobjecttypecodeses$/i.test(p) && method === 'GET') {
-      const ids = new Set((String(q.get('$filter') || '').match(new RegExp(GUID.source, 'gi')) || []).map(lcName));
-      return json(200, { value: [...privileges.values()].filter((x) => ids.has(x.id) && x.table).map((x) => ({ objecttypecode: x.table, _privilegeid_value: x.id })) });
-    }
+    if (/^privilegeobjecttypecodeses$/i.test(p) && method === 'GET') return json(404, { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } });
     if (/^privileges$/i.test(p) && method === 'GET') {
       const ids = new Set((String(q.get('$filter') || '').match(new RegExp(GUID.source, 'gi')) || []).map(lcName));
       return json(200, { value: [...privileges.values()].filter((x) => ids.has(x.id)).map((x) => ({ privilegeid: x.id, name: x.name })) });
@@ -178,4 +185,4 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
   return { table, plainPrivilege, addRole, heldOf, roles, members, appRoles, idOf, ROOT_BU, CHILD_BU };
 }
 
-module.exports = { withRoles, idOf, ROOT_BU, CHILD_BU, ORG_OWNED, USER_OWNED, CALLER };
+module.exports = { withRoles, idOf, ROOT_BU, CHILD_BU, ORG_OWNED, USER_OWNED, CALLER, ROUTES };

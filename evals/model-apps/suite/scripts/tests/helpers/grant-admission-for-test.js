@@ -35,9 +35,11 @@ const declaresGrants = (spec) => Boolean(spec && ((spec.personas || []).length |
 
 // The admission's `read` answers `{ status, data }` for a Web API path without its leading slash, as engine/build/apply-run.js's
 // dataverseRead does (under the version engine/transport/request-port.js sends, api/data/v9.0); the client answers `{ status, body }`
-// for an absolute URL.
-const readOver = (client, origin) => async (apiPath) => {
-  const answer = await client.get(`${origin}/api/data/v9.0/${apiPath}`);
+// for an absolute URL. A reader's request headers go out as apply-run.js sends them (its own extra headers).
+const readOver = (client, origin) => async (apiPath, options) => {
+  const answer = await (options && options.headers
+    ? client.get(`${origin}/api/data/v9.0/${apiPath}`, { headers: { ...options.headers } })
+    : client.get(`${origin}/api/data/v9.0/${apiPath}`));
   return { status: answer.status, data: answer.body };
 };
 

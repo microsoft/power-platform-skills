@@ -17,11 +17,12 @@
 // Nothing is counted in the client's pre-dispatch hand-off, which can run twice for one write.
 const { declaredGrants, SCOPE_ORDER } = require('../../features/security/grant-approval.js');
 const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
-const { readTableFacts, readPrivilegeTables, checkPrivilegeScope, isAdmitted, personaDeclaration, roleGrantDeclaration, canonicalEnvironment, SDK_ROLE_MARKER, ROLE_GRANT_UNAUTHORIZED } = require('../grant-admission.js');
+const { readTableFacts, checkPrivilegeScope, isAdmitted, personaDeclaration, roleGrantDeclaration, canonicalEnvironment, SDK_ROLE_MARKER, ROLE_GRANT_UNAUTHORIZED } = require('../grant-admission.js');
 const { BuildHalt } = require('./common.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { isServiceProtectionRefusal, createNotDispatched, writeNotDispatched } = require('../../transport/answer-evidence.js');
+const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = require('../privilege-map.js');
 const { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, exactRoleCreate, exactMembership, exactPrivileges, vectorOf, sameVector } = require('./grant-requests.js');
 // A flow's backing-table grant: these accesses, at organization depth (the only depth the platform allows on that org-owned table). The
 // list is frozen where it is defined (contract/app-spec.js), so the privileges a flow call may carry are always those four, whenever and
@@ -152,11 +153,11 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
   // unless its key was approved up front; every needed table is read now, the privilege scope proved on this moment's metadata, and the
   // vector is the members' compiled union. Nothing in it comes from the spec object the SDK was handed: a spec changed after admission
   // makes a request that does not match, which is refused. `bpfTables` are flow backing tables, which must be process-flow tables.
-  async function expectation(members, read, bpfTables = [], sent = null) {
+  async function expectation(members, read, bpfTables = []) {
     const tables = [...new Set(members.map((m) => m.table))];
     const bpf = new Set(bpfTables.map(lower));
     const facts = new Map();
-    for (const t of tables) facts.set(t, await readTableFacts(read, t, { privilegeTables: false, bpf: bpf.has(t) }));
+    for (const t of tables) facts.set(t, await readTableFacts(read, t, { bpf: bpf.has(t) }));
     const lost = members.filter((m) => needsProof(m) && (!created.has(m.table) || !facts.get(m.table) || facts.get(m.table).presence !== 'present' || facts.get(m.table).metadataId !== created.get(m.table)));
     if (lost.length) return { lost };
     const unread = tables.find((t) => facts.get(t).presence !== 'present');
@@ -195,14 +196,11 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
     } catch (e) {
       return { problem: `the privileges could not be compiled: ${e && e.message ? e.message : e}` };
     }
-    // The tables each outgoing privilege applies to, read now for exactly those privileges: a privilege can come to apply to another
-    // table while its own table keeps its MetadataId, so no earlier read stands in for this one.
-    // The ids are asked for in the order the outgoing request lists them (any it does not list, after), so the read names the privileges
-    // as the request about to be sent does; the set asked for is the compiled one either way, and the request is still compared whole.
-    const at = new Map(sent ? [...sent.keys()].map((id, i) => [id, i]) : []);
-    const rank = (id) => (at.has(id) ? at.get(id) : at.size);
-    const mapping = await readPrivilegeTables(read, [...compiled.keys()].sort((a, b) => rank(a) - rank(b)));
-    const scopeProblem = checkPrivilegeScope(requests, covered, privilegesOf, (id) => mapping.get(id) || null);
+    // The boundary reads the map afresh for each nonempty privilege action; an empty action makes no map read.
+    // A privilege can come to apply to another table while its source table keeps its MetadataId, so compare with the definitions just read.
+    const ids = [...compiled.keys()];
+    const mapping = privilegeMapReadNeeded(ids) ? privilegeTablesOf(await readPrivilegeMap(read), ids, new Map(tables.filter((t) => facts.get(t).presence === 'present').map((t) => [t, facts.get(t)]))) : { tables: new Map(), disagreeing: new Set() };
+    const scopeProblem = checkPrivilegeScope(requests, covered, privilegesOf, (id) => mapping.tables.get(id) || null, mapping.disagreeing);
     if (scopeProblem) return { problem: scopeProblem };
     return { vector: new Map([...compiled].map(([id, v]) => [id, v.depth])) };
   }
@@ -335,7 +333,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
         if (!state.boundId || lower(replace[1]) !== state.boundId) refuse('a different role than this build checked');
         if (state.replaced) refuse('a second privilege replacement');
         const res = await forward(state, transport, path, body, options, async (snap) => {
-          const exp = await expectation(members, readOver(transport, apiRootOf(path)), [], vectorOf(snap));
+          const exp = await expectation(members, readOver(transport, apiRootOf(path)), []);
           if (exp.lost) { state.lost = exp.lost; refuse(`this build could not confirm it created ${exp.lost.map((g) => `'${g.table}'`).join(', ')} in this run`); }
           if (exp.problem) refuse(exp.problem);
           if (!sameVector(vectorOf(snap), exp.vector)) refuse('privileges other than the ones this build checked');
@@ -408,7 +406,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
       if (!add || state.sent) refuse(`a request this call may not send (${p.split('?')[0]})`);
       if (lower(add[1]) !== lower(roleId)) refuse('a different role than this build checked');
       const res = await forward(state, transport, path, body, options, async (snap) => {
-        const exp = await expectation(members, readOver(transport, apiRootOf(path)), bpfTables, vectorOf(snap));
+        const exp = await expectation(members, readOver(transport, apiRootOf(path)), bpfTables);
         if (exp.lost) { state.lost = exp.lost; refuse('this build could not confirm it created the table in this run'); }
         if (exp.problem) refuse(exp.problem);
         if (!sameVector(vectorOf(snap), exp.vector)) refuse('privileges other than the ones this build checked');
@@ -472,7 +470,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
     if (lower(row.workflowid || '') !== lower(workflowId) || !definition || lower(row.primaryentity || '') !== lower(entity) || typeof row.uniquename !== 'string' || !row.uniquename) return undefined;
     const table = lower(row.uniquename);
     if (!seen.root || canonicalEnvironment(seen.root) !== verdict.environment) return undefined;
-    const fact = await readTableFacts(readOver(seen.transport, seen.root), table, { privilegeTables: false, bpf: true });
+    const fact = await readTableFacts(readOver(seen.transport, seen.root), table, { bpf: true });
     if (fact.presence !== 'present' || fact.bpfEntity !== true) return undefined;
     freezeFlow(flow, entity, Object.freeze({ workflowId: lower(workflowId), entity: lower(entity), table, metadataId: fact.metadataId, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE }));
     return table;

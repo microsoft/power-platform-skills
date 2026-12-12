@@ -14,6 +14,7 @@ const { makeThrottleBudget } = require('../transport/throttle-budget.js');
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { engineInput, engineBootstrap, settleNet } = require('./host-select.js');
 const { ENGINE_MADE } = require('./apply-deps.js');
+const { forwardedHeaders } = require('./privilege-map.js');
 
 // The answer of a refused grant admission: the command line prints `payload` and exits 1, as it does an identity refusal. `admission`
 // carries the refusal itself (with the brand its caller minted), never printed, so the native operation can tell this refusal (which
@@ -59,7 +60,8 @@ async function runApplyCommand(input, ports) {
   // made below, before the admission is asked; they are called only from it.
   const engineEntry = environment.openEntry({
     environment: env,
-    read: (apiPath) => dataverseRead(env, 'GET', apiPath, null, {}),
+    // The only caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request.
+    read: (apiPath, options) => { const headers = forwardedHeaders(apiPath, options); return dataverseRead(env, 'GET', apiPath, null, headers ? { extraHeaders: headers } : {}); },
     callerId: async () => { const who = await boot.bootstrap.whoAmI(); return who && who.data ? who.data.UserId : undefined; },
     approved: opts.authorizedRoleGrants || new Set(),
   });

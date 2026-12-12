@@ -152,7 +152,7 @@ s75 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq f7feffe8-
 s76 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 80363cdb-4967-4dad-93d7-80ff364b72ba #-
 s77 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #-
   <- s76 200 #e5073f0abc46
-  <- s77 200 #adf2a81eb05e
+  <- s77 200 #e948d44babb9
 s78 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges #-
   <- s78 200 #82715ca4d9ee
 s79 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges #-

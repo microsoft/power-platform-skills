@@ -394,7 +394,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // and reaches it by one lazy edge: host/dataverse-auth.js dataverseRequest requires it on demand, only when it sends a POST the raw
 // request's send rule governs, so the walk counting it does not mean a build loads it (the raw request command's runtime load counts
 // are held separately, in command-module-count.test.js). Every module it requires was already on the route - no stable-identity module.
-const TODAYS_ROUTE = { modules: 761, sha256: 'b3e03ab48eaf1b59b25ca99015fa21dd1e9f70a4bd7adb95b313ddc1328829f2' };
+// 762 with engine/build/privilege-map.js, the documented all-tables read of which tables each privilege applies to, which admission and
+// the grant boundary both require - no stable-identity module.
+const TODAYS_ROUTE = { modules: 762, sha256: 'e7fda5fb1dbd47d666b83a9f8b1128d0e6d09a4bfdf1f681374d1fb28c93985a' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

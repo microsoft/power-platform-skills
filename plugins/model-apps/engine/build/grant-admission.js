@@ -8,7 +8,8 @@
 //   1. readGrantFacts reads what the decision needs over a GET-only port: no write capability is handed to discovery. The caller, the
 //      business units, every `roleGrants` target, every persona's same-name roles (classified as the vendored SDK classifies them, so a
 //      role the SDK would refuse to adopt is refused here, in its words), the presence of every table a grant names, the privilege
-//      metadata of the present ones, and the tables each privilege id applies to.
+//      metadata of the present ones, and - in one read of every table's privileges (privilege-map.js) - the tables each of their
+//      privilege ids applies to.
 //   2. decideGrantAdmission (pure) refuses on an unknown fact whatever keys were given, then on a privilege that would reach a table
 //      no approval covers, then lists EVERY missing key at once.
 //   3. An admitted apply carries a frozen verdict this module minted (`isAdmitted` checks it by identity, never by shape), which the
@@ -23,6 +24,9 @@ const { compileRolePrivileges } = require('../features/security/role-privileges.
 const { roleRefusalWords } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
+const { lazyFunctions } = require('../support/lazy-functions.js');
+// This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
+const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = lazyFunctions(() => require('./privilege-map.js'));
 // The code of a missing approval, or of a privilege that would reach a table no approval covers (the guards keep their own codes).
 const ROLE_GRANT_UNAUTHORIZED = 'ROLE_GRANT_UNAUTHORIZED';
 
@@ -71,13 +75,13 @@ const rowsOf = (answer) => (answer && answer.status === 200 && answer.data && Ar
 const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name, privilegeId: p.PrivilegeId, privilegeType: p.PrivilegeType, scopes: Object.keys(CAN_BE).filter((s) => p[CAN_BE[s]] !== false) }));
 
 /**
- * The facts the decision reads, every one over `read` (a GET of a Web API path, answering `{ status, data }`; nothing else is handed
- * to it). Nothing read here is kept anywhere but the returned object.
+ * The facts the decision reads over `read` (a GET of a Web API path, answering `{ status, data }`). The privilege-map request
+ * supplies an optional extra header. The returned object holds the facts for this decision.
  * @param {object} spec the validated App Spec
- * @param {{ read: (apiPath: string) => Promise<{ status: number, data: any }>, callerId: () => Promise<string|undefined> }} ports
+ * @param {{ read: (apiPath: string, options?: { headers: object }) => Promise<{ status: number, data: any }>, callerId: () => Promise<string|undefined> }} ports
  */
 async function readGrantFacts(spec, { read, callerId }) {
-  const facts = { caller: undefined, rootBu: undefined, roleGrants: [], personas: [], tables: new Map(), privilegeTables: new Map() };
+  const facts = { caller: undefined, rootBu: undefined, roleGrants: [], personas: [], tables: new Map(), privilegeTables: new Map(), disagreeing: new Set() };
   const grants = declaredGrants(spec);
   const personas = (spec.personas || []).filter((p) => p && typeof p.persona === 'string' && p.persona.trim());
   const roleGrants = spec.roleGrants || [];
@@ -137,7 +141,11 @@ async function readGrantFacts(spec, { read, callerId }) {
   const tables = new Set(grants.map((g) => g.table));
   if (personas.some((p) => p.appAccess !== false)) tables.add(APP_READ.entity);
   for (const table of tables) facts.tables.set(table, await readTableFacts(read, table));
-  for (const fact of facts.tables.values()) for (const [id, set] of fact.privilegeTables || []) facts.privilegeTables.set(id, set);
+  // Admission makes one combined map read if it has privilege IDs to check, then compares it with the table definitions read above.
+  const present = new Map([...facts.tables].filter(([, f]) => f.presence === 'present'));
+  const ids = [...new Set([...present.values()].flatMap((f) => f.privileges.map((p) => lower(p.privilegeId))))];
+  if (privilegeMapReadNeeded(ids)) ({ tables: facts.privilegeTables, disagreeing: facts.disagreeing } = privilegeTablesOf(await readPrivilegeMap(read), ids, present));
+  for (const fact of present.values()) fact.privilegeTables = new Map([...new Set(fact.privileges.map((p) => lower(p.privilegeId)))].filter((id) => GUID_RE.test(id)).map((id) => [id, facts.privilegeTables.get(id) || null]));
   return facts;
 }
 
@@ -153,15 +161,13 @@ async function businessUnitState(read, id) {
 /**
  * One table's facts over `read` (a GET of a Web API path): `{ presence: 'absent' }` on a 404, `{ presence: 'invalid' }` on a success
  * that does not carry this table's definition with its id, `{ presence: 'unknown' }` on any other
- * answer that is not a complete definition, else `{ presence: 'present', metadataId, privileges, privilegeTables }`. `privilegeTables`
- * maps each privilege id to the set of tables it applies to (null when that answer was not a complete list): one Dataverse privilege
- * can be shared by several tables (an activity's privileges are), and granting it grants access to all of them, so an unknown mapping
- * is refused, never assumed to be the one table. `{ privilegeTables: false }` skips that mapping: the write boundary reads it afresh for
- * exactly the privileges it is about to send (readPrivilegeTables), never from an earlier read. `{ bpf: true }` also reads
- * `IsBPFEntity` in the same answer (`bpfEntity`), so a flow's backing table is shown to be a process-flow table in the same incarnation
- * whose privileges are compiled.
+ * answer that is not a complete definition, else `{ presence: 'present', metadataId, privileges }`. Which tables each of those
+ * privileges applies to is read separately (privilege-map.js). Admission makes one combined map read if it has privilege IDs to
+ * check. The boundary reads the map afresh for each nonempty privilege action; an empty action makes no map read.
+ * `{ bpf: true }` also reads `IsBPFEntity` in the same answer (`bpfEntity`), so a flow's backing table is identified as a
+ * process-flow table by the same definition from which its privileges are compiled.
  */
-async function readTableFacts(read, table, { privilegeTables: withMapping = true, bpf = false } = {}) {
+async function readTableFacts(read, table, { bpf = false } = {}) {
   const answer = await read(`EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}`]])}`);
   if (answer && answer.status === 404) return { presence: 'absent' };
   const body = answer && answer.status === 200 ? answer.data : null;
@@ -174,34 +180,9 @@ async function readTableFacts(read, table, { privilegeTables: withMapping = true
   if (!body || !Array.isArray(body.Privileges) || !body.Privileges.length) return { presence: 'unknown' };
   const metadataId = lower(body.MetadataId);
   const privileges = entityPrivilegesOf(body.Privileges);
-  if (!withMapping) return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}) };
-  const ids = [...new Set(privileges.map((p) => lower(p.privilegeId)))].filter((id) => GUID_RE.test(id));
-  const privilegeTables = ids.length === privileges.length ? await readPrivilegeTables(read, ids) : new Map(ids.map((id) => [id, null]));
-  return { presence: 'present', metadataId, privileges, privilegeTables };
+  return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}) };
 }
 
-/**
- * The tables each of `ids` (privilege ids, lower case) applies to, in one read over `read`: a map of id -> Set of table logical names
- * (case-folded), or null for an id whose rows the answer did not give completely. The request, e.g.:
- *   GET privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id1>%20or%20_privilegeid_value%20eq%20<id2>
- *   -> { "value": [ { "objecttypecode": "new_ticket", "_privilegeid_value": "<id1>" }, ... ] }
- * An answer with `@odata.nextLink`, or a row without a string `objecttypecode`, maps nothing. That this collection lists every table a
- * privilege applies to is an assumption a live check must confirm (the tests' fake answers it from the tables' own privileges).
- */
-async function readPrivilegeTables(read, ids) {
-  const out = new Map(ids.map((id) => [id, null]));
-  if (!ids.length) return out;
-  const rows = rowsOf(await read(`privilegeobjecttypecodeses${query([['$select', 'objecttypecode,_privilegeid_value'], ['$filter', ids.map((id) => `_privilegeid_value eq ${id}`).join(' or ')]])}`));
-  if (!rows || !rows.every((r) => r && typeof r.objecttypecode === 'string' && r.objecttypecode && typeof r._privilegeid_value === 'string')) return out;
-  const byId = new Map();
-  for (const r of rows) {
-    const id = lower(r._privilegeid_value);
-    if (!byId.has(id)) byId.set(id, new Set());
-    byId.get(id).add(lower(r.objecttypecode));
-  }
-  for (const id of ids) out.set(id, byId.has(id) ? byId.get(id) : null);
-  return out;
-}
 // A verdict is authentic only when this module's class made it: its private field cannot be added to any other object, so a caller cannot
 // hand the writer a look-alike (or a copy of a real one), and the brand needs no registry kept at module level. Its collections are
 // read-only views, so nothing holding a verdict can add an approval to it after admission.
@@ -428,15 +409,17 @@ function privilegeScopeProblem(role, facts, approved, conditional) {
   return checkPrivilegeScope(requests, covered, (t) => {
     const f = facts.tables.get(t);
     return f && f.presence === 'present' ? f.privileges : undefined;
-  }, (id) => facts.privilegeTables.get(id));
+  }, (id) => facts.privilegeTables.get(id), facts.disagreeing);
 }
 
 /**
  * The privilege-scope rule, shared by admission and the write boundary: compile `requests` as the SDK does, then every compiled
- * privilege must apply only to tables `covered` grants that access at that depth or deeper. Returns the refusal line, or null.
+ * privilege must apply only to tables `covered` grants that access at that depth or deeper. `disagreeing` names tables whose map row
+ * is missing or differs from their own definition (privilege-map.js `privilegeTablesOf`). Refuse a grant compiled from such a table
+ * or whose privilege lists such a table; do not narrow the map. Returns the refusal line, or null.
  * @returns {string|null}
  */
-function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege) {
+function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege, disagreeing = new Set()) {
   const metadata = new Map();
   for (const r of requests) {
     const p = privilegesOf(r.entity);
@@ -454,8 +437,9 @@ function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege)
     // The reverse lookup must name every table the privilege was compiled from: an answer that maps it elsewhere does not describe the
     // privilege being granted, even when a table it does name is covered.
     const sources = requests.map((r) => r.entity).filter((t, i, all) => all.indexOf(t) === i && (privilegesOf(t) || []).some((p) => lower(p.privilegeId) === id));
-    const unmapped = sources.find((t) => !tables.has(lower(t)));
+    const unmapped = sources.find((t) => !tables.has(lower(t)) || disagreeing.has(lower(t)));
     if (unmapped !== undefined) return `The privilege '${name}' of '${unmapped}' does not read back as applying to '${unmapped}', so this build will not grant it.`;
+    if ([...tables].some((t) => disagreeing.has(t))) return `The tables the privilege '${name}' applies to could not be read completely, so this build will not grant it.`;
     const access = accessOfPrivilege(id, requests, privilegesOf);
     const scope = SCOPE_OF_DEPTH[depth];
     for (const t of tables) {
@@ -485,7 +469,7 @@ function accessOfPrivilege(id, requests, privilegesOf) {
 async function admitSecurity(spec, { read, callerId, approved, brand, environment }) {
   let facts;
   try {
-    facts = await readGrantFacts(spec, { read: (apiPath) => read(apiPath), callerId });
+    facts = await readGrantFacts(spec, { read: (apiPath, options) => read(apiPath, options), callerId });
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };
   }
@@ -561,7 +545,7 @@ const declarationsOf = (spec) => JSON.stringify({
 });
 
 module.exports = {
-  admitSecurity, requireAdmission, readGrantFacts, readTableFacts, readPrivilegeTables, decideGrantAdmission, checkPrivilegeScope, isAdmitted, needsAdmission, classifyPersonaRow,
+  admitSecurity, requireAdmission, readGrantFacts, readTableFacts, decideGrantAdmission, checkPrivilegeScope, isAdmitted, needsAdmission, classifyPersonaRow,
   personaDeclaration, roleGrantDeclaration, canonicalEnvironment,
   SDK_ROLE_MARKER, APP_READ, GUARD_HEADLINE, DEPTH_OF_SCOPE, SCOPE_OF_DEPTH, ACCESS_ORDER, ROLE_GRANT_UNAUTHORIZED,
 };

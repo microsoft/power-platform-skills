@@ -4,6 +4,7 @@
 // a view makes against the request's own Web API root. Nothing here decides whether a request may leave; that is the boundary's.
 const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
 const { transferRequestScope } = require('../../context/request-scope.js');
+const { forwardedHeaders } = require('../privilege-map.js');
 
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const GUID_RE = new RegExp(`^${GUID}$`, 'i');
@@ -68,11 +69,13 @@ function apiRootOf(url) {
   return m ? m[1] : undefined;
 }
 
-// A GET of a Web API path over a transport the SDK handed a view, in the `{ status, data }` shape the admission's readers take.
-const readOver = (transport, root) => async (apiPath) => {
+// A GET of a Web API path over the SDK transport, answering `{ status, data }` like the admission reader. The only
+// caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request.
+const readOver = (transport, root) => async (apiPath, options) => {
   if (!root) return { status: 0, data: null };
   try {
-    const res = await transport.get(`${root}/${apiPath}`);
+    const headers = forwardedHeaders(apiPath, options);
+    const res = await (headers ? transport.get(`${root}/${apiPath}`, { headers }) : transport.get(`${root}/${apiPath}`));
     return { status: res && res.status, data: res && res.body };
   } catch (e) {
     const status = e && (e.status || e.statusCode);

@@ -6,7 +6,7 @@
 5 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges #- o1
 6 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges #- o1
 7 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges #- o1
-8 a1 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> #- o1
+8 a1 GET /EntityDefinitions?$select=LogicalName,Privileges #- o1
 9 a1 GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName #- o1
 10 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #- o1
 11 a1 GET /solutions?$select=solutionid&$filter=uniquename eq 'ContosoKitchen'&$top=1 #- o1
@@ -324,7 +324,7 @@
 323 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges #- o2
 324 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges #- o2
 325 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges #- o2
-326 a1 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> or _privilegeid_value eq <id> #- o1
+326 a1 GET /EntityDefinitions?$select=LogicalName,Privileges #- o2
 327 a1 POST /roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole #3d4c145a7284 o1
 328 a1 POST /AddSolutionComponent #bc98b790e457 o1
 329 a1 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #- o1
@@ -334,7 +334,7 @@
 333 a1 GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 #- o1
 334 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges #- o1
 335 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges #- o2
-336 a1 GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> #- o1
+336 a1 GET /EntityDefinitions?$select=LogicalName,Privileges #- o3
 337 a1 POST /roles(<id>)/Microsoft.Dynamics.CRM.AddPrivilegesRole #bd8274582bc8 o1
 338 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #- o5
 339 a1 GET /systemforms(<id>)?$select=formid #- o12

@@ -27,6 +27,7 @@ const { appFolder, command, settle } = require('./build-command-harness.js');
 const { makeOrg, spec: orgSpec, ENVIRONMENT } = require('./route-oracle-org.js');
 const { createCloud } = require('./fake-power-platform.js');
 const capture = require('./build-command-capture.js');
+const { declareRoutes, firstResource } = require('./fake-routes.js');
 const { loadCli } = require('./cli-harness.js');
 const powerAppsClient = require('../../../../../../plugins/model-apps/scripts/host/power-apps-service-client.js');
 
@@ -76,12 +77,9 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   const signIn = [];
   const languageReads = [];
   const admissionReads = [];
-  // The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles, a table's definition
-  // with its privileges, and the tables each privilege applies to. Nothing else is the command's to send on the engine route.
-  const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|privilegeobjecttypecodeses\?|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
-  const admissionRead = async (env, apiPath) => {
+  const admissionRead = async (env, apiPath, options) => {
     admissionReads.push(apiPath);
-    const req = { url: `${env}/api/data/v9.2/${apiPath}`, method: 'GET', headers: {} };
+    const req = { url: `${env}/api/data/v9.2/${apiPath}`, method: 'GET', headers: { ...((options && options.extraHeaders) || {}) } };
     const res = (answer ? await answer(req, undefined) : null) || await org.request(req);
     const text = Buffer.isBuffer(res.body) ? res.body.toString('utf8') : res.body === undefined ? '' : String(res.body);
     let data = null;
@@ -94,7 +92,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   };
   const authModule = {
     ...realAuth,
-    dataverseRequest: async (env, method, apiPath) => { if (method === 'GET' && ADMISSION_READ.test(apiPath)) return admissionRead(env, apiPath); if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
+    dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
     readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [1033]; },
   };
@@ -154,10 +152,21 @@ const RULE = { entity: 'contoso_project', name: 'Hide notes when closed', reconc
   conditions: [{ key: 'closed', field: 'contoso_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
   actions: [{ key: 'hide-notes', type: 'SetVisibility', field: 'contoso_notes', visible: false }] };
 const ruleSpec = () => orgSpec({ minimumPluginVersion: '2.21.0', entities: [RULE_TABLE], businessRules: [RULE] });
+// The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles, a table's definition
+// with its privileges, and every table's privileges (which tables each privilege applies to), sent with the headers the admission asks
+// for. Nothing else is the command's to send on the engine route.
+// The first resource is checked first (ROUTES, below): the pattern then holds the rest of the path, never the name.
+const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
+// The first resources this route sends on (helpers/fake-routes.js): the grant admission's reads, the sign-in, and the workflow table's.
+// Each forwarding below checks it before its pattern, so no pattern can choose or widen a first name.
+const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'EntityDefinitions', 'WhoAmI', 'workflows'] });
+const isAdmissionRead = (apiPath) => ROUTES.admits(apiPath) && ADMISSION_READ.test(apiPath);
 // The lifecycle organisation does not model `workflows`; the in-memory workflow table of the declared-rule tests does
 // (helpers/workflow-wire.js: rules created Draft, If-Match enforced), so the entry's socket hands it those requests.
 function workflowsOn(wf) {
   return async (req, text) => {
+    const where = new URL(req.url).pathname.replace(/^\/api\/data\/v[\d.]+\//, '');
+    if (firstResource(where) !== 'workflows' || !ROUTES.admits(where)) return null;
     if (!/\/api\/data\/v[\d.]+\/workflows(?:\(|\?|$)/i.test(req.url)) return null;
     const res = await wf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
     return { statusCode: res.statusCode, headers: res.headers || {}, body: res.body || '' };
@@ -254,6 +263,8 @@ async function todayRun(spec, { folder, orgOf, answer, argv = RESUME_ARGV, t, re
 }
 
 module.exports = {
+  ROUTES,
+  isAdmissionRead,
   engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, workflowsOn, ruleSpec, PROJECT,
   plainDashboardSpec, dashboardCreates, dashboardJournal, ENVIRONMENT_ID, SHAREPOINT, CONNECTION, INVENTORY, inventorySpec, platformOn, processesStarted,
 };

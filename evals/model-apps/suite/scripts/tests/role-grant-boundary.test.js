@@ -200,7 +200,7 @@ test('a grant whose privilege also applies to a table it does not name is refuse
   shareReadPrivilege(r.org);
   const run = await r.apply(tablesSpec([{ role: 'PM', privileges: [{ entity: 'new_ticket', access: ['read'], scope: 'user' }] }]), { phases: ['security'], authorize: [pmKey('new_ticket/read=user')] });
   assert.ok(run.refusal, messageOf(run));
-  assert.match(run.refusal.message, /would also grant it on 'new_note'/);
+  assert.ok(run.refusal.message.includes("Granting read on 'new_ticket' would also grant it on 'new_note' (they share one Dataverse privilege), which this build will not do."), run.refusal.message);
   assert.deepEqual(writesOf(run.sent), []);
 });
 
@@ -215,13 +215,107 @@ test('a privilege two named tables share, each approved at its own different dep
   assert.deepEqual(writesOf(run.sent), []);
 });
 
-test('a privilege whose tables cannot be read completely is refused before any write', async () => {
-  const r = await twoTablesBuilt({ transport: (request) => async (req) => (/\/privilegeobjecttypecodeses/.test(req.url)
-    ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [], '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/privilegeobjecttypecodeses?$skiptoken=1` }) }
-    : request(req)) });
+// Every table's privileges, the one read that says which tables each privilege applies to (decoded URL).
+const ALL_TABLES = /\/EntityDefinitions\?\$select=LogicalName,Privileges$/;
+
+test('a privilege whose tables cannot be read completely (the map answers a next page) is refused before any write', async () => {
+  let armed = false;
+  let hits = 0;
+  const r = await twoTablesBuilt({ transport: (request) => async (req) => {
+    const res = await request(req);
+    if (!armed || req.method !== 'GET' || !ALL_TABLES.test(decodeURIComponent(req.url))) return res;
+    hits += 1;
+    const body = JSON.parse(res.body);
+    return { ...res, body: JSON.stringify({ ...body, '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions?$skiptoken=1` }) };
+  } });
+  armed = true;
   const run = await r.apply(tablesSpec([{ role: 'PM', privileges: [{ entity: 'new_ticket', access: ['read'], scope: 'user' }] }]), { phases: ['security'], authorize: [pmKey('new_ticket/read=user')] });
   assert.ok(run.refusal, messageOf(run));
+  assert.match(run.refusal.message, /The tables the privilege 'prvReadnew_ticket' applies to could not be read completely, so this build will not grant it\./);
+  assert.equal(hits, 1, 'the map was read once, and its page was not followed');
   assert.deepEqual(writesOf(run.sent), []);
+});
+
+// The write boundary's own read is held to the same whole answer as admission's: each answer below is served only to the read made
+// before the privilege action (admission read the map unchanged), and the action is refused unsent with the incomplete sentence; a
+// terminal `morerecords: false` is a whole answer and the action is sent.
+const otherRow = (b) => b.value.find((row) => !/^new_(ticket|note)$/.test(row.LogicalName)).LogicalName;
+async function atTheBoundary(rewrite, roleGrant, keys) {
+  let security = false;
+  let hits = 0;
+  const r = await twoTablesBuilt({
+    failing: { provision: { withTransport: (real) => (wrap) => { security = true; return real(wrap); } } },
+    transport: (request) => async (req) => {
+      const res = await request(req);
+      if (!(security && req.method === 'GET' && ALL_TABLES.test(decodeURIComponent(req.url)))) return res;
+      hits += 1;
+      return { ...res, body: JSON.stringify(rewrite(JSON.parse(res.body), r.org, req)) };
+    },
+  });
+  const run = await r.apply(tablesSpec([{ role: 'PM', privileges: roleGrant }]), { phases: ['security'], authorize: keys, emit: () => {}, warn: () => {} });
+  return { run, hits };
+}
+const TICKET_READ = [{ entity: 'new_ticket', access: ['read'], scope: 'user' }];
+for (const [what, rewrite] of [
+  ['a next page of one unrelated row\'s privileges', (b, org, req) => { const other = otherRow(b); return { ...b, value: b.value.map((row) => (row.LogicalName === other ? { ...row, 'Privileges@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions(LogicalName='${other}')/Privileges?$skiptoken=1` } : row)) }; }],
+  ['one unrelated row\'s privileges counted above what they list', (b) => { const other = otherRow(b); return { ...b, value: b.value.map((row) => (row.LogicalName === other ? { ...row, 'Privileges@odata.count': row.Privileges.length + 1 } : row)) }; }],
+  ['a count above the rows it supplies', (b) => ({ ...b, '@odata.count': b.value.length + 1 })],
+  ['a total record count above the rows it supplies', (b) => ({ ...b, '@Microsoft.Dynamics.CRM.totalrecordcount': b.value.length + 1 })],
+  ['more records', (b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })],
+  ['an unrelated privilege whose type is only spaces', (b) => ({ ...b, value: b.value.map((row) => (row.LogicalName === 'new_note' ? { ...row, Privileges: row.Privileges.map((p, i) => (i === 0 ? { ...p, PrivilegeType: '  ' } : p)) } : row)) })],
+  ['a next page', (b, org, req) => ({ ...b, '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions?$skiptoken=2` })],
+  ['a delta link', (b, org, req) => ({ ...b, '@odata.deltaLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions?$deltatoken=2` })],
+  ['a paging cookie', (b) => ({ ...b, '@Microsoft.Dynamics.CRM.fetchxmlpagingcookie': '<cookie page="1"/>' })],
+  ['a total record count not counted but over its limit', (b) => ({ ...b, '@Microsoft.Dynamics.CRM.totalrecordcount': -1, '@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded': true })],
+  ['a next page under a key without the @', (b, org, req) => ({ ...b, 'odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions?$skiptoken=2` })],
+  ['a next page of one unrelated row under another of its keys', (b, org, req) => { const other = otherRow(b); return { ...b, value: b.value.map((row) => (row.LogicalName === other ? { ...row, '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/EntityDefinitions(LogicalName='${other}')/Privileges?$skiptoken=1` } : row)) }; }],
+  ['a row whose name is only spaces', (b) => { const other = otherRow(b); return { ...b, value: b.value.map((row) => (row.LogicalName === other ? { ...row, LogicalName: '   ' } : row)) }; }],
+]) {
+  test(`a map the write boundary reads with ${what}: the privilege action is refused unsent`, async () => {
+    const { run, hits } = await atTheBoundary(rewrite, TICKET_READ, [pmKey('new_ticket/read=user')]);
+    assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
+    assert.ok(messageOf(run).includes("The tables the privilege 'prvReadnew_ticket' applies to could not be read completely, so this build will not grant it."), messageOf(run));
+    assert.equal(hits, 1, 'the boundary read the map once, and followed nothing');
+    assert.deepEqual(writesOf(run.sent).filter((w) => /PrivilegesRole$/.test(w)), []);
+  });
+}
+
+test('a map the write boundary reads with a terminal more-records false is a whole answer: the privilege action is sent', async () => {
+  const { run, hits } = await atTheBoundary((b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': false }), TICKET_READ, [pmKey('new_ticket/read=user')]);
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.equal(hits, 1);
+  assert.equal(writesOf(run.sent).filter((w) => /AddPrivilegesRole$/.test(w)).length, 1, writesOf(run.sent).join('\n'));
+});
+
+// A missing row, different MetadataId, or different privilege ID/type mapping means the two reads do not agree.
+// Refuse the affected grant without dropping the disagreeing table. Here new_note's row newly lists new_ticket's read privilege.
+test('a map the write boundary reads whose row for one member disagrees with its definition: the privilege action is refused unsent', async () => {
+  const { run, hits } = await atTheBoundary((b) => {
+    const ticketRead = b.value.find((row) => row.LogicalName === 'new_ticket').Privileges.find((p) => /^prvRead/i.test(p.Name));
+    return { ...b, value: b.value.map((row) => (row.LogicalName === 'new_note' ? { ...row, Privileges: [...row.Privileges, ticketRead] } : row)) };
+  }, [...TICKET_READ, { entity: 'new_note', access: ['read'], scope: 'user' }], [pmKey('new_note/read=user'), pmKey('new_ticket/read=user')]);
+  assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
+  assert.match(messageOf(run), /The privilege 'prvReadnew_note' of 'new_note' does not read back as applying to 'new_note'|The tables the privilege 'prvReadnew_ticket' applies to could not be read completely/);
+  assert.equal(hits, 1);
+  assert.deepEqual(writesOf(run.sent).filter((w) => /PrivilegesRole$/.test(w)), []);
+});
+
+// The write boundary's reader (writer/grant-requests.js readOver) forwards one request header, on one read: `Consistency: Strong` on the
+// privilege map's own path. Headers handed with any other path, or beside that one, never reach the SDK's transport.
+test('the write boundary\'s reader sends Consistency: Strong on the map read alone, and no other header it is handed', async () => {
+  const { readOver } = require('../../../../../plugins/model-apps/engine/build/writer/grant-requests.js');
+  const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.2';
+  const MAP = 'EntityDefinitions?$select=LogicalName%2CPrivileges';
+  const got = [];
+  const read = readOver({ get: async (url, options) => { got.push([url, options]); return { status: 200, body: {} }; } }, ROOT);
+  await read(`roles(${PM})?$select=roleid`, { headers: { Consistency: 'Strong' } });
+  await read(MAP, { headers: { Consistency: 'Strong', MSCRMCallerID: '12121212-0000-4000-8000-000000000012', Prefer: 'odata.maxpagesize=1' } });
+  await read(MAP, { headers: { Consistency: 'Eventual' } });
+  assert.deepEqual(got, [
+    [`${ROOT}/roles(${PM})?$select=roleid`, undefined],
+    [`${ROOT}/${MAP}`, { headers: { Consistency: 'Strong' } }],
+    [`${ROOT}/${MAP}`, undefined],
+  ]);
 });
 
 // --- a table replaced while a call runs --------------------------------------------------------------------------------------------
@@ -511,19 +605,22 @@ const readPrivilegeOf = (org, name) => org.metadata.tables.get(name).Privileges.
 // Both tables read at user depth, each with its key: the role is to read new_ticket and new_note.
 const BOTH_READ = [{ entity: 'new_ticket', access: ['read'], scope: 'user' }, { entity: 'new_note', access: ['read'], scope: 'user' }];
 const BOTH_KEYS = [pmKey('new_note/read=user'), pmKey('new_ticket/read=user')];
-// The reverse lookup answers new_ticket's read privilege as applying to new_note only: a privilege that does not read back as applying to
-// the table it was compiled from.
+// The all-tables answer moves new_ticket's read privilege from new_ticket's row to new_note's: a privilege that does not read back as
+// applying to the table it was compiled from.
 const ticketReadAsNote = (org) => (res) => {
   const id = readPrivilegeOf(org, 'new_ticket');
-  return rowsMap((row) => (String(row._privilegeid_value).toLowerCase() === id ? { ...row, objecttypecode: 'new_note' } : row))(res);
+  return bodyMap((b) => {
+    const moved = b.value.find((row) => row.LogicalName === 'new_ticket').Privileges.find((p) => String(p.PrivilegeId).toLowerCase() === id);
+    return { ...b, value: b.value.map((row) => (row.LogicalName === 'new_ticket' ? { ...row, Privileges: row.Privileges.filter((p) => p !== moved) } : row.LogicalName === 'new_note' ? { ...row, Privileges: [...row.Privileges, moved] } : row)) };
+  })(res);
 };
 
 test('a privilege the reverse lookup does not map to the table it was compiled from is refused before any write, though another named table covers it', async () => {
-  const box = rewriting(/privilegeobjecttypecodeses/, (res) => ticketReadAsNote(box.r.org)(res));
+  const box = rewriting(ALL_TABLES, (res) => ticketReadAsNote(box.r.org)(res));
   await builtTables(box);
   const run = await box.r.apply(tablesSpec([{ role: 'PM', privileges: BOTH_READ }]), { phases: ['security'], authorize: BOTH_KEYS });
   assert.ok(run.refusal, messageOf(run));
-  assert.match(run.refusal.message, /'new_ticket'/);
+  assert.ok(run.refusal.message.includes("The privilege 'prvReadnew_ticket' of 'new_ticket' does not read back as applying to 'new_ticket', so this build will not grant it."), run.refusal.message);
   assert.deepEqual(writesOf(run.sent), []);
   assert.ok(box.hits > 0, 'the rewritten answer was read');
 });
@@ -531,16 +628,58 @@ test('a privilege the reverse lookup does not map to the table it was compiled f
 test('a privilege that stops mapping to the table it was compiled from by the time the grant is sent: the AddPrivilegesRole is refused unsent', async () => {
   let r;
   let security = false;
+  let hits = 0;
   r = await twoTablesBuilt({
     failing: { provision: { withTransport: (real) => (wrap) => { security = true; return real(wrap); } } },
     transport: (request) => async (req) => {
       const res = await request(req);
-      return security && req.method === 'GET' && /privilegeobjecttypecodeses/.test(req.url) ? ticketReadAsNote(r.org)(res) : res;
+      if (!(security && req.method === 'GET' && ALL_TABLES.test(decodeURIComponent(req.url)))) return res;
+      hits += 1;
+      return ticketReadAsNote(r.org)(res);
     },
   });
   const run = await r.apply(tablesSpec([{ role: 'PM', privileges: BOTH_READ }]), { phases: ['security'], authorize: BOTH_KEYS, emit: () => {}, warn: () => {} });
   assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
+  assert.ok(messageOf(run).includes("does not read back as applying to 'new_ticket'"), messageOf(run));
+  assert.equal(hits, 1, 'the write boundary read the map afresh, once, for the one privilege action');
   assert.deepEqual(writesOf(run.sent).filter((w) => /PrivilegesRole$/.test(w)), []);
+});
+
+// The same shared privilege with every table it applies to granted at the same scope, each with its key: admitted, and the one privilege
+// is sent once.
+test('a privilege two named tables share, both approved at the same scope, is admitted and sent once', async () => {
+  const r = await twoTablesBuilt();
+  shareReadPrivilege(r.org);
+  const shared = readPrivilegeOf(r.org, 'new_ticket');
+  const run = await r.apply(tablesSpec([{ role: 'PM', privileges: BOTH_READ }]), { phases: ['security'], authorize: BOTH_KEYS, emit: () => {}, warn: () => {} });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  const added = run.sent.filter((q) => q.method === 'POST' && /AddPrivilegesRole$/.test(q.path));
+  assert.equal(added.length, 1, writesOf(run.sent).join('\n'));
+  const body = typeof added[0].body === 'string' ? JSON.parse(added[0].body) : added[0].body;
+  assert.deepEqual(body.Privileges.map((p) => String(p.PrivilegeId).toLowerCase()), [shared]);
+});
+
+// The map is read afresh before EACH privilege action, not once per phase: a table that starts sharing a privilege after the first
+// persona's replacement was sent stops the second persona's replacement, and nothing of that persona's after it.
+test('a privilege that starts applying to another table after the first persona\'s replacement: the second persona\'s replacement is refused unsent', async () => {
+  let r;
+  let replaced = false;
+  r = route({ transport: (request) => async (req) => {
+    const res = await request(req);
+    if (req.method === 'POST' && /ReplacePrivilegesRole$/.test(new URL(req.url).pathname)) { replaced = true; return res; }
+    if (!(replaced && req.method === 'GET' && ALL_TABLES.test(decodeURIComponent(req.url)))) return res;
+    const ticketRead = r.org.metadata.tables.get('new_ticket').Privileges.find((p) => /^prvRead/i.test(p.Name));
+    const extra = { LogicalName: 'new_extra', MetadataId: '77777777-0000-4000-8000-000000000077', Privileges: [{ ...ticketRead }] };
+    return bodyMap((b) => ({ ...b, value: [...b.value, extra] }))(res);
+  } });
+  const spec = personaSpec();
+  spec.personas.push({ persona: 'Planner', jobs: [{ name: 'Plan', privileges: [{ entity: 'new_ticket', access: ['read'] }] }], assignTo: { teams: [TEAM_C] } });
+  const run = await r.apply(spec, { phases: PHASES, emit: () => {}, warn: () => {} });
+  assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
+  assert.ok(messageOf(run).includes(PARTIAL), messageOf(run));
+  assert.match(messageOf(run), /also grant it on 'new_extra'/);
+  assert.equal(writesOf(run.sent).filter((w) => /ReplacePrivilegesRole$/.test(w)).length, 1, writesOf(run.sent).join('\n'));
+  assert.deepEqual(writesOf(run.sent).filter((w) => w.includes(TEAM_C)), [], 'the second persona is given to no one');
 });
 
 // A layer between the SDK and the view the security phase hands it: what the SDK calls on its transport goes through `change(view)`.

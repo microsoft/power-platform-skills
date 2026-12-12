@@ -46,6 +46,7 @@
       "engine/build/plan-body.js": 0,
       "engine/build/plan-host-rules.js": 0,
       "engine/build/plan-run.js": 0,
+      "engine/build/privilege-map.js": 0,
       "engine/build/push-preview.js": 0,
       "engine/build/root-bootstrap.js": 0,
       "engine/build/root-settle.js": 0,

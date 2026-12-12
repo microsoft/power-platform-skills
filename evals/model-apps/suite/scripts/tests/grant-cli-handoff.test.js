@@ -34,6 +34,85 @@ function recorder() {
 }
 const grantsOf = (seen) => seen.filter((r) => r.method !== 'GET' && GRANT.test(r.path));
 
+// The reads of the cold apply that are in flight together, so they reach the fake in either order (indexes into EXPECTED). Each chain
+// keeps its order: its later read is sent only once the earlier one is answered. Found by recording which requests were open when
+// each was sent, with every answer held back, and confirmed in the code:
+//   - engine/build/apply-discovery.js checkCollisions looks the solution and the app up under one Promise.all, and each lookup (the
+//     SDK's queryRecords) first resolves its table's entity set name: two chains of two reads;
+//   - the vendored SDK's app-asset enumeration (scripts/vendor/cds-maker-sdk.v2.core.cjs) reads a table's Main forms, public views
+//     and charts under one Promise.all, before AddAppComponents.
+// Every other request is sent only after the one before it was answered, so its place, and every write's, is compared exactly.
+const CONCURRENT = Object.freeze([
+  { why: 'checkCollisions', chains: [[7, 8], [9, 10]] },
+  { why: 'app-asset enumeration', chains: [[41], [42], [43]] },
+]);
+
+// `lines` with each concurrent group put in the recorded order when, and only when, its place holds exactly the group's reads, each
+// once and each chain in its order; anything else is left as it arrived, so the comparison with EXPECTED fails on it.
+function inDeclaredOrder(lines) {
+  const out = [...lines];
+  for (const { chains } of CONCURRENT) {
+    const members = chains.flat();
+    const from = Math.min(...members);
+    const block = lines.slice(from, from + members.length);
+    const next = chains.map(() => 0);
+    const interleaved = block.length === members.length && block.every((line) => {
+      const k = chains.findIndex((chain, c) => next[c] < chain.length && EXPECTED[chain[next[c]]] === line);
+      if (k < 0) return false;
+      next[k] += 1;
+      return true;
+    });
+    if (interleaved) out.splice(from, members.length, ...EXPECTED.slice(from, from + members.length));
+  }
+  return out;
+}
+
+test('the concurrent groups of the cold apply are its side-by-side reads, and every other place is compared in order', () => {
+  for (const { chains } of CONCURRENT) {
+    const members = chains.flat().sort((a, b) => a - b);
+    assert.deepEqual(members, members.map((_, i) => members[0] + i), 'a group is one run of places');
+    assert.ok(members.every((i) => EXPECTED[i].startsWith('GET ')), 'a group holds reads only');
+    assert.equal(new Set(members.map((i) => EXPECTED[i])).size, members.length, 'a group holds each read once');
+  }
+  assert.match(EXPECTED[7], /EntityDefinitions\(LogicalName='solution'\)\?\$select=EntitySetName$/);
+  assert.match(EXPECTED[8], /^GET \/api\/data\/v9\.0\/solutions\?/);
+  assert.match(EXPECTED[9], /EntityDefinitions\(LogicalName='appmodule'\)\?\$select=EntitySetName$/);
+  assert.match(EXPECTED[10], /^GET \/api\/data\/v9\.0\/appmodules\?/);
+  assert.deepEqual([41, 42, 43].map((i) => EXPECTED[i].split('?')[0]), ['GET /api/data/v9.0/systemforms', 'GET /api/data/v9.0/savedqueries', 'GET /api/data/v9.0/savedqueryvisualizations']);
+
+  // Every order a group can arrive in is accepted.
+  const orders = (chains) => (chains.every((c) => !c.length) ? [[]] : chains.flatMap((c, k) => (c.length
+    ? orders(chains.map((d, j) => (j === k ? d.slice(1) : d))).map((rest) => [c[0], ...rest]) : [])));
+  for (const first of orders(CONCURRENT[0].chains)) {
+    for (const second of orders(CONCURRENT[1].chains)) {
+      const lines = [...EXPECTED];
+      lines.splice(7, 4, ...first.map((i) => EXPECTED[i]));
+      lines.splice(41, 3, ...second.map((i) => EXPECTED[i]));
+      assert.deepEqual(inDeclaredOrder(lines), EXPECTED, `${first} ${second}`);
+    }
+  }
+  // Two neighbours swapped are accepted only inside a group and across its chains; every write, every read relative to a write and
+  // each chain's order stay compared.
+  const sameGroupOtherChain = (i, j) => CONCURRENT.some(({ chains }) => {
+    const a = chains.findIndex((c) => c.includes(i));
+    const b = chains.findIndex((c) => c.includes(j));
+    return a >= 0 && b >= 0 && a !== b;
+  });
+  for (let i = 0; i + 1 < EXPECTED.length; i += 1) {
+    if (EXPECTED[i] === EXPECTED[i + 1]) continue;
+    const lines = [...EXPECTED];
+    [lines[i], lines[i + 1]] = [lines[i + 1], lines[i]];
+    assert.equal(JSON.stringify(inDeclaredOrder(lines)) === JSON.stringify(EXPECTED), sameGroupOtherChain(i, i + 1), `places ${i} and ${i + 1} swapped`);
+  }
+  // A request dropped, sent twice, or replaced by another is never accepted, in a group or out of one.
+  for (let i = 0; i < EXPECTED.length; i += 1) {
+    assert.notDeepEqual(inDeclaredOrder(EXPECTED.filter((_, j) => j !== i)), EXPECTED, `place ${i} dropped`);
+    assert.notDeepEqual(inDeclaredOrder([...EXPECTED.slice(0, i + 1), ...EXPECTED.slice(i)]), EXPECTED, `place ${i} sent twice`);
+    const other = EXPECTED.find((l) => l !== EXPECTED[i]);
+    assert.notDeepEqual(inDeclaredOrder(EXPECTED.map((l, j) => (j === i ? other : l))), EXPECTED, `place ${i} replaced`);
+  }
+});
+
 // Every file under the run's app and workspace folders with its bytes, so a file created or removed fails as well as one rewritten.
 function filesOf(run) {
   const out = {};
@@ -57,10 +136,32 @@ test('the stock command line\'s cold apply of a persona sends the accepted reque
   const { seen, observe } = recorder();
   const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
-  assert.deepEqual(seen.map((r) => r.line), EXPECTED);
+  assert.deepEqual(inDeclaredOrder(seen.map((r) => r.line)), EXPECTED);
   const grants = grantsOf(seen);
   assert.deepEqual(grants.map((r) => r.line), ['POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
   assert.match(grants[0].body, /"Depth":"Local"/, 'the persona\'s business-unit read is granted at that depth');
+});
+
+test('the stock command line\'s cold apply of a persona sends the accepted requests when its side-by-side lookups arrive in another order', { timeout: 300000 }, async () => {
+  // The solution's entity set name is answered only once the app's lookup has arrived, so the app's two reads reach the fake before
+  // the solution's query: the other order the collision check's two lookups can take on a loaded machine.
+  let appArrived;
+  const appLookup = new Promise((resolve) => { appArrived = resolve; });
+  const { seen, observe } = recorder();
+  const watch = (a) => { observe(a); if (/^\/api\/data\/v9\.0\/appmodules\?\$select=appmoduleid&/.test(a.url)) appArrived(); };
+  let held = false;
+  const answer = async (request) => {
+    if (!held && /\/api\/data\/v9\.0\/EntityDefinitions\(LogicalName='solution'\)\?\$select=EntitySetName$/.test(request.url)) {
+      held = true;
+      await Promise.race([appLookup, new Promise((resolve) => setTimeout(resolve, 20000).unref())]);
+    }
+    return undefined;
+  };
+  const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe: watch, answer });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  const lines = seen.map((r) => r.line);
+  assert.ok(lines.findIndex((l) => l.startsWith('GET /api/data/v9.0/appmodules?')) < lines.findIndex((l) => l.startsWith('GET /api/data/v9.0/solutions?')), 'the app was looked up before the solution');
+  assert.deepEqual(inDeclaredOrder(lines), EXPECTED);
 });
 
 test('the stock command line\'s rebuild of a persona without its key is refused with the key, by GETs alone, and changes no file', { timeout: 300000 }, async () => {

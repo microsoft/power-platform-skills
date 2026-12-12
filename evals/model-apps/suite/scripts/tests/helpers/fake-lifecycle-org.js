@@ -118,6 +118,7 @@ const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filte
 const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
 const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
+const { declareRoutes, firstResource } = require('./fake-routes.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const GUID_TEXT = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -193,6 +194,19 @@ const CONFIGURATION_TABLES = {
   duplicaterulecondition: { set: 'duplicateruleconditions', id: 'duplicateruleconditionid', name: null, otc: 4416 },
 };
 const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmessages)\b/;
+// The first resources this org answers (helpers/fake-routes.js), checked before any route pattern: its actions and functions, the
+// metadata sets (fake-lifecycle-metadata.js `handle`), `$batch`, and the entity set of every table it models: the system tables above
+// and the two whose definitions alone it holds. A table a run creates is served as its state now holds it (`held`, per request). Any
+// other first resource is refused as unmodelled (501, recorded in `unexpected`, with the row fallback's message), whatever a pattern below
+// would match.
+// `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
+const ROUTES = declareRoutes({
+  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
+    'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
+    ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
+  unserved: ['privilegeobjecttypecodeses'],
+});
 
 // THE READ CONTRACT of the record half: the columns a read may name, per system table, EXPLICITLY — `fields` the platform always fills
 // (the fake fills them too, and a row without one is the fake's own modelling gap, refused loudly), `nullable` the ones a row may leave
@@ -1073,20 +1087,18 @@ function createLifecycleOrg(options = {}) {
   async function dispatch(method, where, body, headers) {
     const p = pathOf(where);
     const query = queryOf(where);
+    const held = new Set([...metadata.tables.values()].filter((t) => t.IsCustomEntity === true).map((t) => t.EntitySetName));
+    // Refused with the message the row fallback (`records`) gives a set no table has, so an undeclared name is reported as before.
+    if (!ROUTES.admits(p, held)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${firstResource(p)}`);
     if (PAGE_PATH.test(p)) return pageRequest(method, where, body, headers);
     const meta = metadata.handle(method, p, query, body, headers, API);
     if (meta) return meta.status === 204 ? noContent(meta.headers) : json(meta.status, meta.body, meta.headers);
-    // The table each privilege applies to, as the platform lists it (one row per privilege and table; a privilege an activity shares
-    // names each of its tables):
-    //   GET /privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value eq <id> or _privilegeid_value eq <id>
-    //   -> { "value": [ { "objecttypecode": "contoso_item", "_privilegeid_value": "<id>" }, … ] }
-    // Answered from the tables' own privileges, so a privilege maps to the table that holds it. This shape (the entity set name,
-    // its two columns, and one row per privilege and table) is an assumption about the platform until a live check confirms it.
+    // `privilegeobjecttypecodeses` is not an entity set the platform serves: a live environment answers it as below. It is answered
+    // here explicitly, so a build that still asks for it sees what a live one sees, while any OTHER unmodelled set keeps this fake's
+    // 501 (below), which says "not modelled" rather than "absent". Which tables a privilege applies to is read from the tables' own
+    // `Privileges` (GET EntityDefinitions?$select=LogicalName,Privileges, served by fake-lifecycle-metadata.js).
     if (method === 'GET' && p === '/privilegeobjecttypecodeses') {
-      const ids = new Set([...(() => { try { return decodeURIComponent(where); } catch { return where; } })().matchAll(/_privilegeid_value eq ([0-9a-f-]{36})/gi)].map((m) => m[1].toLowerCase()));
-      const value = [];
-      for (const t of metadata.tables.values()) for (const pr of t.Privileges || []) if (ids.has(String(pr.PrivilegeId).toLowerCase())) value.push({ objecttypecode: t.LogicalName, _privilegeid_value: pr.PrivilegeId });
-      return json(200, { value });
+      return json(404, { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } });
     }
     const action = await actions(method, p, query, body, headers, where);
     if (action) return action;
@@ -1750,4 +1762,4 @@ function createLifecycleOrg(options = {}) {
   };
 }
 
-module.exports = { createLifecycleOrg, SYSTEM_TABLES, IDS };
+module.exports = { createLifecycleOrg, SYSTEM_TABLES, RECORD_SCHEMA, IDS, ROUTES };

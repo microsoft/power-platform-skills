@@ -132,7 +132,7 @@ async function hearing(fn) {
 // Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }), every line it wrote to stderr, and every request
 // the root's socket was handed (`wire`).
 const REFUSED = Object.freeze({ statusCode: 503, headers: {}, body: 'the environment does not answer in this test' });
-const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|privilegeobjecttypecodeses\?|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
+const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
 async function runBuild(t, app, argv, { keys = true } = {}) {
   const apply = argv.includes('--apply');
   const route = engineEntryOver(t, { org: app.org, answer: async (req) => (req.method === 'GET' && ADMISSION_READ.test(req.url) ? null : REFUSED) });

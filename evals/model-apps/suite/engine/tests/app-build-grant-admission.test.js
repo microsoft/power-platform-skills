@@ -13,7 +13,8 @@
 //     changed nothing only when the host's lease says its own effects before admission are transient; otherwise its outcome is unknown.
 //
 // The environment answers the admission's reads as a Dataverse Web API does (`{ status, data }`): the root business unit, no role of the
-// persona's name, and the table the persona grants on, present, with its privileges and the tables they apply to.
+// persona's name, the table the persona grants on, present, with its privileges, and every table's privileges in one answer (which tables
+// each privilege applies to).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,6 +23,7 @@ const { planSpec } = require('./helpers/plan-files.js');
 const { applyPorts } = require('./helpers/apply-files.js');
 const nodeEngine = require('../../../../../plugins/model-apps/engine/index.js');
 const { stagePhasesOrResolve, PHASES } = require('../../../../../plugins/model-apps/engine/support/stages.js');
+const { declarationProblems, INLINE_ROUTES } = require('../../scripts/tests/helpers/fake-routes.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const USER = '11111111-0000-4000-8000-000000000003';
@@ -37,13 +39,23 @@ const grantingSpec = () => ({
 });
 
 const TYPES = ['Read', 'Write'];
-const privilegeId = (type) => `00000000-0000-4000-8000-00000000000${TYPES.indexOf(type) + 1}`;
+// A distinct, stable id for each table's privilege of each type (no privilege here is shared by two tables), and for each table's MetadataId.
+const TABLE_NO = (t) => [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 0xffffff, 7);
+const privilegeId = (table, type) => `00000000-0000-4000-8000-${TABLE_NO(table).toString(16).padStart(6, '0')}00000${TYPES.indexOf(type) + 1}`;
+const metadataIdOf = (table) => `22222222-0000-4000-8000-${TABLE_NO(table).toString(16).padStart(12, '0')}`;
+const PRESENT = ['contoso_task', 'appmodule'];
+const privilegesOf = (t) => TYPES.map((type) => ({ Name: `prv${type}${t}`, PrivilegeId: privilegeId(t, type), PrivilegeType: type, CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true }));
 
 // The Web API answers the admission reads. Paths arrive without their leading slash, e.g.
 //   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1
 //   EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges
-//   privilegeobjecttypecodeses?$select=objecttypecode,_privilegeid_value&$filter=_privilegeid_value%20eq%20<id>%20or%20…
-function answer(method, apiPath) {
+//   EntityDefinitions?$select=LogicalName%2CPrivileges   every table, each with its MetadataId, as the platform answers it; an unrelated
+//                                                        table with no privileges is listed with `Privileges: []`
+//   privilegeobjecttypecodeses?...                       404: a live environment does not serve this set
+// `allTables(body)` rewrites the answer of the all-tables read; `ownTable(definition)` the granted table's own definition.
+function answer(method, apiPath, { allTables = (b) => b, ownTable = (d) => d } = {}) {
+  // The first resource is checked before any pattern below (scripts/tests/helpers/fake-routes.js): a name not declared is unknown.
+  if (!INLINE_ROUTES['app-build-grant-admission'].admits(apiPath)) return { status: 404, data: {} };
   if (/^WhoAmI/.test(apiPath)) return { status: 200, data: { UserId: USER, OrganizationId: 'org' } };
   if (/^businessunits\?/.test(apiPath)) return { status: 200, data: { value: [{ businessunitid: ROOT_BU }] } };
   if (/^roles\?/.test(apiPath)) return { status: 200, data: { value: [] } };
@@ -51,12 +63,14 @@ function answer(method, apiPath) {
   const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
   if (table) {
     const t = table[1];
-    return { status: 200, data: { LogicalName: t, MetadataId: '22222222-0000-4000-8000-000000000001', Privileges: TYPES.map((type) => ({ Name: `prv${type}${t}`, PrivilegeId: privilegeId(type), PrivilegeType: type, CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true })) } };
+    const definition = { LogicalName: t, MetadataId: metadataIdOf(t), Privileges: privilegesOf(t) };
+    return { status: 200, data: t === 'contoso_task' ? ownTable(definition) : definition };
   }
-  if (/^privilegeobjecttypecodeses\?/.test(apiPath)) {
-    const ids = [...decodeURIComponent(apiPath).matchAll(/_privilegeid_value eq ([0-9a-f-]{36})/g)].map((m) => m[1]);
-    return { status: 200, data: { value: ids.map((id) => ({ objecttypecode: 'contoso_task', _privilegeid_value: id })) } };
+  if (/^EntityDefinitions\?/.test(apiPath) && /Privileges/.test(decodeURIComponent(apiPath))) {
+    const value = [...PRESENT.map((t) => ({ LogicalName: t, MetadataId: metadataIdOf(t), Privileges: privilegesOf(t) })), { LogicalName: 'contoso_unrelated', MetadataId: metadataIdOf('contoso_unrelated'), Privileges: [] }];
+    return { status: 200, data: allTables({ value }) };
   }
+  if (/^privilegeobjecttypecodeses\?/.test(apiPath)) return { status: 404, data: { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } } };
   return { status: 404, data: {} };
 }
 
@@ -65,13 +79,14 @@ function answer(method, apiPath) {
 // decision the changed-only flow's read-only classification answers (`noop`, `fast` or `full`).
 // `observed` is what the protected branch's read-only observation answers of the snapshot; `fences` collects what each invalidation is
 // handed beside the workspace.
-function portsFor({ managed = false, transient, workspace = new Map(), classified = 'full', classifiedState, observed, fences = [] } = {}) {
+function portsFor({ managed = false, transient, workspace = new Map(), classified = 'full', classifiedState, observed, fences = [], allTables, ownTable, opened } = {}) {
   const seen = [];
   const ports = applyPorts({ workspace, build: (spec, opts) => { seen.push(opts); return { ok: true, applied: true, errors: [], warnings: [] }; } });
   const flow = ports.environment.runChangedOnlyApply;
   const environment = {
     ...ports.environment,
-    dataverseRequest: async (envUrl, method, apiPath) => { ports.trace.push(['request', method, apiPath]); return answer(method, apiPath); },
+    ...(opened ? { openEntry: (o) => { opened.push(o); return ports.environment.openEntry(o); } } : {}),
+    dataverseRequest: async (envUrl, method, apiPath, body, options) => { ports.trace.push(['request', method, apiPath, (options && options.extraHeaders) || {}]); return answer(method, apiPath, { allTables, ownTable }); },
     gates: () => ({ workflow: () => false, managed: () => managed }),
     runChangedOnlyApply: async (request) => {
       if (request.classifyOnly === true && request.managed === true) {
@@ -95,7 +110,7 @@ function portsFor({ managed = false, transient, workspace = new Map(), classifie
 
 const request = (spec, options, extra = {}) => ({ op: 'app.build', input: { spec, env: ENV, workspaceDir: 'w', options: { apply: true, nonInteractive: true, ...options }, ...extra } });
 const names = (trace) => trace.map(([name]) => name);
-const admissionReads = (trace) => trace.filter(([name, , apiPath]) => name === 'request' && /^(roles\?|EntityDefinitions\(|privilegeobjecttypecodeses\?)/.test(apiPath));
+const admissionReads = (trace) => trace.filter(([name, , apiPath]) => name === 'request' && /^(roles\?|EntityDefinitions[(?]|privilegeobjecttypecodeses\?)/.test(apiPath));
 const BEHIND_ADMISSION = ['environment.make', 'files.openJournal', 'files.invalidateSnapshot', 'files.readBaseline', 'files.persistAppliedBaseline', 'environment.buildModelApp', 'changedOnly.full'];
 
 function assertRefusedBeforeEverything(envelope, ports, seen, workspace, before, outcome) {
@@ -181,6 +196,99 @@ test('the same plain apply with its key is admitted and handed to the build with
   assert.ok(seen[0].grantAdmission && typeof seen[0].grantAdmission === 'object', 'the build is handed the decision');
 });
 
+// `Consistency: Strong` requests the most recent cached metadata for this GET. It does not lock metadata through the subsequent role write.
+test('an admitted apply sends one combined map request with Consistency: Strong and does not request the historical reverse route', async () => {
+  const { engine, ports } = portsFor({ transient: true });
+  const envelope = await engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  const map = ports.trace.filter(([name, , apiPath]) => name === 'request' && /^EntityDefinitions\?/.test(apiPath)).map(([, method, apiPath, headers]) => [method, apiPath, headers]);
+  assert.deepEqual(map, [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  assert.deepEqual(ports.trace.filter(([name, , apiPath]) => name === 'request' && /privilegeobjecttypecodes/i.test(apiPath)), []);
+});
+
+// The reader admission is handed forwards one request header, on one read: `Consistency: Strong` on the privilege map's own path. Headers
+// handed with any other path, or beside that one, never become the request's extra headers.
+test('the reader admission is handed sends Consistency: Strong on the map read alone, and no other header it is handed', async () => {
+  const opened = [];
+  const { engine, ports } = portsFor({ transient: true, opened });
+  const envelope = await engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }));
+  assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
+  const MAP = 'EntityDefinitions?$select=LogicalName%2CPrivileges';
+  const { read } = opened[0];
+  ports.trace.length = 0;
+  await read('roles?$select=roleid', { headers: { Consistency: 'Strong' } });
+  await read(MAP, { headers: { Consistency: 'Strong', MSCRMCallerID: '12121212-0000-4000-8000-000000000012', Prefer: 'odata.maxpagesize=1' } });
+  await read(MAP, { headers: { Consistency: 'Eventual' } });
+  assert.deepEqual(ports.trace.filter(([name]) => name === 'request').map(([, method, apiPath, headers]) => [method, apiPath, headers]), [
+    ['GET', 'roles?$select=roleid', {}],
+    ['GET', MAP, { Consistency: 'Strong' }],
+    ['GET', MAP, {}],
+  ]);
+});
+
+// The map is used only when its whole answer is valid: a paged answer, or one row that is not a table's privileges (null `Privileges`, on a
+// table nothing here grants on), refuses the apply even with its key, before anything behind admission, and changes nothing.
+test('a paged or malformed privilege map refuses a keyed apply before the construction, the journal, the snapshot or any build', async () => {
+  const baseline = portsFor({ transient: true });
+  assert.equal((await baseline.engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }))).ok, true, 'the valid map admits');
+  for (const [label, allTables] of [
+    ['paged', (b) => ({ ...b, '@odata.nextLink': `${ENV}/api/data/v9.2/EntityDefinitions?$skiptoken=2` })],
+    ['malformed row', (b) => ({ value: b.value.map((r) => (r.LogicalName === 'contoso_unrelated' ? { ...r, Privileges: null } : r)) })],
+  ]) {
+    const workspace = keptWorkspace();
+    const before = [...workspace];
+    const { engine, ports, seen } = portsFor({ transient: true, workspace, allTables });
+    const envelope = await engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }));
+    assert.equal(envelope.ok, false, label);
+    assert.equal(envelope.error.outcome, 'nothing', label);
+    assert.match(envelope.error.message, /could not be read completely, so this build will not grant it/, `${label}: ${envelope.error.message}`);
+    assert.match(envelope.error.message, /No Dataverse changes were sent; trusted workspace state was not changed\./, label);
+    assert.deepEqual(ports.trace.filter(([name, method]) => name === 'request' && method !== 'GET'), [], `${label}: no request but a GET`);
+    for (const step of BEHIND_ADMISSION) assert.ok(!names(ports.trace).includes(step), `${label}: ${step} is not reached`);
+    assert.deepEqual(seen, [], `${label}: no build ran`);
+    assert.deepEqual([...workspace], before, `${label}: the baseline and the snapshot are as they were`);
+  }
+});
+
+// The shared answers (scripts/tests/helpers/privilege-map-cases.js) the privilege map refuses or accepts, here at admission; the send
+// site runs the same table (scripts/tests/privilege-map-both-sites.test.js). A refused one is answered with the existing wording before
+// anything behind admission, sends only GET requests and changes nothing; an accepted one is admitted and its build runs.
+const { CASES, PADDED_SOURCE_CASES, padOwnRead } = require('../../scripts/tests/helpers/privilege-map-cases.js');
+const AT_ADMISSION = { granted: 'contoso_task', unrelated: 'contoso_unrelated' };
+const WORDING = {
+  incomplete: "The tables the privilege 'prvReadcontoso_task' applies to could not be read completely, so this build will not grant it.",
+  mismatch: "The privilege 'prvReadcontoso_task' of 'contoso_task' does not read back as applying to 'contoso_task', so this build will not grant it.",
+};
+// `ownTable` rewrites the granted table's own definition: a source whose read id carries surrounding spaces is compared trimmed, so it is
+// refused with the source-mismatch sentence wherever its unpadded twin is, and accepted where its unpadded twin is.
+const RUNS = [
+  ...CASES.map((c) => ({ c, label: `${c.control} at admission: ${c.what}` })),
+  ...PADDED_SOURCE_CASES.map((c) => ({ c, ownTable: padOwnRead, label: `${c.control} at admission: ${c.what}, the granted table's own definition giving its read id with surrounding spaces,` })),
+];
+for (const { c, ownTable, label } of RUNS) {
+  test(`${label} is ${c.expect === 'accept' ? 'accepted' : 'refused'}`, async () => {
+    const workspace = keptWorkspace();
+    const before = [...workspace];
+    const { engine, ports, seen } = portsFor({ transient: true, workspace, allTables: (b) => c.rewrite(b, AT_ADMISSION), ownTable });
+    const envelope = await engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }));
+    const maps = ports.trace.filter(([name, method, apiPath]) => name === 'request' && /^EntityDefinitions\?/.test(apiPath));
+    assert.equal(maps.length, 1, 'admission read the map once');
+    if (c.expect === 'accept') {
+      assert.equal(envelope.ok, true, envelope.error && envelope.error.message);
+      assert.equal(seen.length, 1, 'the build ran');
+      return;
+    }
+    assert.equal(envelope.ok, false);
+    assert.equal(envelope.error.outcome, 'nothing');
+    assert.ok(envelope.error.message.includes(WORDING[c.expect]), envelope.error.message);
+    assert.match(envelope.error.message, /No Dataverse changes were sent; trusted workspace state was not changed\./);
+    assert.deepEqual(ports.trace.filter(([name, method]) => name === 'request' && method !== 'GET'), [], 'no request but a GET');
+    for (const step of BEHIND_ADMISSION) assert.ok(!names(ports.trace).includes(step), `${step} is not reached`);
+    assert.deepEqual(seen, [], 'no build ran');
+    assert.deepEqual([...workspace], before, 'the baseline and the snapshot are as they were');
+  });
+}
+
 // Every grant token a request carries is read before anything: one that does not parse, or one that approves no grant this spec declares,
 // is refused as the request's input even beside every key the build needs — on app.build before its lease, and on app.plan — as the
 // command line refuses it (engine/build/apply-authorize.js), so a key the maker meant for another grant is never silently ignored.
@@ -250,4 +358,13 @@ test('a changed-only apply that finds a snapshot file it cannot read is refused 
     assert.deepEqual(seen, [], `${label}: no build ran`);
     assert.deepEqual([...workspace], before, `${label}: the baseline and the snapshot are as they were`);
   }
+});
+
+// The environment above answers only the first resources it declares (scripts/tests/helpers/fake-routes.js INLINE_ROUTES), checked
+// before its patterns: a served name's neighbour (`WhoAmI_not_a_served_set`, which /^WhoAmI/ would match) is answered as an unknown
+// route, and the historical private-set spelling 404. dataverse-route-names.test.js holds the declared names to the fixture.
+test('the admission environment answers only the first resources it declares, and the historical private-set spelling 404', async () => {
+  const send = async (method, where) => answer(method, where.slice(1)).status;
+  assert.equal(await send('GET', '/WhoAmI'), 200);
+  assert.deepEqual(await declarationProblems(INLINE_ROUTES['app-build-grant-admission'], send), []);
 });

@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1246 stamped files.
+1249 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 52 | 4 | 0 | 58 |
+| architecture | 2 | 0 | 53 | 4 | 0 | 59 |
 | build | 286 | 62 | 8 | 37 | 0 | 393 |
 | cli | 40 | 16 | 8 | 8 | 0 | 72 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
 | engine-core | 109 | 11 | 8 | 5 | 0 | 133 |
-| features | 112 | 5 | 0 | 10 | 0 | 127 |
+| features | 114 | 5 | 0 | 10 | 0 | 129 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
 | hosts | 125 | 4 | 8 | 8 | 0 | 145 |
@@ -98,6 +98,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - pin
     - `scripts/tests/ambient-reach.test.js`
     - `scripts/tests/old-path-esm-exports.test.js`
+- recorded
+  - guard
+    - `scripts/tests/dataverse-route-names.test.js`
 
 ### build
 
@@ -871,6 +874,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-timeline.test.js`
     - `scripts/tests/formxml-layers.test.js`
     - `scripts/tests/grant-plan-live-labels.test.js`
+    - `scripts/tests/privilege-map-admission.test.js`
     - `scripts/tests/role-grant-approval-keys.test.js`
     - `scripts/tests/role-grants.test.js`
     - `scripts/tests/role-privileges.test.js`
@@ -920,6 +924,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/form-timeline-real-bundle.test.js`
     - `scripts/tests/grant-call-record.test.js`
     - `scripts/tests/grant-decision-binding.test.js`
+    - `scripts/tests/privilege-map-both-sites.test.js`
     - `scripts/tests/publication-selection.test.js`
     - `scripts/tests/quick-find-real-bundle.test.js`
     - `scripts/tests/role-grant-approval-keyed.test.js`

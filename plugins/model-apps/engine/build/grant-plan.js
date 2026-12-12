@@ -19,18 +19,21 @@
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { grantPlanLines } = require('../features/security/grant-approval.js');
 const { readGrantFacts, decideGrantAdmission, GUARD_HEADLINE } = require('./grant-admission.js');
+const { forwardedHeaders } = require('./privilege-map.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 
 const lower = (v) => String(v).trim().toLowerCase();
 
-// A GET of the dry run's client, answering `{ status, data }` as admission's reader does. A request that throws (a transport failure,
-// or a client that answers a non-2xx status by throwing) answers status 0: unread, never absent.
+// A GET of the dry run's client, answering `{ status, data }` as admission's reader does. A thrown request becomes status 0
+// (unread, rather than evidence of absence). The only caller-supplied extra header this reader forwards is `Consistency: Strong`,
+// on the map request (privilege-map.js `forwardedHeaders`).
 function getOnly(provision) {
   const client = requestClientOf(provision);
-  return async (apiPath) => {
+  return async (apiPath, options) => {
     if (!client || typeof client.get !== 'function') return { status: 0, data: null };
     try {
-      const res = await client.get(apiPath);
+      const headers = forwardedHeaders(apiPath, options);
+      const res = await (headers ? client.get(apiPath, { headers }) : client.get(apiPath));
       return { status: res && typeof res.status === 'number' ? res.status : 0, data: res ? res.body : null };
     } catch {
       return { status: 0, data: null };

@@ -6508,10 +6508,10 @@
         ],
         "part": "requests",
         "change": "added",
-        "subject": "GET /api/data/v9.2/privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id new 1>%20or%20_privilegeid_value%20eq%20<id 15>%20or%20_privilegeid_value%20eq%20<id new 2>%20or%20_privilegeid_value%20eq%20<id new 3>%20or%20_privilegeid_value%20eq%20<id new 4>%20or%20_privilegeid_value%20eq%20<id new 5>"
+        "subject": "GET /api/data/v9.2/EntityDefinitions?$select=LogicalName%2CPrivileges"
       },
       "before": null,
-      "after": "43f560030dc407c5",
+      "after": "28f653293ec9424b",
       "count": 1,
       "why": "Before applying security, the build reads the business unit, role, table metadata and privilege mappings needed to decide approval.",
       "affected": "makers and agents: an apply of a spec with persona roles or role grants makes five more reads before it writes; one that lacks a key it needs is refused before any write, with every missing key printed.",
@@ -6565,10 +6565,10 @@
         ],
         "part": "requests",
         "change": "added",
-        "subject": "GET /api/data/v9.0/privilegeobjecttypecodeses?$select=objecttypecode%2C_privilegeid_value&$filter=_privilegeid_value%20eq%20<id 14>%20or%20_privilegeid_value%20eq%20<id 15>"
+        "subject": "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName%2CPrivileges"
       },
       "before": null,
-      "after": "1e0c4c6f8af43f2b",
+      "after": "d5dfb26ace95e0de",
       "count": 1,
       "why": "Before replacing persona privileges, the build rereads the affected table identities and privilege mappings.",
       "affected": "makers and agents: an apply of a spec with persona roles makes three more reads before a persona role's privileges are replaced; a table replaced while the build runs is not granted on.",
