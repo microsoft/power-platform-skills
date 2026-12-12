@@ -12,6 +12,7 @@ tools:
     - create
     - edit
     - apply_patch
+    - mcp__plugin_canvas-apps_canvas-authoring__describe_control
     - mcp__canvas-authoring__describe_control
     - canvas-authoring/describe_control
 ---

@@ -4,7 +4,7 @@ version: 2.1.0
 description: Configure the Canvas Authoring MCP server for the current coauthoring session. Use before starting to edit a canvas app with the /canvas-app skill if not already connected. USE WHEN "configure MCP", "set up MCP server", "MCP not working", "connect Canvas Apps MCP", "canvas-authoring not available", "MCP not configured", "set up canvas apps".
 author: Microsoft Corporation
 user-invocable: true
-allowed-tools: Bash, AskUserQuestion, mcp__canvas-authoring__connect, canvas-authoring/connect
+allowed-tools: Bash, AskUserQuestion, mcp__plugin_canvas-apps_canvas-authoring__connect, mcp__canvas-authoring__connect, canvas-authoring/connect
 ---
 
 # Configure the Canvas Authoring MCP Server
