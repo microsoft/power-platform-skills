@@ -39,7 +39,7 @@ const grantsOf = (seen) => seen.filter((r) => r.method !== 'GET' && GRANT.test(r
 // each was sent, with every answer held back, and confirmed in the code:
 //   - engine/build/apply-discovery.js checkCollisions looks the solution and the app up under one Promise.all, and each lookup (the
 //     SDK's queryRecords) first resolves its table's entity set name: two chains of two reads;
-//   - the vendored SDK's app-asset enumeration (scripts/vendor/cds-maker-sdk.v2.core.cjs) reads a table's Main forms, public views
+//   - the vendored SDK's app-asset enumeration (scripts/vendor/cds-maker-sdk.core.cjs) reads a table's Main forms, public views
 //     and charts under one Promise.all, before AddAppComponents.
 // Every other request is sent only after the one before it was answered, so its place, and every write's, is compared exactly.
 const CONCURRENT = Object.freeze([

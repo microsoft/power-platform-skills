@@ -1,0 +1,10 @@
+{
+  "shipped": [
+    {
+      "pluginCommit": "91e5124e714a784608f0589fa61571df224e3bcb",
+      "coreSha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
+      "errorConstructorNamesFrom": "record",
+      "errorConstructorNamesSha256": "d3b9bc1d25143b48c95d7339513ce79aa60ff31bfe6de1b7d9bb5bd0d6918b3f"
+    }
+  ]
+}

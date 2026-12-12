@@ -9,6 +9,14 @@
 // It writes fixtures/prior-build-turns.json. Each listed checkout must answer every scenario the same way once normalised (else nothing is written), and
 // the fixture keeps that one answer with the commits it came from. A scenario that resumes a turn starts from the folder the earlier build's first run left
 // (`from`), so the record a later build resumes is the earlier build's own bytes, not one written by hand.
+//
+//   node helpers/prior-build-turns.js --record-socket <parent checkout> [<another earlier checkout> ...] --work <scratch dir>
+//
+// writes fixtures/prior-build-socket-traces.json: for each point a refusal of a turn bound to another request can come at (SOCKET_POINTS), the requests the
+// earlier build's run sent, raw and in the order they crossed the socket (runScenario `socket`). The fake of THIS checkout serves the run, patched into the
+// earlier checkout's own client and transport (fake-genpage-preload.js FAKE_GENPAGE_PLUGIN_ROOT), so the service each build talks to is the same and only the
+// script differs; the runs start from fixtures/prior-build-turns.json, the earlier build's own records. Each point is run three times, and each checkout must
+// send the same requests in the same order every time (else nothing is written): the order is the one the process makes, not an accident of one run.
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -16,6 +24,10 @@ const path = require('node:path');
 
 const TESTS = path.resolve(__dirname, '..');
 const FIXTURE = path.join(TESTS, 'fixtures', 'prior-build-turns.json');
+const SOCKET_FIXTURE = path.join(TESTS, 'fixtures', 'prior-build-socket-traces.json');
+// The refusals of a turn bound to another request that the socket traces are recorded for: one found before the bind (a held record), one that wins the
+// bind of a pageless create, and one that wins the bind of an update (whose read of the page it updates comes before the bind, beside the app's reads).
+const SOCKET_POINTS = ['retry-other-source', 'race-other', 'race-update-other'];
 const SEND_PRELOAD = path.join(__dirname, 'whole-process-send-preload.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '22222222-2222-4222-8222-222222222222';
@@ -103,7 +115,7 @@ function snapshot(dir) {
     for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
       const full = path.join(at, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (!/^(send|log)\.json$/.test(entry.name) || at !== dir) files[path.relative(dir, full).split(path.sep).join('/')] = normalise(fs.readFileSync(full, 'utf8'), dir);
+      else if (!/^(send|log|socket)\.json$/.test(entry.name) || at !== dir) files[path.relative(dir, full).split(path.sep).join('/')] = normalise(fs.readFileSync(full, 'utf8'), dir);
     }
   };
   walk(dir);
@@ -118,7 +130,10 @@ function restore(dir, files) {
 }
 
 // One scenario by one checkout, in `dir` (made empty here). `prior` is the recorded answers the scenario starts from (`from`, `plant`); `env` is added to the child's.
-function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
+// `operations: true` adds `operations`: each request as `METHOD path`, and after a `$batch` the operations inside it, each as `  METHOD path` (not recorded in
+// the fixture, whose bodies are hashes; a test reads it to see a page create sent inside a change set). `socket: true` runs the fake behind the script's own
+// HTTP client and Node transport (helpers/fake-genpage-preload.js FAKE_GENPAGE_SOCKET) and adds `socket`: each request that crossed the socket, `METHOD path`.
+function runScenario(root, scenario, dir, { prior = {}, env = {}, operations = false, socket = false } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'app'), { recursive: true });
   if (scenario.from) restore(dir, prior[scenario.from].files);
@@ -138,6 +153,7 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
   }
   const send = path.join(dir, 'send.json');
   const log = path.join(dir, 'log.json');
+  const socketLog = path.join(dir, 'socket.json');
   // A temporary folder of the run's own: the command sweeps workspaces other, dead runs left in the shared one and says so on stderr,
   // which would make this run's answer depend on what else ran beside it.
   const tmp = `${dir}.tmp`;
@@ -159,11 +175,14 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
       FAKE_GENPAGE: JSON.stringify(scenario.world),
       FAKE_GENPAGE_LOG: log,
       WHOLE_PROCESS_SEND_LOG: send,
+      ...(socket ? { FAKE_GENPAGE_SOCKET: '1', FAKE_GENPAGE_SOCKET_LOG: socketLog } : {}),
       ...extraEnv,
     },
   });
   if (r.error) throw r.error;
   const sends = JSON.parse(fs.readFileSync(send, 'utf8'));
+  const crossed = socket ? JSON.parse(fs.readFileSync(socketLog, 'utf8')).map((line) => normalise(line, dir)) : null;
+  fs.rmSync(socketLog, { force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.rmSync(send, { force: true });
   fs.rmSync(log, { force: true });
@@ -175,6 +194,8 @@ function runScenario(root, scenario, dir, { prior = {}, env = {} } = {}) {
     // Each request as `METHOD path sha256(body)`: the body is compared, not kept, so the fixture does not carry page sources and batches.
     sent: sends.sent.map((s) => `${s.method} ${normalise(s.path, dir)}${s.body === null ? '' : ` ${sha256(normalise(s.body, dir))}`}`),
     physical: sends.physical,
+    ...(socket ? { socket: crossed } : {}),
+    ...(operations ? { operations: sends.sent.flatMap((s) => [`${s.method} ${normalise(s.path, dir)}`, ...(s.parts || []).map((p) => `  ${normalise(p, dir)}`)]) } : {}),
     before,
     files: snapshot(dir),
   };
@@ -188,16 +209,51 @@ function runAll(root, work, options = {}) {
   return answers;
 }
 
+// Each SOCKET_POINTS run of the checkout `root`, at the socket, served by this checkout's fake (see the header): `{ <point>: [METHOD path, ...] }`, or a
+// list of the points whose three runs did not cross the socket in one order.
+function socketTraces(root, work) {
+  const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).scenarios;
+  const env = { FAKE_PRELOAD: path.join(__dirname, 'fake-genpage-preload.js'), FAKE_GENPAGE_PLUGIN_ROOT: path.join(root, 'plugins', 'model-apps') };
+  const traces = {};
+  const unsteady = [];
+  for (const name of SOCKET_POINTS) {
+    const runs = [0, 1, 2].map((i) => runScenario(root, SCENARIOS.find((s) => s.name === name), path.join(work, `${name}-${i}`), { prior: recorded, env, socket: true }).socket);
+    if (runs.some((r) => JSON.stringify(r) !== JSON.stringify(runs[0]))) unsteady.push(name);
+    traces[name] = runs[0];
+  }
+  return { traces, unsteady };
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--work');
-  if (args[0] !== '--record' || at < 2 || !args[at + 1]) {
-    process.stderr.write('usage: node prior-build-turns.js --record <checkout> [<checkout> ...] --work <scratch dir>\n');
+  if (!['--record', '--record-socket'].includes(args[0]) || at < 2 || !args[at + 1]) {
+    process.stderr.write('usage: node prior-build-turns.js --record | --record-socket <checkout> [<checkout> ...] --work <scratch dir>\n');
     process.exit(2);
   }
   const roots = args.slice(1, at).map((r) => path.resolve(r));
   const work = path.resolve(args[at + 1]);
   const builds = [];
+  if (args[0] === '--record-socket') {
+    let traces;
+    for (const [i, root] of roots.entries()) {
+      const commit = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+      const got = socketTraces(root, path.join(work, String(i)));
+      if (got.unsteady.length) {
+        process.stderr.write(`checkout ${commit} does not send in one order in: ${got.unsteady.join(', ')}; nothing was written\n`);
+        process.exit(1);
+      }
+      if (traces && JSON.stringify(got.traces) !== JSON.stringify(traces)) {
+        process.stderr.write(`checkout ${commit} sends differently from ${builds[0]}; nothing was written\n`);
+        process.exit(1);
+      }
+      traces = traces || got.traces;
+      builds.push(commit);
+    }
+    fs.writeFileSync(SOCKET_FIXTURE, `${JSON.stringify({ builds, traces }, null, 2)}\n`);
+    process.stdout.write(`wrote ${path.relative(process.cwd(), SOCKET_FIXTURE)} from ${builds.join(', ')}\n`);
+    process.exit(0);
+  }
   let first;
   for (const [i, root] of roots.entries()) {
     const commit = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
@@ -214,4 +270,4 @@ if (require.main === module) {
   process.stdout.write(`wrote ${path.relative(process.cwd(), FIXTURE)} from ${builds.join(', ')}\n`);
 }
 
-module.exports = { SCENARIOS, RECORD, TURN, MINTED, APP_ID, FIXTURE, runScenario, runAll, normalise };
+module.exports = { SCENARIOS, RECORD, TURN, MINTED, APP_ID, FIXTURE, SOCKET_FIXTURE, SOCKET_POINTS, runScenario, runAll, normalise };

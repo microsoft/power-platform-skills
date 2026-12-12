@@ -34,7 +34,7 @@ const deepFreeze = (value) => {
   return Object.freeze(value);
 };
 
-// The SDK builds every Web API URL on this root (scripts/vendor/cds-maker-sdk.v2.core.cjs), and the preview's own reads go through
+// The SDK builds every Web API URL on this root (scripts/vendor/cds-maker-sdk.core.cjs), and the preview's own reads go through
 // the SDK's Dataverse client (`apiUrl`, `get`), so it is the one root the preview's reads leave on.
 const API_ROOT = '/api/data/v9.0/';
 const UNPUBLISHED_MULTIPLE = 'Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()';

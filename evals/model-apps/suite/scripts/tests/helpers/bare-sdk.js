@@ -1,5 +1,5 @@
 'use strict';
-// The vendored SDK core (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the compatibility entry engine/transport/sdk-facade.js as host/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
+// The vendored SDK core (scripts/vendor/cds-maker-sdk.core.cjs, with the compatibility entry engine/transport/sdk-facade.js as host/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
 // and compile a generative page. Each piece below was found by running the bundle in the realm without it and reading what failed: the bundle
 // reaches for these at LOAD time, or on the page compile-and-push path.
 //
@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createBareRealm, PLUGIN } = require('./bare-commonjs.js');
 
-const BUNDLE = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
+const BUNDLE = 'scripts/vendor/cds-maker-sdk.core.cjs';
 const COMPAT = 'engine/transport/sdk-facade.js';
 // The modules the compat entry requires (the push result it hands back, in the shape the plugin reads, and its reader).
 const PUSH_RESULT = 'engine/transport/push-result.js';
@@ -48,7 +48,7 @@ const SESSION = [
 // below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `
-var core = require('../vendor/cds-maker-sdk.v2.core.cjs');
+var core = require('../vendor/cds-maker-sdk.core.cjs');
 var compat = require('../../engine/transport/sdk-facade.js');
 var parseUrl = function (text) { return new URL(text); };
 module.exports = Object.assign({}, core, { createMakerSdk: compat.createMakerSdkFactory(core, { parseUrl: parseUrl }) });

@@ -36,7 +36,7 @@
     "scripts/host/temp-workspace.js",
     "scripts/host/workspace-binding.js",
     "scripts/host/workspace-configuration-memory.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+    "scripts/vendor/cds-maker-sdk.core.cjs"
   ],
   "constants": [
     "scripts/host/dashboard-create-journal.js",

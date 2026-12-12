@@ -1055,7 +1055,7 @@ function keyWaitsForNameLength(entity, key) {
 const KEY_BYTES_LIMIT = 1700;
 
 // The length the SDK gives a text column it is asked to create without one. The attribute it sends for a `string` and for an `autonumber` column
-// alike is built with `MaxLength: t.maxLength ?? 100` (vendor/cds-maker-sdk.v2.core.cjs, for createColumn and createColumns).
+// alike is built with `MaxLength: t.maxLength ?? 100` (vendor/cds-maker-sdk.core.cjs, for createColumn and createColumns).
 const SDK_TEXT_MAX_LENGTH = 100;
 
 // The `maxLength` the build passes on to the SDK when it creates a column of the spec, or undefined when it passes none: only a column that names its

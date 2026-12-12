@@ -15,7 +15,7 @@
     "scripts/host/temp-workspace.js",
     "scripts/host/verify-spec.js",
     "scripts/host/web-resource-content.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs",
+    "scripts/vendor/cds-maker-sdk.core.cjs",
     "scripts/verify-model-app.js"
   ],
   "constants": [

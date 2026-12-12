@@ -35,7 +35,7 @@ const { openWorkflowEffect } = require('../../../../../plugins/model-apps/engine
 // The vendored SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (in
 // the order host/sdk-bundle.js loads them) and the compat entry is handed the core.
 const SDK_NODE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 const json = (value) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });

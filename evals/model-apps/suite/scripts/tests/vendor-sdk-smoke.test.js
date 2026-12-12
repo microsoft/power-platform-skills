@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=root kind=guard
-// Guards the vendored SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs with its Node adapters, loaded through host/sdk-bundle.js):
+// Guards the vendored SDK (scripts/vendor/cds-maker-sdk.core.cjs with its Node adapters, loaded through host/sdk-bundle.js):
 // it must load in plain Node (no browser), construct, serialize every artifact type
 // headlessly via the xmldom DOM shim, and build a real Dataverse push payload.
 // Rebuild the bundle with: node scripts/_vendor-build/build.js  (see _vendor-build/).
@@ -11,7 +11,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
 const { formEventsRegionIntent, findFieldCellPointer } = require('../../../../../plugins/model-apps/engine/features/forms/artifact-intent.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');

@@ -41,7 +41,7 @@
     "scripts/host/teardown-records.js",
     "scripts/host/temp-workspace.js",
     "scripts/teardown-model-app.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+    "scripts/vendor/cds-maker-sdk.core.cjs"
   ],
   "constants": [
     "scripts/host/apply-snapshot-store.js",

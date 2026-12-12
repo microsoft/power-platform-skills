@@ -649,8 +649,8 @@ test('every SDK a shipped route seeds through makes the view: the Node host, the
   const parseUrl = (text) => new URL(text);
   const makers = [
     ['the Node host (scripts/host/sdk-bundle.js)', createMakerSdk],
-    ['the engine factory over the model-apps bundle', createMakerSdkFactory(require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')), { parseUrl })],
-    ['the engine factory over the pcf bundle', createMakerSdkFactory(require(path.join(PLUGIN_ROOT, '..', 'pcf', 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')), { parseUrl })],
+    ['the engine factory over the model-apps bundle', createMakerSdkFactory(require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs')), { parseUrl })],
+    ['the engine factory over the pcf bundle', createMakerSdkFactory(require(path.join(PLUGIN_ROOT, '..', 'pcf', 'scripts', 'vendor', 'cds-maker-sdk.core.cjs')), { parseUrl })],
   ];
   const httpClient = { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) };
   for (const [what, make] of makers) {

@@ -537,7 +537,7 @@ const sourceKeys = (nodes) => [...nodes.values()].filter((n) => n.kind === 'sour
 // Engine file rule
 
 // The hosted core: the one SDK file engine code may require (the Node adapters beside it require `fs`).
-const VENDORED_SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
+const VENDORED_SDK = 'scripts/vendor/cds-maker-sdk.core.cjs';
 // Which engine folder may require which is not this rule's: it is ENGINE_GRAPH_RULES, checked by checkEngineGraph
 // below, the one table of folder rules. Two tables would let a folder's rule be widened in one and still read narrower
 // in the other. This rule holds each engine FILE to what it may take from outside the engine and from its host: no
@@ -686,7 +686,7 @@ function engineFileFindings(src, { file, layer, resolveTarget, inEngine, sdk }) 
       const target = resolveTarget(spec);
       if (!inEngine(target)) {
         const isSdk = path.resolve(target) === sdk;
-        if (!isSdk) add(line, 'outside-engine', `requires '${spec}', outside engine/; only ../scripts/vendor/cds-maker-sdk.v2.core.cjs may be required from outside`);
+        if (!isSdk) add(line, 'outside-engine', `requires '${spec}', outside engine/; only ../scripts/vendor/cds-maker-sdk.core.cjs may be required from outside`);
         else if (SDK_FREE_FOLDERS.has(layer)) add(line, 'vendored-sdk', `${layer} requires the vendored SDK; ${layer} is pure, and only the layers that run an operation take the SDK`);
       }
     }

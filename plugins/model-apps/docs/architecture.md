@@ -191,7 +191,7 @@ deterministic, idempotent, narrated SDK build. Create and **edit share one path*
    │  --verify: auto-reconciles spec vs deployed after apply           │
    └──────────────┬────────────────────────────────────────────────────┘
                   │  ALL Dataverse access via the vendored headless SDK
-                  v          scripts/vendor/cds-maker-sdk.v2.core.cjs (through scripts/host/sdk-bundle.js)
+                  v          scripts/vendor/cds-maker-sdk.core.cjs (through scripts/host/sdk-bundle.js)
    ┌────────────────────────┐   (metadata cached under <app-folder>/.maker-workspace/)
    │ Verify & iterate       │   STAGE: verify — verify-model-app.js re-checks
    │                        │   (read-only; non-zero on anything missing)

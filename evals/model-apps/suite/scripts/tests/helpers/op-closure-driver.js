@@ -140,7 +140,7 @@ async function dataStage(org, harness, root, spec, apply) {
 // composition or the work done behind its ports.
 function nativeTeardownPlan(org, harness, spec) {
   require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs'); // first, in the order host/sdk-bundle.js loads them
-  const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
   const { createNodeClock } = require('../../../../../../plugins/model-apps/scripts/host/node/clock.js');
   const { createNodeEntropy } = require('../../../../../../plugins/model-apps/scripts/host/node/entropy.js');

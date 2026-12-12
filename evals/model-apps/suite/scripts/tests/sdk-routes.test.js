@@ -5,7 +5,7 @@
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view
 // created and pushed, then its column set changed and pushed again, one publish, and the teardown of the view, the table and the
 // solution — is sent over a stateful fake Dataverse (helpers/fake-lifecycle-org.js) through the SDK bundle
-// (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node adapters beside it), each SDK made the way the command line makes it (the
+// (scripts/vendor/cds-maker-sdk.core.cjs, with the Node adapters beside it), each SDK made the way the command line makes it (the
 // host's decorations: host/maker-sdk.js withVendoredCompiler). Its request trail is compared with the RECORDING
 // (fixtures/sdk-route-trail.recorded.json): the trail the retired SDK bundle sent for the same slice over the same fake, recorded with
 // trailOf while that bundle was still vendored — request by request: method, path with query, the headers that change what Dataverse
@@ -45,7 +45,7 @@ const { FAMILIES, FAMILY_NAMES, familiesOf: placedFamilies } = require('../../..
 const SDK_NODE_PATH = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first, in the order host/sdk-bundle.js loads them, then the core.
 const SDK_NODE = fs.existsSync(SDK_NODE_PATH) ? require(SDK_NODE_PATH) : null;
-const SDK_CORE = SDK_NODE ? require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
+const SDK_CORE = SDK_NODE ? require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs')) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _vendor-build/build.js)';
 const parseUrl = (text) => new URL(text);
 
@@ -722,9 +722,22 @@ const { runReadSlice } = require('./helpers/sdk-read-slice.js');
 const READ_RECORDING = path.join(__dirname, 'fixtures', 'sdk-read-trail.recorded.json');
 const RECORDED_READS = require(READ_RECORDING);
 
-test('the recorded read trail is the recording as committed', () => {
-  const text = fs.readFileSync(READ_RECORDING, 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(require('node:crypto').createHash('sha256').update(text, 'utf8').digest('hex'), '8032b17717234e4c92f71d642642be8865a714ba46e41487bc903d79cfd8a6a8');
+// The recording is held in two parts (line ends read as LF, so a checkout that writes CRLF hashes the same). Its observations - every
+// line after the description - are the bytes recorded, pinned by their sha256: they are the same bytes they were when the whole file
+// was committed (whole-file sha256 8032b17717234e4c92f71d642642be8865a714ba46e41487bc903d79cfd8a6a8). Its description names the build it
+// was recorded on by that build's core sha256 alone - it once also named the core's file, a name the SDK no longer ships - and is pinned
+// by its own sha256, so neither part can be edited to agree with a new trail.
+const READ_RECORDING_OBSERVATIONS_SHA256 = '70fe3718f09567eb812a3d63679037b5861dcd460637eebdac0c4e456716167a';
+const READ_RECORDING_DESCRIPTION_SHA256 = '076132f83c29bd883356b4280930cc1a2453c940ba8d11d15663854d59ed9094';
+
+test('the recorded read trail is the recording as committed: its observations byte for byte, its description by hash only', () => {
+  const sha = (text) => require('node:crypto').createHash('sha256').update(text, 'utf8').digest('hex');
+  const [open, description, ...observations] = fs.readFileSync(READ_RECORDING, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  assert.equal(open, '{');
+  assert.equal(description, `  "description": ${JSON.stringify(RECORDED_READS.description)},`);
+  assert.equal(sha(observations.join('\n')), READ_RECORDING_OBSERVATIONS_SHA256);
+  assert.match(RECORDED_READS.description, /SDK core bundle SHA-256 ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413\./);
+  assert.equal(sha(description), READ_RECORDING_DESCRIPTION_SHA256);
 });
 
 // The members the plugin reads through, by the family the SDK places each in. Every one is in the recording, so a reader moved to any

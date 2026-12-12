@@ -70,7 +70,7 @@ const { apiPath } = require('../../../../../../plugins/model-apps/scripts/host/w
 
 // The vendored SDK: the Node adapters load first, in the order host/sdk-bundle.js loads them.
 const SDK_NODE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 
 // Every real AsyncLocalStorage call made while an explicit side ran, and every event its realm recorded (countingProcessStores, pair).
 const denied = [];

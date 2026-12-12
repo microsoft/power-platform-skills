@@ -1,7 +1,7 @@
 'use strict';
 /* The SDK's own hosted-build steps, applied to the vendored core (build-sdk.js).
  *
- * Why. The SDK's hosted build (`scripts/hosting-inventory.js` in its package) is what makes its core load in a plain V8
+ * Why. The SDK's hosted build (the SDK package's hosting inventory script) is what makes its core load in a plain V8
  * realm: it binds the browser names its dependencies read (`window`, `navigator`, `process`, `console`) and the XML names
  * every module constructs (`DOMParser`, `XMLSerializer`, `Node`) to a module-local stand-in that reads the host's binding
  * live and falls back to its own; it defers one dependency's load-time timer; it routes the business-rule designer's
@@ -20,8 +20,8 @@
  *     as an ES module it forms an import cycle with the XML library and captures it half-initialised, so the first XML
  *     parse fails (`DOMParser is not a constructor`) - a variant the bare-operation test is red against.
  *
- * The drift guard (registrationDifferences, redirectDifferences) holds the build to the inventory: the factories actually
- * registered, in order, and every import of a redirected package (or a subpath of it) resolved to the SDK's shim. A step
+ * The drift guard (registeredSteps, registrationDifferences, redirectDifferences) holds the build to the inventory: the plugin
+ * objects the inventory's factories made, actually registered, in order, and every import of a redirected package (or a subpath of it) resolved to the SDK's shim. A step
  * the SDK adds, drops or reorders, or one this build registers that the SDK does not list, fails the build by name.
  *
  * Tooling. The host-globals step parses with ESLint, which it resolves from the SDK's private build-tool package beside the
@@ -38,40 +38,66 @@ const OWN_NODE_MODULES = path.join(__dirname, 'node_modules');
 // inventory must list.
 const BUILD_PLUGINS = Object.freeze(['refuse-node-builtins', 'lodash-without-node-util', 'stub-shell-auth', 'workspace-src', 'vendor-source-host-globals', 'record-registration']);
 
+// Where the SDK hosting inventory sits, relative to the SDK package's folder (forward slashes: also the path inside a commit).
+const INVENTORY_FILE = 'scripts/hosting-inventory.js';
+
+/** The SDK hosting inventory of the package at `pkgDir`. */
+const inventoryFileOf = (pkgDir) => path.join(pkgDir, ...INVENTORY_FILE.split('/'));
+
 /**
- * The ordered factories of the SDK's hosted build, read from the syntax tree of its inventory script: the `plugins` array of
- * the options object that names a `globalName`, each element a call of a factory the script `require`s by destructuring:
- *   const { hostedRedirectPlugin } = require('./hosted-redirects');
- *   ... { globalName: 'X', ..., plugins: [hostedRedirectPlugin(), unbundledSeamPlugin(), ...] }
+ * The hosting inventories this build has been reviewed against: the SHA-256 of the SDK hosting inventory (INVENTORY_FILE), its line
+ * endings normalised to LF (and nothing else), to the factories its hosted build applies, in order, each with the module the script
+ * requires it from (as a require from the scripts folder names it). The script is never parsed and never run (it loads the SDK's
+ * private build tools): a maintainer reads it once, at the commit being vendored, and pins its hash here with the list it applies.
+ * Any other byte - a step added, dropped, reordered, taken from another module, or an edit that changes nothing at all - is an
+ * inventory nobody has reviewed, and hostingSteps refuses it before any of the SDK's scripts is loaded. That is the stated cost: an
+ * upstream edit to the inventory stops the vendor build until its new hash is pinned (AGENTS.md, "The SDK's hosting steps").
+ * What the pinned list says is then held to what the build really does: hostingSteps takes each factory from the module the entry
+ * names, and buildSdk compares the plugin objects esbuild was handed with the ones those factories made (registeredSteps,
+ * registrationDifferences) and every redirected import with the SDK's shim (redirectDifferences).
+ */
+const INVENTORIES = Object.freeze({
+  // SDK commit 4e3a1001250e121cacee3325c9691cbe65245804: the plugins as a literal list of factory calls.
+  '70ab8a86ef4c4b0c2c024229821ea381c685b3ad4d695b5cedcbbde1ef2d987f': Object.freeze({
+    commit: '4e3a1001250e121cacee3325c9691cbe65245804',
+    factories: Object.freeze([
+      Object.freeze({ factory: 'hostedRedirectPlugin', module: './hosted-redirects' }),
+      Object.freeze({ factory: 'unbundledSeamPlugin', module: './node-lib' }),
+      Object.freeze({ factory: 'hostGlobalsPlugin', module: './hosted-globals' }),
+      Object.freeze({ factory: 'loadTimeTimerPlugin', module: './hosted-load-timer' }),
+      Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
+    ]),
+  }),
+  // SDK commit c46595334094935b9b01d8e4a4f223f4eea621c1: the plugins mapped from a declared HOSTED_BUILD_STEPS list.
+  'af8624ce2fc4aa485f97ecf0463d77f90789e118b1358eaa39cc08f83deff8d3': Object.freeze({
+    commit: 'c46595334094935b9b01d8e4a4f223f4eea621c1',
+    factories: Object.freeze([
+      Object.freeze({ factory: 'hostedRedirectPlugin', module: './hosted-redirects' }),
+      Object.freeze({ factory: 'unbundledSeamPlugin', module: './node-lib' }),
+      Object.freeze({ factory: 'hostGlobalsPlugin', module: './hosted-globals' }),
+      Object.freeze({ factory: 'loadTimeTimerPlugin', module: './hosted-load-timer' }),
+      Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
+    ]),
+  }),
+});
+
+// The SHA-256 of an inventory's bytes with each CRLF read as LF: a checkout with Windows line endings is the same script, and no
+// other difference is. The bytes are compared as bytes (latin1 maps each byte to one code unit), never decoded as UTF-8, so an
+// invalid or unusual byte cannot be folded into another.
+const inventorySha256 = (bytes) => require('node:crypto').createHash('sha256')
+  .update(Buffer.from((Buffer.isBuffer(bytes) ? bytes : Buffer.from(String(bytes), 'utf8')).toString('latin1').replace(/\r\n/g, '\n'), 'latin1'))
+  .digest('hex');
+
+/**
+ * The ordered factories of the inventory whose bytes are `bytes`, from the pinned table; an inventory not in it is refused.
  * @returns {{ factories: { factory: string, module: string }[] }}
  */
-function readInventory(ts, text, file = 'hosting-inventory.js') {
-  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const requires = new Map();
-  const lists = [];
-  const visit = (node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer && ts.isCallExpression(node.initializer)
-      && ts.isIdentifier(node.initializer.expression) && node.initializer.expression.text === 'require'
-      && ts.isObjectBindingPattern(node.name) && node.initializer.arguments.length === 1 && ts.isStringLiteral(node.initializer.arguments[0])) {
-      for (const el of node.name.elements) requires.set((el.propertyName || el.name).text, node.initializer.arguments[0].text);
-    }
-    if (ts.isObjectLiteralExpression(node)) {
-      const props = new Map(node.properties.filter(ts.isPropertyAssignment).map((p) => [p.name.getText(sf), p.initializer]));
-      if (props.has('globalName') && props.has('plugins')) lists.push(props.get('plugins'));
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  if (lists.length !== 1 || !ts.isArrayLiteralExpression(lists[0])) {
-    throw new Error(`${file}: expected one hosted-build options object with a literal plugins list, found ${lists.length}`);
+function inventoryFactories(bytes, inventories = INVENTORIES) {
+  const sha = inventorySha256(bytes);
+  if (!Object.prototype.hasOwnProperty.call(inventories, sha)) {
+    throw new Error(`the SDK's hosting inventory (sha256 ${sha}, LF line endings) is not one this build has been reviewed against: read its diff from a pinned one, and pin its hash with the factories it applies in INVENTORIES (scripts/_vendor-build/hosting-steps.js)`);
   }
-  const factories = lists[0].elements.map((e) => {
-    if (!ts.isCallExpression(e) || !ts.isIdentifier(e.expression)) throw new Error(`${file}: a hosted-build plugin is not a call of a named factory (${e.getText(sf).slice(0, 60)})`);
-    const factory = e.expression.text;
-    if (!requires.has(factory)) throw new Error(`${file}: the hosted-build factory ${factory} is not required from a module`);
-    return { factory, module: requires.get(factory) };
-  });
-  return { factories };
+  return { factories: inventories[sha].factories.map(({ factory, module }) => ({ factory, module })) };
 }
 
 /**
@@ -103,6 +129,17 @@ function registrationDifferences({ factories }, stepNames, registered, buildPlug
 }
 
 /**
+ * The names registrationDifferences compares, read from the plugin objects esbuild was handed (`build.initialOptions.plugins`): a
+ * step counts as registered only when the object is the very one its inventory factory made (hostingSteps), so a plugin that only
+ * carries a step's name - another object, made by anything else - is named as an unlisted plugin and fails the build.
+ */
+function registeredSteps({ steps, stepNames }, plugins) {
+  const made = new Map(steps.map(({ factory, plugin }) => [plugin, stepNames[factory]]));
+  const stepNameSet = new Set(Object.values(stepNames));
+  return plugins.map((p) => (made.has(p) ? made.get(p) : stepNameSet.has(p && p.name) ? `${p.name} (not the object its factory made)` : p && p.name));
+}
+
+/**
  * Whether two absolute paths name one file. The same spelling does; otherwise only the file system can say: lower-casing both
  * would take `SHIM.ts` for `shim.ts` where the file system is case-sensitive (Linux, a case-sensitive NTFS folder), and they are
  * two files there. So two spellings are one file only when both exist with the same device and inode (NTFS answers the file id).
@@ -120,17 +157,21 @@ function sameFile(a, b) {
 
 /**
  * Every import in a build's metafile of a redirected package, or a subpath of it, that did not resolve to the SDK's shim
- * for it. `redirects` maps the package name to the shim the source build must reach (absolute); the metafile's import
- * records carry the specifier as written (`original`) and what it resolved to (`path`, relative to `cwd`):
- *   inputs['<importer>'].imports = [{ path: '<resolved>', kind: 'import-statement', original: '<pkg>/sub', external?: bool }]
- * A redirected package that no input imports is not a difference: the guard is about where an import goes.
+ * for it. `redirects` maps the package name to the shim the source build must reach (absolute). esbuild writes an import it
+ * resolved to a file with the specifier as written (`original`) and the file (`path`, relative to `cwd`), and an import it left
+ * external with the specifier as `path` and no `original` at all:
+ *   inputs['<importer>'].imports = [{ path: 'node_modules/<pkg>/index.js', kind: 'import-statement', original: '<pkg>' },
+ *                                   { path: '<pkg>/sub', kind: 'import-statement', external: true }]
+ * So each edge's specifier is `original ?? (external ? path : null)`: an external edge is read by its path, and never skipped. An
+ * edge with neither resolved a path written as a file, which names no package. A redirected package that no input imports is not
+ * a difference: the guard is about where an import goes.
  */
 function redirectDifferences(metafile, redirects, cwd) {
   const out = [];
   const names = Object.keys(redirects);
   for (const [importer, input] of Object.entries(metafile.inputs)) {
     for (const imp of input.imports || []) {
-      const spec = imp.original;
+      const spec = imp.original ?? (imp.external ? imp.path : null);
       if (typeof spec !== 'string') continue;
       const name = names.find((n) => spec === n || spec.startsWith(`${n}/`));
       if (!name) continue;
@@ -280,14 +321,15 @@ function sourceHostGlobals({ esbuild, hostGlobals, pkgDir, standIn }) {
  * The SDK's hosting steps for the package at `pkgDir` (a commit taken out of git under `.work/`), ready to register.
  * @returns {{ inventory, steps: { factory: string, plugin: object }[], stepNames: object, source: object, redirects: object, hostGlobalNames: string[] }}
  */
-function hostingSteps({ esbuild, ts, pkgDir }) {
+function hostingSteps({ esbuild, pkgDir, inventories = INVENTORIES }) {
   const scripts = path.join(pkgDir, 'scripts');
-  const inventoryFile = path.join(scripts, 'hosting-inventory.js');
-  const inventory = readInventory(ts, fs.readFileSync(inventoryFile, 'utf8'));
+  const inventoryFile = inventoryFileOf(pkgDir);
+  // First, before any of the SDK's scripts is loaded: an inventory nobody has reviewed runs none of its steps.
+  const inventory = inventoryFactories(fs.readFileSync(inventoryFile), inventories);
   const load = (m) => require(path.join(scripts, m));
   const hostGlobals = load('hosted-globals');
   const standIn = path.join(pkgDir, 'src', 'hosted', 'hostGlobals.ts');
-  if (!fs.existsSync(standIn)) throw new Error('the SDK package has no host-globals stand-in source (src/hosted/hostGlobals.ts)');
+  if (!fs.existsSync(standIn)) throw new Error('the SDK package has no host-globals stand-in source, which the host-globals step binds');
   // The redirect map names built shims under the step's own package; this build reaches their sources.
   const libOf = path.join(path.dirname(scripts), 'lib') + path.sep;
   const { REDIRECTS } = load('hosted-redirects');
@@ -298,25 +340,40 @@ function hostingSteps({ esbuild, ts, pkgDir }) {
     if (!hit) throw new Error('a hosted redirect names a shim that has no source');
     return [k, hit];
   }));
-  const factories = {
-    hostedRedirectPlugin: () => sourceMode(load('hosted-redirects').hostedRedirectPlugin(built), pkgDir),
-    unbundledSeamPlugin: () => load('node-lib').unbundledSeamPlugin(),
-    hostGlobalsPlugin: () => hostGlobals.hostGlobalsPlugin({ packageDir: pkgDir, file: standIn }),
-    loadTimeTimerPlugin: () => load('hosted-load-timer').loadTimeTimerPlugin(),
-    designerUuidPlugin: () => sourceMode(load('designer-uuid').designerUuidPlugin({ packageDir: pkgDir }), pkgDir),
+  // An inventory module is named as a require from the scripts folder names it, with or without its `.js`.
+  const moduleFile = (m) => {
+    const file = [m, `${m}.js`].map((name) => path.join(scripts, name)).find((f) => { const s = fs.statSync(f, { throwIfNoEntry: false }); return s && s.isFile(); });
+    if (!file) throw new Error(`the hosting inventory names a module that is not there: ${m}`);
+    return file;
+  };
+  // How this build calls each factory it knows, and the module its adapter was written for. The factory itself is taken from the
+  // module the inventory requires it from, which must be that module: an inventory that takes a factory from another file is not
+  // the build these adapters fit, and fails here rather than applying a function the hosted build does not.
+  const adapters = {
+    hostedRedirectPlugin: { module: 'hosted-redirects', make: (fn) => sourceMode(fn(built), pkgDir) },
+    unbundledSeamPlugin: { module: 'node-lib', make: (fn) => fn() },
+    hostGlobalsPlugin: { module: 'hosted-globals', make: (fn) => fn({ packageDir: pkgDir, file: standIn }) },
+    loadTimeTimerPlugin: { module: 'hosted-load-timer', make: (fn) => fn() },
+    designerUuidPlugin: { module: 'designer-uuid', make: (fn) => sourceMode(fn({ packageDir: pkgDir }), pkgDir) },
   };
   const steps = [];
   const stepNames = {};
-  for (const { factory } of inventory.factories) {
-    if (!factories[factory]) continue;
-    const plugin = factories[factory]();
+  for (const { factory, module: from } of inventory.factories) {
+    const adapter = adapters[factory];
+    if (!adapter) continue;
+    const file = moduleFile(from);
+    if (!sameFile(file, moduleFile(adapter.module))) throw new Error(`the hosting inventory takes ${factory} from ${from}; this build applies it from ./${adapter.module}`);
+    const fn = require(file)[factory];
+    if (typeof fn !== 'function') throw new Error(`the hosting inventory's module ${from} exports no function ${factory}`);
+    const plugin = adapter.make(fn);
     steps.push({ factory, plugin });
     stepNames[factory] = plugin.name;
   }
+  // A step the SDK dropped fails by name; one it added fails in registrationDifferences (no adapter, so nothing registers it).
+  const dropped = Object.keys(adapters).filter((f) => !inventory.factories.some((x) => x.factory === f));
+  if (dropped.length) throw new Error(`the SDK's hosted build no longer lists ${dropped.join(', ')}, which this build applies`);
   const stepFiles = [...new Set(inventory.factories.map((f) => f.module))].sort().map((m) => {
-    // An inventory module is named without its extension (`./hosted-redirects`), as a require names it.
-    const file = [m, `${m}.js`].map((name) => path.join(scripts, name)).find((f) => { const s = fs.statSync(f, { throwIfNoEntry: false }); return s && s.isFile(); });
-    if (!file) throw new Error(`the hosting inventory names a module that is not there: ${m}`);
+    const file = moduleFile(m);
     return [path.basename(file), fs.readFileSync(file, 'utf8')];
   });
   stepFiles.push(['host-globals stand-in', fs.readFileSync(standIn, 'utf8')]);
@@ -333,4 +390,4 @@ function hostingSteps({ esbuild, ts, pkgDir }) {
   };
 }
 
-module.exports = { hostingSteps, readInventory, registrationDifferences, redirectDifferences, toolInputs, toolProblems, nearestTsconfig, jsonc, BUILD_PLUGINS };
+module.exports = { hostingSteps, INVENTORY_FILE, inventoryFileOf, inventoryFactories, inventorySha256, INVENTORIES, registeredSteps, registrationDifferences, redirectDifferences, toolInputs, toolProblems, nearestTsconfig, jsonc, BUILD_PLUGINS };

@@ -189,12 +189,23 @@ function holdErrorNames(ts, code, map, recorded, { sdkRoots = [] } = {}) {
   const present = new Set(constructors.map((c) => c.digest));
   for (const digest of byDigest.keys()) if (!present.has(digest)) refusals.push(`an error constructor the previous core had (${digest.slice(0, 16)}) is not in this one`);
   if (refusals.length) return { refusals };
-  edits.sort((a, b) => a.at - b.at);
+  const { code: out, mapped } = insertText(code, edits);
+  return { code: out, mapped, renamed: edits.filter((e) => e.text !== 'Object.defineProperty(').length, refusals: [] };
+}
+
+/**
+ * `code` with each edit's text inserted at its offset (`{ at, text }`, offsets in `code`). Returns the new text and `mapped`: the original
+ * text and `toOriginal`, which maps an offset in the new text back to it - an offset inside inserted text maps to where it was
+ * inserted. The only post-emit change the vendor build makes to a bundle is this one (holdErrorNames), so the compile evidence
+ * (compiler-evidence.js) can attribute every shipped byte to the module it was inserted into, and refuses any other change.
+ */
+function insertText(code, edits) {
+  const sorted = [...edits].sort((a, b) => a.at - b.at);
   let out = '';
   let from = 0;
   const shifts = [];
   let added = 0;
-  for (const e of edits) {
+  for (const e of sorted) {
     out += code.slice(from, e.at) + e.text;
     from = e.at;
     added += e.text.length;
@@ -219,7 +230,7 @@ function holdErrorNames(ts, code, map, recorded, { sdkRoots = [] } = {}) {
     if (next && offset >= next.at - next.length) return next.at - next.added;
     return offset - shifts[found].added;
   };
-  return { code: out, mapped: { code, toOriginal }, renamed: edits.filter((e) => e.text !== 'Object.defineProperty(').length, refusals: [] };
+  return { code: out, mapped: { code, toOriginal } };
 }
 
 /**
@@ -316,4 +327,4 @@ function errorNameDifferences(recorded, built) {
 const recordOf = (names) => Object.fromEntries(Object.entries(names).sort(([a], [b]) => (a < b ? -1 : 1))
   .map(([digest, n]) => [digest, { spelling: n.spelling, instanceName: n.instanceName, instanceConstructorName: n.instanceConstructorName }]));
 
-module.exports = { errorConstructors, holdErrorNames, measureErrorNames, errorNameDifferences, recordOf, identityDigest, BUILTIN_ERRORS };
+module.exports = { insertText, errorConstructors, holdErrorNames, measureErrorNames, errorNameDifferences, recordOf, identityDigest, BUILTIN_ERRORS };

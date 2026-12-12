@@ -64,6 +64,9 @@ test('the core is refused before evaluation when its bytes differ from cds-maker
     const tampered = path.join(dir, 'core.cjs');
     fs.writeFileSync(tampered, `${fs.readFileSync(CORE, 'utf8')}\n;`);
     assert.throws(() => readVerifiedCore({ core: tampered }), /does not match cds-maker-sdk\.provenance\.json/);
+    // The core is byte-exact (-text): its line endings converted is a different file, not the pinned one.
+    fs.writeFileSync(tampered, fs.readFileSync(CORE, 'utf8').replace(/\n/g, '\r\n'));
+    assert.throws(() => readVerifiedCore({ core: tampered }), /does not match cds-maker-sdk\.provenance\.json/);
     assert.strictEqual(typeof readVerifiedCore(), 'string');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

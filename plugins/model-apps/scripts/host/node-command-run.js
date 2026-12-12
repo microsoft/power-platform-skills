@@ -27,7 +27,7 @@ const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 const { createAzTokenSource, tokenFailureText } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('./dataverse-auth.js');
 
-const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.core.cjs');
 // The Node socket's reading, with the words its client said for a token it could not get (a slow or missing Azure CLI).
 const SOCKET_READING = Object.freeze({ ...NODE_SOCKET_READING, describeTokenFailure: tokenFailureText });
 
@@ -36,7 +36,7 @@ function vendoredSdk() {
   if (!sdkPort) {
     // The Node adapters first: they install the headless `window` the core needs when it loads.
     require('../vendor/cds-maker-sdk.node.cjs');
-    const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
+    const core = require('../vendor/cds-maker-sdk.core.cjs');
     const bytes = fs.readFileSync(SDK_CORE);
     sdkPort = Object.freeze({ core, attestation: Object.freeze({ sha256: crypto.createHash('sha256').update(bytes).digest('hex'), byteLength: bytes.length }) });
   }

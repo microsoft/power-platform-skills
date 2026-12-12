@@ -1577,7 +1577,7 @@ test('no error a page write raises is one the build retries — whatever the pag
 // The newer SDK reports a genPage version conflict only by value, and its preparation conflict does not cover genPage, so these
 // rows cannot be produced by either real bundle (push-consumers-differential.test.js drives the real ones): each is the adapter's
 // own answer (engine/transport/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { createPushResultAdapter } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const typedAdapter = createPushResultAdapter(SDK_CORE, { typed: true });

@@ -3,7 +3,7 @@
 //
 // One copy of the SDK is meant to serve every host: this CLI skill, PCF and a hosted service that builds from this public
 // repository at a pinned commit. So the SDK is vendored as
-//   cds-maker-sdk.v2.core.cjs  what the SDK's own `npm run hosting` evaluates, loading NOTHING (no Node built-in, no
+//   cds-maker-sdk.core.cjs  what the SDK's own `npm run hosting` evaluates, loading NOTHING (no Node built-in, no
 //                              package, no file), so an engine without Node evaluates it with only the documented bootstrap;
 //   cds-maker-sdk.node.cjs  the package's `./node` entry (the file-system workspace store, loadNodeTypeScript), which
 //                              takes every class it shares with the core FROM the core file.
@@ -21,7 +21,7 @@ const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/sc
 const { moduleLoads } = require('../../../../../plugins/model-apps/scripts/_vendor-build/build-sdk.js');
 
 const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
-const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
+const CORE = path.join(VENDOR, 'cds-maker-sdk.core.cjs');
 const NODE = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');
 const ts = loadVendoredTypeScript();
@@ -53,7 +53,7 @@ test('the Node adapters load the core, crypto, fs and path, and the compiler onl
   const loads = moduleLoads(ts, fs.readFileSync(NODE, 'utf8')).map((l) => l.specifier);
   // crypto: the Node workspace storage's conditional replace (replaceTextIf) writes a temporary file beside the target and names it
   // with random bytes from Node's own crypto, so two writers never share one; the core still loads nothing.
-  assert.deepStrictEqual([...new Set(loads)].sort(), ['./cds-maker-sdk.v2.core.cjs', 'crypto', 'fs', 'path', 'typescript']);
+  assert.deepStrictEqual([...new Set(loads)].sort(), ['./cds-maker-sdk.core.cjs', 'crypto', 'fs', 'path', 'typescript']);
 });
 
 test('the module-load scan finds every form of load, minified or not, and ignores text inside strings', () => {
@@ -65,7 +65,9 @@ test('the module-load scan finds every form of load, minified or not, and ignore
   assert.deepStrictEqual(kinds('throw new Error("options require(a workspaceStorage)")'), []);
 });
 
-test('the core runs in a bare V8 context with only the documented host bootstrap', async () => {
+// A complementary test of a hosted core: the documented host bootstrap is installed first, so this is not evidence that the core
+// loads bare (engine/tests/bare-core-operation.test.js holds that contract).
+test('the core runs in a V8 context holding only the documented host bootstrap', async () => {
   const { exports: sdk, context } = loadBare({ files: [CORE], globals: hostBootstrap() });
   for (const absent of ['Buffer', 'global', 'setImmediate', 'TextEncoder', 'XMLHttpRequest', 'DOMParser']) {
     assert.strictEqual(context[absent], undefined, `${absent} is not part of the bootstrap`);
@@ -123,9 +125,9 @@ test('cds-maker-sdk.provenance.json records the commit and the hash of every ven
   assert.strictEqual(prov.dirtySdkPackage, 0);
   const record = provenanceRecord;
   assert.deepStrictEqual(prov.files, {
-    'cds-maker-sdk.v2.core.cjs': record(CORE),
+    'cds-maker-sdk.core.cjs': record(CORE),
     'cds-maker-sdk.node.cjs': record(NODE),
     'cds-maker-sdk.d.ts': record(DTS),
   });
-  assert.ok(!fs.existsSync(path.join(VENDOR, 'cds-maker-sdk.v2.cjs')), 'the single-file v2 bundle is no longer vendored');
+  assert.deepEqual(fs.readdirSync(VENDOR).filter((name) => /^cds-maker-sdk\.v\d/.test(name)), [], 'no versioned SDK file is vendored');
 });

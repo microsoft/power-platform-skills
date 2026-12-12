@@ -83,8 +83,8 @@ test('hard I/O propagates through requires and through the vendored SDK, and the
     'scripts/lib/pure.js': "const path = require('node:path'); module.exports = path.sep;",
     'scripts/lib/reader.js': "require('fs');",
     'scripts/lib/uses-reader.js': "require('./reader');",
-    'scripts/lib/uses-sdk.js': "require('../vendor/cds-maker-sdk.v2.core.cjs');",
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': "var a=require(\"fs\");var b=require('crypto');",
+    'scripts/lib/uses-sdk.js': "require('../vendor/cds-maker-sdk.core.cjs');",
+    'scripts/vendor/cds-maker-sdk.core.cjs': "var a=require(\"fs\");var b=require('crypto');",
   });
   const nodes = arch.buildGraph(root);
   assert.deepEqual(arch.hardIoOf(nodes, 'scripts/lib/pure.js'), []);

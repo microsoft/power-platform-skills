@@ -113,6 +113,21 @@ test('byte-identical telemetry config copies reject EOL-only drift', () => withT
   assert.deepEqual(result.findings.map(item => item.kind), ['drift']);
 }));
 
+test('the vendored SDK core copy is byte-identical: a line ending, a byte-order mark or a final newline changed is drift', () => withTempRepo((root) => {
+  const set = COPY_SETS.find(item => item.name === 'pcf-from-model-apps');
+  const pair = set.verbatim.find(item => item.source === 'plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
+  assert.equal(pair.byteIdentical, true);
+  const content = '/*! banner */\nvar a=1;\nvar b=2;\n';
+  for (const copy of [content.replace(/\n/g, CRLF), content.replace('\n', CRLF), '\uFEFF' + content, content.slice(0, -1)]) {
+    writeText(root, pair.source, content);
+    writeText(root, pair.copy, copy);
+    const result = checkCopySets({ repoRoot: root, sets: [{ name: set.name, verbatim: [pair] }] });
+    assert.deepEqual(result.findings.map(item => item.kind), ['drift'], JSON.stringify(copy));
+  }
+  writeText(root, pair.copy, content);
+  assert.equal(checkCopySets({ repoRoot: root, sets: [{ name: set.name, verbatim: [pair] }] }).ok, true);
+}));
+
 test('byte-identical telemetry config copies reject a one-sided key rotation', () => withTempRepo((root) => {
   writeText(root, TELEMETRY_PAIR.source, '{"instrumentationKey":"fake-rotated-key"}' + CRLF);
   writeText(root, TELEMETRY_PAIR.copy, '{"instrumentationKey":"fake-original-key"}' + CRLF);

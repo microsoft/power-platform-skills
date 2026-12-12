@@ -50,7 +50,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 const SCRIPTS_DIR = path.resolve(PLUGIN_ROOT, 'scripts');
 const ENGINE_WRITER_DIR = path.resolve(PLUGIN_ROOT, 'engine', 'build', 'writer');
 // The suite's scripts/ (its tests, helpers, fixtures and runner) sat under the plugin's scripts/ before they moved out of the plugin,

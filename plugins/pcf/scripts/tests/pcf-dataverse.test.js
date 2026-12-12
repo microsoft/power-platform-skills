@@ -187,10 +187,10 @@ test('PCF production modules do not build OData filters with the unsupported in 
 });
 
 // Every marketplace install of pcf copies this folder, so it holds only what pcf loads or a check reads: the SDK's hosted core
-// (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The v1
-// bundle (1.5 MB) that model-apps keeps as a test oracle has no reader in pcf, so pcf does not carry a copy of it.
+// (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The retired
+// single-file bundle is not shipped.
 test('the pcf vendor folder ships only the SDK hosted core and its records: no bundle that pcf never loads', () => {
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.provenance.json', 'cds-maker-sdk.v2.core.cjs']);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.core.cjs', 'cds-maker-sdk.provenance.json']);
 });
 
 // pcf runs on the SDK bundle's native families and never loads another bundle. Checked in a child process, so no other test's
@@ -213,7 +213,7 @@ test('making the PCF SDK and loading every pcf library module loads the SDK bund
     timeout: 60000,
   });
   assert.equal(run.status, 0, run.stderr.slice(0, 2000));
-  assert.deepEqual(JSON.parse(run.stdout), ['cds-maker-sdk.v2.core.cjs']);
+  assert.deepEqual(JSON.parse(run.stdout), ['cds-maker-sdk.core.cjs']);
 });
 
 test('findForm resolves by GUID and reports zero or several matches with candidates', async () => {

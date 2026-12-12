@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // WHAT AN SDK SESSION DOES TO EVERY REQUEST AND CALL, ONE CASE PER BEHAVIOUR, PINNED ON EVERY HOME THAT PROVIDES IT.
 //
-// The engine's callers reach the SDK bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs) through one composition that adds a fixed
+// The engine's callers reach the SDK bundle (scripts/vendor/cds-maker-sdk.core.cjs) through one composition that adds a fixed
 // set of behaviours to it: the raw Dataverse client's URLs and headers, the wording of a transport failure, the typed gate refusal,
 // the session's lifetime, the per-environment collection-name memo, the label language fill, the transport views. Each case below
 // pins one of them, over the real bundle and a recording host client (verb, URL, headers, body of every request), on each HOME in
@@ -22,7 +22,7 @@ const { writeOutcomeOf } = require('../../../../../plugins/model-apps/engine/tra
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const SDK_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install what the hosted core needs at load, then the core.
-const CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
+const CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'))) : null;
 const skip = CORE ? false : 'the SDK bundle is not vendored';
 
 const ORG = 'https://contoso.crm.dynamics.com';

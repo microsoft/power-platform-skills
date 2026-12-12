@@ -1,14 +1,14 @@
 {
-  "commit": "4e3a1001250e121cacee3325c9691cbe65245804",
+  "commit": "c46595334094935b9b01d8e4a4f223f4eea621c1",
   "dirtySdkPackage": 0,
-  "libBuiltAt": "2026-12-01T20:33:33.000Z",
-  "newestSrcAt": "2026-12-01T20:33:33.000Z",
+  "libBuiltAt": "2026-12-09T13:37:23.000Z",
+  "newestSrcAt": "2026-12-09T13:37:23.000Z",
   "libIsStale": false,
   "fromSrc": true,
   "nostub": false,
   "esbuildVersion": "0.28.1",
-  "nodeVersion": "v26.13.0",
-  "builtAt": "2026-12-10T09:08:58.276Z",
+  "nodeVersion": "v24.21.0",
+  "builtAt": "2026-12-12T08:50:22.392Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -33,25 +33,14 @@
       "loadTimeTimerPlugin",
       "designerUuidPlugin"
     ],
-    "inventorySha256": "0e3a9aebccfdcc6783500768e93f4ceef51bd7aab781086f350e5141ba22a5c0",
-    "stepFilesSha256": "6954c8ddc60056438cae9f0e0e96803bacfd6805a9e157b16f8ed05036d51697"
+    "inventorySha256": "750e4aaa73714e5b1267d801e37d2f2e683b75f555a54b21ec3248af4618f52e",
+    "stepFilesSha256": "050ce468fbafcec6e7cd0c0fcf9e457e667b99cef72538feff33a3ecf6dbbec2"
   },
   "compilerEvidence": {
-    "core": {
-      "modules": 14,
-      "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
-      "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
-      "options": "83b40d80e5390bea9f6d75859ad90945158ff993758dc3a2fb46f1453b84f248"
-    },
-    "node": {
-      "modules": 4,
-      "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
-      "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
-      "options": "985b3a212dcdfd18bd7731d27c2950b803f3e0bd068346e17b458dc030b13f21"
-    },
-    "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
+    "coreSha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
+    "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
+    "typescriptVersion": "5.8.3",
+    "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
   },
   "errorConstructorNames": {
     "020e9cdd5f43020f7549a6b8f1d75d8cae383aa580347e31bd287fe4cdb9472a": {
@@ -237,42 +226,43 @@
   },
   "identityAliases": [
     {
-      "sdkCoreSha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
-      "sdkNodeSha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
-      "typescriptVersion": "5.8.3",
-      "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1",
-      "equivalent": false,
+      "identity": {
+        "kind": "bundled",
+        "sdkRuntime": "v2",
+        "sdkCoreSha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
+        "sdkNodeSha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
+        "typescriptVersion": "5.8.3",
+        "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
+      },
+      "compileEquivalent": false,
       "evidence": {
-        "core": {
-          "modules": 14,
-          "code": "0338fc1a84cd73793667d4e3acf95e7704de4d462aed13e82ffcbf49a694e6fd",
-          "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "resolution": "8dddb0aca0796cd5da88f72c0b0f955287d06cf1df128c1214036ed4a263b257",
-          "options": "7e702684681fb826924c02cfc21650b024b7eb569ba336796598269638cabafa"
+        "prior": {
+          "coreSha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
+          "nodeSha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
+          "typescriptVersion": "5.8.3",
+          "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
         },
-        "node": {
-          "modules": 4,
-          "code": "3255f575773830897c00a1532d3f731bb9e85c3e8458b68620f7da96966f9e22",
-          "dependencies": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "resolution": "05fcfad1ed7e155ea2875570bd3f1294409b9074bc55a43ab08528106a57164c",
-          "options": "b887b8a3ffa9def3e2950e12a3680d49d090baf34c91ab89ec8cde80351134d7"
-        },
-        "typescript": "ad1e2b55db49d010bc9f4c055e61ce8322b5c9de439c0453a65c18351ed8b7e1"
+        "current": {
+          "coreSha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
+          "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
+          "typescriptVersion": "5.8.3",
+          "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
+        }
       }
     }
   ],
   "files": {
-    "cds-maker-sdk.v2.core.cjs": {
-      "sha256": "d4d2d0e8313e7e7378906513dd10eba9f23f4a0968a77d2e58fa24f6eb23c181",
-      "bytes": 1528233
+    "cds-maker-sdk.core.cjs": {
+      "sha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
+      "bytes": 1539966
     },
     "cds-maker-sdk.node.cjs": {
-      "sha256": "6f356e9a6f31ed14bdc551bf479cb224d40d12c1b72e2d9d20e7d1c0631ea173",
-      "bytes": 4498
+      "sha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
+      "bytes": 4431
     },
     "cds-maker-sdk.d.ts": {
-      "sha256": "09c5a03abe9e729f010624f07c4fe54804cd57b18488da27346f10d5db740a8b",
-      "bytes": 121159
+      "sha256": "91991627a3f0fe6a191959dd75e43b202aa14c05f0b7aebd897b16846b26da42",
+      "bytes": 121930
     }
   }
 }

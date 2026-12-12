@@ -869,6 +869,22 @@ test('the model-apps CI workflow gives every suite run the commit each committed
   }
 });
 
+// A vendor build reads each shipped build from its commit (plugins/model-apps/scripts/_vendor-build/shipped-builds.js), which a shallow
+// checkout does not have: the job that runs the suite fetches exactly the commits shipped-builds.json lists, before the suite runs, so a
+// build added to the list fails this test until the workflow fetches it.
+test('the model-apps CI workflow gives every suite run the commit of every shipped build', () => {
+  const listed = require('../../../../../plugins/model-apps/scripts/_vendor-build/shipped-builds.js').shippedBuilds().slice().sort();
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-scripts');
+  // The step, as written:
+  //   - name: fetch-shipped-builds
+  //     shell: bash
+  //     run: git fetch --no-tags --depth=1 origin <sha> [<sha> ...]
+  const step = /^ {12}- name: fetch-shipped-builds\n {14}shell: bash\n {14}run: git fetch --no-tags --depth=1 origin((?: [0-9a-f]{40})+)[ \t]*$/m.exec(job);
+  assert.ok(step, 'test-model-apps-scripts has a step fetch-shipped-builds that fetches the shipped builds by their hashes');
+  assert.deepEqual(step[1].trim().split(' ').sort(), listed, 'it fetches exactly the shipped builds');
+  assert.ok(step.index < job.search(SUITE_RUN), 'it fetches them before the suite runs');
+});
+
 // The eval tests and runners read committed fixtures, which a Windows checkout gives CRLF line ends, and the routing runner starts agent CLIs as
 // child processes (.cmd shims on Windows), so the eval job runs on every system and Node version the suite job runs on; the lexer's oracle
 // sweeps compare it with parsers whose identifier tables are not those of the Node version's engine, so they run on both Node versions. Text

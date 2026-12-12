@@ -48,7 +48,7 @@ test('a file outside the classified places is named with what to do, whatever th
   const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js',
     'scripts/tests/architecture-docs.test.js'];
   const kept = ['scripts/build-model-app.js', 'scripts/playwright-mcp-fullscreen.config.json', 'scripts/lib/telemetry/lib/index.js',
-    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.v2.core.cjs',
+    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.core.cjs',
     'scripts/_vendor-build/build.js'];
   const found = unclassifiedScripts([...kept, ...planted]);
   assert.deepEqual(found.map((s) => s.file), [...planted].sort());

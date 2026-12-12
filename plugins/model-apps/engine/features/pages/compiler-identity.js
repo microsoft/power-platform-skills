@@ -3,16 +3,23 @@
 // The vendored compiler is the SDK the plugin runs on (scripts/host/sdk-bundle.js: the SDK core and its Node adapters, which load the compiler) and the TypeScript
 // compiler, named by the hashes their committed provenance records (scripts/vendor/cds-maker-sdk.provenance.json, vendor/typescript/PROVENANCE.json), read once per
 // process (the caller hands the reader, so this module does no I/O of its own). Read, never written in here, and never a literal: a rebuilt
-// bundle commits its own provenance, so a turn bound before the rebuild is another request after it. The one literal is the RETIRED v1
+// bundle commits its own provenance, so a turn bound before the rebuild is another request after it. The one literal is the RETIRED single-file
 // bundle's hash below: that bundle is no longer vendored, so no provenance of it can be read, and its hash can never change.
 // The turn request is normalized through the host's `url` port (page-turn-intent.js createTurnIntent), handed in with the reader.
 const { createTurnIntent, incompleteRecord } = require('./page-turn-intent.js');
 const { requirePorts, portMissing } = require('../../support/required-ports.js');
 
 const HEX64 = /^[0-9a-f]{64}$/;
-// The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded
+// A bundled compiler identity as a turn stored it: these fields and no other, the runtime label optional (only an earlier build's has it). The request hash
+// folds in every field, so an alias that added or lost one would hash nothing any turn was bound under.
+const STORED_IDENTITY_KEYS = new Set(['kind', 'sdkRuntime', 'sdkCoreSha256', 'sdkNodeSha256', 'typescriptVersion', 'typescriptSha256']);
+const storedIdentity = (identity) => !!identity && typeof identity === 'object' && !Array.isArray(identity)
+  && Object.keys(identity).every((key) => STORED_IDENTITY_KEYS.has(key))
+  && identity.kind === 'bundled' && Object.values(identity).every((value) => typeof value === 'string')
+  && HEX64.test(identity.sdkCoreSha256) && HEX64.test(identity.sdkNodeSha256) && typeof identity.typescriptVersion === 'string' && HEX64.test(identity.typescriptSha256);
+// The sha256 of the retired single-file SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded
 // while the plugin still vendored it. A turn bound when that bundle compiled pages names it.
-const RETIRED_V1_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
+const RETIRED_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
 
 /**
  * @param {{ readVendorJson: (file: string) => object, sdkProvenanceKeys: { core: string, node: string }, url: { parse: Function } }} ports -
@@ -47,18 +54,18 @@ function vendoredCompiler(ports) {
       const sdkCoreSha256 = hashOf(sdkCoreKey);
       const sdkNodeSha256 = hashOf(sdkNodeKey);
       if (!sdkCoreSha256 || !sdkNodeSha256) throw new Error('the vendored provenance records no SDK core or adapter hash');
-      bundled = Object.freeze({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256, sdkNodeSha256, ...typescriptIdentity() });
+      bundled = Object.freeze({ kind: 'bundled', sdkCoreSha256, sdkNodeSha256, ...typescriptIdentity() });
     }
     return bundled;
   }
-  // The identity a turn was bound to before the plugin ran on the present SDK: the retired v1 bundle's hash (RETIRED_V1_BUNDLE_SHA256) with the same TypeScript
+  // The identity a turn was bound to before the plugin ran on the present SDK: the retired single-file bundle's hash (RETIRED_BUNDLE_SHA256) with the same TypeScript
   // compiler. Only used to RECOGNISE such a record and refuse it with advice; null when the compiler's provenance cannot be read, and the record is then
   // refused as any other request would be.
   let retired;
-  function retiredV1CompilerIdentity() {
+  function retiredCompilerIdentity() {
     if (retired === undefined) {
       try {
-        retired = Object.freeze({ kind: 'bundled', sdkBundleSha256: RETIRED_V1_BUNDLE_SHA256, ...typescriptIdentity() });
+        retired = Object.freeze({ kind: 'bundled', sdkBundleSha256: RETIRED_BUNDLE_SHA256, ...typescriptIdentity() });
       } catch {
         retired = null;
       }
@@ -66,12 +73,12 @@ function vendoredCompiler(ports) {
     return retired;
   }
   /**
-   * Whether `held` (a validated turn record) is this request as it was bound when the retired v1 SDK compiled pages. Only the vendored compiler had that
+   * Whether `held` (a validated turn record) is this request as it was bound when the retired single-file SDK compiled pages. Only the vendored compiler had that
    * identity, so the caller asks only when its backend was not lent an SDK or a compiler (those name their own).
    * @param {{ operation: string, environment: string, args: object }} request what normalizeTurnRequest is given, without the compiler
    */
   function boundByRetiredSdk(held, request) {
-    const identity = retiredV1CompilerIdentity();
+    const identity = retiredCompilerIdentity();
     if (!identity) return false;
     try {
       return normalizeTurnRequest({ ...request, compilerIdentity: identity }).requestSha256 === held.requestSha256;
@@ -80,10 +87,12 @@ function vendoredCompiler(ports) {
     }
   }
   // The identities earlier builds of the vendored SDK core gave a turn, as the build that replaced them recorded each (cds-maker-sdk.provenance.json
-  // `identityAliases`, written by scripts/_vendor-build/build-sdk.js): the replaced core's and adapters' hashes, its TypeScript, and whether its page compile is
-  // EQUIVALENT to the present one's (the four digests of _vendor-build/compiler-evidence.js agree). A turn paused under such a build names that identity, so it is
-  // another request by hash; the alias says whether it is the same compile. Read only when a held record differs from the request, so a turn that matches the
-  // present compiler reads nothing more. An entry that is not that shape is skipped: it can only fail to recognise a record, which is then refused as before.
+  // `identityAliases`, written by scripts/_vendor-build/build-sdk.js): `{ identity, compileEquivalent, evidence }`, where `identity` is the replaced build's
+  // identity exactly as its turns stored it (an earlier build's identity also carried a runtime label, which this build's does not), and
+  // `compileEquivalent` whether its page compile is this one's (the four values of _vendor-build/compiler-evidence.js agree). A turn paused under such a build
+  // names that identity, so it is another request by hash; the alias says whether it is the same compile. Read only when a held record differs from the request,
+  // so a turn that matches the present compiler reads nothing more. An entry that is not that shape is skipped: it can only fail to recognise a record, which is
+  // then refused as before.
   let aliases;
   function priorIdentities() {
     if (aliases === undefined) {
@@ -94,11 +103,8 @@ function vendoredCompiler(ports) {
         listed = undefined;
       }
       aliases = Object.freeze((Array.isArray(listed) ? listed : [])
-        .filter((a) => a && HEX64.test(a.sdkCoreSha256) && HEX64.test(a.sdkNodeSha256) && typeof a.typescriptVersion === 'string' && HEX64.test(a.typescriptSha256))
-        .map((a) => Object.freeze({
-          equivalent: a.equivalent === true,
-          identity: Object.freeze({ kind: 'bundled', sdkRuntime: 'v2', sdkCoreSha256: a.sdkCoreSha256, sdkNodeSha256: a.sdkNodeSha256, typescriptVersion: a.typescriptVersion, typescriptSha256: a.typescriptSha256 }),
-        })));
+        .filter((a) => a && storedIdentity(a.identity))
+        .map((a) => Object.freeze({ equivalent: a.compileEquivalent === true, identity: Object.freeze({ ...a.identity }) })));
     }
     return aliases;
   }

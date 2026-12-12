@@ -1,5 +1,5 @@
 'use strict';
-// The bundled SDK as every script makes it: the vendored bundle (vendor/cds-maker-sdk.v2.core.cjs and its Node adapters, in the retired SDK's call shape, host/sdk-bundle.js) with the vendored TypeScript compiler
+// The bundled SDK as every script makes it: the vendored bundle (vendor/cds-maker-sdk.core.cjs and its Node adapters, in the retired SDK's call shape, host/sdk-bundle.js) with the vendored TypeScript compiler
 // (host/typescript-compiler.js) as its generative-page compiler, and every decoration of engine/transport/sdk-session.js - which says what each one is
 // and why, in the order it is applied. This module is that decorator's Node host: it hands it what only Node has, and nothing else.
 //

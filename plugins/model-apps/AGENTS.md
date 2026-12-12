@@ -25,7 +25,7 @@ fine, a skill-to-skill call is not, and neither may write a file the other treat
 (this is why `write-page-plan.js` emits `app-builder-page-plan.md`, not `genpage-plan.md`).
 
 Plus **`/report-issue`** to file bugs against this repo. Dataverse mutation flows through the
-shared, vendored SDK — its core (`scripts/vendor/cds-maker-sdk.v2.core.cjs`, loaded through
+shared, vendored SDK — its core (`scripts/vendor/cds-maker-sdk.core.cjs`, loaded through
 `scripts/host/sdk-bundle.js`) — see `## Building & Testing` — except for the few surfaces it does not model, which use `dataverseRequest()` (see `## Dataverse Access From
 Scripts`).
 
@@ -2601,12 +2601,11 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   that the spec gives none. A read that fails or answers something that is no list of roles (a
   refusal, a 404 for a draft's roles, a row that names no role) is reported in the document and in
   `warnings` as "not checked", never as "no roles"; it never fails the command.
-- **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's core, vendored as a self-contained headless bundle
+- **`scripts/vendor/cds-maker-sdk.core.cjs`** — the SDK's core, vendored as a self-contained headless bundle
   and loaded through `scripts/host/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.node.cjs`; rebuild via
-  `scripts/_vendor-build/build.js --sdk <checkout> --codes-table <file> --codes-catalog <dir>`, see `build-sdk.js`; add
-  `--from-src --commit <sha> --check` to check the committed files against a commit). The core keeps the `v2` in its
-  name because the committed adapters `require` it by that name; the old `--v2` flag is still accepted and changes
-  nothing; **`scripts/host/sdk-http-client.js`** injects an
+  `scripts/_vendor-build/build.js --sdk <checkout> --codes-table <file> --codes-catalog <dir>`, see `build-sdk.js` and the
+  re-vendor runbook below; add `--from-src --commit <sha> --check` to check the committed files against a commit). One SDK is vendored, so neither
+  the file names nor the build carry a version label (`sdk-version-label-sweep.test.js`); **`scripts/host/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
@@ -4411,7 +4410,7 @@ scripts/
   lib/                         ← the paths released versions told makers to run or read (feature-flags.js, supported-dependencies.js, spec-lint.js, dataverse-operations.js), each its module re-exported, and telemetry
     dataverse-operations.js    ← The reviewed built-in operation catalogue (frozen, revision 1): exact-name lookup, the four-key actionBindings projection (toActionBinding) and the new-row check; no I/O, not gated; it lives in `engine/contract/`, so the download's read runs it without Node
     telemetry/                 ← Bundled 1DS telemetry: ikey.json (this plugin's per-region keys) + resolver.js + region/ (copy of power-pages' router) + lib/ (copy of shared/telemetry/lib) + skill-completed.js (skill_completed for the build and page upload; pcf copies it)
-  vendor/cds-maker-sdk.*       ← headless vendored SDK: the hosted core (.v2.core.cjs), its Node adapters (.node.cjs), declarations (.d.ts) and provenance (.provenance.json) (rebuilt via _vendor-build/)
+  vendor/cds-maker-sdk.*       ← headless vendored SDK: the hosted core (.core.cjs), its Node adapters (.node.cjs), declarations (.d.ts) and provenance (.provenance.json) (rebuilt via _vendor-build/)
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
 engine/                        ← the engine: the modules that run without Node, in tiered folders (folder map: docs/architecture/current-structure.md; rules: docs/architecture/guardrails.md). Among them:
@@ -4666,7 +4665,7 @@ What the skills ran through `pac model genpage` — the listing, the download, t
 - **`delete`** is refused while any app's navigation — published or saved, every app of the environment — names the page, and the refusal names the apps (`GENPAGE_IN_APP`; Dataverse would refuse the delete anyway, without saying which app); an app whose navigation cannot be read could hold the page, so that is a refusal too. Nothing is deleted without `--allow-destructive`, the plugin's word for a destructive run (as in the build and teardown): the page and the apps are read all the same, and the answer is the refusal `GENPAGE_DELETE_NOT_CONFIRMED` — exit 1, one line, a refusal and not a usage error — that says exactly what a confirmed run would remove, the page's name, its `fileRows` and its `conversationMessages`. The backend deletes only for `allowDestructive: true`, so no other caller can delete by leaving the flag out. The skill that runs it asks the user between the two runs, and suppressing that question never authorizes a delete. It reports what was deleted (`fileRows`, `conversationMessages`) and that the page was read back as gone (`verified`); a history that could not be fully removed is a warning on a delete that happened (`historyRemoved: false`).
 - **`--draft`** (`add-to-app`, `remove-from-app`) is for a maker who wants the navigation change SAVED but not live yet — to review it in the app designer, or to batch several page edits into one publish. Nothing is published: the app that runs is unchanged until a build, the app designer or the same command without `--draft` publishes it. The answer keeps what was saved apart from what runs: `published: false`, `pendingPublish` (true, false, or null when an earlier unpublished save makes it unknowable), `placementState` (`saved` or `unchanged`), and on a removal `liveState` — what the PUBLISHED navigation was read to say of the page (`shown`, `not-shown`, `never-published`, `unknown`). Only `shown` matters for a delete: the platform keeps the app's reference to a page the published navigation still shows, so that page cannot be deleted until the app is published. A draft placement does not finish an earlier placement that was saved and never published — that needs a publish. A draft never goes through the build's guarded app publish (`genpage-sdk-draft.test.js` and `genpage-draft-lease-real-bundle.test.js` pin it on the real bundle).
 - **`genpage-upload.js --draft`** saves a page's CONTENT and publishes nothing (`publish: false` to the backend's create or update): the app that runs keeps the published copy until a build, the app designer or the same upload without `--draft` publishes it. Every placement the upload makes is a draft too — the `--add-to-sitemap` entry and the pinned default views of the page's tables — so the app is neither published nor asked to publish anything before its write; the upload takes the pages lease as any upload that names an app does. The answer is the backend's draft answer: `draft: true`, `saved`, `pendingPublish` (`null` when nothing new was saved — an earlier unpublished save makes it unknowable), `draftFingerprint` (never `fingerprint`: nothing that records what was published is advanced from a draft), `publish: { kind: "skipped", reason: "draft" }`, and `placementState` when it placed. A draft is finished as asked, so its base marker records no `unfinished` state, and a placement that fails names `genpage.js add-to-app --draft`. A page this tool created and did not finish is completed by publishing it, so `--draft` is refused for it (and `--draft=<anything but true or false>` is refused), nothing changed.
-- **`genpage-upload.js --turn-id <guid> --app-dir <folder>`** is for a host or script that must be able to retry one complete page edit after losing its answer (a dropped connection, a crash, a timeout) without the page's conversation holding the edit twice, or that needs a stable id to correlate the edit by. Ordinary uploads do not pass it. Mint the id and keep it BEFORE the first send — never add one to a run whose answer was already lost — and retry with the same files, the same flags, the same `--app-dir` and the same receipt: the turn record lives in `<app folder>/.maker-workspace/turns` (keep it; it does not belong in source control), and binds the id to the complete request — content, data-source binding mode and publication included — so a reuse that asks for anything else is refused before anything is written (`GENPAGE_TURN_ID_REUSED`); a record that cannot establish the complete original request, such as an incomplete one an older version wrote, is refused too (`GENPAGE_TURN_STATE_INCOMPLETE`), kept as it is. A record bound before the vendored SDK core was last rebuilt names that build's page compiler: when the rebuild recorded that build's page compile as the same as its own (`identityAliases` in `scripts/vendor/cds-maker-sdk.provenance.json`, `equivalent: true`), the same command again resumes the turn on its own record and intent; otherwise it is refused the same way (`GENPAGE_TURN_STATE_INCOMPLETE`, exit 1, the record kept) after only the reads that come before the turn is looked at and before anything is written or sent again, also when that record wins the bind of a new run — never as another request, whose advice is to retry (`genpage-upload-prior-build-process.test.js` holds both to the earlier build's own runs). A new turn's `turn.intent`, and its record's request and intent hashes, differ from the ones the same command gave under the earlier build. A changed request needs a new id, and only once the unknown outcome of the old one is resolved. `--turn-id` needs `--app-dir`; `--app-dir` alone is still only the folder of the pages lease. A create retried under its id resumes the create its record names, so no second page is made; a `--draft` upload binds its page and its placement as drafts, so the same id cannot later publish them. Under a turn, a placement left unfinished is finished by the same command again even when the base marker beside `--code-file` is gone or was never written: the run reads the app's published navigation, and publishes the app when it does not show the page. It is finished only on proof — when the published navigation cannot be read back after that publish, the answer is `GENPAGE_APP_PUBLISH_UNPROVEN` (exit 1), the marker stays unfinished and the same command again reads it again; and a placement failure under a turn carries the backend's `code`. Without `--turn-id` such a read failure stays a warning on a finished answer, as before. Two runs of the same command under one turn at once take the app's pages lease one after the other, and the one that waited reads the turn's record and the marker again once it holds the lease: it finishes, and proves, what the other left, and never reports finished a page the running app does not show. Never tell the maker to delete the marker or the turn record, or to drop the turn id, to get past an error. Under a turn that places a page, an unreadable base language refuses the upload with nothing written (without the flag the page is still written and the placement reported unfinished). The boundary: the record is only as good as its folder — a retry from another folder or machine, or after the store was erased or restored from an older copy, is unsupported and NOT detected. A host that lends the backend its own SDK passes `deps.turnBindings` (a store of `host/page-turn-store.js`'s shape that it keeps for the turn's lifetime and that every process retrying the turn shares, with reads that see every completed write) and `deps.turnCompilerIdentity` (the name of the compiler it lent); without the name a turn id is refused rather than bound to a compiler nobody named. The build (`sdk-build.js`, `build-model-app.js`) never passes a turn id.
+- **`genpage-upload.js --turn-id <guid> --app-dir <folder>`** is for a host or script that must be able to retry one complete page edit after losing its answer (a dropped connection, a crash, a timeout) without the page's conversation holding the edit twice, or that needs a stable id to correlate the edit by. Ordinary uploads do not pass it. Mint the id and keep it BEFORE the first send — never add one to a run whose answer was already lost — and retry with the same files, the same flags, the same `--app-dir` and the same receipt: the turn record lives in `<app folder>/.maker-workspace/turns` (keep it; it does not belong in source control), and binds the id to the complete request — content, data-source binding mode and publication included — so a reuse that asks for anything else is refused before anything is written (`GENPAGE_TURN_ID_REUSED`); a record that cannot establish the complete original request, such as an incomplete one an older version wrote, is refused too (`GENPAGE_TURN_STATE_INCOMPLETE`), kept as it is. A record bound before the vendored SDK core was last rebuilt names that build's page compiler: when the rebuild recorded that build's page compile as the same as its own (`identityAliases` in `scripts/vendor/cds-maker-sdk.provenance.json`, `compileEquivalent: true`), the same command again resumes the turn on its own record and intent; otherwise it is refused the same way (`GENPAGE_TURN_STATE_INCOMPLETE`, exit 1, the record kept): refused before any write, after the reads needed to identify the turn, also when that record wins the bind of a new run — never as another request, whose advice is to retry (`genpage-upload-prior-build-process.test.js` holds both to the earlier build's own runs, and each refusal's reads at the socket to the earlier build's own, raw and in the order sent). A new turn's `turn.intent`, and its record's request and intent hashes, differ from the ones the same command gave under the earlier build. A changed request needs a new id, and only once the unknown outcome of the old one is resolved. `--turn-id` needs `--app-dir`; `--app-dir` alone is still only the folder of the pages lease. A create retried under its id resumes the create its record names, so no second page is made. If an equivalent paused create reads the page as absent, it may retry under the saved page ID; absence does not prove the earlier request was never sent. The retry may send a create under the saved ID when the page reads absent. The retry is safe because the page ID and every file and message ID are keys in one change set: an earlier create that lands before the retry commits makes the retry collide, and the page is read back and adopted; one that lands after is rolled back whole. A page found under the ID is never created again: holding what was sent it is published as it is, another name or source is `GENPAGE_CREATE_DIVERGED` with nothing updated or published, and an unreadable one is an unknown outcome, not success. Limitation: when the page, its files and its turn messages were all deleted, nothing is left to collide with, and the retry makes the page again under the same ID (with a turn message left, its key collision rolls the whole retry back). An injected client without a raw batch post cannot record a two-message turn (`GENPAGE_TURN_NOT_ATOMIC`, nothing written); a one-message turn is then written one request at a time, the keyed page create first, so a failure part way can leave a partial page, which a retry neither creates again nor publishes - there is no atomic rollback on that path (`genpage-turn-real-bundle.test.js`). A `--draft` upload binds its page and its placement as drafts, so the same id cannot later publish them. Under a turn, a placement left unfinished is finished by the same command again even when the base marker beside `--code-file` is gone or was never written: the run reads the app's published navigation, and publishes the app when it does not show the page. It is finished only on proof — when the published navigation cannot be read back after that publish, the answer is `GENPAGE_APP_PUBLISH_UNPROVEN` (exit 1), the marker stays unfinished and the same command again reads it again; and a placement failure under a turn carries the backend's `code`. Without `--turn-id` such a read failure stays a warning on a finished answer, as before. Two runs of the same command under one turn at once take the app's pages lease one after the other, and the one that waited reads the turn's record and the marker again once it holds the lease: it finishes, and proves, what the other left, and never reports finished a page the running app does not show. Never tell the maker to delete the marker or the turn record, or to drop the turn id, to get past an error. Under a turn that places a page, an unreadable base language refuses the upload with nothing written (without the flag the page is still written and the placement reported unfinished). The boundary: the record is only as good as its folder — a retry from another folder or machine, or after the store was erased or restored from an older copy, is unsupported and NOT detected. A host that lends the backend its own SDK passes `deps.turnBindings` (a store of `host/page-turn-store.js`'s shape that it keeps for the turn's lifetime and that every process retrying the turn shares, with reads that see every completed write) and `deps.turnCompilerIdentity` (the name of the compiler it lent); without the name a turn id is refused rather than bound to a compiler nobody named. The build (`sdk-build.js`, `build-model-app.js`) never passes a turn id.
 - **The pages lease.** `add-to-app` and `remove-from-app` write an app's navigation the way a build's pages phase does, so they hold the same pages lease (`host/standalone-page-lease.js`) for the whole edit, in `<app folder>/.maker-workspace` — `--app-dir <folder>`, default the current folder — and the app's build lease with it (taken first, as a build takes them), because a build's views and charts phases, which can leave managed debt the edit must see, run outside its pages lease. While a build of the app, or another edit of it from that folder, holds either lease, the command refuses with `build-locked` or `pages-locked` (exit 1, `outcome: "nothing"`) instead of interleaving its writes, and a build started during the edit is refused at once with `build-locked`: wait for the other run to finish and run again, and pass `--app-dir` when the command is not run from the build's folder. The edit takes the lease before it reads or writes anything, so its refusal wrote nothing; a full build takes the lease only at its pages phase, so a build halted `pages-locked` wrote no page but its earlier phases may already have saved theirs (the next build reconciles them). The lease costs one read (the app's unique name, which names the lock; an app not found, or a read of the name that fails, → `GENPAGE_APP_LEASE_UNRESOLVED`, `outcome: "nothing"`, nothing written). It is a single-machine advisory lock, not a compare-and-swap on the service: an edit from another folder or machine is not serialised with it.
 - **`prepare-compiler-refresh`** is only for a page the maker NAMES whose loops over a Map, a Set or a string misbehave after it was built by an older version — the SDK keeps a page's compiled output while its source is unchanged, so re-uploading the same source compiles nothing. It reads the page once, checks that `--file` holds what the page holds (and, with `--expected-base-sha256`, that the page still holds the source the review was made against), appends one comment line (`// model-apps compiler refresh: iterator-v1`, `host/compiler-refresh.js`), checks the source parses before and after, and prints the diff, the proposed source and both hashes; `--output-file` writes the proposed source (never over `--file`, which is a usage error). It writes nothing to the environment. Show the maker the one-line diff, get approval, then upload the proposed source the ordinary way (`genpage-upload.js`, which takes the pages lease when given `--app-id`). Nothing picks pages for a refresh — no output proves which compiler made a page — so never run it in bulk. Refusals (exit 1, `outcome: "nothing"`): `COMPILER_REFRESH_SOURCE_UNREADABLE`, `COMPILER_REFRESH_BASE_MISMATCH` (download and review again), `COMPILER_REFRESH_PARSE_FAILED`, `COMPILER_REFRESH_MARKER_UNPROVEN` (the source already carries the line and the CLI has no receipt that proves the page was compiled from it — make a new reviewed source revision instead).
 - **Preparing a page without deploying it** is a library call, not a verb: `host/prepare-genpage.js` `prepareGenpage({ source, name?, config?, bindings?, navigation?, runtimeTypes? }, { typescript? })` hashes and checks a page exactly as create and update do, with the caller's compiler when one is given (`engine/features/pages/typescript-provider.js`; the build passes `deps.typescript` through). Every `genpage.js` verb talks to an environment (`--env`), so a verb with none is not added.
@@ -6037,12 +6036,15 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   step fails the PR.
 
 **The vendored SDK lives in a separate repo.** The Dataverse mechanics are in
-that repo's `packages/cds-maker-sdk` package. This plugin
+that repo's SDK package. This plugin
 ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the SDK's
-core (`cds-maker-sdk.v2.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
-(`cds-maker-sdk.node.cjs`), declarations (`cds-maker-sdk.d.ts`) and `cds-maker-sdk.provenance.json`. The older
-single-file v1 bundle is no longer vendored (a test fixture keeps the request trail it sent). The core's file name keeps its
-`v2`: the committed adapters `require` it by that name, so it changes only with a re-vendor that rebuilds them. The SDK
+core (`cds-maker-sdk.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
+(`cds-maker-sdk.node.cjs`), declarations (`cds-maker-sdk.d.ts`) and `cds-maker-sdk.provenance.json`. The retired
+single-file bundle is no longer vendored (a test fixture keeps the request trail it sent), and its name `cds-maker-sdk.cjs` is
+not reused. One SDK is vendored, so no file name, banner or build flag carries a version (`sdk-version-label-sweep.test.js`: one
+matcher over every tracked path name and every tracked file's raw bytes, in any extension and binary ones too, with nothing parsed
+or decoded; a tracked file missing on disk fails, and each exception names its file, rule, line number, line text and count, so an
+edit above an excepted line moves it and updates its exception's line number in the same change). The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring).
@@ -6053,7 +6055,7 @@ Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer need
   TypeScript, rollup, ESLint (with the parser its lock pins) and `@types/node` its `package-lock.json` pins; the build loads them
   from that folder. Its scratch folders live in that folder's gitignored `.work/`, so the SDK's own build steps, which look for
   ESLint from the package folder upwards, find this locked install and no other; the build refuses if they load another.
-- **A git clone of the SDK's repository** (`<sdk-checkout>`), given as `--sdk <sdk-checkout>` or in `MAKER_SDK_ROOT`, with `git`
+- **A git clone of `<sdk-repo>`** (`<sdk-repo>` stands for the repository that holds the SDK package; `<sdk-checkout>` is the clone), given as `--sdk <sdk-checkout>` or in `MAKER_SDK_ROOT`, with `git`
   on the `PATH`. The build reads the checkout's `rush.json` and the SDK package's own `package.json`. It refuses a checkout
   with uncommitted changes in what it builds (exit 5) or one with no readable commit (exit 4). `--allow-unreproducible` lifts
   both for a local experiment, and a build made with it must not be committed.
@@ -6066,59 +6068,96 @@ Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer need
   build resolves them from `<deps-dir>/node_modules` and records each version from `<deps-dir>/package-lock.json`. The
   committed `cds-maker-sdk.provenance.json` lists the versions it used under `thirdPartyPackages`.
 - **To build from the checkout's `lib/` instead** (no `--from-src`): the SDK built and tested first, from
-  `<sdk-checkout>/packages/cds-maker-sdk`, with `npm run build`, `npm test` and `npm run lint` (Node 20). A `lib/` older than
+  the SDK package's folder in the checkout, with `npm run build`, `npm test` and `npm run lint` (Node 20). A `lib/` older than
   the newest `.ts` under `src/` is refused (exit 3).
-- **The committed bundle (SDK commit 4e3a1001250e121cacee3325c9691cbe65245804)** also needs
-  `--adapter-private-copy utils/hostCapabilities`, because its Node adapters import that stateless core module. The
-  provenance does not record that flag, so give it to every rebuild and `--check` of that commit.
-- **To write `scripts/vendor/`** (not for `--check` or `--out`): `--prior <prior-checkout>`, a checkout of this repository at
-  the commit whose vendored files are being replaced, with its own `_vendor-build` install (`npm ci` there). The build first
-  rebuilds that commit's files with that commit's build script and refuses unless they are its committed bytes; it then keeps
-  that core's spelling for every SDK error class (`errorConstructorNames` in the provenance), and records the prior
-  page-compiler identity in `identityAliases`, marked `equivalent` only when the compile evidence of both builds agrees (see
-  "The SDK's hosting steps" below).
+- **The committed bundle (SDK commit c46595334094935b9b01d8e4a4f223f4eea621c1)** also needs
+  `--adapter-private-copy hostCapabilities`: its Node adapters import that core module, and the functions they use from
+  it are stateless. The flag names the module by its file name alone; the build resolves it to the one module the core and the
+  adapters both bundle under that name, and refuses a path, a name that matches no such module, or one that matches several. The provenance does not record that flag, so give it to every rebuild and `--check` of that commit.
+- **The shipped builds** are read, not rebuilt: nothing to install or check out for them, only their commits in this clone's
+  object store (a shallow clone fetches each by its hash: `git fetch --depth=1 origin <commit>`). `scripts/_vendor-build/shipped-builds.json`
+  lists each build that shipped in a plugin release, newest first, by three pins: its plugin commit (`pluginCommit`), the sha256
+  of its core's raw blob (`coreSha256`), and the digest of its error-constructor record (`errorConstructorNamesSha256`, the sha256
+  of the record's canonical JSON, so the file's line endings do not move it), with where that record is
+  (`errorConstructorNamesFrom`). `shipped-builds.js` reads everything else from the commit with git (`git cat-file blob`), never
+  from the working tree or an installed toolchain: its core, Node adapters, provenance and vendored TypeScript; its compile
+  evidence (the four values below); and its full stored identity, from that commit's own host compiler-identity module evaluated
+  over that commit's blobs (a `require` it makes resolves only inside the commit's plugin tree, or to a Node built-in). The error-
+  constructor record is `{ <constructor identity digest>: { spelling, instanceName, instanceConstructorName } }`, the three names
+  the build's shipped core gives each SDK error class: for a build whose provenance records them (`errorConstructorNames`,
+  measured by its own vendor build against the core it shipped and verified by its `--check`) it is read from there
+  (`"provenance"`); for the release before builds recorded them it is the committed
+  `scripts/_vendor-build/error-names/<commit>.json` (`"record"`), measured once from a clean rebuild of that commit whose
+  core was byte-identical to its released blob. A commit the store does not have, a core that is not its pin (or not the core its
+  provenance and identity name), a record that is missing, malformed or not its pin, or a list entry that is not exactly those four
+  keys, refuses before the SDK is read; nothing falls back to another build's record, in particular never to the one this build
+  measures. The newest record gives the spelling of every SDK error class, and the build refuses unless the names it measures on
+  its own core are that record, entry for entry (`errorConstructorNames` in the provenance). `identityAliases` holds one alias
+  per distinct non-current identity: each page-compiler identity the shipped builds gave a turn, exactly as its turns stored it,
+  that is not this build's, field for field, is one entry `{ identity, compileEquivalent, evidence: { prior, current } }`, with the
+  compile evidence of both builds and `compileEquivalent` true only when all four of its values agree (see "The SDK's hosting
+  steps" below). Two shipped builds with one identity are one entry (and must have the same evidence, or the build refuses); a
+  shipped build whose identity is this build's is not an alias of itself. The check verifies each alias directly against this
+  build. An unshipped intermediate identity is not added. The retired `--prior`, `--prior-deps` and
+  `--prior-adapter-private-copy` flags are refused.
+- **When a build ships** in a plugin release, add it at the top of `shipped-builds.json` in the change that next re-vendors the
+  SDK: its plugin commit, the sha256 of its `cds-maker-sdk.core.cjs` blob at that commit, `"errorConstructorNamesFrom":
+  "provenance"`, and the digest of its provenance's `errorConstructorNames` (`errorNamesDigest` in `shipped-builds.js`); add the
+  commit to the workflow's `fetch-shipped-builds` step (a test holds the step to the list). A build that never shipped is not
+  listed: no maker's turn can have been paused under it.
 
-The commands below run from the repository root:
+The next uptake is one command, then the same command with `--check`, both from the repository root:
 
 ```bash
-# Check that the committed files are reproduced from their recorded commit. The build runs in a scratch folder and
-# writes nothing in the repository: exit 0 = reproduced, 1 = a difference (one line each).
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
-  --from-src --deps <deps-dir> --commit 4e3a1001250e121cacee3325c9691cbe65245804 \
-  --codes-table <table.ts> --codes-catalog <catalog-dir> \
-  --adapter-private-copy utils/hostCapabilities --check
-
-# Re-vendor at another SDK commit. This rewrites the three SDK files in scripts/vendor/,
-# cds-maker-sdk.provenance.json and evals/model-apps/sdk/cds-maker-sdk.codes.json. Add
-# --adapter-private-copy <module> only if the build asks for it, and repeat the flag for each module.
+# Re-vendor at an SDK commit. This rewrites the three SDK files in scripts/vendor/ and cds-maker-sdk.provenance.json,
+# evals/model-apps/sdk/cds-maker-sdk.codes.json, the engine's pin of the safe codes (engine/sdk-safe-codes.json) and
+# pcf's copies of the core and its provenance (plugins/pcf/scripts/vendor/). The shipped builds are read from their commits;
+# keep --adapter-private-copy (a module's file name) for as long as the build asks for it, and repeat the flag for each module.
 node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
   --from-src --deps <deps-dir> --commit <sha> \
-  --codes-table <table.ts> --codes-catalog <catalog-dir> --prior <prior-checkout>
-# Then run the same command with --check added; it must exit 0. With --out <dir>, the build is also copied to <dir>
-# after it runs. A folder that holds committed SDK files is refused.
+  --codes-table <table.ts> --codes-catalog <catalog-dir> \
+  --adapter-private-copy hostCapabilities
 
-# Copy the core and its provenance into pcf as byte copies, then confirm that every copy matches.
-cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json \
-  plugins/pcf/scripts/vendor/
-node scripts/validate-plugin-copies.js
-# Commit the rebuilt files, the code table and the pcf copies together.
+# Check: the same command with --check added. The build runs in a scratch folder and writes nothing in the repository:
+# exit 0 = every committed file, every provenance field but its build time, the pcf copies, the code table and the pin are
+# reproduced; 1 = a difference (one line each). A committed file that is missing, not JSON or of the wrong shape is a difference.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
+  --from-src --deps <deps-dir> --commit <sha> \
+  --codes-table <table.ts> --codes-catalog <catalog-dir> \
+  --adapter-private-copy hostCapabilities --check
+# With --out <dir> instead, the build is only copied to <dir> after it runs. A folder that holds
+# committed SDK files is refused. Commit everything the re-vendor wrote together; its git diff is the review, a changed
+# pin line included (it changes what a safe envelope says). A new difference in what the SDK does stops for review.
 ```
 
-**The SDK's hosting steps.** The build applies the build-time steps the SDK's own hosted build applies, read from the SDK's
-inventory script at the vendored commit and registered in its order: the redirect of its telemetry package to the SDK's shim,
+**The SDK's hosting steps.** The build applies the build-time steps the SDK's own hosted build applies, as pinned for the SDK's
+inventory script at the vendored commit and registered in the pinned order: the redirect of its telemetry package to the SDK's shim,
 the unbundled seam, the host-globals binder (with this build's adapter that hands it the TypeScript sources), the load-time timer
 step and the designer UUID step. With them the core reads `window`, `navigator`, `document` and the XML parser through the SDK's
-stand-in, live, and only when a call needs them; it loads in a plain V8 realm and writes no global, and neither the core nor the
-Node adapters install anything on the process. Before anything is written the build holds the result to: the registered steps
-equal the inventory (an added, missing, reordered or unlisted step fails); a redirected package and its subpaths resolve only to
+stand-in, live, and only when a call needs them; it loads with nothing installed and writes no globals; optional probes find
+absent values (each probe pinned, at load and per operation, by `engine/tests/bare-core-operation.test.js`); and neither the core nor the
+Node adapters install anything on the process. The inventory script is never parsed and never run: `_vendor-build/hosting-steps.js`
+`INVENTORIES` pins the sha256 of its bytes (each CRLF read as LF, nothing else normalised) to the ordered factories, each with its
+module, that a maintainer read from it at that commit. An inventory whose hash is not pinned refuses the build before any of the
+SDK's scripts is loaded. That is the stated cost: any upstream edit to the inventory, even one that changes nothing the build
+applies, stops the vendor build until a maintainer reads its diff from a pinned one and pins its new hash with the list it applies.
+The guards of this build (the pinned inventory, the version-label sweep, the compile evidence and the byte checks) hold against
+accidental drift in this repository, real changes in the SDK and its build pipeline, and tool or build output nobody measured;
+they assume the JavaScript built-ins are unmodified, and a label
+deliberately disguised or computed at run time is outside what they read. Each factory is then taken from
+the module the pinned entry names, which must be the one this build's adapter was written for. Before anything is written the build
+holds the result to: the plugin objects esbuild was handed are the ones the pinned factories made, in the pinned order (an added,
+missing, reordered, substituted or unlisted step fails, and so does another object carrying a step's name); a redirected package and its subpaths resolve only to
 the shim; no bundled input comes from the tool's own install; the shipped minified core reads no free name but the ones
-`_vendor-build/production-scan.js` lists for the module it attributes the read to through the source map; every SDK error class
-keeps the prior core's `name` and `constructor.name`; the core loads no module and the adapters carry no second copy of a core
-module. The provenance records digests only: the steps (`hostingSteps`), the page-compile evidence of the core and the adapters
-(`compilerEvidence`: the compiled closure, its dependencies and import edges, every build option esbuild was handed, and the
-vendored TypeScript compiler hashed from its unpacked bytes), the error class spellings and the identity aliases; `--check`
-compares them too. A rebuild keeps the replaced build's aliases only when its core, Node adapters and TypeScript compiler are all
-the same.
+`_vendor-build/production-scan.js` lists for the module it attributes the read to through the source map (an SDK module is named there by its role, resolved from the build's own inputs to exactly one module, or the build refuses); every SDK error class
+keeps the prior core's `name` and `constructor.name`; the core loads no module. The adapters may privately copy only explicitly allowed modules; shared runtime identities come from the core. The provenance records digests only: the steps (`hostingSteps`), the page-compile evidence of the core and the adapters
+(`compilerEvidence`: four values - the sha256 of the shipped core's raw bytes, the sha256 of the shipped Node adapters' raw bytes,
+the vendored TypeScript compiler's version and the sha256 of its unpacked bytes; an alias is equivalent only when all four agree,
+and evidence that is missing or malformed on either side stops the build, with no manual override), the error class spellings and
+the identity aliases; `--check` compares them too, against aliases it computes again from the shipped builds it rebuilds. The cost
+of comparing whole artifacts is accepted on purpose: a future uptake that changes any shipped byte of the core or the adapters
+records its prior build as "not equivalent", and a page turn paused under that build is refused with the advice to start it again.
+The source maps the build makes are used only by the error-name and free-read checks, not as evidence.
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
@@ -6168,8 +6207,8 @@ rebuilt bundle.
 **pcf copy sync.** The pcf plugin copies selected model-apps helpers and the vendored SDK bundle
 because plugin installs are isolated. `scripts/validate-plugin-copies.js` is the source of truth for
 that list and enforces it in both suites plus the every-PR metadata workflow. If you change one of
-those sources, copy the corresponding file into `plugins/pcf` in the same PR; re-vendor in model-apps
-first, then copy the resulting SDK bundle.
+those sources, copy the corresponding file into `plugins/pcf` in the same PR. The SDK core and its
+provenance are the exception: the re-vendor writes pcf's copies itself, and `--check` names one that differs.
 
 **Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js`
 writes `scripts/vendor/cds-maker-sdk.provenance.json` next to the bundle: the upstream SHA, whether

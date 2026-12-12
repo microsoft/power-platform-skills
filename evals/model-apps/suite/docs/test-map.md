@@ -11,11 +11,11 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1249 stamped files.
+1251 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 53 | 4 | 0 | 59 |
+| architecture | 2 | 0 | 54 | 4 | 0 | 60 |
 | build | 286 | 62 | 8 | 37 | 0 | 393 |
 | cli | 40 | 16 | 8 | 8 | 0 | 72 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 114 | 5 | 0 | 10 | 0 | 129 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 125 | 4 | 8 | 8 | 0 | 145 |
+| hosts | 126 | 4 | 8 | 8 | 0 | 146 |
 | support | 49 | 4 | 6 | 1 | 0 | 60 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -79,6 +79,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/read-closure.test.js`
     - `scripts/tests/recordings-presence.test.js`
     - `scripts/tests/sdk-error-names.test.js`
+    - `scripts/tests/sdk-version-label-sweep.test.js`
     - `scripts/tests/skill-markdown-intact.test.js`
     - `scripts/tests/vendor-build-check.test.js`
     - `scripts/tests/vendor-build-hosting-steps.test.js`
@@ -1258,6 +1259,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-error-codes-real-bundle.test.js`
     - `scripts/tests/sdk-options-real-bundle.test.js`
     - `scripts/tests/sdk-uptake-contract.test.js`
+    - `scripts/tests/sdk-uptake-observable-changes.test.js`
     - `scripts/tests/write-root-genpage.test.js`
     - `scripts/tests/write-root-node-evidence.test.js`
     - `scripts/tests/write-root-roles.test.js`

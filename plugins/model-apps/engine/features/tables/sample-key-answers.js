@@ -10,7 +10,7 @@ const { refusal } = require('../../support/refusal.js');
 // `foldedKeyAnswers(keyFold)` is a transport view, composed over entity-provision's countingWrites (whose verbs and other properties
 // it reads through). The SDK looks a group's rows up with ONE paged query, `<matchOn> eq '<v>' or ...`, reads every page, and then
 // matches what came back to each row by `String(v).toLowerCase()` only, the last returned row winning
-// (vendor/cds-maker-sdk.v2.core.cjs, seedRecordGraph):
+// (vendor/cds-maker-sdk.core.cjs, seedRecordGraph):
 //   I.set(String(returned[matchOn]).toLowerCase(), id)   ...   I.has(String(body[matchOn]).toLowerCase())
 // Dataverse compares under the environment's collation - the default one ignores case, accents and trailing spaces - so for a row
 // authored 'Cafe' it can return 'Cafe', 'CAFE' and 'Caf\u00e9' at once. Left to the SDK, the row would be matched by whichever of the

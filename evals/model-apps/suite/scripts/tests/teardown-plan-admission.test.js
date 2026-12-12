@@ -19,7 +19,7 @@ const appRead = require('../../../../../plugins/model-apps/engine/operations/app
 
 // The Node adapters first, in the order host/sdk-bundle.js loads them.
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
 const TARGET = 'https://contoso.crm.dynamics.com';

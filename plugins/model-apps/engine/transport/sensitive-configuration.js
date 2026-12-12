@@ -46,12 +46,12 @@
 // This module is the pure part: the wrapper, the pair check and the warning's wording. Listing a file-backed storage's folders
 // reads the disk, so that stays with the Node host (host/workspace-configuration-memory.js), which re-exports everything here.
 
-// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.v2.core.cjs, the workspace's kind -> folder map).
+// The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.core.cjs, the workspace's kind -> folder map).
 const SENSITIVE_FOLDERS = Object.freeze(['environment-variables', 'connection-references']);
 const METADATA_FOLDER = '.metadata';
 const LEGACY_COPY_CODE = 'WORKSPACE_LEGACY_CONFIGURATION_COPY';
 const KIND_NAME = { 'environment-variables': 'environment variable', 'connection-references': 'connection reference' };
-// The SDK's own deepEqual bound (vendor/cds-maker-sdk.v2.core.cjs, `deepEqual exceeded the maximum supported depth of 512`).
+// The SDK's own deepEqual bound (vendor/cds-maker-sdk.core.cjs, `deepEqual exceeded the maximum supported depth of 512`).
 const MAX_DEPTH = 512;
 
 const sensitive = (key) => Array.isArray(key)
@@ -75,7 +75,7 @@ function artifactOf(key) {
   return null;
 }
 
-// The SDK's structural equality of two parsed JSON documents (vendor/cds-maker-sdk.v2.core.cjs `deepEqual`): same keys and equal
+// The SDK's structural equality of two parsed JSON documents (vendor/cds-maker-sdk.core.cjs `deepEqual`): same keys and equal
 // values for objects, same length and equal items for arrays, `===` otherwise.
 function sameJson(a, b, depth = 0) {
   if (a === b) return true;

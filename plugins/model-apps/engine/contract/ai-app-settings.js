@@ -4,7 +4,7 @@
 // adds the reads that need an environment.
 
 // The PER-APP setting each AI feature writes - mirrors the SDK's internal `APP_SETTING` map (in the
-// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs; not exported, so it is restated here).
+// bundled scripts/vendor/cds-maker-sdk.core.cjs; not exported, so it is restated here).
 // These are deliberately DISTINCT from the org readiness gates in the SDK's `AI_GATE`: e.g. the
 // `nlSearch` org gate is the boolean `EnableNLGridSearch`, but the per-app setting is the numeric
 // `NLGridSearchSetting`. Verify must read the PER-APP setting, because that is what the build wrote
@@ -56,7 +56,7 @@ const AI_SETTING_CODEC = {
 const AI_FEATURE_KEYS = new Set(Object.keys(AI_APP_SETTING));
 
 // Upper bound for a per-app AI feature setting value. MIRRORS the SDK's internal `MAX_SETTING_VALUE` (in the
-// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range - validating against the
+// bundled scripts/vendor/cds-maker-sdk.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range - validating against the
 // same bound turns a mid-build abort into an up-front spec error naming the offending field.
 const AI_FEATURE_MAX_VALUE = 1000000;
 

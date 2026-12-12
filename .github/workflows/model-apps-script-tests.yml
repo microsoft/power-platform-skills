@@ -71,7 +71,7 @@ on:
             - "plugins/pcf/engine/contract/dataverse-origin.js"
             - "plugins/pcf/scripts/check-auth.js"
             - "plugins/pcf/scripts/resolve-interaction-mode.js"
-            - "plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs"
+            - "plugins/pcf/scripts/vendor/cds-maker-sdk.core.cjs"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/pcf/scripts/vendor/.gitattributes"
             - "plugins/pcf/scripts/tests/helpers/capability-ledger.js"
@@ -169,6 +169,22 @@ jobs:
             - name: fetch-cli-baseline-commits
               shell: bash
               run: git fetch --no-tags --depth=1 origin 8bbba80a64e16e2fbe3e2fe56ec9ef22c6c7a170 91e5124e714a784608f0589fa61571df224e3bcb
+
+            # The builds of this plugin that shipped (plugins/model-apps/scripts/_vendor-build/shipped-builds.json): a vendor build and its tests
+            # read each one's identity, compile evidence and files from its commit with git (shipped-builds.js), never rebuilding it. The
+            # checkout is shallow, so they are fetched by their hashes; run-tests.test.js holds this list to shipped-builds.json. In CI the
+            # tests FAIL without them rather than skip.
+            - name: fetch-shipped-builds
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
+
+            # The SDK the uptake replaced, for the paired selectors (scripts/tests/sdk-uptake-observable-changes.test.js): its SDK core,
+            # adapters and safe-code pin are read by blob id (helpers/uptake-parent-bundle.js) from a public commit whose tree holds
+            # them (the helper's SOURCE; a test checks this step names it). The checkout is shallow, so the commit is fetched by its
+            # hash. In CI the tests FAIL without it rather than skip.
+            - name: fetch-sdk-uptake-parent
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 2c9bff7be357924650a5bd9c4de2ab1631d0b96d
 
             # The xmldom the vendored SDK bundles, at the version its provenance records, for the strict XML reader's oracle test
             # (scripts/tests/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no

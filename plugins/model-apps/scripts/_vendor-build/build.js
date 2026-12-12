@@ -1,7 +1,6 @@
 /* Dev-only bundler: the Maker SDK (the package an SDK checkout holds) -> self-contained CJS the plugin vendors.
  * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --codes-table <file> --codes-catalog <dir>
  *      (or set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk; from source, add --from-src --deps <dir>); see build-sdk.js.
- *      --v2 is still accepted and changes nothing (the committed adapters' banner names it; see below).
  *      For a given commit, or a check that the committed files come from one: add --commit <sha>, --out <dir>, --check (below)
  * Not shipped. Re-run only when the SDK source changes.
  *
@@ -10,7 +9,7 @@
  * sdk-async-surface is the one to read first: it pins which SDK methods are asynchronous, and an
  * upstream change to that set is both silent and corrupting (see that file's header).
  *
- * esbuild is pinned to an EXACT version in package.json (no `^`) on purpose. The stub plugin below
+ * esbuild is pinned to an EXACT version in package.json (no `^`) on purpose. The stub plugin (build-plugins.js)
  * depends on esbuild's *internal* import-interop codegen (`__toESM` / `__copyProps`) - an
  * implementation detail with no compatibility guarantee, not a public API. That codegen does change
  * across releases: 0.24.2 -> 0.28.1 rewrote the CJS module wrapper to re-throw init errors on every
@@ -22,8 +21,27 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { makeWritesBlocking } = require('../host/output-redaction.js');
-const { readSdkPackage, stubFilter, rushFolders, checkStubRules } = require('./sdk-package.js');
+const { readSdkPackage, rushFolders, checkStubRules } = require('./sdk-package.js');
 
+// The retired version switch once chose the split build over a single-file bundle that is no longer vendored, then was accepted
+// and ignored. It is refused before the SDK is read, so a runbook that still passes it learns the switch is gone instead of building
+// on. Only that switch: any other flag this build does not know is not read, as before.
+const RETIRED_SWITCH = '--v2';
+if (process.argv.slice(2).includes(RETIRED_SWITCH)) {
+  makeWritesBlocking(process.stderr);
+  console.error(`REFUSING: ${RETIRED_SWITCH} is retired; the build has no switch that chooses the SDK files (build.js's header lists its flags)`);
+  process.exit(2);
+}
+// The retired flags that named a checkout of a shipped build to rebuild, and its tools. A shipped build is now read from its commit
+// with git and held to its pins (shipped-builds.js), and nothing of it is rebuilt, so a runbook that still passes one is refused the
+// same way. Only these: an unknown flag that merely resembles one is not read, as before.
+const RETIRED_PRIOR_FLAGS = ['--prior', '--prior-deps', '--prior-adapter-private-copy'];
+const retiredPrior = process.argv.slice(2).find((arg) => RETIRED_PRIOR_FLAGS.includes(arg));
+if (retiredPrior) {
+  makeWritesBlocking(process.stderr);
+  console.error(`REFUSING: ${retiredPrior} is retired; a shipped build is read from its commit and held to its pins in shipped-builds.json; nothing of it is rebuilt`);
+  process.exit(2);
+}
 const argSdk = (() => {
   const i = process.argv.indexOf('--sdk');
   if (i > -1) return process.argv[i + 1];
@@ -34,9 +52,7 @@ if (!argSdk) {
   console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk (see build-sdk.js for the other flags)');
   process.exit(2);
 }
-// The build writes the SDK's hosted core, its Node adapters and one declaration file (build-sdk.js). `--v2` once chose those over
-// a single-file bundle that is no longer vendored, and was then required; it is still accepted, and ignored, because the committed
-// adapters' banner (bytes the provenance pins, so not edited by hand) tells a maintainer to rebuild with `build.js --v2`.
+// The build writes the SDK's hosted core, its Node adapters and one declaration file (build-sdk.js); it has no switch that chooses them.
 // `--from-src` bundles the SDK's TypeScript sources (and its workspace dependencies' sources) directly, for a checkout
 // whose `lib/` folders were never built. The monorepo's own build needs its private package feed; esbuild strips types
 // file by file (every package compiles with `isolatedModules`), so the emitted JavaScript matches what the package's own
@@ -52,7 +68,8 @@ const argValues = (flag) => process.argv.flatMap((a, i) => (a === flag && i + 1 
 // written into this repository (build-sdk.js says what each is for):
 //   --codes-table <file>             the SDK's generated safe-error table (a .ts file)       required
 //   --codes-catalog <dir>            the folder of the SDK's error catalog area files        required
-//   --adapter-private-copy <module>  a further stateless core module the Node adapters may carry a copy of (repeatable)
+//   --adapter-private-copy <name>    a further stateless core module the Node adapters may carry a copy of, by its file name alone
+//                                    (`hostCapabilities`); the build resolves it from its inputs (build-sdk.js resolvePrivateCopies) (repeatable)
 const argCodesTable = argValues('--codes-table')[0] || null;
 const argCodesCatalog = argValues('--codes-catalog')[0] || null;
 const argAdapterPrivateCopies = argValues('--adapter-private-copy');
@@ -63,14 +80,10 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 //                      (a folder holding committed SDK artifacts, or a link to one of them, is refused: out-folder.js)
 //   --check            compare the build with the committed files (build-sdk.js checkDifferences): exit 0 when they are reproduced, 1
 //                      when anything differs; nothing in the repository is written
-//   --prior <checkout> a checkout of the build being replaced (with its own _vendor-build install), rebuilt first so this build keeps
-//                      its error constructors' spellings and records its compiler identity as an alias (prior-build.js). Required
-//                      for a build that writes vendor/.
 // With either, the build runs in a private scratch folder; a check compares from there, and --out receives a copy only afterwards.
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
 const argCommit = argValues('--commit')[0] || null;
-const argPrior = argValues('--prior')[0] || null;
 // An --out that holds committed artifacts (the plugin's vendor folder, the evals tree's code table, the PCF copies), under any alias,
 // or a link to one of their files, is refused here, before the SDK is read: a check that wrote over its references would compare a
 // drifted bundle with itself, and a plain --out would overwrite a tracked file. The copy rechecks (out-folder.js publishOut).
@@ -82,12 +95,23 @@ if (argOut) {
     process.exit(2);
   }
 }
+// Every shipped build (shipped-builds.json) is read from its commit and held to its pins before the SDK is read, so a list or a record
+// that does not hold refuses with the vendored files untouched: its identity is an alias this build decides afresh, and the newest
+// one's error-constructor record gives the names this build keeps (shipped-builds.js).
+let shipped;
+try {
+  shipped = require('./shipped-builds.js').shippedBuildsRead();
+} catch (error) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error(`REFUSING: ${error.message}.`);
+  process.exit(2);
+}
 if (argCommit && !FROM_SRC) {
   makeWritesBlocking(process.stdout, process.stderr);
   console.error('REFUSING: --commit builds from the commit\'s sources; add --from-src.');
   process.exit(2);
 }
-// Scratch folders (the materialised commit, a check's output, the prior build) are removed when the process ends, however it ends.
+// Scratch folders (the materialised commit, a check's output) are removed when the process ends, however it ends.
 // They live in this folder's gitignored .work/, not the system temp folder: the SDK's own hosting steps resolve their lint tool
 // from the package folder upwards (hosting-steps.js), and from here that walk reaches this folder's locked install and no other.
 const scratchDirs = [];
@@ -98,7 +122,9 @@ const scratch = (prefix) => {
   scratchDirs.push(dir);
   return dir;
 };
-process.on('exit', () => { for (const dir of scratchDirs) fs.rmSync(dir, { recursive: true, force: true }); });
+process.on('exit', () => {
+  for (const dir of scratchDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
 let atCommit = null;
 if (argCommit) {
   try {
@@ -289,77 +315,10 @@ if (ALLOW_UNREPRODUCIBLE) {
   console.warn('WARNING: --allow-unreproducible \u2014 this bundle must NOT be committed.');
 }
 
-// Transitive deps that are pulled in by the SDK's designer packages (which the headless SDK DOES
-// use for form/app/command serialization) but that are themselves pure UI / routing / telemetry /
-// localization infra never executed on our headless serialize/push path. They read browser globals
-// at import, bloat the bundle by ~10x, and some embed ownership metadata that must not ship in a
-// public repo. Stub them to chainable no-ops (same mechanism the shell-auth stub always used). The
-// SDK's designer and API packages and the third-party libraries it calls (graphql, lodash, axios,
-// uuid, crypto-js, xmldom) are deliberately NOT stubbed - the headless path genuinely uses them.
-// Which packages: sdk-package.js, which joins the stubbed names to the scope the checkout's SDK package has.
-const STUB_RE = stubFilter(sdkPackage.scope);
-const stubPlugin = {
-  name: 'stub-shell-auth',
-  setup(build) {
-    build.onResolve({ filter: STUB_RE }, (a) => ({ path: a.path, namespace: 'stub' }));
-    build.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
-      // A chainable no-op that satisfies EVERY import interop esbuild emits for a stubbed module:
-      //   const x = require('pkg'); x.foo; x(); new x();            (CJS require + property access)
-      //   import x from 'pkg'; new x.default();                     (esbuild __toESM default interop)
-      //   import { named } from 'pkg';                              (esbuild __copyProps named interop)
-      // `chain` is a callable+constructable Proxy that returns itself for any property. The module's
-      // export is a *function* whose [[Prototype]] is `chain`, so (a) it is itself callable/
-      // constructable and (b) any property access - including on __toESM's prototype-inheriting
-      // target - resolves through `chain`. `.default` (= the module export) stays constructable, so
-      // `new x.default()` no longer throws "not a constructor".
-      contents: `
-        var chain = new Proxy(function () { return chain; }, {
-          get: function (_t, k) { if (k === '__esModule') return false; if (k === Symbol.toPrimitive) return function () { return ''; }; return chain; },
-          apply: function () { return chain; },
-          construct: function () { return {}; }
-        });
-        var mod = function () { return chain; };
-        Object.setPrototypeOf(mod, chain);
-        module.exports = mod;
-      `,
-      loader: 'js',
-    }));
-  },
-};
-
-// Resolves the monorepo's own packages to their TypeScript sources (`--from-src`). The package graph is read from the
-// monorepo's project list, so a package is found by name wherever it lives; its built entry (`lib/x.js`, `lib-cjs/x.js`,
-// a root `index.js`) maps to the matching file under `src/`. A package that is not checked out fails the build by name
-// rather than being silently skipped.
-function workspaceSourcePlugin(root) {
-  const rushText = fs.readFileSync(path.join(root, 'rush.json'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  const folders = new Map(JSON.parse(rushText).projects.map((p) => [p.packageName, p.projectFolder]));
-  const first = (candidates) => candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
-  return {
-    name: 'workspace-src',
-    setup(build) {
-      build.onResolve({ filter: /^@[^/]+\/[^/]+/ }, (args) => {
-        const m = /^(@[^/]+\/[^/]+)(?:\/(.*))?$/.exec(args.path);
-        const folder = m && folders.get(m[1]);
-        if (!folder) return undefined;
-        const pkgDir = path.join(root, folder);
-        if (!fs.existsSync(path.join(pkgDir, 'package.json'))) {
-          return { errors: [{ text: `workspace package ${m[1]} is not checked out (${folder})` }] };
-        }
-        let sub = m[2];
-        if (!sub) sub = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).main || 'index.js';
-        sub = sub.replace(/^\.\//, '').replace(/\/$/, '').replace(/\.js$/, '');
-        sub = /^(lib|lib-cjs)(\/|$)/.test(sub) ? sub.replace(/^(lib|lib-cjs)/, 'src') : `src/${sub}`;
-        const base = path.join(pkgDir, sub);
-        const hit = first([`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx'), `${base}.js`]);
-        if (!hit) return { errors: [{ text: `no source for ${args.path} under ${folder}` }] };
-        return { path: hit };
-      });
-    },
-  };
-}
+// The stub and workspace-source plugins: build-plugins.js.
+const buildPlugins = require('./build-plugins.js');
+const stubPlugin = buildPlugins.stubPlugin(sdkPackage.scope);
+const { workspaceSourcePlugin } = buildPlugins;
 
 // The SDK is vendored as a hosted core plus Node adapters (and their declarations); see build-sdk.js.
 require('./build-sdk.js')
@@ -367,7 +326,7 @@ require('./build-sdk.js')
     esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
     nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
     codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
-    prior: argPrior ? path.resolve(argPrior) : null, priorOutDir: argPrior ? scratch('maker-sdk-prior-') : undefined,
+    shipped,
     outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-sdk.js').CODES_TABLE)) : undefined, check: CHECK,
   })
   .then(({ differences }) => {

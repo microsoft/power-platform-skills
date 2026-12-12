@@ -45,9 +45,9 @@ test('every exception is still needed: it exists and still holds a non-ASCII byt
 
 // Named here, not taken from the exceptions: an empty list must not make this check pass vacuously.
 const VENDORED_SDK = [
-  'plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+  'plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs',
   'plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs',
-  'plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+  'plugins/pcf/scripts/vendor/cds-maker-sdk.core.cjs',
 ];
 
 test('the vendored SDK files are ASCII, are not excepted, and are still the pinned bytes', () => {

@@ -12,10 +12,16 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
 - **Private work folder and stale locks:** securing the private work folder never opens it wider on the way; if it cannot be secured the message says so. A data fix takes over a lock left by a dead run on this machine.
 - **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
-- **Long lists use less memory:** Verifying app roles and downloading column details can use less memory on long lists, without changing the results.
+- **Long lists:** Verifying app roles and downloading column details use less memory; results are unchanged.
 - **Downloading an app uses less memory.**
 - **Large apps:** Rebuilding a large app uses less memory.
-- **Paused page edits:** If an update changes the page compiler, the upload keeps the paused edit's record and doesn't resend it. `/genpage` checks the saved page and app navigation without changing your app, then asks before starting a new edit.
+- Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
+- Repairs stop without resending throttled rows if the wait fails.
+- Repairs keep confirmed results if the clock or ID service fails afterward.
+- Repairs mark rows with unreadable write replies uncertain, not safe to retry.
+- Repairs reject invalid batch callbacks instead of ignoring them.
+- If you edit during or after push preparation, prepare again.
+- Internal: the SDK build no longer has a `--v2` switch.
 
 ## [2.30.0]
 

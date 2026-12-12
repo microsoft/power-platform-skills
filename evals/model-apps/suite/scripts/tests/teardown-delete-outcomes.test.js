@@ -898,8 +898,8 @@ test('the dry run says what today\'s apply deletes for a command bar — the onl
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 test('the vendored SDK\'s error classes and refusal words are classed as the stand-ins above', async () => {
   require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
-  const sdk = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
-  const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'), 'utf8');
+  const sdk = require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'));
+  const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.core.cjs'), 'utf8');
   const version = new sdk.VersionConflictError('securityRole', 'r-1', 'W/"7"', null, 'The role changed after its ownership was read; nothing was deleted.');
   assert.deepStrictEqual(await classifyRefusedDelete(version, { status: 0 }), { outcome: 'protected', cause: 'changed-since-read' });
   for (const [code, cause] of [['ARTIFACT_DELETE_NO_ETAG', 'version-unknown'], ['ARTIFACT_DELETE_UNVERIFIABLE', 'unverifiable'], ['COMMAND_TABLE_MISMATCH', 'table-mismatch'], ['COMMAND_ROW_NOT_IN_BAR', 'membership-changed']]) {

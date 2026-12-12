@@ -381,7 +381,7 @@ async function runFormPageEmbeds(spec, ctx = {}) {
 }
 
 // Whether a deployed form shows `pageId` as `embed` declares it - the verify side of a page placed on a form, which has no sitemap entry to
-// be checked by. Read from the form's own FormXML, in the shape the SDK writes (scripts/vendor/cds-maker-sdk.v2.core.cjs), for example
+// be checked by. Read from the form's own FormXML, in the shape the SDK writes (scripts/vendor/cds-maker-sdk.core.cjs), for example
 //   <tab name="tab_general">...<section name="section_general">...<rows>
 //     <row><cell><control id="new_name" datafieldname="new_name"/></cell></row>
 //     <row><cell id="{...}" rowspan="6"><control id="{...}" uniqueid="{8e1f...}" classid="{F9A8A302-...}"/></cell></row> ...

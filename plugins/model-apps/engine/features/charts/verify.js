@@ -15,7 +15,7 @@
 //
 // The deployed side is the PUBLISHED row (a plain read of savedqueryvisualization answers the published layer; sdk-build.js says so where it
 // reads a description), the same row the presence check found:
-//   datadescription, as the SDK writes it (its chart adapter, scripts/vendor/cds-maker-sdk.v2.core.cjs):
+//   datadescription, as the SDK writes it (its chart adapter, scripts/vendor/cds-maker-sdk.core.cjs):
 //     <datadefinition><fetchcollection><fetch mapping="logical" aggregate="true"><entity name="new_ticket">
 //       <attribute alias="agg_0" name="new_ticketid" aggregate="count" />
 //       <attribute alias="grp_0" name="new_status" groupby="true" />

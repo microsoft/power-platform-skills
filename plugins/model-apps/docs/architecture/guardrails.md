@@ -260,7 +260,7 @@ recorder to show what the driver does not reach. Both are for analysis and are n
 `architecture-engine-layers.test.js` checks files under `engine/` (not `engine/tests/`). It passes when
 the folder is absent or empty. Inside it:
 
-- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.v2.core.cjs`.
+- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.core.cjs`.
 - No `process`, `AsyncLocalStorage`, `Date.now()`, `performance.now()`, `Math.random()`, argument-less
   `new Date()`, or `require` with a computed argument.
 - No global that a bare V8 host lacks: `Buffer`, `new URL`, timers, `TextEncoder`/`TextDecoder`, `fetch`,

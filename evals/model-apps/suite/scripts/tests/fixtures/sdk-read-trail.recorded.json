@@ -1,5 +1,5 @@
 {
-  "description": "The read slice of helpers/sdk-read-slice.js as the facade's own members answered it. Recorded through the façade before callers moved; SDK bundle SHA-256 ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413 (cds-maker-sdk.v2.core.cjs). Recorded with record-sdk-read-trail.js. History: never re-recorded.",
+  "description": "The read slice of helpers/sdk-read-slice.js as the facade's own members answered it. Recorded through the façade before callers moved; SDK core bundle SHA-256 ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413. Recorded with record-sdk-read-trail.js. History: never re-recorded.",
   "reads": [
     {
       "read": "session.getManifest",

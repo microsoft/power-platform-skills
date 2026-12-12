@@ -13,7 +13,7 @@ const fs = require('node:fs');
 
 const PLUGIN = path.resolve(__dirname, '../../../../../../plugins/model-apps');
 require(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.node.cjs'));
-const corePath = require.resolve(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.v2.core.cjs'));
+const corePath = require.resolve(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.core.cjs'));
 const core = require(corePath);
 let window = null;
 const recorded = { download: [], plan: [] };

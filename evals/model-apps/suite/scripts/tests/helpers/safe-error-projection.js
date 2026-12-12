@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const NODE_FILE = 'cds-maker-sdk.node.cjs';
-const CORE_FILE = 'cds-maker-sdk.v2.core.cjs';
+const CORE_FILE = 'cds-maker-sdk.core.cjs';
 const UNKNOWN = { code: 'SDK_UNKNOWN_ERROR', message: 'The operation failed.' };
 // A message the projection must never carry: a thrown error's own words are not safe text.
 const PRIVATE_TEXT = 'private text the projection must not carry';

@@ -127,7 +127,7 @@ function spyThroughHost(port, names, seen) {
 // which is the same under either profile. `seen` gets each port call made through the adapter (spyThroughHost).
 async function readOpened(sdkHost) {
   require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-  const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   const appRead = require('../../../../../plugins/model-apps/engine/operations/app-read.js');
   const { admitNative, openNative } = require('../../../../../plugins/model-apps/engine/native-views.js');
   const host = createMemoryHost({ credentials: 'engine', sources: { form: 'files', files: {} }, staging: {} });
@@ -199,7 +199,7 @@ const step = (name, extra = {}) => steps.push({ name, loaded: loaded(), ...extra
     // The SDK core's exports are getters, so the core is put back in the module cache as a plain copy whose
     // createDataverseConnection records what each connection is handed (helpers/cli-sdk-host-probe.js does the same).
     require(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.node.cjs'));
-    const corePath = require.resolve(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.v2.core.cjs'));
+    const corePath = require.resolve(path.join(PLUGIN, 'scripts/vendor/cds-maker-sdk.core.cjs'));
     const core = require(corePath);
     const connections = [];
     const copy = {};

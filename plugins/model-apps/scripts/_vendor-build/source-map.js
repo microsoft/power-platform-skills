@@ -12,7 +12,9 @@
 // of a minified class or function.
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-function decodeMappings(map) {
+// `unmapped`: also return each 1-field segment (generated text the map gives no source for, such as esbuild's runtime helpers) as
+// `{ column, source: null }`, so a reader that partitions the output can tell where a module's text ends.
+function decodeMappings(map, { unmapped = false } = {}) {
   const lines = [];
   let source = 0;
   let line = 0;
@@ -39,7 +41,10 @@ function decodeMappings(map) {
           }
         }
         generated += fields[0];
-        if (fields.length < 4) continue;
+        if (fields.length < 4) {
+          if (unmapped) segments.push({ column: generated, source: null, line: null, originalColumn: null, name: null });
+          continue;
+        }
         source += fields[1];
         line += fields[2];
         column += fields[3];

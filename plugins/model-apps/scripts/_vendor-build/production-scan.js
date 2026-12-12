@@ -27,6 +27,17 @@ const { sourceMapLookup, normalisedSource } = require('./source-map.js');
  * The reason for each is the module's own: an environment probe guarded by `typeof`, or a host capability the SDK reads
  * through its own seam.
  */
+// SDK modules named by their role, not their path: resolveRoles finds each one from the build's inputs, so this file does not carry
+// one commit's module layout. Until a role is resolved (scanCore's `roles`), it matches no module and its reads fail.
+const HOST_CAPABILITY_SEAM = '<host-capability-seam>';
+const FEATURE_CLIENT = '<feature-flag-client>';
+// What each role's module, and only it, declares, in the text the source map carries: the module as the build's transform emitted it,
+// where a class declaration may have lost its `export` to an `export { ... }` list at the end (`class FeaturesClient {`).
+const ROLE_DECLARATIONS = Object.freeze({
+  [HOST_CAPABILITY_SEAM]: { declaration: /\bexport\s+const\s+DEFAULT_HOST\b/, what: "the SDK package's host-capability seam", declares: 'its default host' },
+  [FEATURE_CLIENT]: { declaration: /^[ \t]*(?:export\s+)?class\s+FeaturesClient\b/m, what: "the SDK's feature-flag client", declares: 'the feature-flag client class' },
+});
+
 const ALLOWED_FREE_READS = Object.freeze({
   // url-parse and lodash probe for a global object with `typeof self` / `typeof global`.
   self: ['<deps>/url-parse/index.js', '<deps>/lodash/_root.js', '<deps>/lodash/lodash.js'],
@@ -35,15 +46,36 @@ const ALLOWED_FREE_READS = Object.freeze({
   define: ['<deps>/compare-versions/index.js'],
   // xmldom's SAX bridge reads `java` only in the branch for a Rhino host's character arrays (never for a JavaScript string).
   java: ['<deps>/@xmldom/xmldom/lib/dom-parser.js'],
-  // The SDK's host-capability seam reads the timer and URL functions a host provides (the SDK's hosting guide's minimum).
-  setTimeout: ['<sdk>/packages/cds-maker-sdk/src/utils/hostCapabilities.ts'],
+  // The SDK package's host-capability seam reads the timer and URL functions a host provides (the SDK's hosting guide's minimum).
+  setTimeout: [HOST_CAPABILITY_SEAM],
   // The feature client clears the timer it set through the stand-in's `window.setTimeout`: read only on that call path, after a
   // host timer was used, never at load.
-  clearTimeout: ['<sdk>/packages/cds-maker-sdk/src/utils/hostCapabilities.ts', '<sdk>/packages/shell-settings/src/Features/FeaturesClient.ts'],
-  URL: ['<sdk>/packages/cds-maker-sdk/src/utils/hostCapabilities.ts'],
-  // The schema family probes `typeof structuredClone` and takes its own copy where the host has none (a bare realm).
-  structuredClone: ['<sdk>/packages/cds-maker-sdk/src/composition/families/schema.ts'],
+  clearTimeout: [HOST_CAPABILITY_SEAM, FEATURE_CLIENT],
+  URL: [HOST_CAPABILITY_SEAM],
+  // The seam's clone function probes `typeof structuredClone` and takes the caller's copy where the host has none (a bare realm).
+  // SDK commit 934f038c5ae5 moved the probe there from the schema family, so the family no longer reads it.
+  structuredClone: [HOST_CAPABILITY_SEAM],
 });
+
+/**
+ * The module a role is, resolved from the build's own inputs (the core's source map, which carries each module's text): the one
+ * SDK module that makes the role's declaration (the seam: `export const DEFAULT_HOST`; the feature-flag client: its class
+ * declaration). Not one, or more than one, is refused: the allowance would otherwise name a module the build did not take, or the
+ * wrong one.
+ */
+function roleModule(map, role, { sdkRoots = [] } = {}) {
+  const { declaration, what, declares } = ROLE_DECLARATIONS[role];
+  const sources = map.sources || [];
+  const contents = map.sourcesContent || [];
+  const found = sources.map((s, i) => [normalisedSource(s, { sdkRoots }), contents[i]])
+    .filter(([mod, text]) => mod.startsWith('<sdk>/') && typeof text === 'string' && declaration.test(text))
+    .map(([mod]) => mod);
+  if (found.length !== 1) throw new Error(`${what} is ${found.length ? `ambiguous (${found.join(', ')})` : 'not in the core'}: one module must declare ${declares}`);
+  return found[0];
+}
+const hostCapabilitySeam = (map, options) => roleModule(map, HOST_CAPABILITY_SEAM, options);
+// Every role the allowance names, each resolved to its one module.
+const resolveRoles = (map, options) => Object.fromEntries(Object.keys(ROLE_DECLARATIONS).map((role) => [role, roleModule(map, role, options)]));
 
 // The host-globals stand-in is where the bound names are read, with `typeof` guards, live from the host: any free read in it is
 // its job. It is matched by its path in the SDK package.
@@ -93,9 +125,9 @@ function freeReferences(code, { Linter } = require('eslint')) {
  * The free reads of a core that are not allowed, one line each; empty when every one is.
  * @param {{ code: string, map: object, options: object, sdkRoots?: string[], mapped?: object, allowed?: object, standIn?: string }} input
  *   `mapped`: the text the map was written for and an offset translator, when the scanned bytes were patched after the build
- *   (error-names.js holdErrorNames)
+ *   (error-names.js holdErrorNames); `roles`: the module each role in the allowance is (HOST_CAPABILITY_SEAM: hostCapabilitySeam)
  */
-function scanCore({ code, map, options, sdkRoots = [], mapped = null, allowed = ALLOWED_FREE_READS, standIn = STAND_IN, entry = ENTRY, eslint }) {
+function scanCore({ code, map, options, sdkRoots = [], mapped = null, allowed = ALLOWED_FREE_READS, standIn = STAND_IN, entry = ENTRY, roles = {}, eslint }) {
   const refusal = productionRefusal(options);
   if (refusal) return { problems: [refusal], reads: [] };
   const lookup = sourceMapLookup(mapped ? mapped.code : code, map);
@@ -112,7 +144,7 @@ function scanCore({ code, map, options, sdkRoots = [], mapped = null, allowed = 
     reads.push({ name: ref.name, module, write: ref.isWrite });
     if (module === standIn) continue;
     if (ref.name === 'module' && !ref.isWrite && (module === entry || module === UNATTRIBUTED)) continue;
-    const where = Object.prototype.hasOwnProperty.call(allowed, ref.name) ? allowed[ref.name] : null;
+    const where = Object.prototype.hasOwnProperty.call(allowed, ref.name) ? allowed[ref.name].map((m) => (Object.prototype.hasOwnProperty.call(roles, m) ? roles[m] : m)) : null;
     if (module === UNATTRIBUTED) problems.push(`the core reads the free name ${ref.name} where the source map attributes it to no module`);
     else if (ref.isWrite) problems.push(`${module} writes the free name ${ref.name}`);
     else if (!where) problems.push(`${module} reads the free name ${ref.name}, which the core may not read`);
@@ -121,4 +153,4 @@ function scanCore({ code, map, options, sdkRoots = [], mapped = null, allowed = 
   return { problems: [...new Set(problems)].sort(), reads };
 }
 
-module.exports = { scanCore, productionRefusal, freeReferences, ALLOWED_FREE_READS, STAND_IN, ENTRY };
+module.exports = { scanCore, productionRefusal, freeReferences, hostCapabilitySeam, resolveRoles, roleModule, ALLOWED_FREE_READS, HOST_CAPABILITY_SEAM, FEATURE_CLIENT, STAND_IN, ENTRY };

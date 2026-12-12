@@ -1,12 +1,12 @@
 'use strict';
-// The SDK bundle the plugin runs on: the vendored SDK - the hosted core (vendor/cds-maker-sdk.v2.core.cjs, which requires
+// The SDK bundle the plugin runs on: the vendored SDK - the hosted core (vendor/cds-maker-sdk.core.cjs, which requires
 // nothing) and its Node adapters (vendor/cds-maker-sdk.node.cjs: the file-system workspace store and the compiler loader) -
 // with the retired SDK's call shape the plugin's callers still use, `createMakerSdk(options)`, rebuilt over it by the compatibility entry
 // (engine/transport/sdk-facade.js).
 //
 // Load order: the adapters are required first, as they always were. The core no longer needs it - it is built with the SDK's own
-// hosting steps and loads in a plain V8 realm, installing nothing on the process - but keeping the order keeps the moment each file
-// is evaluated (and so any environment read at load) where it was.
+// hosting steps, so it loads with nothing installed and writes no globals (optional probes find absent values) - but keeping the
+// order keeps the moment each file is evaluated (and so any environment read at load) where it was.
 //
 // Every other export is the core's or the adapters' own - the error classes above all - so an `instanceof SdkError` in the plugin
 // and the errors the SDK throws come from the same file (the adapters re-use the core's errors). The retired v1 bundle is no longer
@@ -26,7 +26,7 @@
 // SDK's own turns off its check that an IPv6 instance host is written canonically. The command line keeps the SDK's own four until
 // that change is made on purpose.
 const nodeAdapters = require('../vendor/cds-maker-sdk.node.cjs');
-const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const core = require('../vendor/cds-maker-sdk.core.cjs');
 const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
 const createMakerSdk = createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) });

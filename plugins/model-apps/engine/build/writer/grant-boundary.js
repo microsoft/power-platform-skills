@@ -8,7 +8,7 @@
 //     memory beside `createdTables`) exempts a grant on it from an approval key;
 //   * a table can be replaced while a call runs (the SDK reads its privilege metadata, then sends), so each needed incarnation is read
 //     again immediately before the privilege request is let through. That is a check at the boundary, not an atomic server guarantee;
-//   * the vendored SDK's `createPersonaRole` (cds-maker-sdk `SD`) can select a different role after a failed create and then replaces
+//   * the vendored SDK's `createPersonaRole` can select a different role after a failed create and then replaces
 //     its privileges and adds memberships before it returns, so its answer is checked too late. Each persona call therefore runs over
 //     its own transport view (`sdk.withTransport`) that lets through only the writes admission allowed, bound to the admitted reusable
 //     role id or to the id this call's own single role POST was acknowledged with, and closes for good at its first refusal, even if the
@@ -279,7 +279,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
     const record = calls.personas.find((p) => lower(p.name) === lower(roleName));
     const members = record ? record.members : [];
     const state = { closed: false, reason: undefined, createSent: false, createUnconfirmed: false, boundId: binding && binding.kind === 'reuse' ? binding.roleId : undefined, replaced: false };
-    // A new role with no privilege at all gets no replacement from the SDK (`CPe` returns early), and so may be assigned at once.
+    // A new role with no privilege at all gets no privilege replacement from the SDK (it returns early), and so may be assigned at once.
     const needsReplacement = !binding || binding.kind === 'reuse' || members.length > 0;
     // Who the role is assigned to is the admitted record's, never the spec object's: `assignTo` lists bare GUIDs, which the SDK may
     // receive braced; compared bare, in lower case.
@@ -350,7 +350,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision }) {
         if (needsReplacement && !state.replaced) refuse('a membership before the role\'s privileges were set');
         if (!(kind === 'teams' ? teams : users).has(lower(member[2]))) refuse('a membership the spec does not declare');
         const root = apiRootOf(path);
-        // The SDK names the role absolutely (cds-maker-sdk `APe`: `{ "@odata.id": "<instance>/api/data/v9.2/roles(<id>)" }`), on the
+        // The SDK's role membership request names the role absolutely (`{ "@odata.id": "<instance>/api/data/v9.2/roles(<id>)" }`), on the
         // origin the membership is sent to.
         const expected = root ? `${root}/roles(${state.boundId})` : undefined;
         return forward(state, transport, path, body, options, (snap) => {

@@ -134,7 +134,7 @@ function engineTelling(tell, { diagnostics = 'full' } = {}) {
 function nativeRead(run, onWarning) {
   const { createMemoryHost } = require('./helpers/memory-host.js');
   require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs'));
-  const core = require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs'));
+  const core = require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs'));
   const host = createMemoryHost({ credentials: 'engine', sources: { form: 'files', files: {} }, staging: {} });
   const sdk = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
   const invocation = { ports: { ...host.ports, sdk }, target: 'https://contoso.crm.dynamics.com', deadlineMs: host.time.now() + 600_000, maxResponseBytes: 1024 * 1024, app: { uniqueName: 'contoso_app' } };
@@ -1317,7 +1317,7 @@ test('the codes a failure keeps are a closed list, generated from the sites that
 test('a native teardown plan is read like any run: its own signed read, answered by a service that echoes the bearer and a credential', async () => {
   const { createMemoryHost } = require('./helpers/memory-host.js');
   require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.node.cjs'));
-  const core = require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs'));
+  const core = require(path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs'));
   const echo = `the service refused Authorization: Bearer ${TOKEN} and ${SHAPED_JWT}`;
   // (A refusal the client does not send again: a 5xx would wait on the host's clock for its retry.)
   for (const status of [403, 400]) {

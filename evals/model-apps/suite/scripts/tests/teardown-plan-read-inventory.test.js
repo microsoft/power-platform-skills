@@ -55,7 +55,7 @@ const TABLE_SETS = Object.freeze({
   sitemap: 'sitemaps',
   webresource: 'webresourceset',
 });
-// The targets each member of the preview's SDK facade requests inside the SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs). A member
+// The targets each member of the preview's SDK facade requests inside the SDK (scripts/vendor/cds-maker-sdk.core.cjs). A member
 // the facade exposes and this table does not name fails the test, so a widened facade is a decision about its reads.
 const SDK_MEMBERS = Object.freeze({
   // queryRecords(table, …): the table's metadata, then its entity set (TABLE_SETS), with continuation links when it pages.
@@ -509,7 +509,7 @@ test('the facade\'s members are the ones whose SDK reads are listed, and the SDK
   assert.ok(surface, 'the preview has a facade');
   const members = [...surface.members, ...(surface.dataverse ? ['dataverse'] : [])];
   for (const member of members) assert.ok(SDK_MEMBERS[member], `${member}: the facade exposes it, and its SDK reads are not listed here`);
-  const sdk = fs.readFileSync(path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs'), 'utf8');
+  const sdk = fs.readFileSync(path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs'), 'utf8');
   assert.ok(sdk.includes(`"/appmodules/${UNPUBLISHED_MULTIPLE}"`), 'the SDK reads an app\'s saved layer through RetrieveUnpublishedMultiple');
   assert.ok(sdk.includes('EntitySetName'), 'the SDK reads a table\'s entity set from its metadata');
 });

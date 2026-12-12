@@ -40,7 +40,7 @@ const { admitSelection, MAX_UNIQUE_NAME } = require('../../engine/read/app-selec
 
 // The step a failed preview names when the run stopped before any step was answered: the plan as a whole.
 const WHOLE_PLAN = '(teardown plan)';
-// The vendored SDK's words for an instance URL its connection binding refuses (scripts/vendor/cds-maker-sdk.v2.core.cjs).
+// The vendored SDK's words for an instance URL its connection binding refuses (scripts/vendor/cds-maker-sdk.core.cjs).
 const SDK_BINDING_REFUSAL = 'A connection binding needs an absolute http(s) instance URL with no path, query, fragment or credentials.';
 // The engine's version when this plugin's own cannot be read and the spec declares no minimum (runPlan): the lowest there is.
 // A version the contract compares by its digits is handed on as that (comparablePluginVersion), never as this.

@@ -36,7 +36,7 @@ async function inWorld(fn) {
   const made = [];
   // Every backend of one world binds turn ids in the same folder, through a store object of its own: what one backend (or process) bound, another is held to.
   const turnsDir = path.join(makeTempDir('genpage-turns-'), 'turns');
-  const backend = (extra = {}) => makeGenpageSdk(INSTANCE, {
+  const backend = ({ make = makeGenpageSdk, ...extra } = {}) => make(INSTANCE, {
     httpClient: app.http,
     turnBindings: makeTurnBindingStore(turnsDir),
     ...extra,
@@ -464,16 +464,16 @@ test('a turn id is checked before anything is read — only a GUID (braces and c
 
 // ── The compiler a turn binds is the SDK that compiles the page ──
 
-// The identity a turn was bound to when the v1 SDK compiled pages: the retired bundle's sha256 as its provenance recorded it while the plugin
+// The identity a turn was bound to when the retired single-file SDK compiled pages: the retired bundle's sha256 as its provenance recorded it while the plugin
 // still vendored it (SDK commit 0eef55f8c2d0), and the compiler read from its committed provenance.
-function retiredV1Identity() {
+function retiredCompilerIdentity() {
   const vendor = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
   const ts = read(path.join('typescript', 'PROVENANCE.json'));
   return { kind: 'bundled', sdkBundleSha256: '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22', typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
 }
 
-test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
+test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record bound under the retired single-file SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
   const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };
@@ -481,11 +481,11 @@ test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record 
     await assert.rejects(genpage.update(OTHER, args), (e) => e.outcome === 'unknown');
     heal(server);
     const bound = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
-    const underV1 = normalizeTurnRequest({ operation: 'update', environment: INSTANCE, args, compilerIdentity: retiredV1Identity() }).requestSha256;
-    assert.notStrictEqual(bound.requestSha256, underV1, 'the turn is not bound to the retired v1 bundle, which compiles nothing now');
+    const requestUnderRetiredCompiler = normalizeTurnRequest({ operation: 'update', environment: INSTANCE, args, compilerIdentity: retiredCompilerIdentity() }).requestSha256;
+    assert.notStrictEqual(bound.requestSha256, requestUnderRetiredCompiler, 'the turn is not bound to the retired single-file bundle, which compiles nothing now');
 
-    // The same request as the plugin bound it while the v1 SDK compiled pages: an interrupted turn from before the upgrade.
-    const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: underV1, effectiveInputsSha256: bound.effectiveInputsSha256 });
+    // The same request as the plugin bound it while the retired single-file SDK compiled pages: an interrupted turn from before the upgrade.
+    const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: requestUnderRetiredCompiler, effectiveInputsSha256: bound.effectiveInputsSha256 });
     const text = `${JSON.stringify(old)}\n`;
     fs.writeFileSync(recordFile(turnsDir), text);
     const at = mark(server);
@@ -493,6 +493,276 @@ test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record 
       && /retired v1 SDK/.test(e.message) && /inspect the page/.test(e.message) && /Do not use a new ID merely to retry an unresolved create/.test(e.message));
     assertNothingWritten(server, at);
     assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, 'the record is left exactly as it was');
+  });
+});
+
+// A turn paused under the build this one replaced binds that build's identity (helpers/shipped-compiler-identity.js) into its request. When the provenance lists that
+// identity as an equivalent compile (`identityAliases`, scripts/_vendor-build/compiler-evidence.js), the turn goes on on its own record: held to the intent the
+// record stores - a run that brings another intent is another request, refused before anything is written - and answering that stored intent, on that page,
+// with no page made. The alias is planted in the provenance the backend reads. The binding reads it once, when first asked, for every backend it makes
+// (host/genpage-sdk.js, compiler-identity.js priorIdentities), so the test loads a binding of its own while the plant is in place and hands its `make` to inWorld.
+async function withPlantedAlias(alias, fn) {
+  const real = fs.readFileSync;
+  const provenance = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.provenance.json');
+  fs.readFileSync = function readFileSync(file, ...rest) {
+    if (typeof file === 'string' && path.resolve(file) === provenance) {
+      const text = real.call(fs, file, 'utf8');
+      const planted = `${JSON.stringify({ ...JSON.parse(text), identityAliases: [alias] })}\n`;
+      return rest.length ? planted : Buffer.from(planted, 'utf8');
+    }
+    return real.call(fs, file, ...rest);
+  };
+  const binding = require.resolve('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+  const shared = require.cache[binding];
+  delete require.cache[binding];
+  try {
+    return await fn(require(binding).makeGenpageSdk);
+  } finally {
+    fs.readFileSync = real;
+    require.cache[binding] = shared;
+  }
+}
+
+test('REAL BUNDLE: a turn paused under an equivalent earlier build is held to its stored intent - another intent is refused with nothing written, the stored one resumes on its page with no page made - held, and found by the bind', async () => {
+  const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const { SHIPPED_IDENTITY } = require('./helpers/shipped-compiler-identity.js');
+  const alias = { identity: SHIPPED_IDENTITY, compileEquivalent: true, evidence: {} };
+  await inWorld(async ({ server, genpage, open, turnsDir }) => {
+    const args = { source: SOURCE, prompt: 'change', turnId: TURN };
+    loseTheAnswer(server);
+    await assert.rejects(genpage.update(OTHER, args), (e) => e.outcome === 'unknown');
+    heal(server);
+    const bound = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
+    const requestUnderEarlierBuild = normalizeTurnRequest({ operation: 'update', environment: INSTANCE, args, compilerIdentity: SHIPPED_IDENTITY }).requestSha256;
+    assert.notStrictEqual(bound.requestSha256, requestUnderEarlierBuild, 'the earlier build\'s identity is another request by hash');
+    const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: requestUnderEarlierBuild, effectiveInputsSha256: bound.effectiveInputsSha256 });
+    assert.notStrictEqual(old.intentSha256, bound.intentSha256);
+    const text = `${JSON.stringify(old)}\n`;
+    fs.writeFileSync(recordFile(turnsDir), text);
+    const pages = server.state.projects.size;
+    // The bind finds the record another run of the earlier build bound: the store has none when read, and the bind answers that run's record.
+    const loser = () => ({ get: async () => null, bind: async () => JSON.parse(text) });
+
+    await withPlantedAlias(alias, async (make) => {
+      for (const [where, extra] of [['held', { make }], ['found by the bind', { make, turnBindings: loser() }]]) {
+        const at = mark(server);
+        await assert.rejects(open(extra).update(OTHER, { ...args, turnIntent: 'f'.repeat(64) }), (e) => reused(e) && /turn intent given with it is that of another request/.test(e.message), where);
+        assertNothingWritten(server, at, `${where}: nothing written`);
+        await assert.rejects(open(extra).update(OTHER, { ...args, turnIntent: bound.intentSha256 }), reused, `${where}: the intent this build would give it is not the one stored`);
+        assertNothingWritten(server, at, `${where}: nothing written`);
+        for (const turnIntent of [old.intentSha256, undefined]) {
+          const resumed = await open(extra).update(OTHER, { ...args, turnIntent });
+          assert.deepStrictEqual(resumed.turn, { id: TURN, intent: old.intentSha256, formatVersion: old.formatVersion }, `${where}: the stored intent`);
+          assert.strictEqual(resumed.pageId, old.pageId);
+        }
+        assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, `${where}: the record is left exactly as it was`);
+        assert.strictEqual(server.state.projects.size, pages, `${where}: no page made`);
+      }
+    });
+  });
+});
+
+// -- A paused create, retried under its saved page ID --
+// If an equivalent paused create reads the page as absent, it may retry under the saved page ID; absence does not prove the earlier request was never sent.
+// What makes that retry safe is the keys, not the read: the SDK sends the create with the saved page ID - and the ids of its file and message rows - as primary keys,
+// inside ONE change set, so whichever of the two creates commits second collides on a key and is rolled back whole. These pin that, in both commit orders, what the
+// read-back does with a page that is there, what a deletion leaves to collide with, and what a client without a raw batch post can and cannot do.
+// Each first create is made by this build and its record then rewritten as the earlier, equivalent build bound it (`pauseUnderEarlierBuild`), so the retry resumes on
+// the record an earlier build left, through the alias, as a paused page turn across the update does.
+const CREATE = { name: 'Lost', source: SOURCE, dataSources: ['account'], prompt: 'make it', turnId: TURN };
+const PAGE_ROWS = ['config.json', 'firstPrompt.json', 'src/pages/page.compiled', 'src/pages/page.tsx'];
+const projectCreates = (writes) => writes.filter((w) => /POST \/uxagentprojects$/.test(w));
+// The primary keys a `$batch` body names, in order: the page's, each file row's and each message row's, as the SDK renders them, e.g.
+//   {"name":"Lost","uxagentprojectid":"<page id>"}
+//   PATCH https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<file id>)/filecontent HTTP/1.1
+//   {"agentconversationmessageid":"<message id>","RegardingObjectId_uxagentproject@odata.bind":"/uxagentprojects(<page id>)",...}
+const keysOf = (body) => [...String(body).matchAll(/"(uxagentprojectid|uxagentprojectfileid|agentconversationmessageid)":"([0-9a-f-]{36})"|uxagentprojectfiles\(([0-9a-f-]{36})\)/g)]
+  .map((m) => (m[1] ? `${m[1]}=${m[2]}` : `file=${m[3]}`));
+// A `$batch` body opens one change set per `Content-Type: multipart/mixed;boundary=changeset_<id>` line.
+const changeSetsOf = (body) => String(body).split(/\r?\n/).filter((line) => /^Content-Type: multipart\/mixed;\s*boundary=changeset_/i.test(line)).length;
+const rowsOf = (server, id) => Object.fromEntries(server.filesOf(id).map((f) => [f.filename, server.fileText(f.id)]).sort(([a], [b]) => a.localeCompare(b)));
+
+// The record of this build's paused create, rewritten as the earlier, equivalent build bound it: the request hash under the shipped identity, and so another intent.
+function pauseUnderEarlierBuild(turnsDir, args) {
+  const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const { SHIPPED_IDENTITY } = require('./helpers/shipped-compiler-identity.js');
+  const bound = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
+  const requestSha256 = normalizeTurnRequest({ operation: 'create', environment: INSTANCE, args, compilerIdentity: SHIPPED_IDENTITY }).requestSha256;
+  assert.notStrictEqual(requestSha256, bound.requestSha256, 'the earlier build\'s identity is another request by hash');
+  const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256, effectiveInputsSha256: bound.effectiveInputsSha256 });
+  const text = `${JSON.stringify(old)}\n`;
+  fs.writeFileSync(recordFile(turnsDir), text);
+  return { old, text, alias: { identity: SHIPPED_IDENTITY, compileEquivalent: true, evidence: {} } };
+}
+// The rows a clean create of the same request writes, to hold the retried page to: the same build, the same page id, no fault.
+async function cleanRowsOf(id, args) {
+  return inWorld(async ({ server, genpage }) => {
+    const { turnId, ...plain } = args;
+    await genpage.create({ ...plain, pageId: id });
+    return rowsOf(server, id);
+  });
+}
+
+test('REAL BUNDLE: an equivalent paused create that reads its page as absent retries under the saved page ID - the earlier create landing before the retry commits is collided with, read back and adopted; landing after, it is rolled back - one page, one turn either way', async () => {
+  for (const order of ['the earlier create lands first', 'the earlier create lands last']) {
+    await inWorld(async ({ server, genpage, open, turnsDir }) => {
+      const pages = server.state.projects.size;
+      // The first create's change set never reaches the server while anyone waits for it, and every read after it fails: the run cannot settle it.
+      const first = server.batches.length + 1;
+      server.strandBatch = (n) => {
+        if (n !== first) return false;
+        server.failOn = (method) => (method === 'GET' ? 403 : undefined);
+        return true;
+      };
+      let sentUnder;
+      await assert.rejects(genpage.create(CREATE), (e) => { sentUnder = e.pageId; return e.outcome === 'unknown'; }, order);
+      heal(server);
+      server.strandBatch = undefined;
+      assert.ok(!server.state.projects.has(sentUnder), `${order}: the retry reads the page as absent`);
+      const { old, text, alias } = pauseUnderEarlierBuild(turnsDir, CREATE);
+      const expectedRows = await cleanRowsOf(sentUnder, CREATE);
+      assert.deepStrictEqual(Object.keys(expectedRows), PAGE_ROWS);
+
+      // (a) The earlier create lands after the retry read the page as absent and before the retry's own change set commits (the server runs it on arrival).
+      if (order === 'the earlier create lands first') server.beforeBatch = () => { server.beforeBatch = undefined; server.landStranded(); };
+      const retried = await withPlantedAlias(alias, (make) => open({ make, newId: () => { throw new Error('a resumed create makes no new page id'); } }).create(CREATE));
+      server.beforeBatch = undefined;
+      // (b) The earlier create lands after the retry committed: it collides on the page key and is rolled back whole - not a row of it is left, not a version moved.
+      if (order === 'the earlier create lands last') {
+        const before = JSON.stringify([[...server.state.projects.values()], [...server.state.files.values()].map(({ content, ...row }) => row), [...server.state.messages.values()]]);
+        const [landed] = await server.landStranded();
+        assert.match(String(landed.body), /HTTP\/1\.1 412/, `${order}: the late create collides on a key`);
+        assert.strictEqual(JSON.stringify([[...server.state.projects.values()], [...server.state.files.values()].map(({ content, ...row }) => row), [...server.state.messages.values()]]), before, `${order}: and is rolled back whole`);
+      }
+
+      assert.deepStrictEqual([retried.pageId, retried.turn], [old.pageId, { id: TURN, intent: old.intentSha256, formatVersion: old.formatVersion }], `${order}: the stored page and intent`);
+      if (order === 'the earlier create lands first') assert.ok(retried.warnings.some((w) => /showed that it had been written \u2014 so it was not sent again/.test(w)), `${order}: adopted after the collision: ${retried.warnings}`);
+      // Both attempts sent the same explicit keys, each in one change set of its own.
+      assert.strictEqual(server.batches.length, 2, `${order}: one change set per attempt`);
+      for (const body of server.batches) assert.strictEqual(changeSetsOf(body), 1, `${order}: one change set in the body`);
+      const [earlier, retry] = server.batches.map(keysOf);
+      assert.deepStrictEqual(retry, earlier, `${order}: the same keys`);
+      assert.strictEqual(earlier[0], `uxagentprojectid=${old.pageId}`);
+      assert.deepStrictEqual(earlier.filter((k) => /^(uxagentprojectfileid|agentconversationmessageid)=/.test(k)).length, PAGE_ROWS.length + 2, `${order}: every row is keyed`);
+      // What is there: one page, its four rows as a clean create writes them, one copy of each message, the record as the earlier build wrote it.
+      assert.strictEqual(server.state.projects.size, pages + 1, `${order}: one page`);
+      assert.deepStrictEqual(rowsOf(server, old.pageId), expectedRows, `${order}: four rows with the contents asked for`);
+      assert.deepStrictEqual(server.messagesOf(old.pageId).map((m) => m.message), ['make it', 'Authored by app-builder'], `${order}: one copy of each message`);
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, `${order}: the record is left exactly as it was`);
+    });
+  }
+});
+
+test('REAL BUNDLE: an equivalent paused create that finds its page creates nothing - holding what was sent, it is published as it is; another name or source is GENPAGE_CREATE_DIVERGED; unreadable is an unknown outcome; another intent is refused - none updated or published', async () => {
+  const cases = [
+    ['present and matching', () => {}],
+    ['another name', (server, id) => { server.state.projects.get(id).name = 'Other name'; }],
+    ['another source', (server, id) => { server.filesOf(id).find((f) => f.filename === 'src/pages/page.tsx').content = Buffer.from(SOURCE_2, 'utf8'); }],
+    ['unreadable', (server) => { server.failOn = (method) => (method === 'GET' ? 403 : undefined); }],
+    ['another intent', () => {}, { turnIntent: 'f'.repeat(64) }],
+  ];
+  for (const [what, change, extra] of cases) {
+    await inWorld(async ({ server, genpage, open, turnsDir }) => {
+      loseTheAnswer(server);
+      await assert.rejects(genpage.create(CREATE), (e) => e.outcome === 'unknown', what);
+      heal(server);
+      const { old, text, alias } = pauseUnderEarlierBuild(turnsDir, CREATE);
+      const rows = rowsOf(server, old.pageId);
+      change(server, old.pageId);
+      const writes = server.writes().length;
+      const at = mark(server);
+      const retry = withPlantedAlias(alias, (make) => open({ make }).create({ ...CREATE, ...extra }));
+      if (what === 'present and matching') {
+        const adopted = await retry;
+        assert.deepStrictEqual([adopted.pageId, adopted.turn.intent, adopted.publish.kind], [old.pageId, old.intentSha256, 'verified']);
+        assert.deepStrictEqual(server.writes().slice(writes), ['POST /PublishXml'], 'zero create operations: only the publish');
+        assert.deepStrictEqual(rowsOf(server, old.pageId), rows);
+      } else {
+        const refused = {
+          'another name': (e) => e.code === 'GENPAGE_CREATE_DIVERGED' && e.outcome === 'unknown' && /named "Other name"/.test(e.message),
+          'another source': (e) => e.code === 'GENPAGE_CREATE_DIVERGED' && e.outcome === 'unknown' && /its source is not the one that was sent/.test(e.message),
+          unreadable: (e) => e.code === 'GENPAGE_UNREADABLE' && e.outcome === 'unknown' && e.pageId === old.pageId,
+          'another intent': reused,
+        }[what];
+        await assert.rejects(retry, refused, what);
+        heal(server);
+        assertNothingWritten(server, at, `${what}: no create, no update, no publish`);
+      }
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, `${what}: the record is left exactly as it was`);
+    });
+  }
+});
+
+test('REAL BUNDLE: an equivalent paused create whose page and files were deleted but whose turn message is left collides on that message key and rolls the whole retry back; with the messages deleted too, it makes the page again under the saved page ID', async () => {
+  for (const messagesToo of [false, true]) {
+    await inWorld(async ({ server, genpage, open, turnsDir }) => {
+      loseTheAnswer(server);
+      await assert.rejects(genpage.create(CREATE), (e) => e.outcome === 'unknown');
+      heal(server);
+      const { old, text, alias } = pauseUnderEarlierBuild(turnsDir, CREATE);
+      const id = old.pageId;
+      const messages = server.messagesOf(id).map((m) => m.id);
+      // Deleted by hand under the platform's own rule: the project and its files go, its conversation messages are another table and stay (helpers/fake-genpage-server.js).
+      server.state.projects.delete(id);
+      for (const file of server.filesOf(id)) server.state.files.delete(file.id);
+      if (messagesToo) for (const message of messages) server.state.messages.delete(message);
+      const pages = server.state.projects.size;
+      const at = mark(server);
+      const retry = withPlantedAlias(alias, (make) => open({ make }).create(CREATE));
+      if (!messagesToo) {
+        await assert.rejects(retry, (e) => e.outcome === 'unknown' && e.pageId === id, 'not success');
+        assert.ok(server.batches.length > 1 && projectCreates(server.writes().slice(at.writes)).length >= 1, 'the retry sent its create');
+        assert.ok(!server.state.projects.has(id), 'the whole retry was rolled back: no page');
+        assert.deepStrictEqual(server.filesOf(id), [], 'and no file');
+        assert.deepStrictEqual(server.messagesOf(id).map((m) => m.id).sort(), [...messages].sort(), 'and only the message that was left');
+        assert.strictEqual(server.published.length, at.published, 'nothing published');
+      } else {
+        // The limitation: with nothing left under any of its keys, the retry cannot tell the page was ever made, and makes it again under the same ID.
+        const made = await retry;
+        assert.deepStrictEqual([made.pageId, made.turn.intent], [id, old.intentSha256]);
+        assert.strictEqual(server.state.projects.size, pages + 1, 'the page is made again, under the saved page ID');
+        assert.deepStrictEqual(server.messagesOf(id).map((m) => m.message), ['make it', 'Authored by app-builder']);
+      }
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text);
+    });
+  }
+});
+
+test('REAL BUNDLE: a client with no raw batch post - a two-message turn is GENPAGE_TURN_NOT_ATOMIC with nothing written; a one-message turn sends the keyed page create first, and a partial page left by a failure after it is neither created again nor published by a retry', async () => {
+  // Without `postRaw` the SDK writes one request at a time (no change set), so there is no atomic rollback on this path: a failure part way leaves what was written.
+  await inWorld(async ({ server, app, open }) => {
+    const { postRaw, ...plain } = app.http;
+    assert.strictEqual(typeof postRaw, 'function');
+    const at = mark(server);
+    await assert.rejects(open({ httpClient: plain }).create(CREATE), (e) => e.code === 'GENPAGE_TURN_NOT_ATOMIC' && e.outcome === 'nothing');
+    assertNothingWritten(server, at, 'two messages: nothing written');
+    assert.strictEqual(server.batches.length, 0);
+  });
+  await inWorld(async ({ server, app, open, turnsDir }) => {
+    const { postRaw, ...plain } = app.http;
+    const single = { ...CREATE, agentMessage: '' };
+    const pages = server.state.projects.size;
+    const writes = server.writes().length;
+    // The first source-content upload fails, and every read after it fails: the run cannot settle it.
+    server.failOn = (method, p) => {
+      if (method !== 'PATCH' || !/\/filecontent$/.test(p)) return undefined;
+      server.failOn = (m) => (m === 'GET' ? 403 : undefined);
+      return 500;
+    };
+    let id;
+    await assert.rejects(open({ httpClient: plain }).create(single), (e) => { id = e.pageId; return e.outcome === 'unknown'; });
+    heal(server);
+    assert.deepStrictEqual(server.writes().slice(writes), ['POST /uxagentprojects', 'POST /uxagentprojectfiles', `PATCH /uxagentprojectfiles(${server.filesOf(id)[0].id})/filecontent`], 'the keyed page create first, one request at a time');
+    const created = server.requests.find((r) => r.method === 'POST' && r.path === '/uxagentprojects').body;
+    assert.strictEqual((typeof created === 'string' ? JSON.parse(created) : created).uxagentprojectid, id, 'the page create carries the page ID as its key');
+    assert.strictEqual(server.state.projects.size, pages + 1, 'the partial page remains');
+    assert.deepStrictEqual(server.messagesOf(id), [], 'no message');
+    const { text, alias } = pauseUnderEarlierBuild(turnsDir, single);
+    const at = mark(server);
+    await assert.rejects(withPlantedAlias(alias, (make) => open({ make, httpClient: plain }).create(single)), (e) => e.code === 'GENPAGE_CREATE_DIVERGED' && e.outcome === 'unknown' && e.pageId === id);
+    assertNothingWritten(server, at, 'the retry neither creates the page again nor publishes it');
+    assert.strictEqual(server.state.projects.size, pages + 1);
+    assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text);
   });
 });
 

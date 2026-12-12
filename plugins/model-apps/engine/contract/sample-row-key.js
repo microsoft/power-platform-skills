@@ -14,7 +14,7 @@ function sampleKeyIdentity(v) {
 
 // A sample record's value for column `col` (a lower-case logical name): its OWN property of exactly that name. The loader hands the
 // SDK the key column in lower case, and the SDK reads each row's key as `body[matchOn.toLowerCase()]` - an exact, case-sensitive
-// property read (vendor/cds-maker-sdk.v2.core.cjs, seedRecordGraph). A row that writes the column as 'Contoso_Code' therefore has
+// property read (vendor/cds-maker-sdk.core.cjs, seedRecordGraph). A row that writes the column as 'Contoso_Code' therefore has
 // NO value in it to the SDK, which would send that row without looking it up first; so it has none here either.
 function sampleRecordValue(rec, col) {
   if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return undefined;

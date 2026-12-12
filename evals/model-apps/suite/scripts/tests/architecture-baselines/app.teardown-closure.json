@@ -23,7 +23,7 @@
     "scripts/host/safe-fs.js",
     "scripts/host/sdk-teardown.js",
     "scripts/teardown-model-app.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+    "scripts/vendor/cds-maker-sdk.core.cjs"
   ],
   "constants": [
     "scripts/host/managed-bindings.js",

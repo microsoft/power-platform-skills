@@ -34,10 +34,10 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const lower = (v) => String(v).trim().toLowerCase();
 const odataString = (v) => String(v).replace(/'/g, "''");
 const query = (pairs) => `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-// The vendored SDK's persona marker (cds-maker-sdk.v2.core.cjs `CD`): the role description it writes on every role it authors, and the
-// first thing its same-name classifier (`E7`) checks. Pinned by a drift test against the bundle.
+// The SDK role marker: the role description the vendored SDK writes on every role it authors, and the first thing its same-name role
+// check reads. Pinned by a drift test against the bundle.
 const SDK_ROLE_MARKER = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
-// The SDK's scope -> CanBe* flag of a privilege (cds-maker-sdk `ED`), and the access -> PrivilegeType it resolves (`nv`).
+// The SDK's scope -> CanBe* flag of a privilege, and the access -> PrivilegeType it resolves.
 const CAN_BE = Object.freeze({ user: 'CanBeBasic', businessUnit: 'CanBeLocal', parentChild: 'CanBeDeep', organization: 'CanBeGlobal' });
 const DEPTH_OF_SCOPE = Object.freeze({ user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' });
 const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_SCOPE).map(([s, d]) => [d, s])));
@@ -45,7 +45,7 @@ const ACCESS_OF_TYPE = Object.freeze({ Read: 'read', Create: 'create', Write: 'w
 // The privilege the build adds to every persona role on its own (engine/features/app/persona-role-spec.js), unless it opts out.
 const APP_READ = Object.freeze({ entity: 'appmodule', access: ['read'], scope: 'organization' });
 
-// The same-name classifier of the vendored SDK (cds-maker-sdk `E7`), rule for rule: a role without the SDK's marker, or managed, is
+// The vendored SDK's same-name role check, rule for rule: a role without the SDK's marker, or managed, is
 // foreign; one created or last modified by another identity is refused; one whose managed state, creator or modifier is unreadable is
 // unknown; only the rest is the caller's own, and reusable.
 function classifyPersonaRow(row, callerId) {
@@ -58,7 +58,7 @@ function classifyPersonaRow(row, callerId) {
   if (row.ismanaged !== false || creator === undefined || modifier === undefined) return 'unreadable';
   return 'owned';
 }
-// The SDK's own words for each refusal (cds-maker-sdk `vD`), so a refusal made here reads as the one the build would have halted with.
+// The SDK's own words for each refusal of the same-name role check, so a refusal made here reads as the one the build would have halted with.
 const PERSONA_REFUSAL = Object.freeze({
   foreign: (n) => `A role named '${n}' already exists in this business unit and was not created by the SDK; refusing to modify or assign it. Choose a different persona/role name.`,
   otherCreator: (n) => `A role named '${n}' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it. Delete or rename that role, or run as the identity that created it.`,

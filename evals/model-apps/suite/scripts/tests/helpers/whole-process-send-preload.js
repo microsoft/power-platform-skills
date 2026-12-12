@@ -77,6 +77,15 @@ require(process.env.FAKE_PRELOAD || path.join(__dirname, 'fake-genpage-preload.j
 // page table's component type (10372) and AddSolutionComponent.
 const API_ROOT = /^https:\/\/[^/]+\/api\/data\/v[0-9.]+/;
 const sent = [];
+// The operations inside a `$batch` body, one per part's request line, so a page create sent inside a change set is seen as one (its body is kept only as a hash):
+//   --changeset_<boundary>
+//   Content-Type: application/http
+//   ...
+//   POST https://contoso.crm.dynamics.com/api/data/v9.2/uxagentprojects HTTP/1.1
+// Each is `METHOD path` with the API root dropped; a body that is not text (bytes are hashed) has none.
+const partsOf = (body) => (typeof body === 'string'
+  ? [...body.matchAll(/^(GET|POST|PATCH|PUT|DELETE) (\S+) HTTP\/1\.1\r?$/gm)].map((m) => `${m[1]} ${m[2].replace(API_ROOT, '')}`)
+  : []);
 const bodyOf = (body) => {
   if (body === undefined || body === null) return null;
   if (typeof body === 'string') return body;
@@ -108,7 +117,7 @@ client.createAzHttpClient = (...args) => {
     wrapped[name] = (url, ...rest) => {
       const route = String(url).replace(API_ROOT, '');
       const body = ['post', 'patch', 'postRaw', 'patchRaw'].includes(name) ? rest[0] : undefined;
-      sent.push({ method, path: route, body: bodyOf(body) });
+      sent.push({ method, path: route, body: bodyOf(body), parts: partsOf(body) });
       const answered = answerSolution(method, route);
       return answered ? Promise.resolve(answered) : inner[name](url, ...rest);
     };

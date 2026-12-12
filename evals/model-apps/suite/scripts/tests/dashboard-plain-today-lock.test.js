@@ -151,7 +151,8 @@ async function todays() {
 // Modules b24f17a9ccca635d since readers reach the SDK's members where the SDK places them (engine/support/sdk-families.js, which joined
 // the loaded set); reads, turns and requests are unchanged.
 // The build entry and writer now check whether an apply declares grants. Even without any grants, these checks read inputs.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'b24f17a9ccca635d' });
+// Renaming the SDK core changed only the loaded-module digest; the requests and turn count are unchanged.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '4fe9d0aa2eef41d6' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

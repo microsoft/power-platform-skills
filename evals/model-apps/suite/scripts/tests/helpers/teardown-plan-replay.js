@@ -158,7 +158,7 @@ function runPlanInNode(answering, recorded, { diagnostics, ports: portsOf = null
   if (!nodeCore) {
     // The Node adapters first, in the order host/sdk-bundle.js loads them.
     require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-    nodeCore = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+    nodeCore = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   }
   const { createEngine } = require('../../../../../../plugins/model-apps/engine/index.js');
   const invocation = planInvocation(answering, recorded, records);

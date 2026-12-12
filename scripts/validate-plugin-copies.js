@@ -62,12 +62,15 @@ const COPY_SETS = [
       ['scripts/lib/telemetry/skill-completed.js', 'scripts/lib/telemetry/skill-completed.js'],
       ['scripts/check-auth.js', 'scripts/check-auth.js'],
       ['scripts/resolve-interaction-mode.js', 'scripts/resolve-interaction-mode.js'],
-      ['scripts/vendor/cds-maker-sdk.v2.core.cjs', 'scripts/vendor/cds-maker-sdk.v2.core.cjs'],
+      // The vendored SDK core is a generated artifact kept byte-exact (`-text` in scripts/vendor/.gitattributes; its provenance
+      // records the hash of its raw bytes), so its copy is compared byte for byte: a line-ending conversion is drift, not a match.
+      ['scripts/vendor/cds-maker-sdk.core.cjs', 'scripts/vendor/cds-maker-sdk.core.cjs', { byteIdentical: true }],
       ['scripts/vendor/cds-maker-sdk.provenance.json', 'scripts/vendor/cds-maker-sdk.provenance.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],
-    ].map(([source, copy]) => ({
+    ].map(([source, copy, extra]) => ({
       source: path.posix.join('plugins/model-apps', source),
       copy: path.posix.join('plugins/pcf', copy),
+      ...extra,
     })).concat([
       // The six test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
       // (evals/model-apps/suite) so that an install of model-apps carries no tests.

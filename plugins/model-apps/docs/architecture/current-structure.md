@@ -78,8 +78,8 @@ its source, so a change here is copied there in the same change.
 - `scripts/lib/telemetry/skill-completed.js`
 - `scripts/resolve-interaction-mode.js`
 - `scripts/vendor/.gitattributes`
+- `scripts/vendor/cds-maker-sdk.core.cjs`
 - `scripts/vendor/cds-maker-sdk.provenance.json`
-- `scripts/vendor/cds-maker-sdk.v2.core.cjs`
 
 ## Every file under scripts/
 
@@ -138,7 +138,7 @@ folder (see guardrails.md).
 
 ## The vendored SDK boundary
 
-`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
+`scripts/vendor/cds-maker-sdk.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
 `scripts/vendor/cds-maker-sdk.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see
 `scripts/vendor/cds-maker-sdk.provenance.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the call shape of the retired SDK
 the scripts still use (`engine/transport/sdk-facade.js`). The adapters require Node's `fs`, so every module that reaches the SDK

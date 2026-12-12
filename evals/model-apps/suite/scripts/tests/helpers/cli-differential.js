@@ -564,7 +564,7 @@ const PID_POSITIONS = [
 ];
 
 /**
- * The ids the bundled maker SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs) derives from an id it was given, by drawn id:
+ * The ids the bundled maker SDK (scripts/vendor/cds-maker-sdk.core.cjs) derives from an id it was given, by drawn id:
  *   file row   the page id's 32 hex digits XOR a fixed mask per file (page.tsx, page.compiled, config.json, firstPrompt.json), then
  *              version 4 / variant 10 set — so a re-sent create meets the same rows;
  *   message    the turn id XOR a fixed mask, the same way, and its last 12 digits taken mod 2^47 (+1 for the agent's message).
@@ -604,11 +604,11 @@ function ownershipRecordName(r) {
   const identity = [r.environmentFingerprint, r.appUniqueName, r.key, r.pageId, ...(r.kind === 'pending' ? [r.name, r.sourceSha256] : [])];
   return `page-ownership.${r.kind}.${sha(JSON.stringify(identity))}.json`;
 }
-// The bundled maker SDK's baseline digests (cds-maker-sdk.v2.core.cjs: `up` of a text, `Zg` of a value through its canonical JSON `Ce`):
+// The bundled maker SDK's raw and canonical baseline digests (a text's, and a value's through its canonical JSON):
 //   text   'sha256:' + sha256hex(UTF-8 of 'cds-workspace-baseline-text-v1\n' + text)
 //   value  'sha256:' + sha256hex(UTF-8 of 'cds-workspace-baseline-value-v1\n' + canonical JSON), keys sorted by code unit, undefined
 //          members dropped, an undefined array item null, a non-finite number refused.
-// The SDK writes a record as `JSON.stringify(value, null, 2) + '\n'` (its `jr`).
+// The SDK writes a record as `JSON.stringify(value, null, 2) + '\n'`.
 function sdkCanonicalJson(v) {
   if (v === null) return 'null';
   if (Array.isArray(v)) return `[${v.map((x) => sdkCanonicalJson(x === undefined ? null : x)).join(',')}]`;
@@ -623,7 +623,7 @@ const sdkValueDigest = (value) => `sha256:${sha(Buffer.from(`cds-workspace-basel
  * The values a run's documents derive, for the rules that recompute before they replace: { ownershipNames (Set of `<kind>.<64 hex>`),
  * baselineDocs (Map: a document's text digest → its value digest, or undefined when it is not JSON the SDK digests) }. `texts`: every
  * document the run held or wrote (the files before and after, the bytes of every write, in the set-up runs too). A record's inline
- * `snapshot` is a document too, as the SDK writes it (`jr`).
+ * `snapshot` is a document too, as the SDK writes it.
  */
 function derivedFacts(texts) {
   const ownershipNames = new Set();

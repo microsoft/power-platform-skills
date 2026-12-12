@@ -114,7 +114,7 @@ test('production path rules are explicit and exclude tests, fixtures, generated,
     'plugins/power-pages/skills/example/references/tool.js',
     'plugins/power-pages/scripts/tool.json',
     'plugins/model-apps/scripts/tests/tool.test.js',
-    'plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs',
+    'plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs',
     'plugins/model-apps/skills/example/scripts/tool.js',
   ];
 

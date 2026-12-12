@@ -30,17 +30,17 @@ async function main() {
   const vendor = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
   // Node adapters first, in the order host/sdk-bundle.js loads them, then the core.
   require(path.join(vendor, 'cds-maker-sdk.node.cjs'));
-  const core = require(path.join(vendor, 'cds-maker-sdk.v2.core.cjs'));
+  const core = require(path.join(vendor, 'cds-maker-sdk.core.cjs'));
   const { withVendoredCompiler } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'maker-sdk.js'));
   const { createMakerSdkFactory } = require(path.join(PLUGIN_ROOT, 'engine', 'transport', 'sdk-facade.js'));
-  const bundleSha = crypto.createHash('sha256').update(fs.readFileSync(path.join(vendor, 'cds-maker-sdk.v2.core.cjs'))).digest('hex');
+  const bundleSha = crypto.createHash('sha256').update(fs.readFileSync(path.join(vendor, 'cds-maker-sdk.core.cjs'))).digest('hex');
   const { reads, unexpected } = await runReadSlice({
     open: () => withVendoredCompiler(createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) })),
     write: (sdk, member, args) => sdk[member](...args),
     read: (sdk, family, member, args) => sdk[member](...args),
   });
   const recording = {
-    description: `The read slice of helpers/sdk-read-slice.js as the facade's own members answered it. Recorded through the fa\u00e7ade before callers moved; SDK bundle SHA-256 ${bundleSha} (cds-maker-sdk.v2.core.cjs). Recorded with record-sdk-read-trail.js. History: never re-recorded.`,
+    description: `The read slice of helpers/sdk-read-slice.js as the facade's own members answered it. Recorded through the fa\u00e7ade before callers moved; SDK core bundle SHA-256 ${bundleSha}. Recorded with record-sdk-read-trail.js. History: never re-recorded.`,
     reads,
     unexpected,
   };

@@ -157,7 +157,7 @@
     "learn-create": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-table-row (Setting the primary key value): a create may carry its own primary key value.",
     "learn-conditional": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api (Prevent update in upsert): PATCH <set>(<id>) with If-None-Match: * answers 412 'A record with matching key values already exists.' when the row exists, 204 when it creates it.",
     "learn-duplicate-key": "https://learn.microsoft.com/en-us/troubleshoot/power-platform/dataverse/user-permissions/client-errors (Cannot insert duplicate key, -2147220937 = 0x80040237): a request violated a key constraint.",
-    "sdk-replay": "scripts/vendor/cds-maker-sdk.v2.core.cjs: a replayed create is answered 412 (adopted) or 404 (ARTIFACT_ALREADY_EXISTS), 'both are measured platform answers to a replayed create'.",
+    "sdk-replay": "scripts/vendor/cds-maker-sdk.core.cjs: a replayed create is answered 412 (adopted) or 404 (ARTIFACT_ALREADY_EXISTS), 'both are measured platform answers to a replayed create'.",
     "form-replay": "scripts/tests/form-create-recovery-real-bundle.test.js: a systemforms create naming an existing id is answered 412 0x80040237 on production builds, 404 0x80040217 on a test build.",
     "chart-replay": "scripts/tests/creates-composite-catalog.test.js: a savedqueryvisualizations create of an existing id is answered 412 0x80040237.",
     "workflow-replay": "scripts/tests/helpers/workflow-wire.js: CreateProcessWithWfomJson under an id that exists is answered 412.",

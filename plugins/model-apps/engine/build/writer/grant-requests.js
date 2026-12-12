@@ -40,7 +40,7 @@ function apiPathOf(path) {
   return p.replace(/^\/+/, '');
 }
 
-// The id a successful role create was acknowledged with, as the SDK reads it (cds-maker-sdk `rn`): the body's `roleid`, else the
+// The id a successful role create was acknowledged with, as the SDK reads it: the body's `roleid`, else the
 // `OData-EntityId` header (any case), e.g. `https://contoso.crm.dynamics.com/api/data/v9.2/roles(00000000-0000-0000-0000-000000000000)`.
 // The header counts only when it names the role collection on the create's own Web API root (`createUrl`); another origin or another
 // collection is no acknowledgment. Both present and different, or neither valid, is no acknowledgment.
@@ -88,15 +88,15 @@ const readOver = (transport, root) => async (apiPath, options) => {
 const hasExactly = (v, fields) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === fields.length && fields.every((f) => Object.prototype.hasOwnProperty.call(v, f));
 // The shapes the SDK sends for each screened write, and what is forwarded: a fresh object rebuilt from the checked fields alone, in the
 // SDK's own field order, so the bytes that leave are exactly the validated shape.
-//   role create (cds-maker-sdk `SD`): { "name", "description", "businessunitid@odata.bind": "/businessunits(<id>)" }
-//   privilege replacement or addition (`CPe` / `x7`): { "Privileges": [{ "Depth", "PrivilegeId" }, ...] }
-//   membership (`APe`): { "@odata.id": "<instance>/api/data/v9.2/roles(<id>)" }
+//   role create: { "name", "description", "businessunitid@odata.bind": "/businessunits(<id>)" }
+//   privilege replacement or addition: { "Privileges": [{ "Depth", "PrivilegeId" }, ...] }
+//   role membership request: { "@odata.id": "<instance>/api/data/v9.2/roles(<id>)" }
 const ROLE_CREATE_FIELDS = ['name', 'description', 'businessunitid@odata.bind'];
 const exactRoleCreate = (b) => (hasExactly(b, ROLE_CREATE_FIELDS) ? deepFreeze({ name: b.name, description: b.description, 'businessunitid@odata.bind': b['businessunitid@odata.bind'] }) : undefined);
 const exactMembership = (b) => (hasExactly(b, ['@odata.id']) ? deepFreeze({ '@odata.id': b['@odata.id'] }) : undefined);
 const exactPrivileges = (b) => (vectorOf(b) ? deepFreeze({ Privileges: b.Privileges.map((e) => ({ Depth: e.Depth, PrivilegeId: e.PrivilegeId })) }) : undefined);
 
-// The privilege vector a privilege request carries: `{ Privileges: [{ Depth, PrivilegeId }] }` (cds-maker-sdk `CPe` / `x7`), as a map
+// The privilege vector a privilege request carries: `{ Privileges: [{ Depth, PrivilegeId }] }` (a privilege replacement or addition), as a map
 // of privilege id -> depth; null when it is not exactly that shape or names one privilege twice.
 function vectorOf(body) {
   if (!hasExactly(body, ['Privileges']) || !Array.isArray(body.Privileges)) return null;

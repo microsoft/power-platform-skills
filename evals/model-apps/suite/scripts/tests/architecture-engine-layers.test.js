@@ -134,12 +134,12 @@ test('an absent engine folder and an empty one both pass', () => {
 
 test('a clean engine passes: downward requires, the vendored SDK from features, constants, and Node in engine/tests', () => {
   const root = tree({
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': '',
+    'scripts/vendor/cds-maker-sdk.core.cjs': '',
     'engine/index.js': "module.exports = require('./hosts/run');",
     'engine/contract/schema.js': "const LIMIT = 3; module.exports = { LIMIT };",
     'engine/contract/index.js': "module.exports = require('./schema');",
     'engine/planning/plan.js': "const c = require('../contract'); module.exports = (ctx) => ctx.now() + c.LIMIT;",
-    'engine/features/forms.js': "require('../planning/plan'); require('../contract/schema'); require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');",
+    'engine/features/forms.js': "require('../planning/plan'); require('../contract/schema'); require('../../scripts/vendor/cds-maker-sdk.core.cjs');",
     'engine/operations/apply.js': "require('../features/forms');",
     'engine/hosts/run.js': "require('../operations/apply');",
     'engine/tests/plan.test.js': "const fs = require('node:fs'); let n = 0; process.exitCode = Date.now() ? 0 : 1;",
@@ -149,7 +149,7 @@ test('a clean engine passes: downward requires, the vendored SDK from features, 
 
 test('each violation of the file rule is reported with its file, line and rule, and each folder require the fixture plants is the folder graph\'s', () => {
   const root = tree({
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': '',
+    'scripts/vendor/cds-maker-sdk.core.cjs': '',
     'scripts/lib/helper.js': '',
     'engine/contract/a.js': [
       "const fs = require('node:fs');",
@@ -157,7 +157,7 @@ test('each violation of the file rule is reported with its file, line and rule, 
       "const lodash = require('lodash');",
       "const helper = require('../../scripts/lib/helper');",
       "const plan = require('../planning/p');",
-      "const sdk = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');",
+      "const sdk = require('../../scripts/vendor/cds-maker-sdk.core.cjs');",
     ].join('\n'),
     'engine/planning/p.js': [
       "require('../features/f');",
