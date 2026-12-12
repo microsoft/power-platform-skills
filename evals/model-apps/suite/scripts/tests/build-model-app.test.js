@@ -44,6 +44,7 @@ function mockSdk() {
     findColumns: async () => [],
     fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: l, entitySetName: `${l}s`, attributes: [], relationships: [] }),
     createRecordsBulk: async (e, rows) => { calls.push(['createRecordsBulk', e]); return rows.map((_, i) => `${e}-${i}`); },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups) => { calls.push(['seedRecordGraph', groups]); const createdIds = {}; for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`); return { createdIds }; },
     enrichDefaultViews: async (logical) => { calls.push(['enrichDefaultViews', logical]); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
@@ -3938,11 +3939,13 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
   const before = run.slice(Math.max(0, i - 1500), i);
-  assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
+  // A protected changed-only apply of a spec that grants invalidates only the snapshot state it observed before admission; every other
+  // apply invalidates unconditionally, as before.
+  assert.match(before, /\n\s*if \(observed\) files\.invalidateSnapshot\(workspaceDir, \{ expectObserved: \{ state: observed\.observedState, generation: observed\.observedGeneration \} \}\);\r?\n\s*else files\.invalidateSnapshot\(workspaceDir\);/,
     'the guard must run immediately before the mutation engine');
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
   const ports = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-apply-ports.js'), 'utf8');
-  assert.match(ports, /invalidateSnapshot: \(workspaceDir\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/, 'the port is the fail-closed guard');
+  assert.match(ports, /invalidateSnapshot: \(workspaceDir, fence\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return fence === undefined \? assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\) : assertSnapshotInvalidated\(applySnapshotStore, workspaceDir, fence\);/, 'the port is the fail-closed guard');
   const command = src.slice(src.indexOf('async function runBuildCommand('));
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });

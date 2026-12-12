@@ -1,82 +1,82 @@
 'use strict';
-// The one place the plugin makes a throwaway workspace folder — and the sweep that removes the ones a killed run left behind.
+// The one place the plugin makes a throwaway workspace folder - and the sweep that removes the ones a killed run left behind.
 //
 // WHY. Every script that needs the SDK without keeping what it reads makes a folder in the OS temp directory (the SDK's storage has to be somewhere)
-// and removes it in a `finally`. A run that is killed outright — SIGKILL, "End task", an agent's timeout — never reaches its `finally`, and nothing
+// and removes it in a `finally`. A run that is killed outright - SIGKILL, "End task", an agent's timeout - never reaches its `finally`, and nothing
 // else would ever remove the folder: the page backend's holds the source of every page the run read, and every SDK workspace holds the address of
 // the environment (manifest.json).
 //
 // WHAT THIS DOES
-//   * The folders are made together in one folder of the plugin's own — `<temp>/power-platform-skills-model-apps` (with `-<uid>` after it where the temp
-//     folder is shared between users) — never loose in the temp folder. A developer's temp folder can hold hundreds of thousands of entries, and
+//   * The folders are made together in one folder of the plugin's own - `<temp>/power-platform-skills-model-apps` (with `-<uid>` after it where the temp
+//     folder is shared between users) - never loose in the temp folder. A developer's temp folder can hold hundreds of thousands of entries, and
 //     looking for the plugin's leftovers there would mean reading all of them; in its own folder the plugin reads only its own.
 //   * Each folder holds an owner record, `.owner.json` (host/process-owner.js): the process that made it, on which machine.
 //   * The first workspace a process makes sweeps that folder first (sweepDeadWorkspaces): a workspace whose owner is PROVABLY gone is removed, and
-//     the run says so on stderr. Everything else is left exactly as it is — a workspace of a run that may still be going, one with no readable record
+//     the run says so on stderr. Everything else is left exactly as it is - a workspace of a run that may still be going, one with no readable record
 //     (made by an earlier release, or damaged), one from another machine, anything that is not a folder.
-//   * When the process ends — by itself, by `process.exit` or by an error nothing catches: the `exit` event — the workspaces it made and did not lend that are still there are removed, and then the plugin's folder, if nothing is
+//   * When the process ends - by itself, by `process.exit` or by an error nothing catches: the `exit` event - the workspaces it made and did not lend that are still there are removed, and then the plugin's folder, if nothing is
 //     left in it, so a run leaves the temp folder as it found it. A run that is cut short never reached the `finally` that removes its workspace, and it held the source of every page the run read (THE END OF A RUN, below,
 //     says why this cannot take what another run is using, and why a POSIX signal is not one of these ends).
 //
 // IT CHANGES NOTHING ELSE. A caller that gets the folder here does what it did with `fs.mkdtempSync(path.join(os.tmpdir(), prefix))`: it passes the folder to
-// the SDK and removes it, with `fs.rmSync`, when it is done — and the end of the process does it for a caller that never got there. The plugin's own folder is OPTIONAL: if it cannot be used — it is not ours alone, it is a link, the disk
-// says no, or it exists and will not take a new folder (mode 0500, a Windows access list that denies it) — the folder is made in the temp directory exactly as before,
+// the SDK and removes it, with `fs.rmSync`, when it is done - and the end of the process does it for a caller that never got there. The plugin's own folder is OPTIONAL: if it cannot be used - it is not ours alone, it is a link, the disk
+// says no, or it exists and will not take a new folder (mode 0500, a Windows access list that denies it) - the folder is made in the temp directory exactly as before,
 // unrecorded and never swept, and an error is reported only if that fails too. This is a courtesy to the next run, never a reason for one to fail.
 // Folders made by an earlier release are loose in the temp folder with no record, and stay where they are.
 //
 // WHO IS TRUSTED TO HAVE MADE THE FOLDER. On POSIX the plugin's folder must be a plain folder this user owns and nobody else can write to (uid and mode). Windows gives Node
-// no owner and no permissions, so an access list stands in (host/windows-folder-acl.js): a folder this process MAKES is given an explicit, protected one before anything is put in it — only this
-// user, the system and the administrators, full control, inherited by every workspace and record made inside — and read back, and a folder that cannot be made so is removed (once other runs' holds have left it: removeUnprotectedParent) and not used;
+// no owner and no permissions, so an access list stands in (host/windows-folder-acl.js): a folder this process MAKES is given an explicit, protected one before anything is put in it - only this
+// user, the system and the administrators, full control, inherited by every workspace and record made inside - and read back, and a folder that cannot be made so is removed (once other runs' holds have left it: removeUnprotectedParent) and not used;
 // an EXISTING folder is used only if it is this user's (or the administrators') and NO entry of its list, an inherit-only one too, lets anyone else add to it, write to it, delete it
-// or take it over. The answer is asked once per folder and process (but a "no" about a folder another run made moments ago, and has not yet given its own list, is asked again: checkParent). A folder that Windows is still removing — the last handle on it has not closed — refuses a new
+// or take it over. The answer is asked once per folder and process (but a "no" about a folder another run made moments ago, and has not yet given its own list, is asked again: checkParent). A folder that Windows is still removing - the last handle on it has not closed - refuses a new
 // entry and cannot be read for a moment: the attempt is made again after short pauses, and one that is still refusing after the last is not used (WAITS_MS).
 //
-// A RUN HOLDS THE FOLDER WHILE IT JUDGES IT (Windows). Asking whether a folder that is there is private starts three programs (host/windows-folder-acl.js) and takes about a second — more on a busy machine —
+// A RUN HOLDS THE FOLDER WHILE IT JUDGES IT (Windows). Asking whether a folder that is there is private starts three programs (host/windows-folder-acl.js) and takes about a second - more on a busy machine -
 // and the answer is about the folder that was asked about (its file id). Every run that ends with nothing left in the plugin's folder removes it (THE END OF A RUN, below), so while one run was being told about the
 // folder, another that ended took it away and a third made it again: the answer was about a folder that was no longer there, the run asked again about the new one, and that was replaced in its turn. With several
-// runs starting and ending at once — an agent runs scripts side by side, a test suite runs dozens — the answers kept coming too late, and a run that had asked MAKE_ATTEMPTS times made its workspace in the plain
+// runs starting and ending at once - an agent runs scripts side by side, a test suite runs dozens - the answers kept coming too late, and a run that had asked MAKE_ATTEMPTS times made its workspace in the plain
 // temp folder, unrecorded and never swept (measured on one machine: about one run in twenty with three at a time, one in three with twelve; no folder refused an entry). So a run HOLDS the folder from the moment
 // it has made or found it until its workspace is in it: an empty file of its own, `.hold-<machine>-<pid>-<6 hex>`, which the `rmdir` of a run that ends refuses to remove (ENOTEMPTY), as it refuses a workspace. The folder
 // cannot go while it is judged, so the answer is about the folder the workspace is then made in. The hold is made after the access list of a folder this run made is set (nothing is put in a folder before that),
-// and only in a plain folder (not through a link). It holds nothing, and is removed before makeTempWorkspace returns, whatever happened — on success only once the workspace is recorded, since its
+// and only in a plain folder (not through a link). It holds nothing, and is removed before makeTempWorkspace returns, whatever happened - on success only once the workspace is recorded, since its
 // removal can wait on a scanner and a run killed in that wait must leave a workspace that a sweep can take; a hold that cannot be made leaves the run as it was without one (a full
 // disk, a folder that takes no file), and one a run was killed while holding is removed by a later sweep once that run's pid is gone, so that the folder can go when it is empty. A pid means something only on
-// the machine that gave it out, and a temp folder can be shared between machines (a network share, a profile that roams), so a hold names its machine — eight hex digits of a hash of the host name, the host
-// an owner record names (host/process-owner.js) — and a sweep takes only a hold of its own machine: one of another machine stays, and so does every hold when a sweep cannot read its own host name. On POSIX the question is one
+// the machine that gave it out, and a temp folder can be shared between machines (a network share, a profile that roams), so a hold names its machine - eight hex digits of a hash of the host name, the host
+// an owner record names (host/process-owner.js) - and a sweep takes only a hold of its own machine: one of another machine stays, and so does every hold when a sweep cannot read its own host name. On POSIX the question is one
 // lstat, answered before anything could change: nothing is held, and a sweep there takes nothing for a hold (a file of that shape is an entry like any other, as it always was).
 //
-// A WORKSPACE LENT TO ANOTHER PROGRAM (`makeTempWorkspace(prefix, { lent: true })`). A path inside a workspace is sometimes given to a program of another make — pac, writing its settings file into the
+// A WORKSPACE LENT TO ANOTHER PROGRAM (`makeTempWorkspace(prefix, { lent: true })`). A path inside a workspace is sometimes given to a program of another make - pac, writing its settings file into the
 // scratch folder of solution-settings.js. That program is not the run: on POSIX it outlives a run that is killed (SIGKILL, an agent's timeout), and a sweep that takes the folder because
-// the run is gone would remove it from under a program that is still writing in it. Nothing here follows such a program — a record that is changed after the program has started can be
-// unreadable at that moment, and a program that no record names is a folder that is taken — so the run says so ONCE, when it makes the folder, and the record is written ONCE, whole, with
-// the word `lent` in it. A lent workspace is never taken because its maker is gone, however surely that is shown: it is taken only when it is OLD — neither the folder nor its record has
-// been written to for LENT_KEEP_MS, seven days, far past any program of ours (pac gets an hour at most) — and its maker is gone as well. A workspace that nothing lends is exactly as before.
+// the run is gone would remove it from under a program that is still writing in it. Nothing here follows such a program - a record that is changed after the program has started can be
+// unreadable at that moment, and a program that no record names is a folder that is taken - so the run says so ONCE, when it makes the folder, and the record is written ONCE, whole, with
+// the word `lent` in it. A lent workspace is never taken because its maker is gone, however surely that is shown: it is taken only when it is OLD - neither the folder nor its record has
+// been written to for LENT_KEEP_MS, seven days, far past any program of ours (pac gets an hour at most) - and its maker is gone as well. A workspace that nothing lends is exactly as before.
 //
 // WHY THE SWEEP CANNOT REMOVE A LIVE RUN'S WORKSPACE
 //   * It lists the plugin's folder once, and judges each entry on its own record; a workspace made after the listing is not in it. A name is never
 //     made twice (mkdtemp picks it at random), so an entry cannot be replaced by another run's between the judgement and the removal.
-//   * A folder is named after the process that made it — `genpage-4242-AbC123`: the prefix, the pid, mkdtemp's six random characters (a prefix that does not end in a hyphen is given one, `work` is
-//     `work-4242-AbC123`, so that the pid always follows the hyphen a sweep reads it from) — so that a sweep can
+//   * A folder is named after the process that made it - `genpage-4242-AbC123`: the prefix, the pid, mkdtemp's six random characters (a prefix that does not end in a hyphen is given one, `work` is
+//     `work-4242-AbC123`, so that the pid always follows the hyphen a sweep reads it from) - so that a sweep can
 //     tell a run that is still going WITHOUT opening anything in its folder. That matters on Windows, where a file that is deleted while another process
 //     has it open stays in its folder until that process lets go: a sweep that read the record of a live run at the moment the run removed its workspace
-//     made the run's own removal fail (ENOTEMPTY — measured, on Node 20), and a run's removal is not retried by every caller. A folder whose name does not
+//     made the run's own removal fail (ENOTEMPTY - measured, on Node 20), and a run's removal is not retried by every caller. A folder whose name does not
 //     name a pid, or names one that runs, is not opened; the one exception is Linux, where a file can always be deleted while it is open and the record's start
 //     time can show that a pid was handed out again.
 //   * Just before it removes an entry it reads the record again, and judges again, and takes the entry only if both are as they were.
 //   * It removes what is inside first and the record last, and the record leaves the folder only for as long as the folder itself is being removed (it is moved back if that
-//     fails — and if even that fails it stays beside the folder, whole, for the next sweep to finish the removal from; it is never WRITTEN into the folder again, because a write can be cut off), so a removal that fails — half way, or at the very end —
+//     fails - and if even that fails it stays beside the folder, whole, for the next sweep to finish the removal from; it is never WRITTEN into the folder again, because a write can be cut off), so a removal that fails - half way, or at the very end -
 //     leaves a folder that is still recorded: still found, and still swept, by the next run, rather than
-//     one that nothing can prove is dead. (Windows keeps a file that is deleted while another process holds it open, and lists it, until the holder lets go — Node 20 does; Node 22
-//     deletes it at once — and the folder cannot be removed meanwhile. A removal that consumed the record with the rest left an empty folder that no later sweep could ever
+//     one that nothing can prove is dead. (Windows keeps a file that is deleted while another process holds it open, and lists it, until the holder lets go - Node 20 does; Node 22
+//     deletes it at once - and the folder cannot be removed meanwhile. A removal that consumed the record with the rest left an empty folder that no later sweep could ever
 //     tell from a stranger's. If the record itself is the file that is held open, it is renamed out of the folder, which Windows allows, rather than deleted.)
 //   * The record is moved out of the folder to `<folder>.removing`, beside it, and the folder removed. A sweep that is killed between those two steps leaves an empty folder and that
-//     file, and the next sweep FINISHES the removal — when the file is a record of the folder's own (its name, a record that names the pid in it, an owner that is gone) and the folder
+//     file, and the next sweep FINISHES the removal - when the file is a record of the folder's own (its name, a record that names the pid in it, an owner that is gone) and the folder
 //     is empty or already gone. Anything that does not agree is left exactly as it is.
 //   * It never removes the plugin's folder itself: another run may be making a workspace in it that moment. (The end of a process takes the folder with `rmdir`, which takes it only when it is empty: THE END OF A RUN, below.)
 //
-// THE END OF A RUN. The `exit` event — it runs when the event loop empties, on `process.exit` and on an error nothing catches — removes, synchronously and in this order,
-//   1. the workspaces this process made here and did not lend (makeTempWorkspace remembers them), by the steps a sweep takes a dead run's (removeWorkspace: what is inside first, the record last, so that a removal that fails —
-//      Windows holds a file — leaves a folder that is still recorded, and that a later run's sweep takes). A LENT workspace is not one of them: the program it was lent to may still be writing in it, and a lent workspace is taken
+// THE END OF A RUN. The `exit` event - it runs when the event loop empties, on `process.exit` and on an error nothing catches - removes, synchronously and in this order,
+//   1. the workspaces this process made here and did not lend (makeTempWorkspace remembers them), by the steps a sweep takes a dead run's (removeWorkspace: what is inside first, the record last, so that a removal that fails -
+//      Windows holds a file - leaves a folder that is still recorded, and that a later run's sweep takes). A LENT workspace is not one of them: the program it was lent to may still be writing in it, and a lent workspace is taken
 //      only when it is old (LENT_KEEP_MS), by a sweep;
 //   2. the plugin's folder, with `rmdir`.
 // A caller that lends a workspace removes it itself, in a cleanup it registers for the end of the process (host/node/exit-cleanup.js; solution-settings.js does), and that cleanup runs AFTER this listener, which found the lent workspace
@@ -85,7 +85,7 @@
 // Why neither takes what another run is using, or is about to use:
 //   * A workspace of this process is named for its pid and six random characters, so no other run makes, opens or removes it. A sweep never opens a folder whose pid runs (on Linux it reads its record, and a run that is going
 //     is "alive" there), and this process runs until the last listener of its `exit` event has returned.
-//   * `rmdir` removes a folder only if it is empty, in one step. Another run's workspace in the plugin's folder — one that is there, or one `mkdtemp` is making that moment, which creates its entry in one step — makes it refuse
+//   * `rmdir` removes a folder only if it is empty, in one step. Another run's workspace in the plugin's folder - one that is there, or one `mkdtemp` is making that moment, which creates its entry in one step - makes it refuse
 //     (ENOTEMPTY), and the folder stays; so does the hold of a run that is judging the folder (Windows: A RUN HOLDS THE FOLDER, above). A run that has made the folder and not yet its workspace in it has an empty folder for a moment, and CAN lose it: its `mkdtemp` then fails with ENOENT, which makeTempWorkspace answers by
 //     making the folder again (MAKE_ATTEMPTS times), and on Windows a folder that is being removed refuses for a moment instead, which it answers by waiting (WAITS_MS). So no run fails for it; the cost is one more mkdir.
 //   * The workspaces go first, so that the folder is looked at after this process has taken what is its own out of it.
@@ -96,9 +96,9 @@
 // kilobytes until the next run's sweep, which is not worth changing how every script of the plugin ends when it is signalled. SIGKILL and "End task" run nothing, whatever is listened for.
 //
 // A SWEEP IS BOUNDED, AND FAIR. It looks at no more than MAX_EXAMINED entries and removes no more than MAX_REMOVED, so a folder that has somehow collected thousands is worked off over several runs and not in the time of one. If the
-// entries it looked at were always the first ones, a folder whose first MAX_EXAMINED must be kept — folders no record vouches for, a record that cannot be read for a moment — would hide every entry after them for good: a dead run's
+// entries it looked at were always the first ones, a folder whose first MAX_EXAMINED must be kept - folders no record vouches for, a record that cannot be read for a moment - would hide every entry after them for good: a dead run's
 // workspace, and a removal that a kill left half done, among them. So the entries are taken in name order, and a sweep that could not look at all of them writes down the name of the last it looked at (CURSOR_FILE: a small file in the plugin's
-// folder, written whole, there only while the folder holds more than a sweep looks at); the next sweep — in this process or a later one — starts after that name and wraps round to the first. Every entry is looked at within
+// folder, written whole, there only while the folder holds more than a sweep looks at); the next sweep - in this process or a later one - starts after that name and wraps round to the first. Every entry is looked at within
 // ceil(entries / MAX_EXAMINED) sweeps, whatever the first of them are. The cursor says where to start and nothing else: it cannot make a sweep take what it would not have taken, one that is missing, unreadable or not what was written
 // starts at the first entry, and the name in it is only ever compared with the names in the folder.
 const crypto = require('node:crypto');
@@ -114,12 +114,12 @@ const OWNER_FILE = '.owner.json';
 // What a removal in progress leaves beside the folder (see removeWorkspace): the folder's record, moved out of it.
 const REMOVING_SUFFIX = '.removing';
 // Where a sweep that could not look at every entry writes down the last it looked at (see the top of this file, and windowOf). Its name cannot be a workspace's (those end in `-<pid>-<six characters>`) or a removal's
-// (`.removing`), so no sweep takes it for either. `isCursorName` is that name, and the shape of the temporary copy it is written through (writeWhole): `.sweep-cursor.json.<pid>.<random>.tmp` — what a sweep
+// (`.removing`), so no sweep takes it for either. `isCursorName` is that name, and the shape of the temporary copy it is written through (writeWhole): `.sweep-cursor.json.<pid>.<random>.tmp` - what a sweep
 // that was killed while it wrote the cursor leaves. Nothing else is the sweep's own: a file or a folder that only looks like these is an entry like any other, and is never removed.
 const CURSOR_FILE = '.sweep-cursor.json';
 const isCursorName = (name) => name === CURSOR_FILE || (name.startsWith(`${CURSOR_FILE}.`) && /^\.\d+\.[a-z0-9]*\.tmp$/.test(name.slice(CURSOR_FILE.length)));
-// What a run puts in the plugin's folder while it judges it (Windows: A RUN HOLDS THE FOLDER, at the top of this file): an empty FILE named for the machine and the run — `.hold-1f2e3d4c-4242-a1b2c3`: the
-// machine (machineOf), the pid and six hex digits — so a sweep can tell, from the name alone, whether the run that made it is gone. A workspace is a folder and a removal ends in `.removing`, so neither is
+// What a run puts in the plugin's folder while it judges it (Windows: A RUN HOLDS THE FOLDER, at the top of this file): an empty FILE named for the machine and the run - `.hold-1f2e3d4c-4242-a1b2c3`: the
+// machine (machineOf), the pid and six hex digits - so a sweep can tell, from the name alone, whether the run that made it is gone. A workspace is a folder and a removal ends in `.removing`, so neither is
 // ever taken for a hold.
 const HOLD_PREFIX = '.hold-';
 const HOLD_NAME = /^\.hold-([0-9a-f]{8})-\d{1,10}-[0-9a-f]{6}$/;
@@ -138,11 +138,11 @@ const STRAY_STAGING = new RegExp(`^(.+)${REMOVING_SUFFIX.replace(/\./g, '\\.')}\
 const isOwnStagedRecord = (fsx, dir, entry, named) => { const m = STAGED_RECORD.exec(entry); try { const st = m && Number(m[1]) === named && fsx.lstatSync(path.join(dir, entry)); return !!st && st.isFile() && st.size <= OWNER_FILE_MAX_BYTES; } catch { return false; } };
 const unlessGone = (remove) => { try { remove(); } catch (e) { if (!(e && e.code === 'ENOENT')) throw e; } };
 // How old a LENT workspace must be before a sweep takes it (and only then, and only if its maker is gone): seven days without anything written in the folder or to its record. pac is given an
-// hour for an import (host/pac-fallback.js PAC_IMPORT_TIMEOUT_MS) and three minutes for a read, so this is two orders of magnitude past the longest program of ours — the one place a time
+// hour for an import (host/pac-fallback.js PAC_IMPORT_TIMEOUT_MS) and three minutes for a read, so this is two orders of magnitude past the longest program of ours - the one place a time
 // decides anything here, and it errs long on purpose: a folder that stays costs a few kilobytes, a folder taken from a program that still writes in it costs its work.
 const LENT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 // The most one sweep looks at, and removes: a plugin's folder that has somehow collected thousands of entries is worked off over several runs, not in
-// the time of one — and which entries a sweep looks at moves on from one sweep to the next, so that no entry is out of reach for good (see the top of this file).
+// the time of one - and which entries a sweep looks at moves on from one sweep to the next, so that no entry is out of reach for good (see the top of this file).
 const MAX_EXAMINED = 500;
 const MAX_REMOVED = 100;
 // How often a workspace is made again after the plugin's folder gave a reason to ask again (see makeTempWorkspace), and how long it waits between: ENOENT is asked again at once, a
@@ -153,8 +153,8 @@ const MAKE_ATTEMPTS = WAITS_MS.length + 1;
 
 const uidOf = (deps) => (deps.uid !== undefined ? deps.uid : (typeof process.getuid === 'function' ? process.getuid() : null));
 
-// Windows removes a folder in two steps: the folder is marked for deletion, and it goes when the last handle on it is closed. In between it refuses a new entry — `mkdir` answers
-// EPERM, measured with four runs starting and ending at once, each ending run removing the plugin's folder if it was the last to leave it — and cannot be opened to say who may change it.
+// Windows removes a folder in two steps: the folder is marked for deletion, and it goes when the last handle on it is closed. In between it refuses a new entry - `mkdir` answers
+// EPERM, measured with four runs starting and ending at once, each ending run removing the plugin's folder if it was the last to leave it - and cannot be opened to say who may change it.
 // A run that meets a folder in that state would otherwise make its workspace in the temp folder, unrecorded, so that a kill would leave it for good. It asks again after a short pause, as
 // host/safe-fs.js does for a rename that a scanner holds (the same codes, the same kind of waits), and a folder that is
 // still refusing then is not used. Only where there are no owners to compare (Windows): elsewhere EPERM and EACCES are the answers they sound like. The same three codes are what a scanner that is
@@ -165,35 +165,35 @@ const windowsRefusesForAMoment = (e, deps) => uidOf(deps) === null && !!e && TRA
 // The code of the failure of a folder that this process made and could not make private (Windows): the folder is not used, and not tried again by this process (`refusing`, below).
 const NOT_PRIVATE = 'ENOTPRIVATE';
 // The code of a "no" about a folder that may yet be made private by the run that made it (Windows: checkParent): the attempt is made again after a pause, and a folder that is still saying it after the last is not used for
-// this workspace — but it is not refused for the life of the process either, as a folder that is not private by anyone's choice is.
+// this workspace - but it is not refused for the life of the process either, as a folder that is not private by anyone's choice is.
 const NOT_YET_PRIVATE = 'ENOTYETPRIVATE';
 // How long after it was made a folder whose access list is still all it took from the one above may be one that its maker has not yet given a list of its own: the maker's icacls is given 10 s
 // (host/windows-folder-acl.js), and a maker whose icacls did not answer in that time removes the folder. Measured: about 200 ms on average, and up to about a second on a busy machine.
 const PROTECT_WINDOW_MS = 15000;
 // How long a maker whose folder could not be made private waits for other runs' holds to leave it before it leaves it (removeUnprotectedParent), and how often it looks. A hold is kept for one judgement
 // (three programs: about a second, a few on a busy machine) and let go before every pause, so ten seconds covers several judgements back to back by several runs; a look is an lstat, an rmdir and a listing,
-// so looking every 20 ms costs nothing worth counting, and lands in the shortest pause of a judge (WAITS_MS: 25 ms). The wait happens only after a failed protection — the rare path this is for — and the
+// so looking every 20 ms costs nothing worth counting, and lands in the shortest pause of a judge (WAITS_MS: 25 ms). The wait happens only after a failed protection - the rare path this is for - and the
 // run then works in the plain temp folder, as it did.
 const REMOVE_PATIENCE_MS = 10000;
 const REMOVE_PAUSE_MS = 20;
 
 // The folder the plugin keeps its workspaces in, for the temp folder `deps.os` (the real one) names. Windows gives each user a temp folder of their
 // own (GetTempPath reads TMP, TEMP, then the profile: https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-gettemppatha), and so does
-// macOS; Linux's `/tmp` is shared by everyone on the machine, so the user id goes into the name — one user cannot make, or leave, the folder another
+// macOS; Linux's `/tmp` is shared by everyone on the machine, so the user id goes into the name - one user cannot make, or leave, the folder another
 // user's runs would then work in.
 function workspaceParent(deps = {}) {
   const uid = uidOf(deps);
   return path.join((deps.os || os).tmpdir(), uid === null ? PARENT_NAME : `${PARENT_NAME}-${uid}`);
 }
 
-// The plugin's folder is trusted only when it is a plain folder — not a link someone put there to point the plugin's removals elsewhere — and, where
+// The plugin's folder is trusted only when it is a plain folder - not a link someone put there to point the plugin's removals elsewhere - and, where
 // the system has owners, ours alone: nobody else can add or rename an entry in it. On Windows, which has none to compare, its access list says who can change it and who owns it
 // (host/windows-folder-acl.js). Throws when it is not.
 //
 // That is read once per folder and process, whatever the answer (the cache below): a run that makes a workspace for each of forty dashboards would otherwise start three programs
-// forty times. The key names the folder itself — its place, device, file id and creation time — so a folder that is removed and made again by someone else is judged again.
+// forty times. The key names the folder itself - its place, device, file id and creation time - so a folder that is removed and made again by someone else is judged again.
 // The one "no" that is not remembered is one that may be about to change: a folder that another run made moments ago takes the access list of the temp folder it is in until that run's icacls
-// gives it one of its own (ensureParent), and where the temp folder lets others write — `TEMP` on a data drive gives Authenticated Users "modify" — a run that judges it in between is told
+// gives it one of its own (ensureParent), and where the temp folder lets others write - `TEMP` on a data drive gives Authenticated Users "modify" - a run that judges it in between is told
 // "not private" about a folder that is private a moment later, with the same identity. Remembered, that "no" sent every later workspace of the run to the plain temp folder, unrecorded, for the
 // rest of its life (measured: about one run in sixty, eight at a time, each making six). So a "no" about a list that is still only inherited (`inherited`, host/windows-folder-acl.js), about a
 // folder made within PROTECT_WINDOW_MS, is not remembered: it is asked again after a pause (makeTempWorkspace). A "no" about a list somebody set, or about an older folder, is final, as before.
@@ -202,7 +202,7 @@ function workspaceParent(deps = {}) {
 const privacyVerdicts = new Map();
 // The identity is read from a `bigint` stat (lstatExact), because a number cannot hold a file id. Node gives `ino` as a JavaScript number unless asked
 // for `bigint` (https://nodejs.org/api/fs.html#class-fsbigintstats), and a number is exact only up to 2^53. On a Windows Dev Drive (ReFS,
-// https://learn.microsoft.com/windows/dev-drive/) file ids are sequential 64-bit values above that — two folders made one after the other were
+// https://learn.microsoft.com/windows/dev-drive/) file ids are sequential 64-bit values above that - two folders made one after the other were
 //   5764607523034381261 and 5764607523034381262
 // which as numbers are both 5764607523034381000. Nor does the creation time tell them apart: Windows gives a name that is made again within seconds the
 // creation time of the one that was removed or renamed away ("file tunneling",
@@ -225,8 +225,8 @@ function checkParent(parent, deps, { created = false } = {}) {
   if (!privacyVerdicts.has(key)) {
     const answer = created ? { ok: true } : (deps.folderPrivacy || windowsFolderIsPrivate)(parent);
     if (!created) {
-      // The answer is about the folder that was there when it was asked, and counts only if that is the folder that is there now. A folder that was removed while it was being judged — by
-      // a run that ended with nothing left in it (prune) — has no answer (ENOENT, which the caller takes as "make it again"), and neither has one that was removed and made again by
+      // The answer is about the folder that was there when it was asked, and counts only if that is the folder that is there now. A folder that was removed while it was being judged - by
+      // a run that ended with nothing left in it (prune) - has no answer (ENOENT, which the caller takes as "make it again"), and neither has one that was removed and made again by
       // another run meanwhile: "no" from either would send the run that asked to the plain temp folder, unrecorded, for the sake of a folder that is not there.
       const now = lstatExact(fsx, parent);
       if (identityOf(parent, now) !== key) throw Object.assign(new Error(`${parent} was replaced while it was being judged`), { code: 'ENOENT' });
@@ -243,7 +243,7 @@ function checkParent(parent, deps, { created = false } = {}) {
   if (!verdict.ok) throw new Error(`${parent} can be changed by others: ${verdict.reason}`);
 }
 
-// Makes the plugin's folder, or finds it, and judges it — holding it meanwhile where judging takes long (Windows: A RUN HOLDS THE FOLDER, at the top of this file). Answers the hold, which the caller releases
+// Makes the plugin's folder, or finds it, and judges it - holding it meanwhile where judging takes long (Windows: A RUN HOLDS THE FOLDER, at the top of this file). Answers the hold, which the caller releases
 // once its workspace is in the folder (null when nothing is held); a folder that is refused throws, with the hold already released.
 function ensureParent(parent, deps, stamp) {
   const fsx = deps.fs || fs;
@@ -255,9 +255,9 @@ function ensureParent(parent, deps, stamp) {
   } catch (e) {
     if (!(e && e.code === 'EEXIST')) throw e;
   }
-  // `mode` means nothing on Windows: a folder made there takes the access list of the temp folder it is in — in one that is shared (`TEMP=C:\Temp`) that can be a grant to everyone, and every
-  // workspace and every owner record the sweep will believe is then made inside it and inherits that grant. So before anything is put in it the folder is given an access list of its own — only
-  // this user, the system and the administrators, protected from the folder above — and the list is read back (host/windows-folder-acl.js).
+  // `mode` means nothing on Windows: a folder made there takes the access list of the temp folder it is in - in one that is shared (`TEMP=C:\Temp`) that can be a grant to everyone, and every
+  // workspace and every owner record the sweep will believe is then made inside it and inherits that grant. So before anything is put in it the folder is given an access list of its own - only
+  // this user, the system and the administrators, protected from the folder above - and the list is read back (host/windows-folder-acl.js).
   if (created && uidOf(deps) === null) protectNewParent(parent, deps);
   const hold = holdParent(parent, deps, stamp);
   try {
@@ -269,10 +269,10 @@ function ensureParent(parent, deps, stamp) {
   return hold;
 }
 
-// This run's hold on the plugin's folder (A RUN HOLDS THE FOLDER, at the top of this file), or null: nothing is held on POSIX, nor where the hold cannot be made — a full disk, a folder that takes no new
-// file, a host name that cannot be read (the machine is part of the hold's name) — which leaves the run exactly as it was before holds. It is made only in a plain folder: a link is not followed (checkParent,
-// which runs next, refuses the folder), and it is opened with `wx`, which makes a NEW file — nothing is ever written into it — so that what is removed later is this run's own. ENOENT is thrown — the folder
-// went before the hold was in it — and the attempt is made again at once, as for any ENOENT; so is a refusal of the moment from the look at the folder (a folder Windows is removing cannot be opened), which
+// This run's hold on the plugin's folder (A RUN HOLDS THE FOLDER, at the top of this file), or null: nothing is held on POSIX, nor where the hold cannot be made - a full disk, a folder that takes no new
+// file, a host name that cannot be read (the machine is part of the hold's name) - which leaves the run exactly as it was before holds. It is made only in a plain folder: a link is not followed (checkParent,
+// which runs next, refuses the folder), and it is opened with `wx`, which makes a NEW file - nothing is ever written into it - so that what is removed later is this run's own. ENOENT is thrown - the folder
+// went before the hold was in it - and the attempt is made again at once, as for any ENOENT; so is a refusal of the moment from the look at the folder (a folder Windows is removing cannot be opened), which
 // is asked again after a pause. `stamp` is the run's owner stamp (host/process-owner.js): its host and its pid name the hold.
 function holdParent(parent, deps, stamp) {
   const machine = machineOf(stamp.host);
@@ -308,7 +308,7 @@ function releaseHold(file, deps) {
   }
 }
 
-// A folder this process made that cannot be made private is not used: it is removed — it is empty, and this process made it — and the workspace goes in the plain temp folder, where it always
+// A folder this process made that cannot be made private is not used: it is removed - it is empty, and this process made it - and the workspace goes in the plain temp folder, where it always
 // went. The answer is about the folder that is at the path now; a folder swapped for another between the mkdir and the icacls is not the one that was made, and nothing that was said about it counts.
 function protectNewParent(parent, deps) {
   const fsx = deps.fs || fs;
@@ -318,20 +318,20 @@ function protectNewParent(parent, deps) {
   try { same = identityOf(parent, lstatExact(fsx, parent)) === before; } catch { /* gone: another process that ended with nothing in it removed it */ }
   if (answer.ok && same) return;
   if (same) removeUnprotectedParent(parent, before, deps);
-  // Gone, or replaced: ask again at once. A folder that icacls could not even open — Windows is removing it — asks again after a pause. Anything else is final for this process.
+  // Gone, or replaced: ask again at once. A folder that icacls could not even open - Windows is removing it - asks again after a pause. Anything else is final for this process.
   if (!same) throw Object.assign(new Error(`${parent} was replaced while it was being made private`), { code: 'ENOENT' });
   throw Object.assign(new Error(`${parent} could not be made private: ${answer.reason}`), { code: answer.unreadable ? 'EBUSY' : NOT_PRIVATE });
 }
 
-// THE FOLDER A FAILED MAKER LEAVES (Windows). Removing the folder this run made and could not make private is refused while another run's hold is in it (ENOTEMPTY) — a run that found the folder
-// moments after it was made and is judging it — and a single `rmdir` then left it for good: an empty folder whose list is still the temp folder's, which no later run could use (its "no" is final once
+// THE FOLDER A FAILED MAKER LEAVES (Windows). Removing the folder this run made and could not make private is refused while another run's hold is in it (ENOTEMPTY) - a run that found the folder
+// moments after it was made and is judging it - and a single `rmdir` then left it for good: an empty folder whose list is still the temp folder's, which no later run could use (its "no" is final once
 // the folder is older than PROTECT_WINDOW_MS) and none removes (only a run that used it prunes it). So the maker waits for the holds to go: it removes the folder as soon as it is empty, asking again
-// every REMOVE_PAUSE_MS for up to REMOVE_PATIENCE_MS. A judge holds the folder only while it judges it — a "not yet" lets go before it pauses (makeTempWorkspace) — so
+// every REMOVE_PAUSE_MS for up to REMOVE_PATIENCE_MS. A judge holds the folder only while it judges it - a "not yet" lets go before it pauses (makeTempWorkspace) - so
 // the holds of runs that are waiting for this folder to be made private come and go, and the maker's `rmdir` lands between them; the judge then finds the folder gone (ENOENT) and makes one of its own.
 // It removes only what it made: right before every `rmdir` the folder at the path must still be a plain folder with the identity it had right after this run's mkdir (`made`), and the waiting stops
-// at once when it is not. `rmdir` removes only an empty folder, in one step — never a file, never a hold — so the most a folder swapped in between that look and the `rmdir` could lose is itself,
+// at once when it is not. `rmdir` removes only an empty folder, in one step - never a file, never a hold - so the most a folder swapped in between that look and the `rmdir` could lose is itself,
 // empty: the same as the single `rmdir` that was here before, and as the end of every run (prune), which removes the folder by its path alone. A folder whose listing shows anything but files named
-// as holds — a workspace, a record, a file of anyone's — is not waited for: it is in use, or not this run's to empty. A listing Windows refuses for a moment (EPERM, EACCES, EBUSY) shows nothing,
+// as holds - a workspace, a record, a file of anyone's - is not waited for: it is in use, or not this run's to empty. A listing Windows refuses for a moment (EPERM, EACCES, EBUSY) shows nothing,
 // and is waited out like a hold: `rmdir` still removes only an empty folder, so the wait can cost time, never content. When the wait runs out, or this run is killed while it waits, the folder is
 // left, as it was before (the caller throws NOT_PRIVATE either way).
 function removeUnprotectedParent(parent, made, deps) {
@@ -352,7 +352,7 @@ function removeUnprotectedParent(parent, made, deps) {
     } catch (e) {
       refusal = e;
     }
-    // ENOTEMPTY: something is in it. EPERM, EACCES or EBUSY (Windows): a hold that is being made or removed at that moment — a file whose removal is pending keeps its folder from going, and is not listed.
+    // ENOTEMPTY: something is in it. EPERM, EACCES or EBUSY (Windows): a hold that is being made or removed at that moment - a file whose removal is pending keeps its folder from going, and is not listed.
     if (!(refusal && (refusal.code === 'ENOTEMPTY' || windowsRefusesForAMoment(refusal, deps)))) return;
     let onlyHolds = false;
     try { onlyHolds = fsx.readdirSync(parent, { withFileTypes: true }).every((entry) => entry.isFile() && isHoldName(entry.name)); } catch (e) { onlyHolds = windowsRefusesForAMoment(e, deps); }
@@ -361,10 +361,10 @@ function removeUnprotectedParent(parent, made, deps) {
   }
 }
 
-// A file written WHOLE: to a file of its own name, then renamed over `file`, which is atomic — a reader (a sweep, which reads the record of a live run's folder on Linux) or a kill finds the file as it was or all of the
+// A file written WHOLE: to a file of its own name, then renamed over `file`, which is atomic - a reader (a sweep, which reads the record of a live run's folder on Linux) or a kill finds the file as it was or all of the
 // new text, never half. Nothing in this module writes a file any other way, so there is no write that a full disk or a kill can cut off and leave a damaged file where a good one was needed. The temporary copy is
-// created with `wx` — it is a name that did not exist — and removed if anything fails. True when `file` is written. A failure is never thrown: what is written here is a courtesy to the next run (the record of a folder,
-// the cursor of a sweep), and a run does not fail for the lack of it — except with `made` (STRICT ALLOCATION): each name it makes is put there BEFORE it is made (dropped only where `wx` says it was
+// created with `wx` - it is a name that did not exist - and removed if anything fails. True when `file` is written. A failure is never thrown: what is written here is a courtesy to the next run (the record of a folder,
+// the cursor of a sweep), and a run does not fail for the lack of it - except with `made` (STRICT ALLOCATION): each name it makes is put there BEFORE it is made (dropped only where `wx` says it was
 // never made), and a failure is thrown, its clean-up the caller's.
 function writeWhole(file, text, deps, made = null) {
   const fsx = deps.fs || fs;
@@ -386,13 +386,13 @@ function writeWhole(file, text, deps, made = null) {
   }
 }
 
-// The owner record of a folder this process made: the same stamp whose pid is in the folder's name — with `lent: true` for a workspace that is to be handed to another program (see the top of
+// The owner record of a folder this process made: the same stamp whose pid is in the folder's name - with `lent: true` for a workspace that is to be handed to another program (see the top of
 // this file). It is written ONCE, and whole (writeWhole): a sweep or a kill finds no record at all or all of it; and it is never written again, because a record that is changed later can be
-// unreadable at that moment — a scanner, a backup, an editor holds it — and what the folder says then is not what the run decided. A record that cannot be written leaves the folder as it would have
-// been before records existed — it works, and nothing ever sweeps it — so it is never a reason to fail.
+// unreadable at that moment - a scanner, a backup, an editor holds it - and what the folder says then is not what the run decided. A record that cannot be written leaves the folder as it would have
+// been before records existed - it works, and nothing ever sweeps it - so it is never a reason to fail.
 const mark = (dir, stamp, deps) => { writeWhole(path.join(dir, OWNER_FILE), JSON.stringify(stamp), deps); };
 
-// The pid a workspace's name names — `genpage-4242-AbC123` is 4242's — or null: a name this maker did not give. mkdtemp's six random characters are
+// The pid a workspace's name names - `genpage-4242-AbC123` is 4242's - or null: a name this maker did not give. mkdtemp's six random characters are
 // always the end of the name, and the pid is the number before them, so a prefix with numbers of its own cannot be mistaken for one.
 function pidOfName(name) {
   const named = /-(\d{1,10})-[A-Za-z0-9]{6}$/.exec(name);
@@ -400,14 +400,14 @@ function pidOfName(name) {
 }
 
 // What the end of the process removes (THE END OF A RUN, at the top of this file): the workspaces this process made in the plugin's folder and did not lend, each with the file system it was made through, and then the plugin's folder when
-// nothing is left in it. `rmdir` removes a folder only when it is empty — the check and the removal are one step — so a workspace another run is making, or has, is never lost to it; a run that was about to make one finds the
+// nothing is left in it. `rmdir` removes a folder only when it is empty - the check and the removal are one step - so a workspace another run is making, or has, is never lost to it; a run that was about to make one finds the
 // folder gone and makes it again (makeTempWorkspace). One listener for everything this process used, so a process that uses many folders (a test) adds one. The listener never throws and never touches the exit status: the
 // process is ending, there is nobody left to tell, and a failure here is what a later run's sweep is for.
 const ownWorkspaces = new Map();
 const pruneAtExit = new Map();
 function removeOwnWorkspace(dir, fsx) {
   try {
-    // Gone already (its run removed it) or not a folder at all — a link put there is not followed.
+    // Gone already (its run removed it) or not a folder at all - a link put there is not followed.
     if (!fsx.lstatSync(dir).isDirectory()) return;
   } catch {
     return;
@@ -417,7 +417,7 @@ function removeOwnWorkspace(dir, fsx) {
   try { fsx.rmdirSync(dir); } catch { /* gone, or not empty */ }
 }
 // The plugin's folder, taken when nothing is left in it: every folder this process used, with `rmdir`, which takes a folder only when it is empty (see above). The end of the process does it after the workspaces it removes, and a caller
-// that removes a LENT workspace in a cleanup of its own — which runs after that listener, see THE END OF A RUN — does it again when the workspace is gone. It never throws, and asking again, or for a folder that is gone, costs nothing.
+// that removes a LENT workspace in a cleanup of its own - which runs after that listener, see THE END OF A RUN - does it again when the workspace is gone. It never throws, and asking again, or for a folder that is gone, costs nothing.
 function pruneWorkspaceParents() {
   for (const [folder, fsx] of pruneAtExit) {
     try { fsx.rmdirSync(folder); } catch { /* not empty (another run's workspace, or one that could not be removed), or already gone */ }
@@ -433,8 +433,8 @@ function prune(parent, deps) {
   pruneAtExit.set(parent, deps.fs || fs);
 }
 
-// A small JSON file this module wrote, as its text and the value in it, and when it was last written — or null when there is none that can be believed: no file, one that is not a regular file (a link is not followed),
-// a very large one, or text that is not JSON. Not being able to read it — another program holds it exclusively for a moment — is null as well.
+// A small JSON file this module wrote, as its text and the value in it, and when it was last written - or null when there is none that can be believed: no file, one that is not a regular file (a link is not followed),
+// a very large one, or text that is not JSON. Not being able to read it - another program holds it exclusively for a moment - is null as well.
 function readSmallJson(file, deps) {
   const fsx = deps.fs || fs;
   try {
@@ -447,9 +447,9 @@ function readSmallJson(file, deps) {
   }
 }
 
-// A record file's text and the record it holds, and when it was last written — or null when there is none that can be believed: no file, one that is not a regular file, a very large one, text that
-// is not JSON, JSON that is not a record, a `lent` that is anything but `true` (it is written as that and as nothing else). Not being able to read it — another program holds it exclusively for
-// a moment — is null as well, and every caller takes "no record I can believe" as "not shown to be dead": the folder is kept.
+// A record file's text and the record it holds, and when it was last written - or null when there is none that can be believed: no file, one that is not a regular file, a very large one, text that
+// is not JSON, JSON that is not a record, a `lent` that is anything but `true` (it is written as that and as nothing else). Not being able to read it - another program holds it exclusively for
+// a moment - is null as well, and every caller takes "no record I can believe" as "not shown to be dead": the folder is kept.
 function readRecord(file, deps) {
   const found = readSmallJson(file, deps);
   const stamp = found && found.value;
@@ -459,16 +459,16 @@ const readMarker = (dir, deps) => readRecord(path.join(dir, OWNER_FILE), deps);
 
 // A workspace removed with its owner record LAST, and kept recorded until the folder is really gone.
 //   1. What is inside, except the record, is removed. A removal that fails part way (Windows holds a file a scanner is reading) throws here, with the record still in place.
-//   2. Windows lists a file that was deleted while another process had it open (Node 20: the deletion stays pending until the holder lets go) — and the folder cannot go meanwhile —
+//   2. Windows lists a file that was deleted while another process had it open (Node 20: the deletion stays pending until the holder lets go) - and the folder cannot go meanwhile -
 //      so anything but the record that is still listed ends the removal here, again with the record in place: the next sweep tries again.
-//   3. The record is RENAMED out of the folder — to `<folder>.removing`, a file beside it in the plugin's folder, which a sweep never reads as a workspace — and the empty folder removed. A rename, not a
+//   3. The record is RENAMED out of the folder - to `<folder>.removing`, a file beside it in the plugin's folder, which a sweep never reads as a workspace - and the empty folder removed. A rename, not a
 //      delete: a delete of a file another process has open leaves it pending in the folder (the very thing that keeps the folder from going, and a name that cannot be made again),
-//      while Windows lets such a file be renamed away. If the folder will not go, the record is moved back, so that what is left is still known to be a dead run's — and if even that is refused it
+//      while Windows lets such a file be renamed away. If the folder will not go, the record is moved back, so that what is left is still known to be a dead run's - and if even that is refused it
 //      stays where it is, beside the folder and whole: the folder is empty (the record was all that was left in it), which is exactly what the next sweep finishes the removal from (finishInterruptedRemoval),
 //      as it does for a sweep that is KILLED between the move and the removal, which is why the file is named for the folder and holds its record whole. The record is never WRITTEN into the folder
 //      instead: a write can be cut off (a full disk, a kill), and a damaged record in the folder beside the whole one would leave neither this path (which believes no damaged record) nor the next sweep's
 //      (which needs the folder empty) able to finish the removal.
-// False when there was nothing left to remove: another run's sweep, started at the same moment (two builds starting after a kill), took the folder first — that is neither this
+// False when there was nothing left to remove: another run's sweep, started at the same moment (two builds starting after a kill), took the folder first - that is neither this
 // sweep's removal nor its failure, and it says nothing of it.
 function removeWorkspace(dir, deps) {
   const fsx = deps.fs || fs;
@@ -492,11 +492,11 @@ function removeWorkspace(dir, deps) {
     throw e;
   }
   if (listed.length > 0) {
-    throw Object.assign(new Error(`ENOTEMPTY: ${listed.length} deleted ${listed.length === 1 ? 'entry is' : 'entries are'} still listed in ${dir} (${listed.slice(0, 3).join(', ')}) — another process holds ${listed.length === 1 ? 'it' : 'them'} open`), { code: 'ENOTEMPTY' });
+    throw Object.assign(new Error(`ENOTEMPTY: ${listed.length} deleted ${listed.length === 1 ? 'entry is' : 'entries are'} still listed in ${dir} (${listed.slice(0, 3).join(', ')}) \u2014 another process holds ${listed.length === 1 ? 'it' : 'them'} open`), { code: 'ENOTEMPTY' });
   }
   const file = path.join(dir, OWNER_FILE);
   const aside = path.join(path.dirname(dir), `${path.basename(dir)}${REMOVING_SUFFIX}`);
-  // Not retried (host/rename-retry.js): this moves the owner record aside as the first step of removing a folder, from a sweep that is bounded in time (see "A SWEEP IS BOUNDED, AND FAIR") — a refusal means this
+  // Not retried (host/rename-retry.js): this moves the owner record aside as the first step of removing a folder, from a sweep that is bounded in time (see "A SWEEP IS BOUNDED, AND FAIR") - a refusal means this
   // folder is not removed now, which the sweep already treats as "try again on a later sweep", and waiting on each held folder would spend the sweep's whole budget on one.
   try {
     fsx.renameSync(file, aside);
@@ -525,7 +525,7 @@ function removeWorkspace(dir, deps) {
 const clockOf = (deps) => (deps.owner && deps.owner.now) || Date.now;
 
 // Whether a LENT workspace is old enough to be taken: neither the folder nor its record has been written to for LENT_KEEP_MS. The folder's own time moves whenever an entry is added to it or
-// removed from it, so a folder that something is still working in is never old, and the record is written once, when the folder is made, so its time is the folder's age. Both must be past the limit —
+// removed from it, so a folder that something is still working in is never old, and the record is written once, when the folder is made, so its time is the folder's age. Both must be past the limit -
 // and a time that cannot be compared (a clock set back, a file dated in the future, a time that is not a number) keeps the folder: `>` is false for all of those.
 function lentIsOld(dir, found, deps) {
   const now = clockOf(deps)();
@@ -537,11 +537,11 @@ function lentIsOld(dir, found, deps) {
   }
 }
 
-// The entries a sweep looks at, in the order it looks at them (see "A SWEEP IS BOUNDED, AND FAIR" at the top of this file). `listing` is the plugin's folder as `readdirSync(…, { withFileTypes: true })` gives it.
-//   * The cursor, and the temporary copies it is written through, are the sweep's own: they are not entries. (Only a regular file with one of those names is ever removed — by a sweep that has no use for a cursor.)
-//   * A listing no longer than the window is looked at whole, in the order the system gives it, as it always was. There is no use for a cursor then: none is read, and one that an earlier sweep left — or the
-//     copy of one that a killed sweep left — is removed, so that a plugin's folder that has been worked off down to nothing can be removed in its turn when a run ends, and a normal run leaves the temp folder as it found it.
-//   * A longer one is put in name order — in UTF-16 code units, the order every process agrees on, where the file system's own is not the same on every system and moves as entries come and go — and the window is the
+// The entries a sweep looks at, in the order it looks at them (see "A SWEEP IS BOUNDED, AND FAIR" at the top of this file). `listing` is the plugin's folder as `readdirSync(..., { withFileTypes: true })` gives it.
+//   * The cursor, and the temporary copies it is written through, are the sweep's own: they are not entries. (Only a regular file with one of those names is ever removed - by a sweep that has no use for a cursor.)
+//   * A listing no longer than the window is looked at whole, in the order the system gives it, as it always was. There is no use for a cursor then: none is read, and one that an earlier sweep left - or the
+//     copy of one that a killed sweep left - is removed, so that a plugin's folder that has been worked off down to nothing can be removed in its turn when a run ends, and a normal run leaves the temp folder as it found it.
+//   * A longer one is put in name order - in UTF-16 code units, the order every process agrees on, where the file system's own is not the same on every system and moves as entries come and go - and the window is the
 //     next `maxExamined` names after the cursor's, wrapping round to the first; no entry twice. The cursor is written BEFORE the entries are looked at: an entry that a sweep cannot get past (it throws, the
 //     process is killed on it) must not be the one the next sweep starts at again.
 // Never throws.
@@ -549,7 +549,7 @@ function windowOf(listing, parent, maxExamined, deps) {
   const own = listing.filter((entry) => isCursorName(entry.name));
   const entries = listing.filter((entry) => !isCursorName(entry.name));
   if (entries.length <= maxExamined) {
-    // No more of the sweep's own files than a window's worth are removed by one sweep — the cursor first, then the copies sweeps killed while they wrote it left — so a pile of those copies costs
+    // No more of the sweep's own files than a window's worth are removed by one sweep - the cursor first, then the copies sweeps killed while they wrote it left - so a pile of those copies costs
     // a bounded amount of work per run, as the entries do, and is worked off over runs rather than in one burst.
     let budget = Math.max(0, Math.trunc(maxExamined) || 0);
     for (const entry of [...own.filter((e) => e.name === CURSOR_FILE), ...own.filter((e) => e.name !== CURSOR_FILE)]) {
@@ -564,8 +564,8 @@ function windowOf(listing, parent, maxExamined, deps) {
   const size = Math.min(entries.length, Math.max(0, Math.trunc(maxExamined) || 0));
   if (size === 0) return [];
   const sorted = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  // The cursor: {"v":1,"after":"genpage-4242-AbC123"} — the name of the last entry the sweep before looked at. It is read as text and compared with names; it is never used as a path. Anything else in its place — no
-  // file, a link, a folder, text that is not JSON, another version, a name that is not a string — is no cursor, and the sweep starts at the first entry.
+  // The cursor: {"v":1,"after":"genpage-4242-AbC123"} - the name of the last entry the sweep before looked at. It is read as text and compared with names; it is never used as a path. Anything else in its place - no
+  // file, a link, a folder, text that is not JSON, another version, a name that is not a string - is no cursor, and the sweep starts at the first entry.
   const found = readSmallJson(path.join(parent, CURSOR_FILE), deps);
   const after = found && found.value && found.value.v === 1 && typeof found.value.after === 'string' ? found.value.after : null;
   const next = after === null ? -1 : sorted.findIndex((entry) => entry.name > after);
@@ -576,15 +576,15 @@ function windowOf(listing, parent, maxExamined, deps) {
 }
 
 /**
- * Removes the workspaces in the plugin's folder whose owner is provably gone — and, for one that was lent to another program, only when it is old as well (LENT_KEEP_MS) — and finishes the
+ * Removes the workspaces in the plugin's folder whose owner is provably gone - and, for one that was lent to another program, only when it is old as well (LENT_KEEP_MS) - and finishes the
  * removals that an earlier sweep began and was killed in, and removes the holds of runs that are gone (Windows: A RUN HOLDS THE FOLDER, at the top of this file). Looks at no more than `maxExamined` entries and removes no more than `maxRemoved` workspaces, and the entries it looks at move on from one sweep to the next
  * (windowOf), so that none is out of reach for good. Never throws; never touches anything it cannot prove dead.
- * @param {object} [deps] `strict` (take STRICT ALLOCATION's own leftovers too — below — which a default sweep leaves), and test seams: fs, os, uid, owner (the process-owner.js seams: hostname, platform, pid, probe, now, …), limits ({ maxExamined, maxRemoved })
+ * @param {object} [deps] `strict` (take STRICT ALLOCATION's own leftovers too - below - which a default sweep leaves), and test seams: fs, os, uid, owner (the process-owner.js seams: hostname, platform, pid, probe, now, ...), limits ({ maxExamined, maxRemoved })
  * @returns {{ parent: string, removed: Array<{ name: string, stamp: object }>, failed: Array<{ name: string, stamp: object, error: string }>, kept: number }}
  */
 function sweepDeadWorkspaces(deps = {}) {
   const fsx = deps.fs || fs;
-  // STRICT ALLOCATION's own leftovers are taken only by a sweep that asks: the default one — every existing caller's — leaves them, exactly as before strict allocation existed.
+  // STRICT ALLOCATION's own leftovers are taken only by a sweep that asks: the default one - every existing caller's - leaves them, exactly as before strict allocation existed.
   const strict = deps.strict === true;
   const parent = workspaceParent(deps);
   const result = { parent, removed: [], failed: [], kept: 0 };
@@ -603,23 +603,23 @@ function sweepDeadWorkspaces(deps = {}) {
     return result;
   }
   const full = () => result.removed.length + result.failed.length >= maxRemoved;
-  // A folder is looked into only if its name names a pid that no process has — or, on Linux, one that runs (the record's start time can show that the pid
+  // A folder is looked into only if its name names a pid that no process has - or, on Linux, one that runs (the record's start time can show that the pid
   // was handed out again). A run that is going is never opened (see the top of this file); neither is a name this maker did not give.
   const mayLookInto = (named) => {
     const probed = named === null ? null : probe(named);
     return probed === 'gone' || (probed === 'alive' && platform === 'linux');
   };
-  // …and a folder that is not where its name says it is is somewhere else's: removing it would follow the link and remove what it points at.
+  // ...and a folder that is not where its name says it is is somewhere else's: removing it would follow the link and remove what it points at.
   const isHere = (dir, name) => {
     try { return realPath(dir) === path.join(realParent, name); } catch { return false; /* gone meanwhile */ }
   };
-  // The record must agree with the name, and say the owner is gone — and, for a workspace that was lent to another program, the workspace must be old (lentIsOld).
+  // The record must agree with the name, and say the owner is gone - and, for a workspace that was lent to another program, the workspace must be old (lentIsOld).
   const removable = (dir, named, found) => !!found && found.stamp.pid === named && ownerState(found.stamp, deps.owner).state === 'gone'
     && (found.stamp.lent !== true || lentIsOld(dir, found, deps));
 
   // A removal that a sweep began and was killed in leaves the empty folder and `<folder>.removing`, the folder's own record moved out of it (removeWorkspace). It is finished when everything about
   // it agrees: the name is a workspace's and may be looked into, the file is a record that is believed, names the pid the name does and has an owner that is gone, and the folder is where its name
-  // says, with nothing in it — or no longer there. The folder goes with `rmdir`, which removes a folder that is empty and nothing else, and then the file. What a lent workspace's age protects is its
+  // says, with nothing in it - or no longer there. The folder goes with `rmdir`, which removes a folder that is empty and nothing else, and then the file. What a lent workspace's age protects is its
   // CONTENT, and none is left. Anything that does not agree is kept exactly as it is: false.
   // The one thing besides nothing such a folder may hold, for a strict sweep only: the staged copy of its own record (writeWhole's; allocateRecorded), removed first, and only it.
   const ownStaged = (dir, entry, named) => strict && isOwnStagedRecord(fsx, dir, entry, named);
@@ -661,8 +661,8 @@ function sweepDeadWorkspaces(deps = {}) {
   };
 
   // A hold (Windows: A RUN HOLDS THE FOLDER, at the top of this file) that a run was killed while holding: an empty file, removed once its pid is gone, so that the plugin's folder can go when it is empty. Only a
-  // hold of THIS machine — its name says which, and a pid says nothing on another — and only when this machine can be told at all (its host name is read as an owner record reads it, once a sweep meets a hold).
-  // The hold of a run that is going — this one's own among them — is left, and so is a file of that name that is not empty: no run made it. Removing one says nothing (it held nothing) and costs no removal of the cap.
+  // hold of THIS machine - its name says which, and a pid says nothing on another - and only when this machine can be told at all (its host name is read as an owner record reads it, once a sweep meets a hold).
+  // The hold of a run that is going - this one's own among them - is left, and so is a file of that name that is not empty: no run made it. Removing one says nothing (it held nothing) and costs no removal of the cap.
   let here;
   const thisMachine = () => {
     if (here === undefined) {
@@ -682,7 +682,7 @@ function sweepDeadWorkspaces(deps = {}) {
   };
 
   // The staged copy of a file beside a folder (`<name>.removing.<pid>.<random>.tmp`, writeWhole's) that a strict maker was killed inside the write of: no folder was made yet. Removed once
-  // the pid — the one in the folder's name, and the writer's own — is provably gone (a record it would hold may be cut short, so it is not read): a regular file, small. Not a workspace, so
+  // the pid - the one in the folder's name, and the writer's own - is provably gone (a record it would hold may be cut short, so it is not read): a regular file, small. Not a workspace, so
   // neither a removal nor a kept one, and it costs no removal of the cap.
   const removeStrayStaging = (name) => {
     const stray = STRAY_STAGING.exec(name);
@@ -732,7 +732,7 @@ function sweepDeadWorkspaces(deps = {}) {
 }
 
 // The words for what a sweep did: a name is shown only if it is a plain one (a name is what a record's maker chose, and this goes to a terminal).
-// What removed workspaces held, by the maker their names say made them: the work folder of a pac fallback of solution-settings.js (`solution-settings-…`) holds pac's settings template, the
+// What removed workspaces held, by the maker their names say made them: the work folder of a pac fallback of solution-settings.js (`solution-settings-...`) holds pac's settings template, the
 // package the SDK exported or a copy of the settings file pac imports with, any of which can hold the settings' values; every other workspace is an SDK's, and holds page source and the
 // environment's address.
 const SETTINGS_WORK_PREFIX = 'solution-settings-';
@@ -751,11 +751,11 @@ function sweepWarning(result) {
   const parts = [];
   if (result.removed.length) {
     const n = result.removed.length;
-    parts.push(`removed ${n} temporary workspace${n === 1 ? '' : 's'} left in ${result.parent} by ${n === 1 ? 'a run' : 'runs'} that ${n === 1 ? 'is' : 'are'} no longer running — ${n === 1 ? 'it' : 'they'} held ${heldBy(result.removed)}: ${shown(result.removed, (item) => `pid ${item.stamp.pid}`)}`);
+    parts.push(`removed ${n} temporary workspace${n === 1 ? '' : 's'} left in ${result.parent} by ${n === 1 ? 'a run' : 'runs'} that ${n === 1 ? 'is' : 'are'} no longer running \u2014 ${n === 1 ? 'it' : 'they'} held ${heldBy(result.removed)}: ${shown(result.removed, (item) => `pid ${item.stamp.pid}`)}`);
   }
   if (result.failed.length) {
     const n = result.failed.length;
-    parts.push(`could not remove ${n} such workspace${n === 1 ? '' : 's'} (${shown(result.failed, (item) => item.error)}) — delete ${n === 1 ? 'it' : 'them'} by hand`);
+    parts.push(`could not remove ${n} such workspace${n === 1 ? '' : 's'} (${shown(result.failed, (item) => item.error)}) \u2014 delete ${n === 1 ? 'it' : 'them'} by hand`);
   }
   return parts.join('; ');
 }
@@ -769,7 +769,7 @@ function sweepOnce(parent, deps) {
   swept.add(key); swept.add(parent);
   try {
     const message = sweepWarning(sweepDeadWorkspaces(deps));
-    if (message) (deps.warn || ((text) => process.stderr.write(`⚠ ${text}\n`)))(message);
+    if (message) (deps.warn || ((text) => process.stderr.write(`\u26a0 ${text}\n`)))(message);
   } catch { /* a courtesy: it never stops the run that was about to make a workspace */ }
 }
 
@@ -777,19 +777,19 @@ function sweepOnce(parent, deps) {
 // (Memory of a refusal, not of a verdict: the folder may take one tomorrow, and the next process asks for itself.)
 const refusing = new Set();
 
-// STRICT ALLOCATION (`makeTempWorkspace(prefix, { strict: true })`): a workspace whose clean-up is never left to chance — made in the plugin's folder or not at all (no plain-temp fallback, which no sweep
+// STRICT ALLOCATION (`makeTempWorkspace(prefix, { strict: true })`): a workspace whose clean-up is never left to chance - made in the plugin's folder or not at all (no plain-temp fallback, which no sweep
 // ever finds), and never, at any moment, a folder that no sweep could prove dead. mkdtemp makes the folder first and the record after it, so a run killed between the two leaves an empty folder with no
-// record, which every sweep keeps for good. Here the folder's record is written FIRST, beside where the folder will be, as the file a removal in progress leaves (`<name>.removing`, written whole —
-// writeWhole — under a name not in use), then the folder is made, then its own record (written whole as well), and only then is the file beside it removed. A run killed at any step leaves what a sweep already finishes
+// record, which every sweep keeps for good. Here the folder's record is written FIRST, beside where the folder will be, as the file a removal in progress leaves (`<name>.removing`, written whole -
+// writeWhole - under a name not in use), then the folder is made, then its own record (written whole as well), and only then is the file beside it removed. A run killed at any step leaves what a sweep already finishes
 // once the run is gone:
-//   * the file alone, or the file and an empty folder: an interrupted removal (finishInterruptedRemoval) — the folder goes with `rmdir`, then the file;
+//   * the file alone, or the file and an empty folder: an interrupted removal (finishInterruptedRemoval) - the folder goes with `rmdir`, then the file;
 //   * the file and a recorded folder: a workspace like any other, removed by its record (removeWorkspace moves the record onto the file and removes both).
 //   * the file and a folder holding only the staged copy of its own record (killed inside that write, or a rollback that could not remove the copy): an interrupted removal a STRICT sweep
-//     finishes (every strict make's own is) — the copy, then the folder, then the file; a default sweep leaves it, as before;
-//   * writeWhole's own staged copy of the file beside the folder (`<name>.removing.<pid>.<random>.tmp`; no folder yet): a strict sweep removes it once its pid is gone — probed bare, as a
+//     finishes (every strict make's own is) - the copy, then the folder, then the file; a default sweep leaves it, as before;
+//   * writeWhole's own staged copy of the file beside the folder (`<name>.removing.<pid>.<random>.tmp`; no folder yet): a strict sweep removes it once its pid is gone - probed bare, as a
 //     folder's name is, so this assumes a temp folder one machine's processes share, not one mounted into several hosts or pid namespaces.
 // A record that cannot be installed is rolled back from the list of what the attempt made (each name put in it before it is made): in the reverse order, so the folder's contents go before it and
-// the file beside it only once the folder is confirmed gone — a folder that will not go keeps the file, which is all that says whose it is (it was never handed out, so the end of this process does
+// the file beside it only once the folder is confirmed gone - a folder that will not go keeps the file, which is all that says whose it is (it was never handed out, so the end of this process does
 // not know it), for a later run's sweep. The error names exactly what is left (`partial`, read from the disk), for a caller that removes it sooner (removePartialWorkspace).
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 // Six characters, as mkdtemp gives them: what pidOfName reads after the pid. The modulo bias of 256 % 62 does not matter: the name need only not be one that is there, which `wx` and mkdir check.
@@ -804,11 +804,11 @@ function allocateRecorded(start, stamp, deps) {
   for (let attempt = 0; attempt < NAME_ATTEMPTS; attempt += 1) {
     const dir = `${start}${sixCharacters()}`;
     const aside = `${dir}${REMOVING_SUFFIX}`;
-    // A name in use — a folder, or the file a removal left beside one — is not taken: another is drawn. Both names carry this process's pid, which no other live process on this machine has,
+    // A name in use - a folder, or the file a removal left beside one - is not taken: another is drawn. Both names carry this process's pid, which no other live process on this machine has,
     // so nothing else can make either between this look and the write below (a run with this pid before, now gone, is what the look is for: what it left is the sweep's).
     if (exists(aside, fsx) || exists(dir, fsx)) continue;
     // Every name this attempt makes, in the order made: each is put here BEFORE it is made (a step that fails part way may have made it), and dropped only where the failure says it was
-    // never made (EEXIST: not this attempt's). The rollback and `partial` are this list, read against the disk — so whatever fails, and wherever, nothing made goes unnamed.
+    // never made (EEXIST: not this attempt's). The rollback and `partial` are this list, read against the disk - so whatever fails, and wherever, nothing made goes unnamed.
     const made = [];
     let step = 'aside';
     try {
@@ -824,7 +824,7 @@ function allocateRecorded(start, stamp, deps) {
       try { removePartialWorkspace(made, deps); } catch (left) { partial = left.partial; }
       if (partial.length) throw Object.assign(new Error(`makeTempWorkspace: ${dir} could not be made and recorded, nor all of what was made for it removed`), { code: 'ENORECORD', cause: e, partial });
       if (step === 'folder' && e && e.code === 'EEXIST') continue;
-      // ENOENT writing the record beside it (write or rename): the plugin's folder is gone — on POSIX no hold keeps it, and another process ending with it empty removes it (prune). Nothing is left; makeTempWorkspace tries again.
+      // ENOENT writing the record beside it (write or rename): the plugin's folder is gone - on POSIX no hold keeps it, and another process ending with it empty removes it (prune). Nothing is left; makeTempWorkspace tries again.
       if (step === 'folder' || (step === 'aside' && e && e.code === 'ENOENT')) throw e;
       throw Object.assign(new Error(`makeTempWorkspace: ${step === 'aside' ? 'the record beside' : 'the owner record of'} ${dir} could not be written; no workspace was made`), { code: 'ENORECORD', cause: e });
     }
@@ -833,13 +833,13 @@ function allocateRecorded(start, stamp, deps) {
 }
 
 /**
- * A new, empty, private workspace folder, to be used and removed as `fs.mkdtempSync(path.join(os.tmpdir(), prefix))` is — and removed when the process ends, if the caller never got to it (a workspace that is not lent: see THE END OF A RUN).
+ * A new, empty, private workspace folder, to be used and removed as `fs.mkdtempSync(path.join(os.tmpdir(), prefix))` is - and removed when the process ends, if the caller never got to it (a workspace that is not lent: see THE END OF A RUN).
  *
- * `lent: true` is for a folder one of whose paths is to be GIVEN to another program — pac, writing its settings file in it: say so here, when the folder is made, and not later (see the top of
+ * `lent: true` is for a folder one of whose paths is to be GIVEN to another program - pac, writing its settings file in it: say so here, when the folder is made, and not later (see the top of
  * this file). The record is then written once with that word in it, and a sweep never takes the folder because this run is gone: only when it is old as well (LENT_KEEP_MS); and the end of this process does not take it either.
- * `strict: true` (not with `lent`) is STRICT ALLOCATION (above): the folder is made in the plugin's folder, recorded before it exists, or not made — it throws instead of falling back to the plain temp folder.
+ * `strict: true` (not with `lent`) is STRICT ALLOCATION (above): the folder is made in the plugin's folder, recorded before it exists, or not made - it throws instead of falling back to the plain temp folder.
  * @param {string} prefix what the folder's name starts with (a name, not a path), so a folder left behind says whose it was: `<prefix><pid>-<random>`, with a hyphen put before the pid when the prefix does not end in one
- * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
+ * @param {object} [deps] `lent` and `strict` (see above), and test seams: fs, os, uid, mkdtempSync (what makes the folder, given the path to start its name with - the importer gives the maker of a folder that is private from its first moment, host/private-folder.js makePrivateTempFolder; not used by `strict`), warn, owner, pause (sleeps, given milliseconds), folderPrivacy (the Windows access-list reader), folderProtect (the Windows maker of an access list)
  * @returns {string} the folder
  */
 function makeTempWorkspace(prefix, deps = {}) {
@@ -851,8 +851,8 @@ function makeTempWorkspace(prefix, deps = {}) {
   let failure = null;
   if (typeof prefix === 'string' && SAFE_PREFIX.test(prefix)) {
     let parent = null;
-    // What this process is, as it will be recorded — and named: the folder is `<prefix><pid>-<random>` (see the top of this file), and a sweep reads the pid from the hyphen before it (pidOfName). A prefix
-    // that does not end in one is given it: `work` is `work-4242-AbC123`, and not `work4242-AbC123`, which no sweep could tell was a workspace's — it would be recorded, and never taken. A prefix that
+    // What this process is, as it will be recorded - and named: the folder is `<prefix><pid>-<random>` (see the top of this file), and a sweep reads the pid from the hyphen before it (pidOfName). A prefix
+    // that does not end in one is given it: `work` is `work-4242-AbC123`, and not `work4242-AbC123`, which no sweep could tell was a workspace's - it would be recorded, and never taken. A prefix that
     // ends in one (every caller's) is named exactly as it was. The plain call at the end is the caller's own prefix, as it always was.
     let stamp = null;
     const named = prefix.endsWith('-') ? prefix : `${prefix}-`;
@@ -862,8 +862,8 @@ function makeTempWorkspace(prefix, deps = {}) {
       // The plugin's folder is removed by a process that ends with nothing left in it (see prune), and that can land between the steps below: ENOENT anywhere is that, and the
       // attempt is made again at once. On Windows a folder that is being removed refuses for a moment instead (mkdir, mkdtemp and the reading of its access list, above), and the
       // attempt is made again after a pause; one that is still refusing after the last is not used, and not asked again by this process. Any other failure means the plugin's folder
-      // cannot be used — it is not ours alone, it exists and will not take a new folder (permissions on it are not those of the temp folder it is in: mode 0500, an access list that
-      // denies this user), the disk is full there, or (Windows) a folder this process made could not be made private — and the workspace is made in the plain temp folder, below, as it
+      // cannot be used - it is not ours alone, it exists and will not take a new folder (permissions on it are not those of the temp folder it is in: mode 0500, an access list that
+      // denies this user), the disk is full there, or (Windows) a folder this process made could not be made private - and the workspace is made in the plain temp folder, below, as it
       // always was. The plugin's folder is a courtesy to the next run, so a refusal of it is never this run's failure; an error is reported only if the plain call fails too, and then it
       // is that call's, with that call's path. (A strict workspace is not a courtesy: the refusal is thrown.)
       let dir;
@@ -871,7 +871,7 @@ function makeTempWorkspace(prefix, deps = {}) {
       let hold = null;
       try {
         hold = ensureParent(parent, deps, stamp);
-        // From here on the folder may be one this process made, so it is this process's to take away when it ends with nothing in it — also when the workspace below is refused (a full disk) and goes in the temp folder.
+        // From here on the folder may be one this process made, so it is this process's to take away when it ends with nothing in it - also when the workspace below is refused (a full disk) and goes in the temp folder.
         prune(parent, deps);
         sweepOnce(parent, deps);
         if (strict) ({ dir, aside } = allocateRecorded(path.join(parent, `${named}${stamp.pid}-`), stamp, deps));
@@ -904,7 +904,7 @@ function makeTempWorkspace(prefix, deps = {}) {
       // The workspace is in the folder now, and keeps it from going as the hold did. It is recorded and registered BEFORE the hold is let go: letting go can wait on a scanner that holds the
       // new file (releaseHold), and a run that is killed in that wait must leave a workspace a sweep can prove dead, not an empty folder with no record, which no sweep ever takes.
       if (!strict) mark(dir, stamp, deps);
-      // The end of the process removes what the run did not — unless it was lent: a program that was given a path in it may still be writing there (see THE END OF A RUN). A `mkdtempSync` seam that answers a
+      // The end of the process removes what the run did not - unless it was lent: a program that was given a path in it may still be writing there (see THE END OF A RUN). A `mkdtempSync` seam that answers a
       // folder somewhere else is not the plugin's folder's, and is not touched.
       if (deps.lent !== true && path.dirname(dir) === parent) ownWorkspaces.set(dir, deps.fs || fs);
       // Recorded and registered: the file beside it is no longer needed. One that cannot be removed now is taken with the folder (removeWorkspace moves the record onto it).
@@ -970,7 +970,7 @@ function removePartialWorkspace(partial, deps = {}) {
 
 /**
  * The removal of an entry's own workspace folder(s) and of the SDK instances made over them. An instance claims its storage and its
- * subscription to the connection's writes until it is disposed (engine/transport/sdk-lifetime.js), so every held instance is ended — once — BEFORE
+ * subscription to the connection's writes until it is disposed (engine/transport/sdk-lifetime.js), so every held instance is ended - once - BEFORE
  * the folders go. `cleanup()` fails as the plain `rmSync` it replaces did; `cleanup({ quietly: true })` never throws, for a cleanup that runs
  * after the work and must neither hide the run's own failure nor turn a finished run into one (Windows can keep a transient handle open).
  * @param {string|string[]} dirs the folder(s), removed in order

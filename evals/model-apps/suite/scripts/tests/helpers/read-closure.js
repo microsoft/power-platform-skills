@@ -46,7 +46,7 @@ const READ_PROFILE = {
   // session, inside the read. That is the host's SDK making a port, as makeDownloadSdk did before the read for the older route — so
   // these calls are host work, and any other export of the bundle the read reaches is still counted.
   factories: {
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': [
+    'scripts/vendor/cds-maker-sdk.core.cjs': [
       'createAppSettingsApi', 'createConnectivityApi', 'createDiscoveryApi', 'createInspectionApi', 'createPromotionApi', 'createRecordsApi',
       'createSchemaApi', 'createSecurityApi', 'createSolutionsApi', 'createWebResourcesApi', 'withSessionTransport', 'withTransport',
     ],

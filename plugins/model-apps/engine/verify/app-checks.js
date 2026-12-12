@@ -32,7 +32,7 @@ function registerAppShell(ctx) {
   // AB#6726727: a rebuild KEEPS a nav entry's icon that changed in the designer since the spec's
   // baseline while the spec did not (sitemap-merge.js), and its own --verify must not fail on that.
   // Such a failing icon check is accepted only when the build's rule (keepsLiveValue) holds for the
-  // LIVE entry the subarea targets — found by the target key the build matches on, resolved with the
+  // LIVE entry the subarea targets - found by the target key the build matches on, resolved with the
   // dashboard and page ids this verify resolves, so an entry missing from the sitemap (or a sitemap
   // that could not be read) still fails. Resolved once, and only if an icon check fails.
   let keepContext = null;
@@ -74,23 +74,23 @@ function registerAppShell(ctx) {
       for (const sa of g.subAreas || []) {
         if (sa.entity) add('subarea', sa.title || sa.entity, hasElement(xml, 'SubArea', { Entity: sa.entity }));
         if (sa.dashboard) {
-          // Confirm the sitemap points a SubArea at the dashboard this spec builds — not just that
+          // Confirm the sitemap points a SubArea at the dashboard this spec builds - not just that
           // some dashboard subarea exists, and not at another app's same-named dashboard, which the
           // name lookup returns too (see ownDashboard above). Absent or unidentifiable => not present.
           const own = await ownDashboard(sa.dashboard);
           const wired = own.id ? subareaHasDashboard(xml, own.id) : false;
           add('subarea', sa.title || sa.dashboard, wired, own.id ? '' : own.detail);
           // AB#6726727: pointing at the dashboard is not enough. An entry without the launcher Url shows
-          // a placeholder icon and is not a dashboard entry to the designer — the shape earlier builds
+          // a placeholder icon and is not a dashboard entry to the designer - the shape earlier builds
           // wrote over designer-made entries, which the check above passed.
           if (wired) {
             const launcher = subareaDashboardHasLauncher(xml, own.id);
-            // Wired, but by a `<SubArea …>` that is no nav entry (in a comment, outside
+            // Wired, but by a `<SubArea ...>` that is no nav entry (in a comment, outside
             // SiteMap/Area/Group), or in a sitemap the walk cannot read: there is no entry to fault
             // for a missing Url, so say what is actually wrong.
             const detail = launcher ? ''
               : dashboardNavEntries(xml, own.id).length
-                ? `its nav entry has no Url="${DASHBOARD_LAUNCHER_URL}", so the app shows a placeholder icon for it and the designer does not treat it as a dashboard entry — a rebuild restores it`
+                ? `its nav entry has no Url="${DASHBOARD_LAUNCHER_URL}", so the app shows a placeholder icon for it and the designer does not treat it as a dashboard entry \u2014 a rebuild restores it`
                 : 'no nav entry points at it: the SubArea that does is not directly under SiteMap/Area/Group (or is inside a comment), or the sitemap XML could not be read';
             add('subarea-dashboard-launcher', sa.title || sa.dashboard, launcher, detail);
           }
@@ -100,7 +100,7 @@ function registerAppShell(ctx) {
           // SubArea carrying the icon when the subarea has no entity identity.
           const present = sa.entity ? hasElement(xml, 'SubArea', { Entity: sa.entity, Icon: sa.icon }) : hasElement(xml, 'SubArea', { Icon: sa.icon });
           // AB#6726727: an icon changed in the designer since the spec's baseline, which the spec has not
-          // changed, is one the build deliberately KEEPS — accepted here in exactly that case, or the
+          // changed, is one the build deliberately KEEPS - accepted here in exactly that case, or the
           // build's own --verify would fail on it.
           const kept = !present && await keptByBuild(sa, 'icon');
           add('subarea-icon', sa.title || '', present || kept, kept ? KEPT_BY_DESIGNER : '');
@@ -121,7 +121,7 @@ function registerAppShell(ctx) {
   //
   // The sitemap and the app's component list are SEPARATE facts, and they can disagree: an app can
   // show a table in navigation while omitting it from its Tables list. That is an internally
-  // inconsistent app definition and it breaks consumers that read app-module membership — but every
+  // inconsistent app definition and it breaks consumers that read app-module membership - but every
   // check above passes, because the table EXISTS and the sitemap DOES name it. Verify reported PASS
   // on exactly that app, which is what made the divergence invisible.
   //
@@ -143,9 +143,9 @@ function registerAppShell(ctx) {
         res = { ok: false, reason: (error && error.message) || String(error) };
       }
       if (!res || res.ok !== true) {
-        // Fail closed. "We could not look" must never read as "the app is fine" — that is the exact
+        // Fail closed. "We could not look" must never read as "the app is fine" - that is the exact
         // shape of the bug this check exists to catch.
-        add('app-table-component', 'app tables', false, `could not be read: ${(res && res.reason) || 'unknown'} — unverified, not proven correct`);
+        add('app-table-component', 'app tables', false, `could not be read: ${(res && res.reason) || 'unknown'} \u2014 unverified, not proven correct`);
       } else {
         // Case-insensitive: Dataverse does not guarantee the casing of a resolved logical name.
         const present = new Set((res.present || []).map((n) => String(n).toLowerCase()));
@@ -156,7 +156,7 @@ function registerAppShell(ctx) {
         // is present.
         if (res.placeholder) {
           add('app-table-component', 'invalid `entity` placeholder component(s)', false,
-            'the app module contains component(s) pointing at the `entity` metadata table rather than a real table — remove them.');
+            'the app module contains component(s) pointing at the `entity` metadata table rather than a real table \u2014 remove them.');
         }
       }
     }
@@ -183,7 +183,7 @@ function registerAppShell(ctx) {
         && membership.tables.find((entry) => entry && String(entry.table).toLowerCase() === table);
       if (!result || !Array.isArray(result.extras) || !Array.isArray(result.missing)) {
         add('app-main-forms', table, false,
-          `Main-form membership could not be read: ${(membership && membership.reason) || `no complete result for '${table}'`} — unverified, not proven correct`);
+          `Main-form membership could not be read: ${(membership && membership.reason) || `no complete result for '${table}'`} \u2014 unverified, not proven correct`);
         continue;
       }
       const names = (ids) => ids.map((id) => `'${(membership.formNames && membership.formNames[id]) || id}'`).join(', ');
@@ -191,8 +191,8 @@ function registerAppShell(ctx) {
       if (result.missing.length) problems.push(`Main form(s) ${names(result.missing)} are missing; re-run the build`);
       if (result.extras.length) {
         problems.push(exactMainForms
-          ? `Main form(s) ${names(result.extras)} are outside the list, which app.mainFormsOnUpdate "exact" takes out of the app — re-run the build with --allow-destructive`
-          : `Main form(s) ${names(result.extras)} are outside the list; an existing app keeps forms it already offered — `
+          ? `Main form(s) ${names(result.extras)} are outside the list, which app.mainFormsOnUpdate "exact" takes out of the app \u2014 re-run the build with --allow-destructive`
+          : `Main form(s) ${names(result.extras)} are outside the list; an existing app keeps forms it already offered \u2014 `
             + `remove them in Maker (app designer -> ${table} -> Forms) or list them`);
       }
       add('app-main-forms', table, problems.length === 0, problems.join('; '));
@@ -201,7 +201,7 @@ function registerAppShell(ctx) {
   });
 
   // app.theme (Preview): checked only when the spec declares it (an omitted theme is not managed, so nothing is read). `live`
-  // is the saved and resolved API state with nothing pending publication — not proof of what a browser paints.
+  // is the saved and resolved API state with nothing pending publication - not proof of what a browser paints.
   if (spec.app && spec.app.theme !== undefined) {
     plan.section(async ({ add }) => {
       let states;
@@ -210,16 +210,16 @@ function registerAppShell(ctx) {
         states = await read.appTheme(spec);
         if (!Array.isArray(states) || !states.length) throw new Error('the app theme reader returned no result');
       } catch (error) {
-        add('app-theme', 'app.theme', false, `could not be read: ${(error && error.message) || error} — unverified, not proven correct`);
+        add('app-theme', 'app.theme', false, `could not be read: ${(error && error.message) || error} \u2014 unverified, not proven correct`);
         return;
       }
       for (const entry of states) {
         const state = entry && entry.state;
         let detail;
         if (state === 'live') detail = 'saved and resolved (API state, not render proof)';
-        else if (state === 'pendingPublish') detail = `saved but not published yet${entry.reasons && entry.reasons.length ? ` (${entry.reasons.join(', ')})` : ''} — publish the app, then verify`;
-        else if (state === 'mismatch') detail = `the app's theme differs from the spec${entry.code ? ` (${entry.code})` : ''} — re-run the build`;
-        else detail = `unknown${entry && entry.code ? ` (${entry.code})` : ''} — unverified, not proven correct`;
+        else if (state === 'pendingPublish') detail = `saved but not published yet${entry.reasons && entry.reasons.length ? ` (${entry.reasons.join(', ')})` : ''} \u2014 publish the app, then verify`;
+        else if (state === 'mismatch') detail = `the app's theme differs from the spec${entry.code ? ` (${entry.code})` : ''} \u2014 re-run the build`;
+        else detail = `unknown${entry && entry.code ? ` (${entry.code})` : ''} \u2014 unverified, not proven correct`;
         add('app-theme', (entry && entry.key) || 'app.theme', Boolean(entry && entry.ok === true && state === 'live'), detail);
       }
     });

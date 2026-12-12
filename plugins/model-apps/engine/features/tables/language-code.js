@@ -6,6 +6,7 @@
 const { normalizeLanguageCode } = require('../../contract/app-spec.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('../../transport/halt.js');
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // The refusal of resolveLanguageCode when no language is given and the organization's cannot be read.
 const LANGUAGE_UNRESOLVED = 'LANGUAGE_UNRESOLVED';
@@ -21,19 +22,19 @@ const LANGUAGE_UNRESOLVED = 'LANGUAGE_UNRESOLVED';
 //                                      for this organization"
 // So the build does not fail cleanly and it does not succeed either: the table is created with
 // silently wrong labels, then it dies on the first DateTime or Memo column. That leaves a
-// half-provisioned data model, and the error surfaces phases away from the flag that caused it —
+// half-provisioned data model, and the error surfaces phases away from the flag that caused it -
 // it reads like an environment fault.
 //
 // Warning instead of halting would not help: by the time a warning is read the table already exists
 // and has to be torn down. Halting costs the user one flag before any LABEL is written. Note this is
-// deliberately not "before any write at all" — `provisionSolution` runs first in `runSdkBuild` and
-// may create the publisher and solution — but those carry no language, so nothing lands mislabelled.
+// deliberately not "before any write at all" - `provisionSolution` runs first in `runSdkBuild` and
+// may create the publisher and solution - but those carry no language, so nothing lands mislabelled.
 //
 // Only an explicit override is checked; the org's own base language is provisioned by definition, so
 // probing it would cost a round trip to learn nothing.
 //
 // `provisionedLanguages` is injected rather than called directly so this module stays free of transport.
-// Best-effort: an unavailable probe must NOT block a build, because it is a diagnostic — if it cannot
+// Best-effort: an unavailable probe must NOT block a build, because it is a diagnostic - if it cannot
 // answer, the build proceeds exactly as it did before.
 async function checkProvisioned(lcid, source, provisionedLanguages) {
   if (typeof provisionedLanguages !== 'function') return lcid;
@@ -49,7 +50,7 @@ async function checkProvisioned(lcid, source, provisionedLanguages) {
     `${source} ${lcid} is not provisioned in this organization, so the data model cannot be built in `
     + 'that language. Dataverse fails inconsistently here: table and choice labels are accepted and '
     + "silently stored under the organization's base language, while DateTime and Memo columns are "
-    + `rejected outright — so the build would create the table, label it wrong, then stop partway `
+    + `rejected outright \u2014 so the build would create the table, label it wrong, then stop partway `
     + `through the columns. Provisioned languages: ${list.join(', ')}. Pick one of those, provision `
     + `${lcid} in the organization first, or omit the override to use the base language.`,
     { phase: 'data-model', code: 'language-not-provisioned', recoverable: false, retry: RETRY.NEVER }
@@ -61,7 +62,7 @@ async function checkProvisioned(lcid, source, provisionedLanguages) {
 // else refuse before anything is written (below).
 //
 // `undetermined(reason)` replaces that refusal for a caller that has to KNOW the language instead of
-// choosing one — `--verify`, which holds an existing deployment to the language its labels were
+// choosing one - `--verify`, which holds an existing deployment to the language its labels were
 // written in. For it a 1033 picked because the organization could not be read is an assumption about
 // what was built, not evidence of it: it would pass a stale caption as readily as it fails a correct
 // one. The hook is told why, and whatever it answers is what comes back; only a failure to determine
@@ -70,14 +71,14 @@ async function checkProvisioned(lcid, source, provisionedLanguages) {
 // `environment` names the environment in the refusal; `refusedFirst()` is asked, before it refuses, for a stop the caller would meet
 // later (below).
 async function resolveLanguageCode({ provision, spec, languageCode, warn, provisionedLanguages, undetermined, environment, refusedFirst }) {
-  // A supplied-but-invalid value is DISCARDED, not honoured — but it must not be discarded in
+  // A supplied-but-invalid value is DISCARDED, not honoured - but it must not be discarded in
   // silence. "You gave me nothing" and "you gave me something I could not use" are different facts,
   // and only the second means the caller believes they pinned a language and is wrong. The CLI flags
   // hard-error before reaching here; this covers the programmatic seam and any caller that skips the
   // validation gate. Nobody's build breaks by being told their explicit input was rejected.
   const rejected = (label, value) => {
     if (typeof warn === 'function') {
-      warn(`ignoring ${label} '${value}' — not a valid LCID (expected a positive integer up to 65535); `
+      warn(`ignoring ${label} '${value}' \u2014 not a valid LCID (expected a positive integer up to 65535); `
         + 'falling back to the next source.');
     }
   };
@@ -123,14 +124,14 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
     throw first || refusal(message, { code: LANGUAGE_UNRESOLVED });
   };
 
-  if (!provision || typeof provision.queryRecords !== 'function') {
+  if (!provision || typeof familiesOf(provision).records.queryRecords !== 'function') {
     return fallback('no Dataverse reader was supplied');
   }
 
   // Only the read is guarded: the refusal of an answer with no language must reach the caller as it is, not as a failed read.
   let rows;
   try {
-    rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
+    rows = await familiesOf(provision).records.queryRecords('organization', { select: ['languagecode'], top: 1 });
   } catch (err) {
     const unread = (err && err.message) || String(err);
     // The build's own read reports a status as its words (`HTTP 403`, engine/features/tables/org-language.js); the SDK's read throws an error

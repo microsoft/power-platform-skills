@@ -1,5 +1,5 @@
 'use strict';
-// app.create — a model-driven app that opens on the given generative pages: one area, "Main", one group, "Pages", one sub-area per
+// app.create - a model-driven app that opens on the given generative pages: one area, "Main", one group, "Pages", one sub-area per
 // page; the app (component 80), its site map (62) and each page join the solution; the app is published only when asked. The command
 // line's scripts/apps.js `create`, as an engine operation; it CREATES an app in the environment.
 //
@@ -10,8 +10,8 @@
 // anything is read or sent. Under the hosted profile it is off (engine/profiles/hosting.json): the environment port is an az token and
 // SDK workspaces on the local disk.
 //
-// Refused INVALID_INPUT before any port is called: a request its command cannot run — no page list of ids, no name, solution or
-// environment (a blank environment too), a description, unique name or publish of another type — and then, in the command line's own
+// Refused INVALID_INPUT at admission (admit, below), before any port or hook is read: a request its command cannot run - no page list of ids, no name, solution or
+// environment (a blank environment too), a description, unique name or publish of another type - and then, in the command line's own
 // order and words, each check that needs no environment (no page, a page id that is not a GUID or is given twice, a name, description
 // or unique name the platform would refuse). A blank name or solution is not refused here: the command line hands one on (`--name ' '`
 // trims to it) and the environment's own check answers it, as it always did. Every other outcome the command line prints is the run's
@@ -67,21 +67,18 @@ module.exports = {
       publish: { type: 'boolean', description: 'publish the app; without it the app is left unpublished' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
+  admit(input) {
     const problem = requestProblem(input);
     if (problem) {
-      return failure(CODES.INVALID_INPUT, `'${problem}' is missing or not of its type. Nothing was read, written or sent.`, {
-        details: { field: problem },
-        safe: { findings: [{ code: 'invalid', path: [problem] }] },
-      });
+      return { message: `'${problem}' is missing or not of its type. Nothing was read, written or sent.`, findings: [{ code: 'invalid', path: [problem] }], details: { field: problem } };
     }
     const refusal = inputRefusal(input);
     if (refusal) {
-      return failure(CODES.INVALID_INPUT, refusal.message, {
-        details: { outcome: outcomeOf(refusal, { written: false }) },
-        safe: { findings: [{ code: 'invalid', path: [REFUSED_FIELD[refusal.code]] }] },
-      });
+      return { message: refusal.message, findings: [{ code: 'invalid', path: [REFUSED_FIELD[refusal.code]] }], details: { outcome: outcomeOf(refusal, { written: false }) } };
     }
+    return [];
+  },
+  async run({ input, ports, failure, CODES }) {
     // The run is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
       withThrowawaySdk: (env, fn) => ports.environment.withThrowawaySdk(env, fn),
@@ -96,7 +93,7 @@ module.exports = {
     const left = outcome.written === true ? 'partial' : outcome.written === false ? 'nothing' : 'unknown';
     return failure(CODES.OPERATION_FAILED, String(outcome.error), { outcome: left, details: { outcome } });
   },
-  // The answer (result-schema.js): the app as made — its name as asked; its ids, unique name, solution spelling, language and page
+  // The answer (result-schema.js): the app as made - its name as asked; its ids, unique name, solution spelling, language and page
   // titles as the environment answered (or the run chose) them, as present or not; the two facts and the solution's as engine values.
   result: R.object({
     ok: R.boolean,

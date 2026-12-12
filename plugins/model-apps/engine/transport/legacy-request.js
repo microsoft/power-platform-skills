@@ -1,6 +1,6 @@
 'use strict';
 // The `request(opts)` the HTTP client policy (http-client.js) sends through, made over the engine's `http` port: one port send per
-// request, its outcome given back in the answer shape the policy has always read — that of the plugin's older socket helper
+// request, its outcome given back in the answer shape the policy has always read - that of the plugin's older socket helper
 // (host/dataverse-auth.js makeRequest):
 //   { statusCode, headers, body }                              an answer, complete;
 //   { error, code?, incompleteResponse?: true, statusCode? }   no complete answer: `incompleteResponse` and `statusCode` once the
@@ -17,24 +17,24 @@
 // The
 // caller's headers are given to the port as Node's own request client would have written them from the same object:
 //   - one line per name in the order the names first appear; a name given twice in different letter case (`Accept`, then
-//     `accept`) is ONE header, at the first one's place, spelled and valued as the last one — Node's setHeader on each key;
+//     `accept`) is ONE header, at the first one's place, spelled and valued as the last one - Node's setHeader on each key;
 //   - a number is its decimal text, an array is one line per value (an empty array is no line);
 //   - Content-Length is not passed on, whatever its case: the host sets it from the bytes it sends.
 // See https://nodejs.org/api/http.html#requestsetheadername-value
 //
 // The answer's headers are Node's merged `res.headers`, made from the port's separate values the way Node merges them
 // (mergedHeaders, below), once the singleton headers are read as the port contract reads them (engine/ports/http.js
-// SINGLETON_HEADERS): one of them repeated with values that differ is an answer that cannot be read — a failure after the status,
-// never re-sent — and one repeated with equal values is that one value. Node's merged form keeps the first ETag, Content-Type and
+// SINGLETON_HEADERS): one of them repeated with values that differ is an answer that cannot be read - a failure after the status,
+// never re-sent - and one repeated with equal values is that one value. Node's merged form keeps the first ETag, Content-Type and
 // Retry-After and joins the OData-EntityIds, and the command line has always read that: it asks for it (`singletons:
 // 'as-node-merged'`, scripts/host/node-transport.js), so what it reads of a reply is unchanged. A host whose older socket saw
 // fewer header lines than the port's outcome carries (Node's request client kept the first 1000) gives that view through
-// `answerHeaderView(outcome)`, and a reply is read by it: a header past the view — a late ETag or Retry-After — is not seen, as it
+// `answerHeaderView(outcome)`, and a reply is read by it: a header past the view - a late ETag or Retry-After - is not seen, as it
 // was not. A host whose older socket's merged object differs from mergedHeaders for some names (Node assigns each name to a plain
 // object, so a `__proto__` line is dropped there) gives its own merge as `mergeAnswerHeaders(headers)`, and the answer's headers
 // are what it makes. The words of a failure are never in a port outcome (it carries a closed cause, no free text); a host
 // that kept the words its socket gave the failure hands them back through `describeFailure(outcome)`, called with the outcome
-// object the port answered. Without it, or when it has none for that outcome, the words are the fixed ones of GENERIC_WORDS —
+// object the port answered. Without it, or when it has none for that outcome, the words are the fixed ones of GENERIC_WORDS -
 // nothing a socket said can then reach the answer.
 //
 // Every failure answer also carries, out of reach of reflection, what the port's outcome proves about its dispatch, and whether
@@ -45,7 +45,7 @@ const { takeHttp, takeHttpOutcome, answerLimits, SINGLETON_HEADERS, readSingleto
 const { createCancelController } = require('../ports/cancel.js');
 const { isBytes, bytesView } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
-const { stampAnswerEvidence } = require('./answer-evidence.js');
+const { stampAnswerEvidence, stampRetryAfter, rawPostCapture } = require('./answer-evidence.js');
 const { requestHeaders, requestTarget } = require('./request-form.js');
 
 // makeRequest's default idle limit, when a caller gives no `timeout`.
@@ -106,7 +106,7 @@ function mergedHeaders(headers) {
  * @param {object} host.http the `http` port (engine/ports/http.js), serving `audience`
  * @param {number} host.deadlineMs the ONE absolute deadline of the invocation these requests belong to, in the clock port's
  *   domain: every send, retries and later requests included, is bound by it, never by a deadline renewed per send. The answer
- *    shape has no deadline of its own — makeRequest bounded a request only by its idle limit — so the command line sets one no clock
+ *    shape has no deadline of its own - makeRequest bounded a request only by its idle limit - so the command line sets one no clock
   *   reaches (scripts/host/node/http.js UNREACHABLE_DEADLINE_MS).
  * @param {object} [host.cancel] the invocation's one cancel signal (engine/ports/cancel.js), handed to every send; none when
  *   absent (the command line has nothing that cancels a request, and a process that stops ends its sockets)
@@ -129,7 +129,7 @@ function mergedHeaders(headers) {
  *   merged as the host's older socket merged them (see the header); mergedHeaders when absent, or when it gives no object
  * @returns {(opts: { url: string, method?: string, headers?: object, body?: string | Uint8Array | null, includeHeaders?: boolean,
  *   timeout?: number, binary?: boolean }) => Promise<object>} with `prepare`, `sendPrepared` and `settledOf(outcome)`: how one
- *   port outcome settled as this request reads it — 'reply', 'not-sent' or 'unknown' (see `settledOf`)
+ *   port outcome settled as this request reads it - 'reply', 'not-sent' or 'unknown' (see `settledOf`)
  * @param {WeakMap<object, object>} [shared] where each attempt's one reading is kept, by its port call (see `readingOf`): a
  *   transport hands every request it makes the same one; this request's own when absent
  */
@@ -155,6 +155,7 @@ function createLegacyRequest(host, shared) {
   // Each attempt's one reading (readingOf), by its port call: the transport's own map when it hands one (run-transport.js, so
   // its drain reader and its sessions' requests share each attempt's reading), else this request's own.
   const readings = shared instanceof WeakMap ? shared : new WeakMap();
+  const governedCalls = new WeakSet(); // the port calls whose headers are marked (portCall)
 
   // The reply's headers merged: the host's merge when it gives an object, else mergedHeaders.
   function merged(headers) {
@@ -196,9 +197,12 @@ function createLegacyRequest(host, shared) {
 
   // The port call of one request, made from `options` with nothing sent: the body's bytes, the method, the target without its
   // fragment and the caller's headers in Node's form (requestHeaders), the deadline and the cancel signal. A body that is neither
-  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket.
+  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket. A raw POST's
+  // attempt (its headers privately marked, answer-evidence.js markRawPostCapture) is kept in `governedCalls`: a 429 to such
+  // a call carries the Retry-After values of the port's outcome (answerOf).
   function portCall(options) {
     let body;
+    let given;
     // makeRequest wrote a body only when it was truthy: '' and null are none; a text is its UTF-8 bytes; bytes are as they are.
     if (options.body) {
       if (typeof options.body === 'string') body = encodeText(options.body);
@@ -206,10 +210,10 @@ function createLegacyRequest(host, shared) {
       else throw new TypeError('request: a body is a text or bytes');
     }
     const idle = options.timeout === undefined ? DEFAULT_IDLE_MS : options.timeout;
-    return {
+    const call = {
       method: String(options.method || 'GET').toUpperCase(),
       url: requestTarget(String(options.url)),
-      headers: requestHeaders(options.headers),
+      headers: requestHeaders(given = options.headers),
       // An empty body of bytes is still a body: makeRequest wrote it (Node then framed the request), so it goes with a
       // Content-Length of 0 where the host puts that header, not where Node adds one to a request it was given no body for.
       ...(body !== undefined ? { body } : {}),
@@ -220,10 +224,12 @@ function createLegacyRequest(host, shared) {
       maxResponseBytes,
       cancel,
     };
+    if (rawPostCapture(given)) governedCalls.add(call);
+    return call;
   }
 
   // ONE reading of one attempt's outcome: the port contract's reading of it and, for a reply, the headers it is read by and its
-  // singleton headers. Everything that reads the attempt — its request (`answerOf`) and a write root's drain (`settledOf`) —
+  // singleton headers. Everything that reads the attempt - its request (`answerOf`) and a write root's drain (`settledOf`) -
   // reads this one result, kept by the attempt's port call (`readings`, shared by every request of one transport): a host
   // outcome that answers differently each time it is read (a proxy whose keys or descriptors change) cannot tell the request one
   // thing and the drain another. A reading is kept for the very outcome it read; a call is one attempt (portCall makes a fresh
@@ -254,6 +260,9 @@ function createLegacyRequest(host, shared) {
       }
       const answer = { statusCode: outcome.status, body: flags.binary ? toHostBytes(outcome.body) : decodeText(outcome.body) };
       if (flags.includeHeaders) answer.headers = { ...merged(headers), ...single };
+      // A 429 to a call with marked headers gets the Retry-After values the port's outcome carries, past the view above (answer-evidence.js
+      // stampRetryAfter): the raw request's send rule reads them there, and the caller's headers stay the view. One to a call with unmarked headers has none.
+      if (outcome.status === 429 && governedCalls.has(call)) stampRetryAfter(answer, Object.prototype.hasOwnProperty.call(outcome.headers, 'retry-after') ? outcome.headers['retry-after'] : []);
       return answer;
     }
     const { words, diagnosed } = wordsOf(raw, outcome);
@@ -269,8 +278,8 @@ function createLegacyRequest(host, shared) {
     return answerOf(await port.send(call), flags, call);
   }
 
-  // A PREPARED call (`request.prepare(opts)`, then `request.sendPrepared(view)`): the port call is made first — the body
-  // encoded, the headers in Node's form, the fragment cut — so a gate can hold what will leave to what it decided, and then
+  // A PREPARED call (`request.prepare(opts)`, then `request.sendPrepared(view)`): the port call is made first - the body
+  // encoded, the headers in Node's form, the fragment cut - so a gate can hold what will leave to what it decided, and then
   // send it with nothing left to do but the port's send. `prepare` answers a frozen VIEW of the call ({ method, url, headers,
   // body? }: its own frozen copies); the call itself stays here, out of reach, and is what `sendPrepared` hands the port, once:
   // a view already sent, or one this request did not prepare, is refused, so one decision is one attempt.
@@ -304,9 +313,9 @@ function createLegacyRequest(host, shared) {
     const call = portCall(options);
     return answerOf(await port.send(call), options, call);
   }
-  // How one port outcome settled, by the very reading `answerOf` gives it — the same one, for the attempt `call` sent
+  // How one port outcome settled, by the very reading `answerOf` gives it - the same one, for the attempt `call` sent
   // (`readingOf`): 'reply' for a reply it reads as an answer, 'not-sent' for a send the port proved never left, 'unknown' for
-  // every other — no answer, a reply whose singleton headers it cannot read, an outcome that breaks the port's contract. A write
+  // every other - no answer, a reply whose singleton headers it cannot read, an outcome that breaks the port's contract. A write
   // root's drain judges a send it found in flight by this (write-root.js).
   function settledOf(raw, call = null) {
     const { outcome, single } = readingOf(raw, call);

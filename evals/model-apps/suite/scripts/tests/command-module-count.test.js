@@ -1,0 +1,223 @@
+'use strict'; // @test area=cli layer=entry kind=guard
+// What a command loads before it answers, and by the time it ends. Every command pays for each module it loads (the file is read,
+// compiled and kept in the heap), so a require at the top of an entry, of the engine or of a module either loads at start-up is paid
+// by every run - whether or not that run calls anything in it. Two guards, both counting modules and neither measuring time:
+//
+//   the pins    each command's number of plugin modules - when it first writes to stdout or stderr, and when it exits - as a
+//               ceiling: a change that makes a command load MORE fails here and names what is new. The ceilings are the measured
+//               counts, with no head-room: lower one when a change lowers the count; raise one only with the reason in the change.
+//   by name     what each command must not load at all, which is what makes the counts what they are: a usage answer loads no
+//               engine, no operation and no build writer; a lint loads the lint operation's descriptor and no other; a plan made
+//               from the spec alone loads the plan operation's descriptor and no other. (A plan has loaded the build writer
+//               whole by the time it exits: the command's facade requires every part of it at its top. A plan that does not
+//               load the writer needs an entry of its own that never requires it.)
+//
+// HOW IT COUNTS (helpers/module-count-preload.js). Each case is the real entry script in a fresh process. The preload records every
+// file a require loaded successfully, cumulatively, and how many were loaded at the process's first output; it reaches the process
+// through NODE_OPTIONS, so a Node process the command starts records a line of its own, told apart by `main` and `ppid`. The pins
+// are the command's own process's; these commands start no Node child, and each case asserts that (a child's modules would
+// otherwise be a cost no pin sees).
+//
+// RE-MEASURING. `MODULE_COUNT_PRINT=1 node --test scripts/tests/command-module-count.test.js` prints each command's two counts. The
+// pins were measured on Windows with Node 26, and checked equal there on Node 22 and Node 20. No require in the plugin is chosen by
+// platform, so the counts are expected to be the same on Linux and macOS; a platform that loads fewer passes, and one that loads
+// more fails and prints the list - re-measure there and pin the larger number, saying which platform it is.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { runFolderRelative } = require('./helpers/run-folder.js');
+
+const PLUGIN = path.resolve(PLUGIN_ROOT);
+const PRELOAD = path.join(__dirname, 'helpers', 'module-count-preload.js').split(path.sep).join('/');
+// A loaded file's path from the plugin root, with `/`, however the runner spells the root (a link, a short name, a drive letter's
+// case); null for a file outside the plugin (the preload itself).
+const pluginRelative = runFolderRelative(PLUGIN);
+
+// The ceilings: plugin files (.js and .json) the command's own process had loaded at its first output, and at its exit.
+// A pin is a count the command is held to, not a list: the dry plan's 483 is what it loaded while every operation's descriptor
+// loaded with the engine (531), less the 49 files that no longer load (37 other operations' descriptors and 12 files only they
+// required), plus one file that is new (engine/operations/shared/plan-options.js) - so what it loads is not a subset of what it
+// loaded before, and the pin says nothing of the order the files load in. 484 since engine/transport/dataverse-shim.js, the SDK
+// session's raw `dataverse` client and worded transport cut out of engine/transport/sdk-session.js: sdk-facade.js and sdk-session.js
+// require it at their top, so every plan loads it. 485 since engine/support/sdk-families.js, the table of the family each SDK read
+// member is placed in: the plan builds SDK sessions and their family tables, so every plan loads it. A usage answer reads no SDK:
+// the modules a usage answer loads take familiesOf through lazyFunctions, so help, verify and download keep their counts and
+// never load it (SDK_FAMILIES below). The grant:role: approval keys (GRANT_KEYS below) are not in it: the sample spec declares no
+// grant, and its plan neither shows a key nor checks an --authorize grant:role: token, so it never loads the module that makes them.
+// A plan that does either loads it when it first needs it (a plan with a grant, and a stray token, below).
+// The raw request command (dataverse-request.js) decides each attempt by the send rule in engine/transport/answer-evidence.js, a module
+// every run of it already loaded: its usage answer loads 37 modules, and a path refused before any send 75.
+const PINS = Object.freeze({
+  help: { first: 207, exit: 207 },
+  lint: { first: 109, exit: 109 },
+  'dry plan': { first: 485, exit: 485 },
+  verify: { first: 134, exit: 134 },
+  download: { first: 137, exit: 137 },
+  'raw request usage': { first: 37, exit: 37 },
+  'raw request refused path': { first: 75, exit: 75 },
+});
+const SDK_FAMILIES = 'engine/support/sdk-families.js';
+const BUILD_APPLY_TOKEN = 'scripts/host/command-line-build.js';
+const GRANT_KEYS = 'engine/features/security/grant-approval.js';
+// A persona whose job reads a table the sample spec does not create, so its plan shows the grant's exact approval key.
+const PERSONA = Object.freeze({ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] });
+const PERSONA_KEY = 'grant:role:kitchen%20planner@root/contoso_project/read=businessUnit';
+
+const OPERATION_FILE = /^engine\/operations\/[^/]+\.js$/;
+const REGISTRY = ['engine/operations/index.js', 'engine/operations/registry.js'];
+const operationFilesOf = (loaded) => loaded.filter((m) => OPERATION_FILE.test(m) && !REGISTRY.includes(m)).sort();
+function run(script, args, dir) {
+  const list = path.join(dir, `${path.basename(script, '.js')}-${args.length}.jsonl`);
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', script), ...args], {
+    cwd: dir, encoding: 'utf8', timeout: 120000,
+    env: { ...env, NODE_OPTIONS: `--require "${PRELOAD}"`, MODULE_COUNT_FILE: list, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+  });
+  assert.ok(fs.existsSync(list), `${script}: nothing was recorded\n${r.stderr}`);
+  const records = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  // The command's own process is the one Node started with the entry script; any other record is a Node process it started.
+  const own = records.filter((record) => pluginRelative(record.main) === `scripts/${script}`);
+  assert.equal(own.length, 1, `${script}: one process ran the entry script`);
+  const children = records.filter((record) => record !== own[0]).map((record) => `${record.main} (pid ${record.pid}, started by ${record.ppid})`);
+  const loaded = own[0].loaded.map(pluginRelative).filter((m) => m !== null);
+  const atFirstOutput = own[0].first === null ? null : own[0].first.map(pluginRelative).filter((m) => m !== null);
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, loaded, atFirstOutput, children };
+}
+
+function appFolder(change = null) {
+  const dir = makeTempDir('command-module-count-');
+  fs.mkdirSync(path.join(dir, 'app'));
+  const sample = path.join(PLUGIN, 'samples', 'app-spec.project-tracker.json');
+  if (change) fs.writeFileSync(path.join(dir, 'app', 'app-spec.json'), JSON.stringify(change(JSON.parse(fs.readFileSync(sample, 'utf8'))), null, 2));
+  else fs.copyFileSync(sample, path.join(dir, 'app', 'app-spec.json'));
+  return { dir, spec: `@${path.join(dir, 'app', 'app-spec.json')}` };
+}
+const DRY_PLAN = (spec, ...more) => ['--env', 'https://contoso.crm.dynamics.com', '--spec', spec, '--no-live-plan', ...more];
+
+function assertWithinPins(name, { loaded, atFirstOutput, children }) {
+  assert.deepEqual(children, [], `${name} started a Node process of its own: its modules are a cost these pins do not count`);
+  assert.ok(atFirstOutput !== null, `${name} wrote something (control)`);
+  if (process.env.MODULE_COUNT_PRINT === '1') process.stderr.write(`${name}: ${atFirstOutput.length} at first output, ${loaded.length} at exit\n`);
+  const advice = 'Require what the command does not need at start where it is first used (engine/support/lazy-functions.js), or, when the new '
+    + 'module is needed by every run, raise the pin and say why.';
+  assert.ok(atFirstOutput.length <= PINS[name].first, `${name} had loaded ${atFirstOutput.length} plugin modules at its first output, more than its pin of ${PINS[name].first}. ${advice} Loaded:\n${atFirstOutput.join('\n')}`);
+  assert.ok(loaded.length <= PINS[name].exit, `${name} loaded ${loaded.length} plugin modules by its exit, more than its pin of ${PINS[name].exit}. ${advice} Loaded:\n${loaded.join('\n')}`);
+  // The raw request command's pins are exact: its send rule may load no module it did not, and a count that fell would hide one that
+  // was swapped in for another.
+  if (EXACT.has(name)) assert.deepEqual([atFirstOutput.length, loaded.length], [PINS[name].first, PINS[name].exit], `${name}: its modules at first output and at exit`);
+}
+const EXACT = new Set(['raw request usage', 'raw request refused path']);
+
+test('a usage answer of the build command loads no engine, no operation, no build facade and no build writer', () => {
+  const { dir } = appFolder();
+  const ran = run('build-model-app.js', ['--help'], dir);
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.match(ran.stderr, /Usage: node scripts\/build-model-app\.js/);
+  assertWithinPins('help', ran);
+  const { loaded } = ran;
+  assert.ok(loaded.includes('scripts/build-model-app.js'), 'the build command ran (control)');
+  // The verify command, the workspace binding and the configuration guard ARE loaded with the build command, on purpose: a module of
+  // theirs that cannot be loaded stops the command as it loads, before any sign-in (build-host-entrance.test.js).
+  for (const never of ['scripts/host/sdk-build.js', 'engine/index.js', SDK_FAMILIES, BUILD_APPLY_TOKEN]) {
+    assert.ok(!loaded.includes(never), `--help loaded ${never}`);
+  }
+  assert.deepEqual(operationFilesOf(loaded), [], '--help loaded an operation\'s descriptor');
+  assert.deepEqual(loaded.filter((m) => m.startsWith('engine/build/writer/')), [], '--help loaded the build writer');
+});
+
+test('a lint loads the lint operation\'s descriptor and no other operation\'s', () => {
+  const { dir, spec } = appFolder();
+  const ran = run('lint-app-spec.js', ['--spec', spec, '--json'], dir);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.equal(JSON.parse(ran.stdout).ok, true, ran.stdout);
+  assertWithinPins('lint', ran);
+  // No operation's file requires another's: the validation profiles the lint takes are the contract's.
+  assert.deepEqual(operationFilesOf(ran.loaded), ['engine/operations/spec-lint.js']);
+});
+
+test('a plan made from the spec alone loads the plan operation\'s descriptor and no other operation\'s', () => {
+  const { dir, spec } = appFolder();
+  const ran = run('build-model-app.js', ['--env', 'https://contoso.crm.dynamics.com', '--spec', spec, '--no-live-plan'], dir);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /"ok":true,"dryRun":true,"livePlan":false/);
+  assertWithinPins('dry plan', ran);
+  const { loaded } = ran;
+  assert.ok(!loaded.includes(BUILD_APPLY_TOKEN), 'a dry plan does not mint a build apply token');
+  assert.ok(!loaded.includes(GRANT_KEYS), 'a plan that declares no grant and is handed no grant approval loaded the approval-key module');
+  // The plan operation's descriptor, with the option list it shares with app.build (engine/operations/shared/); no other operation.
+  assert.deepEqual(operationFilesOf(loaded), ['engine/operations/app-plan.js']);
+  assert.ok(loaded.includes('engine/operations/shared/plan-options.js'), 'the plan\'s options are loaded with its descriptor (control)');
+  // The writer is loaded whole, with the command's facade: every part a build step runs is there by the time the plan exits.
+  for (const part of ['run', 'steps', 'data-model', 'forms', 'pages', 'publish']) assert.ok(loaded.includes(`engine/build/writer/${part}.js`), `the plan loaded the writer's ${part}`);
+});
+
+// The approval-key module loads where it is first needed. These two are what makes it needed in a plan, each in a fresh process.
+test('a plan with a grant on a table the spec does not create prints the grant\'s exact approval key', () => {
+  const { dir, spec } = appFolder((sample) => ({ ...sample, personas: [PERSONA] }));
+  const ran = run('build-model-app.js', DRY_PLAN(spec), dir);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /"ok":true,"dryRun":true,"livePlan":false/);
+  assert.ok(ran.stderr.includes(`Persona role 'Kitchen Planner': contoso_project \u2014 read at businessUnit. needs: --authorize ${PERSONA_KEY}\n`), ran.stderr);
+  assert.ok(ran.loaded.includes(GRANT_KEYS), 'the plan loaded the approval-key module to show the key (control)');
+});
+
+test('a grant approval handed to a plan whose spec declares no grant is refused, with the token and the reason', () => {
+  const { dir, spec } = appFolder();
+  const ran = run('build-model-app.js', DRY_PLAN(spec, '--authorize', PERSONA_KEY), dir);
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.equal(ran.stdout, '');
+  assert.ok(ran.stderr.startsWith(`\u2717 --authorize: --authorize ${PERSONA_KEY} matched no grant in this App Spec (no declared grant gives that role access to 'contoso_project')\nUsage: node scripts/build-model-app.js `), ran.stderr);
+  assert.ok(ran.loaded.includes(GRANT_KEYS), 'the token was checked by the approval-key module (control)');
+});
+
+for (const [name, script] of [['verify', 'verify-model-app.js'], ['download', 'download-model-app.js']]) {
+  test(`a usage answer of the ${name} command loads no engine and no operation`, () => {
+    const { dir } = appFolder();
+    const ran = run(script, ['--help'], dir);
+    assert.equal(ran.status, 1, ran.stderr);
+    assert.match(ran.stderr, /Usage/);
+    assertWithinPins(name, ran);
+    assert.ok(ran.loaded.includes(`scripts/${script}`), `the ${name} command ran (control)`);
+    assert.ok(!ran.loaded.includes('engine/index.js'), `${script} --help constructed the engine`);
+    assert.ok(!ran.loaded.includes(SDK_FAMILIES), `${script} --help loaded ${SDK_FAMILIES}`);
+    assert.deepEqual(operationFilesOf(ran.loaded), []);
+  });
+}
+
+test('the raw request command answers its usage, and refuses a path that leaves the Web API root, with the modules it always loaded', () => {
+  const { dir } = appFolder();
+  const usage = run('dataverse-request.js', [], dir);
+  assert.equal(usage.status, 1, usage.stderr);
+  assert.match(usage.stderr, /Usage/);
+  assertWithinPins('raw request usage', usage);
+  const refused = run('dataverse-request.js', ['https://contoso.crm.dynamics.com', 'POST', '../x', '--body', '{}'], dir);
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /leaves the Dataverse Web API root/);
+  assertWithinPins('raw request refused path', refused);
+  for (const ran of [usage, refused]) {
+    assert.ok(ran.loaded.includes('scripts/dataverse-request.js'), 'the raw request command ran (control)');
+    assert.ok(!ran.loaded.includes('engine/index.js'), 'the raw request command constructed the engine');
+  }
+});
+
+// The counter itself: a file is counted when its load returns, whatever the cache holds by then. A module that takes itself out of
+// the cache while it is evaluated loaded all the same - and one whose evaluation threw did not.
+test('the counter counts a module that removed itself from the cache as it loaded, and not one whose load threw', () => {
+  const dir = makeTempDir('module-counter-');
+  fs.writeFileSync(path.join(dir, 'evicts-itself.js'), 'delete require.cache[__filename]; module.exports = 1;\n');
+  fs.writeFileSync(path.join(dir, 'throws.js'), 'throw new Error("no");\n');
+  fs.writeFileSync(path.join(dir, 'plain.js'), 'module.exports = 2;\n');
+  fs.writeFileSync(path.join(dir, 'main.js'), 'require("./evicts-itself.js"); require("./plain.js"); try { require("./throws.js"); } catch { /* counted as not loaded */ } process.stdout.write("done\\n"); require("node:fs");\n');
+  const list = path.join(dir, 'count.jsonl');
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const r = spawnSync(process.execPath, [path.join(dir, 'main.js')], { cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...env, NODE_OPTIONS: `--require "${PRELOAD}"`, MODULE_COUNT_FILE: list } });
+  assert.equal(r.status, 0, r.stderr);
+  const [record] = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const names = (files) => files.map((file) => path.basename(file)).filter((name) => name !== 'module-count-preload.js').sort();
+  assert.deepEqual(names(record.loaded), ['evicts-itself.js', 'main.js', 'plain.js']);
+  assert.deepEqual(names(record.first), ['evicts-itself.js', 'main.js', 'plain.js']);
+});

@@ -21,15 +21,15 @@
 // tokens to redact. NOT shared: each session (`openSession`) gets an HTTP client of its own, so the token it holds, its 401 refresh
 // and its memory of ambiguous sends are per client, and one binding's history never reaches another's.
 //
-// `openSession({ admitSend, report })` answers `{ client, close() }`. Every attempt the client makes — the first, each retry, the one after a
-// 401 refresh — passes ONE fence before it reaches the port, synchronously and in this order:
+// `openSession({ admitSend, report })` answers `{ client, close() }`. Every attempt the client makes - the first, each retry, the one after a
+// 401 refresh - passes ONE fence before it reaches the port, synchronously and in this order:
 //   1. a closed session refuses (SESSION_CLOSED): close() also cancels the session's own cancel signal, so a retry waiting out its
-//      backoff wakes at once, reaches this fence, and settles as refused — nothing leaves after close, and no timer is left behind;
+//      backoff wakes at once, reaches this fence, and settles as refused - nothing leaves after close, and no timer is left behind;
 //   2. the request is snapshot (url, method, a frozen copy of its headers, its body) and the snapshot is what is checked and sent;
-//   3. the Authorization is the one the engine just signed with — the bearer the client noted for this attempt (in a gated session,
-//      the one it was issued for this request, by its scope) — so a caller's own
+//   3. the Authorization is the one the engine just signed with - the bearer the client noted for this attempt (in a gated session,
+//      the one it was issued for this request, by its scope) - so a caller's own
 //      Authorization header, which the client's spread of caller headers would put on the wire, is refused (SESSION_SIGNATURE_FOREIGN);
-//   4. `admitSend(scope, { method, url, headers, body })` — the session's policy (read-policy.js for a read session) — and
+//   4. `admitSend(scope, { method, url, headers, body })` - the session's policy (read-policy.js for a read session) - and
 //   5. the run's dispatch observers; one that throws stops the send (fail-closed: an attempt nobody could record is not made);
 //   6. closure, again: an observer may have closed the session or cancelled the run; nothing is awaited between it and the port.
 // A GATED session (`openSession({ admitSend, report, admitCall, gate })`, `gate` a gate run's connection, engine/gates/gate-run.js)
@@ -39,12 +39,12 @@
 //   4. the gate's decision (`handoffCheck`: ticket, attempt, scope lineage, the screened request), with the port call the gate
 //      expects made from its own copy;
 //   5. the port call prepared from the copy it hands out (legacy-request.js `prepare`: body encoded, headers in Node's form,
-//      fragment cut), nothing sent — both forms exist before any callback of the hand-off runs;
-//   6. the physical hand-off, run BY the gate (final-leave.js `commit`) in one stack: the callbacks — `admitSend` over a copy of
+//      fragment cut), nothing sent - both forms exist before any callback of the hand-off runs;
+//   6. the physical hand-off, run BY the gate (final-leave.js `commit`) in one stack: the callbacks - `admitSend` over a copy of
 //      the gate's, the dispatch observers, for a write `admitSend` again (its final decision, after every observer), then
-//      the gate's workflow recheck and create pins (a pin's reply is the answer and nothing leaves) — then ONE block of
-//      checks over owned data — closure, the prepared call's signature, the gate's last
-//      checks, the derived headers, the prepared call compared with the expected one — the books, and the send of the
+//      the gate's workflow recheck and create pins (a pin's reply is the answer and nothing leaves) - then ONE block of
+//      checks over owned data - closure, the prepared call's signature, the gate's last
+//      checks, the derived headers, the prepared call compared with the expected one - the books, and the send of the
 //      prepared call the gate captured when the session took it (legacy-request.js `sendPrepared`), which enters the port in
 //      that turn. A session observer that closes only a child scope stops that child's send, retries included.
 // The gate never holds the port: the send it captured is this session's own, and is all it can call.
@@ -52,12 +52,12 @@
 // predicate there, not a second layer above the client.
 //
 // Every token a client sends is noted for the run (`noteToken`), and `redact(text)` takes each one out of a text (token-scrub.js
-// `scrub`: the token and each of its long parts). That is the run's list only, and only those spellings — the command line's
+// `scrub`: the token and each of its long parts). That is the run's list only, and only those spellings - the command line's
 // process-wide guard (scripts/host/output-redaction.js) also reads escaped, folded and re-encoded spellings; a host that writes
 // stored text to a medium a person reads must not rely on this list alone.
 //
 // An HTTP date in a Retry-After is read with engine/support/time.js parseHttpDate against the clock. A date it will not vouch for
-// ('unreadable') is read as no date — the policy then waits its own backoff, as it does for an absent header — which is NOT
+// ('unreadable') is read as no date - the policy then waits its own backoff, as it does for an absent header - which is NOT
 // what Date.parse (the command line's reader) does for every text: the differences are listed in time.js.
 // That is one of the differences scripts/tests/run-transport-node-parity.test.js pins between this transport as a HOSTING host
 // composes it (no reading) and the download's older one (nodeTransport under createAzHttpClient), on the same answers from a
@@ -80,6 +80,7 @@ const { sha256Hex } = require('../support/sha256.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
 const { createHttpClient } = require('./http-client.js');
+const { markParsed } = require('../support/clone.js');
 const { composeAdmission } = require('./send-hooks.js');
 const { makeThrottleBudget } = require('./throttle-budget.js');
 const { createGateBinding } = require('./gate-binding.js');
@@ -230,13 +231,13 @@ function backoffUntilClosed(sleep, ms, signal) {
  *     { client: object, close(): Promise<void> },
  *   redact(text: string): string, tokenCount(): number }}
  */
-// `writeSettings`: the gated settings of every write session of this transport, or undefined (createTeardownWriteTransport).
+// `writeSettings`: the gated settings of every write session of this transport, or undefined (createTeardownWriteTransport). `parts.hosted`: only an own data `true` (a hosted run, native-views.js; read by descriptor, so no getter runs) makes each client with http-client.js `ownKeyCopies`.
 function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = undefined) {
-  const { clock, entropy, getToken, dataverseOrigin, makeError, deadlineMs, maxResponseBytes, answerLimits } = parts || {};
+  const { clock, entropy, getToken, dataverseOrigin, makeError, deadlineMs, maxResponseBytes, answerLimits } = parts || {}; const hostedOwn = Object.getOwnPropertyDescriptor(parts || {}, 'hosted'), hosted = Boolean(hostedOwn && Object.hasOwn(hostedOwn, 'value') && hostedOwn.value === true);
   if (typeof makeError !== 'function') throw new TypeError('createRunTransport: makeError is required');
   // The host's services are taken ONCE, here, before the root opens anything: each method is read and bound now, and every session
   // is made from these captures. A port a session re-read later could have changed under the run, and a service missing a method
-  // would only fail inside openSession — after the root opened storage and the session subscribed to the run's cancel signal.
+  // would only fail inside openSession - after the root opened storage and the session subscribed to the run's cancel signal.
   const taken = takeHttp(parts && parts.http);
   if (taken.port && taken.port.credentials === 'host') {
     throw makeError(HOST_SIGNING_UNSUPPORTED, 'This host signs its own requests, which the engine\'s Dataverse transport does not support yet; nothing was sent.');
@@ -321,11 +322,11 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
       return typeof words === 'string' && words ? words : fallback;
     }
     : null;
-  const clientOver = ({ request, sleep, noteToken, hooks = {}, resendSafeReads = false, throttleBudget = true }) => createHttpClient(origin, {
+  const clientOver = ({ request, sleep, noteToken, hooks = {}, resendSafeReads = false, throttleBudget = true }, noteParsed = null) => createHttpClient(origin, {
     request, getToken, now: () => clock.now(), random, sleep, parseDate, dataverseOrigin, url, noteToken,
     ...(throttleBudget ? { throttle } : {}), ...(reading && reading.toHostBytes ? { toHostBytes: reading.toHostBytes } : {}),
     ...(tokenFailureMessage ? { tokenFailureMessage } : {}), ...hooks,
-  }, ...(resendSafeReads ? [{ resendSafeReads: true }] : []));
+  }, ...(resendSafeReads || noteParsed || hosted === true ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}), ...(hosted === true ? { ownKeyCopies: true } : {}) }] : []));
 
   // A session's gate (a gate run's connection of role 'dataverse', engine/gates/gate-run.js), taken before anything of the session
   // is opened: its two members read once as own data, its decisions made here with the no-effect screen and the session's
@@ -368,7 +369,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     delete hooks.noteIssued;
     return { hooks: Object.freeze(hooks), check, front, note };
   }
-  // Made once now and thrown away, so a client that cannot be made fails the run here — before the root opens storage — rather
+  // Made once now and thrown away, so a client that cannot be made fails the run here - before the root opens storage - rather
   // than in openSession. It sends nothing: its request is never called.
   clientOver({ request: () => Promise.reject(new Error('never sent')), sleep: () => Promise.resolve(), noteToken: () => {} });
 
@@ -404,11 +405,14 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     const life = createCancelController();
     const legacy = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel: life.signal, ...answerOptions }, readings);
     const gated = gate === undefined ? null : takeGate(gate, admitCall, sink, legacy.sendPrepared, write);
+    // A gated read session's record of what its client's JSON.parse made (support/clone.js, PARSED HERE), for its facade's raw reads
+    // (gates/session-root.js); its marker goes to `clientOver` by position, never as a field one could inherit. Writes mark nothing.
+    const parsed = gated && write === undefined ? new WeakSet() : null;
     const session = ++sessions;
-    // Cancelling the session's signal is a teardown step (engine/support/teardown.js), whoever does it first — the run's cancel
-    // notification or close() — and runs once: a host listener on the signal (the http port's send, the clock's sleep) that
+    // Cancelling the session's signal is a teardown step (engine/support/teardown.js), whoever does it first - the run's cancel
+    // notification or close() - and runs once: a host listener on the signal (the http port's send, the clock's sleep) that
     // throws is reported by name to the caller's `report` as it happens; the cancellation itself is done all the same (cancel.js
-    // calls every listener). The report is how a failed step is known — close() answers nothing, so there is no answer to read.
+    // calls every listener). The report is how a failed step is known - close() answers nothing, so there is no answer to read.
     const ran = new Set();
     const report = (entry) => reportTo(Object.freeze({ step: entry.step, code: entry.code, because: entry.because }));
     const cancelStep = { name: 'session.cancel', code: CANCEL_LISTENER_FAILED, run: () => life.cancel() };
@@ -416,7 +420,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     let closed = false;
     let signedWith = null;
     // A gated session's bearers, by the scope of the request each signs (the client's `noteIssued`): an attempt is held to the
-    // one issued for ITS request, never to the session's last — a call held between its signing and the fence while another
+    // one issued for ITS request, never to the session's last - a call held between its signing and the fence while another
     // call of the session is re-signed after a 401 still carries its own. An ungated session keeps the one bearer it noted.
     const issuedTo = new WeakMap();
     const bearerOf = (req) => {
@@ -455,7 +459,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
 
     // The session's final word on a gated send, asked BY the gate inside its physical hand-off (final-leave.js `commit`), in two
     // parts. `asks(facts)`, over a copy of the gate's own (`facts`), is its callbacks: the send policy, then the dispatch
-    // observers (one that throws stops the send) — the order of an ungated send. `decides(facts)`, asked by the gate after
+    // observers (one that throws stops the send) - the order of an ungated send. `decides(facts)`, asked by the gate after
     // them for a write only, over a fresh copy, is the write's final decision: the send policy again, so a policy an observer
     // changed refuses the write it was told of (a read is not asked again: its order is app.read's). `holds(prepared)`, asked in the gate's block
     // of checks after every callback (the gate's rechecks included), is its pure reads: the session open, and the prepared
@@ -480,13 +484,13 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
       return Object.freeze({ asks, decides, holds });
     }
 
-    // 4–8 of a GATED send. The gate decides first (gate-run.js `handoffCheck`: the ticket, its attempt, its scope's lineage,
+    // 4-8 of a GATED send. The gate decides first (gate-run.js `handoffCheck`: the ticket, its attempt, its scope's lineage,
     // that it is the request the gate screened; the port call it expects made from its own copy). The port call is then
     // PREPARED from the copy it hands out (legacy-request.js `prepare`: encoded, its headers in Node's form, its fragment cut;
     // nothing sent), and the gate's one-use `leave` runs the physical hand-off: the callbacks (this session's policy and
     // observers, `finalWord` `asks`; the gate's rechecks and create pins, whose reply is the answer), then one block of checks
     // over owned data (`holds`: closure, signature; the gate's last checks; the prepared call compared with the expected one),
-    // the books — and the send it captured, entering the port in this turn. Nothing runs between the last check and the port.
+    // the books - and the send it captured, entering the port in this turn. Nothing runs between the last check and the port.
     function gatedSend(req, snap) {
       let decided;
       try {
@@ -514,7 +518,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
       client = clientOver({
         request,
         // The policy's `sleep(ms)` is a promise that resolves; the clock's ends early, and resolves all the same, when the session is
-        // cancelled or closed — the next attempt then meets the fence. A reading's own `sleep` (a caller's transport) is raced
+        // cancelled or closed - the next attempt then meets the fence. A reading's own `sleep` (a caller's transport) is raced
         // with the same signal, so a closed session has no backoff left waiting either way.
         sleep: (ms) => (reading && reading.sleep ? backoffUntilClosed(reading.sleep, ms, life.signal) : clock.sleep(ms, { cancel: life.signal })).then(() => undefined),
         // The client notes the bearer of each attempt just before it builds that attempt's headers: the fence holds the
@@ -524,9 +528,9 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         resendSafeReads,
         throttleBudget,
         ...(gated ? { hooks: { ...gated.hooks, noteIssued: (token, scope) => { if (scope !== null && typeof scope === 'object') issuedTo.set(scope, typeof token === 'string' ? token : null); gated.note(token, scope); } } } : {}),
-      });
+      }, parsed ? (value) => { markParsed(parsed, value); } : null);
       // A gated session's client is handed out behind its run's entry check (scope-lineage.js `frontClient`): only a call a
-      // view of the run stamped, its claim held, enters it — one with no claim is refused before its URL is parsed, a policy
+      // view of the run stamped, its claim held, enters it - one with no claim is refused before its URL is parsed, a policy
       // is asked or its body is read, and an SDK made over it unbound opens no call. An ungated client is handed out as made.
       if (gated) client = gated.front(client);
       // Subscribed LAST, once everything that can fail has been made: a session that could not be made leaves no listener on the
@@ -542,7 +546,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
 
     return Object.freeze({
       client,
-      session,
+      session, parsed,
       isClosed: () => closed,
       // Closed at once (the fence refuses from now on) and torn down by the teardown runner: the session's signal is cancelled
       // first (unless the run's cancel did it already), so every backoff wait and send listening on it ends now, then the run's
@@ -557,11 +561,11 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   }
 
   // A write connection's session (gates/write-root.js `connect`), opened only through a write transport (createWriteTransport):
-  // its client `role`, the workflow effect store its operation records in (`effects`: required — a write connection is never
+  // its client `role`, the workflow effect store its operation records in (`effects`: required - a write connection is never
   // screened against no effect, as a read session is) and its role's `sendOnce`, each read once. The settings are minted here
   // and known to openSession by identity, so the read root's settings object is never asked for any of them.
   // It takes two arguments and reads no third: the gated settings of a write connection are the transport's, fixed when it was
-  // made (`writeSettings`) — none for every write transport but a teardown's (createTeardownWriteTransport), whose sessions wait a
+  // made (`writeSettings`) - none for every write transport but a teardown's (createTeardownWriteTransport), whose sessions wait a
   // throttled answer out as the command line's client always did. No caller hands a write connection a setting.
   const writings = new WeakSet();
   function openWriteSession(options, { role, effects, sendOnce = null } = {}) {
@@ -573,7 +577,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     return openSession(options, writeSettings, write);
   }
 
-  // A build connection's session (gates/write-root.js createBuildWriteRoot): its `role` and the role's `sendOnce`, and no store —
+  // A build connection's session (gates/write-root.js createBuildWriteRoot): its `role` and the role's `sendOnce`, and no store -
   // it is screened by the transport's one gate (`shared`). A store handed in is refused by its key alone, never read.
   function openBuildSession(options, write) {
     const has = (key) => write !== null && typeof write === 'object' && Object.hasOwn(write, key);
@@ -597,7 +601,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   const claimGateIssuer = () => gateBinding.claimIssuer();
   const tokenCount = () => tokens.size;
   // `settledOf(outcome, call)`: how the attempt `call` settled, by the ONE reading its session's request reads too (legacy-request.js
-  // readingOf) — a write root's drain judges a send it found in flight by it, never otherwise than its consumer did.
+  // readingOf) - a write root's drain judges a send it found in flight by it, never otherwise than its consumer did.
   return Object.freeze(writes ? { origin, throttle, claimGateIssuer, redact, tokenCount, openWriteSession: deferGate === undefined ? openWriteSession : openBuildSession, settledOf: reader.settledOf } : { origin, throttle, openSession, claimGateIssuer, redact, tokenCount });
 }
 
@@ -609,10 +613,10 @@ const createWriteTransport = (parts) => makeRunTransport(parts, true);
 const TEARDOWN_WRITE_SETTINGS = Object.freeze({ throttleBudget: false });
 // The run transport of a teardown's write root (gates/write-root.js createTeardownRoot). Its session waits a throttled answer out
 // past the run's budget (TEARDOWN_WRITE_SETTINGS), which no other write connection may, so what it serves is fixed here: ONE
-// connection, the Dataverse client, screened against an empty workflow effect store of this transport's own — a teardown sends
+// connection, the Dataverse client, screened against an empty workflow effect store of this transport's own - a teardown sends
 // the delete of a workflow whose change is unconfirmed, as the command line does (every other root refuses it:
 // workflow-effect-gate.js `refuseUncertain`). A second open, another role, a store or a send-once rule handed in is refused (the
-// Dataverse role sends nothing once, roles.js), each told by its key alone — never read; a refused open is spent.
+// Dataverse role sends nothing once, roles.js), each told by its key alone - never read; a refused open is spent.
 function createTeardownWriteTransport(parts) {
   const made = makeRunTransport(parts, true, TEARDOWN_WRITE_SETTINGS);
   const snapshot = Object.freeze({ envelope: Object.freeze({ workflowEffects: Object.freeze([]), attempts: Object.freeze([]) }) });

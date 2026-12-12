@@ -198,20 +198,22 @@ test('collectionRows hands an absolute link to get as it is when the client has 
 });
 
 test('collectionRows reports a refused page with the label, the status, the URL and the platform\'s own words — and the code it was asked for', async () => {
+  const bare = (url) => url.split('?')[0];
   const refused = { status: 403, body: { error: { code: '0x80040220', message: 'The user is not a member of the organization.' } } };
   const client = { get: async () => refused, apiUrl: (p) => `${ORIGIN}/api/data/v9.0${p}` };
   await assert.rejects(collectionRows(client, FIRST, 'the apps'), (error) => {
     assert.equal(error.code, 'APP_COMPONENTS_UNVERIFIED', 'the default');
     assert.equal(error.statusCode, 403);
-    assert.equal(error.message, `the apps: HTTP 403 from ${ORIGIN}/api/data/v9.0${FIRST}: The user is not a member of the organization.`);
+    // The URL is quoted without its query: the old text with only `?$select=…` (or a skip token) taken out.
+    assert.equal(error.message, `the apps: HTTP 403 from ${ORIGIN}/api/data/v9.0${bare(FIRST)}: The user is not a member of the organization.`);
     return true;
   });
   await assert.rejects(collectionRows(client, FIRST, 'the apps', { code: 'CONNECTION_ERROR' }), (error) => error.code === 'CONNECTION_ERROR' && error.statusCode === 403);
   // No platform message and no apiUrl on the client: the status and the path, and nothing invented.
-  await assert.rejects(collectionRows({ get: async () => ({ status: 500, body: null }) }, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 500 from ${FIRST}` && error.statusCode === 500);
+  await assert.rejects(collectionRows({ get: async () => ({ status: 500, body: null }) }, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 500 from ${bare(FIRST)}` && error.statusCode === 500);
   // A refused ABSOLUTE page names that link, as it is.
   const later = { get: async () => response([], 200, { '@odata.nextLink': NEXT }), getAbsolute: async () => refused, apiUrl: () => { throw new Error('an absolute link has no API root to add'); } };
-  await assert.rejects(collectionRows(later, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 403 from ${NEXT}: The user is not a member of the organization.`);
+  await assert.rejects(collectionRows(later, FIRST, 'the apps'), (error) => error.message === `the apps: HTTP 403 from ${bare(NEXT)}: The user is not a member of the organization.`);
 });
 
 test('collectionRows fails closed, with the code it was asked for: an answer that is no list, a link that is no link, a page that repeats', async () => {
@@ -307,7 +309,8 @@ test('pinAppTables fails when accepted components are missing, or the write fail
   await assert.rejects(pinAppTables(failed.client, APP, ['task']), (error) => error.statusCode === 429);
 });
 
-const form = (formid, name, active = 1, extra = {}) => ({ formid, name, formactivationstate: active, ...extra });
+// The build's catalog read selects each form's table too (objecttypecode), so each row is checked to be of the table asked for.
+const form = (formid, name, active = 1, extra = {}) => ({ formid, name, formactivationstate: active, objecttypecode: 'contoso_item', ...extra });
 const formSpec = (names, forms = []) => ({ app: { mainForms: { contoso_item: names } }, forms });
 
 test('resolveMainForms uses the created entity|Main|name identity, ignoring same-named non-Main forms', async () => {
@@ -384,7 +387,7 @@ test('resolveMainForms queries and paginates active Main names once per table', 
       : response([form(FORM_B, 'Information')]);
   } }, formSpec(['RESUME', 'Information']), {});
   assert.deepEqual(map, { contoso_item: [FORM_A, FORM_B] });
-  assert.equal(calls[0], "/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_item' and type eq 2");
+  assert.equal(calls[0], "/systemforms?$select=formid,name,formactivationstate,objecttypecode&$filter=objecttypecode eq 'contoso_item' and type eq 2");
   assert.equal(calls.length, 2);
 });
 
@@ -395,8 +398,25 @@ test('resolveMainForms resolves a stock Main before reporting a declared non-Mai
   await assert.rejects(resolveMainForms({ get: async () => response([]) }, spec, {}), /Information.*QuickView.*Main/);
 });
 
-test('resolveMainForms refuses missing, ambiguous and inactive Main names, including normalized twins', async () => {
-  for (const [rows, pattern] of [
+test('resolveMainForms sends a table name as one encoded literal and uses no id of a form of another table', async () => {
+  const calls = [];
+  const name = "contoso_a&b#c+d'e";
+  const map = await resolveMainForms({ get: async (url) => { calls.push(url); return response([form(FORM_A, 'Summary', 1, { objecttypecode: name.toUpperCase() })]); } },
+    { app: { mainForms: { [name]: ['Summary'] } }, forms: [] }, {});
+  assert.deepEqual(map, { [name]: [FORM_A] }, 'a row of the table in another letter case is of that table');
+  assert.equal(calls[0], "/systemforms?$select=formid,name,formactivationstate,objecttypecode&$filter=objecttypecode eq 'contoso_a%26b%23c%2Bd''e' and type eq 2");
+  for (const [label, row] of [
+    ['another table', form(FORM_B, 'Summary', 1, { objecttypecode: 'contoso_other' })],
+    ['no table', form(FORM_B, 'Summary', 1, { objecttypecode: undefined })],
+    ['a table that is a number', form(FORM_B, 'Summary', 1, { objecttypecode: 10001 })],
+    ['a row that is null', null],
+  ]) {
+    await assert.rejects(resolveMainForms({ get: async () => response([form(FORM_A, 'Information'), row]) }, formSpec(['Summary']), { 'contoso_item|Main|Summary': FORM_A }),
+      (error) => error.code === 'APP_MAIN_FORM_CATALOG_MISMATCH' && /Main forms of 'contoso_item' were answered with a form of table/.test(error.message), label);
+  }
+});
+
+test('resolveMainForms refuses missing, ambiguous and inactive Main names, including normalized twins', async () => {  for (const [rows, pattern] of [
     [[], /Main form 'Summary' of contoso_item not found/],
     [[form(FORM_A, 'Summary'), form(FORM_B, 'S\u00fcmmary')], /ambiguous/],
     [[form(FORM_A, 'Summary', 0)], /inactive/],

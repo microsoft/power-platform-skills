@@ -27,6 +27,7 @@ const chartReconcile = require('../../managed/chart-reconcile.js');
 const { chartContentChecks } = require('./verify.js');
 const { compareVersions, isPluginVersion, CREATE_IDENTITY_MIN_VERSION } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const FAMILY = 'chart';
 // A chart's solution component type (Saved Query Visualization).
@@ -102,8 +103,8 @@ function createDeclaredChartIo(ports) {
       if (!SETTLED.has(publication.state)) { left('publication-unsettled'); continue; }
       let art;
       try {
-        await sdk.fetchArtifact('chart', id, { overwrite: true });
-        art = await sdk.getArtifact('chart', id);
+        await familiesOf(sdk).session.fetchArtifact('chart', id, { overwrite: true });
+        art = await familiesOf(sdk).session.getArtifact('chart', id);
       } catch (e) {
         left(isNotFound(e) ? 'missing' : 'unread');
         continue;
@@ -133,8 +134,8 @@ function createDeclaredChartIo(ports) {
       if (!inverse.declaration) { left('unsupported', name); continue; }
       const declaration = inverse.declaration;
       if (chartReconcile.declaredChartKey(declaration) !== key) { left('key-mismatch', name); continue; }
-      // Verify's own checks on the published row (engine/features/charts/verify.js): anything the typed chart does not show — a filter, a join, an
-      // order, an element the verifier does not model — fails or is unverified, and either leaves the chart out.
+      // Verify's own checks on the published row (engine/features/charts/verify.js): anything the typed chart does not show - a filter, a join, an
+      // order, an element the verifier does not model - fails or is unverified, and either leaves the chart out.
       const content = chartContentChecks(declaration, layers.published, key);
       if (content.unverified.length || !content.checks.length || content.checks.some((c) => !c.present)) { left('unsupported', name); continue; }
       const { errors, intent } = chartReconcile.compileChartIntent(declaration);

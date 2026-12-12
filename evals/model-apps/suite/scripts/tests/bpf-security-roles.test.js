@@ -25,9 +25,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
-const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { planFor, runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
+const { planFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const PERSONA = { persona: 'Dispatcher', jobs: [{ name: 'Dispatch', privileges: [{ entity: 'contoso_ticket', access: ['read'] }] }] };
 const FLOW = {
@@ -111,12 +109,12 @@ test('#513 there is no scope knob, because the platform allows only one depth', 
 
 // --- plan -----------------------------------------------------------------------------------------
 
-test('#513 the plan names the flow AND its backing table', () => {
-  // The backing table is the thing actually granted on, and its name is derived rather than written
-  // by the author — so a dry run has to show it, or the author cannot tell what will be touched.
+test('#513 the plan names the flow and the accesses it adds to its backing table, not a guessed table name', () => {
+  // The backing table is the thing actually granted on, so a dry run says what is added to it. Its name is the one activation
+  // gives it, which only the apply reads back (a reused flow keeps the name it was stored with), so the plan does not derive one.
   const labels = planFor(base({ securityRoles: { personas: ['Dispatcher'] } }), {}).map((p) => p.label);
-  assert.ok(labels.some((l) => /flow roles for Ticket Handling \(backing table new_tickethandling\)/.test(l)), labels.join(' | '));
-  assert.strictEqual(bpfUniqueName('Ticket Handling'), 'new_tickethandling');
+  assert.ok(labels.includes('flow roles for Ticket Handling: adds create, read, write and delete access at organization depth to the backing table of business process flow "Ticket Handling"'), labels.join(' | '));
+  assert.ok(!labels.some((l) => l.includes(bpfUniqueName('Ticket Handling'))), labels.join(' | '));
 });
 
 // --- the label-loss defect found while live-verifying (AB#6686428) --------------------------------
@@ -382,55 +380,39 @@ test('a raw read that THROWS is handled too — the client throws only on a pers
   assert.strictEqual(createdColumns.length, 1, 'and the build proceeded to create the column');
 });
 
-function securitySdk(over = {}) {
+// The security phase grants privileges, so an apply here runs the route a maker's apply takes (helpers/direct-writer-route.js): the real
+// SDK over the fake environment, admitted first. The ticket table is declared and made in the same run, so the persona's grant needs no
+// key; the flow's backing table is read back by the id of the flow this run built or reused, so its grant needs none either. The fake
+// makes a flow's backing table when the flow is created (`processFlowTables`). Each grant the security phase sends is recorded as it goes.
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
+const FLOW_PHASES = ['solution', 'data-model', 'business-process-flows', 'security'];
+const FLOW_ID = '66666666-6666-6666-6666-666666666666';
+function flowRoute({ transport } = {}) {
   const calls = { addEntityPrivilegesToRole: [] };
-  return {
-    calls,
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      return [];
-    },
-    createPersonaRole: async (s) => ({ roleId: '55555555-5555-5555-5555-555555555555', name: s.name, reused: false, appliedPrivileges: [] }),
-    addEntityPrivilegesToRole: async (roleId, privileges) => { calls.addEntityPrivilegesToRole.push({ roleId, privileges }); return []; },
-    addSolutionComponent: async () => ({}),
-    associateRecords: async () => ({}),
-    disassociateRecords: async () => ({}),
-    ...over,
-  };
+  const route = directWriterRoute({ orgOptions: { processFlowTables: true }, transport, failing: { view: {
+    addEntityPrivilegesToRole: (real) => async (roleId, privileges, ...rest) => { calls.addEntityPrivilegesToRole.push({ roleId, privileges }); return real(roleId, privileges, ...rest); },
+  } } });
+  const roleOf = (name) => (route.org.find('roles', (row) => row.name === name)[0] || {}).roleid;
+  return { ...route, calls, roleOf };
 }
-
-async function applySecurity(spec, sdk, seedFlow = true) {
-  return runSdkBuild(spec, {
-    sdk, provisionSdk: sdk, apply: true, phases: ['security'],
-    // The security phase reads `created.businessProcessFlows`, which the flow phase fills. Seed it
-    // the way a full build would, so this exercises the grant rather than the skip path.
-    ...(seedFlow ? { changedOnly: undefined } : {}),
-  });
+// A flow made before this run: its row, and the backing table activation made for it.
+function seedFlow(org, uniquename) {
+  org.seedRow('workflows', { workflowid: FLOW_ID, name: FLOW.name, category: 4, type: 1, businessprocesstype: 0, primaryentity: 'contoso_ticket', statecode: 1, statuscode: 2, createdon: '2020-01-01', ...(uniquename ? { uniquename } : {}) });
+  org.seedProcessFlowTable(uniquename || bpfUniqueName(FLOW.name));
 }
 
 test('#513 apply grants the fixed access set on the BACKING TABLE at organization scope', async () => {
   // Runs the flow phase too, so `created.businessProcessFlows` is populated the way a real build
   // does — otherwise this would only ever exercise the skip path below.
   const s = base({ securityRoles: { personas: ['Dispatcher'] } });
-  const sdk = securitySdk({
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'workflow') return []; // no existing flow -> create path
-      return [];
-    },
-    createArtifact: (type, def) => ({ id: '66666666-6666-6666-6666-666666666666', type, def }),
-    pushArtifact: async (type, id) => ({ ok: true, id }),
-    activateArtifact: async () => ({ ok: true }),
-    updateRecord: async () => ({}),
-  });
-  const r = await runSdkBuild(s, {
-    sdk, provisionSdk: sdk, apply: true,
-    phases: ['business-process-flows', 'security'], emit: () => undefined,
-  });
+  const route = flowRoute();
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: () => undefined });
+  assert.ok(run.result, String(run.error || (run.refusal && run.refusal.message)));
+  const r = run.result;
   assert.strictEqual(r.ok, true, JSON.stringify(r).slice(0, 400));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 1, JSON.stringify(sdk.calls.addEntityPrivilegesToRole));
-  const call = sdk.calls.addEntityPrivilegesToRole[0];
-  assert.strictEqual(call.roleId, '55555555-5555-5555-5555-555555555555');
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole.length, 1, JSON.stringify(route.calls.addEntityPrivilegesToRole));
+  const call = route.calls.addEntityPrivilegesToRole[0];
+  assert.strictEqual(call.roleId, route.roleOf('Dispatcher'));
   // The DERIVED backing table, not the flow name and not the flow's own entity.
   assert.deepStrictEqual(call.privileges, [{ entity: 'new_tickethandling', access: ['create', 'read', 'write', 'delete'], scope: 'organization' }]);
   assert.deepStrictEqual(r.created.bpfRoleGrants['Ticket Handling'], { backingTable: 'new_tickethandling', personas: ['Dispatcher'] });
@@ -444,25 +426,13 @@ test('#513 a persona is matched CASE-INSENSITIVELY — the author types the disp
   // mismatch, so a case-sensitive apply would contradict its own validator.
   const s = base({ securityRoles: { personas: ['dispatcher'] } }); // persona is declared as 'Dispatcher'
   assert.deepStrictEqual(validateAppSpec(s, { profile: 'plan' }).errors || [], [], 'the gate must accept it too');
-  const sdk = securitySdk({
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'workflow') return [];
-      return [];
-    },
-    createArtifact: (type, def) => ({ id: '66666666-6666-6666-6666-666666666666', type, def }),
-    pushArtifact: async (type, id) => ({ ok: true, id }),
-    activateArtifact: async () => ({ ok: true }),
-    updateRecord: async () => ({}),
-  });
-  const r = await runSdkBuild(s, {
-    sdk, provisionSdk: sdk, apply: true,
-    phases: ['business-process-flows', 'security'], emit: () => undefined,
-  });
-  assert.strictEqual(r.ok, true, JSON.stringify(r).slice(0, 400));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 1, 'the case-differing persona must still be granted');
+  const route = flowRoute();
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: () => undefined });
+  assert.ok(run.result, String(run.error || (run.refusal && run.refusal.message)));
+  assert.strictEqual(run.result.ok, true, JSON.stringify(run.result).slice(0, 400));
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole.length, 1, 'the case-differing persona must still be granted');
   assert.deepStrictEqual(
-    sdk.calls.addEntityPrivilegesToRole[0].privileges,
+    route.calls.addEntityPrivilegesToRole[0].privileges,
     [{ entity: 'new_tickethandling', access: ['create', 'read', 'write', 'delete'], scope: 'organization' }],
   );
 });
@@ -545,10 +515,11 @@ test('#513 a flow the phase did not build is SKIPPED with a reason, never grante
   // The backing table only exists once the flow is activated. Granting anyway would fail against a
   // missing table; skipping SILENTLY would report success while nobody can run the process.
   const s = base({ securityRoles: { personas: ['Dispatcher'] } });
-  const sdk = securitySdk();
+  const route = flowRoute();
   const emitted = [];
-  await runSdkBuild(s, { sdk, provisionSdk: sdk, apply: true, phases: ['security'], emit: (e) => emitted.push(e) });
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 0, 'must not grant when the flow was not built in this run');
+  const run = await route.apply(s, { phases: ['solution', 'data-model', 'security'], emit: (e) => emitted.push(e) });
+  assert.ok(run.result, String(run.error || (run.refusal && run.refusal.message)));
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole.length, 0, 'must not grant when the flow was not built in this run');
   // The REASON has to reach the operator. runner.run does not emit a returned value, so this is
   // reported as a labelled SKIP — assert on that, not on a message that never leaves the closure.
   const skipped = emitted.find((e) => e.status === 'skip' && /flow roles for Ticket Handling/.test(e.label || ''));
@@ -562,44 +533,31 @@ test('#513 a REUSED flow grants on its DEPLOYED uniquename, not the derivation',
   // display name -- and that name IS the backing table. Deriving would grant on a table that does
   // not exist, or on an unrelated one that happens to hold the derived name.
   const s = base({ securityRoles: { personas: ['Dispatcher'] } });
-  const sdk = securitySdk({
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'workflow') return [{ workflowid: 'w-existing', statecode: 1, createdon: '2020-01-01', uniquename: 'contoso_ticketprocess' }];
-      return [];
-    },
-    updateRecord: async () => ({}),
-  });
-  const r = await runSdkBuild(s, {
-    sdk, provisionSdk: sdk, apply: true,
-    phases: ['business-process-flows', 'security'], emit: () => undefined, warn: () => undefined,
-  });
+  const route = flowRoute();
+  seedFlow(route.org, 'contoso_ticketprocess');
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  assert.ok(run.result, String(run.error || (run.refusal && run.refusal.message)));
+  const r = run.result;
   assert.strictEqual(r.ok, true, JSON.stringify(r).slice(0, 400));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 1, JSON.stringify(sdk.calls.addEntityPrivilegesToRole));
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole[0].privileges[0].entity, 'contoso_ticketprocess',
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole.length, 1, JSON.stringify(route.calls.addEntityPrivilegesToRole));
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole[0].privileges[0].entity, 'contoso_ticketprocess',
     'the DEPLOYED unique name, not bpfUniqueName("Ticket Handling")');
-  assert.notStrictEqual(sdk.calls.addEntityPrivilegesToRole[0].privileges[0].entity, bpfUniqueName('Ticket Handling'),
+  assert.notStrictEqual(route.calls.addEntityPrivilegesToRole[0].privileges[0].entity, bpfUniqueName('Ticket Handling'),
     'and the derivation really is different here, so this asserts something');
   assert.strictEqual(r.created.bpfRoleGrants['Ticket Handling'].backingTable, 'contoso_ticketprocess');
 });
 
-test('#513 a row with no uniquename falls back to the derivation rather than granting on undefined', async () => {
-  // Older projections and test doubles do not model the field. The derivation is the right answer
-  // for anything this tool created, so the fallback must stay -- but it must be a FALLBACK.
+test('#513 a flow whose unique name cannot be read back by its id is granted nothing, and the run says so', async () => {
+  // Older projections do not carry the field, and the phase falls back to the derivation for its own records. A grant is different: it
+  // goes only to the backing table read back by the id of the flow this run built or reused, never to a name derived from the display
+  // name, which an unrelated table may hold. So the grant is withheld, and the run ends incomplete with the reason.
   const s = base({ securityRoles: { personas: ['Dispatcher'] } });
-  const sdk = securitySdk({
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'workflow') return [{ workflowid: 'w-existing', statecode: 1, createdon: '2020-01-01' }];
-      return [];
-    },
-    updateRecord: async () => ({}),
-  });
-  const r = await runSdkBuild(s, {
-    sdk, provisionSdk: sdk, apply: true,
-    phases: ['business-process-flows', 'security'], emit: () => undefined, warn: () => undefined,
-  });
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole[0].privileges[0].entity, bpfUniqueName('Ticket Handling'));
+  const route = flowRoute();
+  seedFlow(route.org);
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  assert.strictEqual(route.calls.addEntityPrivilegesToRole.length, 0, JSON.stringify(route.calls.addEntityPrivilegesToRole));
+  assert.ok(run.error, 'the run must not finish as if the flow were granted');
+  assert.match(run.error.message, /backing table of flow 'Ticket Handling' for persona 'Dispatcher' was not granted: the flow could not be read back as that table's business process flow definition/);
 });
 
 test('#513 verify reads the deployed uniquename too, or build and verify disagree', async () => {
@@ -719,4 +677,183 @@ test('#513 verify checks a DECLARED flow\'s grants on the table of the row its b
     assert.deepStrictEqual(c.roles.map((x) => [x.present, x.detail]), [[true, `4 privilege(s) held on ${OTHER}`]], JSON.stringify(c.roles));
     assert.ok(c.nameReads.length >= 1);
   }
+});
+
+// --- the flow is shown to be that flow's definition, and its table that flow's backing table, before anything is granted on it ------
+
+// The fake's answers changed on their way back once the security phase has begun (its first persona privilege replacement): `workflow`
+// rewrites the flow's row as the grant boundary reads it back by id, `table` runs once the SDK has read the backing table's privileges.
+function securityTimeRoute({ workflow, table } = {}) {
+  let security = false;
+  const fired = { workflow: 0, table: 0 };
+  let route;
+  route = flowRoute({ transport: (request) => async (req) => {
+    const url = decodeURIComponent(req.url);
+    if (req.method === 'POST' && /ReplacePrivilegesRole$/.test(new URL(req.url).pathname)) security = true;
+    const res = await request(req);
+    if (security && workflow && req.method === 'GET' && /\/workflows\?/.test(url) && /\$filter=workflowid eq/.test(url)) {
+      const body = JSON.parse(res.body);
+      fired.workflow += 1;
+      return { ...res, body: JSON.stringify({ ...body, value: body.value.map((row) => ({ ...row, ...workflow })) }) };
+    }
+    if (security && table && req.method === 'GET' && /EntityDefinitions\(LogicalName='contoso_ticketprocess'\)/.test(url)) { fired.table += 1; table(route.org.metadata.tables.get('contoso_ticketprocess')); }
+    return res;
+  } });
+  seedFlow(route.org, 'contoso_ticketprocess');
+  return Object.assign(route, { fired });
+}
+const flowWithheldRun = async (route) => {
+  const run = await route.apply(base({ securityRoles: { personas: ['Dispatcher'] } }), { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  assert.ok(run.error, 'the run must not finish as if the flow were granted');
+  assert.match(run.error.message, /backing table of flow 'Ticket Handling'/);
+  assert.deepStrictEqual(run.sent.filter((r) => r.method === 'POST' && /AddPrivilegesRole$/.test(r.path)).map((r) => r.path), [], 'no grant on the flow table was sent');
+  return run;
+};
+
+for (const [what, workflow] of [
+  ['an activated copy (type 2), not the definition', { type: 2 }],
+  ['a task flow (businessprocesstype 1)', { businessprocesstype: 1 }],
+  ['a process that is not a business process flow (category 0)', { category: 0 }],
+  ['a flow on another table (primaryentity account)', { primaryentity: 'account' }],
+]) {
+  test(`a flow whose id reads back as ${what} is granted nothing on its table, and the run says so`, async () => {
+    const route = securityTimeRoute({ workflow });
+    await flowWithheldRun(route);
+    assert.ok(route.fired.workflow > 0, 'the flow was read back by its id during security');
+  });
+}
+
+test('a flow whose stored backing table is not a process-flow table at the grant is granted nothing on it', async () => {
+  const route = securityTimeRoute();
+  route.org.metadata.tables.get('contoso_ticketprocess').IsBPFEntity = false;
+  await flowWithheldRun(route);
+});
+
+test('a flow\'s backing table replaced by an ordinary table between the SDK\'s compile and the grant is granted nothing', async () => {
+  const route = securityTimeRoute({ table: (t) => { t.MetadataId = '99999999-0000-4000-8000-000000000098'; t.IsBPFEntity = false; } });
+  await flowWithheldRun(route);
+  assert.ok(route.fired.table > 0, 'the backing table was replaced after the SDK read it');
+});
+
+// A definition field the row leaves out, or answers as null or empty, is not shown to be the definition's value: no number is read
+// into it, and the flow's table is granted nothing.
+for (const [what, workflow] of [
+  ['no businessprocesstype', { businessprocesstype: undefined }],
+  ['businessprocesstype null', { businessprocesstype: null }],
+  ['no category', { category: undefined }],
+  ['type as an empty string', { type: '' }],
+]) {
+  test(`a flow whose id reads back with ${what} is granted nothing on its table`, async () => {
+    const route = securityTimeRoute({ workflow });
+    await flowWithheldRun(route);
+    assert.ok(route.fired.workflow > 0, 'the flow was read back by its id during security');
+  });
+}
+
+test('a flow\'s backing table replaced by another process-flow table after the build read it back: the grant is withheld unsent', async () => {
+  // The flag stays true: only the table's identity (its MetadataId) shows that it is not the one the build read back.
+  const route = securityTimeRoute({ table: (t) => { t.MetadataId = '99999999-0000-4000-8000-000000000097'; } });
+  await flowWithheldRun(route);
+  assert.ok(route.fired.table > 0, 'the backing table was replaced during security');
+  assert.equal(route.org.metadata.tables.get('contoso_ticketprocess').IsBPFEntity, true);
+});
+
+// The flow grant the security phase hands its call is matched against the one the build froze for that flow when it read its backing
+// table back by the flow's id (its four accesses at organization depth on that table): the privileges sent are derived from that frozen
+// record, never from what the phase passes. Here only the OUTGOING request changes: the boundary is wrapped, and the request objects the
+// phase builds for this one call (the same objects it then hands the SDK to send) get a fifth access. The shared canonical list is left
+// alone (it cannot be changed: it is frozen where it is defined, which the last two assertions pin). The call is refused before anything
+// is sent.
+test('a flow grant whose outgoing accesses differ from the four the build froze for that flow is refused unsent', async () => {
+  const contract = require('../../../../../plugins/model-apps/engine/contract/app-spec.js');
+  assert.strictEqual(contract.BPF_ROLE_ACCESS, BPF_ROLE_ACCESS, 'the security phase reads the same list');
+  const boundaries = require('../../../../../plugins/model-apps/engine/build/writer/grant-boundary.js');
+  const original = boundaries.createGrantBoundary;
+  let handed = 0;
+  // security.js reads `createGrantBoundary` from this module when it builds the boundary, so the wrapper is the one the phase calls.
+  boundaries.createGrantBoundary = (...args) => {
+    const boundary = original(...args);
+    return {
+      ...boundary,
+      flowCall: (call) => {
+        handed += 1;
+        // Each request object is the phase's own, built for this call; replacing its `access` (never pushing onto the shared list)
+        // changes what this one call would send.
+        for (const r of call.requests || []) r.access = [...r.access, 'append'];
+        return boundary.flowCall(call);
+      },
+    };
+  };
+  try {
+    const route = flowRoute();
+    const run = await route.apply(base({ securityRoles: { personas: ['Dispatcher'] } }), { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+    assert.ok(handed > 0, 'the security phase called the wrapped boundary');
+    assert.deepStrictEqual(run.sent.filter((r) => r.method === 'POST' && /AddPrivilegesRole$/.test(r.path)).map((r) => r.body), [], 'no grant on the flow table was sent');
+    assert.ok(run.error, 'the run must not finish as if the flow were granted');
+    const flow = (run.error.withheld || []).find((w) => w.call === 'flow');
+    assert.ok(flow, JSON.stringify(run.error.withheld));
+    assert.deepStrictEqual([flow.name, flow.persona, flow.kind], ['Ticket Handling', 'Dispatcher', 'blocked']);
+  } finally {
+    boundaries.createGrantBoundary = original;
+  }
+  assert.deepStrictEqual([...BPF_ROLE_ACCESS], ['create', 'read', 'write', 'delete']);
+  assert.throws(() => BPF_ROLE_ACCESS.push('append'), TypeError, 'the canonical flow accesses cannot be changed after they are defined');
+});
+
+// The record a run halts with is one per persona the flow names, each naming its persona and its flow, so a caller reads which
+// persona's access to the flow's table was not granted without parsing the words.
+test('a flow whose table cannot be read back is withheld once for each persona it names, each record naming its persona', async () => {
+  const route = securityTimeRoute({ workflow: { type: 2 } });
+  const spec = base({ securityRoles: { personas: ['Dispatcher', 'Supervisor'] } });
+  spec.personas = [PERSONA, { persona: 'Supervisor', jobs: [{ name: 'Oversee', privileges: [{ entity: 'contoso_ticket', access: ['read'] }] }] }];
+  const run = await route.apply(spec, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  assert.ok(run.error, 'the run must not finish as if the flow were granted');
+  const flows = (run.error.withheld || []).filter((w) => w.call === 'flow');
+  assert.deepEqual(flows.map((w) => [w.name, w.persona, w.kind]), [['Ticket Handling', 'Dispatcher', 'blocked'], ['Ticket Handling', 'Supervisor', 'blocked']], JSON.stringify(run.error.withheld));
+  for (const w of flows) assert.ok(String(run.error.message).includes(`Access to the backing table of flow 'Ticket Handling' for persona '${w.persona}' was not granted`), run.error.message);
+  assert.deepStrictEqual(run.sent.filter((r) => r.method === 'POST' && /AddPrivilegesRole$/.test(r.path)), [], 'no grant on the flow table was sent');
+});
+
+// Each persona's grant on a flow's table is one call, made once: a flow and a persona are told apart as the pair they are, whatever
+// characters their names hold. Here flow 'Ticket|handling' for persona 'Dispatcher' and flow 'Ticket' for persona 'Handling|Dispatcher'
+// are two pairs whose names, joined with '|' (a persona's name in lower case), would read the same; both grants are sent, each exactly once.
+test('two flow / persona pairs whose names would join to the same text are each granted once', async () => {
+  const s = base();
+  s.personas = [PERSONA, { persona: 'Handling|Dispatcher', jobs: [{ name: 'Handle', privileges: [{ entity: 'contoso_ticket', access: ['read'] }] }] }];
+  s.businessProcessFlows = [
+    { ...FLOW, name: 'Ticket|handling', securityRoles: { personas: ['Dispatcher'] } },
+    { ...FLOW, name: 'Ticket', securityRoles: { personas: ['Handling|Dispatcher'] } },
+  ];
+  assert.deepStrictEqual(validateAppSpec(s, { profile: 'deploy' }).errors || [], [], 'the spec gate accepts both pairs');
+  const route = flowRoute();
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  assert.ok(run.result, String(run.error || (run.refusal && run.refusal.message)));
+  assert.strictEqual(run.result.ok, true, JSON.stringify(run.error && run.error.withheld));
+  const sent = route.calls.addEntityPrivilegesToRole.map((c) => [c.roleId, c.privileges.map((p) => p.entity).join()]);
+  assert.deepStrictEqual(sent.sort(), [
+    [route.roleOf('Dispatcher'), bpfUniqueName('Ticket|handling')],
+    [route.roleOf('Handling|Dispatcher'), bpfUniqueName('Ticket')],
+  ].sort(), JSON.stringify(sent));
+  assert.deepStrictEqual(Object.keys(run.result.created.bpfRoleGrants).sort(), ['Ticket', 'Ticket|handling']);
+});
+
+test('a flow whose persona\'s role call was withheld is said withheld with the keys that persona\'s call carried, and is not reported as granted', async () => {
+  const s = base({ securityRoles: { personas: ['Dispatcher'] } });
+  const unavailable = { statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'Service unavailable' } }) };
+  const route = flowRoute({ transport: (request) => async (req) => (req.method === 'POST' && /ReplacePrivilegesRole$/.test(new URL(req.url).pathname) ? unavailable : request(req)) });
+  const events = [];
+  const run = await route.apply(s, { phases: FLOW_PHASES, emit: (e) => events.push(e), warn: () => {} });
+  const halt = run.error || (run.result && !run.result.ok ? run.result : undefined);
+  assert.ok(halt, 'the run does not succeed');
+  const flow = (halt.withheld || []).find((w) => w.call === 'flow');
+  assert.ok(flow, JSON.stringify(halt.withheld));
+  assert.equal(flow.name, 'Ticket Handling');
+  assert.equal(flow.persona, 'Dispatcher');
+  assert.deepEqual([...flow.keys], ['grant:role:dispatcher@root/contoso_ticket/read=user']);
+  assert.match(String(halt.message), /flow 'Ticket Handling' for persona 'Dispatcher' was not granted/);
+  assert.ok(String(halt.message).includes('  grant:role:dispatcher@root/contoso_ticket/read=user'), String(halt.message));
+  assert.equal(route.calls.addEntityPrivilegesToRole.length, 0, 'no grant is sent on the flow table');
+  const step = events.find((e) => e.status !== 'start' && /flow roles for Ticket Handling/.test(e.label || ''));
+  assert.ok(step, 'the flow step ended');
+  assert.equal(step.status, 'withheld');
 });

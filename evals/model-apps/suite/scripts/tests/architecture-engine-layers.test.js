@@ -50,6 +50,38 @@ test('only engine code and engine/tests may require the internal factory; a requ
   ]);
 });
 
+// The command line's host is the one module outside the engine that loads the factory, because it hands the factory what the public
+// entry does not accept: the command line's own reading of what a run hands back. Every other host is read by the engine's own rule.
+test('the command line host is the only module that loads the factory from outside the engine, and the only one that hands it a reading', () => {
+  const { INTERNAL_FACTORY_HOSTS } = require('./helpers/architecture.js');
+  assert.deepEqual([...INTERNAL_FACTORY_HOSTS], ['scripts/host/engine-node-core.js']);
+  const root = tree({
+    'engine/create-with-profile.js': 'module.exports = {};',
+    'engine/index.js': "module.exports = require('./create-with-profile.js');",
+    'scripts/host/engine-node-core.js': "require('../../engine/create-with-profile.js');",
+    'scripts/host/another-host.js': "require('../../engine/create-with-profile.js');",
+  });
+  assert.deepEqual(rulesOf(root).sort(), ['scripts/host/another-host.js:1 internal-factory']);
+  // In the plugin: who names the command line's reading, and where a reading is handed to the factory at all.
+  const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+  const sources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'vendor' || entry.name === 'node_modules' ? [] : sources(full);
+    return /\.(c?js|mjs)$/.test(entry.name) ? [full] : [];
+  });
+  const named = (pattern) => ['engine', 'scripts', 'hooks'].filter((dir) => fs.existsSync(path.join(PLUGIN_ROOT, dir)))
+    .flatMap((dir) => sources(path.join(PLUGIN_ROOT, dir)))
+    .filter((file) => pattern.test(fs.readFileSync(file, 'utf8')))
+    .map((file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/')).sort();
+  assert.deepEqual(named(/require\((['"])[^'"]*command-line-redaction(?:\.js)?\1\)/), ['scripts/host/engine-node-core.js']);
+  assert.deepEqual(named(/\bopenCommandLineReading\b/), ['scripts/host/command-line-redaction.js', 'scripts/host/engine-node-core.js'], 'the reading is made in one module and handed to the factory in one other');
+  // The engine's side: the public entry passes the factory a fourth argument of its own only — EMBEDDING, a fixed module constant
+  // whose one member is the maker of the SDK's host functions — never a reading, and never anything a host hands it.
+  const entry = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'index.js'), 'utf8');
+  assert.deepEqual(entry.match(/createEngineWithProfile\([^)]*\)/g), ['createEngineWithProfile(taken.ports, taken.profile, taken.options, EMBEDDING)', 'createEngineWithProfile(host, profile, rest, EMBEDDING)']);
+  assert.deepEqual(entry.match(/^const EMBEDDING = .*$/gm), ["const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views) });"]);
+});
+
 test('the factory rule reads ES-module loads too, and a first-party consumer in a sibling plugin is reported', () => {
   const root = tree({
     'plugins/model-apps/engine/create-with-profile.js': 'module.exports = {};',
@@ -102,12 +134,12 @@ test('an absent engine folder and an empty one both pass', () => {
 
 test('a clean engine passes: downward requires, the vendored SDK from features, constants, and Node in engine/tests', () => {
   const root = tree({
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': '',
+    'scripts/vendor/cds-maker-sdk.core.cjs': '',
     'engine/index.js': "module.exports = require('./hosts/run');",
     'engine/contract/schema.js': "const LIMIT = 3; module.exports = { LIMIT };",
     'engine/contract/index.js': "module.exports = require('./schema');",
     'engine/planning/plan.js': "const c = require('../contract'); module.exports = (ctx) => ctx.now() + c.LIMIT;",
-    'engine/features/forms.js': "require('../planning/plan'); require('../contract/schema'); require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');",
+    'engine/features/forms.js': "require('../planning/plan'); require('../contract/schema'); require('../../scripts/vendor/cds-maker-sdk.core.cjs');",
     'engine/operations/apply.js': "require('../features/forms');",
     'engine/hosts/run.js': "require('../operations/apply');",
     'engine/tests/plan.test.js': "const fs = require('node:fs'); let n = 0; process.exitCode = Date.now() ? 0 : 1;",
@@ -117,7 +149,7 @@ test('a clean engine passes: downward requires, the vendored SDK from features, 
 
 test('each violation of the file rule is reported with its file, line and rule, and each folder require the fixture plants is the folder graph\'s', () => {
   const root = tree({
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': '',
+    'scripts/vendor/cds-maker-sdk.core.cjs': '',
     'scripts/lib/helper.js': '',
     'engine/contract/a.js': [
       "const fs = require('node:fs');",
@@ -125,7 +157,7 @@ test('each violation of the file rule is reported with its file, line and rule, 
       "const lodash = require('lodash');",
       "const helper = require('../../scripts/lib/helper');",
       "const plan = require('../planning/p');",
-      "const sdk = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');",
+      "const sdk = require('../../scripts/vendor/cds-maker-sdk.core.cjs');",
     ].join('\n'),
     'engine/planning/p.js': [
       "require('../features/f');",
@@ -376,8 +408,8 @@ const probeMaker = (root, rel, name, options = 'none', wraps = []) => {
 const LEASE_HELPER_LOADS = [
   'scripts/host/apply-snapshot-store.js', 'scripts/host/apply-snapshot.js', 'engine/state/apply-snapshot.js', 'scripts/host/node/ports.js',
   'scripts/host/node/ports/entropy.js', 'scripts/host/process-owner.js', 'scripts/host/rename-retry.js', 'scripts/host/output-redaction.js',
-  'engine/contract/output-redaction.js', 'engine/contract/token-spellings.js', 'engine/contract/token-bytes.js', 'engine/transport/stored-text-scrub.js',
-  'engine/support/token-scrub.js', 'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js', 'engine/support/base64.js',
+  'engine/contract/output-redaction.js', 'engine/contract/token-shapes.js', 'engine/contract/token-spellings.js', 'engine/contract/token-bytes.js', 'engine/transport/stored-text-scrub.js',
+  'engine/support/url-query.js', 'engine/support/token-scrub.js', 'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js', 'engine/support/base64.js',
 ];
 const LOADS_WHEN_MADE = {
   'scripts/host/node/ports/locks.js#locksPort lease': LEASE_HELPER_LOADS,

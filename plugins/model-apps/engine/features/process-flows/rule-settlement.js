@@ -51,6 +51,7 @@ const { markFreshTable, isFreshTableReadLag } = require('../../transport/retry-p
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { businessRuleFilter } = require('./business-rule-filter.js');
 const { LOGICS, lc, isDeclaredRule, ruleKey, ruleShapeErrors, validateDeclaredRule } = require('../../contract/rule-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `valueWorkflowType` in SDK terms: the platform's WorkflowAttributeType as a numeric string. Moved here from
 // sdk-build so the one compiler owns it. A condition literal keeps the type it is sent with (measured: an
@@ -454,7 +455,7 @@ function lengthsBefore(editedRoot, slotsBefore, rule) {
 // ---------------------------------------------------------------------------------------------------------------
 // The availability answers. Ported from sdk-build (isConfirmedBusinessRuleRefusal, isBusinessRuleMemberUrl), which
 // does not export them; the comments there explain each condition. The SDK throws the answer as
-//   Error 'HTTP 400 from <url>: …' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
+//   Error 'HTTP 400 from <url>: ...' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
 // and the plugin's client marks that body with HTTP_SEND_HISTORY ({ sends, earlierAmbiguous }).
 
 // `url` is the host's URL port (engine/ports/url.js): null where `new URL(text, base)` threw before. The `try` covers the string
@@ -479,7 +480,7 @@ function isConfirmedBusinessRuleRefusal(err, url) {
   return Boolean(history) && history.earlierAmbiguous === false;
 }
 
-/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 — never on a typed final error (isTypedFinal: the rule may stand). */
+/** The missing-member answer (BUSINESS_RULE_API_UNAVAILABLE), or the confirmed switched-off 400 - never on a typed final error (isTypedFinal: the rule may stand). */
 function isRefusedAvailability(err, url) {
   const chain = causeChain(err);
   if (chain.some((e) => e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED') || isTypedFinal(chain)) return false;
@@ -537,7 +538,7 @@ async function settleRule(hands, input, runFeature = null) {
   async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
+      const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectRule(art);
       if (view.unsupported) throw coded('rule-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -578,7 +579,7 @@ async function settleRule(hands, input, runFeature = null) {
   }
   async function prepared(id, desiredStatus, made) {
     // The SDK's public prepared push: writes nothing, and hands back (frozen) exactly the payload `pushPrepared` will send,
-    // the version it is conditioned on, and the SDK's own parse of that payload — the projection a fresh read must give
+    // the version it is conditioned on, and the SDK's own parse of that payload - the projection a fresh read must give
     // back. `pushPrepared` refuses, typed and before sending, if the workspace copy changed after this.
     const prep = made || await sdk.preparePush(ARTIFACT, id);
     const body = made ? null : { Entity: prep.payload.Entity, WfomJson: prep.payload.WfomJson };
@@ -630,7 +631,7 @@ async function settleRule(hands, input, runFeature = null) {
 
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
-   * activation needs no edit switch — the row is the one this exact attempt created — and is held to the version of the
+   * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
    * read that proved it (activateOwnCreate: If-Match; a maker's change in between is never undone or activated). A
    * create no answer acknowledged is not known to be this build's: it is neither activated nor bound without the rule's
    * typed adoption approval (`managed-adoption-required`, the attempt kept).
@@ -706,7 +707,7 @@ async function settleRule(hands, input, runFeature = null) {
   async function nothingCreated(id) {
     try {
       if (await readVersion(id)) return false;
-      const rows = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
+      const rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
       return Array.isArray(rows) && rows.length === 0;
     } catch {
       return false;
@@ -781,7 +782,7 @@ async function settleRule(hands, input, runFeature = null) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
+        sameName = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: businessRuleFilter(rule.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {
@@ -827,9 +828,9 @@ async function settleRule(hands, input, runFeature = null) {
   }
 
   // The bytes this attempt's completion may add to the store (runManagedFeature `completionBytes`; see
-  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them — the root record, the
+  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them - the root record, the
   // proof (twice: the saved proof is noted on the attempt as well), the consumer state (the rule and its node
-  // declarations, with the slots this plan laid out) — plus the original declaration and the expected proof.
+  // declarations, with the slots this plan laid out) - plus the original declaration and the expected proof.
   function completionBytesOf(planned, declaration) {
     const prev = run.committed && run.committed.consumerState ? run.committed.consumerState.declaration : null;
     const proof = { savedSha256: HASH_BOUND, semanticSha256: HASH_BOUND, preservationSha256: HASH_BOUND, expectedChildrenSha256: HASH_BOUND };
@@ -886,7 +887,7 @@ async function settleRule(hands, input, runFeature = null) {
   // The claimed apply of a reclaim (engine route only; the lifecycle's reclaim read the row still the Draft at the held ETag and
   // claimed the attempt again): no create is sent. The note through the new owner's facet is refused under any epoch but this
   // claim's; finishCreate reads the row again and proves its body, and activateOwnCreate sends the STORED activation once,
-  // If-Match that ETag — a row moved since (another version or body) stops create-completion-required, nothing sent.
+  // If-Match that ETag - a row moved since (another version or body) stops create-completion-required, nothing sent.
   async function reclaimActivation(token, planned) {
     run.token = token;
     if (planned.mode !== 'create') throw coded(CODES.notSettled, `${label}: only the activation of this attempt's own create is sent again`);
@@ -971,7 +972,7 @@ async function settleRule(hands, input, runFeature = null) {
   /**
    * Recovery of an attempt with no committed group: a create, or a read-only adoption. Only the attempt's own CREATE
    * may continue as a create, and only by proving it (resumeCreate is what sends a create again, when the row is
-   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof — what
+   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof - what
    * expectedOf records for a create and never for an adoption. Neither "not committed" nor "the row is absent" is
    * creation authority: an adoption whose row is gone stops, nothing created.
    */

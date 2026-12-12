@@ -6,7 +6,7 @@
 // looked them up.
 const fs = require('node:fs');
 
-// The skill writes these inputs — the prompt, agent-message and page-name files, connectors.json, actions.json —
+// The skill writes these inputs - the prompt, agent-message and page-name files, connectors.json, actions.json -
 // into the working directory just before the upload, and a write through a link left at one of those names (a
 // symbolic link, a junction, or a hard link whose other name lives elsewhere) rewrites the file it points to,
 // outside the working directory included. The skill checks each name before it writes (SKILL.md Phase 6); this is

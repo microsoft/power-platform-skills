@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "entities.provision": "its environment port is an az token and two maker SDK workspaces on the local disk, which no host binds; offering table provisioning to a hosted author is its own reviewed change"
+      "entities.provision": "[pro-dev] its environment port is an az token and two maker SDK workspaces on the local disk, which no host binds; offering table provisioning to a hosted author is its own reviewed change"
     }
   }
 }

@@ -1,5 +1,5 @@
 'use strict';
-// page.command — one command of the page command line: list the pages of the environment or of an app, download pages, write the
+// page.command - one command of the page command line: list the pages of the environment or of an app, download pages, write the
 // TypeScript declarations of tables, place a page in an app's navigation, take it out, delete a page, or prepare the compiler refresh
 // of a page. The command line's scripts/genpage.js, as an engine operation; add-to-app, remove-from-app and delete CHANGE the
 // environment.
@@ -13,7 +13,8 @@
 // it, before anything is read or sent. Under the hosted profile it is off (engine/profiles/hosting.json): the environment port is the
 // page backend's SDK workspace on the local disk, and the files port the maker's disk.
 //
-// A success is what the command line prints. A failure is OPERATION_FAILED carrying the printed failure (failureOf) as
+// A success is what the command line prints. A malformed command is refused at admission (admit, below), before any port is read:
+// INVALID_INPUT, outcome 'nothing'. Any other failure is OPERATION_FAILED carrying the printed failure (failureOf) as
 // `details.outcome`, and what it left as the failure says it (its own `outcome`), else 'unknown'.
 const { R } = require('../contract/result-schema.js');
 const { PAGE_COMMAND_PORTS } = require('../contract/page-command-ports.js');
@@ -51,18 +52,19 @@ module.exports = {
       args: { type: 'object', description: 'the command\'s arguments as the command line hands them on (scripts/genpage.js parseCommand); types takes its detail word, and the backend level detailLevel when given. Each command\'s are checked before anything is read, sent or leased (engine/features/pages/page-commands.js commandArgsProblems)' },
     },
   },
+  // A command's arguments are checked before any port or hook is read: a malformed one is refused with nothing read, sent or leased,
+  // and add-to-app / remove-from-app never run without the app whose lease and write fence hold them.
+  admit(input) {
+    const problems = commandArgsProblems(input.verb, input.args);
+    if (!problems.length) return [];
+    return {
+      message: `${problems.map((p) => p.problem).join('; ')}. Nothing was read, written or sent.`,
+      findings: problems.map((p) => ({ code: 'invalid', path: p.path })),
+      details: { problems: problems.map((p) => p.problem) },
+    };
+  },
   async run({ input, ports, failure, CODES }) {
     const { verb, args } = input;
-    // A command's arguments are checked before any port is called: a malformed one is refused with nothing read, sent or leased, and
-    // add-to-app / remove-from-app never run without the app whose lease and write fence hold them.
-    const problems = commandArgsProblems(verb, args);
-    if (problems.length) {
-      return failure(CODES.INVALID_INPUT, `${problems.map((p) => p.problem).join('; ')}. Nothing was read, written or sent.`, {
-        outcome: 'nothing',
-        details: { problems: problems.map((p) => p.problem) },
-        safe: { findings: problems.map((p) => ({ code: 'invalid', path: p.path })) },
-      });
-    }
     // The command is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
       enumerateEnv: () => ports.environment.enumerateEnv(),

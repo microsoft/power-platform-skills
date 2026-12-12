@@ -3,6 +3,8 @@
 //   az   signed out: exits 1 with the Azure CLI's own sign-in error on stderr, as `az account get-access-token` does for a signed-out user.
 //        Signed in when the child's env has PCF_FAKE_AZ_TOKEN: `az account get-access-token` then prints that value, as `-o tsv` does.
 //   pac  exits 0 with one line on stdout, as a `pac pcf push` that succeeded (the push itself is not what such a test checks).
+//        With PCF_FAKE_PAC in the child's env — JSON `{ "status": 1, "stdout": "…", "stderr": "…" }` — it prints those texts and exits
+//        with that status instead: a push that failed, saying what the test chose.
 // Each is a shim in a folder of its own that starts this file with node and its name (the same shapes as helpers/az-guard.js):
 //   Windows  az.cmd   @"<node>" "<this file>" az %*      (host/process-runner.js starts a .cmd through cmd.exe, as it does the real az.cmd)
 //   other    az       #!/bin/sh + exec "<node>" "<this file>" az "$@"   (mode 0755)
@@ -20,6 +22,13 @@ if (require.main === module) {
     }
     process.stderr.write("ERROR: Please run 'az login' to setup account.\n");
     process.exit(1);
+  }
+  if (name === 'pac' && process.env.PCF_FAKE_PAC) {
+    const said = JSON.parse(process.env.PCF_FAKE_PAC);
+    // Synchronous writes to the descriptors: the texts are whole in the pipe before the exit, on every platform.
+    if (said.stdout) fs.writeSync(1, said.stdout);
+    if (said.stderr) fs.writeSync(2, said.stderr);
+    process.exit(said.status || 0);
   }
   process.stdout.write(`fake ${name}: ${process.argv.slice(3).join(' ')}\n`);
   process.exit(0);
@@ -107,4 +116,38 @@ function resolveOnPath(env, name, platform = process.platform) {
   return null;
 }
 
-module.exports = { fakeCliEnv, resolveOnPath };
+function writeFakeNetRoutes(root, routes) {
+  // FormXML can exceed the launch budget. Keep the same JSON in this run's
+  // private directory, outside the folders scanned for outputs.
+  const file = path.join(root, 'routes.json');
+  fs.writeFileSync(file, JSON.stringify(routes), 'utf8');
+  return file;
+}
+
+function spawnFakeCli(args, options) {
+  // Enforce Linux's 128 KiB per-string limit even on hosts that accept larger
+  // fixtures. Leave headroom for pointer overhead and the host's exec limit.
+  const stringLimit = 128 * 1024;
+  const totalLimit = 1024 * 1024;
+  let total = 0;
+  let largest = { name: '', bytes: 0 };
+  const count = (name, value) => {
+    const bytes = Buffer.byteLength(value, 'utf8') + 1; // Include the terminating NUL.
+    if (bytes > stringLimit) {
+      throw new Error(`Child launch: ${name} is ${bytes} bytes, exceeding ${stringLimit} bytes`);
+    }
+    if (bytes > largest.bytes) largest = { name, bytes };
+    total += bytes;
+  };
+  count('executable', process.execPath);
+  args.forEach((value, i) => count(`argument ${i + 1}`, value));
+  for (const [name, value] of Object.entries(options.env ?? process.env)) {
+    if (value !== undefined) count(`environment variable ${name}`, `${name}=${value}`);
+  }
+  if (total > totalLimit) {
+    throw new Error(`Child launch: arguments and environment total ${total} bytes, exceeding ${totalLimit} bytes (largest: ${largest.name}, ${largest.bytes} bytes)`);
+  }
+  return require('node:child_process').spawnSync(process.execPath, args, options);
+}
+
+module.exports = { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes };

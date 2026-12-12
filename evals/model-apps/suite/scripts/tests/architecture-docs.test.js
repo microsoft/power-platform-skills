@@ -48,7 +48,7 @@ test('a file outside the classified places is named with what to do, whatever th
   const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js',
     'scripts/tests/architecture-docs.test.js'];
   const kept = ['scripts/build-model-app.js', 'scripts/playwright-mcp-fullscreen.config.json', 'scripts/lib/telemetry/lib/index.js',
-    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.v2.core.cjs',
+    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.core.cjs',
     'scripts/_vendor-build/build.js'];
   const found = unclassifiedScripts([...kept, ...planted]);
   assert.deepEqual(found.map((s) => s.file), [...planted].sort());
@@ -282,8 +282,9 @@ function joinedPaths(src, abs) {
 const requirable = (abs) => ['', '.js', '.cjs', '.mjs', '.json'].some((ext) => fs.existsSync(abs + ext));
 const underPlugin = (abs) => {
   const rel = path.relative(PLUGIN_ROOT, abs).split(path.sep).join('/');
-  // A package folder (the vendor build's node_modules) is installed by npm when that build runs, never committed.
-  return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)node_modules(\/|$)/.test(rel) ? rel : null;
+  // A package folder (the vendor build's node_modules) is installed by npm when that build runs, and the build's gitignored .work/
+  // holds the scratch folders it makes (mkdtemp prefixes) while it runs; neither is ever committed.
+  return /^(scripts|engine)(\/|$)/.test(rel) && !/(^|\/)(node_modules|\.work)(\/|$)/.test(rel) ? rel : null;
 };
 // A path joined into the suite's test trees (the evaluation harness loads the suite's SDK realms that way), as the suite names it.
 const underSuite = (abs) => {

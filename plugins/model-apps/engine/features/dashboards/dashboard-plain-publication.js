@@ -1,5 +1,5 @@
 'use strict';
-// dashboard-plain-publication.js — the create, publication and solution membership of a dashboard the build makes on the plain path (one the
+// dashboard-plain-publication.js - the create, publication and solution membership of a dashboard the build makes on the plain path (one the
 // spec does not declare under `reconcile: "declared"`), licensed by the record of it (dashboard-create-journal.js), and the recovery of one an
 // interrupted build left (the older creation record, dashboard-creation-records.js).
 //
@@ -8,9 +8,9 @@
 // reports the dashboard as not published, so the build reads both layers of each dashboard IT created and, when they differ, publishes that one
 // dashboard (PublishXml), then reads it back. A create whose published layer already reads as the saved one sends nothing.
 //
-// The licence. Only the record licenses a publish or an add — never the look of the layers, solution membership or a name:
+// The licence. Only the record licenses a publish or an add - never the look of the layers, solution membership or a name:
 //   - the record entry is written, read back and verified BEFORE the create leaves (the create pin of the publication barrier calls `prepare` with
-//     the body the transport is about to send). No complete entry ⇒ the create is not sent: no gate, a body that cannot be projected, a full or
+//     the body the transport is about to send). No complete entry => the create is not sent: no gate, a body that cannot be projected, a full or
 //     unreadable record, a write that failed or cannot be verified;
 //   - the pin lets exactly ONE physical create through and is told what the transport answered (publication-barrier.js `onAnswer`). The
 //     classification reads that answer, never what a client retry or the SDK made of it: a definite refusal retires the entry; 412 0x80040237
@@ -23,7 +23,7 @@
 // Every write and every publish happens inside the app's build lease, which a second build or a decision of the same app in the same workspace
 // cannot take while this one holds it. This does not lock Dataverse, another copy of the workspace, or a file changed by hand.
 //
-// Limits: PublishXml takes no precondition — a save landing between the read and the publish is published with it (the window is kept small by
+// Limits: PublishXml takes no precondition - a save landing between the read and the publish is published with it (the window is kept small by
 // publishing straight after the read); a row deleted and re-created by someone else under the same id with identical content cannot be told
 // apart; the proof and the add are not atomic.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
@@ -42,13 +42,13 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // One systemform row read by its id in the SAVED layer, through the SDK's own client:
 //   GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,type
 //   200 { "@odata.etag": "W/\"1234567\"", "formid": "11111111-1111-4111-8111-111111111111", "name": "Ops Overview", "type": 0 }
-//   404 { "error": { "code": "0x80040217", "message": "systemform With Id = 11111111-… Does Not Exist" } }
-// The saved layer answers for a row whether or not it was ever published — MEASURED by the bundled SDK, whose readSystemFormType reads the same function:
+//   404 { "error": { "code": "0x80040217", "message": "systemform With Id = 11111111-... Does Not Exist" } }
+// The saved layer answers for a row whether or not it was ever published - MEASURED by the bundled SDK, whose readSystemFormType reads the same function:
 // a never-published form, a new dashboard and an out-of-box form all answer with their type, and a missing id answers 404 0x80040217. Plain identity
 // reads can also find a never-published type-0 dashboard (live-verified); recovery uses the saved read to validate the exact recorded id, type and name.
 // It is not read through the build workspace either: a fetch into it can hand back the local copy the interrupted run left there, which
 // is not the service's word. `dataverse.get` answers a non-2xx as a response (it throws only when no answer came), so the status is read here, and only
-// the documented "Does Not Exist" proves the row absent — any other answer, a 404 without that code included, proves nothing either way.
+// the documented "Does Not Exist" proves the row absent - any other answer, a 404 without that code included, proves nothing either way.
 // Answers { state: 'present', id, name, type } | { state: 'absent', id } | { state: 'unreadable', id, why, status?, answered?, error? }.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 async function readSavedSystemForm(provision, id) {
@@ -70,7 +70,7 @@ async function readSavedSystemForm(provision, id) {
   return { state: 'unreadable', id, status, answered, why: `HTTP ${status}${answered && typeof answered.message === 'string' ? `: ${answered.message}` : ' with no row the build can read'}` };
 }
 
-// A systemform `type` as the integer it is, strictly (the platform answers a number; a text of digits is read as one). Anything else is NaN, never 0 —
+// A systemform `type` as the integer it is, strictly (the platform answers a number; a text of digits is read as one). Anything else is NaN, never 0 -
 // 0 is a real type, the standard dashboard the build creates.
 function systemFormType(raw) {
   if (typeof raw === 'number') return Number.isInteger(raw) ? raw : NaN;
@@ -81,16 +81,16 @@ function systemFormType(raw) {
 // before any dashboard is looked up by name. `ids` are what the record holds: `sent`, the id the create was sent with, then `reported`, the one its push
 // reported when that was another. The two are not equal evidence: after such a re-key the reported row is the one the create made, and the sent id was
 // never seen to make anything. Each is read in the saved layer (readSavedSystemForm):
-//   - none is there: the create never committed, or the row was deleted since — the record is cleared and the build goes on as it always did, looking the
-//     dashboard up by name (answers undefined). Unless another build sharing the workspace has changed the entry since this build read it — recorded the
+//   - none is there: the create never committed, or the row was deleted since - the record is cleared and the build goes on as it always did, looking the
+//     dashboard up by name (answers undefined). Unless another build sharing the workspace has changed the entry since this build read it - recorded the
 //     id its push reported, say, which names the row its create made: then the absence of the ids THIS build read proves nothing, the entry is left, and
 //     the step stops without creating a dashboard;
 //   - the row the create made is (the sent one, or the reported one after a re-key), a standard dashboard with this name: THAT row is added to the
-//     solution — idempotent: a component the solution already holds is not added twice — and reused, and the record cleared (answers its id). Its tiles
+//     solution - idempotent: a component the solution already holds is not added twice - and reused, and the record cleared (answers its id). Its tiles
 //     are what the interrupted run pushed, and are not repaired;
-//   - anything else — a read that fails, a row of another kind, a dashboard renamed since, both ids answering, or, after a re-key, only the SENT id
+//   - anything else - a read that fails, a row of another kind, a dashboard renamed since, both ids answering, or, after a re-key, only the SENT id
 //     answering (a row the build never saw its create make: another maker can have made it since, and adding it would give teardown the authority to
-//     delete it): nothing is added and nothing deleted, no dashboard is created, the record is kept, and the step stops with what a maker can do —
+//     delete it): nothing is added and nothing deleted, no dashboard is created, the record is kept, and the step stops with what a maker can do -
 //     never asking for a row to be deleted that may be another app's. Creating a dashboard there could make the second one this record exists to
 //     prevent, and adding the row could adopt what the build does not know to be its own.
 // Never deletes anything: the record proves which ids the build sent and was answered with, not that a row which answers to one now is used by nobody else.
@@ -114,7 +114,7 @@ async function recoverRecordedDashboard(provision, { dash, ids, sol, runner, cre
   }
   // The way out names the row the service reported and asks for no delete: either row may be another app's, and this record is no authority over it.
   if (present.length > 1) {
-    return stop(refusal(`dashboard "${dash.name}": an earlier build stopped after creating it, and both ids it recorded for it name a row now — ${sent}, the id its create was sent with, and ${reported}, the id the service reported for the dashboard it made — so it cannot tell on its own which one is this app's. Nothing was added to the solution or deleted. Do not delete either dashboard to settle this: the other one may be another app's. Check in Maker which one this app's build made (the service reported ${reported}), add that one to solution '${sol.uniqueName}' and publish it there, then remove the entry '${dash.name}' from ${creations.path()} and run the build again: it then reuses the dashboard the solution holds and leaves the other as it is.`));
+    return stop(refusal(`dashboard "${dash.name}": an earlier build stopped after creating it, and both ids it recorded for it name a row now \u2014 ${sent}, the id its create was sent with, and ${reported}, the id the service reported for the dashboard it made \u2014 so it cannot tell on its own which one is this app's. Nothing was added to the solution or deleted. Do not delete either dashboard to settle this: the other one may be another app's. Check in Maker which one this app's build made (the service reported ${reported}), add that one to solution '${sol.uniqueName}' and publish it there, then remove the entry '${dash.name}' from ${creations.path()} and run the build again: it then reuses the dashboard the solution holds and leaves the other as it is.`));
   }
   const [row] = present;
   if (reported && row.id !== reported) {
@@ -125,11 +125,11 @@ async function recoverRecordedDashboard(provision, { dash, ids, sol, runner, cre
     return stop(refusal(`dashboard "${dash.name}": an earlier build recorded ${row.id} for it before it stopped, and that id now names ${Number.isNaN(type) ? 'a systemform whose type could not be read' : `a systemform of type ${type}`}, not a dashboard of the kind the build creates (type 0). Nothing was added to the solution or deleted. Check the id, then remove the entry '${dash.name}' from ${creations.path()} and run the build again.`));
   }
   if (dashboardNameKey(row.name) !== dashboardNameKey(dash.name)) {
-    return stop(refusal(`dashboard "${dash.name}": an earlier build created it as ${row.id} and stopped before adding it to solution '${sol.uniqueName}', and that dashboard is now named '${row.name}'. Nothing was added to the solution or deleted. If it is this app's, rename it back to '${dash.name}' in Maker and run the build again: it is then added to the solution and reused. If it is not wanted, delete it in Maker and run the build again: that build holds '${dash.name}' and prints a --authorize relinquish:dashboard-create:… key that gives ${created} up; run the build with that key (it records the choice and stops), and the build after it creates '${dash.name}' afresh.`));
+    return stop(refusal(`dashboard "${dash.name}": an earlier build created it as ${row.id} and stopped before adding it to solution '${sol.uniqueName}', and that dashboard is now named '${row.name}'. Nothing was added to the solution or deleted. If it is this app's, rename it back to '${dash.name}' in Maker and run the build again: it is then added to the solution and reused. If it is not wanted, delete it in Maker and run the build again: that build holds '${dash.name}' and prints a --authorize relinquish:dashboard-create:\u2026 key that gives ${created} up; run the build with that key (it records the choice and stops), and the build after it creates '${dash.name}' afresh.`));
   }
   const g = guard(true);
   if (g) return stop(g);
-  await runner.run('dashboards', `${label} (created by an interrupted build as ${row.id} — added to the solution, and reused)`, async () => {
+  await runner.run('dashboards', `${label} (created by an interrupted build as ${row.id} \u2014 added to the solution, and reused)`, async () => {
     try {
       await provision.addSolutionComponent({ componentId: row.id, componentType: COMPONENT_TYPE.dashboard, solutionUniqueName: sol.uniqueName });
     } catch (err) {
@@ -189,8 +189,8 @@ function createDashboardPlainPublication(ports) {
     journal: ['openDashboardJournal', 'declarationOf'],
   }, ['contract', 'journal']);
   // The per-invocation state of the dashboard record: what this invocation may no longer rely on, and the hold each entry was given by its one
-  // recovery decision. Keyed by the build lease the invocation holds — the CLI takes it once, above the build's whole-run retry loop, and every
-  // attempt borrows it — so a retry re-applies a hold without reading or sending again, and a new invocation starts afresh.
+  // recovery decision. Keyed by the build lease the invocation holds - the CLI takes it once, above the build's whole-run retry loop, and every
+  // attempt borrows it - so a retry re-applies a hold without reading or sending again, and a new invocation starts afresh.
   const invocations = new WeakMap();
   // The ordinary claims this module has issued and not yet seen consumed, each keyed by the very frozen claim `publish` minted (so a
   // copy of its two strings is no key) and recording what it was issued for: the lease's port, its fresh selection, the barrier, the
@@ -307,7 +307,7 @@ function createDashboardPlainPublication(ports) {
           if (next !== e && !write(e, next).ok) return { err: revokedHold(e, 'its record could not be written') };
           return { err: held(next, heldHold(next)) };
         }
-        if (e.pub === 'may-have-been-applied') barrier.blockScope({ type: 'dashboard', id: e.id }, `${label(e)} (a publish an earlier run sent is not confirmed: it may have been applied — and may still take effect)`);
+        if (e.pub === 'may-have-been-applied') barrier.blockScope({ type: 'dashboard', id: e.id }, `${label(e)} (a publish an earlier run sent is not confirmed: it may have been applied \u2014 and may still take effect)`);
         return { err: hold(`${label(e)} (${e.id}): its layers could not be read now (${(err && err.message) || err}); nothing was published or added. Run the build again to check it.${earlier(e)}`, 'dashboard-publication-unconfirmed') };
       }
       // A row that reads as another kind of form is not this create's dashboard, whatever else it lacks.
@@ -335,7 +335,7 @@ function createDashboardPlainPublication(ports) {
     // PublishXml of the one dashboard and its read-back, owed only for a matching saved layer whose published one reads differently or not at all.
     // On the engine route (`ordinary`: the root's `register(sel, claim)`, its `publication(sel)` selector and `dataverseOf(child)`, the
     // connection a permit's scope hands its work) it is an ordinary publish: registered with the root for this dashboard and a hold token
-    // of its own — a re-publish under this build lease is a new claim, so the token counts them — then sent under that selection's permit
+    // of its own - a re-publish under this build lease is a new claim, so the token counts them - then sent under that selection's permit
     // on the run's barrier, through the permit's scope. A registration the root refuses throws: nothing is marked or sent. It is asked
     // only from `finish`, just after the saved layer was read back as the record's own, and never for a dashboard a managed declaration
     // holds by id or name (`retained`: the spec's declarations and every dashboard binding of the store, whatever its state): recovery
@@ -417,8 +417,8 @@ function createDashboardPlainPublication(ports) {
           }
         }
       }
-      barrier.blockScope(scope, `${label(e)} (its publish was sent and is not confirmed: it may have been applied — and may still take effect)`);
-      incomplete('dashboard-publication-unconfirmed', `${label(e)} (${e.id}): its publish was sent and is not confirmed (${failure ? (failure.message || failure) : `HTTP ${status}`}): it may have been applied — and may still take effect. Run the build again to check it.`);
+      barrier.blockScope(scope, `${label(e)} (its publish was sent and is not confirmed: it may have been applied \u2014 and may still take effect)`);
+      incomplete('dashboard-publication-unconfirmed', `${label(e)} (${e.id}): its publish was sent and is not confirmed (${failure ? (failure.message || failure) : `HTTP ${status}`}): it may have been applied \u2014 and may still take effect. Run the build again to check it.`);
       return { entry: current, unconfirmed: true };
     }
 
@@ -488,7 +488,7 @@ function createDashboardPlainPublication(ports) {
     return {
       claimed: (id) => Boolean(journal.claims(id)),
       // The older creation record's entry for `dash` (its unclaimed `ids`: sent, then reported), whose saved reads found no row (`present` false)
-      // or the row by name and type (true). Absent — or present once this scope's record was set aside — the older word is not enough: the entry
+      // or the row by name and type (true). Absent - or present once this scope's record was set aside - the older word is not enough: the entry
       // is taken into this record as a hold (that record kept no copy of the body, so no row is ever proven to be its create's), and the older
       // entry is cleared only once this one guards it. Answers the hold, or null when the older recovery goes on (present, nothing set aside).
       older(dash, ids, present) {
@@ -596,14 +596,14 @@ function createDashboardPlainPublication(ports) {
   return Object.freeze({ openPlainDashboardPublication, recoverRecordedDashboard, readSavedSystemForm, classifyCreateAnswer: classify, consumeOrdinaryClaim });
 }
 
-// A publish an earlier run sent and did not confirm keeps the app's publish withheld until a recovery proves it — also on every retry in this
+// A publish an earlier run sent and did not confirm keeps the app's publish withheld until a recovery proves it - also on every retry in this
 // invocation of a run whose recovery held its entry (the hold is re-applied without a read). An unreadable record may hide such a publish, so
 // it withholds the app as well. Read-only: nothing is written or sent.
 function blockPriorRisk(journal, barrier, only = () => true) {
   if (!barrier || typeof barrier.blockScope !== 'function') return;
   const q = journal.quarantined();
   if (q) { barrier.blockScope({ type: 'dashboard', id: '00000000-0000-0000-0000-000000000000' }, `the build's dashboard record (it could not be read: a publish an earlier run sent may not be confirmed)`); return; }
-  for (const e of journal.entries()) if (e.pub === 'may-have-been-applied' && only(e)) barrier.blockScope({ type: 'dashboard', id: e.id }, `dashboard "${e.name}" (a publish an earlier run sent is not confirmed: it may have been applied — and may still take effect)`);
+  for (const e of journal.entries()) if (e.pub === 'may-have-been-applied' && only(e)) barrier.blockScope({ type: 'dashboard', id: e.id }, `dashboard "${e.name}" (a publish an earlier run sent is not confirmed: it may have been applied \u2014 and may still take effect)`);
 }
 
 module.exports = { recoverRecordedDashboard, readSavedSystemForm, classifyCreateAnswer: classify, createDashboardPlainPublication };

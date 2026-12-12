@@ -18,7 +18,7 @@ const { memoryStorage } = require('./helpers/strict-sdk-realms.js');
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const SDK_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install what the hosted core needs at load, then the core.
-const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
+const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'))) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored';
 
 const ORG = 'https://contoso.crm.dynamics.com';

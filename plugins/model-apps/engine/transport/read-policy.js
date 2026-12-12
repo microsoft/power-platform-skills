@@ -10,7 +10,7 @@
 //   - its HEADERS those a read sends, by name; and signed as the check asks (below).
 // A GET is not a read by being a GET: CalculateRollupField and IncrementKnowledgeArticleViewCount are Web API Functions (GETs) that
 // change data (engine/contract/dataverse-operations.js), and an unbound Function with no parameters is addressed like a collection
-// (`GET /WhoAmI`). So a function is admitted only by its NAME, each listed one by one — never by a pattern — and a first segment
+// (`GET /WhoAmI`). So a function is admitted only by its NAME, each listed one by one - never by a pattern - and a first segment
 // that is not a listed set, metadata set or function is refused.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-data-web-api for the query options and
 // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished and
@@ -19,14 +19,14 @@
 // GRANULARITY, and why it is the target and not the request's shape. The list names what may be read, not how: the values of the
 // query options and of the headers are not pinned. A policy admitted shape by shape from recordings refused a real download the
 // first time a legitimate read was not in them (a business rule's processes, read only for a solution that holds one), and every
-// SDK change to a `$select` would do it again — with no safety gain, since every admitted request is a bodyless same-origin GET of a
+// SDK change to a `$select` would do it again - with no safety gain, since every admitted request is a bodyless same-origin GET of a
 // listed target, which an option can only narrow or shape. The list is DERIVED from the code, not collected from recordings:
-// engine/tests/read-policy-inventory.test.js extracts every target in the source forms its walk recognises — literal and resolvable
+// engine/tests/read-policy-inventory.test.js extracts every target in the source forms its walk recognises - literal and resolvable
 // URL arguments at recognised read calls in the engine modules the operation reaches, and a literal walk of the SDK members its read
-// facade exposes — and fails when one is not listed here, or when one listed here is requested by nothing. So a new read written in
+// facade exposes - and fails when one is not listed here, or when one listed here is requested by nothing. So a new read written in
 // those forms fails CI, not a maker's download. CI may miss a read written in a form the walk does not recognise (an aliased receiver,
 // an element access, a computed target with no path text); at run time any UNLISTED TARGET such a read sends is refused by this
-// policy, which is the guarantee — it judges the requests a session sends, not the source syntax that built them, so the form itself
+// policy, which is the guarantee - it judges the requests a session sends, not the source syntax that built them, so the form itself
 // is not refused and a read of a listed target in it is admitted. Each operation lists its own targets; only app.read reads through a session today.
 //
 // The URL is judged as the SDK frames it, which is not uniform: its query builder percent-encodes each value
@@ -36,8 +36,8 @@
 // may frame a continuation link in another case than the request it continues); the QUERY may carry a literal space but no other
 // whitespace or control character, and its option NAMES are matched exactly (a percent-encoded `%24select` is refused).
 //
-// A continuation (@odata.nextLink) is judged as any other request — the service builds it on the same API root with the same options
-// and a $skiptoken — and, besides, must be one the session's answers issued (continuation-chain.js, which folds the case of exactly
+// A continuation (@odata.nextLink) is judged as any other request - the service builds it on the same API root with the same options
+// and a $skiptoken - and, besides, must be one the session's answers issued (continuation-chain.js, which folds the case of exactly
 // the entity sets this policy lists).
 //
 // The two checks it offers share one rule and differ only in who signs:
@@ -50,7 +50,7 @@
 //
 // The policy is the OPERATION's: `app.read` is held to the download's shapes above, `app.teardown.plan` to the preview's own closed
 // list of targets, on the SDK's one API root, with the read options and headers its code sends (teardown-read-shapes.js). The two
-// share the checks before the path — the method, the body, the origin, the characters, the API root — and the header rule's
+// share the checks before the path - the method, the body, the origin, the characters, the API root - and the header rule's
 // refusals of a credential, a tunnelled method and a framing header. A session is made for one operation, and nothing a request
 // carries can move it to the other's.
 
@@ -61,7 +61,7 @@ const WRITE_REFUSED = 'READ_ONLY_SESSION_WRITE_REFUSED';
 
 const freezeAll = (object) => Object.freeze(Object.fromEntries(Object.entries(object).map(([k, v]) => [k, Object.freeze(v)])));
 
-// app.read's targets: the model-app download (engine/operations/app-read.js) — the app and its components, the solutions that hold
+// app.read's targets: the model-app download (engine/operations/app-read.js) - the app and its components, the solutions that hold
 // it, the artifacts it references, its settings, actions, page projects and theme, and the metadata of its tables. Where each comes
 // from is the inventory test's to say; a hole the source computes (a set picked from a table, a cast from a list) is accounted
 // there by name.
@@ -83,7 +83,7 @@ const APP_READ_TARGETS = Object.freeze({
     }),
     'Microsoft.Dynamics.CRM.RetrieveUnpublished': freezeAll({ binding: 'row', sets: ['systemforms'] }),
   }),
-  // <function>(<Name>='<value>',…): unbound functions, each with its parameters in order, inline, each a quoted name; the first
+  // <function>(<Name>='<value>',...): unbound functions, each with its parameters in order, inline, each a quoted name; the first
   // `required` are always given. RetrieveSetting is the theme capture's (with --include-capabilities):
   // `RetrieveSetting(SettingName='CustomThemeDefinition',AppUniqueName='contoso_app')`.
   unboundFunctions: Object.freeze({
@@ -122,7 +122,7 @@ const API_ROOT = new RegExp(`^/api/data/(${API_VERSIONS.map((v) => v.replace('.'
 // Characters no admitted URL carries anywhere: controls and every whitespace but the plain space (a request line cannot hold
 // them), a fragment, a backslash (some stacks read it as '/').
 const NEVER_IN_URL = /[\0-\x1f\x7f#\\]|[^\S ]/;
-// What a PATH never carries besides: a space or a percent-encoding — the path is matched as the literal text of the targets.
+// What a PATH never carries besides: a space or a percent-encoding - the path is matched as the literal text of the targets.
 const NEVER_IN_PATH = /[ %]/;
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 // What the explicit managed download (--include-managed) reads beyond app.read's own targets: its restore proves each declaration
@@ -280,7 +280,7 @@ function pathRefusal(path, targets) {
   return `'${first.split('(')[0]}' is not a resource this operation reads`;
 }
 
-// Why the query is not made of read options, or null. Option NAMES are compared as the SDK writes them (`$select=…`, unencoded);
+// Why the query is not made of read options, or null. Option NAMES are compared as the SDK writes them (`$select=...`, unencoded);
 // a name that is percent-encoded, repeated or not a read option is refused. The values are left as framed (see the header).
 function queryRefusal(query) {
   if (query === '') return null;
@@ -381,7 +381,7 @@ function createReadPolicy({ origin, operation, makeError, profile = 'hosting', m
     }
   };
   const { resendSafeReads, throttleBudget } = SESSION_SETTINGS[operation][profile];
-  // `linkRefusal(url)`: why a GET of `url` would be refused here, or null — the URL rules admitCall applies, as a pure answer that
+  // `linkRefusal(url)`: why a GET of `url` would be refused here, or null - the URL rules admitCall applies, as a pure answer that
   // throws and records nothing. A pager asks it before it follows a response-controlled `@odata.nextLink` (managed/later-pages.js),
   // so a link this session would refuse ends that read as incomplete instead of faulting the session; the sends are judged as before.
   const linkRefusal = (url) => readShapeRefusal({ method: 'GET', url }, { origin, signed: false, operation, managed });

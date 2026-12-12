@@ -7,13 +7,13 @@
 //
 // Pure: what it reads of the machine is its ports, all on `files` (engine/contract/app-plan-ports.js), each read once here. The rest is
 // handed in by the caller: `validate(spec, { profile })`, the App Spec validation the caller's host binds, `url`, the parser a
-// publish the customization lock refused is read with ({ parse(text) → URL facts | null }), and `waits`, the wait, clock and draw of
+// publish the customization lock refused is read with ({ parse(text) -> URL facts | null }), and `waits`, the wait, clock and draw of
 // a retry's backoff (only a caller that set `opts.maxRetries` reaches them: the operation's options carry none).
 //
 // The order of what it does is the command line's before the dry run became the engine's, step for step: the plan host started (its
 // engine entry and socket made), the receipt guard, the legacy copies, the baseline's path, the content reader, the baseline identity
-// (a spec with no solution or no app fails there, before the host is made), the host made, then — inside the boundary that settles
-// the construction and cleans it up — the diff, the validation, the source check and the body, which draws the run's id.
+// (a spec with no solution or no app fails there, before the host is made), the host made, then - inside the boundary that settles
+// the construction and cleans it up - the diff, the validation, the source check and the body, which draws the run's id.
 
 const { takePorts } = require('../support/required-ports.js');
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
@@ -56,14 +56,14 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   } catch (err) {
     if (!err || typeof err.code !== 'string' || !err.code.startsWith('configuration-create-')) throw err;
     configurationCreateNote = { code: err.code, ...(err.unitId ? { unitId: err.unitId } : {}), ...(err.nextStep ? { nextStep: err.nextStep } : {}) };
-    report(`⚠ ${err.message} An --apply of this App Spec stops here until the receipt is resolved.\n`);
+    report(`\u26a0 ${err.message} An --apply of this App Spec stops here until the receipt is resolved.\n`);
   }
   // #807: environment-variable and connection-reference copies an earlier plugin version left in the workspace: an apply stops on
   // one that is not proven clean; a dry run warns.
   try {
     await files.assertLegacyConfigurationCopiesClean(workspaceDir);
   } catch (err) {
-    report(`⚠ ${err && err.message ? err.message : String(err)} An --apply of this App Spec stops here until the files are dealt with.\n`);
+    report(`\u26a0 ${err && err.message ? err.message : String(err)} An --apply of this App Spec stops here until the files are dealt with.\n`);
   }
   // Where the baseline an earlier apply left is: named here, outside the diff's advisory catch, so a workspace it cannot name fails
   // the plan before the host is made.
@@ -75,7 +75,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   dataverseOrigin(env);
   appUniqueName(spec);
   // The run's budget for waiting out a throttled service, made before anything that sends; a long wait is told on stderr.
-  const throttle = makeThrottleBudget({ warn: (m) => report(`⚠ ${m}\n`) });
+  const throttle = makeThrottleBudget({ warn: (m) => report(`\u26a0 ${m}\n`) });
   const { built, transport, provisionedLanguages } = await planHost.make({
     spec, workspaceDir, throttle, previewPush: opts.previewPush === true, ...(input.getToken ? { getToken: input.getToken } : {}),
   });
@@ -83,15 +83,15 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   const net = settleNet(built, { report });
   const { publicationBarrier: rootBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = built.made;
-  if (folderNote) report(`⚠ ${folderNote}\n`);
+  if (folderNote) report(`\u26a0 ${folderNote}\n`);
   let r;
   try {
     // #3 (track the diff): when an earlier apply left a snapshot, say which phases changed since. Advisory only, never fatal; the
     // current spec is annotated with its sources' hashes so a source edit that left the spec as it was still reads as a change.
     try {
       const prior = readLastApplied();
-      if (prior !== undefined) report(`\n▸ ${summarizeDiff(diffPhases(files.annotateContentHashes(spec, readContent), prior))}\n`);
-    } catch { /* advisory only — never block a dry-run */ }
+      if (prior !== undefined) report(`\n\u25b8 ${summarizeDiff(diffPhases(files.annotateContentHashes(spec, readContent), prior))}\n`);
+    } catch { /* advisory only - never block a dry-run */ }
     const v = validate(spec, { profile: opts.profile || 'deploy' });
     if (!v.ok) {
       r = { ok: false, errors: v.errors };
@@ -102,7 +102,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
       } else {
         const deps = {
           log: (m) => report(m + '\n'),
-          warn: (m) => report(`⚠ ${m}\n`),
+          warn: (m) => report(`\u26a0 ${m}\n`),
           sdk, provisionSdk, journal: null, throttle, publicationBarrier: rootBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
           ...(commandStateClient ? { commandStateClient } : {}),
           ...(workflowEffectGate ? { workflowEffectGate } : {}),
@@ -129,4 +129,11 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   return { ok, payload: configurationCreateNote && r && typeof r === 'object' ? { ...r, configurationCreate: configurationCreateNote } : r };
 }
 
-module.exports = { runPlanCommand };
+// The grant:role: approval check the plan and build operations make of the tokens they are handed (operations/shared/plan-options.js
+// grantTokenFindings, which only calls this when there are tokens). The approval-key module is required here, when the check is first
+// made, and not at the top of this file or of the shared option list: the operation catalogue loads both with the operation, so a
+// require in either would put the module in every plan's start-up - also a plan that declares no grant and is handed no token. A
+// load that throws reaches the caller, which refuses the tokens (fail closed).
+const checkGrantTokens = (spec, tokens) => require('../features/security/grant-approval.js').checkGrantTokens(spec, tokens);
+
+module.exports = { runPlanCommand, checkGrantTokens };

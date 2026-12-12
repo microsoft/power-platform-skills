@@ -9,15 +9,15 @@
 // The SDK stores the theme as a content-named web resource version plus the app's theme setting row (appsetting), and
 // can publish the app itself. The build never lets it publish the APP: setAppTheme is always called with publish:false,
 // and the app's publication is queued on the build's publication port (app-publication-policy.js), which publishes
-// through the same SDK writer as every other app publish — so an exact Main-form obligation of the app can withhold it,
+// through the same SDK writer as every other app publish - so an exact Main-form obligation of the app can withhold it,
 // and nothing here can go around that. publish:false does not stop the SDK publishing the new VERSION web resource
 // itself: a version is immutable and must be readable before any app names it, so a first set sends, in order,
 //   POST /webresourceset                      the version, named `<prefix>_/apptheme/<16 hex>.xml` from its content
-//   POST /PublishXml  <webresources>…</webresources>   that one resource, never an app
+//   POST /PublishXml  <webresources>...</webresources>   that one resource, never an app
 //   POST /appsettings | PATCH /appsettings(<id>) (If-Match) | DELETE /appsettings(<id>)   the app's row, as a draft
 // An equal theme sends nothing; a removal sends only the row's DELETE.
 //
-// What `app.theme` manages is a PROPERTY of the app — "the app's CustomThemeDefinition setting holds this theme" —
+// What `app.theme` manages is a PROPERTY of the app - "the app's CustomThemeDefinition setting holds this theme" -
 // never a record it owns. Dataverse keeps one theme row per app (the setting row's key, checked before any write by
 // app-theme-identity.js assertThemeIdentityConstraint), so the app and the setting definition name the property; the
 // row's id is only where it is stored at this moment, read when a membership needs it and never kept. Nothing here
@@ -33,7 +33,7 @@
 // is placed against what the read asked for, or the operation is unknown. The policy also counts the writes each operation
 // sends, which is the only evidence used to say a failure wrote nothing. Which route enforces it is the host's choice, handed
 // in as the theme reads port of a run (createAppThemeRun): `guarded(sdk)` says the SDK's reads are under the policy, and
-// `open(sdk, { appId }, work)` runs `work(scope, sdk)` with an open theme read scope and the SDK to send through — the command
+// `open(sdk, { appId }, work)` runs `work(scope, sdk)` with an open theme read scope and the SDK to send through - the command
 // line route (host/app-theme-reads.js ambientThemeReads, the build's and verify's) and the explicit one (the download's,
 // engine/gates/theme-read-session.js) each hand a view of it that carries the scope. Pure and free of Node: what a run learned (an
 // unknown set, the setting type, a proven membership or row key) lives on that run, so two builds or downloads share nothing.
@@ -41,7 +41,7 @@
 const { READ_INCOMPLETE, THEME_SETTING } = require('../../gates/theme-read.js');
 const { isReadIncomplete, assertThemeIdentityConstraint, readThemeSettingIdentity, IDENTITY_UNPROVEN } = require('./app-theme-identity.js');
 const { RETRY } = require('../../support/retry.js');
-const { COLOR, HEADER_FIELDS, THEME_FIELDS, KEY, isObject, validateAppTheme } = require('../../contract/app-theme.js');
+const { COLOR, HEADER_FIELDS, THEME_FIELDS, KEY, isObject, validateAppTheme } = require('../../contract/app-theme.js'); const { familiesOf } = require('../../support/sdk-families.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Web resource types a header logo can be: PNG 5, JPG 6, GIF 7, ICO 10, SVG 11.
@@ -94,7 +94,7 @@ function codeOf(error) {
   const code = error && (error.code || (error.name === 'ValidationError' ? 'VALIDATION_ERROR' : undefined));
   return typeof code === 'string' && SAFE_CODE.test(code) ? code : 'APP_THEME_FAILED';
 }
-// A stop the create port raised (`create-outcome-unknown`, `create-completion-required`, …): the build's own catch
+// A stop the create port raised (`create-outcome-unknown`, `create-completion-required`, ...): the build's own catch
 // reports it, so it is passed on as it is, carrying what this operation had already done.
 const isCreateStop = (error) => Boolean(error) && typeof error.code === 'string' && error.code.startsWith('create-');
 
@@ -205,7 +205,7 @@ async function ensureAppThemeMembership(ctx, appId, versionName, { add = false, 
   const run = runOf(ctx);
   const cacheKey = `${lower(solution)}|${version.id}|${settingId}`;
   if (run && run.members.has(cacheKey)) return { proven: true, missing: [], added: 0 };
-  const solutionInfo = await sdk.getSolution(solution);
+  const solutionInfo = await familiesOf(sdk).solutions.getSolution(solution);
   const solutionId = solutionInfo && solutionInfo.solutionId;
   if (!isGuid(solutionId)) throw themeError(READ_INCOMPLETE, 'app.theme: the solution did not read back with an id; nothing is concluded.');
   const wanted = [{ id: version.id, type: WEB_RESOURCE_COMPONENT, part: 'webResource' }, { id: settingId, type: await appSettingType(run, sdk), part: 'appSetting' }];
@@ -243,7 +243,7 @@ async function planAppTheme(spec, ctx = {}) {
     let definitionId;
     try {
       await assertThemeIdentityConstraint(requestClientOf(sdk), themeError, run);
-      current = await sdk.getAppTheme(appId);
+      current = await familiesOf(sdk).appSettings.getAppTheme(appId);
       definitionId = scope.definitions.get(THEME_SETTING);
       if (scope.incomplete || !isGuid(definitionId) || !current || !current.row) return unknownPlan(READ_INCOMPLETE);
       if (declared !== null) {
@@ -428,7 +428,7 @@ async function verifyAppTheme(spec, ctx = {}) {
     let info;
     let logo = null;
     try {
-      info = await sdk.getAppTheme(appId);
+      info = await familiesOf(sdk).appSettings.getAppTheme(appId);
       if (declared !== null) logo = await logoProblem(requestClientOf(sdk), declared);
     } catch (error) {
       return unknown(scope.incomplete ? READ_INCOMPLETE : codeOf(error));
@@ -465,10 +465,10 @@ async function verifyAppTheme(spec, ctx = {}) {
  *                                                             and the environment's theme is never copied into the app
  *   { status: 'captured', theme: null, pendingPublish: true } the row's removal is saved and pending its app publish
  *   { status: 'captured', theme, pendingPublish }             the row's theme, read back exactly
- *   { status: 'refused', code }                               APP_THEME_UNREPRESENTABLE — the row holds the "no theme"
+ *   { status: 'refused', code }                               APP_THEME_UNREPRESENTABLE - the row holds the "no theme"
  *                                                             sentinel (it keeps the environment's theme out; null would
  *                                                             remove the row instead) or a theme the spec cannot state;
- *                                                             APP_THEME_READ_INCOMPLETE — it could not be read exactly
+ *                                                             APP_THEME_READ_INCOMPLETE - it could not be read exactly
  */
 function captureAppTheme(info) {
   if (!isObject(info) || !isObject(info.row)) return { status: 'refused', code: READ_INCOMPLETE };
@@ -497,7 +497,7 @@ async function downloadAppTheme(ctx = {}) {
   return run.reads.open(ctx.sdk, { appId: ctx.appId }, async (scope, sdk) => {
     let info;
     try {
-      info = await sdk.getAppTheme(lower(ctx.appId));
+      info = await familiesOf(sdk).appSettings.getAppTheme(lower(ctx.appId));
     } catch (error) {
       const was = scope.incomplete;
       return scope.seal().then(() => refusal(was, codeOf(error)));
@@ -553,7 +553,7 @@ function appThemeDownloadOutcome(result, { allowLossy = false } = {}) {
   }
   const code = isObject(result) && typeof result.code === 'string' && SAFE_CODE.test(result.code) ? result.code : 'APP_THEME_FAILED';
   const why = DOWNLOAD_REASONS[code] || 'the app\'s theme could not be read';
-  if (!allowLossy) return { write: false, code, error: `app.theme: ${why} (${code}) — refusing to write a spec that would silently drop it. Pass --allow-lossy-download to write the spec without app.theme.` };
+  if (!allowLossy) return { write: false, code, error: `app.theme: ${why} (${code}) \u2014 refusing to write a spec that would silently drop it. Pass --allow-lossy-download to write the spec without app.theme.` };
   return { write: false, code, warning: `app.theme was LEFT OUT (${code}): ${why}. A build from this spec leaves the app's theme as it is.` };
 }
 

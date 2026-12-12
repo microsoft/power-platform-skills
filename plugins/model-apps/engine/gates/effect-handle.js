@@ -2,7 +2,7 @@
 
 // The send handle of a workflow effect as a run's client sees it (engine/gates/gate-run.js hands it to the client for an
 // admission that carries a workflow effect, and engine/gates/create-facets.js for one inside a create set): the gate's mark,
-// then the record read back so the fence knows the dispatch the request leaves for — the one the mark minted, never one
+// then the record read back so the fence knows the dispatch the request leaves for - the one the mark minted, never one
 // read from the record; an answer is noted only for that dispatch, and the store is asked to note it only while that
 // dispatch is still the record's. A throw or a rejection of either is kept by the admission's lineage: the mark's is then
 // passed on (the request is not sent), the note's is not (the caller is handed the real reply; the scope fails with it).
@@ -16,7 +16,7 @@ const statusOf = (res) => (res && Number.isInteger(res.statusCode) ? res.statusC
 
 // What an answer proves of its request's dispatch, kept apart from the hand-off and the port's acceptance of the call: false
 // when it never reached the port, or when the port said nothing left (answer-evidence.js 'not-sent', as the attempt's
-// settlement recorded it); null — unknown — otherwise. Never true: that needs the port's own evidence that bytes were
+// settlement recorded it); null - unknown - otherwise. Never true: that needs the port's own evidence that bytes were
 // written, and no port gives it yet (a status proves a reply came, not which bytes left before it). None of the three is
 // ever read as another, and none makes the effect sendable again.
 function dispatchedOf(admission) {
@@ -27,7 +27,7 @@ function dispatchedOf(admission) {
 
 // Whether the port took the call, as far as the attempt that left shows it: false when it never reached the port or the
 // hand-off's callee threw in its turn (final-leave.js heldLeave counts `accepted` only once that call returned); true once
-// the port's reply was fulfilled (it took the call, whatever it then said); null — unknown — when the reply was a
+// the port's reply was fulfilled (it took the call, whatever it then said); null - unknown - when the reply was a
 // rejection (whatever it rejected with: null and undefined too) or had not come. A layer between the gate and the port may
 // be an async function (legacy-request.js sendCall is one), which turns the port's own throw into a rejection: its return
 // is not the port's acceptance.
@@ -42,9 +42,9 @@ const AWAITED = Object.freeze({ settled: false });
 
 const isObject = (v) => v !== null && (typeof v === 'object' || typeof v === 'function');
 
-// The settlement of an attempt's reply, read once, at the moment it FINALLY settled, into a frozen record of flags — never
+// The settlement of an attempt's reply, read once, at the moment it FINALLY settled, into a frozen record of flags - never
 // of words a later reader would have to judge: its integer status (or null), whether it came complete (any truthy
-// `incompleteResponse` says it did not), whether it says it failed (any truthy `error`, whatever its type — an empty list
+// `incompleteResponse` says it did not), whether it says it failed (any truthy `error`, whatever its type - an empty list
 // is still a failure), the failure's words for the note, and the port's evidence of its dispatch; or that it was a
 // rejection. Each field of the reply is read once. Everything the effect is settled by is decided from this record alone:
 // a layer above the fence is handed the very reply object, and what it writes into it afterwards is not what the service
@@ -67,13 +67,13 @@ function settlementOf(outcome, value) {
   });
 }
 // A failure's words, never empty: a port may reject with nothing at all (null, undefined), or name its failure with a value
-// that prints as nothing (an empty list) — that is still a failure, and the note must say so in words the gate reads as one.
+// that prints as nothing (an empty list) - that is still a failure, and the note must say so in words the gate reads as one.
 const wordsOf = (e) => {
   const words = e === null || e === undefined ? '' : String((isObject(e) && e.message) || e);
   return words !== '' ? words : 'the reply of the attempt that left failed without a reason';
 };
 
-// `leave()`, and the create pin that let its attempt through told the reply of the one send that left — the port's own, as it
+// `leave()`, and the create pin that let its attempt through told the reply of the one send that left - the port's own, as it
 // came, before any layer above the fence is handed it (a thrown send as its failure). create-facets.js `handedOff` keeps the
 // attempt's token on the admission in the books (`leftAs`); it is read only when this leave reached them, and once. A send
 // refused before the books, a retry the pin refused, and a request no pin let through tell nothing; the reply is unchanged.
@@ -98,15 +98,15 @@ function toldLeave(admission, before, leave) {
 
 /**
  * `leave()`, a physical hand-off of `admission`'s request (the fence's socket, or a decision's prepared send). For an
- * admission an effect handle was made for, the reply of the attempt that left is settled here — before any layer above the
- * fence is handed it — into a frozen record on the admission (`admission.reply`, settlementOf): the caller is handed a
+ * admission an effect handle was made for, the reply of the attempt that left is settled here - before any layer above the
+ * fence is handed it - into a frozen record on the admission (`admission.reply`, settlementOf): the caller is handed a
  * promise that settles as the reply finally did, only once the record was made. The reply is ADOPTED once, through to its
  * final fulfilment or rejection: a thenable's `then` is read once and called once at each step, and a value it resolves with
  * that is itself a thenable is followed in turn (a promise that carries a 412 and fulfils with a 204 is a 204; one that
  * rejects is a rejection). A `then` that throws, or whose read throws, and a thenable resolving to one already followed, are
- * the attempt's rejection — never a throw after the request has left. Kept only when the attempt left (the books counted
+ * the attempt's rejection - never a throw after the request has left. Kept only when the attempt left (the books counted
  * it); a hand-off refused or stopped before the books leaves the record as it was. Any other admission's reply is handed
- * back as it came, untouched — as it always was.
+ * back as it came, untouched - as it always was.
  */
 function attemptReply(admission, leave) {
   const before = admission.sends;
@@ -176,7 +176,7 @@ function attemptReply(admission, leave) {
 }
 
 // What a handed-off request's answer is noted as: the settlement of the attempt that left, never what a layer above the
-// fence made of it — a status a wrapper put in its place or wrote into the reply afterwards, or one it answered before the
+// fence made of it - a status a wrapper put in its place or wrote into the reply afterwards, or one it answered before the
 // reply came (then nothing is proved, and the effect is unconfirmed). A fresh frozen answer, made from the record's flags
 // alone. Only a complete 412 that says no failure can make the effect definitely unsent: one whose response was cut off,
 // or that says it failed, proves nothing about the write, so it is noted as a failure (unconfirmed, never sent again).
@@ -188,7 +188,7 @@ function physicalAnswer(admission) {
   return Object.freeze({ statusCode: reply.status, ...(error !== null ? { error } : {}), ...(!reply.complete ? { incompleteResponse: true } : {}) });
 }
 
-// `fn()`, with a throw or a rejection kept by `lineage` before it is passed on — as it was kept (a failure of nothing is
+// `fn()`, with a throw or a rejection kept by `lineage` before it is passed on - as it was kept (a failure of nothing is
 // passed on as the Error the lineage keeps for it, scope-lineage.js failureOf, so the caller and the scope see one failure).
 function latched(lineage, fn) {
   let out;
@@ -204,7 +204,7 @@ function latched(lineage, fn) {
 }
 
 // `fn()`, an answer note: a throw or a rejection is kept by `lineage` as the scope's outcome and answers nothing, so the
-// caller is handed the real reply the note was for — the service's answer is not replaced by the store's failure, and a
+// caller is handed the real reply the note was for - the service's answer is not replaced by the store's failure, and a
 // sibling of the scope is not cancelled. The record stays as the failed note left it (possibly sent), never sendable again.
 // `superseded` is kept with the failure (scope-lineage.js latchFailure): once it answers true, no scope answers the failure.
 function latchedNote(lineage, fn, superseded) {
@@ -255,7 +255,7 @@ function createEffectHandles({ late, answers, currentAttempt, mark = (e) => e })
     return {
       dispatching() {
         // The screen that made this handle is code of the gate's store, and the caller's own code ran before it: a view
-        // cancelled or an attempt ended meanwhile means the request will not leave, so its effect is not marked — a mark
+        // cancelled or an attempt ended meanwhile means the request will not leave, so its effect is not marked - a mark
         // made now would be a debt of a write nobody sent (unconfirmed, never sent again), not "may have been sent".
         const why = admission.attempt !== currentAttempt() ? 'the attempt it was admitted in is over' : !L.lineageLive(admission.lineage) ? 'its scope closed' : null;
         // The sent count this refusal carries is always 0: an effect scope admits only its own single write and never retries it.
@@ -293,7 +293,7 @@ function createEffectHandles({ late, answers, currentAttempt, mark = (e) => e })
             return undefined;
           }
           // Marked, and never handed to the socket (the fence refused it, or a layer above the fence answered for it): the
-          // answer is no service's, so it proves nothing about the write — a local 412 must not make the effect definitely
+          // answer is no service's, so it proves nothing about the write - a local 412 must not make the effect definitely
           // unsent, which a later run would send again. It is noted as a lost answer (unconfirmed: proved by reading, never
           // sent again), and the run keeps the fact that it did not leave. A workflow effect is sent once, so `sends` is
           // this request's.

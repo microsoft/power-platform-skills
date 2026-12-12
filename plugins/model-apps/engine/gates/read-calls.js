@@ -4,13 +4,13 @@
 //
 // `readCallsOf` answers the `calls` a facade is made with (transport/read-only-session.js readOnlyFacade): each `open()` opens one
 // child scope of the gate run beneath `base` (the family's root view, or a theme read's child scope), its `readCall` facet a token
-// made for that call alone, and answers the SDK as that scope sees it — so every request of the call, on every page and every retry
+// made for that call alone, and answers the SDK as that scope sees it - so every request of the call, on every page and every retry
 // beneath one, carries the call's identity, and no other call's. The scope is opened synchronously (`withScope` runs its function at
 // once) and held open until `end(verdict)`: no promise turn is added to the caller's chain. `end` hands the verdict to the checked
 // transport and, unless the chain goes on ('open'), closes the scope at once: a request of the call after it ends is refused.
 //
 // `chainFaultOf` is what the family's page chains left when the operation's use ended: a refused follow, a call that completed with
-// a page unread, or a declared chain still holding a page. Any of them makes the run fail, however the operation answered — its
+// a page unread, or a declared chain still holding a page. Any of them makes the run fail, however the operation answered - its
 // caller may have caught the refusal and gone on with fewer rows, which is never a successful read.
 
 const { SESSION_CLOSED } = require('../transport/read-only-session.js');

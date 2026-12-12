@@ -26,7 +26,12 @@ const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
 const GOLDEN = path.join(__dirname, '..', '..', 'scripts', 'tests', 'golden');
-const { engineDir } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const REGISTERED = registeredEngine({
+  hostingOn: ['solution.provision', 'app.list', 'ai.preflight', 'page.sharedCheck', 'table.lookupMetadata', 'connector.describe', 'connection.list'],
+});
+const { engineDir } = REGISTERED;
 test.after(disposeSdkRealm);
 
 // Evaluated in the engine realm: the host's HTTP client — the engine's own (transport/http-client.js), as the command line's
@@ -275,7 +280,7 @@ test('page.sharedCheck in a bare V8 host makes the port calls and answers what i
   const realms = engineRealm({ root: engineDir });
   const scan = (pageId, appId) => Promise.resolve(JSON.stringify({ pageId, appId, apps: SHARED_APPS }));
   const driver = realms.realm.evaluate(`(${composeShared.toString()})`, { filename: 'shared-check-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ scan }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   for (const confirmed of [[], ['contoso_ops'], ['CONTOSO_OPS', 'contoso_hr'], ['']]) {
     const input = { pageId: SHARED_PAGE.toUpperCase(), appId: SHARED_FROM, confirmed };
     for (const profile of ['local', 'hosting']) {
@@ -314,7 +319,7 @@ function composeBase(engineApi, outer) {
 
 test('page.baseCheck in a bare V8 host reads what it reads on Node and answers the same for the same input', async () => {
   const realms = engineRealm({ root: engineDir });
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   const { pageHash } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
   const local = 'export default 1;\n';
   const marker = JSON.stringify({ version: 1, pageId: SHARED_PAGE, appId: SHARED_FROM, deployedSha256: pageHash('export default 2;'), localSha256: pageHash(local), source: 'download' });
@@ -361,7 +366,7 @@ test('table.lookupMetadata in a bare V8 host makes the port calls and answers wh
     lookups: [{ column: 'ownerid', readProperty: '_ownerid_value', attributeType: 'Owner', targets: ['systemuser', 'team'], paths: [], sharedPaths: [] }],
   })) }));
   const driver = realms.realm.evaluate(`(${composeLookups.toString()})`, { filename: 'lookup-metadata-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   for (const tables of [['opportunity'], ['opportunity', 'account'], ['Opportunity'], []]) {
     const input = { tables };
     for (const profile of ['local', 'hosting']) {
@@ -399,7 +404,7 @@ test('connector.describe in a bare V8 host asks what it asks on Node and answers
     return Promise.resolve(JSON.stringify(request.form === 'table' ? { source: 'pac', value } : { source: 'sdk', value }));
   };
   const driver = realms.realm.evaluate(`(${composeConnector.toString()})`, { filename: 'connector-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   const connectionId = 'shared-office365users-0f8fad5b';
   for (const input of [
     { form: 'operations', connector: 'shared_office365users', connectionId },
@@ -456,7 +461,7 @@ test('connection.list in a bare V8 host reads what it reads on Node and answers 
     const read = (what) => Promise.resolve(JSON.stringify(answers[what]));
     const realms = engineRealm({ root: engineDir });
     const driver = realms.realm.evaluate(`(${composeConnections.toString()})`, { filename: 'connections-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner({ read }));
-    const { engine: E } = registeredEngine();
+    const { engine: E } = REGISTERED;
     for (const profile of ['local', 'hosting']) {
       const nodeCalls = [];
       const environment = {

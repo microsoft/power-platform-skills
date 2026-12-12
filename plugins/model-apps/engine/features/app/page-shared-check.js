@@ -4,7 +4,7 @@
 // found against the apps the user confirmed, and the words of the question put to the user. Read-only.
 //
 // The apps are read through one injected method, `pageSharedWith(pageId, appId)`: the page backend's scan of every app's navigation
-// (published and saved), which throws when an app cannot be read (fail closed — the page is never taken to be unshared then).
+// (published and saved), which throws when an app cannot be read (fail closed - the page is never taken to be unshared then).
 
 // An app as the maker would call it, for the question put to the user: its display name with the unique name that confirms it, or the unique name alone when the name could not be read.
 const describeApp = (app) => `${app.name ? `${JSON.stringify(app.name)} (${app.uniqueName})` : app.uniqueName}${app.savedOnly ? ' [saved, not published]' : ''}`;

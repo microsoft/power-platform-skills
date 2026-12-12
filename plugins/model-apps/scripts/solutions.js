@@ -23,7 +23,7 @@ const SWITCHES = ['include-artifacts'];
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${message}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 

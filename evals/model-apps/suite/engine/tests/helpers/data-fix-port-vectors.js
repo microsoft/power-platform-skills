@@ -42,9 +42,10 @@ function memoryPorts(log, state) {
       if (!dirs.has(dirname(dir))) throw new Error(`ENOENT: ${dirname(dir)}`);
       dirs.add(dir);
     },
+    // A text, or the text in parts (a data fix's result): the folder keeps the text either way.
     createPrivate: (dir, name, text) => {
       const file = join(dir, name);
-      texts.set(file, text);
+      texts.set(file, typeof text === 'string' ? text : [...text].join(''));
       log.push(`private ${file}`);
       return file;
     },

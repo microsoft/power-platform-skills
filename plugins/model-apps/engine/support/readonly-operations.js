@@ -1,7 +1,7 @@
 'use strict';
-// Shared pieces of the plugin's read-only diagnostics — the push preview (engine/build/push-preview.js), component inspection
+// Shared pieces of the plugin's read-only diagnostics - the push preview (engine/build/push-preview.js), component inspection
 // (engine/verify/feature-verify.js), solution inventory (engine/read/solution-inventory.js), promotion coverage planning
-// (engine/read/promotion-plan.js) — and of the data-repair runner's planning step (engine/data/fix-runner.js).
+// (engine/read/promotion-plan.js) - and of the data-repair runner's planning step (engine/data/fix-runner.js).
 //
 // Each of them promises the maker that it READS ONLY. The bundled SDK makes the same promise for the calls these
 // helpers use (previewPush, inspectArtifact, planDataFix, planPromotion), and it enforces it with its own guard. A
@@ -10,7 +10,7 @@
 // write landing. The wrapper refuses before anything is sent and counts the refusal, so a test (and the result) can
 // show that zero writes were attempted, not merely that none succeeded.
 //
-// Results carry codes, HTTP statuses and fixed or plugin-written messages only — never a response body, a header, a
+// Results carry codes, HTTP statuses and fixed or plugin-written messages only - never a response body, a header, a
 // token, a URL, a service's error text or a record value (findingOf; a structured SDK finding is projected to its code).
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +26,7 @@ const WRITE_METHODS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
  * refuses every other method before sending it.
  *
  * `stats.gets` counts forwarded GET calls and `stats.refusedWrites` the refused attempts, with `stats.refused` naming the
- * method and the path (no query string — a filter can hold a record value) of each. A GET counts once however many
+ * method and the path (no query string - a filter can hold a record value) of each. A GET counts once however many
  * times the wrapped client's transport retries it (a 429 or 5xx retry happens below this wrapper, out of its sight), so
  * `gets` is the number of reads asked for, a lower bound on the HTTP requests sent.
  *
@@ -51,7 +51,7 @@ function readOnlyHttpClient(client) {
     },
   };
   // Optional methods are offered only when the wrapped client has them: the SDK decides what it may do from whether a
-  // method exists (no `postRaw` → no atomic change sets), and a reader must not look more capable than its client.
+  // method exists (no `postRaw` -> no atomic change sets), and a reader must not look more capable than its client.
   for (const method of WRITE_METHODS) {
     if (method === 'post' || method === 'patch' || method === 'delete' || typeof client[method] === 'function') wrapped[method] = refuse(method);
   }
@@ -100,8 +100,8 @@ function wordsForStatus(status) {
 }
 
 /**
- * An error whose message is the plugin's own words — written here from the maker's input or the code's own state, never
- * from a service's answer — and so may be printed as it is: findingOf passes `publicMessage` through.
+ * An error whose message is the plugin's own words - written here from the maker's input or the code's own state, never
+ * from a service's answer - and so may be printed as it is: findingOf passes `publicMessage` through.
  * @param {string} code
  * @param {string} message
  */
@@ -113,7 +113,7 @@ function publicError(code, message) {
  * The public projection of a caught error: `{ code, statusCode?, message }`. `code` is the error's own code when it is
  * a code (CODE_RE), else `fallback`; `statusCode` is the HTTP status found on it or its causes; `message` is the
  * error's `publicMessage` when the plugin wrote one, else fixed words chosen by the status. An error's own `message` is
- * never used: a service's error text — and so the SDK's, which wraps it — can quote a record value, a filter or a row
+ * never used: a service's error text - and so the SDK's, which wraps it - can quote a record value, a filter or a row
  * name, and no scrubbing of free text can be trusted to take every value out.
  * @param {unknown} err
  * @param {string} [fallback]

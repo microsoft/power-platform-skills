@@ -47,15 +47,15 @@ const BODY_MEMBERS = Object.freeze(Object.keys(HOST));
 function createApplyBody(host) {
 const take = portsOnUse('createApplyBody', host, HOST);
 
-// The body of buildModelApp, run once the spec has been validated — under the build lease `buildLease` for an apply, which every attempt below borrows.
+// The body of buildModelApp, run once the spec has been validated - under the build lease `buildLease` for an apply, which every attempt below borrows.
 async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // Every host member this body (and the preflight it runs) uses, taken before its first effect and before it reads its arguments.
   const { readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord, randomUUID, applySnapshotStore, wait, clock, random, url, discoverOpDiffState, createPassthroughCreates, readConnections, createPublicationBarrier, describeWithheld, openBuildBindingGroups, collectOwedPublishes, settleOwedPublishes, settleOwedLengths, appUniqueName, normalizePageSource, readVerifyManifest, applyWorkspaceOf, openerPorts: OPENER_PORTS, normalizeFormId } = take(...BODY_MEMBERS);
   const log = deps.log || (() => undefined);
   // Surface non-blocking validation advisories (e.g. a PRE-EXISTING duplicate page name the build does
-  // not create — see validateAppSpec). These no longer HALT the build; they are narrated so the maker
+  // not create - see validateAppSpec). These no longer HALT the build; they are narrated so the maker
   // knows about the ambiguity but an unrelated edit still applies.
-  for (const w of v.warnings || []) log(`⚠ ${w}`);
+  for (const w of v.warnings || []) log(`\u26a0 ${w}`);
   const counts = { ok: 0, skip: 0, error: 0 };
   const journal = deps.journal;
   // Tee the engine's progress events into the durable journal without touching the pure engine.
@@ -66,10 +66,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     ? (e) => { baseEmit(e); if (journal) journal.record(e); if (stepTally) stepTally.record(e); }
     : baseEmit;
   const sleep = deps.sleep || wait;
-  // One budget for all the waiting a run does when a service throttles — the HTTP client's waits before it sends a throttled read, publish, delete or column create again, the page backend's waits between the sends of a page write (a `$batch` the
-  // client never re-sends) and this loop's own waits before it runs a phase again — so the run can neither wait twenty silent minutes for one page nor forget, where one layer hands over to the other, what the service asked (engine/transport/throttle-budget.js).
+  // One budget for all the waiting a run does when a service throttles - the HTTP client's waits before it sends a throttled read, publish, delete or column create again, the page backend's waits between the sends of a page write (a `$batch` the
+  // client never re-sends) and this loop's own waits before it runs a phase again - so the run can neither wait twenty silent minutes for one page nor forget, where one layer hands over to the other, what the service asked (engine/transport/throttle-budget.js).
   // main() makes it before the SDK and hands it to the client the SDK is made over, to the page backend (through the engine's `throttle`) and here (`deps.throttle`); a caller that gives none gets one of its own, which only the layers it is handed to
-  // draw from. The waits that are not for a throttle — a 5xx, a reset connection, a deadlock victim — keep the clients' own schedules and are not drawn. `now` is the clock the page backend stamps the moment before which nothing may be sent on
+  // draw from. The waits that are not for a throttle - a 5xx, a reset connection, a deadlock victim - keep the clients' own schedules and are not drawn. `now` is the clock the page backend stamps the moment before which nothing may be sent on
   // (`retryNotBefore`): a test seam, with `sleep`.
   const throttle = deps.throttle || makeThrottleBudget({ warn: deps.warn });
   const now = deps.now || clock(); // the clock itself, read here and called bare, as the build took Date.now
@@ -121,7 +121,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
 
   // Partial-apply guard: on APPLY, the ONLY safe phase selections are the FULL build or EXACTLY the `data` stage
   // (solution+data-model+sample-data). Every other partial range (--from/--to/--only/--skip, or any other
-  // --stage) is dry-run-only (design §14): its range is not dependency-closed and the app id is not carried
+  // --stage) is dry-run-only (design section 14): its range is not dependency-closed and the app id is not carried
   // across runs, so applying it would run phases against an incomplete result map. Recovery from a halt is
   // a FULL rerun (idempotent), never --from pages.
   if (opts.apply) {
@@ -134,18 +134,18 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     // guards against. Any other partial range on --apply is still refused.
     const isChangedOnlyPages = !!(opts.changedOnly && opts.changedOnly.fastApply) && sameSet(active, ['pages']);
     if (!isChangedOnlyPages && !sameSet(active, PHASES) && !sameSet(active, STAGES.data)) {
-      const msg = `refusing to apply a partial phase range (${active.join(',')}) — on --apply only a FULL build or exactly --stage data is allowed (design §14). The app id is not carried across runs, so recover from a halt with a FULL rerun (idempotent), not --from/--to/--only/--skip.`;
-      log(`\n✗ ${msg}`);
+      const msg = `refusing to apply a partial phase range (${active.join(',')}) \u2014 on --apply only a FULL build or exactly --stage data is allowed (design \u00a714). The app id is not carried across runs, so recover from a halt with a FULL rerun (idempotent), not --from/--to/--only/--skip.`;
+      log(`\n\u2717 ${msg}`);
       if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'partial-apply-range', detail: active.join(',') });
       return { ok: false, errors: [msg] };
     }
   }
-  // commandStates (engine/features/commands/command-state-run.js commandStateMode): an apply that cannot apply them — a partial range, no --publish, keyed
-  // commands[] — is refused here, before anything is read. The engine refuses the same (sdk-build.js), for a caller that does not come this way.
+  // commandStates (engine/features/commands/command-state-run.js commandStateMode): an apply that cannot apply them - a partial range, no --publish, keyed
+  // commands[] - is refused here, before anything is read. The engine refuses the same (sdk-build.js), for a caller that does not come this way.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
     const msg = `${commandStateModeOfRun.code}: ${commandStateModeOfRun.message}`;
-    log(`\n✗ ${msg}`);
+    log(`\n\u2717 ${msg}`);
     if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'command-state-mode', detail: commandStateModeOfRun.code });
     return { ok: false, errors: [msg] };
   }
@@ -203,8 +203,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
     if (retriesUsed >= maxRetries) return false;
     retriesUsed += 1;
     const delay = opts.retryDelayMs != null ? opts.retryDelayMs : backoffMs(retriesUsed, random());
-    if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `table ${table} not readable yet (retry ${retriesUsed}/${maxRetries}) — reading again in ${delay}ms`, detail: String((err && err.message) || err) });
-    log(`\n⟳ table ${table} was created moments ago and is not readable yet — reading it again (retry ${retriesUsed}/${maxRetries}) after ${delay}ms…`);
+    if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `table ${table} not readable yet (retry ${retriesUsed}/${maxRetries}) \u2014 reading again in ${delay}ms`, detail: String((err && err.message) || err) });
+    log(`\n\u27f3 table ${table} was created moments ago and is not readable yet \u2014 reading it again (retry ${retriesUsed}/${maxRetries}) after ${delay}ms\u2026`);
     await sleep(delay);
     return true;
   };
@@ -219,6 +219,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   const declinedCount = () => (typeof throttle.declined === 'function' ? throttle.declined().count : 0);
   for (let attempt = 1; ; attempt++) {
     counts.ok = counts.skip = counts.error = 0; // summary reflects the final (successful) attempt
+    delete counts.withheld; // a withheld step ends its run, so only a halted attempt counts one
     if (stepTally) stepTally.reset();
     const declinedBefore = declinedCount();
     try {
@@ -265,6 +266,8 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         provisionSdk: deps.provisionSdk,
         owedLengths,
         createdTables, seededSamples,
+        // The read-only admission's verdict (engine/build/grant-admission.js), which the security phase requires of an apply that grants.
+        ...(opts.grantAdmission ? { grantAdmission: opts.grantAdmission } : {}),
         ...(opts.apply ? { retryFreshRead } : {}),
         apply: opts.apply,
         sampleData: opts.sampleData,
@@ -276,7 +279,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         languageCode: opts.languageCode,
         // Forwarded explicitly because this is a fresh literal, not a spread of `opts`: without it
         // the data-model phase re-resolves, and on a transient org-read failure that fallback lands
-        // on 1033 while the SDK is already baked at the resolved LCID — the exact split-language
+        // on 1033 while the SDK is already baked at the resolved LCID - the exact split-language
         // build (translated FormXML, English columns) this threading exists to prevent.
         preResolvedLanguageCode: opts.preResolvedLanguageCode,
         // Injected so the pure lib stays free of transport. Consulted for an EXPLICIT language override, and by a declared
@@ -285,7 +288,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         warn: deps.warn,
         genpage: deps.genpage, // injectable seam for tests (host/genpage-sdk.js's shape); else made from env
         transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, host/dataverse-auth.js makeRequest
-        typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent → the vendored compiler, loaded lazily
+        typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent -> the vendored compiler, loaded lazily
         workspaceDir: opts.workspaceDir, // lease/staging live under the real workspace dir
         // The build lease this apply holds (or borrowed from its caller): every attempt borrows it, so none of them takes a second one.
         buildLease,
@@ -309,7 +312,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         configurationBindings: opts.configurationBindings,
         managed: deps.managed,
         connections,
-        // AB#6726727: the spec last applied to, or downloaded from, this environment — lets the sitemap
+        // AB#6726727: the spec last applied to, or downloaded from, this environment - lets the sitemap
         // rewrite keep a nav change made in the designer since then instead of reverting it.
         baselineSpec: opts.baselineSpec,
         // The budget of waiting the page backend spends from, one for every attempt of this run.
@@ -331,14 +334,14 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       const budgetHalt = (askedMs, waitMs) => new BuildHalt(`${err && err.phase ? `${err.phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, { askedMs, waitMs })}`, {
         phase: err && err.phase, code: 'throttle-budget-exhausted', recoverable: true, cause: err, retry: retryPolicyFor(err), statusCode: 429,
       });
-      // A throttle that stopped a request in THIS run of the phases: the HTTP client draws its waits from the budget too, and a wait that does not fit is not taken — the answer comes back as the 429 it is, which carries nothing of what the service
+      // A throttle that stopped a request in THIS run of the phases: the HTTP client draws its waits from the budget too, and a wait that does not fit is not taken - the answer comes back as the 429 it is, which carries nothing of what the service
       // asked (the SDK's error holds no headers), and the client tells the budget instead (`declined`, engine/transport/throttle-budget.js). The service said it was not ready for longer than the run may wait, so running the phases again would meet the
-      // same answer: stop here, as for a wait of the build's own that does not fit — and so on the last run as on the first.
+      // same answer: stop here, as for a wait of the build's own that does not fit - and so on the last run as on the first.
       const refused = transient && ask.throttled && declinedCount() > declinedBefore ? throttle.declined() : null;
       // A publish the customization lock refused (host/retry-policy.js, publishLockRefusalOf: a 429 with a lock's code, to the publish of a web resource the build
       // could not confirm): the next run waits for the lock, longer than the ordinary backoff (LOCK_WAITS_MS), and for what the answer's Retry-After asked when that is
       // longer still. It is the same run again, and no run is added. Before that run publishes the web resource again it writes it again by id, or reads the page
-      // manifest's copy and writes it again by id where it differs — the only publishes the classifier admits, so no publish follows the wait unproven. A generative
+      // manifest's copy and writes it again by id where it differs - the only publishes the classifier admits, so no publish follows the wait unproven. A generative
       // page's publish, and every other, keeps the ordinary backoff.
       const lock = transient ? publishLockRefusalOf(err, url) : null;
       if (lock) lockRefusals += 1;
@@ -352,7 +355,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         const left = typeof throttle.remainingMs === 'function' ? throttle.remainingMs() : Infinity;
         const backoff = opts.retryDelayMs != null ? opts.retryDelayMs : lock ? Math.max(ordinary, Math.min(lockWaitMs(retriesUsed, random()), left)) : ordinary;
         // What the service asked of the next send, carried across the layers (retry-policy.js, throttleAskOf): when the page backend's sends ran out it handed over the moment before which nothing may be
-        // sent. The wait is what is LEFT of it — the layers between did work — in whole seconds, the unit `Retry-After` counts in, and never less than the build's own backoff.
+        // sent. The wait is what is LEFT of it - the layers between did work - in whole seconds, the unit `Retry-After` counts in, and never less than the build's own backoff.
         const leftOf = (askedMs, notBefore) => (notBefore > 0 ? Math.ceil(Math.min(askedMs || Infinity, Math.max(0, notBefore - now())) / 1000) * 1000 : 0);
         const asked = leftOf(ask.askedMs, ask.notBefore);
         // The Retry-After of the lock's answer (host/sdk-http-client.js records the ask and the moment it was read) is honoured whole, never clamped: what is left of it.
@@ -365,26 +368,26 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           if (ask.throttled) throttle.spend(delay);
           if (lock) lockWaitedMs += delay;
           const why = lock ? 'a publish was refused because another customization is running' : 'transient error';
-          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) — retrying in ${delay}ms`, detail: String((err && err.message) || err) });
+          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) \u2014 retrying in ${delay}ms`, detail: String((err && err.message) || err) });
           const askedOf = lockAsked > asked ? lock.askedMs || lockAsked : ask.askedMs || asked;
           const askNote = Math.max(asked, lockAsked) > 0 ? ` (the service asked to wait ${Math.ceil(askedOf / 1000)} s)` : '';
-          log(`\n⟳ ${why} in ${err && err.phase} — retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}…`);
+          log(`\n\u27f3 ${why} in ${err && err.phase} \u2014 retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}\u2026`);
           await sleep(delay);
           continue;
         }
       }
       // The build stops on a publish the lock refused: the halt is what it always was, and this says what it was and what to do.
       if (lock) {
-        log(`\n✖ a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
+        log(`\n\u2716 a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
       }
-      // A non-transient (or retries-exhausted, or out-of-budget) halt — journal where/why it stopped, then propagate.
+      // A non-transient (or retries-exhausted, or out-of-budget) halt - journal where/why it stopped, then propagate.
       // Resume by re-running the same command (idempotent): a partial range (--from and the like) is
       // refused on --apply.
       //
       // First publish the views and forms this build's attempts had saved and no publish phase paid: no
       // retry follows now (see settleOwedPublishes, sdk-build.js). Best-effort, so the halt below is still
       // what this run reports. The spec's tables ride along so the settle can say what they still hold saved and
-      // not published — but only for a build that stopped BEFORE a publish phase it has: an apply with --publish
+      // not published - but only for a build that stopped BEFORE a publish phase it has: an apply with --publish
       // and the phase in its range, not a halt before anything was written, and not one after the phase completed
       // (`owedPaid`: the halt of a step that runs after it, the AI features' re-confirmation, say). What the phase
       // published is live, and a line that says the build stopped before it would be false.
@@ -421,21 +424,21 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
   printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log);
   if (opts.apply && r && r.ok && !r.dryRun) {
-    log(`\n✓ build complete — ${counts.ok} created, ${counts.skip} skipped, ${counts.error} failed (${counts.ok + counts.skip + counts.error} steps)`);
+    log(`\n\u2713 build complete \u2014 ${counts.ok} created, ${counts.skip} skipped, ${counts.error} failed (${counts.ok + counts.skip + counts.error} steps)`);
     if (r.commandStates) printCommandStateResult(r.commandStates, log);
     // Auto-verify: reconcile the spec against what actually deployed so a silent partial build
     // (an artifact created but not wired, or a phase that quietly produced nothing) surfaces now
     // instead of only when the user opens the app. Read-only; injected (deps.verify) so tests drive it.
-    // A verify failure does NOT undo the build (it already ran) — it is reported and returned in
+    // A verify failure does NOT undo the build (it already ran) - it is reported and returned in
     // r.verify so the CLI can exit non-zero.
     //
-    // MANDATORY + FAIL-CLOSED for page-bearing specs (design §13.1):
+    // MANDATORY + FAIL-CLOSED for page-bearing specs (design section 13.1):
     //   - Page verify runs even without --verify when the spec has implemented pages AND the pages
     //     phase was applied (appliedPagesPhase). A --stage data apply (pages NOT selected) must NOT
     //     trigger mandatory verify.
     //   - A verify that CANNOT run (no verifier wired, or verifySpec throws) yields
-    //     r.verify={ok:false,unableToRun:true} → non-zero exit. An unverifiable page set never passes
-    //     silently — distinguish reader-incapacity (unableToRun) from ordinary miss (ok:false only).
+    //     r.verify={ok:false,unableToRun:true} -> non-zero exit. An unverifiable page set never passes
+    //     silently - distinguish reader-incapacity (unableToRun) from ordinary miss (ok:false only).
     //   - A page-LESS spec keeps the opt-in (--verify) behavior: a verify that throws is a warning.
     const hasImplementedPages = (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
     // Mandatory trigger: pages are implemented AND the pages phase was part of this apply.
@@ -447,16 +450,16 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         if (mustVerifyPages) {
           // Fail-closed: page verify is required but no verifier is wired. Signal unableToRun so
           // the caller and the exit-code gate (`r.verify.ok===false`) surface a non-zero exit.
-          log('\n✗ page verification is required but no verifier is wired — cannot confirm the deployed pages');
+          log('\n\u2717 page verification is required but no verifier is wired \u2014 cannot confirm the deployed pages');
           r.verify = { ok: false, present: 0, total: 0, missing: ['verify-unrunnable:no verifier'], unableToRun: true };
           if (journal) journal.record({ phase: 'verify', status: 'error', label: 'verify could not run', detail: 'no verifier wired' });
         }
-        // opts.verify without mustVerifyPages and no verifier → silently skip (no pages to enforce).
+        // opts.verify without mustVerifyPages and no verifier -> silently skip (no pages to enforce).
       } else {
         try {
           // Hand verify what the BUILD could not do on this environment, and which phases actually
           // ran. Without the first, an environment-gated business-rule skip reports `not deployed`
-          // and drives `verify.ok` false forever — and that value gates the exit code,
+          // and drives `verify.ok` false forever - and that value gates the exit code,
           // `.last-applied.json` AND the `--changed-only` snapshot, so the baseline would never be
           // written and every later run would fall back to a full build. Without the second, the
           // `--changed-only` FAST path (which runs `phases: ['pages']`, so it produces no skip list
@@ -473,27 +476,27 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
             : undefined;
           const vr = await deps.verify(spec, { environmentSkipped: r.skipped, phases: opts.phases, baselineSpec: opts.baselineSpec, languageCode: opts.languageCode, preResolvedLanguageCode: opts.preResolvedLanguageCode, appDir: opts.appDir, configurationBindings: opts.configurationBindings, managedManifest });
           const present = vr.checks.length - vr.missing.length;
-          log(`\n${vr.ok ? '✓ verify PASS' : `✗ verify FAIL — ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
+          log(`\n${vr.ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${vr.missing.length} missing`} (${present}/${vr.checks.length} present)`);
           // Named explicitly rather than folded into the pass, so a green verify never reads as
           // "everything the spec asked for is deployed" when part of it could not be. Two distinct
           // causes get two distinct messages: telling an operator on a HEALTHY environment that it
-          // cannot host business rules — which is what a single shared message did on every
-          // `--changed-only` fast apply — is worse than saying nothing.
+          // cannot host business rules - which is what a single shared message did on every
+          // `--changed-only` fast apply - is worse than saying nothing.
           if (vr.environmentSkipped && vr.environmentSkipped.length) {
-            log(`  ⊘ ${vr.environmentSkipped.length} check(s) not applicable on this environment: ${vr.environmentSkipped.join(', ')}`);
+            log(`  \u2298 ${vr.environmentSkipped.length} check(s) not applicable on this environment: ${vr.environmentSkipped.join(', ')}`);
           }
           if (vr.phaseSkipped && vr.phaseSkipped.length) {
-            log(`  ⊘ ${vr.phaseSkipped.length} check(s) not verified because their phase did not run in this build: ${vr.phaseSkipped.join(', ')}`);
+            log(`  \u2298 ${vr.phaseSkipped.length} check(s) not verified because their phase did not run in this build: ${vr.phaseSkipped.join(', ')}`);
           }
           // A check verify could not DECIDE is neither of those and neither a pass nor a failure: named beside the PASS, with its reason, so a
           // green verify never reads as "everything the spec declares is deployed" while a label was not compared.
           if (vr.unverified && vr.unverified.length) {
-            log(`  ⊘ ${vr.unverified.length} check${vr.unverified.length === 1 ? '' : 's'} could not be verified — ${vr.unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:`);
-            for (const u of vr.unverified) log(`      ⊘ ${u}`);
+            log(`  \u2298 ${vr.unverified.length} check${vr.unverified.length === 1 ? '' : 's'} could not be verified \u2014 ${vr.unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:`);
+            for (const u of vr.unverified) log(`      \u2298 ${u}`);
           }
           // Include `detail` on a failure so a READ that failed (throttling, auth expiry, a 5xx) is
           // not reported identically to an artifact that is genuinely absent.
-          if (!vr.ok) for (const m of vr.missing) log(`  ✗ ${m.kind}: ${m.name}${m.detail ? ` — ${m.detail}` : ''}`);
+          if (!vr.ok) for (const m of vr.missing) log(`  \u2717 ${m.kind}: ${m.name}${m.detail ? ` \u2014 ${m.detail}` : ''}`);
           // Propagate unableToRun from verifySpec: verifySpec itself sets
           // unableToRun when the reader lacks pages/pageCode methods. Only include the property
           // when truthy so existing callers using deepStrictEqual are not affected on the normal path.
@@ -502,12 +505,12 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         } catch (e) {
           if (mustVerifyPages) {
             // Fail-closed: enumeration/download failure is fatal for a page-bearing applied build.
-            log(`\n✗ page verification could not run (build applied, but the deployed pages are unverifiable): ${(e && e.message) || e}`);
+            log(`\n\u2717 page verification could not run (build applied, but the deployed pages are unverifiable): ${(e && e.message) || e}`);
             r.verify = { ok: false, present: 0, total: 0, missing: [`verify-unrunnable:${(e && e.message) || e}`], unableToRun: true };
             if (journal) journal.record({ phase: 'verify', status: 'error', label: 'verify could not run', detail: String((e && e.message) || e) });
           } else {
-            // opts.verify (opt-in), no pages → verify that throws is a warning, not a build failure.
-            log(`\n⚠ verify step could not run (build itself succeeded): ${(e && e.message) || e}`);
+            // opts.verify (opt-in), no pages -> verify that throws is a warning, not a build failure.
+            log(`\n\u26a0 verify step could not run (build itself succeeded): ${(e && e.message) || e}`);
           }
         }
       }
@@ -525,17 +528,17 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       try {
         const lock = await recordApproval(record, { ifOurs: true });
         if (!lock.locked) {
-          log(`\n⚠ kept unauthorized form removal(s) (${names}), but could not lock the workspace to record them (${lock.reason}).`);
+          log(`\n\u26a0 kept unauthorized form removal(s) (${names}), but could not lock the workspace to record them (${lock.reason}).`);
         } else if (lock.value === 'unreadable') {
-          log(`\n⚠ kept unauthorized form removal(s) (${names}), but ${DESTRUCTIVE_APPROVAL_FILE} could not be read, so it was left as it is.`);
+          log(`\n\u26a0 kept unauthorized form removal(s) (${names}), but ${DESTRUCTIVE_APPROVAL_FILE} could not be read, so it was left as it is.`);
         } else if (lock.value === 'foreign') {
           // That build's list binds its own approval; any kept field it does not name is still new to it.
-          log(`\n⚠ kept unauthorized form removal(s) (${names}); ${DESTRUCTIVE_APPROVAL_FILE} was written by another build since this one started, so it was left as it is.`);
+          log(`\n\u26a0 kept unauthorized form removal(s) (${names}); ${DESTRUCTIVE_APPROVAL_FILE} was written by another build since this one started, so it was left as it is.`);
         } else {
-          log(`\n⚠ kept unauthorized form removal(s) (${names}); ${DESTRUCTIVE_APPROVAL_FILE} was left for review, so the next run will ask about them before removing anything.`);
+          log(`\n\u26a0 kept unauthorized form removal(s) (${names}); ${DESTRUCTIVE_APPROVAL_FILE} was left for review, so the next run will ask about them before removing anything.`);
         }
       } catch (err) {
-        log(`\n⚠ kept unauthorized form removal(s), but could not write ${DESTRUCTIVE_APPROVAL_FILE}: ${(err && err.message) || err}`);
+        log(`\n\u26a0 kept unauthorized form removal(s), but could not write ${DESTRUCTIVE_APPROVAL_FILE}: ${(err && err.message) || err}`);
       }
     } else if (runsRemovalPhases) {
       try {
@@ -545,10 +548,10 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
           deleteApprovalRecord(opts.workspaceDir);
           return 'deleted';
         });
-        if (!lock.locked) log(`\n⚠ could not lock the workspace to consume ${DESTRUCTIVE_APPROVAL_FILE} (${lock.reason}); it was left, so the next run may ask about its removals again.`);
-        else if (lock.value === 'unreadable') log(`\n⚠ left ${DESTRUCTIVE_APPROVAL_FILE}: it could not be read, so this build cannot tell whose it is.`);
-        else if (lock.value === 'foreign') log(`\n⚠ left ${DESTRUCTIVE_APPROVAL_FILE}: another build wrote it after this one started.`);
-      } catch (err) { log(`\n⚠ could not delete ${DESTRUCTIVE_APPROVAL_FILE}: ${(err && err.message) || err}`); }
+        if (!lock.locked) log(`\n\u26a0 could not lock the workspace to consume ${DESTRUCTIVE_APPROVAL_FILE} (${lock.reason}); it was left, so the next run may ask about its removals again.`);
+        else if (lock.value === 'unreadable') log(`\n\u26a0 left ${DESTRUCTIVE_APPROVAL_FILE}: it could not be read, so this build cannot tell whose it is.`);
+        else if (lock.value === 'foreign') log(`\n\u26a0 left ${DESTRUCTIVE_APPROVAL_FILE}: another build wrote it after this one started.`);
+      } catch (err) { log(`\n\u26a0 could not delete ${DESTRUCTIVE_APPROVAL_FILE}: ${(err && err.message) || err}`); }
     }
   }
   // Attach non-blocking validation advisories to the result JSON so programmatic callers see them too

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// app-builder teardown: delete exactly the artifacts an App Spec declares, in dependency-safe order, via the SDK's delete methods — the
+// app-builder teardown: delete exactly the artifacts an App Spec declares, in dependency-safe order, via the SDK's delete methods - the
 // first-class, classifier-safe counterpart to `build-model-app.js`. Auth is the caller's az token (same as the rest of the plugin).
-// DRY-RUN BY DEFAULT — it lists what would be deleted and touches nothing; only `--apply` performs deletes. It removes ONLY artifacts
+// DRY-RUN BY DEFAULT - it lists what would be deleted and touches nothing; only `--apply` performs deletes. It removes ONLY artifacts
 // whose identity is resolved from a name/logical/uniquename the given spec declares, so it can never wildcard-scan an org.
 //
 // Usage:

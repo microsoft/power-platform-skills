@@ -1,6 +1,6 @@
 'use strict';
 // The `utf8` key of the Node ports (scripts/host/node/ports.js composes it): bytes read as UTF-8 by the runtime's own decoder, in ONE
-// native call — what scripts/host/translation-labels.js did before its reader moved into the engine. A large workbook is then held once,
+// native call - what scripts/host/translation-labels.js did before its reader moved into the engine. A large workbook is then held once,
 // as the text it is; the engine's own decoder (engine/support/utf8.js), for a host with no decoder, builds the same text in JavaScript
 // and needs about twice its size while it does. Its results are the same: one leading byte order mark dropped, and null (where
 // TextDecoder's fatal mode throws) for bytes that are not UTF-8 (scripts/tests/translation-labels-golden.test.js). Reads nothing when
@@ -8,7 +8,7 @@
 // See: https://encoding.spec.whatwg.org/#dom-textdecoder-decode
 //
 // `decodeReplace(bytes)` is the engine's `utf8` service (engine/services.js): the REPLACE mode of engine/support/utf8.js, as
-// Buffer#toString('utf8') answers it (each ill-formed subpart one U+FFFD, a leading byte order mark kept — what
+// Buffer#toString('utf8') answers it (each ill-formed subpart one U+FFFD, a leading byte order mark kept - what
 // fs.readFileSync(path, 'utf8') read the earlier spec as). Bytes that are all ASCII are read as latin1 instead: each such byte is
 // the same one code unit either way, so the text is the same, but Node 20 and 22 build a UTF-8 decode on the JavaScript heap and a
 // large latin1 one outside it, so a spec of many megabytes is not held on the heap the run is limited by.

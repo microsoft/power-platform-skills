@@ -1,5 +1,5 @@
 'use strict';
-// The views a NATIVE operation may declare (its descriptor's `views`), as '<group>.<member>' — what native-views.js openNative can
+// The views a NATIVE operation may declare (its descriptor's `views`), as '<group>.<member>' - what native-views.js openNative can
 // hand a run. A run is handed exactly the members its descriptor declares and nothing else, so what an operation can reach across
 // the engine's ports is read off its descriptor, and the crossings ledger (scripts/tests/helpers/architecture.js) holds each
 // operation to that list.

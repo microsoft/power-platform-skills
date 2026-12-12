@@ -42,6 +42,7 @@ const PRELOAD = path.join(__dirname, 'memory-budget-preload.js');
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const APP_NAME = 'contoso_memoryreview';
 const TOKEN = `memory-budget-fake-token-${'0123456789abcdef'.repeat(4)}`;
+const TOKEN_GENERATION_PREFIX = 'memory-budget-fake-token-g';
 const MIB = 1024 * 1024;
 const HOLD_FD = 3;
 const OUTLIVED_MS = 30000;
@@ -120,6 +121,8 @@ const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Obj
 // ---------------------------------------------------------------------------------------------------------------------------
 // Commands: the script, its arguments (given the run's folder) and what must happen first, at the default heap, on the same
 // fake (`setup`). `out` commands run in the run folder with the input copied to out/app-spec.json.
+// A set-up can also be a command line of the command's own — `setup: { script, args(run) }`: it is run first, in the run's folder, and what it printed is handed to the measured command's
+// `args(run, handed)` (a plan's id and digest, for the apply that approves it). A recorder's `answer` answers that set-up too: both runs talk to the same service.
 const build = (...extra) => ({ script: 'build-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', `@${path.join(run, 'app', 'app-spec.json')}`, '--workspace', path.join(run, 'workspace'), ...extra] });
 const COMMANDS = {
   dry: build('--no-live-plan'),
@@ -144,17 +147,29 @@ const COMMANDS = {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // The fake service: the lifecycle org behind a loopback TLS server. A request for any other host is answered 404 and counted.
+// `hooks.observe(arrival)`, when set, is told of EVERY request that reached the service, before it is answered: one for another host and
+// one whose body never arrived whole (the client closed first: `complete: false`) included, as { method, url, host, headers, body (the
+// bytes that arrived), complete, foreign }; then `arrival.answered` is set to the status sent. A recorder reconciles these with what the
+// client says it sent.
 async function startService(org, certificate, hooks = {}) {
   const received = { count: 0, writes: 0, foreign: [] };
   const server = https.createServer({ key: certificate.key, cert: certificate.cert }, (req, res) => {
     const chunks = [];
+    let complete = false;
+    const host = String(req.headers.host || '').replace(/:\d+$/, '');
+    const arrival = (done) => ({ method: req.method, url: req.url, host, headers: req.headers, body: Buffer.concat(chunks), complete: done, foreign: `https://${host}` !== ENVIRONMENT });
     req.on('data', (c) => chunks.push(c));
+    // A request whose body was cut off is closed without `end`: the service never answers it, and only an observer sees it.
+    req.on('close', () => { if (!complete && hooks.observe) hooks.observe(arrival(false)); });
     req.on('end', async () => {
+      complete = true;
       received.count += 1;
       if (req.method !== 'GET' && req.method !== 'HEAD') received.writes += 1;
-      const host = String(req.headers.host || '').replace(/:\d+$/, '');
-      if (`https://${host}` !== ENVIRONMENT) {
+      const seen = arrival(true);
+      if (hooks.observe) hooks.observe(seen);
+      if (seen.foreign) {
         received.foreign.push(`${req.method} https://${host}${req.url}`);
+        seen.answered = 404;
         res.writeHead(404).end();
         return;
       }
@@ -164,8 +179,10 @@ async function startService(org, certificate, hooks = {}) {
         const request = { url: `${ENVIRONMENT}${req.url}`, method: req.method, headers: req.headers, body: body && /json|text|multipart|http/i.test(type) ? body.toString('utf8') : body };
         const answer = (hooks.answer && await hooks.answer(request, org)) || await org.request(request);
         const out = answer.body === undefined || answer.body === null ? '' : typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body);
+        seen.answered = answer.statusCode;
         res.writeHead(answer.statusCode, answer.headers || {}).end(out);
       } catch (error) {
+        seen.answered = 500;
         res.writeHead(500).end(String(error && error.message));
       }
     });
@@ -201,8 +218,9 @@ function listTree(dir) {
   return found;
 }
 
-function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false, nodeFlags = [] }) {
+function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig, traceGc = true, setup = false, nodeFlags = [], env: extraEnv = {}, setupNodeFlags = [], setupEnv = {}, closeStdin = false, timeoutMs = 600000 }) {
   const peakFile = path.join(run, 'peak.txt');
+  const rssFile = path.join(run, 'peak-rss.txt');
   const tmp = path.join(run, 'tmp');
   const home = path.join(run, 'home');
   for (const d of [tmp, home, path.join(home, 'AppData', 'Roaming'), path.join(home, 'AppData', 'Local')]) fs.mkdirSync(d, { recursive: true });
@@ -212,11 +230,14 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
     TEMP: tmp, TMP: tmp, TMPDIR: tmp, HOME: home, USERPROFILE: home,
     APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local'), XDG_CONFIG_HOME: path.join(home, '.config'),
     NODE_EXTRA_CA_CERTS: ca, FAKE_PAC_CONFIG: azConfig, MEMORY_BUDGET_PORT: String(port), MEMORY_BUDGET_PEAK: peakFile,
-    MEMORY_BUDGET_HOLD: String(HOLD_FD), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    MEMORY_BUDGET_HOLD: String(HOLD_FD), MEMORY_BUDGET_PEAK_RSS: rssFile, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    // A caller's own variables for the measured run (a recorder's log files); the set-up runs get `setupEnv` instead.
+    ...(setup ? setupEnv : extraEnv),
   });
   // MEMORY_BUDGET_NODE_FLAGS: extra Node flags for the measured child, space-separated, to look into a run (e.g. `--expose-gc
-  // --require <a probe>` or `--heapsnapshot-near-heap-limit=1`). The setup runs never get them.
-  const extra = setup ? [] : [...nodeFlags, ...(process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [])];
+  // --require <a probe>` or `--heapsnapshot-near-heap-limit=1`). The setup runs never get them; they get `setupNodeFlags` (a recorder
+  // that must know what the set-up made, as the ids it drew).
+  const extra = setup ? setupNodeFlags : [...nodeFlags, ...(process.env.MEMORY_BUDGET_NODE_FLAGS ? process.env.MEMORY_BUDGET_NODE_FLAGS.split(' ').filter(Boolean) : [])];
   const flags = [...(traceGc ? ['--trace-gc'] : []), ...(budget === 'D' ? [] : [`--max-old-space-size=${budget}`]), ...extra, '--require', PRELOAD];
   const started = Date.now();
   return new Promise((resolve) => {
@@ -225,11 +246,27 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
     const child = spawn(process.execPath, [...flags, path.join(plugin, 'scripts', script), ...args], { cwd: run, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     const out = [];
     const err = [];
-    child.stdout.on('data', (c) => out.push(c));
-    child.stderr.on('data', (c) => err.push(c));
+    // When the first byte of output arrived, on either stream: a command's start-up cost as a maker sees it (the first line it prints;
+    // progress goes to stderr). With traceGc, V8's trace lines are on stdout too, so a caller timing this turns traceGc off.
+    let firstOutputMs = null;
+    const firstOutput = () => {
+      if (firstOutputMs === null) firstOutputMs = Date.now() - started;
+    };
+    child.stdout.on('data', (c) => {
+      firstOutput();
+      out.push(c);
+    });
+    child.stderr.on('data', (c) => {
+      firstOutput();
+      err.push(c);
+    });
     // Nothing is written to it: read so its end is seen, which is what lets `close` come.
     child.stdio[HOLD_FD].resume();
-    const timer = setTimeout(() => child.kill(), 600000);
+    // closeStdin: the run reads an empty stdin (end of input at once) rather than a pipe that never ends, so a script that waits for input
+    // ends instead of hanging; timeoutMs: how long before the run is killed (	imedOut says it was).
+    if (closeStdin) child.stdin.end();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
     // A process the run started that is still running OUTLIVED_MS after the run exited is a finding, not a wait: its holds are
     // let go so `close` comes, and measure() fails naming it. The telemetry sender ends well under a second after the run.
     let outlived = false;
@@ -253,14 +290,17 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
       let young = 0;
       const kept = [];
       for (const line of lines) {
-        if (!TRACE_LINE.test(line)) { kept.push(line); continue; }
+        // Without traceGc no line is V8's, so none is taken out, whatever it looks like.
+        if (!traceGc || !TRACE_LINE.test(line)) { kept.push(line); continue; }
         if (/Scavenge|Minor/.test(line)) young += 1;
         const m = TRACE_SIZES.exec(line);
         if (m) tracePeak = Math.max(tracePeak, Number(m[1]), Number(m[3]));
         if (m && /Mark-Compact/.test(line)) retained = Math.max(retained, Number(m[3]));
       }
       const sampled = fs.existsSync(peakFile) ? Number(fs.readFileSync(peakFile, 'utf8')) / MIB : 0;
+      const rss = fs.existsSync(rssFile) ? Number(fs.readFileSync(rssFile, 'utf8')) / MIB : 0;
       fs.rmSync(peakFile, { force: true });
+      fs.rmSync(rssFile, { force: true });
       resolve({
         status: code === null ? signal : code,
         stdout: kept.join('\n'),
@@ -268,7 +308,14 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
         // output is whole in `text`, but its line can start with a trace's first half (and so be left out of `stdout`).
         text,
         stderr: Buffer.concat(err).toString('utf8'),
+        // The bytes as the process wrote them, line endings and all: a recorder compares these, never the decoded text.
+        stdoutBytes: Buffer.concat(out),
+        stderrBytes: Buffer.concat(err),
         peakMiB: Math.round(Math.max(sampled, tracePeak) * 10) / 10,
+        rssMiB: Math.round(rss * 10) / 10,
+        firstOutputMs,
+        timedOut,
+        pid: child.pid,
         retainedMiB: retained,
         youngCollections: young,
         seconds: Math.round((Date.now() - started) / 100) / 10,
@@ -279,18 +326,28 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
 }
 
 /**
- * One measured run. Returns { status, requests, writes (requests other than GET / HEAD), foreign, stdout, stderr, peakMiB, retainedMiB, youngCollections, seconds,
- * leftovers: { temp, locks }, run }. `retainedMiB` and `youngCollections` need `traceGc` (the default). `nodeFlags` are more Node
+ * One measured run. Returns { status, requests, writes (requests other than GET / HEAD), foreign, stdout, stderr, peakMiB, rssMiB, firstOutputMs,
+ * pid (the measured process's), retainedMiB, youngCollections, seconds, leftovers: { temp, locks }, run }. `retainedMiB` and
+ * `youngCollections` need `traceGc` (the default). `nodeFlags` are more Node
  * flags for the measured run only (e.g. ['--max-semi-space-size=1', '--min-semi-space-size=1'] to make the young count a measure
- * of the bytes allocated). `keep` leaves the run folder (its path is in `run`); otherwise it is removed — once the run and every process it
+ * of the bytes allocated). `env` (an object, or a function of the run's folder) adds variables to the measured run only, and
+ * `inspect({ run, result, setupPids })` reads the run's folder before it is removed (its answer is `inspected`). `keep` leaves the run folder
+ * (its path is in `run`); otherwise it is removed — once the run and every process it
  * started have exited (spawnRun), and registered with the suite's temporary folders in case this does not get that far.
+ * For a recorder: `observe(arrival)` sees every request that reached the fake during the measured run (startService);
+ * `setupNodeFlags` / `setupEnv(run)` are the set-up runs' own flags and variables; `tokenGenerations` makes each token fetch answer a
+ * new token (TOKEN_GENERATION_PREFIX + its number); `closeStdin` ends the measured run's stdin at once; `timeoutMs` kills it after
+ * that long (`timedOut`). The result also has `stdoutBytes` / `stderrBytes`, the output as written.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, prepare = null }) {
-  const spec = COMMANDS[command];
+async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, closeStdin = false, timeoutMs = 600000 }) {
+  // A command is a name of COMMANDS or a command of the same shape ({ script, args(run), setup? }): a recorder runs command lines
+  // this list does not hold (a script's help, the dispatcher) through the same fake, folders and preload.
+  const spec = typeof command === 'string' ? COMMANDS[command] : command;
   if (!spec) throw new Error(`memory-budget: unknown command ${command} (known: ${Object.keys(COMMANDS).join(', ')})`);
+  const label = typeof command === 'string' ? command : String(spec.name || 'command');
   // A run's folder is registered with the suite's temporary folders (helpers/temp-dirs.js) unless it is kept or given a root: a case that
   // aborts before its own removal still leaves nothing in the suite's temporary folder.
-  const run = keep || root ? fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${command}-${input}-`)) : makeTempDir(`mem-${command}-${input}-`);
+  const run = keep || root ? fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${label}-${input}-`)) : makeTempDir(`mem-${label}-${input}-`);
   const certificate = makeTestCertificate({ dnsNames: ['contoso.crm.dynamics.com'] });
   const org = createLifecycleOrg();
   const hooks = {};
@@ -299,8 +356,12 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
   try {
     const azDir = path.join(run, 'az');
     fs.mkdirSync(azDir);
-    const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${TOKEN}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
-    const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath };
+    // tokenGenerations: each token fetch answers a new token, `memory-budget-fake-token-g<n>-…` for the n-th fetch of the scenario (set-up
+    // runs included), so a recorder can tell a refreshed token from the one it replaced (helpers/fake-pac-program.js `{{generation}}`).
+    const token = tokenGenerations ? `${TOKEN_GENERATION_PREFIX}{{generation}}-${'0123456789abcdef'.repeat(4)}` : TOKEN;
+    const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${token}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
+    const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath, setupNodeFlags, setupEnv: setupEnv ? setupEnv(run) : {} };
+    const setupPids = [];
     if (spec.setup === 'apply-small' || spec.setup === 'apply-small-here' || spec.setup === 'apply-input' || spec.setup === 'apply-certified') {
       const setupDir = spec.setup === 'apply-small' ? path.join(run, 'setup') : run;
       generate(spec.setup === 'apply-small' ? (PAGED[input] ? 'pages3' : 'small') : spec.setup === 'apply-small-here' ? 'small' : input, setupDir);
@@ -308,15 +369,26 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
       // `noop` therefore deploys the fresh app with a changed-only apply, which certifies the baseline the measured run checks.
       const first = spec.setup === 'apply-certified' ? COMMANDS.changed : COMMANDS.cold;
       const setup = await spawnRun({ ...common, script: 'build-model-app.js', args: first.args(setupDir), budget: 'D', setup: true });
+      setupPids.push(setup.pid);
       if (setup.outlived) throw new Error(`memory-budget: a process the set-up apply started was still running ${OUTLIVED_MS / 1000} s after it exited`);
       if (setup.status !== 0) throw new Error(`memory-budget: the set-up apply failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
+    }
+    let handed;
+    if (spec.setup && typeof spec.setup === 'object') {
+      generate(input, run);
+      hooks.answer = answer;
+      const setup = await spawnRun({ ...common, script: spec.setup.script, args: spec.setup.args(run), budget: 'D', setup: true });
+      setupPids.push(setup.pid);
+      if (setup.outlived) throw new Error(`memory-budget: a process the set-up command started was still running ${OUTLIVED_MS / 1000} s after it exited`);
+      if (setup.status !== 0) throw new Error(`memory-budget: the set-up command failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
+      handed = setup.stdout;
     }
     if (spec.setup === 'apply-small') {
       const out = path.join(run, 'out');
       fs.mkdirSync(out);
       generate(input, path.join(run, 'input'));
       fs.copyFileSync(path.join(run, 'input', 'app', 'app-spec.json'), path.join(out, 'app-spec.json'));
-    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified') {
+    } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified' && handed === undefined) {
       generate(input, run);
     }
     if (prepare) prepare(run);
@@ -324,8 +396,9 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const sentBefore = service.received.count;
     const writesBefore = service.received.writes;
     hooks.answer = answer;
-    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run), budget, traceGc, nodeFlags });
-    if (result.outlived) throw new Error(`memory-budget: a process the ${command} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
+    hooks.observe = observe;
+    const result = await spawnRun({ ...common, script: spec.script, args: spec.args(run, handed), budget, traceGc, nodeFlags, env: typeof env === 'function' ? env(run) : env, closeStdin, timeoutMs });
+    if (result.outlived) throw new Error(`memory-budget: a process the ${label} run started was still running ${OUTLIVED_MS / 1000} s after it exited (exit ${result.status})`);
     const writes = service.received.writes - writesBefore;
     if (command === 'noop') {
       // The row is a genuine no-op or it is nothing: a run that finished must report `"changedOnly":{"decision":"noop",...}`, and
@@ -340,9 +413,12 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     const named = (text) => text.split(JSON.stringify(run).slice(1, -1)).join('<run>').split(run).join('<run>');
     const shown = { ...result };
     delete shown.text;
+    // inspect({ run, result }): read what the run left in its folder (a recorder's logs, the files it wrote) before the folder goes.
+    const inspected = inspect ? await inspect({ run, result, setupPids }) : undefined;
     failed = false;
     return {
       ...shown,
+      ...(inspect ? { inspected } : {}),
       stdout: named(result.stdout),
       stderr: named(result.stderr),
       requests: service.received.count - sentBefore,
@@ -436,4 +512,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { generate, measure, grid, COMMANDS, INPUTS, ENVIRONMENT };
+module.exports = { generate, measure, grid, COMMANDS, INPUTS, ENVIRONMENT, TOKEN, TOKEN_GENERATION_PREFIX };

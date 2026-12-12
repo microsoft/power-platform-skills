@@ -2,6 +2,12 @@
 
 All notable changes to the pcf plugin are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- PCF now uses the updated SDK shared with model-apps. Publishing still uses PAC.
+
 ## [1.1.0]
 
 Preview. This section also covers what first shipped as 1.0.0 and 1.0.1: the `/pcf:pcf` skill, matrix-pinned templates and recipes, local gates, doctor and upgrade helpers, PAC deploy/package helpers, Dataverse verify/inventory scripts, offline evals, generated-project CI, model-driven app guidance, and Power Pages guidance for standard field controls only.
@@ -19,7 +25,7 @@ Preview. This section also covers what first shipped as 1.0.0 and 1.0.1: the `/p
 - An optional call with type arguments that is handed a context member, such as `factory?.<T>(context.device).captureImage()`, is now reported as a Pages call even when the factory returns its own object; call it without `?.` or keep the result in a local first.
 - `inventory`, `upgrade` and `ci-build` share one boolean-flag check; what each one refuses is unchanged.
 - The virtual templates' samples use Fluent v9 `Input` and `Button`.
-- pcf no longer creates a `.maker-workspace` folder; `--workspace` on `pcf-inventory.js` and `verify-pcf.js` is accepted and ignored.
+- `--workspace` is no longer documented; it is still accepted with its value, and ignored. pcf creates no `.maker-workspace` folder.
 
 ### Fixed
 

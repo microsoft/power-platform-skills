@@ -1,5 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
-// The per-run redaction scope (engine/redaction.js) and what the engine hands back through it (engine/index.js settle).
+// The COMMAND LINE's reading of what a run hands back (scripts/host/command-line-redaction.js), through the engine as the command
+// line's host composes it (helpers/command-line-engine.js): what it has always been, to the letter. A host that embeds the engine is
+// read by the engine's own rule instead (redaction-engine-rule.test.js).
 //
 // An operation answers plain JSON-serializable data, whether or not its run obtained a token: a value that is not (a Map, a typed
 // array, a class instance) is refused either way, so such a defect fails in a test with no token, not first in a live run that holds
@@ -9,8 +11,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { createRedactionScope } = require('../../../../../plugins/model-apps/engine/redaction.js');
-const { createEngine, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { createRedactionScope } = require('../../../../../plugins/model-apps/scripts/host/command-line-redaction.js');
+const { CODES } = require('../../../../../plugins/model-apps/engine/index.js');
+const { redactTokens } = require('../../../../../plugins/model-apps/engine/contract/output-redaction.js');
+const { createCommandLineEngine: createEngine } = require('./helpers/command-line-engine.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { withVerifyRun } = require('./helpers/verify-environment.js');
 
@@ -97,10 +101,11 @@ test('any other value that is not plain data is refused with NOT_PLAIN_DATA rath
 // An engine whose `app.verify` reads a token (or does not) and then answers with what the test says. The operation is only the vehicle:
 // its run is stood in for the length of the call (helpers/verify-environment.js withVerifyRun) by a run that, as the delegate it once called
 // did, reads the token for the environment and answers — and warns — whatever the test says, so the engine's scope is what is tested.
-function engineAnswering(answer, { token = true } = {}) {
+function engineAnswering(answer, { token = true, redact } = {}) {
   const ports = {
     files: {},
     environment: {},
+    ...(redact ? { redact } : {}),
     tokens: { identity: () => 'someone', read: () => ({ token: TOKEN, expiresOn: null, identity: 'someone' }), now: () => 0 },
   };
   const stand = async ({ input, warn, tokens }) => {
@@ -161,4 +166,22 @@ test('a run that obtained no token hands back the very values it was given: the 
   const thrown = new Error('no token here');
   const failed = await engineAnswering(() => { throw thrown; }, { token: false }).run(verify);
   assert.equal(failed.error.cause, thrown);
+});
+
+// The dispatcher hands the rule of its process's own guard as its redactor: every text is what that rule alone answers for it, read
+// once the run has obtained a token. A credential the run was never told about, and a text of a run that obtained none, are the
+// process's to read where it writes them (scripts/host/output-redaction.js), in the order each of its sinks reads.
+test('a run read with the dispatcher\'s redactor is answered what that redactor alone answers, and a redactor that throws is thrown as it is', async () => {
+  const shaped = 'Authorization: Bearer syntheticOpaqueBearerValueNotACredential0123';
+  const folded = `Rejected bearer ${TOKEN.match(/.{1,8}/g).join('\r\n ')}`;
+  const texts = [`sent ${TOKEN}`, folded, shaped];
+  const heard = [];
+  const ok = await engineAnswering((warn) => { for (const text of texts) warn(text); return { texts }; }, { redact: redactTokens }).run(verify, { onWarning: (w) => heard.push(w) });
+  const expected = [`sent <token>`, 'Rejected bearer <token>', shaped];
+  assert.deepEqual([ok.result.texts, ok.warnings, heard], [expected, expected, expected]);
+  const plain = { texts };
+  const quiet = await engineAnswering(() => plain, { redact: redactTokens, token: false }).run(verify);
+  assert.equal(quiet.result, plain);
+  const boom = new Error(`the redactor failed on ${TOKEN}`);
+  await assert.rejects(engineAnswering(() => ({ at: TOKEN }), { redact: () => { throw boom; } }).run(verify), (error) => error === boom);
 });

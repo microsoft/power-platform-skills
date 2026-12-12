@@ -1,8 +1,8 @@
 'use strict';
-// spec.lint — the gates a build runs on load plus the authoring guardrails (features/app/lint-report.js). The report is the
+// spec.lint - the gates a build runs on load plus the authoring guardrails (features/app/lint-report.js). The report is the
 // result whatever it finds: a bad `profile` value is also reported in it, as the CLI always has, so the shape does not enum it.
 
-const { VALIDATION_PROFILES } = require('./spec-validate.js');
+const { VALIDATION_PROFILES } = require('../contract/app-spec-data.js');
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../features/app/lint-report.js'));
 const { portReadsOnly } = require('../support/local-inputs.js');
@@ -33,7 +33,7 @@ module.exports = {
   },
   // `input` is the engine's frozen snapshot. The report, the migration, the validator and the lint only read a spec, so they read it
   // as it is: a second copy of a large spec would only double what the run holds. `ports.files` is pinned only when an appDir is
-  // given (the conditional capability), and only then does the report ask it which page source files are missing — handing it the
+  // given (the conditional capability), and only then does the report ask it which page source files are missing - handing it the
   // spec. A port the host names as its own read-only one (support/local-inputs.js) is handed the snapshot too; any other is handed, as it
   // always was, a mutable copy the whole report reads, so what it writes into it is its own and the report reads it as before. The
   // report owns its answer either way (snapshot.js `copy.owned`): nothing in it is a frozen piece of the snapshot.

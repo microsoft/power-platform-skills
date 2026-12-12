@@ -75,14 +75,14 @@ const DEPLOYED_TYPE = Object.freeze({
 });
 
 // The declared kinds the platform stores as AttributeType 'Virtual'. Without the type NAME a read cannot tell them apart, so a
-// Virtual column declared as one of them is consistent as far as that read can say — not a mismatch, and not reported.
+// Virtual column declared as one of them is consistent as far as that read can say - not a mismatch, and not reported.
 const VIRTUAL_KINDS = new Set(['File', 'Image', 'MultiChoice']);
 
 // A declared column whose deployed type differs from the spec's. Column types are immutable on the platform (changing one means
 // a new column and a data migration), so a rebuild never "reapplies" a type: this only lets verification SAY the spec and the
 // environment disagree, instead of passing because a column of that name exists.
 //
-// `deployed` rows are attribute metadata in either of two shapes — the raw Web API row, or the SDK's findColumns summary (which
+// `deployed` rows are attribute metadata in either of two shapes - the raw Web API row, or the SDK's findColumns summary (which
 // verification already reads for the existence check, so the comparison costs no request):
 //   { "LogicalName": "new_amount", "AttributeType": "Decimal", "AttributeTypeName": { "Value": "DecimalType" } }
 //   { "LogicalName": "new_photo",  "AttributeType": "Virtual", "AttributeTypeName": { "Value": "ImageType" } }
@@ -147,7 +147,7 @@ function declaredTableFlags(entity) {
 // One scalar read of a table's three flags and the managed property that gates search, e.g.
 //   { "IsDuplicateDetectionEnabled": { "Value": true, "CanBeChanged": true }, "ChangeTrackingEnabled": false,
 //     "SyncToExternalSearchIndex": false, "CanEnableSyncToExternalSearchIndex": { "Value": true } }
-// Scalars only — no labels — so it cannot strip a localized label from a create that follows it. Any property the answer does
+// Scalars only - no labels - so it cannot strip a localized label from a create that follows it. Any property the answer does
 // not state as a boolean is `undefined` (unknown), never false: a plan must not treat "could not read" as "off".
 async function readTableFlags(provision, logical) {
   const raw = provision && requestClientOf(provision);
@@ -176,7 +176,7 @@ function isAuthorized(authorizedDestructive, key) {
 }
 
 // What one table's declared flags need, against what `current` (readTableFlags, or null when it could not be read) says.
-// At most one operation per table — the SDK writes all three in one PUT. A flag already at its declared value is not written.
+// At most one operation per table - the SDK writes all three in one PUT. A flag already at its declared value is not written.
 //
 //   duplicateDetectionEnabled false on a table that has it on (or might)   destructive: it unpublishes every published duplicate
 //                                                                         rule of the table, and turning it on again does not
@@ -232,7 +232,7 @@ function emptyFeatureResult() {
 }
 
 // Write each planned table-flag operation through the SDK's updateTable (which re-reads the table and enforces its own one-way
-// rules before its PUT). A TableSearchNotAllowedError — the managed property changed between the plan's read and the write — is
+// rules before its PUT). A TableSearchNotAllowedError - the managed property changed between the plan's read and the write - is
 // a refusal, not a crash; any other error propagates so the runner turns it into the build's own halt.
 async function applyTableFlags(plan, ctx) {
   const result = emptyFeatureResult();
@@ -271,7 +271,7 @@ function verifyTableFlags(entity, current) {
 // The spec form of a set's options, from the labels the download resolved (in display order) and the values Dataverse returned
 // beside them in the same OptionSet read, e.g.
 //   "Options": [ { "Value": 1, "Label": { ... } }, { "Value": 100000001, "Label": { ... } } ]
-// When every value is its position's default (100000000 + index) the plain labels come back unchanged — the spec a download has
+// When every value is its position's default (100000000 + index) the plain labels come back unchanged - the spec a download has
 // always written, which a rebuild numbers the same way. Otherwise every option is written `{ value, label }`, so a rebuild keeps
 // each value instead of renumbering the set. null when a value cannot be authored (missing, not an integer, outside 0..2147483647):
 // dropping it would renumber the options after it, so the caller leaves the column untyped and reports it, as it does for an

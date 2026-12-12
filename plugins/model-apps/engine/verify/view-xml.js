@@ -68,12 +68,12 @@ function tagAttrs(tag) {
 //     </link-entity>
 //   </entity>
 // Both conditions read `statecode eq 0`, but only the first is a predicate on `account`. Scanning the
-// whole document let the linked one satisfy an authored base-entity condition by coincidence — a
+// whole document let the linked one satisfy an authored base-entity condition by coincidence - a
 // verifier reporting PASS on a view that does not filter the way the spec says, which is the one
 // outcome an oracle must never produce.
 //
 // Written as a depth scanner rather than a regex because link-entities NEST, and `<link-entity ... />`
-// may also be self-closing (a join used only for its column projection) — a non-greedy regex would
+// may also be self-closing (a join used only for its column projection) - a non-greedy regex would
 // stop at the first `</link-entity>` and let an outer subtree leak back in.
 function baseEntityFetchXml(xml) {
   const s = String(xml || '');
@@ -98,9 +98,9 @@ function baseEntityFetchXml(xml) {
   return out;
 }
 function parseFetchXml(xml) {
-  // Both scans are scoped to the root entity — see baseEntityFetchXml. Orders are scoped for the
+  // Both scans are scoped to the root entity - see baseEntityFetchXml. Orders are scoped for the
   // same reason as conditions: an `<order>` inside a link-entity sorts the joined table, and letting
-  // it into this list would satisfy — or break — the authored sort precedence with a foreign order.
+  // it into this list would satisfy - or break - the authored sort precedence with a foreign order.
   const scoped = baseEntityFetchXml(xml);
   const conditions = [];
   const conditionRe = /<condition\b[^>]*?(?:\/>|>[\s\S]*?<\/condition>)/gi;
@@ -156,7 +156,7 @@ function formatOrder(o) {
 // Extract the deployed column logical names from a saved view's layoutxml. Shape (Dataverse grid
 // layout), e.g.:
 //   <grid name='resultset' ...><row ...><cell name='new_name' width='200' /><cell name='new_status' /></row></grid>
-// Only <cell name="…"> carries a column; attribute order varies and quotes may be single or double, so
+// Only <cell name="..."> carries a column; attribute order varies and quotes may be single or double, so
 // match the `name` attribute on a `<cell` start-tag specifically (a `name` on <grid>/<row> is not a
 // column). Returned lower-cased for case-insensitive comparison with spec column logical names.
 function layoutColumnNames(xml) {
@@ -191,7 +191,7 @@ function specViewColumnNames(v) {
 // It is read with the constraints the bundled SDK reads it with (its classifyFindFilter), so the check passes exactly the
 // lists the build could have written and fails every filter the build refuses (quick-find-filter-unsupported):
 //   - exactly one element below the root carries `isquickfindfields`; it is a <filter>, the value is "1", and its parent
-//     is the root's first <entity> — a marked filter nested in another filter or in a <link-entity> is not the list;
+//     is the root's first <entity> - a marked filter nested in another filter or in a <link-entity> is not the list;
 //   - the filter holds conditions and white space only (no text, comment, CDATA or processing instruction), and each
 //     condition holds nothing and carries exactly `attribute`, `operator` and `value`;
 //   - `attribute` is a column of the table itself (non-empty, no "."), named once (case-insensitively);
@@ -200,7 +200,7 @@ function specViewColumnNames(v) {
 // A self-closed <filter .../> is an empty list.
 const FIND_PLACEHOLDER = /\{[0-4]\}/;
 const FIND_CONDITION_ATTRS = Object.freeze(['attribute', 'operator', 'value']);
-// The text directly inside `el` (its start and end tags and its child elements cut out), references decoded — what an XML
+// The text directly inside `el` (its start and end tags and its child elements cut out), references decoded - what an XML
 // parser would hand over as its text, comment, CDATA and processing-instruction nodes, the markup of the last three kept.
 function ownContent(xml, el, children) {
   let p = el.start;
@@ -257,7 +257,7 @@ function quickFindColumnsOf(fetchxml) {
   return { columns };
 }
 // The Quick Find check of one table that declares `quickFind` (engine/features/views/quick-find.js): the table's ONE default Quick Find view
-// (querytype 4, isdefault — the build's exact-one rule) must store exactly the declared list, in order. No view, several, a
+// (querytype 4, isdefault - the build's exact-one rule) must store exactly the declared list, in order. No view, several, a
 // read that fails or a find filter that is not a list all fail the check with the reason: the build would not have written
 // the list there either. The rows are also filtered here, as a reader may answer the whole set.
 // querytype 4 = Quick Find: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/savedquery
@@ -270,7 +270,7 @@ async function quickFindCheck(read, logical, entity) {
     return { present: false, detail: `the Quick Find view could not be read: ${String((error && error.message) || error)}` };
   }
   // A reader that answers with rows carrying none of the selected fields, e.g. [{ savedqueryid: 'x' }], has not read the
-  // view's content, so the list is reported as not verified rather than passed or failed — as the view column check does
+  // view's content, so the list is reported as not verified rather than passed or failed - as the view column check does
   // for a row without layoutxml.
   const fields = ['fetchxml', 'querytype', 'isdefault', 'returnedtypecode'];
   if (rows.length && rows.every((r) => r && fields.every((f) => r[f] === undefined))) return { unverified: 'the reader returned the view without its content' };

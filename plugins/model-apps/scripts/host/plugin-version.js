@@ -19,7 +19,7 @@ function readPluginVersion() {
 
 // The version as ONE fact per process, read on the first question and kept: the Node engine host (host/engine-node-core.js) and the
 // App Spec binding (app-spec.js, whose host caches what this answers) both ask here, so a run reads the manifest once. Two caches
-// read it twice — once for the engine, once when a spec's minimum version is judged — and a manifest replaced between the two reads
+// read it twice - once for the engine, once when a spec's minimum version is judged - and a manifest replaced between the two reads
 // (a plugin refresh overlapping a run) gave the run two different versions of itself. readPluginVersion never throws (every failure
 // is a null), so the first answer, null included, is the one kept.
 let fact;

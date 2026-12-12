@@ -398,3 +398,14 @@ test('a recognized public host with no organization ID (the lookup was skipped) 
   const shipped = JSON.parse(fs.readFileSync(SHIPPED_IKEY, 'utf8'));
   assert.equal(sent.headers['x-apikey'], shipped.regions[shipped.default_region].instrumentation_key);
 });
+
+test('a withheld step counts as not done: the tally records it under error, in the fields the event already carries', () => {
+  const tally = sc.createStepTally();
+  for (const e of [
+    { phase: 'security', status: 'ok' },
+    { phase: 'security', status: 'withheld' },
+    { phase: 'business-process-flows', status: 'ok' },
+    { phase: 'business-process-flows', status: 'withheld', replaces: 'ok' },
+  ]) tally.record(e);
+  assert.deepEqual(tally.snapshot(), { security: { ok: 1, skip: 0, error: 1 }, 'business-process-flows': { ok: 0, skip: 0, error: 1 } });
+});

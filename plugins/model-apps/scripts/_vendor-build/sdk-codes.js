@@ -3,22 +3,22 @@
  *
  * Why from the source: the SDK's `toSafeError` is public, but the table behind it is not exported, and in the vendored bundle it is
  * a minified object literal under a name the minifier picks. Asking `toSafeError` only about codes the plugin already knows cannot
- * see a code the SDK added. The source has the whole table, so the vendor build reads it there — once per vendored commit — and
+ * see a code the SDK added. The source has the whole table, so the vendor build reads it there - once per vendored commit - and
  * writes the result OUTSIDE the installed plugin (build-sdk.js, CODES_TABLE), where tests hold the engine's pinned copy
  * (engine/sdk-safe-codes.json), the bundle's own table and the bundle's `toSafeError` to it.
  *
  * Where the two sources live in an SDK checkout is the CALLER's to say (`tableFile`, `catalogDir`; on the command line `--table`
  * and `--catalog`): this reader knows their syntax, not the checkout's folder layout, so a commit that moves them needs no change here.
  * Two sources are read, and they must agree:
- *   - the GENERATED runtime table — the one `toSafeError` looks codes up in — the file's one object-literal declaration, one row
+ *   - the GENERATED runtime table - the one `toSafeError` looks codes up in - the file's one object-literal declaration, one row
  *     per code, every value a literal:
  *       export const TABLE: { readonly [code: string]: Row } = {
- *         AMBIGUOUS_ARTIFACT: { message: 'More than one row matches …', thrown: true },
- *         PROMOTION_STAGE_UNKNOWN: { message: '…', thrown: false, phase: 'stage', unknown: true },
+ *         AMBIGUOUS_ARTIFACT: { message: 'More than one row matches ...', thrown: true },
+ *         PROMOTION_STAGE_UNKNOWN: { message: '...', thrown: false, phase: 'stage', unknown: true },
  *       };
  *   - the error CATALOG the SDK generates that table from, a folder of area files: `const area = registry('area')` and then one
  *     call per code,
- *       area.error('CODE', ['SdkError'], 'refusal', 'Template.', { evidence: { unknown: true }, today: { … } })
+ *       area.error('CODE', ['SdkError'], 'refusal', 'Template.', { evidence: { unknown: true }, today: { ... } })
  *       area.both('CODE', ['ConnectionError'], 'transport', 'Template.')
  *       area.reported('CODE', 'partial', 'Template.', { evidence: { phase: 'preflight' } })
  *     rendered the way the SDK's generator renders a row: message = the template, thrown = not `reported`, the status where the
@@ -26,14 +26,14 @@
  * A disagreement means the SDK commit ships a table its catalog does not describe; that is reported as a finding, not resolved here.
  *
  * Total on its input: anything that is not one of these literal shapes is REFUSED with the file and the code it was reading, never
- * guessed — a row whose message is computed, or a field this reader does not know, could change what `toSafeError` answers.
+ * guessed - a row whose message is computed, or a field this reader does not know, could change what `toSafeError` answers.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The row fields, in the order the SDK's generator writes them. `status` — the catalog's status of the code,
-// e.g. 'refusal' or 'unknownOutcome' — is in every row of later SDK commits and in no row of earlier ones; both layouts are read.
+// The row fields, in the order the SDK's generator writes them. `status` - the catalog's status of the code,
+// e.g. 'refusal' or 'unknownOutcome' - is in every row of later SDK commits and in no row of earlier ones; both layouts are read.
 const ROW_FIELDS = ['message', 'thrown', 'status', 'phase', 'recoverable', 'transient', 'unknown'];
 const BOOLEAN_FIELDS = new Set(['thrown', 'recoverable', 'transient', 'unknown']);
 const EVIDENCE_FIELDS = ['phase', 'recoverable', 'transient', 'unknown'];
@@ -204,8 +204,8 @@ function sameRow(a, b) {
 /**
  * @param {{ tableFile: string, catalogDir: string, ts: object }} options - the SDK checkout's generated safe-error table (a .ts
  *   file), its error catalog folder (of .ts area files), and a TypeScript namespace (any 5.x reads this syntax)
- * @returns {{ codes: Record<string, object>, findings: { code: string, finding: string }[] }} `codes` is the generated table — what
- *   the runtime answers with — sorted by code; `findings` lists every way the catalog and that table disagree
+ * @returns {{ codes: Record<string, object>, findings: { code: string, finding: string }[] }} `codes` is the generated table - what
+ *   the runtime answers with - sorted by code; `findings` lists every way the catalog and that table disagree
  * @throws {EnumerationError} when either source is missing or holds a shape this reader does not know
  */
 function enumerateSdkCodes({ tableFile, catalogDir, ts }) {
@@ -226,8 +226,8 @@ function enumerateSdkCodes({ tableFile, catalogDir, ts }) {
 }
 
 /**
- * The part of the table the engine pins (engine/sdk-safe-codes.json): the codes `toSafeError` projects as themselves — the rows
- * an exception may carry (`thrown`) — each with its fixed message and, where the row declares it, whether the outcome is unknown.
+ * The part of the table the engine pins (engine/sdk-safe-codes.json): the codes `toSafeError` projects as themselves - the rows
+ * an exception may carry (`thrown`) - each with its fixed message and, where the row declares it, whether the outcome is unknown.
  * Every other code becomes the SDK's generic code under `toSafeError`, so it has nothing to pin.
  */
 function pinnedProjection(codes) {

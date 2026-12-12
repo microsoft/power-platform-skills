@@ -172,6 +172,121 @@ test('the choice and the file and image column reads are read to their end when 
   assert.equal(sent.length, 8, 'four projections, each its first page and its second');
 });
 
+// Each page is folded into the rows the download looks up — a table's own columns — and dropped before the next is read. What the
+// whole list keyed by name gave, the fold gives: the LAST row of a name wins (a later page's duplicate replaces the earlier row), a
+// column on the last page is found, and every page is read even when page one already holds every column (a column's row can still
+// be replaced, so only the end of the list says what it is).
+test('the download\'s column reads fold their pages: a later duplicate replaces the earlier row, and every page is read', async () => {
+  const { readOptionSets, readMediaColumns } = require('../../../../../plugins/model-apps/engine/read/table-columns.js');
+  const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const option = (n, size, label) => ({ LogicalName: `contoso_${n}`, MaxSizeInKB: size, IsPrimaryImage: false, OptionSet: { Name: label, IsGlobal: false, Options: [{ Value: 1, Label: { LocalizedLabels: [{ Label: 'One', LanguageCode: 1033 }] } }] } });
+  const pagesOf = (url) => {
+    if (/StringAttribute/.test(url)) {
+      const text = (n, MaxLength) => ({ LogicalName: `contoso_${n}`, MaxLength, FormatName: { Value: 'Text' }, AutoNumberFormat: null });
+      return [[text('a', 120), text('other', 50)], [text('other2', 60)], [text('a', 140), text('b', 160)]];
+    }
+    const kind = /MultiSelect/.test(url) ? 'm' : /Picklist/.test(url) ? 'c' : /FileAttribute/.test(url) ? 'f' : 'i';
+    return [[option(`${kind}1`, 10, 'first'), option('elsewhere', 1, 'x')], [], [option(`${kind}1`, 20, 'last'), option(`${kind}2`, 30, 'only')]];
+  };
+  const sent = [];
+  const sdk = { dataverse: {
+    apiUrl: (p) => `${ORIGIN}${p}`,
+    get: async (url) => { sent.push(url); return { status: 200, body: { value: pagesOf(url)[0], '@odata.nextLink': `${ORIGIN}${url}&$skiptoken=1` } }; },
+    getAbsolute: async (url) => {
+      sent.push(url);
+      const n = Number(/skiptoken=(\d+)$/.exec(url)[1]);
+      const pages = pagesOf(url);
+      return { status: 200, body: n + 1 < pages.length ? { value: pages[n], '@odata.nextLink': url.replace(/\d+$/, String(n + 1)) } : { value: pages[n] } };
+    },
+  } };
+  const columns = await readColumnOptions(sdk, 'contoso_item', [attr('contoso_a', 'String'), attr('contoso_b', 'String')], 1);
+  assert.deepEqual(columns.failures, []);
+  assert.deepEqual(columnOptionFields(columns.rows.get('contoso_a'), 'Text'), { maxLength: 140 }, 'the last row of the name');
+  assert.deepEqual(columnOptionFields(columns.rows.get('contoso_b'), 'Text'), { maxLength: 160 }, 'a column on the last page');
+  assert.equal(sent.length, 3, 'every page of the projection');
+  sent.length = 0;
+  const choices = await readOptionSets(sdk, 'contoso_item', new Set(['contoso_c1', 'contoso_c2', 'contoso_m2']));
+  assert.equal(choices.failed, null);
+  assert.deepEqual([...choices.byLogical.keys()].sort(), ['contoso_c1', 'contoso_c2', 'contoso_m2'], 'only the table\'s own columns are kept');
+  assert.equal(choices.byLogical.get('contoso_c1').name, 'last', JSON.stringify(choices.byLogical.get('contoso_c1')));
+  assert.equal(sent.length, 6, 'both choice projections, every page');
+  sent.length = 0;
+  const typed = (n, t) => ({ logicalName: `contoso_${n}`, AttributeTypeName: { Value: t } });
+  const media = await readMediaColumns(sdk, 'contoso_item', [typed('f1', 'FileType'), typed('i1', 'ImageType'), typed('i2', 'ImageType')], 1);
+  assert.deepEqual(media.failed, {});
+  assert.deepEqual({ File: [...media.rows.File.keys()].sort(), Image: [...media.rows.Image.keys()].sort() }, { File: ['contoso_f1'], Image: ['contoso_i1', 'contoso_i2'] });
+  assert.equal(media.rows.File.get('contoso_f1').MaxSizeInKB, 20, 'the last row of the name');
+  assert.equal(sent.length, 6, 'both media projections, every page');
+});
+
+// A row whose name cannot be made a string, as JSON can answer it ({ "LogicalName": { "toString": null } }), on page TWO of three: each
+// read fails as it did when it gathered every page before it looked at a row — after the same requests, all of every page, and with
+// the same outcome: the typed-column and the file and image reads reject, the choice read records the failure per cast and keeps
+// the rows before the bad one, and the table read rejects after its four auxiliary reads.
+const MALFORMED = '{"LogicalName":{"toString":null}}';
+function malformedOnPageTwo(rowsOf) {
+  const sent = [];
+  const answer = (url, n) => {
+    const rows = rowsOf(url);
+    if (!rows) return { status: 200, body: { value: [] } };
+    const pages = [[rows[0]], [JSON.parse(MALFORMED), rows[1]], [rows[2]]];
+    const path = url.startsWith(ROOT) ? url.slice(ROOT.length).replace(/&\$skiptoken=\d+$/, '') : url;
+    return { status: 200, body: { value: pages[n], ...(n < 2 ? { '@odata.nextLink': `${ROOT}${path}&$skiptoken=${n + 1}` } : {}) } };
+  };
+  return { sent, dataverse: {
+    apiUrl: (p) => `${ROOT}${p}`,
+    get: async (url) => { sent.push(url); return answer(url, 0); },
+    getAbsolute: async (url) => { sent.push(url); return answer(url, Number(/skiptoken=(\d+)$/.exec(url)[1])); },
+  } };
+}
+const pagesSent = (sent) => sent.map((u) => u.replace(/^https:\/\/[^/]+\/api\/data\/v9\.0/, '').replace(/^\/EntityDefinitions\(LogicalName='contoso_item'\)/, ''));
+
+test('a malformed row on a later page fails each column read after every page was read, with the outcome it always had', async () => {
+  const { readOptionSets, readMediaColumns } = require('../../../../../plugins/model-apps/engine/read/table-columns.js');
+  const three = (kind) => [1, 2, 3].map((i) => ({ LogicalName: `contoso_${kind}${i}`, MaxLength: 100, FormatName: { Value: 'Text' }, AutoNumberFormat: null, MinValue: 0, MaxValue: 9, Format: 'None', MaxSizeInKB: 10, IsPrimaryImage: false, OptionSet: { Name: `contoso_${kind}${i}`, IsGlobal: false, Options: [] } }));
+  const kindOf = (url) => (/StringAttribute/.test(url) ? 's' : /IntegerAttribute/.test(url) ? 'n' : /MultiSelect/.test(url) ? 'm' : /Picklist/.test(url) ? 'c' : /FileAttribute/.test(url) ? 'f' : 'i');
+  const byPage = (cast) => [cast, `${ROOT}${cast}&$skiptoken=1`, `${ROOT}${cast}&$skiptoken=2`].map((u) => pagesSent([u])[0]);
+
+  const columns = malformedOnPageTwo((url) => three(kindOf(url)));
+  await assert.rejects(readColumnOptions({ dataverse: columns.dataverse }, 'contoso_item', [attr('contoso_s1', 'String'), attr('contoso_n1', 'Integer')], 1), { name: 'TypeError', message: 'Cannot convert object to primitive value' });
+  assert.deepEqual(pagesSent(columns.sent), [
+    ...byPage('/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName,AutoNumberFormat'),
+    ...byPage('/Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Format'),
+  ]);
+
+  const choices = malformedOnPageTwo((url) => three(kindOf(url)));
+  const read = await readOptionSets({ dataverse: choices.dataverse }, 'contoso_item');
+  assert.equal(read.failed, 'Cannot convert object to primitive value');
+  assert.equal(read.partial, null);
+  assert.deepEqual([...read.byLogical.keys()], ['contoso_c1', 'contoso_m1'], 'each cast keeps the rows before the bad one');
+  assert.equal(choices.sent.length, 6, 'both casts, every page');
+
+  const media = malformedOnPageTwo((url) => three(kindOf(url)));
+  const typed = (n, t) => ({ logicalName: `contoso_${n}`, AttributeTypeName: { Value: t } });
+  await assert.rejects(readMediaColumns({ dataverse: media.dataverse }, 'contoso_item', [typed('f1', 'FileType'), typed('i1', 'ImageType')], 1), { name: 'TypeError', message: 'Cannot convert object to primitive value' });
+  assert.equal(media.sent.length, 6, 'both casts, every page');
+});
+
+test('a malformed row on a later page of a table\'s column labels fails the table read after the same requests as before', async () => {
+  const { readEntityWithDescriptions } = require('../../../../../plugins/model-apps/engine/read/tables.js');
+  const labels = (i) => ({ LogicalName: `contoso_a${i}`, Description: label(`Column ${i}`), DisplayName: label(`A${i}`), IsLogical: false, AttributeOf: null, AttributeTypeName: { Value: 'StringType' } });
+  const table = malformedOnPageTwo((url) => (/\/Attributes\?\$select=/.test(url) ? [labels(1), labels(2), labels(3)] : null));
+  const sdk = {
+    fetchEntityMetadata: async (logical) => ({ logicalName: logical, schemaName: 'contoso_Item', attributes: [{ logicalName: 'contoso_a1', attributeType: 'String', isCustomAttribute: true }] }),
+    dataverse: table.dataverse,
+  };
+  await assert.rejects(readEntityWithDescriptions(sdk, 'contoso_item', { concurrency: 1 }), { name: 'TypeError', message: 'Cannot convert object to primitive value' });
+  assert.deepEqual(pagesSent(table.sent), [
+    '?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged)',
+    '/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName',
+    '/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName&$skiptoken=1',
+    '/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName&$skiptoken=2',
+    '/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource',
+    '/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)',
+    '/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)',
+  ]);
+});
+
 test('an absent row and a malformed selected property are named, never represented as known defaults', async () => {
   const sdk = { dataverse: { get: async () => ({ status: 200, body: { value: [
     { LogicalName: 'contoso_a', MaxLength: '160', FormatName: { Value: 'Email' }, AutoNumberFormat: null },

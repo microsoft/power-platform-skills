@@ -102,8 +102,8 @@ test('on the engine route the run makes one publication barrier, the write parts
   const seals = [];
   const sdkBuild = {
     ...realSdkBuild,
-    createEngineEntry: () => {
-      const pair = realSdkBuild.createEngineEntry();
+    openApplyEntry: (binding) => {
+      const pair = realSdkBuild.openApplyEntry(binding);
       return Object.freeze({
         seal: (ops, lease) => {
           const d = Object.getOwnPropertyDescriptor(ops, 'publication');
@@ -975,8 +975,8 @@ function watchedPageRun(t, { argv = PUBLISH, storage = (name, args, call) => cal
     disposals.push(asked);
     return dispose(() => genpage.dispose()).then((answer) => { asked.answer = answer; return answer; });
   } });
-  const body = { ...realSdkBuild, createEngineEntry: () => {
-    const real = realSdkBuild.createEngineEntry();
+  const body = { ...realSdkBuild, openApplyEntry: (binding) => {
+    const real = realSdkBuild.openApplyEntry(binding);
     return Object.freeze({ seal: real.seal, run: (s, o, sealed) => real.run(s, o.genpage ? Object.freeze({ ...o, genpage: hear(o.genpage) }) : o, sealed).catch((e) => { thrown.push(e); throw e; }) });
   } };
   const seen = [];

@@ -180,7 +180,7 @@
 {"ev":"mark","op":"renameSync","path":"<run>/app/.maker-workspace/build-status.json","from":"<run>/app/.maker-workspace/.build-status.json.<pid>.a36e2cc8.tmp"}
 {"ev":"mark","op":"rmSync","path":"<run>/app/.maker-workspace/app-build.8a2738d9f6bcaf109433fa6541caa7b92671754697edfce9d13122fb099b52d1.lock","recursive":false}
 {"ev":"spawn-raw","via":"spawn","name":"node"}
-{"ev":"stderr","text":"views failed: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid: Principal user (Id=11111111-0000-4000-8000-000000000001, type=8, roleCount=1, privilegeCount=0, accessMode=0), is missing prvCreateQuery privilege (Id=22222222-0000-4000-8000-000000000002) on OTC=1039 for entity 'savedquery'.\n"}
+{"ev":"stderr","text":"views failed: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries: Principal user (Id=11111111-0000-4000-8000-000000000001, type=8, roleCount=1, privilegeCount=0, accessMode=0), is missing prvCreateQuery privilege (Id=22222222-0000-4000-8000-000000000002) on OTC=1039 for entity 'savedquery'.\n"}
 {"ev":"exit","code":1}
 {"ev":"mark","op":"rmdirSync","path":"<private-temp>"}
 {"ev":"end","status":1}

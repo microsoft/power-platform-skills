@@ -9,22 +9,23 @@ const { errMsg } = require('../support/err-msg.js');
 const { restoreStockMainForm } = require('./stock-main-form.js');
 const { collectionRows } = require('../managed/app-components.js');
 const { hasMoreOf } = require('../support/query-completeness.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean, isInUseRefusal: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) {
   // The deletes of an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf): such an SDK deletes a
-  // view, chart, form, dashboard, generative page or command bar only on the version its workspace HOLDS — an If-Match on that row's
-  // token, a command bar's rows children-first in one change set conditioned on each row's — and refuses with ARTIFACT_DELETE_NO_ETAG,
+  // view, chart, form, dashboard, generative page or command bar only on the version its workspace HOLDS - an If-Match on that row's
+  // token, a command bar's rows children-first in one change set conditioned on each row's - and refuses with ARTIFACT_DELETE_NO_ETAG,
   // sending nothing, when it holds none. A teardown holds none of its own (it never fetched what it tears down), so each guarded delete
-  // FETCHES its row first — one read, its version taken as the row is now — and then sends one delete conditioned on it. The fetch is
+  // FETCHES its row first - one read, its version taken as the row is now - and then sends one delete conditioned on it. The fetch is
   // never repeated: a delete refused because the row changed after it (VERSION_CONFLICT, a 412) is a row someone edited, kept as
   // protected (engine/teardown/delete-outcomes.js), and a re-run reads it again. A fetch that fails is no version to condition the
-  // delete on: nothing is sent, and the row is unresolved (`failClosed`) — except a "not found", passed on as it is, which the step
+  // delete on: nothing is sent, and the row is unresolved (`failClosed`) - except a "not found", passed on as it is, which the step
   // reads as absence only when the handler's confirmAbsent proves it (an exact read of the row, savedLayerAbsent below). The SDK's error is passed on or wrapped, never written to.
   // `refused` may wrap the error of the DELETE alone (never the fetch's): the form's last-Main-form refusal below.
   async function holdThenDelete(sdk, kind, id, what, refused = (err) => err) {
     try {
-      await sdk.fetchArtifact(kind, id, { overwrite: true });
+      await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
     } catch (err) {
       if (isNotFound(err)) throw err;
       const e = new Error(`could not read ${what} to hold its current version, so no conditional delete was sent: ${errMsg(err)}`);
@@ -41,7 +42,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
 
   // The platform's refusal of the delete of a table's last active Main form (host/sdk-teardown.js isLastMainFormRefusal: HTTP 400,
   // code 0x8004F661) is no unknown answer: the row is certainly still there, and a re-run is refused the same way for ever. It is
-  // passed on as today's handler passes it on — the same words, marked `lastMainFormRefusal` — so the run settles it exactly as
+  // passed on as today's handler passes it on - the same words, marked `lastMainFormRefusal` - so the run settles it exactly as
   // today's (runTeardownSteps: it waits for the table's own delete, which removes the form, and stands as the failure otherwise)
   // instead of stopping at it. Wrapped, not written to; `cause` keeps the SDK's error, so its status and code still read through.
   function lastMainFormRefused(err, item) {
@@ -56,7 +57,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   const resolvedDelete = () => 'deleted';
 
   // A fetch that answers "not found" is absence only when this proves it, as a page's and a role's are: an exact read of the row's id
-  // in its SAVED layer (RetrieveUnpublishedMultiple, the layer every row has — a published read misses a row no publish has named),
+  // in its SAVED layer (RetrieveUnpublishedMultiple, the layer every row has - a published read misses a row no publish has named),
   //   GET /savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid eq <id>
   // that answers a complete, empty list. A row in the answer, any refusal, a malformed page, or an id that is no GUID (never put in a
   // filter) proves nothing: false, and the row stays unresolved. A read that throws is false too (delete-outcomes.js proves()).
@@ -68,16 +69,16 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   const forms = savedLayerAbsent('systemforms', 'formid');
 
   // A dashboard's delete refused because other components still depend on it (engine/teardown/apply.js isInUseRefusal: HTTP 400, code
-  // 0x8004F01F) — the dashboard another app's navigation still lists, live-measured: such a dashboard is kept, as a role another app
+  // 0x8004F01F) - the dashboard another app's navigation still lists, live-measured: such a dashboard is kept, as a role another app
   // uses is kept, and the run goes on. The code alone says only "referenced by N other components", not WHICH, so the platform's own
   // dependency read is asked once, after that refusal and never before (a healthy teardown sends nothing more):
   //   GET /RetrieveDependenciesForDelete(ObjectId=<dashboard id>,ComponentType=60)
-  //   → { "value": [{ "requiredcomponenttype": 60, "dependentcomponenttype": 80, "dependentcomponentobjectid": "<app id>", "dependencytype": 4, … }] }
+  //   -> { "value": [{ "requiredcomponenttype": 60, "dependentcomponenttype": 80, "dependentcomponentobjectid": "<app id>", "dependencytype": 4, ... }] }
   // one row per dependent component (component types: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/dependency
-  // — 60 a system form, 80 a model-driven app). Only an answer of one row or more, every row an app, says "another app still uses it":
+  // - 60 a system form, 80 a model-driven app). Only an answer of one row or more, every row an app, says "another app still uses it":
   // this app's own app module was deleted by an earlier step (the plan deletes the app first, and a guarded run stops at an app it could not
-  // delete), so an app the read names is another app. Anything else — an empty or malformed answer, a dependent of another type (a chart,
-  // a view, a process), a read that fails or a dashboard id that is no GUID — proves nothing, and the refusal stays the unresolved answer
+  // delete), so an app the read names is another app. Anything else - an empty or malformed answer, a dependent of another type (a chart,
+  // a view, a process), a read that fails or a dashboard id that is no GUID - proves nothing, and the refusal stays the unresolved answer
   // it was. Answers false at once (no read) for every other error, so every other refusal reads exactly as before.
   const APP_MODULE = 80;
   async function appsStillUse(sdk, id) {
@@ -123,26 +124,26 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
       // deletes the handler above adds for an SDK that left them behind are not made (they would be deletes outside that change set).
       async resolve(sdk, target) {
         if (!target.ownsTable) return { items: [], skipReason: FOREIGN_BAR_REASON };
-        const items = await sdk.resolveArtifact('command', { entity: target.entity });
+        const items = await familiesOf(sdk).discovery.resolveArtifact('command', { entity: target.entity });
         return (items || []).map((x) => ({ id: x.id, entity: x.entity || target.entity, kind: 'bar' }));
       },
       del: (sdk, item) => holdThenDelete(sdk, 'command', item.entity, `the command bar of ${item.entity}`),
-      // The SDK's receipt: { kind: 'commandRowsDeleted', table, deletedRowIds, … } for the bar of THIS table.
+      // The SDK's receipt: { kind: 'commandRowsDeleted', table, deletedRowIds, ... } for the bar of THIS table.
       receipt: (answer, item) => (answer && answer.kind === 'commandRowsDeleted' && typeof answer.table === 'string'
         && answer.table.toLowerCase() === String(item.entity).toLowerCase() ? 'deleted' : null),
     },
     role: {
       // No fetch: the SDK's role delete reads the role's marker, creator, modifier and version itself and deletes on that version, and
-      // refuses in words (`trustWords`, delete-outcomes.js). It answers nothing on success — and nothing, too, when a re-send found the
-      // role already gone — so an answer is no receipt, and the role is proven gone by an exact read of its id (`absent`).
+      // refuses in words (`trustWords`, delete-outcomes.js). It answers nothing on success - and nothing, too, when a re-send found the
+      // role already gone - so an answer is no receipt, and the role is proven gone by an exact read of its id (`absent`).
       del: (sdk, item) => sdk.deleteSecurityRole(item.id),
       trustWords: true,
       // The read goes on to the end (paginate): the platform can answer an empty first page that names a next one, and that page alone
       // proves nothing. An answer the SDK still says is cut short (its non-enumerable `hasMore: true`, query-completeness.js) is no proof
-      // either — the role stays unresolved, never absent.
+      // either - the role stays unresolved, never absent.
       async confirmAbsent(sdk, item) {
         if (!FORM_GUID_RE.test(String(item.id))) return false;
-        const rows = await sdk.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
+        const rows = await familiesOf(sdk).records.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
         return Array.isArray(rows) && rows.length === 0 && hasMoreOf(rows) !== true;
       },
     },

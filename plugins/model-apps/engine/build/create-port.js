@@ -4,7 +4,7 @@
 // the lease's mint: each call opens one fresh create scope (engine/gates/create-run.js) beneath the lease's view, whose pins are its own
 // and released when it closes, and lends `work` two steps bound to the target, in order: `materialised({kind, id, artifact})` pins the
 // draft (local draft, then its body, then the pin) and only its success arms `pushArtifact(kind, id)`, sent once through the child's own
-// provision SDK — the workspace, language and headers the draft was read over, never the lease's SDK or the solution's; a fresh view's in its
+// provision SDK - the workspace, language and headers the draft was read over, never the lease's SDK or the solution's; a fresh view's in its
 // apply's refusal witness (`witness`, engine/gates/view-create-refusal.js). Another row, a push not armed, a second push or a step after
 // `work` settled is refused unsent; on exit the started steps are awaited and the child is sealed (drained, then closed). `work`'s answer
 // or failure passes unchanged: one after the push started stays unknown, never retried.

@@ -13,16 +13,17 @@ const { createPublicationBarrier, describeWithheld } = require('../../../../../p
 const { createFeatureSettlement, remedyFor } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { planViewReconcile, applyViewReconcile } = require('../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
 const { planChartReconcile, applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
 const { chartDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const view = (over = {}) => ({ entity: 'account', name: 'Declared view', activeOnly: false, columns: ['name'], reconcile: 'declared', ...over });
 const chart = (over = {}) => ({ entity: 'account', name: 'Declared chart', chartType: 'Column', groupBy: 'statecode', reconcile: 'declared', ...over });
-const failingReadBack = (sdk) => new Proxy(sdk, { get(t, p) {
-  if (p === 'fetchArtifact') return async () => { throw new Error('read failed'); };
+const failingReadBack = (sdk) => new Proxy(sdk, ownFamilies({ get(t, p) {
+  if (p === 'fetchArtifact' || p === FAMILIES) { const failing = async () => { throw new Error('read failed'); }; return p === FAMILIES ? familiesWith(t, { fetchArtifact: failing }) : failing; }
   return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
-} });
+} }));
 // A create whose request may have been stored but whose answer was lost (a connection reset).
 const lostWrite = (sdk) => new Proxy(sdk, { get(t, p) {
   if (p === 'pushArtifact') return async () => { throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' }); };

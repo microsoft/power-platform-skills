@@ -1,6 +1,6 @@
 'use strict';
 // The `stores.managedBindings` port: the FILE side of the managed binding store of record, as the writer (engine/ports/writer.js)
-// reaches it. The store's rules — what a record is, how it is read, validated, upgraded and decided on, and the text of every refusal —
+// reaches it. The store's rules - what a record is, how it is read, validated, upgraded and decided on, and the text of every refusal -
 // are engine/managed/managed-bindings.js createManagedBindings(store); this port answers only file facts and performs the file effects
 // those rules ask for, in the order they ask for them (the order is observable: scripts/tests/managed-bindings-store-pin.test.js).
 //
@@ -44,13 +44,13 @@
 // scripts/tests/helpers/memory-writer-host-stores.js. Conformance: engine/tests/port-conformance/managed-bindings.js (one table, run on
 // both).
 
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 
 const MANAGED_BINDINGS_STORE_METHODS = Object.freeze(['workspaceRoot', 'fingerprint', 'join', 'inspect', 'readText', 'writeAtomic', 'withLease',
   'epochHold', 'sha256Hex', 'uuid', 'clock', 'parseUrl', 'redact']);
 
 // WHEN THE STORE IS CHECKED. A writer is handed this store with its other ports, and a store that is not there at all is refused with
-// them, at once (every member named). Its MEMBERS are checked only where the build will use the store — an apply that opens it
+// them, at once (every member named). Its MEMBERS are checked only where the build will use the store - an apply that opens it
 // (engine/build/writer/entry.js, before any request; engine/build/writer/binding-groups.js, at the first opener that reads it): a dry
 // run, or an apply whose target keeps no store, never calls one, and a host whose store is shaped otherwise (or lacks a member) builds
 // there as it built before the store had these members.
@@ -115,6 +115,7 @@ const membersOf = (where, store) => takePorts(where, { stores: { managedBindings
 function holderOf(store) {
   let members;
   let missing;
+  let first;
   const take = (where) => {
     if (members === undefined && missing === undefined) {
       try {
@@ -122,11 +123,10 @@ function holderOf(store) {
       } catch (error) {
         if (!error || error.code !== PORT_MISSING) throw error;
         missing = error.ports;
+        first = { port: error.port, member: error.member };
       }
     }
-    if (missing !== undefined) {
-      throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: missing });
-    }
+    if (missing !== undefined) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing, first);
     return members;
   };
   // Once a build has taken the members they are kept, so nothing is left to ask.
@@ -135,7 +135,7 @@ function holderOf(store) {
 
 // Does the store hold every member as a plain function (a data property of it or of its prototypes)? Read by property descriptor, so
 // no getter runs and nothing is called: a store that answers yes cannot be refused, and the writer's entry need not ask whether the
-// build uses it (which reads the spec and the options) — the first opener that uses it takes the members there. A getter, a missing
+// build uses it (which reads the spec and the options) - the first opener that uses it takes the members there. A getter, a missing
 // member, or a store whose descriptors cannot be read answers no.
 const PLAIN = Symbol('every member a plain function, read without a getter');
 function plainlyComplete(store) {

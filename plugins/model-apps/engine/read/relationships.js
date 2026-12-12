@@ -13,22 +13,22 @@ const { labelFromDataverse, metadataEntityPath, singleLanguageText, validatedDow
 //
 // Derived from the CHILD ("referencing") side via `ManyToOneRelationships`, because that is how App
 // Spec indexes a 1:N: `referencing` is the table that carries the lookup column. Reading from the
-// parent side instead would miss the documented "bridge to a standard table" pattern — where the
+// parent side instead would miss the documented "bridge to a standard table" pattern - where the
 // parent is `systemuser`/`account` and is therefore never one of the downloaded entities, so its
-// metadata is never read — which references/app-spec-schema.md explicitly supports.
+// metadata is never read - which references/app-spec-schema.md explicitly supports.
 //
 // This deliberately does NOT use the SDK's `fetchEntityMetadata().relationships` projection, which
 // LIVE-MEASURED returns entries shaped:
 //   {"schemaName":"cfo_workorder_SyncErrors","type":"OneToMany","relatedEntity":"syncerror","relatedAttribute":"regardingobjectid"}
 // and is missing the facts this needs: (1) no `IsCustomRelationship`, and on a 3-table app 20
 // of 22 entries per table were platform plumbing (SyncErrors, AsyncOperations,
-// MailboxTrackingFolders, BulkDeleteFailures, …) that must not become spec relationships; (2) no
-// properly-cased lookup `SchemaName` — App Spec wants `cfo_CustomerId`, the projection lowercases
+// MailboxTrackingFolders, BulkDeleteFailures, ...) that must not become spec relationships; (2) no
+// properly-cased lookup `SchemaName` - App Spec wants `cfo_CustomerId`, the projection lowercases
 // to `cfo_customerid`. The vendored SDK (8930278f) projection does include ManyToMany entries, so
-// that is no longer a reason to avoid it — (1) and (2) still are, and this read also needs the
+// that is no longer a reason to avoid it - (1) and (2) still are, and this read also needs the
 // cased lookup SchemaName the projection does not carry.
 //
-// Returns { relationships, skipped } — `skipped` feeds the not-round-tripped report so a
+// Returns { relationships, skipped } - `skipped` feeds the not-round-tripped report so a
 // relationship this cannot express is DECLARED missing rather than silently absent, which was the
 // whole complaint in #567.
 //
@@ -83,12 +83,12 @@ function mediaRelationshipKeys(entities) {
 // the emitted notes and winners do not depend on response timing.
 //
 // A failed read is captured as `{ error }` (the caught value itself) rather than as text, so the
-// ordered pass below words the note from it exactly as the sequential loop did — including for a
-// rejection that is not an Error, where `e && e.message` reads as undefined — and never mistakes a
+// ordered pass below words the note from it exactly as the sequential loop did - including for a
+// rejection that is not an Error, where `e && e.message` reads as undefined - and never mistakes a
 // falsy rejection for "no failure".
 //
 // `mediaKeys` is the table's entry of mediaRelationshipKeys: a File or Image column's own relationship is dropped with the platform's
-// others, before the lookup read below — which it would otherwise cost a table that has no other custom relationship.
+// others, before the lookup read below - which it would otherwise cost a table that has no other custom relationship.
 async function readRelationshipMetadataForTable(sdk, logical, mediaKeys) {
   const lc = (s) => String(s || '').toLowerCase();
   const isMediaRelationship = (r) => !!mediaKeys && mediaKeys.has(`${lc(r.ReferencedEntity)}:${lc(r.ReferencingAttribute)}`);
@@ -96,7 +96,7 @@ async function readRelationshipMetadataForTable(sdk, logical, mediaKeys) {
   let rowsFailure = null;
   try {
     // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
-    // explicitly — a bare try/catch would turn a 403 into "this table has no relationships".
+    // explicitly - a bare try/catch would turn a 403 into "this table has no relationships".
     const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/ManyToOneRelationships`
       + '?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship');
     if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
@@ -142,9 +142,9 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   const lc = (s) => String(s || '').toLowerCase();
   const relationships = [];
   const skipped = [];
-  const seen = new Set(); // relationship SchemaName (lower) — a 1:N read from both ends, and every N:N, appears twice
+  const seen = new Set(); // relationship SchemaName (lower) - a 1:N read from both ends, and every N:N, appears twice
   const parentOk = new Map(); // logical -> can a rebuild target be relied on to have this table?
-  // The Dataverse Label of each stock parent, from the SAME read that decides whether it is stock — so
+  // The Dataverse Label of each stock parent, from the SAME read that decides whether it is stock - so
   // knowing what a rebuild would label a lookup to it costs no request. See `omitsDefaultLabel` below.
   const stockLabels = new Map(); // logical -> raw DisplayName
   const note = (name, entity, reason) => {
@@ -153,7 +153,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   };
 
   // A parent OUTSIDE the app is only safe to declare when a fresh rebuild target is guaranteed to
-  // have it — i.e. it is a stock table. A CUSTOM table this app does not include would not exist
+  // have it - i.e. it is a stock table. A CUSTOM table this app does not include would not exist
   // there, so declaring the relationship would turn a silent omission into a failed build.
   // Three OUTCOMES, deliberately kept apart: the parent is in the app or is a stock table
   // ('rebuildable'); it is a confirmed custom table this app omits ('custom'); or its metadata could
@@ -182,7 +182,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   // omitting is a claim about what a rebuild writes.
   //   * a parent IN the app: its downloaded displayName, string or map, compared whole;
   //   * a STOCK parent: its label in the one language the lookup's label is written in;
-  //   * the OLD DEFAULT an earlier build left on the column — the parent's logical name — is omitted too. It is an
+  //   * the OLD DEFAULT an earlier build left on the column - the parent's logical name - is omitted too. It is an
   //     identifier, never a label anyone chose, and an explicit label is never repaired on a
   //     rebuild: writing it out would carry the defect through download -> edit -> rebuild for good,
   //     where leaving it out lets the rebuild repair it (the data-model phase's lookup label repair). The
@@ -197,11 +197,11 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   // that was carried before, and every label that is carried keeps its language. With no authoring language every label is written
   // without its language, as before, so the text comparison alone decides, as before.
   const authoring = normalizeLanguageCode(languageCode);
-  // What a rebuild writes on a lookup that sets no label, as { LCID: text } — the label the build sends (lookupLabelFor) in the language
+  // What a rebuild writes on a lookup that sets no label, as { LCID: text } - the label the build sends (lookupLabelFor) in the language
   // it sends it in (host/entity-provision.js, relationships): a parent in the app gives its downloaded displayName, a map as it is and a
   // plain string in the authoring language (the language a rebuild of this spec resolves, labelFromDataverse); a stock parent gives the
   // label the build reads for it in that language (pickLabel, as engine/features/tables/lookup-labels.js makeTableLabelReader reads it), written in that
-  // language — assuming, as the text comparison always has, that the target labels its stock tables as this environment does. Undefined
+  // language - assuming, as the text comparison always has, that the target labels its stock tables as this environment does. Undefined
   // for a name derived from the table's (lookupLabelFor's last step), which is no label a lookup holds.
   const rebuildsAs = (referenced, stockRaw) => {
     const live = stockRaw ? pickLabel(stockRaw, authoring) : null;
@@ -226,14 +226,14 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   for (const { logical, rows, rowsFailure, lookups, manyToManyRows, manyToManyFailure } of captured) {
     if (rowsFailure) {
       // Report rather than swallow: "no relationships" and "the query failed" must not look alike.
-      // `rows` stays null so the 1:N block below is skipped, but the N:N read still runs — an
+      // `rows` stays null so the 1:N block below is skipped, but the N:N read still runs - an
       // earlier version `continue`d here, which meant a failed 1:N read ALSO skipped the N:N read
       // silently, leaving any N:N both unreconstructed and unmentioned.
       note('(all)', lc(logical), `their metadata could not be read (${rowsFailure.error && rowsFailure.error.message})`);
     }
 
     // POLYMORPHIC lookups. One lookup column that targets several tables surfaces as SEVERAL
-    // relationships sharing ONE ReferencingAttribute — LIVE-MEASURED, `cfo_billto` with
+    // relationships sharing ONE ReferencingAttribute - LIVE-MEASURED, `cfo_billto` with
     // Targets ["account","contact"] produced BOTH `cfo_cfo_workorder_account` and
     // `cfo_cfo_workorder_contact`. relationships[] has exactly one `referenced` per lookup, so
     // emitting both would declare the same lookup schema name twice and the rebuild would fail
@@ -277,7 +277,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
       const deployed = r.SchemaName;
       // `existing: true` for the reason the recovered TABLES carry it (#587 item 6): nothing here can
       // prove this app created the relationship, and a teardown that deleted it would take the lookup
-      // column — and its data — off a table that teardown otherwise retains. A rebuild still creates a
+      // column - and its data - off a table that teardown otherwise retains. A rebuild still creates a
       // missing one; only teardown reads the flag.
       const rel = { type: 'OneToMany', referenced, referencing, lookup, existing: true };
       adoptDeployedName(rel, deployed, auto, publisherPrefix, prefixUnknown, referencing, warn);
@@ -285,7 +285,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
     }
 
     // The N:N rows were read above; the processing stays inside the same try as before, so a failed
-    // read — or anything thrown while processing — is still reported as the N:N metadata being unreadable.
+    // read - or anything thrown while processing - is still reported as the N:N metadata being unreadable.
     try {
       if (manyToManyFailure) throw manyToManyFailure.error;
       for (const r of manyToManyRows) {
@@ -321,8 +321,8 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
 // Render the relationships this download could NOT express in relationships[] (#567).
 //
 // Deliberately NOT folded into `notRoundTrippedSummary`. That report describes classes this download
-// does not reconstruct AT ALL and whose members are all recorded under `descriptionInventory` — both
-// of its standing sentences ("this download does not reconstruct …", "They are NOT lost: every one
+// does not reconstruct AT ALL and whose members are all recorded under `descriptionInventory` - both
+// of its standing sentences ("this download does not reconstruct ...", "They are NOT lost: every one
 // is listed under descriptionInventory") would be FALSE for relationships, which are now
 // reconstructed apart from specific, individually-explained exceptions. A report whose value is that
 // its claims are true cannot be extended with a claim that is not.
@@ -331,9 +331,9 @@ function relationshipsSkippedWarning(skipped) {
   const lines = [
     `NOTE: ${skipped.length} relationship(s) could not be expressed in relationships[] and are absent from the rebuildable spec.`,
     '  They remain on the deployed app, so rebuilding into THIS environment leaves them untouched. Rebuilding into a',
-    '  DIFFERENT environment will NOT recreate them — re-declare or re-create the ones you need there.',
+    '  DIFFERENT environment will NOT recreate them \u2014 re-declare or re-create the ones you need there.',
   ];
-  for (const s of skipped) lines.push(`    - ${s.entity}: ${s.name} — ${s.reason}`);
+  for (const s of skipped) lines.push(`    - ${s.entity}: ${s.name} \u2014 ${s.reason}`);
   return `${lines.join('\n')}\n`;
 }
 

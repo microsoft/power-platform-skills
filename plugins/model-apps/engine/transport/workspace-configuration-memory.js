@@ -2,7 +2,7 @@
 // The SDK workspace never holds sensitive configuration at rest (#846, #847): engine/transport/sensitive-configuration.js keeps the
 // environment-variable and connection-reference copies in memory and refuses a legacy copy it cannot prove clean; its header says
 // why and how. This module re-exports it, and adds the two listings of a file-backed storage's folders (only names, never content),
-// which read the folders through the `files` port the caller hands in — `readdirEntries(dir)`, the entries of a folder as
+// which read the folders through the `files` port the caller hands in - `readdirEntries(dir)`, the entries of a folder as
 // { name, isFile() }, throwing an error whose `code` is 'ENOENT' for a folder that is absent (scripts/host/node/state-files.js on
 // Node). scripts/host/workspace-configuration-memory.js is its
 // Node binding, whose callers keep the one-argument listings they had.

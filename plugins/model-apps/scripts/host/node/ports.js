@@ -15,8 +15,8 @@
 // Each key is made the first time it is read from a set, and the set keeps it: a set's `.files` is one object however often it is
 // read, and requiring this file, or calling nodePorts, loads no adapter. Not every key is composed here: `scratch`
 // (ports/scratch.js) reaches child_process through the folder's access rule, so composing it would make every importer of this file
-// reach it; a host or binding that needs a scratch folder requires its module. Adding a key — the module, the line here, and the
-// split record — is described once, in docs/architecture/guardrails.md, "Adding a Node port key"; follow it there.
+// reach it; a host or binding that needs a scratch folder requires its module. Adding a key - the module, the line here, and the
+// split record - is described once, in docs/architecture/guardrails.md, "Adding a Node port key"; follow it there.
 const KEYS = Object.freeze({
   clock: () => require('./ports/clock.js').clockPort(),
   entropy: () => require('./ports/entropy.js').entropyPort(),
@@ -40,7 +40,7 @@ const GIVEN = Object.freeze({
 /**
  * @param {{ fs?: object | null, leaseHelpersNow?: boolean, languageReads?: { load: Function, request: Function } }} [options] `fs`: a caller's own fs-shaped object for the `files` port
  *   (tests); taken whenever it is given, `null` included (state-files.js). `leaseHelpersNow`: the `locks` port takes the lease helpers
- *   in this call rather than at their first use — for a module that took them when it loaded, so the release in a lease's `finally`
+ *   in this call rather than at their first use - for a module that took them when it loaded, so the release in a lease's `finally`
  *   runs the helper taken then even if the store module's export is replaced afterwards (state-locks.js). `languageReads`: see GIVEN
  */
 function nodePorts({ fs, leaseHelpersNow = false, languageReads } = {}) {

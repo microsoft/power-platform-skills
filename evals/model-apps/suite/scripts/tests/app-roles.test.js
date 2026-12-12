@@ -168,6 +168,57 @@ test('appRoleIdsFor stops at the page limit: a service that answers a new link o
   assert.deepStrictEqual(got.roleIds, Array(MAX_PAGES).fill(ROLE_A.toLowerCase()));
 });
 
+// verify's read is of the WHOLE list, every page, whatever page one already holds: an unread page could hold a row the read would
+// have refused, so a read that stopped early could pass where reading on fails. A later page's row of an id already read is read
+// again (the list is kept as the service answered it), and a role on the LAST page is found. Naming roles changes nothing: the
+// function takes no such argument.
+const ROLE_C = '00000000-0000-4000-8000-0000000000cc';
+test('appRoleIdsFor reads every page: a later duplicate and a role on the last page are read, a role on page one stops nothing', async () => {
+  const pages = [[{ roleid: ROLE_C }], [{ roleid: ROLE_A }], [], [{ roleid: ROLE_C }, { roleid: ROLE_B }]];
+  const whole = [ROLE_C, ROLE_A.toLowerCase(), ROLE_C, ROLE_B.toLowerCase()];
+  for (const asked of [[], [[ROLE_C]], [[ROLE_A, ROLE_C]]]) {
+    const sdk = pagedSdk(pages);
+    assert.deepStrictEqual(await appRoleIdsFor(sdk, 'contoso_app', ...asked), { ok: true, roleIds: whole }, JSON.stringify(asked));
+    assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute', 'getAbsolute'], JSON.stringify(asked));
+  }
+  assert.strictEqual(appRoleIdsFor.length, 2);
+});
+
+// A continuation cut after page two: the ids of BOTH pages read are kept, and the answer says why the list is incomplete.
+test('appRoleIdsFor: an interrupted continuation keeps the ids of every page read and says why', async () => {
+  const sdk = pagedSdk([[{ roleid: ROLE_A }], [{ roleid: ROLE_B }], [{ roleid: ROLE_C }]]);
+  const own = sdk.dataverse.getAbsolute;
+  sdk.dataverse.getAbsolute = async (url) => { const page = await own(url); return /skiptoken=2$/.test(url) ? { status: 403, headers: {}, body: { error: { message: 'denied' } } } : page; };
+  assert.deepStrictEqual(await appRoleIdsFor(sdk, 'contoso_app'), {
+    ok: true,
+    roleIds: [ROLE_A.toLowerCase(), ROLE_B.toLowerCase()],
+    incomplete: 'the association rows: HTTP 403: denied',
+  });
+  assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute']);
+});
+
+// A row whose role id cannot be made a string (as JSON can answer it: { "roleid": { "toString": null } }) fails the read, as it always
+// has — but only once every page was read: the requests sent and the answer are those of the read that gathered every page before it
+// looked at an id, wherever the row is. A failure found on page one sends the later pages all the same.
+test('appRoleIdsFor: a row that names no readable role fails the read after every page was read, as before', async () => {
+  const bad = JSON.parse('{"roleid":{"toString":null}}');
+  for (const at of [0, 1, 2]) {
+    const pages = [[{ roleid: ROLE_A }], [{ roleid: ROLE_B }], [{ roleid: ROLE_C }]];
+    pages[at].push(bad);
+    const sdk = pagedSdk(pages);
+    assert.deepStrictEqual(await appRoleIdsFor(sdk, 'contoso_app'), { ok: false, reason: 'Cannot convert object to primitive value' }, `page ${at + 1}`);
+    assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute'], `page ${at + 1}`);
+  }
+});
+
+// The managed download's read is not verify's: there a role missing from the answer is WRITTEN as `appAccess: false`, so it reads
+// every page whatever it has already read.
+test('appRoleIdsComplete reads every page of the association, with each role already on page one', async () => {
+  const sdk = pagedSdk([[{ roleid: ROLE_A }, { roleid: ROLE_B }], [], [{ roleid: ROLE_A }]]);
+  assert.deepStrictEqual(await roles.appRoleIdsComplete(sdk, 'contoso_app'), { ok: true, roleIds: [ROLE_A.toLowerCase(), ROLE_B.toLowerCase(), ROLE_A.toLowerCase()] });
+  assert.deepStrictEqual(sdk.calls.map((c) => c.method), ['get', 'getAbsolute', 'getAbsolute']);
+});
+
 // --- the read the design document makes -----------------------------------------------------------------------------------------------
 
 test('appRolesOf finds the app in the SAVED layer — the SDK\u2019s own lookup, which finds a draft — and lists its roles, by name', async () => {

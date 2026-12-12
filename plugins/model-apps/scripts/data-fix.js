@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 // Bulk data repair of existing rows: plan (GET-only), apply an approved plan, resume its notAttempted rows, revert.
-// host/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
-// the filter text — go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
+// host/data-fix-runner.js holds the rules; this is the command line around it. Business values - before/after, row names,
+// the filter text - go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
 // digests and paths. This plugin sends no telemetry from this command.
 //
 // Exit status: 0 only when the operation made every planned change (`operation.status` repaired / reverted /
 // nothingToWrite / nothingToRevert), or for a plan or a revert review, which write nothing. Any other operation status
-// — unknown, failed, conflicted, partial, unverified, unrevertible — exits 1 with the same JSON: a repair that kept
+// - unknown, failed, conflicted, partial, unverified, unrevertible - exits 1 with the same JSON: a repair that kept
 // another maker's change or stopped part-way is not a success, and neither is a revert that left a write it cannot undo
 // (a row whose outcome is unknown, or one written without the token a revert needs), even though everything it did is
 // recorded and can be resumed or reverted.
@@ -44,11 +44,11 @@ const VERBS = {
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${message}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 
-// The request the SDK plans: a JSON file (rows mode needs one — each row's id and set), or the four filter flags.
+// The request the SDK plans: a JSON file (rows mode needs one - each row's id and set), or the four filter flags.
 function requestOf(flags) {
   if (flags.request) {
     if (flags.table || flags.filter || flags.set || flags['max-rows']) throw new runner.DataFixRunnerError('DATA_FIX_REQUEST_INVALID', '--request replaces --table, --filter, --set and --max-rows.');

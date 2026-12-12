@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordDownload, hostAnswering, runInNode, stagedBytes } = require('./helpers/app-read-replay.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 
 const NOTHING_STAGED = { fragments: null, tree: {}, spec: null, baseline: null, unpublished: 0 };
 const FORGED = 'appmodules?$select=appmoduleid&$skiptoken=%3Ccookie%20pagenumber%3D%222%22%2F%3E';

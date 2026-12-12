@@ -5,23 +5,23 @@
 //   the transport  `createCheckedTransport(client, { policy })` is the HttpClient the SDK is made over. Its `get` snapshots the
 //                  request (the options become frozen own data, read once; an accessor, a symbol key or an option other than
 //                  `headers` is refused), asks the session's read policy (read-policy.js `admitCall`) whether that snapshot is one
-//                  of the admitted read shapes, and hands the client the SNAPSHOT — so what the client signs and sends, on every
+//                  of the admitted read shapes, and hands the client the SNAPSHOT - so what the client signs and sends, on every
 //                  attempt, is what was screened. `post`, `patch` and `delete` stay present (the SDK refuses a client without them)
 //                  and refuse by name; `put`, `postRaw` and `patchRaw` are absent, so the SDK never plans a write it could only
 //                  attempt. The same policy is checked again on every attempt at the final send (run-transport.js `openSession`):
 //                  this layer gives the early, named refusal; that one is the authority. A continuation is followed only when the
 //                  page before it, of the same chain and logical call, issued it (continuation-chain.js), once.
 //   the facade     `readOnlyFacade(sdk)` is what the operation holds: a frozen, null-prototype object with exactly the approved
-//                  read surface (READ_MODEL_APP_SURFACE), each member bound at construction to the SDK's OWN data property —
+//                  read surface (READ_MODEL_APP_SURFACE), each member bound at construction to the SDK's OWN data property -
 //                  never an inherited one, never a getter. No `dataverse.post`, no `withTransport`, no `dispose`, no `then`. What a
 //                  member answers is handed over only as an OWNED COPY of plain data (objects, arrays, text, numbers, booleans,
 //                  null, bytes as a fresh Uint8Array): a function, an accessor, a Date, a class instance or any other object
 //                  anywhere in it is refused (SESSION_RESULT_UNAPPROVED), and a failure is handed over as an error made here with
-//                  the failure's primitive fields only — so no client, SDK or view can ride out on a result or an error. A surface
+//                  the failure's primitive fields only - so no client, SDK or view can ride out on a result or an error. A surface
 //                  other than the approved one is refused by name (SESSION_SURFACE_UNAPPROVED): a declaration cannot widen what it
 //                  is handed.
 //                  What a member is called WITH is admitted the same way, per member (ARGUMENT_SHAPES): text where it takes text,
-//                  and options only as an owned, frozen copy of this realm's plain data — no argument list is forwarded as it
+//                  and options only as an owned, frozen copy of this realm's plain data - no argument list is forwarded as it
 //                  came, and one of another shape is refused before the SDK is called (SESSION_ARGUMENT_UNAPPROVED).
 // The realm rule for the sdk port (ports/sdk.js) is what makes the owned copy possible: a member's answer is data of the engine's
 // realm, from an SDK in this realm or a host adapter that marshalled it. It is ENFORCED here, not assumed: the copy is made with
@@ -29,7 +29,7 @@
 // identity before any member of it is read (SESSION_RESULT_UNAPPROVED). The general clone, used where a host's plain data of
 // another realm is meant to be copied, is unchanged.
 // What this module assumes of an sdk-port object's identity, and why each holds under that rule: a member's answer is waited on
-// only when its prototype IS this realm's Promise.prototype (support/teardown.js isNativePromise) — a promise of another realm is
+// only when its prototype IS this realm's Promise.prototype (support/teardown.js isNativePromise) - a promise of another realm is
 // not awaited but copied, and so refused; a result's prototypes are compared with this realm's Object, Array and Uint8Array
 // prototypes, as above; nothing else (no `instanceof`, no `constructor`) is read of what the SDK answers. A failure is read
 // through its own descriptors only, whatever its realm, and only its primitive fields are kept.
@@ -40,12 +40,12 @@ const { scopeOf, transferRequestScope } = require('../context/request-scope.js')
 const { recarry, refusingEntry, CALL_ENTRY, LAYER, mintLayer, forwardFrom } = require('../context/scope-lineage.js');
 const { pathOnly } = require('../support/readonly-operations.js');
 const { READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED } = require('./read-policy.js');
-const { clonePlain } = require('../support/clone.js');
+const { clonePlain, recordOf, READ_RESULT_LIMITS } = require('../support/clone.js');
 const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
 const { createContinuationChains } = require('./continuation-chain.js');
 const { TEARDOWN_PLAN_SURFACE, withoutMarks } = require('./teardown-read-shapes.js');
-const { ownRequestClientOf } = require('./dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { ownRequestClientOf } = require('./dataverse-requests.js'); const { memberAt } = require('../support/sdk-families.js'); // the engine's Dataverse requests, as the SDK's own request call; the SDK's members where it places them
 
 const SESSION_CLOSED = 'SESSION_CLOSED';
 const SURFACE_INCOMPLETE = 'READ_ONLY_SURFACE_INCOMPLETE';
@@ -63,7 +63,7 @@ const READ_MODEL_APP_SURFACE = Object.freeze({
   dataverse: Object.freeze(['apiUrl', 'get', 'getAbsolute']),
 });
 // What a theme capture's child scope is handed (engine/features/app/app-theme.js downloadAppTheme): the SDK's one theme read and
-// the strict logo lookup through the Dataverse client's `get` — seen through that scope, issued and revoked by it, and nothing else.
+// the strict logo lookup through the Dataverse client's `get` - seen through that scope, issued and revoked by it, and nothing else.
 const THEMED_READ_SURFACE = Object.freeze({
   members: Object.freeze(['getAppTheme']),
   dataverse: Object.freeze(['get']),
@@ -85,8 +85,8 @@ const OPERATION_SURFACES = Object.freeze(Object.assign(Object.create(null), {
 }));
 
 // What each member of the surfaces is called with, in order: `text` a string, required; `options` absent (undefined) or a plain
-// object of this realm's data — the query options of queryRecords, a list's filter, a page read's `{ overwrite }`, a Web API read's
-// `{ headers }` — copied, frozen and bounded (no bytes), so the SDK is handed the engine's own copy, read once. More arguments, a
+// object of this realm's data - the query options of queryRecords, a list's filter, a page read's `{ overwrite }`, a Web API read's
+// `{ headers }` - copied, frozen and bounded (no bytes), so the SDK is handed the engine's own copy, read once. More arguments, a
 // missing text or one of another shape is refused before the member is called.
 const TEXT = 'text';
 const OPTIONS = 'options';
@@ -150,7 +150,7 @@ function admitMeasured(rule, name, args, boundApp, makeError) {
   return null;
 }
 
-// The value of an own data property, or undefined — never a getter's answer, never an inherited value.
+// The value of an own data property, or undefined - never a getter's answer, never an inherited value.
 function ownValue(owner, name) {
   if (owner === null || (typeof owner !== 'object' && typeof owner !== 'function')) return undefined;
   const descriptor = Object.getOwnPropertyDescriptor(owner, name);
@@ -215,7 +215,7 @@ function createTracker() {
  * fault (gates/session-fault.js), which a caller that swallows the rejection cannot undo.
  * `entry(options, layer)`, when given, is a gate run's entry check (gates/gate-run.js `entryRefusal`): the refusal (an Error) of a call
  * whose options carry no held ticket of the run on its own call's carrier, handed to this client (`layer`, its identity), or null
- * — the edge then taken, so nothing read before the GET is handed to `client` can hand the carrier on; asked first, and refused
+ * - the edge then taken, so nothing read before the GET is handed to `client` can hand the carrier on; asked first, and refused
  * as a GET refused here.
  * @param {{ makeError: (code: string, message: string) => Error, policy: { admitCall(scope: unknown, request: object): void },
  *   refusedRead?: (scope: unknown, url: string) => void, refused?: (scope: unknown, error: Error) => void }} options
@@ -317,24 +317,24 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
 // object is refused (SESSION_RESULT_UNAPPROVED), and so is anything a Proxy's trap throws while it is copied. Bounded, so a
 // result that never ends cannot hold the operation: no read of a model app comes near either bound. An object with NO prototype is
 // refused too (`nullPrototype: false`): nothing about it names its realm, so it cannot be proven to be data of this realm, which
-// the sdk port's realm rule requires (ports/sdk.js) — the SDK's results are JSON-shaped, and an adapter marshals into ordinary
+// the sdk port's realm rule requires (ports/sdk.js) - the SDK's results are JSON-shaped, and an adapter marshals into ordinary
 // objects. Only here: the clone keeps a null-prototype object everywhere else.
-const RESULT_BOUND = Object.freeze({ maxDepth: 1000, maxNodes: 5_000_000, ownRealm: true, nullPrototype: false });
+const RESULT_BOUND = Object.freeze({ ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false });
 // The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a
 // non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
 const PAGE_MARK = 'hasMore';
-const NO_MARKS = Object.freeze([]);
-// The Dataverse client's raw reads: the only answers a surface's `answerMarks` are left out of (a delivered HTTP failure).
-const RAW_GETS = Object.freeze(['get', 'getAbsolute']);
+// The Dataverse client's raw reads: the only answers `answerMarks` are left out of (a delivered HTTP failure), and copied by `parsed`.
+const [RAW_GETS, NOT_RAW] = [Object.freeze(['get', 'getAbsolute']), Object.freeze({ marks: Object.freeze([]), bound: RESULT_BOUND })];
 
-function ownedResult(value, marks = NO_MARKS) {
-  if (!Array.isArray(value) || !Object.hasOwn(value, PAGE_MARK)) return clonePlain(withoutMarks(value, marks), RESULT_BOUND);
+function ownedResult(value, { marks, bound } = NOT_RAW) {
+  if (bound !== RESULT_BOUND) clonePlain(null, bound); // a raw read's record is checked first, before its answer is looked at
+  if (!Array.isArray(value) || !Object.hasOwn(value, PAGE_MARK)) return clonePlain(withoutMarks(value, marks), bound);
   const mark = Object.getOwnPropertyDescriptor(value, PAGE_MARK);
   if (!('value' in mark) || mark.enumerable || typeof mark.value !== 'boolean') throw new TypeError('the page mark is not a plain boolean');
   if (Object.getPrototypeOf(value) !== Array.prototype) throw new TypeError('an Array subclass, or an array of another realm, is not plain data');
   const keys = Reflect.ownKeys(value);
   const { length } = value;
-  // Its indices, 'length' and the mark — and nothing else; the length is checked against the bound before anything is made of it.
+  // Its indices, 'length' and the mark - and nothing else; the length is checked against the bound before anything is made of it.
   if (!Number.isSafeInteger(length) || length > RESULT_BOUND.maxNodes || keys.length !== length + 2) throw new TypeError('an array with a hole or another property');
   const items = new Array(length);
   for (let i = 0; i < length; i += 1) {
@@ -348,7 +348,7 @@ function ownedResult(value, marks = NO_MARKS) {
 }
 
 // What a failed read hands out: a fresh error made here, with the failure's code and message and its other own PRIMITIVE data
-// properties (the HTTP status, the Dataverse error code …) — never the error the SDK threw, whose `cause`, response or request
+// properties (the HTTP status, the Dataverse error code ...) - never the error the SDK threw, whose `cause`, response or request
 // may reach the client. Read through descriptors only (no getter runs, no toString is called); an error that cannot be read so,
 // a Proxy whose trap throws included, becomes a bare failure.
 const FAILURE_SKIPPED = new Set(['code', 'message', 'stack', 'cause']);
@@ -375,16 +375,16 @@ function ownedFailure(error, makeError) {
 
 // Calls an SDK member and answers a promise the session made, settled only with an owned copy or an owned error. Nothing the SDK
 // answered is assimilated: a promise's resolution reads `then` (a getter, a Proxy trap) and calls it, so an answer is waited on only
-// when it is a native promise of this realm — its prototype Promise.prototype, no own `then` or `constructor` (the two members
+// when it is a native promise of this realm - its prototype Promise.prototype, no own `then` or `constructor` (the two members
 // Promise.prototype.then would otherwise look up on it), and Promise.prototype.then applied to it by reference, which also checks it
-// is a real promise — and every other answer, a thenable included, is copied as it is (and so refused). Own symbol keys are allowed:
+// is a real promise - and every other answer, a thenable included, is copied as it is (and so refused). Own symbol keys are allowed:
 // the runtime marks promises with its own when async hooks are on. The copy is made before it is resolved, so what resolution
 // reads is the engine's own plain data. A synchronous throw is a failed read.
 //
 // `onSettle(failed, copy)`, when given, is told how the call ended IN THE TURN it settles, before the caller can see it: the facade
 // ends the call's logical scope there (what its page chains left behind is judged then), with no turn added to the caller's chain
 // and the SDK's own promise never wrapped. A throw from it is a failed read.
-function ownedCall(invoke, makeError, onSettle = null, refused = (error) => error, marks = NO_MARKS) {
+function ownedCall(invoke, makeError, onSettle = null, refused = (error) => error, raw = NOT_RAW) {
   return new Promise((resolve, reject) => {
     const told = (failed, copy) => {
       if (onSettle === null) return null;
@@ -402,7 +402,7 @@ function ownedCall(invoke, makeError, onSettle = null, refused = (error) => erro
     const handOver = (value) => {
       let copy;
       try {
-        copy = ownedResult(value, marks);
+        copy = ownedResult(value, raw);
       } catch {
         const unapproved = refused(makeError(RESULT_UNAPPROVED, 'A read answered something other than plain data, which a read-only session does not hand out.'));
         reject(told(true, undefined) || unapproved);
@@ -446,7 +446,7 @@ const answersLink = (copy) => {
  * `revoke()`, and answering owned plain data only.
  *
  * With `calls` (the session root's logical calls of the run: `open()` answers `{ sdk, end(verdict) }`, the SDK as one new child
- * scope of the run sees it), every call is made in a LOGICAL CALL of its own — the identity its page chains belong to
+ * scope of the run sees it), every call is made in a LOGICAL CALL of its own - the identity its page chains belong to
  * (continuation-chain.js): a member call is one (the SDK's own pager runs inside it), and so is each raw `dataverse.get` /
  * `getAbsolute`. A raw pager that follows links itself declares its chain: `dataverse.chain()` answers a reader (`apiUrl`, `get`,
  * `getAbsolute`) whose calls share ONE logical call until a page answers no link or a call fails (collectionRows takes it when it is
@@ -457,9 +457,9 @@ const answersLink = (copy) => {
  * cannot open) is told to `refused(error)` when given, as it is refused: the session's fault (gates/session-fault.js).
  * @param {object} sdk
  * @param {{ makeError: Function, surface?: typeof READ_MODEL_APP_SURFACE, calls?: { open(): { sdk: object, end(verdict: string): void } },
- *   refused?: (error: Error) => void, boundApp?: string | null }} options
+ *   refused?: (error: Error) => void, boundApp?: string | null, parsed?: WeakSet<object> | null }} options
  *   `surface` may only be an approved one (READ_MODEL_APP_SURFACE, or THEMED_READ_SURFACE for a theme capture's child scope);
- *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it
+ *   `boundApp` is the app the host opened the run for, read only by a surface whose `calledWith` names a lookup of it; `parsed`, the session's record of what its client's JSON.parse made (run-transport.js), by which a raw read is copied without the slot probes - read (support/clone.js recordOf) only as an own property of the options as given (arguments[1], which the pattern takes apart), never inherited and no getter run; absent or null, no record; anything but a WeakSet, an own accessor included, refuses every raw read
  * @returns {{ facade: object, revoke(): void, busy(): number, settled(): Promise<void> }}
  */
 function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, calls = null, refused = null, boundApp = null, linkRefusal = null } = {}) {
@@ -478,8 +478,8 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     return fn;
   };
   // Each member as the SDK `of` offers it: [function, receiver]. Read at construction from `sdk` (a member it lacks is refused now,
-  // and what is read then is what a call with no logical calls uses — a later swap changes nothing), and from each call's own SDK.
-  const memberOf = (name) => (of) => [bind(of, name, name), of];
+  // and what is read then is what a call with no logical calls uses - a later swap changes nothing), and from each call's own SDK.
+  const memberOf = (name) => (of) => { const found = memberAt(of, name); if (found === undefined) throw missing(name); return found; }; // where the SDK DECLARES it (sdk-families.js memberAt): own data read once, called on its owner
   // Bound from an OWN request port's client (dataverse-requests.js), else from its own `dataverse`; the raw member is checked first.
   const readerOf = (name) => (of) => {
     const raw = ownValue(of, 'dataverse');
@@ -490,8 +490,8 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   // The preview's settings are the surface's OWN data, never inherited: a value planted on Object.prototype must not hand app.read's
   // surface, which declares neither, marks to leave out or argument rules. The marks are left out of a raw GET's answer only
   // (RAW_GETS): a member such as queryRecords hands rows to its caller, which would read a failure seen as data as "no rows".
-  const [answerMarks, calledWith] = [ownValue(surface, 'answerMarks') || NO_MARKS, ownValue(surface, 'calledWith')];
-  const run = (target, args, onSettle, marks) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, marks));
+  const [rawRead, calledWith] = [Object.freeze({ marks: ownValue(surface, 'answerMarks') || NOT_RAW.marks, bound: Object.freeze({ ...RESULT_BOUND, parsed: recordOf(arguments[1]) }) }), ownValue(surface, 'calledWith')];
+  const run = (target, args, onSettle, how) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, how));
   // One call in a logical call of its own, ended as `verdictOf(copy)` says when it succeeds.
   const inCall = ([pick, bound], name, given, verdictOf) => {
     if (revoked) return Promise.reject(closed());
@@ -499,8 +499,8 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     if (error) return Promise.reject(no(error));
     const unmeasured = admitMeasured(ownValue(calledWith, name), name, args, boundApp, makeError);
     if (unmeasured) return Promise.reject(no(unmeasured));
-    const marks = RAW_GETS.includes(name) ? answerMarks : NO_MARKS;
-    if (calls === null) return run(bound, args, null, marks);
+    const how = RAW_GETS.includes(name) ? rawRead : NOT_RAW;
+    if (calls === null) return run(bound, args, null, how);
     let opened;
     let target;
     try {
@@ -510,7 +510,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
       if (opened) opened.end('release');
       return Promise.reject(no(ownedFailure(error, makeError)));
     }
-    return run(target, args, (failed, copy) => opened.end(failed ? 'release' : verdictOf(copy)), marks);
+    return run(target, args, (failed, copy) => opened.end(failed ? 'release' : verdictOf(copy)), how);
   };
   const facade = Object.create(null);
   for (const name of surface.members) {
@@ -557,7 +557,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
           if (revoked) return Promise.reject(closed());
           const { args, error } = admitArguments(name, given, makeError);
           if (error) return Promise.reject(no(error));
-          if (calls === null) return run(bound, args, null, answerMarks);
+          if (calls === null) return run(bound, args, null, rawRead);
           let target;
           let mine = opened;
           try {
@@ -573,7 +573,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
             const verdict = failed ? 'release' : answersLink(copy) ? 'open' : 'complete';
             if (verdict !== 'open' && opened === mine) opened = null;
             mine.end(verdict);
-          }, answerMarks);
+          }, rawRead);
         };
       };
       // `release()`: the pager stopped before the end and says so (managed/later-pages.js); its open call ends as one that did.
@@ -596,5 +596,5 @@ module.exports = {
   createCheckedTransport, readOnlyFacade, READ_MODEL_APP_SURFACE, THEMED_READ_SURFACE, TEARDOWN_PLAN_SURFACE, OPERATION_SURFACES,
   MANAGED_READ_SURFACE, READ_ONLY_SESSION_WRITE_REFUSED: WRITE_REFUSED, SESSION_CLOSED, READ_ONLY_SURFACE_INCOMPLETE: SURFACE_INCOMPLETE,
   SESSION_SURFACE_UNAPPROVED: SURFACE_UNAPPROVED, SESSION_RESULT_UNAPPROVED: RESULT_UNAPPROVED, SESSION_READ_FAILED: READ_FAILED,
-  SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES,
+  SESSION_ARGUMENT_UNAPPROVED: ARGUMENT_UNAPPROVED, ARGUMENT_SHAPES, recordOf,
 };

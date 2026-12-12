@@ -11,8 +11,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 235 | ~22,500 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 695 | ~171,300 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 242 | ~24,200 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 720 | ~179,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -23,10 +23,10 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 185 | ~16,900 |
+| `scripts/host/` | 192 | ~18,400 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,300 |
-| `scripts/host/node/ports/` | 15 | ~290 |
+| `scripts/host/node/ports/` | 15 | ~340 |
 | `scripts/lib/telemetry/` | 19 | ~3,000 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |
 
@@ -46,6 +46,7 @@ its source, so a change here is copied there in the same change.
 - `engine/contract/odata.js`
 - `engine/contract/output-redaction.js`
 - `engine/contract/token-bytes.js`
+- `engine/contract/token-shapes.js`
 - `engine/contract/token-spellings.js`
 - `engine/contract/utf8-stream.js`
 - `engine/features/pages/source-literals.js`
@@ -57,6 +58,7 @@ its source, so a change here is copied there in the same change.
 - `engine/support/required-ports.js`
 - `engine/support/token-scrub.js`
 - `engine/support/url-facts.js`
+- `engine/support/url-query.js`
 - `engine/support/utf8.js`
 - `engine/transport/answer-evidence.js`
 - `engine/transport/http-client.js`
@@ -70,13 +72,14 @@ its source, so a change here is copied there in the same change.
 - `scripts/host/interaction-mode.js`
 - `scripts/host/output-redaction.js`
 - `scripts/host/process-runner.js`
+- `scripts/host/raw-post-send.js`
 - `scripts/host/sdk-http-client.js`
 - `scripts/lib/telemetry/ikey.json`
 - `scripts/lib/telemetry/skill-completed.js`
 - `scripts/resolve-interaction-mode.js`
 - `scripts/vendor/.gitattributes`
+- `scripts/vendor/cds-maker-sdk.core.cjs`
 - `scripts/vendor/cds-maker-sdk.provenance.json`
-- `scripts/vendor/cds-maker-sdk.v2.core.cjs`
 
 ## Every file under scripts/
 
@@ -97,45 +100,45 @@ else, tracked or new, whatever this doc says.
 
 | Folder | Tier | Modules | Lines |
 |---|---:|---:|---:|
-| `(root files: the facade)` | top | 13 | ~2,800 |
-| `engine/operations/` | 7 | 39 | ~4,300 |
-| `engine/build/` | 6 | 86 | ~21,100 |
-| `engine/data/` | 6 | 2 | ~710 |
-| `engine/read/` | 6 | 23 | ~5,500 |
+| `(root files: the facade)` | top | 14 | ~3,400 |
+| `engine/operations/` | 7 | 43 | ~4,800 |
+| `engine/build/` | 6 | 92 | ~23,200 |
+| `engine/data/` | 6 | 2 | ~730 |
+| `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,700 |
 | `engine/verify/` | 6 | 27 | ~6,200 |
 | `engine/features/ai/` | 5 | 1 | ~80 |
-| `engine/features/app/` | 5 | 29 | ~9,100 |
+| `engine/features/app/` | 5 | 29 | ~9,200 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
 | `engine/features/commands/` | 5 | 7 | ~2,300 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
 | `engine/features/dashboards/` | 5 | 9 | ~3,400 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
-| `engine/features/pages/` | 5 | 39 | ~15,800 |
+| `engine/features/pages/` | 5 | 39 | ~15,900 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
-| `engine/features/security/` | 5 | 3 | ~250 |
+| `engine/features/security/` | 5 | 4 | ~460 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
-| `engine/features/tables/` | 5 | 19 | ~7,100 |
+| `engine/features/tables/` | 5 | 21 | ~7,300 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
-| `engine/managed/` | 4 | 54 | ~16,400 |
+| `engine/managed/` | 4 | 54 | ~16,500 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 14 | ~2,500 |
-| `engine/transport/` | 2 | 36 | ~8,500 |
+| `engine/transport/` | 2 | 40 | ~9,600 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 96 | ~16,500 |
-| `engine/ports/` | 0 | 29 | ~4,900 |
-| `engine/support/` | 0 | 44 | ~4,200 |
+| `engine/contract/` | 0 | 98 | ~17,000 |
+| `engine/ports/` | 0 | 29 | ~5,000 |
+| `engine/support/` | 0 | 48 | ~5,600 |
 | `engine/pages/` | side | 2 | ~70 |
-| `engine/profiles/` | side | 1 | ~20 |
+| `engine/profiles/` | side | 1 | ~30 |
 
 The folder decides the row: a module is counted where it lives, and its tier is the one ENGINE_GRAPH_RULES gives the
 folder (see guardrails.md).
 
 ## The vendored SDK boundary
 
-`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
+`scripts/vendor/cds-maker-sdk.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
 `scripts/vendor/cds-maker-sdk.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see
 `scripts/vendor/cds-maker-sdk.provenance.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the call shape of the retired SDK
 the scripts still use (`engine/transport/sdk-facade.js`). The adapters require Node's `fs`, so every module that reaches the SDK
@@ -145,12 +148,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1001
+- Modules whose require closure reaches the SDK: 58 of 1033
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 780 of 1001.
+- Modules whose require closure reaches no hard I/O built-in: 809 of 1033.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

@@ -2,7 +2,7 @@
 // The ports of the page commands (engine/features/pages/page-commands.js): data only, one set per command, so each command takes exactly
 // the members it uses. A member that is asked about the environment returns a promise; the files members are synchronous and throw a
 // refusal as the file system (or the safe write it stands for) throws it, with its `code`.
-//   environment — the page backend the command line made (host/genpage-sdk.js), each member its method of the same name:
+//   environment - the page backend the command line made (host/genpage-sdk.js), each member its method of the same name:
 //     enumerateEnv()                       every page of the environment: { ok, pages: [{ pageId, name }] } or { ok: false, code, error };
 //     enumeratePages(appId, options)       the pages in an app's navigation, published or saved: { ok, pages: [{ pageId, name }] } or a refusal;
 //     read(pageId)                         one page whole (its files, name and configuration), thrown when it cannot be read;
@@ -11,7 +11,7 @@
 //     placeInApp(appId, plan) / removeFromApp(appId, pageId, options) / delete(pageId, options)   the backend's writes, each answering
 //                                          what it did or throwing what it knows of it;
 //     compilerRefresh(input)               the compiler refresh of one page (host/compiler-refresh.js) over that backend.
-//   files — the maker's disk:
+//   files - the maker's disk:
 //     resolve(p) / dirname(p) / join(folder, name)   `p` made absolute against the working folder / its folder / a path in a folder;
 //     isThere(p)                           whether ANY entry is at `p` (lstat: a dangling link is there);
 //     outputFolder(p, options)             the folder made safe to write in (host/safe-fs.js assertSafeOutputDir), its real path;

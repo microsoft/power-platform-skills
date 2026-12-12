@@ -141,12 +141,19 @@ async function todays(spec) {
 // The engine's plain Dataverse requests then went through the SDK's own request call (engine/transport/dataverse-requests.js), which
 // makes more promises for each: 77, 82, 53 and 24 more turns, the same on Node 24 and Node 26, with the same requests, reads, order
 // and rows.
+// Reads moved when an apply that grants came to need the read-only grant admission's verdict (engine/build/grant-admission.js): the
+// writer's entry and its build driver each ask whether the build grants, reading `opts.apply` then `opts.phases` (engine/support/stages.js
+// grantsInBuild asks the phases first, so a build whose phases leave security out reads nothing of its spec there): two reads more at each,
+// with the same turns, requests, order and rows.
+// Reads moved again when the ambient entry came to refuse an apply that grants before its body runs (engine/build/entry-pair.js
+// ambientGrantRefusal): it reads `opts.apply`, then `spec.personas` and `spec.roleGrants`, three reads more at its start, with the same
+// turns, requests, order and rows.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: 'a6cdfd5977c28d71', turns: 3992, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: 'a6cdfd5977c28d71', turns: 4015, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: 'c2dc3e652a202a00', turns: 3796, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: '22a4d46287c7134e', turns: 3705, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: '69deb2c45b808eb1', turns: 3992, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4015, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3796, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3705, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

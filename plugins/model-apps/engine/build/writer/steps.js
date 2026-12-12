@@ -73,10 +73,10 @@ const BUILD_STEPS = Object.freeze([
 // own, whose promise settles a turn later than its last call did (see each step).
 //
 // A step's failure settles what the attempt owes (settleHaltDebts) here, at once: after the step's promise settles; where the step fans
-// out through `mapLimit`, after its admitted workers have drained. A later change to the record — the barrier's included — does not
+// out through `mapLimit`, after its admitted workers have drained. A later change to the record - the barrier's included - does not
 // reach the error. This is no promise that every piece of work the step started has finished: the forms phase reads its form
 // definitions through a fail-fast `Promise.all`, which can reject while sibling lookups are still running. That predates this table,
-// and those lookups read and note skips — they do not write the debt ledger.
+// and those lookups read and note skips - they do not write the debt ledger.
 async function driveBuildSteps(steps, callInputs, attemptState) {
   try {
     for (const { run } of steps) {
@@ -133,7 +133,7 @@ function freshTableReadsStep(callInputs, attemptState) {
   return undefined;
 }
 
-// 2. Data model — idempotent. Discover existing tables/columns/relationships via the SDK (find*/fetch*), then create only what's missing.
+// 2. Data model - idempotent. Discover existing tables/columns/relationships via the SDK (find*/fetch*), then create only what's missing.
 function dataModelStep(callInputs, attemptState) {
   const { has } = callInputs;
   if (has('data-model')) return dataModelPhase(callInputs, attemptState);
@@ -273,12 +273,12 @@ function pagesStep(callInputs, attemptState) {
     // written by the app-shell create path. planFor still budgeted the finalize step (it cannot see
     // that the app is fresh), so consume the slot here rather than leaving the run one short of its
     // advertised total.
-    runner.skip('pages', 'finalize sitemap (genpage subareas) (fresh page-less app — sitemap written on create)');
+    runner.skip('pages', 'finalize sitemap (genpage subareas) (fresh page-less app \u2014 sitemap written on create)');
   }
   return undefined;
 }
 
-// 7b-ii. Modern ("new look") shell — opt-in via `app.newLook` (see appNewLookPhase).
+// 7b-ii. Modern ("new look") shell - opt-in via `app.newLook` (see appNewLookPhase).
 function appNewLookStep(callInputs, attemptState) {
   const { spec, has } = callInputs;
   const { result } = attemptState;
@@ -286,7 +286,7 @@ function appNewLookStep(callInputs, attemptState) {
   return undefined;
 }
 
-// 7b-iii. Wave 2 header + navigation refresh — stated via `app.headerNavigationRefresh` (see appHeaderNavigationRefreshPhase).
+// 7b-iii. Wave 2 header + navigation refresh - stated via `app.headerNavigationRefresh` (see appHeaderNavigationRefreshPhase).
 function appHeaderNavigationRefreshStep(callInputs, attemptState) {
   const { spec, has } = callInputs;
   const { result } = attemptState;

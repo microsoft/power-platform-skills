@@ -1,6 +1,6 @@
 'use strict';
 // Bulk data repair (`scripts/data-fix.js plan|apply|resume|revert`): the plugin's half of the SDK's planDataFix /
-// applyDataFix. The SDK owns the algorithm — the GET-only plan, one PATCH per row conditional on the token the plan read,
+// applyDataFix. The SDK owns the algorithm - the GET-only plan, one PATCH per row conditional on the token the plan read,
 // the per-row classification (applied / conflict / gone / failed / unknown / notAttempted), `remaining` and `revert`.
 // This module adds only what a maker's repair needs around it, and never re-implements a row write:
 //
@@ -8,27 +8,27 @@
 //      on a transport that refuses every other method before it is sent (engine/support/readonly-operations.js).
 //   2. A plan is bound to WHERE and WHO: the environment's origin and organization id, and the signed-in user id, both
 //      read from WhoAmI. The digest covers the plan and that binding, and an apply needs the same digest back, from the
-//      same organization and user — approving one review never authorizes a different plan, org or person.
+//      same organization and user - approving one review never authorizes a different plan, org or person.
 //   3. Everything that holds business data (the plan's before/after values, row names, the filter text, the server's
 //      per-row error text) is written ONLY to files nobody but the current user can read (scripts/host/private-folder.js, through the `operations` port). What
-//      this module returns — and so what the CLI prints — is counts, codes, ids and paths.
+//      this module returns - and so what the CLI prints - is counts, codes, ids and paths.
 //   4. A durable journal: an entry is written BEFORE a write is sent and another AFTER its result. A send with no
 //      result means the process died while rows may have been written, so the operation refuses to continue and the
 //      maker plans afresh (a new plan reads the rows as they now are: rows already written read as unchanged).
-//   5. `resume` sends only the last result's `remaining` — the SDK's notAttempted rows — and never retries an
+//   5. `resume` sends only the last result's `remaining` - the SDK's notAttempted rows - and never retries an
 //      `unknown` row. `revert` sends the results' own revert plans (conditional on the tokens OUR writes produced) and
 //      needs its own, fresh consent. A revert the SDK stopped before a row was written (a refusal before its first
 //      write, or a 403/throttle stop that left rows notAttempted) can be CONTINUED: the rows still pending get a new
-//      review and a new digest, and a row the revert already wrote — or whose outcome is unknown — is never sent again.
+//      review and a new digest, and a row the revert already wrote - or whose outcome is unknown - is never sent again.
 //      A forward write the SDK gives no inverse for (an `unknown` row, or one acknowledged without the token it
 //      produced) is never treated as undone: the revert reports it as `unrevertible` (see fix-outcomes.js unrevertibleOf).
 //   6. One writer at a time. Every write takes a lease on the environment and table; a repair bound to an app
-//      (`appUniqueName`) also takes THE SAME build lease a build of that app takes — the app's lock in the build's
+//      (`appUniqueName`) also takes THE SAME build lease a build of that app takes - the app's lock in the build's
 //      workspace (scripts/host/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
 //      build was given). The lease scope of an operation's first write is recorded, and every later write of it
 //      (resume, revert) must name the same app and workspace: a revert that left out `--app` would otherwise write
 //      while a build of the app is running.
-//   7. Each result carries the attempt's own `summary` AND the whole operation's `operation` — every row's outcome
+//   7. Each result carries the attempt's own `summary` AND the whole operation's `operation` - every row's outcome
 //      folded across its runs, so an `unknown` row from an earlier run is never hidden by a later clean one. Its
 //      `status` is one word (OPERATION_SUCCESS lists the ones that mean every planned change was made); the CLI exits
 //      non-zero on any other.
@@ -39,7 +39,8 @@
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
-const { ROW_STATUSES, resultSummary, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { ROW_STATUSES, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
 
 
 const MAX_ROWS = 50000;
@@ -49,8 +50,8 @@ const REVIEW_FILE = 'review.txt';
 const APPROVAL_FILE = 'approval.json';
 const JOURNAL_RE = /^journal-(\d{3})-(apply|resume|revert)-(send|result)\.json$/;
 const RESULT_RE = /^result-(\d{3})-(apply|resume|revert)\.json$/;
-// The operation statuses that mean every planned change was made (or there was none to make). Anything else —
-// unknown, failed, conflicted, partial, unverified, unrevertible — is a repair (or revert) that did not do what was
+// The operation statuses that mean every planned change was made (or there was none to make). Anything else -
+// unknown, failed, conflicted, partial, unverified, unrevertible - is a repair (or revert) that did not do what was
 // approved. `nothingToRevert` is a proven no-op only: no forward write may have been made.
 const OPERATION_SUCCESS = Object.freeze(['repaired', 'reverted', 'nothingToWrite', 'nothingToRevert']);
 
@@ -59,14 +60,14 @@ class DataFixRunnerError extends Error {
     super(message);
     this.name = 'DataFixRunnerError';
     this.code = code;
-    // Every message here is this module's own words (codes, counts, the maker's own folder) — never a service's text
-    // or a row value — so it may be printed (engine/support/readonly-operations.js findingOf).
+    // Every message here is this module's own words (codes, counts, the maker's own folder) - never a service's text
+    // or a row value - so it may be printed (engine/support/readonly-operations.js findingOf).
     this.publicMessage = message;
     if (details !== undefined) this.details = details;
   }
 }
 
-// A JSON rendering with sorted keys, so the digest depends on the plan's content only — never on the order a reader
+// A JSON rendering with sorted keys, so the digest depends on the plan's content only - never on the order a reader
 // happened to build an object in.
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -169,21 +170,21 @@ function reviewText(plan, title) {
 function refuseUnknownOutcome(journal) {
   const last = journal.entries[journal.entries.length - 1];
   if (last && last.event === 'send') {
-    throw new DataFixRunnerError('DATA_FIX_OUTCOME_UNKNOWN', `The ${last.phase} recorded as ${last.name} has no recorded result: its rows may or may not have been written. Plan again — a fresh plan reads the rows as they are now — and do not resume this one.`);
+    throw new DataFixRunnerError('DATA_FIX_OUTCOME_UNKNOWN', `The ${last.phase} recorded as ${last.name} has no recorded result: its rows may or may not have been written. Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.`);
   }
 }
 
 const pad = (n) => String(n).padStart(3, '0');
 
 // The SDK documents that applyDataFix throws only BEFORE its first write (invalid options, an invalid or foreign plan,
-// a table that lost optimistic concurrency, or that read failing) — those errors carry a DATA_FIX_* code or are its
+// a table that lost optimistic concurrency, or that read failing) - those errors carry a DATA_FIX_* code or are its
 // InvalidArgumentError. Only they are recorded as "nothing written"; any other error leaves the send without a result,
 // so the operation reads as outcome-unknown, which is the safe reading of an error nobody classified.
 const refusedBeforeWrite = (err) => !!err && ((typeof err.code === 'string' && /^DATA_FIX_/.test(err.code)) || err.name === 'InvalidArgumentError');
 
 // What the fold of a recorded plan's outcomes reads of its rows (foldRows reads only `id`): the row's own id string, which the plan in
 // the SDK's hands keeps alive anyway, rather than a copy of the row. A row that is not an object with a string id is kept as it is, so the
-// fold reads it — and fails on it — as it always did.
+// fold reads it - and fails on it - as it always did.
 function rowIdsOf(record) {
   return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
 }
@@ -197,7 +198,7 @@ function takePlan(record) {
 
 /**
  * The data fix over its ports. `files`: join, resolve, basename, dirname, readText, readdir, mkdirp. `clock`: now (ms). `operations`:
- * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text),
+ * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text - or, for a result, its parts),
  * acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
  * applyWorkspaceOf(args) (the app's build lease), platform(). A port that is absent is refused (PORT_MISSING) before anything is done.
  * Each port and method is read once, here (takePorts), so the lease released in a `finally` is the one checked.
@@ -248,7 +249,7 @@ function createDataFixRunner(ports) {
     args.request = undefined;
     const readOnly = readOnlyHttpClient(httpClient);
     const identity = await readIdentity(readOnly.client, origin);
-    const plan = await makeSdk(readOnly.client).planDataFix(checked);
+    const plan = await familiesOf(makeSdk(readOnly.client)).records.planDataFix(checked);
     const recorded = { table: checked.table, by: checked.filter !== undefined ? 'filter' : 'rows', ...(checked.maxRows ? { maxRows: checked.maxRows } : {}) };
     checked = null;
     if (readOnly.stats.refusedWrites > 0) {
@@ -303,13 +304,14 @@ function createDataFixRunner(ports) {
   }
 
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
-  // gives — the lease scope included (see withOperationLease) — so every later write of the operation can be held to it.
+  // gives - the lease scope included (see withOperationLease) - so every later write of the operation can be held to it.
   //
   // The plan comes in a holder (`held.plan`) that the send empties, and the SDK's result is turned into its file's text and summary
   // inside applyAndRender, whose frame ends before that text is written. With 50,000 rows the recorded plan, the result and the
-  // result's text are each tens of MB, and writing the text makes one flat copy of it (JSON.stringify answers a string of many parts):
-  // a plan or a result still reachable from a waiting caller's frame at that moment is what decides whether a heap of 80 MB is enough.
-  // What is written, read and thrown, and in what order, is what it always was.
+  // result's text are each tens of MB: a plan or a result still reachable from a waiting caller's frame while the text is written is
+  // what decides whether a heap of 80 MB is enough. The text is handed to its private file in PARTS (fix-outcomes.js textInParts:
+  // slices of the one text), so it is not encoded into one more buffer of its size, and the host gives the file the result's name
+  // once it is whole. What the file holds, and what is read and thrown, and in what order, is what it always was.
   async function sendJournaled({ dir, journal, phase, sdk, held, options, binding }) {
     const seq = journal.next;
     writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: held.plan.planId, rows: held.plan.rows.length, at: isoNow() });
@@ -318,7 +320,7 @@ function createDataFixRunner(ports) {
       rendered = await applyAndRender(sdk, held, options);
     } catch (err) {
       if (!refusedBeforeWrite(err)) throw err;
-      // The refusal is printed, so only a real code (findingOf's check) or the SDK's error class name is named in it —
+      // The refusal is printed, so only a real code (findingOf's check) or the SDK's error class name is named in it -
       // never free text standing where a code should be.
       const { code } = findingOf(err, 'DATA_FIX_REFUSED');
       const label = code !== 'DATA_FIX_REFUSED' || !/^[A-Za-z]+Error$/.test(String(err.name)) ? code : err.name;
@@ -326,7 +328,7 @@ function createDataFixRunner(ports) {
       throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
     }
     if (rendered.unrendered) throw rendered.unrendered.err;
-    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, rendered.text);
+    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, textInParts(rendered.text));
     if (rendered.unsummarised) throw rendered.unsummarised.err;
     const { summary } = rendered;
     rendered = null;
@@ -337,7 +339,7 @@ function createDataFixRunner(ports) {
 
   // The SDK's write of `held.plan`, and its result as the text of its file and its summary. A throw of the SDK's is thrown as it is (the
   // caller tells a refusal before the first write from any other); a throw of the rendering is handed back, to be thrown where it
-  // always was — the text's before anything is written, the summary's after the result file.
+  // always was - the text's before anything is written, the summary's after the result file. The result is rendered ONCE.
   async function applyAndRender(sdk, held, options) {
     let plan = held.plan;
     held.plan = null;
@@ -357,7 +359,7 @@ function createDataFixRunner(ports) {
   }
 
   // The lease scope of a write: the app whose build lease it holds (lower-cased: host/app-operation-lease.js compares app
-  // names without regard to case) and that lease's workspace folder — or neither, for a repair bound to no app. The
+  // names without regard to case) and that lease's workspace folder - or neither, for a repair bound to no app. The
   // folder is compared as its resolved path, case-folded on Windows, where two spellings name one folder.
   function leaseScopeOf({ appDir, appUniqueName, workspaceDir }) {
     if (!isNonEmptyString(appUniqueName)) return { app: null, workspace: null };
@@ -378,7 +380,7 @@ function createDataFixRunner(ports) {
     }
   }
 
-  // One writer per plan's table, and — for a repair bound to an app — no write while a build of that app is applying.
+  // One writer per plan's table, and - for a repair bound to an app - no write while a build of that app is applying.
   // The environment-and-table lease is always taken; when an app is named, the app's build lease (the very lock a build
   // takes, in the build's workspace) is taken inside it. A held build lock is DATA_FIX_BUSY with a fixed message: the
   // lease's own refusal quotes the lock's path. Both are released however the operation ends.
@@ -457,7 +459,7 @@ function createDataFixRunner(ports) {
   }
 
   /**
-   * Continues an applied plan with the last result's `remaining` — its notAttempted rows only (the same tokens the plan
+   * Continues an applied plan with the last result's `remaining` - its notAttempted rows only (the same tokens the plan
    * read, so a row another writer changed meanwhile is a conflict, never overwritten). An `unknown` row is never sent
    * again, and it stays in the operation's outcome: a clean resume after it is still not a repaired operation. Refused
    * once a revert of the plan was sent (DATA_FIX_REVERTED). Needs the plan digest again.
@@ -481,7 +483,7 @@ function createDataFixRunner(ports) {
         const operation = operationOf('apply', foldRows(record.plan.rows, results));
         return { planId: record.plan.planId, phase: 'resume', nothingRemaining: true, summary: { nothingRemaining: true, ...resultSummary(last) }, operation };
       }
-      // `remaining` is the SDK's; this only refuses to trust it past its contract — every row in it must have been
+      // `remaining` is the SDK's; this only refuses to trust it past its contract - every row in it must have been
       // notAttempted in that result.
       const notAttempted = new Set(last.outcomes.filter((o) => o.status === 'notAttempted').map((o) => o.id.toLowerCase()));
       if (!last.remaining.rows.every((row) => notAttempted.has(row.id.toLowerCase()))) {
@@ -494,7 +496,7 @@ function createDataFixRunner(ports) {
   }
 
   // Where a revert stands, from its journal. The forward results' revert plans start pending. Each revert send entry
-  // names the plan it sent; a result for it (not a refusal) settles that plan — its rows' outcomes are folded in — and
+  // names the plan it sent; a result for it (not a refusal) settles that plan - its rows' outcomes are folded in - and
   // the result's own `remaining` (the rows the SDK stopped before: a 403, a throttle limit) becomes pending in its place.
   // A refusal before the first write settles nothing, so its plan stays pending. An unknown row is never pending again:
   // only `remaining`, which holds notAttempted rows alone, is.
@@ -532,7 +534,7 @@ function createDataFixRunner(ports) {
    * Reverts what this plan's applies wrote, from their own revert plans. Without `approve` it records a private review
    * and returns the revert digest; with `approve` equal to that digest it sends the revert plans, each row conditional
    * on the token our write produced (a row changed since is a conflict, never overwritten). A revert the SDK stopped
-   * before every row was attempted is continued the same way — review (a new digest, covering only the rows still
+   * before every row was attempted is continued the same way - review (a new digest, covering only the rows still
    * pending), then approve.
    */
   async function revertApplied({ origin, httpClient, makeSdk, appDir, appUniqueName, workspaceDir, planId, approve, options }) {

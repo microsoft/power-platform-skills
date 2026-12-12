@@ -1,7 +1,7 @@
 'use strict';
 // The refusals the engine's support helpers throw. Each is an Error (so a stack points at the caller that passed the bad
 // input) with a closed `code` a caller branches on instead of matching message text. A support helper is pure, so a refusal
-// means the input was wrong — or, for the memory storage's KIND_CONFLICT, KEY_COLLISION and QUOTA_EXCEEDED, wrong for what the
+// means the input was wrong - or, for the memory storage's KIND_CONFLICT, KEY_COLLISION and QUOTA_EXCEEDED, wrong for what the
 // store holds now: nothing was written and nothing was sent. Every error a support helper throws on purpose carries one of these
 // codes (support-errors.test.js holds the helpers to the list); the engine's public error mapping is a later unit's work.
 
@@ -16,7 +16,7 @@ const SUPPORT_CODES = Object.freeze({
   BAD_OPTION: 'SUPPORT_BAD_OPTION',
   // logical-path: a name the POSIX or the portable confinement check refuses (details.reason says which rule).
   BAD_LOGICAL_PATH: 'SUPPORT_BAD_LOGICAL_PATH',
-  // clone: a value that is not plain data (a function, a symbol, undefined, a class instance, an accessor, a hole …).
+  // clone: a value that is not plain data (a function, a symbol, undefined, a class instance, an accessor, a hole ...).
   NOT_PLAIN_DATA: 'SUPPORT_NOT_PLAIN_DATA',
   // clone: a value that contains itself.
   CYCLE: 'SUPPORT_CYCLE',
@@ -37,6 +37,9 @@ const SUPPORT_CODES = Object.freeze({
   QUOTA_EXCEEDED: 'SUPPORT_QUOTA_EXCEEDED',
   // url-facts: a host's parse answered something that is not the facts object (or null) the contract names.
   BAD_URL_FACTS: 'SUPPORT_BAD_URL_FACTS',
+  // url-parse: a URL, or a base, outside the engine parser's grammar (details.reason says which part). Not a verdict that the
+  // text is no URL - only that this parser does not judge it.
+  URL_OUTSIDE_GRAMMAR: 'SUPPORT_URL_OUTSIDE_GRAMMAR',
 });
 
 const KNOWN_CODES = Object.freeze(Object.values(SUPPORT_CODES));

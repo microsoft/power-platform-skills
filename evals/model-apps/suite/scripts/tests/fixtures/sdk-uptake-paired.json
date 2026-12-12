@@ -1,0 +1,3692 @@
+{
+  "waitRejects": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/code": [
+      "SDK_OPERATION_STOPPED",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/code": [
+      "SDK_OPERATION_STOPPED",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/message": [
+      "Stopped by the host: the rest was not sent. Apply `remaining` on a new connection.",
+      "The wait before retrying the throttled rows failed. The apply issued no further write requests."
+    ],
+    "/outcome/answer/summary/stoppedBy/code": [
+      "SDK_OPERATION_STOPPED",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/outcome/result/stoppedBy/code": [
+      "SDK_OPERATION_STOPPED",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/outcome/result/stoppedBy/message": [
+      "Stopped by the host: the rest was not sent. Apply `remaining` on a new connection.",
+      "The wait before retrying the throttled rows failed. The apply issued no further write requests."
+    ]
+  },
+  "envelope429": {},
+  "stopNoCode": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/complete": [
+      true,
+      false
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/applied": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/remaining": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/revertible": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_THROTTLE_WAIT_FAILED"
+      }
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/throttle/waitedMs": [
+      1000,
+      0
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/throttle/waits": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/verification/asPlanned": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/complete": [
+      true,
+      false
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/applied": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/etag": [
+      "W/\"102\"",
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/revertible": [
+      true,
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/status": [
+      "applied",
+      "notAttempted"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/stored": [
+      {
+        "contoso_note": "fixed"
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/verification": [
+      "asPlanned",
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 1
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"101\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/revert": [
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "revert",
+          "ofPlanId": "plan"
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"102\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "fixed"
+            },
+            "after": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      },
+      null
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_THROTTLE_WAIT_FAILED",
+        "message": "The wait before retrying the throttled rows failed. The apply issued no further write requests."
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/throttle/waitedMs": [
+      1000,
+      0
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/throttle/waits": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/verification/asPlanned": [
+      1,
+      0
+    ],
+    "/outcome/answer/operation/counts/applied": [
+      1,
+      0
+    ],
+    "/outcome/answer/operation/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/operation/status": [
+      "repaired",
+      "partial"
+    ],
+    "/outcome/answer/operation/verification/asPlanned": [
+      1,
+      0
+    ],
+    "/outcome/answer/summary/complete": [
+      true,
+      false
+    ],
+    "/outcome/answer/summary/counts/applied": [
+      1,
+      0
+    ],
+    "/outcome/answer/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/remaining": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/revertible": [
+      1,
+      0
+    ],
+    "/outcome/answer/summary/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_THROTTLE_WAIT_FAILED"
+      }
+    ],
+    "/outcome/answer/summary/throttle/waitedMs": [
+      1000,
+      0
+    ],
+    "/outcome/answer/summary/throttle/waits": [
+      1,
+      0
+    ],
+    "/outcome/answer/summary/verification/asPlanned": [
+      1,
+      0
+    ],
+    "/outcome/result/complete": [
+      true,
+      false
+    ],
+    "/outcome/result/counts/applied": [
+      1,
+      0
+    ],
+    "/outcome/result/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/result/outcomes/0/etag": [
+      "W/\"102\"",
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/0/revertible": [
+      true,
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/0/status": [
+      "applied",
+      "notAttempted"
+    ],
+    "/outcome/result/outcomes/0/stored": [
+      {
+        "contoso_note": "fixed"
+      },
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/0/verification": [
+      "asPlanned",
+      "<absent>"
+    ],
+    "/outcome/result/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 1
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"101\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/outcome/result/revert": [
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "revert",
+          "ofPlanId": "plan"
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"102\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "fixed"
+            },
+            "after": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      },
+      null
+    ],
+    "/outcome/result/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_THROTTLE_WAIT_FAILED",
+        "message": "The wait before retrying the throttled rows failed. The apply issued no further write requests."
+      }
+    ],
+    "/outcome/result/throttle/waitedMs": [
+      1000,
+      0
+    ],
+    "/outcome/result/throttle/waits": [
+      1,
+      0
+    ],
+    "/outcome/result/verification/asPlanned": [
+      1,
+      0
+    ],
+    "/requests/5": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_<sent:1>"
+          ]
+        ],
+        "body": "--batch_<sent:1>\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:2>\r\n\r\n--changeset_<sent:2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row0)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:2>--\r\n--batch_<sent:1>--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/rows/0/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-0"
+    ],
+    "/rows/0/etag": [
+      "W/\"102\"",
+      "W/\"101\""
+    ]
+  },
+  "nowFails": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      "<absent>",
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": true,
+            "counts": {
+              "applied": 2,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 0,
+              "notAttempted": 0
+            },
+            "verification": {
+              "asPlanned": 2,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 0,
+            "revertible": 2,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            }
+          },
+          "at": "<time>"
+        }
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      "<absent>",
+      {
+        "json": {
+          "planId": "plan",
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "<guid:0>",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row0",
+                "etag": "W/\"103\"",
+                "name": "Ticket 0",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-0"
+                }
+              },
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      }
+    ],
+    "/outcome/answer": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 2,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "repaired",
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      }
+    ],
+    "/outcome/result": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"103\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "<guid:0>",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row0",
+              "etag": "W/\"103\"",
+              "name": "Ticket 0",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-0"
+              }
+            },
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      }
+    ],
+    "/outcome/threw": [
+      {
+        "message": "the host clock failed"
+      },
+      "<absent>"
+    ]
+  },
+  "uuidFails": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      "<absent>",
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": true,
+            "counts": {
+              "applied": 2,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 0,
+              "notAttempted": 0
+            },
+            "verification": {
+              "asPlanned": 2,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 0,
+            "revertible": 2,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            }
+          },
+          "at": "<time>"
+        }
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      "<absent>",
+      {
+        "json": {
+          "planId": "plan",
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "plan",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row0",
+                "etag": "W/\"103\"",
+                "name": "Ticket 0",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-0"
+                }
+              },
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      }
+    ],
+    "/outcome/answer": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 2,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "repaired",
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      }
+    ],
+    "/outcome/result": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"103\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "plan",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row0",
+              "etag": "W/\"103\"",
+              "name": "Ticket 0",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-0"
+              }
+            },
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      }
+    ],
+    "/outcome/threw": [
+      {
+        "message": "the host id source failed"
+      },
+      "<absent>"
+    ]
+  },
+  "bodyBatch": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/unknown": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/remaining": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/code": [
+      "DATA_FIX_REQUEST_NOT_SENT",
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/notAttempted": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/unknown": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/status": [
+      "notAttempted",
+      "unknown"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining/rows/0/before/contoso_note": [
+      "SENTINEL-c0ffee-business-value-0",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining/rows/0/etag": [
+      "W/\"101\"",
+      "W/\"102\""
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining/rows/0/id": [
+      "row0",
+      "row1"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining/rows/0/name": [
+      "Ticket 0",
+      "Ticket 1"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining/rows/1": [
+      {
+        "id": "row1",
+        "etag": "W/\"102\"",
+        "name": "Ticket 1",
+        "before": {
+          "contoso_note": "SENTINEL-c0ffee-business-value-1"
+        },
+        "after": {
+          "contoso_note": "fixed"
+        }
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/code": [
+      "DATA_FIX_REQUEST_NOT_SENT",
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/message": [
+      "A request could not be built, so it and the rest were not sent.",
+      "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+    ],
+    "/outcome/answer/operation/counts/notAttempted": [
+      2,
+      1
+    ],
+    "/outcome/answer/operation/counts/unknown": [
+      0,
+      1
+    ],
+    "/outcome/answer/operation/status": [
+      "partial",
+      "unknown"
+    ],
+    "/outcome/answer/summary/counts/notAttempted": [
+      2,
+      1
+    ],
+    "/outcome/answer/summary/counts/unknown": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/remaining": [
+      2,
+      1
+    ],
+    "/outcome/answer/summary/stoppedBy/code": [
+      "DATA_FIX_REQUEST_NOT_SENT",
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+    ],
+    "/outcome/result/counts/notAttempted": [
+      2,
+      1
+    ],
+    "/outcome/result/counts/unknown": [
+      0,
+      1
+    ],
+    "/outcome/result/outcomes/0/status": [
+      "notAttempted",
+      "unknown"
+    ],
+    "/outcome/result/remaining/rows/0/before/contoso_note": [
+      "SENTINEL-c0ffee-business-value-0",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/outcome/result/remaining/rows/0/etag": [
+      "W/\"101\"",
+      "W/\"102\""
+    ],
+    "/outcome/result/remaining/rows/0/id": [
+      "row0",
+      "row1"
+    ],
+    "/outcome/result/remaining/rows/0/name": [
+      "Ticket 0",
+      "Ticket 1"
+    ],
+    "/outcome/result/remaining/rows/1": [
+      {
+        "id": "row1",
+        "etag": "W/\"102\"",
+        "name": "Ticket 1",
+        "before": {
+          "contoso_note": "SENTINEL-c0ffee-business-value-1"
+        },
+        "after": {
+          "contoso_note": "fixed"
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/result/stoppedBy/code": [
+      "DATA_FIX_REQUEST_NOT_SENT",
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+    ],
+    "/outcome/result/stoppedBy/message": [
+      "A request could not be built, so it and the rest were not sent.",
+      "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+    ]
+  },
+  "bodyDirect": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      "<absent>",
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": false,
+            "counts": {
+              "applied": 0,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 1,
+              "notAttempted": 1
+            },
+            "verification": {
+              "asPlanned": 0,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 1,
+            "revertible": 0,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            },
+            "stoppedBy": {
+              "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+              "httpStatus": 200
+            }
+          },
+          "at": "<time>"
+        }
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      "<absent>",
+      {
+        "json": {
+          "planId": "plan",
+          "complete": false,
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "unknown",
+              "httpStatus": 200
+            },
+            {
+              "id": "row1",
+              "status": "notAttempted"
+            }
+          ],
+          "remaining": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "plan",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "filter",
+              "filter": "contoso_status eq 'open'",
+              "maxRows": 10,
+              "matched": 2
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row1",
+                "etag": "W/\"102\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                },
+                "after": {
+                  "contoso_note": "fixed"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "revert": null,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          },
+          "stoppedBy": {
+            "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+            "httpStatus": 200,
+            "message": "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+          }
+        }
+      }
+    ],
+    "/outcome/answer": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": false,
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 1,
+          "revertible": 0,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          },
+          "stoppedBy": {
+            "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+            "httpStatus": 200
+          }
+        },
+        "operation": {
+          "status": "unknown",
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      }
+    ],
+    "/outcome/result": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "complete": false,
+        "counts": {
+          "applied": 0,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 1,
+          "notAttempted": 1
+        },
+        "verification": {
+          "asPlanned": 0,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "unknown",
+            "httpStatus": 200
+          },
+          {
+            "id": "row1",
+            "status": "notAttempted"
+          }
+        ],
+        "remaining": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "plan",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "filter",
+            "filter": "contoso_status eq 'open'",
+            "maxRows": 10,
+            "matched": 2
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row1",
+              "etag": "W/\"102\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              },
+              "after": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "revert": null,
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        },
+        "stoppedBy": {
+          "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+          "httpStatus": 200,
+          "message": "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+        }
+      }
+    ],
+    "/outcome/threw": [
+      {
+        "message": "the answer body cannot be read"
+      },
+      "<absent>"
+    ]
+  },
+  "statusCount": {
+    "/log/3": [
+      "status read 4",
+      "<absent>"
+    ]
+  },
+  "statusRead3": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      "<absent>",
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": false,
+            "counts": {
+              "applied": 0,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 1,
+              "notAttempted": 1
+            },
+            "verification": {
+              "asPlanned": 0,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 1,
+            "revertible": 0,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            },
+            "stoppedBy": {
+              "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+            }
+          },
+          "at": "<time>"
+        }
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      "<absent>",
+      {
+        "json": {
+          "planId": "plan",
+          "complete": false,
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "unknown"
+            },
+            {
+              "id": "row1",
+              "status": "notAttempted"
+            }
+          ],
+          "remaining": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "plan",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "filter",
+              "filter": "contoso_status eq 'open'",
+              "maxRows": 10,
+              "matched": 2
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row1",
+                "etag": "W/\"102\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                },
+                "after": {
+                  "contoso_note": "fixed"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "revert": null,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          },
+          "stoppedBy": {
+            "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+            "message": "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+          }
+        }
+      }
+    ],
+    "/outcome/answer": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": false,
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 1,
+          "revertible": 0,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          },
+          "stoppedBy": {
+            "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME"
+          }
+        },
+        "operation": {
+          "status": "unknown",
+          "counts": {
+            "applied": 0,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 1
+          },
+          "verification": {
+            "asPlanned": 0,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      }
+    ],
+    "/outcome/result": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "complete": false,
+        "counts": {
+          "applied": 0,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 1,
+          "notAttempted": 1
+        },
+        "verification": {
+          "asPlanned": 0,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "unknown"
+          },
+          {
+            "id": "row1",
+            "status": "notAttempted"
+          }
+        ],
+        "remaining": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "plan",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "filter",
+            "filter": "contoso_status eq 'open'",
+            "maxRows": 10,
+            "matched": 2
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row1",
+              "etag": "W/\"102\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              },
+              "after": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "revert": null,
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        },
+        "stoppedBy": {
+          "code": "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+          "message": "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values."
+        }
+      }
+    ],
+    "/outcome/threw": [
+      {
+        "message": "the answer status cannot be read"
+      },
+      "<absent>"
+    ]
+  },
+  "statusRead4": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      "<absent>",
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": false,
+            "counts": {
+              "applied": 1,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 1,
+              "notAttempted": 0
+            },
+            "verification": {
+              "asPlanned": 1,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 0,
+            "revertible": 1,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            }
+          },
+          "at": "<time>"
+        }
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      "<absent>",
+      {
+        "json": {
+          "planId": "plan",
+          "complete": false,
+          "counts": {
+            "applied": 1,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 1,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "httpStatus": 500,
+              "code": "0x80040265",
+              "message": "x",
+              "status": "unknown"
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "plan",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      }
+    ],
+    "/log/3": [
+      "status read 4",
+      "<absent>"
+    ],
+    "/outcome/answer": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": false,
+          "counts": {
+            "applied": 1,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 1,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 1,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "unknown",
+          "counts": {
+            "applied": 1,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 1,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 1,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      }
+    ],
+    "/outcome/result": [
+      "<absent>",
+      {
+        "planId": "plan",
+        "complete": false,
+        "counts": {
+          "applied": 1,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 1,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 1,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "httpStatus": 500,
+            "code": "0x80040265",
+            "message": "x",
+            "status": "unknown"
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "plan",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      }
+    ],
+    "/outcome/threw": [
+      {
+        "message": "the answer status cannot be read"
+      },
+      "<absent>"
+    ],
+    "/requests/5": [
+      "<absent>",
+      {
+        "method": "PATCH",
+        "target": "/api/data/v9.0/contoso_tickets(row1)?$select=contoso_ticketid,contoso_note",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "If-Match",
+            "W/\"102\""
+          ],
+          [
+            "Prefer",
+            "return=representation"
+          ],
+          [
+            "Content-Type",
+            "application/json; charset=utf-8"
+          ]
+        ],
+        "body": "{\"contoso_note\":\"fixed\"}",
+        "status": 200
+      }
+    ],
+    "/rows/1/contoso_note": [
+      "SENTINEL-c0ffee-business-value-1",
+      "fixed"
+    ],
+    "/rows/1/etag": [
+      "W/\"102\"",
+      "W/\"104\""
+    ]
+  },
+  "nullBatch": {},
+  "nullDirect": {},
+  "statusObjectBatch": {},
+  "statusObjectDirect": {},
+  "replyGetterBatch": {},
+  "replyGetterDirect": {},
+  "ordinary": {},
+  "beforeNotFunction": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": true,
+            "counts": {
+              "applied": 2,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 0,
+              "notAttempted": 0
+            },
+            "verification": {
+              "asPlanned": 2,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 0,
+            "revertible": 2,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            }
+          },
+          "at": "<time>"
+        }
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      {
+        "json": {
+          "planId": "plan",
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "<guid:0>",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row0",
+                "etag": "W/\"103\"",
+                "name": "Ticket 0",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-0"
+                }
+              },
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/answer": [
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 2,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "repaired",
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      },
+      "<absent>"
+    ],
+    "/outcome/result": [
+      {
+        "planId": "plan",
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"103\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "<guid:0>",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row0",
+              "etag": "W/\"103\"",
+              "name": "Ticket 0",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-0"
+              }
+            },
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/threw": [
+      "<absent>",
+      {
+        "code": "INVALID_ARGUMENT",
+        "message": "applyDataFix `beforeBatch` must be a function, not string"
+      }
+    ],
+    "/requests/2": [
+      {
+        "method": "GET",
+        "target": "/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Consistency",
+            "Strong"
+          ]
+        ],
+        "body": null,
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/3": [
+      {
+        "method": "GET",
+        "target": "/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Consistency",
+            "Strong"
+          ]
+        ],
+        "body": null,
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/4": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_plan"
+          ]
+        ],
+        "body": "--batch_plan\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:0>\r\n\r\n--changeset_<sent:0>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row0)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:0>--\r\n--batch_plan--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/5": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_<sent:1>"
+          ]
+        ],
+        "body": "--batch_<sent:1>\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:2>\r\n\r\n--changeset_<sent:2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row1)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:2>--\r\n--batch_<sent:1>--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/rows/0/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-0"
+    ],
+    "/rows/0/etag": [
+      "W/\"103\"",
+      "W/\"101\""
+    ],
+    "/rows/1/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/rows/1/etag": [
+      "W/\"104\"",
+      "W/\"102\""
+    ]
+  },
+  "afterNotFunction": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json": [
+      {
+        "json": {
+          "seq": 2,
+          "phase": "apply",
+          "result": "result-002-apply.json",
+          "summary": {
+            "complete": true,
+            "counts": {
+              "applied": 2,
+              "conflict": 0,
+              "gone": 0,
+              "failed": 0,
+              "unknown": 0,
+              "notAttempted": 0
+            },
+            "verification": {
+              "asPlanned": 2,
+              "notAsPlanned": 0,
+              "unverified": 0
+            },
+            "remaining": 0,
+            "revertible": 2,
+            "throttle": {
+              "waits": 0,
+              "waitedMs": 0
+            }
+          },
+          "at": "<time>"
+        }
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      {
+        "json": {
+          "planId": "plan",
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "<guid:0>",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row0",
+                "etag": "W/\"103\"",
+                "name": "Ticket 0",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-0"
+                }
+              },
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/answer": [
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 2,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "repaired",
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      },
+      "<absent>"
+    ],
+    "/outcome/result": [
+      {
+        "planId": "plan",
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"103\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "<guid:0>",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row0",
+              "etag": "W/\"103\"",
+              "name": "Ticket 0",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-0"
+              }
+            },
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/threw": [
+      "<absent>",
+      {
+        "code": "INVALID_ARGUMENT",
+        "message": "applyDataFix `afterBatch` must be a function, not string"
+      }
+    ],
+    "/requests/2": [
+      {
+        "method": "GET",
+        "target": "/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')?$select=EntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute%2CIsOptimisticConcurrencyEnabled",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Consistency",
+            "Strong"
+          ]
+        ],
+        "body": null,
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/3": [
+      {
+        "method": "GET",
+        "target": "/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName%2CAttributeType%2CAttributeTypeName%2CIsValidForRead%2CIsValidForUpdate%2CIsSecured&$filter=LogicalName%20eq%20'contoso_note'",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Consistency",
+            "Strong"
+          ]
+        ],
+        "body": null,
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/4": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_plan"
+          ]
+        ],
+        "body": "--batch_plan\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:0>\r\n\r\n--changeset_<sent:0>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row0)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:0>--\r\n--batch_plan--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/5": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_<sent:1>"
+          ]
+        ],
+        "body": "--batch_<sent:1>\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:2>\r\n\r\n--changeset_<sent:2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row1)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:2>--\r\n--batch_<sent:1>--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/rows/0/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-0"
+    ],
+    "/rows/0/etag": [
+      "W/\"103\"",
+      "W/\"101\""
+    ],
+    "/rows/1/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/rows/1/etag": [
+      "W/\"104\"",
+      "W/\"102\""
+    ]
+  },
+  "bracket": {
+    "/log/0/0": [
+      "write",
+      "before"
+    ],
+    "/log/0/1": [
+      "POST",
+      {
+        "index": 0,
+        "ids": [
+          "row0"
+        ],
+        "bytes": 628
+      }
+    ],
+    "/log/2": [
+      "<absent>",
+      [
+        "after",
+        {
+          "index": 0,
+          "ids": [
+            "row0"
+          ],
+          "bytes": 628,
+          "outcome": "done",
+          "rows": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ]
+        }
+      ]
+    ],
+    "/log/3": [
+      "<absent>",
+      [
+        "before",
+        {
+          "index": 1,
+          "ids": [
+            "row1"
+          ],
+          "bytes": 628
+        }
+      ]
+    ],
+    "/log/4": [
+      "<absent>",
+      [
+        "write",
+        "POST"
+      ]
+    ],
+    "/log/5": [
+      "<absent>",
+      [
+        "after",
+        {
+          "index": 1,
+          "ids": [
+            "row1"
+          ],
+          "bytes": 628,
+          "outcome": "done",
+          "rows": [
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  "beforeThrows": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/refusedBeforeWrite": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED"
+      }
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/result": [
+      "result-002-apply.json",
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary": [
+      {
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "remaining": 0,
+        "revertible": 2,
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json": [
+      {
+        "json": {
+          "planId": "plan",
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "outcomes": [
+            {
+              "id": "row0",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"103\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            },
+            {
+              "id": "row1",
+              "status": "applied",
+              "verification": "asPlanned",
+              "revertible": true,
+              "etag": "W/\"104\"",
+              "stored": {
+                "contoso_note": "fixed"
+              }
+            }
+          ],
+          "remaining": null,
+          "revert": {
+            "kind": "dataFixPlan",
+            "version": 1,
+            "planId": "<guid:0>",
+            "createdAt": "2023-11-14T22:13:20.000Z",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "table": {
+              "logicalName": "contoso_ticket",
+              "entitySetName": "contoso_tickets",
+              "primaryIdAttribute": "contoso_ticketid",
+              "primaryNameAttribute": "contoso_name"
+            },
+            "selection": {
+              "by": "revert",
+              "ofPlanId": "plan"
+            },
+            "columns": [
+              {
+                "logicalName": "contoso_note",
+                "kind": "string"
+              }
+            ],
+            "rows": [
+              {
+                "id": "row0",
+                "etag": "W/\"103\"",
+                "name": "Ticket 0",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-0"
+                }
+              },
+              {
+                "id": "row1",
+                "etag": "W/\"104\"",
+                "name": "Ticket 1",
+                "before": {
+                  "contoso_note": "fixed"
+                },
+                "after": {
+                  "contoso_note": "SENTINEL-c0ffee-business-value-1"
+                }
+              }
+            ],
+            "unchanged": [],
+            "excluded": [],
+            "missing": [],
+            "staleSinceRead": []
+          },
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        }
+      },
+      "<absent>"
+    ],
+    "/log/0": [
+      "<absent>",
+      "before"
+    ],
+    "/outcome/answer": [
+      {
+        "planId": "plan",
+        "phase": "apply",
+        "summary": {
+          "complete": true,
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "remaining": 0,
+          "revertible": 2,
+          "throttle": {
+            "waits": 0,
+            "waitedMs": 0
+          }
+        },
+        "operation": {
+          "status": "repaired",
+          "counts": {
+            "applied": 2,
+            "conflict": 0,
+            "gone": 0,
+            "failed": 0,
+            "unknown": 0,
+            "notAttempted": 0
+          },
+          "verification": {
+            "asPlanned": 2,
+            "notAsPlanned": 0,
+            "unverified": 0
+          },
+          "rows": 2
+        },
+        "resultFile": "<app>/.data-fix/plan/result-002-apply.json"
+      },
+      "<absent>"
+    ],
+    "/outcome/result": [
+      {
+        "planId": "plan",
+        "complete": true,
+        "counts": {
+          "applied": 2,
+          "conflict": 0,
+          "gone": 0,
+          "failed": 0,
+          "unknown": 0,
+          "notAttempted": 0
+        },
+        "verification": {
+          "asPlanned": 2,
+          "notAsPlanned": 0,
+          "unverified": 0
+        },
+        "outcomes": [
+          {
+            "id": "row0",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"103\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          },
+          {
+            "id": "row1",
+            "status": "applied",
+            "verification": "asPlanned",
+            "revertible": true,
+            "etag": "W/\"104\"",
+            "stored": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "remaining": null,
+        "revert": {
+          "kind": "dataFixPlan",
+          "version": 1,
+          "planId": "<guid:0>",
+          "createdAt": "2023-11-14T22:13:20.000Z",
+          "instanceUrl": "https://contoso.crm.dynamics.com",
+          "table": {
+            "logicalName": "contoso_ticket",
+            "entitySetName": "contoso_tickets",
+            "primaryIdAttribute": "contoso_ticketid",
+            "primaryNameAttribute": "contoso_name"
+          },
+          "selection": {
+            "by": "revert",
+            "ofPlanId": "plan"
+          },
+          "columns": [
+            {
+              "logicalName": "contoso_note",
+              "kind": "string"
+            }
+          ],
+          "rows": [
+            {
+              "id": "row0",
+              "etag": "W/\"103\"",
+              "name": "Ticket 0",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-0"
+              }
+            },
+            {
+              "id": "row1",
+              "etag": "W/\"104\"",
+              "name": "Ticket 1",
+              "before": {
+                "contoso_note": "fixed"
+              },
+              "after": {
+                "contoso_note": "SENTINEL-c0ffee-business-value-1"
+              }
+            }
+          ],
+          "unchanged": [],
+          "excluded": [],
+          "missing": [],
+          "staleSinceRead": []
+        },
+        "throttle": {
+          "waits": 0,
+          "waitedMs": 0
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/threw": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED",
+        "message": "The SDK refused the apply before writing anything: DATA_FIX_HOST_CALLBACK_FAILED."
+      }
+    ],
+    "/requests/4": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_plan"
+          ]
+        ],
+        "body": "--batch_plan\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:0>\r\n\r\n--changeset_<sent:0>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row0)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"101\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:0>--\r\n--batch_plan--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/requests/5": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_<sent:1>"
+          ]
+        ],
+        "body": "--batch_<sent:1>\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:2>\r\n\r\n--changeset_<sent:2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row1)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:2>--\r\n--batch_<sent:1>--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/rows/0/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-0"
+    ],
+    "/rows/0/etag": [
+      "W/\"103\"",
+      "W/\"101\""
+    ],
+    "/rows/1/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/rows/1/etag": [
+      "W/\"104\"",
+      "W/\"102\""
+    ]
+  },
+  "afterThrows": {
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/complete": [
+      true,
+      false
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/applied": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/remaining": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/revertible": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED"
+      }
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/verification/asPlanned": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/complete": [
+      true,
+      false
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/applied": [
+      2,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/1/etag": [
+      "W/\"104\"",
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/1/revertible": [
+      true,
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/1/status": [
+      "applied",
+      "notAttempted"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/1/stored": [
+      {
+        "contoso_note": "fixed"
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/1/verification": [
+      "asPlanned",
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 2
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row1",
+            "etag": "W/\"102\"",
+            "name": "Ticket 1",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-1"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/revert/planId": [
+      "<guid:0>",
+      "<guid:1>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/revert/rows/1": [
+      {
+        "id": "row1",
+        "etag": "W/\"104\"",
+        "name": "Ticket 1",
+        "before": {
+          "contoso_note": "fixed"
+        },
+        "after": {
+          "contoso_note": "SENTINEL-c0ffee-business-value-1"
+        }
+      },
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED",
+        "message": "The apply issued no further write requests."
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/verification/asPlanned": [
+      2,
+      1
+    ],
+    "/log/0": [
+      "<absent>",
+      "before"
+    ],
+    "/log/1": [
+      "<absent>",
+      "after"
+    ],
+    "/outcome/answer/operation/counts/applied": [
+      2,
+      1
+    ],
+    "/outcome/answer/operation/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/operation/status": [
+      "repaired",
+      "partial"
+    ],
+    "/outcome/answer/operation/verification/asPlanned": [
+      2,
+      1
+    ],
+    "/outcome/answer/summary/complete": [
+      true,
+      false
+    ],
+    "/outcome/answer/summary/counts/applied": [
+      2,
+      1
+    ],
+    "/outcome/answer/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/remaining": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/revertible": [
+      2,
+      1
+    ],
+    "/outcome/answer/summary/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED"
+      }
+    ],
+    "/outcome/answer/summary/verification/asPlanned": [
+      2,
+      1
+    ],
+    "/outcome/result/complete": [
+      true,
+      false
+    ],
+    "/outcome/result/counts/applied": [
+      2,
+      1
+    ],
+    "/outcome/result/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/result/outcomes/1/etag": [
+      "W/\"104\"",
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/1/revertible": [
+      true,
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/1/status": [
+      "applied",
+      "notAttempted"
+    ],
+    "/outcome/result/outcomes/1/stored": [
+      {
+        "contoso_note": "fixed"
+      },
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/1/verification": [
+      "asPlanned",
+      "<absent>"
+    ],
+    "/outcome/result/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 2
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row1",
+            "etag": "W/\"102\"",
+            "name": "Ticket 1",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-1"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/outcome/result/revert/planId": [
+      "<guid:0>",
+      "<guid:1>"
+    ],
+    "/outcome/result/revert/rows/1": [
+      {
+        "id": "row1",
+        "etag": "W/\"104\"",
+        "name": "Ticket 1",
+        "before": {
+          "contoso_note": "fixed"
+        },
+        "after": {
+          "contoso_note": "SENTINEL-c0ffee-business-value-1"
+        }
+      },
+      "<absent>"
+    ],
+    "/outcome/result/stoppedBy": [
+      "<absent>",
+      {
+        "code": "DATA_FIX_HOST_CALLBACK_FAILED",
+        "message": "The apply issued no further write requests."
+      }
+    ],
+    "/outcome/result/verification/asPlanned": [
+      2,
+      1
+    ],
+    "/requests/5": [
+      {
+        "method": "POST",
+        "target": "/api/data/v9.0/$batch",
+        "headers": [
+          [
+            "Authorization",
+            "Bearer xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "Accept",
+            "application/json"
+          ],
+          [
+            "OData-MaxVersion",
+            "4.0"
+          ],
+          [
+            "OData-Version",
+            "4.0"
+          ],
+          [
+            "Prefer",
+            "odata.continue-on-error"
+          ],
+          [
+            "Content-Type",
+            "multipart/mixed;boundary=batch_<sent:1>"
+          ]
+        ],
+        "body": "--batch_<sent:1>\r\nContent-Type: multipart/mixed;boundary=changeset_<sent:2>\r\n\r\n--changeset_<sent:2>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPATCH https://contoso.crm.dynamics.com/api/data/v9.0/contoso_tickets(row1)?$select=contoso_ticketid,contoso_note HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nIf-Match: W/\"102\"\r\nPrefer: return=representation\r\n\r\n{\"contoso_note\":\"fixed\"}\r\n--changeset_<sent:2>--\r\n--batch_<sent:1>--\r\n",
+        "status": 200
+      },
+      "<absent>"
+    ],
+    "/rows/1/contoso_note": [
+      "fixed",
+      "SENTINEL-c0ffee-business-value-1"
+    ],
+    "/rows/1/etag": [
+      "W/\"104\"",
+      "W/\"102\""
+    ]
+  }
+}

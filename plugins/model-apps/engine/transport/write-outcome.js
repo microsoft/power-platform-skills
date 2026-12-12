@@ -7,13 +7,13 @@
 //     status: 0, retryable: false }
 // The thrown error itself stays the transport's ConnectionError (code CONNECTION_ERROR, status 0), so a decision that reads only
 // the error's own code sees a transport blip. The engine does not load the bundle, so the SDK facade, which holds it, binds the
-// readers to the error it makes (sdk-facade.js transportFailure) and this module answers what they say. The binding is a private
+// readers to the error it makes (dataverse-shim.js transportFailure) and this module answers what they say. The binding is a private
 // field: the error prints, serializes and compares exactly as before, and nothing outside the facade can forge it.
 // Engine rules: no Node API and no module state.
 const { writeAnswerLost } = require('./answer-evidence.js');
 
 // The SDK's errors for a write it SENT and whose answer it lost: the write may have committed, and the SDK never sends it again. Each keeps the
-// failure the write met — a 503, a 429, a reset — as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
+// failure the write met - a 503, a 429, a reset - as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
 // that is the re-send the SDK refuses to make, so the retry policy treats these as NEVER, as an explicit `transient: false` is (retry-policy.js rule 1). Typed by the bundled SDK:
 //   UPSERT_OUTCOME_UNKNOWN       upsertRecord: "the row MAY have been written; never re-read or re-sent"
 //   APP_UPDATE_OUTCOME_UNKNOWN   an app update whose change set's answer proves nothing
@@ -21,7 +21,7 @@ const { writeAnswerLost } = require('./answer-evidence.js');
 //                                a process step whose effect could not be confirmed; inspect it, do not replay it
 //   ARTIFACT_CREATE_OUTCOME_UNKNOWN
 //                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
-//                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
+//                                id the create sent, so a rerun must compare that id first - a whole-build retry would mint a new one. The build
 //                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
 //                                that the SDK cannot see as lost (managed/push-outcome.js unansweredCreateHalt; unanswered-create.js unansweredCreateOf)
 //   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
@@ -87,7 +87,7 @@ const MAX_CHAIN = 8;
 
 /**
  * The errors of a failure, outermost first: the error and its causes. A cause that is not an object (a response body held as a string)
- * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error — and a body
+ * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error - and a body
  * is never read as one. The one walk the retry policy (retry-policy.js) and the lost-write readings below share, so both look exactly as deep.
  */
 function causeChain(error) {

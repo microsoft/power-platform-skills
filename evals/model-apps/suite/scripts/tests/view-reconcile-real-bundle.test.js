@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
 const { settledPublications } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
 const {
@@ -340,10 +341,10 @@ test('a created view that cannot be read back stays unknown and records no guess
   const ctx = { managed, creates };
   const plan = await planViewReconcile({ view, sdk }, ctx);
   // Only the read-back after the create fails: the create and its push go through.
-  const failingRead = new Proxy(sdk, { get(t, p) {
-    if (p === 'fetchArtifact') return async () => { throw new Error('read failed'); };
+  const failingRead = new Proxy(sdk, ownFamilies({ get(t, p) {
+    if (p === 'fetchArtifact' || p === FAMILIES) { const failing = async () => { throw new Error('read failed'); }; return p === FAMILIES ? familiesWith(t, { fetchArtifact: failing }) : failing; }
     return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
-  } });
+  } }));
   const result = await applyViewReconcile(plan, { sdk: failingRead }, ctx);
   const id = creates.calls[0].ids.id;
   assert.ok(srv.rowOf('savedqueries', id), 'the view was created');
@@ -389,10 +390,10 @@ async function createViewWithQueues(readBackFails) {
   const ctx = { managed: fakeManaged(), creates, publication: queues };
   const view = { entity: 'account', name: 'New view', reconcile: 'declared', activeOnly: false, columns: ['name'] };
   const plan = await planViewReconcile({ view, sdk }, ctx);
-  const applySdk = readBackFails ? new Proxy(sdk, { get(t, p) {
-    if (p === 'fetchArtifact') return async () => { throw new Error('read failed'); };
+  const applySdk = readBackFails ? new Proxy(sdk, ownFamilies({ get(t, p) {
+    if (p === 'fetchArtifact' || p === FAMILIES) { const failing = async () => { throw new Error('read failed'); }; return p === FAMILIES ? familiesWith(t, { fetchArtifact: failing }) : failing; }
     return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
-  } }) : sdk;
+  } })) : sdk;
   const result = await applyViewReconcile(plan, { sdk: applySdk }, ctx);
   await queues.drain(sdk);
   return { srv, result, id: creates.calls[0].ids.id, publishes: srv.writes.filter((w) => /PublishXml/.test(w.url)).length };

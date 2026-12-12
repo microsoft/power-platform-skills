@@ -20,6 +20,7 @@ const { intentSha256 } = require('../../contract/declared-reconcile.js');
 const { takePorts } = require('../../support/required-ports.js');
 
 const settlement = () => require('./bpf-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // bpf-settlement.js ARTIFACT: the SDK's artifact kind of a business process flow.
 const ARTIFACT = 'bpf';
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
@@ -32,8 +33,8 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
  * never as a pass.
  */
 async function readLiveBpf(sdk, id) {
-  await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true });
-  const art = await sdk.getArtifact(ARTIFACT, id);
+  await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true });
+  const art = await familiesOf(sdk).session.getArtifact(ARTIFACT, id);
   return art && typeof art === 'object' ? art : null;
 }
 

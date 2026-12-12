@@ -136,7 +136,8 @@ test('REAL BUNDLE: a list the platform refuses, or cannot be asked for want of a
   await assert.rejects(listApps(ORIGIN, {}, client(org)), (err) => {
     assert.strictEqual(err.code, 'CONNECTION_ERROR');
     assert.strictEqual(err.statusCode, 403);
-    assert.strictEqual(err.message, `the model-driven apps: HTTP 403 from ${ORIGIN}/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.`);
+    // The URL is quoted without its query: the old text with only `?$select=…` taken out.
+    assert.strictEqual(err.message, `the model-driven apps: HTTP 403 from ${ORIGIN}/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): The user is not a member of the organization.`);
     return true;
   });
   const noToken = createAzHttpClient(ORIGIN, { getToken: () => null, request: createFakeAppsOrg().request, sleep: async () => {} });

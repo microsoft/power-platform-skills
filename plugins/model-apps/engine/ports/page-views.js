@@ -4,18 +4,18 @@
 // TypeScript compiler that settles a guess is large and is loaded from the host's files, so it is the host's to hand in, with
 // the cache of what it parsed. A host without it is refused by name, before anything is read (requirePageViews).
 //
-//   pageViews.guessedPageViews(src, { ts?, loadParser? }) → { keep, frontier, views, tooDeep }
+//   pageViews.guessedPageViews(src, { ts?, loadParser? }) -> { keep, frontier, views, tooDeep }
 //     keep      the lexer's executable view of `src` (source-literals.js blankNonCodePreservingTemplateExpressions): a string of the
 //               same length, every character that is not code blanked to a space (a line terminator stays)
 //     frontier  the lexer's earliest guess, { at, kind } (`onAmbiguity`), or null where it guessed nowhere
 //     views     where it guessed (and the guess is not a JSX attribute string after trivia, which no parser settles): the parser's
 //               views of the page, { literal, keep, comments, regexEnds, jsxTagEnds }, in the lexer's own format, or null where the
 //               parser reports a diagnostic, its parse cannot be walked, or another reader reads the page differently. Null
-//               wherever the lexer did not guess — and then no parser is loaded at all
+//               wherever the lexer did not guess - and then no parser is loaded at all
 //     tooDeep   true where that parse ran out of stack space (the page nests too deeply: engine/support/page-nesting.js)
-//   pageViews.parser → boolean, a plain value (not a method, and not part of the shape a host is refused for): whether the set has a
+//   pageViews.parser -> boolean, a plain value (not a method, and not part of the shape a host is refused for): whether the set has a
 //     parser of its own to give a call that names neither `ts` nor `loadParser` (createPageViews sets it). False says, without a page being
-//     read, that a page needing the parser will be refused — which a host can check before it writes anything.
+//     read, that a page needing the parser will be refused - which a host can check before it writes anything.
 //   A call that names `ts` parses with that compiler; one that names `loadParser` calls it only where a parse is needed; one that
 //   names neither uses the set's own loader. A set with no parser to give throws an error whose `code` is PAGE_PARSER_UNAVAILABLE
 //   where a parse is needed (and only there), and keeps nothing for the text: that is the caller's to answer, not a page the parser

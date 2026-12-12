@@ -9,15 +9,15 @@
 // `register`: "a scope's first workspace is its base's own provision SDK"), so the build keeps pushing through that same object.
 //
 // What it does with a final answer, before the caller sees it (so before any `catch`, any by-value check, and before the limiter
-// picks which worker's error to report — engine/support/map-limit.js):
+// picks which worker's error to report - engine/support/map-limit.js):
 //   - writes it to the invocation's registry (push-facts.js noteFinalOutcome), on the publication barrier the invocation shares;
 //     the outer retry reads it (build-model-app.js) and never runs the attempt again;
-//   - blocks its publish scope on that barrier for the rest of the invocation — its table (a form, view, chart, command or rule
-//     is published as its table), or a dashboard by its id — so neither a halt's settle (sdk-build.js settleHaltDebts), the
+//   - blocks its publish scope on that barrier for the rest of the invocation - its table (a form, view, chart, command or rule
+//     is published as its table), or a dashboard by its id - so neither a halt's settle (sdk-build.js settleHaltDebts), the
 //     clean-up after the last attempt, nor any later publish of the invocation ships it. A create the service protection limits
 //     proved unstarted saved nothing, so it blocks no scope (noteAll).
 // A final answer is a thrown error or a row returned by value (a partial the workspace did not record, a batch item): both are
-// read. The answer itself is handed back unchanged — the same value or error object, in the same promise turn when nothing is
+// read. The answer itself is handed back unchanged - the same value or error object, in the same promise turn when nothing is
 // final, as engine/transport/sdk-facade.js settles a push with ONE `then`.
 //
 // Inert on today's bundle: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
@@ -25,6 +25,7 @@
 const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { typedOutcomesOf } = require('../contract/typed-outcomes.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PUSH_MEMBERS = new Set(['pushArtifact', 'pushPrepared', 'pushAll']);
 
@@ -43,7 +44,7 @@ function finalsOf(answer, thrown) {
 }
 
 // The publish scope a final write leaves unsafe: the facts' own scope when the SDK named one, a dashboard by its id, else the
-// table of the local artifact — read after the push, else as it was read before it (`before`, see tableBefore). Unknown (both
+// table of the local artifact - read after the push, else as it was read before it (`before`, see tableBefore). Unknown (both
 // reads failed, an app) is null: the registry still vetoes the retry.
 async function scopeOf(sdk, facts, before) {
   const named = facts.publishScope;
@@ -52,7 +53,7 @@ async function scopeOf(sdk, facts, before) {
   if (facts.type === 'dashboard' && typeof facts.id === 'string') return { type: 'dashboard', id: facts.id };
   let table = null;
   try {
-    table = tableOf(await sdk.getArtifact(facts.type, facts.id));
+    table = tableOf(await familiesOf(sdk).session.getArtifact(facts.type, facts.id));
   } catch { /* the table read before the push still names it */ }
   if (!table && before && before.type === facts.type && before.id === facts.id) table = await before.table;
   return table ? { type: 'table', table } : null;
@@ -61,13 +62,13 @@ const tableOf = (artifact) => (artifact && typeof artifact.entityLogicalName ===
 
 // A deferred create is pushed unpublished (publish.kind 'notRequested'), and the SDK names a publish scope only for a publish it
 // was asked for, so such a create's facts carry none; and a create can leave its local copy unreadable afterwards. So the table
-// of a single push is also read as the push is sent — beside it, not before it, so a push costs no extra promise turn — and kept
+// of a single push is also read as the push is sent - beside it, not before it, so a push costs no extra promise turn - and kept
 // for a final answer only. A failed read is null, never a rejection the caller would see.
 function tableBefore(sdk, member, args) {
   const [type, id] = args;
-  if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof sdk.getArtifact !== 'function') return null;
+  if (member !== 'pushArtifact' || typeof type !== 'string' || typeof id !== 'string' || type === 'dashboard' || typeof familiesOf(sdk).session.getArtifact !== 'function') return null;
   // The async function turns a read that throws at once into a rejection, and the catch makes any failure null.
-  const table = (async () => tableOf(await sdk.getArtifact(type, id)))().catch(() => null);
+  const table = (async () => tableOf(await familiesOf(sdk).session.getArtifact(type, id)))().catch(() => null);
   return { type, id, table };
 }
 

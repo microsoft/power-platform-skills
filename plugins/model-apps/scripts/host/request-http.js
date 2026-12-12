@@ -2,7 +2,7 @@
 // A command line's `{ request, getToken, sleep }` transport (the seam createAzHttpClient takes: // `request({ url, method, headers, body })`
 // answering `{ statusCode, headers, body }`, as host/dataverse-auth.js makeRequest does) seen as the engine's `http` port
 // (engine/ports/http.js), in the 'engine' credential shape: the run signs each send with the token `getToken` gives. The rest of
-// how the old client read that transport — the words of each failure, its `sleep` for a backoff wait, Date.parse — is
+// how the old client read that transport - the words of each failure, its `sleep` for a backoff wait, Date.parse - is
 // requestReading, below, which the download hands the run as its `reading` (engine/transport/run-transport.js).
 //
 // Used where a caller hands the download a transport of its own (download-model-app.js `deps.transport`: the lifecycle harness's fake
@@ -10,12 +10,12 @@
 // the old route's client did. Not a host for anything else: a Node socket is node-transport.js nodeEngineHttp.
 //
 // The request it hands on is the old client's: the URL, the method, the headers as one object (each value as the run gave it; the
-// engine puts the Authorization it signed among them) and the body as text — a read sends JSON or a batch, never bytes that are not
+// engine puts the Authorization it signed among them) and the body as text - a read sends JSON or a batch, never bytes that are not
 // UTF-8. The answer's headers become the port's lists, under lower-cased names; its body the bytes of the text or Buffer answered.
 // An answer that did not come is the port's no-answer, with the cause the Node adapter gives the same Node code (node/http-failures.js
-// causeOfNodeError — the closed causes of the port, HTTP_CAUSES, never free text). It reaches here as makeRequest reports it — an
+// causeOfNodeError - the closed causes of the port, HTTP_CAUSES, never free text). It reaches here as makeRequest reports it - an
 // answer object naming the failure, { error, code? }, or { error, code?, incompleteResponse: true, statusCode } when the status
-// line had arrived — or as a request that throws:
+// line had arrived - or as a request that throws:
 //   { error: 'read ECONNRESET', code: 'ECONNRESET' }                          no-answer, reset, before-headers
 //   { error: 'Request timed out' }                                            no-answer, timeout, before-headers (makeRequest's own words: no code)
 //   { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 200 }   no-answer, other, during-body, status 200
@@ -60,7 +60,7 @@ const failedAnswer = (answer) => answer !== null && typeof answer === 'object' &
 /**
  * @param {{ request: (opts: object) => Promise<{ statusCode: number, headers?: object, body?: string | Buffer }>, getToken?: (origin: string, options: { fresh?: boolean }) => string | null }} transport
  * @param {{ tokens?: object }} [options] `tokens`: a tokens port (engine/tokens.js) to sign with instead of the transport's
- *   getToken — tests only, for a run whose sign-in is the Azure CLI's (host/node/engine-node-tokens.js) over a caller's transport
+ *   getToken - tests only, for a run whose sign-in is the Azure CLI's (host/node/engine-node-tokens.js) over a caller's transport
  * @returns {object} the engine's http port
  */
 function requestHttp(transport, { tokens: given } = {}) {
@@ -112,7 +112,7 @@ function requestHttp(transport, { tokens: given } = {}) {
  * How the old client read this transport (host/sdk-http-client.js createAzHttpClient over it), as the run's `reading`
  * (engine/transport/run-transport.js takeReading): the words each failure came with, so a reset or a timeout is diagnosed and sent
  * again as before; Date.parse; Buffers; a repeated singleton header read as Node merged it; the answer limits
- * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS — passed in, so this port reaches no socket module);
+ * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS - passed in, so this port reaches no socket module);
  * and the transport's own `sleep` for each backoff wait, when it has one, as the old client took it.
  * @param {{ sleep?: (ms: number) => Promise<unknown> }} transport
  * @param {{ answerLimits: object }} limits

@@ -3,7 +3,7 @@
 //
 // The generative-page host renders a page inside a container of fixed height and does not scroll it. A page in which no element both has a
 // bounded height and scrolls (`overflowY: "auto"`) therefore shows only what fits: everything below the fold is cut off, with no scrollbar,
-// silently — the page type-checks, transpiles, deploys and looks fine until it holds more rows than the window. Two independently generated
+// silently - the page type-checks, transpiles, deploys and looks fine until it holds more rows than the window. Two independently generated
 // dashboards shipped that way. The rule that said otherwise lived only in the dark-mode section of references/rules.md, so a page without
 // theming read it as not applying, and nothing checked it. check-griffel-styles.js runs this check on every page the flows check for Griffel
 // shorthands (one command, so no flow can skip one of the two).
@@ -23,27 +23,27 @@
 // element that is NOT bounded does not count: the unbounded element grows past the host's container, and the rest of the page is clipped.
 //
 // A page that passes can still lose its end: a box on the path to the scroll that fills its container (`height: "100%"`) and has vertical
-// padding is, in the default content-box model, taller than the container by that padding, and the host clips the overhang — measured on the
+// padding is, in the default content-box model, taller than the container by that padding, and the host clips the overhang - measured on the
 // host, the last 16px of a page with 16px padding stayed below the visible area at both window sizes, while the same page with
 // `boxSizing: "border-box"` showed its end. That is `scroll-context-padding`, for every such box on the path (the scrolling root, the wrapper
 // around it, and a bounded root around a scrolling body, whose padding pushes the body's end down the same way).
 //
 // Error directions. A false accept ships the clipped page this check exists for. A false reject costs the agent that is generating the page
-// one edit — the remedy every message gives (`height: "100%"`, `overflowY: "auto"`, `boxSizing: "border-box"` on the top element), which is
+// one edit - the remedy every message gives (`height: "100%"`, `overflowY: "auto"`, `boxSizing: "border-box"` on the top element), which is
 // safe on every layout (a root whose content already fits shows no scrollbar) and which this check always accepts (page-scroll.test.js
 // pins that invariant, for every shape it rejects). So what the check cannot read is never a pass: it is `scroll-context-unproven`, with
 // the reason and the remedy, as griffel-styles.js reports a style object it cannot see. A page the plugin did not generate in this run (a
-// downloaded page an edit touches) is a different case — refusing a maker's small edit over a defect they did not make would be a regression —
+// downloaded page an edit touches) is a different case - refusing a maker's small edit over a defect they did not make would be a regression -
 // and the CLI turns the result into a note there (`--existing`).
 //
 // What it does not see (known limits, plugin AGENTS.md "Page scroll context"): `@media` and selector blocks (only base keys are read, so a
 // media query that removes the scroll at one width is missed); whether the bounded boxes' heights add up (a `height: 100%` child under a
 // header overflows its parent by the header's height); grid tracks (a grid item is never taken as bounded); and what a library component
-// (Fluent) does inside itself — its `className`/`style` are read, as Fluent v9 applies them to the component's root slot, but its children are
+// (Fluent) does inside itself - its `className`/`style` are read, as Fluent v9 applies them to the component's root slot, but its children are
 // content that never provides the scroll context.
 //
 // It reads the page with the TypeScript parser the plugin vendors (host/typescript-compiler.js), not with the source-literals lexer: it needs
-// the JSX tree and has to follow one component into another (`GeneratedComponent → PageErrorBoundary → PageBody`), which a lexer cannot.
+// the JSX tree and has to follow one component into another (`GeneratedComponent -> PageErrorBoundary -> PageBody`), which a lexer cannot.
 // Loading the parser costs ~0.2 s, once per command, and only for a file that has a default export.
 
 const { isStackOverflow } = require('../../support/page-nesting.js');
@@ -53,7 +53,7 @@ const { known, unread, strip, isNothing, lastSegment, isIntrinsic, propertyName,
 const REMEDY_KEYS = 'height: "100%", overflowY: "auto", boxSizing: "border-box"';
 const RULE_REFERENCE = 'references/rules.md, "Page Layout"';
 
-// The keys the decision reads. Anything else in a style object (colours, padding, gap, …) cannot change it.
+// The keys the decision reads. Anything else in a style object (colours, padding, gap, ...) cannot change it.
 const DECISIVE = new Set(['height', 'maxHeight', 'minHeight', 'display', 'flexDirection', 'flex', 'flexGrow', 'overflow', 'overflowX', 'overflowY']);
 // The keys that decide whether a box that fills its container overhangs it: vertical padding in the default content-box model is added to
 // the height, so `height: "100%"` plus 16px of padding is 32px taller than the container (measured on the host: the last 16px of the page
@@ -67,14 +67,14 @@ const OVERFLOW_KEYS = ['overflow', 'overflowX', 'overflowY'];
 // Components that render their children and no box of their own.
 const TRANSPARENT = /^(?:(?:React\.)?(?:Fragment|StrictMode|Suspense)|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.(?:Provider|Consumer))$/;
 
-// The library components a loading, empty or error state is made of (Fluent UI v9) — a spinner, a progress bar, a skeleton, a message bar,
+// The library components a loading, empty or error state is made of (Fluent UI v9) - a spinner, a progress bar, a skeleton, a message bar,
 // or a line of text (`<Text>No accounts found.</Text>`): an alternative that renders only these is a state view,
-// and is not judged beside one that scrolls. Inside one only text, values, these parts and inline tags may appear — a `MessageBar` with a
+// and is not judged beside one that scrolls. Inside one only text, values, these parts and inline tags may appear - a `MessageBar` with a
 // `MessageBarBody` and an action `Button` is a state view; a `Spinner` beside a `<div>` of rows, or a `Card` / `DataGrid` / imported
 // component of any kind, is content and is judged. Matched on the last segment of the tag, so `Fluent.Spinner` counts.
-//   loading ? <Spinner label="Loading" /> : <div scrolls/>                      → the Spinner is a state view
-//   error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : <div scrolls/>  → a state view
-//   mode ? <div scrolls/> : <Card>{rows}</Card>                                 → judged (a Card may hold the page's content)
+//   loading ? <Spinner label="Loading" /> : <div scrolls/>                      -> the Spinner is a state view
+//   error ? <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar> : <div scrolls/>  -> a state view
+//   mode ? <div scrolls/> : <Card>{rows}</Card>                                 -> judged (a Card may hold the page's content)
 const STATE_VIEWS = /^(?:Spinner|ProgressBar|Skeleton|MessageBar|Text|Caption[12](?:Strong(?:er)?)?|Body[12](?:Strong(?:er)?)?|Subtitle[12]|Title[123]|Label)$/;
 const STATE_VIEW_PARTS = /^(?:SkeletonItem|MessageBarBody|MessageBarTitle|MessageBarActions|Button|Link|Text)$/;
 const STATE_VIEW_INLINE = /^(?:span|strong|b|em|i|code|br|a)$/;
@@ -109,11 +109,11 @@ const REASONS = {
  * The scroll-context problems of one page.
  * @param {string} source - the page's TSX
  * @param {{ ts?: object, loadTypeScript?: () => object }} [options] - `ts`: a TypeScript compiler to use; else `loadTypeScript`, the host's
- *   port that loads its compiler (the Node host's is the vendored one, scripts/host/page-scroll.js) — called only for a page with a default export
- * @returns {object[]} each `{ code, line, column, element, reason?, fix, message }` — code `no-scroll-context`, `scroll-context-unproven`
+ *   port that loads its compiler (the Node host's is the vendored one, scripts/host/page-scroll.js) - called only for a page with a default export
+ * @returns {object[]} each `{ code, line, column, element, reason?, fix, message }` - code `no-scroll-context`, `scroll-context-unproven`
  *   (with `reason`) or `scroll-context-padding`; `fix` is `{ kind: 'class', hook, slot }`, `{ kind: 'style' }` or `{ kind: 'wrap', line,
  *   column }`. Empty when the page provides a scroll context or is not
- *   judged — no default export (a fragment, not a page), a parse error (the compile gate reports it), or a page that renders nothing
+ *   judged - no default export (a fragment, not a page), a parse error (the compile gate reports it), or a page that renders nothing
  */
 function pageScrollProblems(source, options) {
   return analyze('page-scroll pageScrollProblems', source, options).problems;
@@ -130,7 +130,7 @@ function analyzePageScroll(source, options) {
 
 function analyze(where, source, options) {
   // The compiler is the host's (it is large and Node-bound): a host that hands in neither a compiler nor its loader, or a compiler that is
-  // not one, is refused at entry, by name, before anything is read — not first when a page with a default export reaches for it.
+  // not one, is refused at entry, by name, before anything is read - not first when a page with a default export reaches for it.
   const { ts = null, loadTypeScript } = options !== null && typeof options === 'object' ? options : {};
   if (ts) requirePorts(where, { ts }, { ts: ['createSourceFile', 'forEachChild'] });
   else requirePorts(where, { loadTypeScript }, { loadTypeScript: null });
@@ -236,12 +236,12 @@ class PageReader {
     return { judged: true, problems, verdicts };
   }
 
-  // ─── The page's top-level declarations ─────────────────────────────────────────────────────────────────────────────────────────────────
+  // --- The page's top-level declarations -------------------------------------------------------------------------------------------------
 
   collect() {
     const { ts, sf } = this;
     // The default export is resolved AFTER every declaration is read: a function declaration is hoisted, so `export default Page;` may come
-    // before `function Page() {…}`, and resolving it where it is written found no component and called the page unresolved.
+    // before `function Page() {...}`, and resolving it where it is written found no component and called the page unresolved.
     let exported = null;
     const aliases = new Map();
     for (const st of sf.statements) {
@@ -298,7 +298,7 @@ class PageReader {
     }
   }
 
-  // `makeStyles(…)`, an alias of it, or `Fluent.makeStyles(…)` through a namespace import of a styling module.
+  // `makeStyles(...)`, an alias of it, or `Fluent.makeStyles(...)` through a namespace import of a styling module.
   isCallTo(node, names, member) {
     const { ts } = this;
     if (!ts.isCallExpression(node)) return false;
@@ -336,9 +336,9 @@ class PageReader {
     return { kind: 'unresolved', node };
   }
 
-  // ─── makeStyles ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // --- makeStyles ------------------------------------------------------------------------------------------------------------------------
 
-  // The slots of one `makeStyles({ … })` call: slot → facts. A call given anything but an object written in place is unread as a whole.
+  // The slots of one `makeStyles({ ... })` call: slot -> facts. A call given anything but an object written in place is unread as a whole.
   readHook(call) {
     const { ts } = this;
     const arg = call.arguments[0] && strip(ts, call.arguments[0]);
@@ -368,8 +368,8 @@ class PageReader {
 
   // The decisive keys of one style object, as JavaScript resolves them: a key's last definition wins. `rest` is set when something the
   // check cannot read (a spread, a computed key) may have set any key not written after it.
-  //   { height: '100%', ...shorthands.overflow('hidden', 'auto'), ':hover': { … } }
-  //   → height "100%", overflowX "hidden", overflowY "auto"; the selector block is not read (base keys only).
+  //   { height: '100%', ...shorthands.overflow('hidden', 'auto'), ':hover': { ... } }
+  //   -> height "100%", overflowX "hidden", overflowY "auto"; the selector block is not read (base keys only).
   readStyleObject(obj) {
     const { ts } = this;
     const facts = { keys: new Map(), rest: null };
@@ -409,8 +409,8 @@ class PageReader {
       const helper = e.expression.name.text;
       if (this.shorthandsNames.has(owner)) {
         if (e.arguments.some((a) => ts.isSpreadElement(a))) return unreadAll('unread-spread', e);
-        // Griffel's shorthands.overflow(overflowX, overflowY = overflowX), shorthands.flex(grow | 'auto' | 'none' | …, shrink?, basis?) and
-        // the padding helpers write longhands; every other helper writes keys this check does not read (borders, margins, gaps, inset, …).
+        // Griffel's shorthands.overflow(overflowX, overflowY = overflowX), shorthands.flex(grow | 'auto' | 'none' | ..., shrink?, basis?) and
+        // the padding helpers write longhands; every other helper writes keys this check does not read (borders, margins, gaps, inset, ...).
         if (helper === 'overflow') {
           const x = e.arguments[0] ? readValue(ts, e.arguments[0]) : unread('unread-value', e);
           set('overflowX', x);
@@ -443,7 +443,7 @@ class PageReader {
     unreadAll('unread-spread', e);
   }
 
-  // ─── Components and what they render ───────────────────────────────────────────────────────────────────────────────────────────────────
+  // --- Components and what they render ---------------------------------------------------------------------------------------------------
 
   // The expressions a component renders, in source order: an arrow's expression body, or every `return` of its body (not of a function
   // nested in it), or a class's `render()`.
@@ -458,11 +458,11 @@ class PageReader {
     return returnsOf(ts, component.body);
   }
 
-  // The top boxes a component renders. Only its FINAL return is judged: earlier returns are early exits — a loading spinner, an error bar, an
-  // empty state in a small box — and measured on the shipped pages, judging them refuses pages whose main view scrolls. When the final return
+  // The top boxes a component renders. Only its FINAL return is judged: earlier returns are early exits - a loading spinner, an error bar, an
+  // empty state in a small box - and measured on the shipped pages, judging them refuses pages whose main view scrolls. When the final return
   // renders no element (`if (data) return <Main/>; return <Spinner/>;`), the earlier ones are judged instead. A recognised state view in an
-  // arm beside an element (`error ? <MessageBar/> : <div …>`) is not judged; one that is all the component renders is. Any other library
-  // component in an arm (`mode ? <div …> : <Card>{rows}</Card>`) is judged as a top of its own (`library-top` when it does not scroll).
+  // arm beside an element (`error ? <MessageBar/> : <div ...>`) is not judged; one that is all the component renders is. Any other library
+  // component in an arm (`mode ? <div ...> : <Card>{rows}</Card>`) is judged as a top of its own (`library-top` when it does not scroll).
   componentCandidates(component, children, stack, site) {
     if (stack.includes(component)) return [{ kind: 'unresolved', reason: 'recursive', node: site || component }];
     const inner = [...stack, component];
@@ -557,7 +557,7 @@ class PageReader {
     return ts.isPropertyAccessExpression(e) && e.name.text === 'children' && /^(?:this\.)?props$|^[A-Za-z_$][\w$]*$/.test(e.expression.getText(this.sf));
   }
 
-  // Every box an element's children render, flattened through fragments, transparent components, conditions, `.map(…)` callbacks and the
+  // Every box an element's children render, flattened through fragments, transparent components, conditions, `.map(...)` callbacks and the
   // components written in this file. Each alternative of one child carries the same `alternativeOf`, so the top can tell "one box, two
   // possible" from "two boxes side by side".
   childBoxes(nodes, scope, children, stack) {
@@ -607,7 +607,7 @@ class PageReader {
       const callee = e.expression.getText(this.sf);
       // A portal renders somewhere else, so it is not part of this box's content.
       if (/(?:^|\.)createPortal$/.test(callee)) return [];
-      // `items.map((item) => <div …/>)`: the boxes are what the callback returns.
+      // `items.map((item) => <div .../>)`: the boxes are what the callback returns.
       if (ts.isPropertyAccessExpression(e.expression) && /^(?:map|flatMap)$/.test(e.expression.name.text) && e.arguments.length) {
         const cb = strip(ts, e.arguments[0]);
         if (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) {
@@ -619,11 +619,11 @@ class PageReader {
     return [{ kind: 'unresolved', reason: 'unresolved-children', node: e }];
   }
 
-  // What an element's children render, as the decision walks it: `seq` (boxes side by side — one that provides is enough), `alt` (the
-  // alternatives of a condition — only one is on screen at a time, so each one must provide) and `leaf` (one box). The flat list of
+  // What an element's children render, as the decision walks it: `seq` (boxes side by side - one that provides is enough), `alt` (the
+  // alternatives of a condition - only one is on screen at a time, so each one must provide) and `leaf` (one box). The flat list of
   // `childBoxes` cannot tell the two apart: `{mode ? <div scrolls/> : <div tall/>}` read as two siblings passed on the arm that scrolls,
   // and the other arm shipped clipped.
-  //   <div>{a}{b ? <X/> : <Y/>}{c && <Z/>}</div>   → seq[ a, alt[X, Y], alt[Z, nothing] ]
+  //   <div>{a}{b ? <X/> : <Y/>}{c && <Z/>}</div>   -> seq[ a, alt[X, Y], alt[Z, nothing] ]
   childTree(nodes, scope, children, stack) {
     const { ts } = this;
     const items = [];
@@ -661,7 +661,7 @@ class PageReader {
         return altOf(this.componentCandidates(this.components.get(tag), callChildren, stack, e).map(leafOf));
       }
     }
-    // `items.map((item) => …)`: each item renders one of what the callback returns.
+    // `items.map((item) => ...)`: each item renders one of what the callback returns.
     if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && /^(?:map|flatMap)$/.test(e.expression.name.text) && e.arguments.length) {
       const cb = strip(ts, e.arguments[0]);
       if (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) return altOf((ts.isBlock(cb.body) ? returnsOf(ts, cb.body) : [cb.body]).map(tree));
@@ -669,7 +669,7 @@ class PageReader {
     return seqOf(this.boxesOfExpression(e, scope, children, stack).map(leafOf));
   }
 
-  // ─── The decision ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // --- The decision ----------------------------------------------------------------------------------------------------------------------
 
   // provides(box) for a box under `parent` (`null` at the top of the page; else `{ flexColumn, definite }` of a bounded parent). A pass
   // carries the path of boxes from this one down to the one that scrolls, each with its parent, for the padding check.
@@ -702,8 +702,8 @@ class PageReader {
   }
 
   // provides() over a tree of children (childTree): side by side, one that provides is enough; of alternatives, each one that is rendered
-  // must. An alternative that renders nothing, or only recognised state views (STATE_VIEWS: a Spinner, a MessageBar — a loading, empty or
-  // error state), is not judged — the same treatment a state view gets at the top of the page. Any other library component in an
+  // must. An alternative that renders nothing, or only recognised state views (STATE_VIEWS: a Spinner, a MessageBar - a loading, empty or
+  // error state), is not judged - the same treatment a state view gets at the top of the page. Any other library component in an
   // alternative (a `Card` holding rows) is judged: its layout is opaque, so beside an alternative that scrolls it is unproven. One alternative that provides beside one that
   // does not is `partial-alternatives`: the check cannot tell whether that condition is ever met, and the one that does not scroll is clipped
   // whenever it is.
@@ -736,7 +736,7 @@ class PageReader {
 
   // bounded(E): E's height cannot grow with its content. A percentage `height`/`maxHeight` resolves only against a parent of DEFINITE height
   // (`parent.definite`): a parent bounded by `maxHeight` alone bounds itself, but a `height: "100%"` child of it computes to `auto` and grows
-  // past it (CSS 2 §10.5, https://www.w3.org/TR/CSS2/visudet.html#the-height-property). A `minHeight` wins over both, so one that may be
+  // past it (CSS 2 section 10.5, https://www.w3.org/TR/CSS2/visudet.html#the-height-property). A `minHeight` wins over both, so one that may be
   // larger than the bound defeats it (minFits).
   bounded(style, parent) {
     const top = parent === null;
@@ -759,9 +759,9 @@ class PageReader {
     return or(own, and(parent.flexColumn, parent.definite, growsOf(style), flexMinZero(style)));
   }
 
-  // ─── An element's style: its classes, then its inline style ────────────────────────────────────────────────────────────────────────────
+  // --- An element's style: its classes, then its inline style ----------------------------------------------------------------------------
 
-  // The effective decisive keys of one element: `get(key)` → a known value, an unread one, or undefined (not set). An inline style wins over
+  // The effective decisive keys of one element: `get(key)` -> a known value, an unread one, or undefined (not set). An inline style wins over
   // every class; among classes, a later argument of mergeClasses wins; a class applied under a condition makes every key it sets unknown.
   styleOf(box) {
     if (box.style) return box.style;
@@ -853,8 +853,8 @@ class PageReader {
     return { unread: hook.rest ? unread(hook.rest.reason, hook.rest.node) : unread('unknown-slot', node) };
   }
 
-  // The names a component binds to its style hooks: `const styles = useStyles();` → styles: { hook }, and
-  // `const { root } = useStyles();` → root: { hook, slot: 'root' }. Searched through the whole component, so a render helper nested in it
+  // The names a component binds to its style hooks: `const styles = useStyles();` -> styles: { hook }, and
+  // `const { root } = useStyles();` -> root: { hook, slot: 'root' }. Searched through the whole component, so a render helper nested in it
   // that reads the component's `styles` is read too.
   bindings(scope) {
     if (this.bindingsCache.has(scope)) return this.bindingsCache.get(scope);
@@ -882,14 +882,14 @@ class PageReader {
     return map;
   }
 
-  // ─── The remedy each problem gives ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  // --- The remedy each problem gives -----------------------------------------------------------------------------------------------------
 
   // Where to write the remedy so that the check then provably accepts the page:
-  //   class  — the element's own makeStyles slot, when its classes and inline style are all read and nothing else can override the keys the
+  //   class  - the element's own makeStyles slot, when its classes and inline style are all read and nothing else can override the keys the
   //            remedy writes (no other class sets an overflow key, the inline style sets none of the remedy's keys, no spread of attributes
   //            follows);
-  //   style  — otherwise its inline style (an inline style wins over every class, so the keys written there are what the element gets);
-  //   wrap   — when the top is not an element of the page (a library component, several elements, a portal, something computed): a <div>
+  //   style  - otherwise its inline style (an inline style wins over every class, so the keys written there are what the element gets);
+  //   wrap   - when the top is not an element of the page (a library component, several elements, a portal, something computed): a <div>
   //            around what the component returns.
   // `mode` is 'scroll' (the remedy is REMEDY_KEYS on the page's top) or 'padding' (it is `boxSizing: "border-box"` on the box that
   // overhangs; a library component takes it too, as Fluent v9 applies className and style to the component's root slot).
@@ -924,16 +924,16 @@ class PageReader {
     if (sizing && sizing.known && String(sizing.value).trim().toLowerCase() === 'border-box') return null;
     if (parent && parent.flexColumn.v === true && scrollContainer(style).v === true) return null;
     if (!PADDING_KEYS.some((key) => verticalPadding(key, style.get(key)))) return null;
-    // CSS sizes the box at max(minHeight, min(height, maxHeight)) (CSS 2 §10.7), so a second bound clears the overhang only when that used
+    // CSS sizes the box at max(minHeight, min(height, maxHeight)) (CSS 2 section 10.7), so a second bound clears the overhang only when that used
     // height is provably smaller than the container by at least the padding. Each key is classed as
-    //   fill  — "100%", or calc(100% - N px) with N smaller than the vertical padding in px: the box would overhang at this size;
-    //   room  — calc(100% - N px) with N at least that padding: the box ends far enough above the container's end;
-    //   maybe — any other known value ("150%", "50%", "400px", a calc() beside token padding): its distance from the container's height is
+    //   fill  - "100%", or calc(100% - N px) with N smaller than the vertical padding in px: the box would overhang at this size;
+    //   room  - calc(100% - N px) with N at least that padding: the box ends far enough above the container's end;
+    //   maybe - any other known value ("150%", "50%", "400px", a calc() beside token padding): its distance from the container's height is
     //           not known in px, so it neither proves an overhang on its own nor clears one;
     // and the box is refused only when its height or maxHeight fills, as before. Then:
-    //   height "100%" + maxHeight "calc(100% - 64px)", 16px padding        → min(fill, room) = room       → not refused
-    //   height "100%" + maxHeight "150%"                                   → min(fill, maybe) = maybe     → refused
-    //   height "100%" + minHeight "100%" + maxHeight "calc(100% - 64px)"   → max(fill, room) = fill       → refused (the minimum wins)
+    //   height "100%" + maxHeight "calc(100% - 64px)", 16px padding        -> min(fill, room) = room       -> not refused
+    //   height "100%" + maxHeight "150%"                                   -> min(fill, maybe) = maybe     -> refused
+    //   height "100%" + minHeight "100%" + maxHeight "calc(100% - 64px)"   -> max(fill, room) = fill       -> refused (the minimum wins)
     // An unread height or maxHeight (from a spread or a token) is passed over, as it was before a second key was weighed; an unread
     // minHeight may be the larger, so it cannot clear the overhang.
     // https://www.w3.org/TR/CSS2/visudet.html#min-max-heights
@@ -1008,7 +1008,7 @@ function canFixOnClass(style, mode, minHeight = false) {
   return true;
 }
 
-// ─── Effective values ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// --- Effective values --------------------------------------------------------------------------------------------------------------------
 
 function factValue(facts, key) {
   if (facts.keys.has(key)) return facts.keys.get(key).value;
@@ -1078,7 +1078,7 @@ function sameEffect(key, a, b) {
   return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 }
 
-// `flex: 1` → 1; `flex: "1 1 0"` → 1; `flex: "auto"` → 1; `flex: "none"` / `"initial"` → 0. https://www.w3.org/TR/css-flexbox-1/#flex-common
+// `flex: 1` -> 1; `flex: "1 1 0"` -> 1; `flex: "auto"` -> 1; `flex: "none"` / `"initial"` -> 0. https://www.w3.org/TR/css-flexbox-1/#flex-common
 function flexGrowOfFlex(v) {
   if (typeof v === 'number') return v;
   const first = String(v).trim().toLowerCase().split(/\s+/)[0];
@@ -1094,7 +1094,7 @@ function flexGrowOfShorthand(value) {
   return g && g.known === false ? g : known(g);
 }
 
-// ─── The predicates ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// --- The predicates ----------------------------------------------------------------------------------------------------------------------
 
 // Is a height or max-height value definite? A percentage resolves against the parent's height: `resolves` says whether that is definite (at
 // the top of the page it is the host's container, which is). A viewport unit is not taken as bounded: the host draws its own header above
@@ -1115,8 +1115,8 @@ function definite(value, resolves) {
 // `height: "100%"` on the page's top element resolves against the host's container, which has a fixed height.
 const TOP_PERCENT_IS_BOUNDED = TRUE;
 
-// A length as a number and its unit, for comparing two of them within that unit: 2000 → 2000 px, "480px" → 480 px, "100%" → 100 %,
-// "30rem" → 30 rem. Two values are compared only in the same unit, never converted: a min-height and a height of the same box resolve
+// A length as a number and its unit, for comparing two of them within that unit: 2000 -> 2000 px, "480px" -> 480 px, "100%" -> 100 %,
+// "30rem" -> 30 rem. Two values are compared only in the same unit, never converted: a min-height and a height of the same box resolve
 // `%` against the same containing block, `em` against the same font size, `rem` and the viewport units against the same root and viewport.
 // Anything else (a calc(), a token) is not measured.
 function measure(value) {
@@ -1143,9 +1143,9 @@ function sameValue(a, b) {
 }
 
 // Is CSS text one the check does not normalize? A custom property name is case-sensitive (`var(--height)` and `var(--HEIGHT)` read two
-// properties that may hold different sizes), and escapes can spell any part of one — an escaped space, comma or parenthesis inside it
+// properties that may hold different sizes), and escapes can spell any part of one - an escaped space, comma or parenthesis inside it
 // (`--x\ A`), the space that ends a hex escape (`--\41 B`), even its leading hyphens (`\2d \2d Height`, `\-\-Height`, `-\-Height` are all
-// `--Height`) — while a comment beside it is not part of it. So rather than find and decode names, any text with a var(), an env(), an attr(), a
+// `--Height`) - while a comment beside it is not part of it. So rather than find and decode names, any text with a var(), an env(), an attr(), a
 // backslash or a comment equals only the same text byte for byte, and any other comparison is not proven. That refuses some spellings of one value too
 // (`CALC(VAR(--h))` beside `calc(var(--h))`, `calc( var(--h) )`, `--\4A` beside `--\4a`), a refusal the remedy always clears.
 // An env() and an attr() are the same case: an env() name is a case-sensitive <custom-ident>, and one the host does not define takes the
@@ -1161,12 +1161,12 @@ function opaqueCss(text) {
 
 // A `minHeight` that is not provably at most the height that bounds the box: CSS applies the minimum over the height and the maximum, so a
 // root with `height: "100%"` and `minHeight: 2000` is 2000px tall in a 720px host, scrolls by 40px and keeps the rest cut off.
-//   unset, auto, 0                        → fits
-//   "100%" under height "100%", 300 ≤ 480 → fits (the same unit, and not larger)
-//   "calc(100% - 64px)" under the same    → fits (the same value)
-//   "10rem" / "30rem" under "30rem"       → fits (compared in rem)
-//   2000 under height 480, "40rem" / "30rem", "60%" vs "50%" → does not fit
-//   "400px" under "100%", a token         → cannot tell (`min-height`, or the token's own reason)
+//   unset, auto, 0                        -> fits
+//   "100%" under height "100%", 300 <= 480 -> fits (the same unit, and not larger)
+//   "calc(100% - 64px)" under the same    -> fits (the same value)
+//   "10rem" / "30rem" under "30rem"       -> fits (compared in rem)
+//   2000 under height 480, "40rem" / "30rem", "60%" vs "50%" -> does not fit
+//   "400px" under "100%", a token         -> cannot tell (`min-height`, or the token's own reason)
 // https://www.w3.org/TR/CSS2/visudet.html#min-max-heights
 function minFits(min, bound) {
   if (min === undefined || isAutoMin(min)) return TRUE;
@@ -1184,7 +1184,7 @@ function isAutoMin(value) {
 }
 
 // Is a flex item's automatic minimum height removed, so that it shrinks to the column it grows in? `minHeight: 0` does, and so does being a
-// scroll container (CSS computes `min-height: auto` to 0 for one) — unless a `minHeight` of its own is set, which then is its minimum: one
+// scroll container (CSS computes `min-height: auto` to 0 for one) - unless a `minHeight` of its own is set, which then is its minimum: one
 // that is not zero may be larger than the room the column has left (`min-height`), and on a box that does not clip it is not removed at all.
 // https://www.w3.org/TR/css-flexbox-1/#min-size-auto
 function flexMinZero(style) {
@@ -1208,9 +1208,9 @@ function leavesOf(node) {
 // Does one padding key set a vertical padding that is not zero? "Not literally 0" is the test: a token (`tokens.spacingVerticalL`), a variable
 // or any other value the check cannot read counts as padding, as `boxSizing: "border-box"` is right whatever the value is. For the
 // `padding` / `paddingBlock` shorthands only the vertical parts count:
-//   padding: "0 16px"          → top 0, bottom 0           → no vertical padding
-//   padding: "8px 16px 0"      → top 8px                   → padding
-//   paddingBlock: "0 12px"     → start 0, end 12px         → padding
+//   padding: "0 16px"          -> top 0, bottom 0           -> no vertical padding
+//   padding: "8px 16px 0"      -> top 8px                   -> padding
+//   paddingBlock: "0 12px"     -> start 0, end 12px         -> padding
 function verticalPadding(key, value) {
   if (value === undefined) return false;
   if (!value.known) return true;
@@ -1231,9 +1231,9 @@ function isZero(value) {
 // The least vertical padding (top + bottom, in px) a box has, or null when a padding key is set to something not in px (a token, rem, a
 // variable). Of two keys that set one side (`padding` and `paddingTop`), the smaller counts: which one wins is not always visible in the
 // source, and a refusal must hold whichever does.
-//   padding: "8px 16px"            → 8 + 8
-//   padding: 16, paddingBottom: 0  → 16 + 0
-//   paddingBlock: tokens.spacingL  → null
+//   padding: "8px 16px"            -> 8 + 8
+//   padding: 16, paddingBottom: 0  -> 16 + 0
+//   paddingBlock: tokens.spacingL  -> null
 function verticalPaddingPx(style) {
   const px = (part) => {
     if (typeof part === 'number') return Number.isFinite(part) ? part : null;
@@ -1295,7 +1295,7 @@ function computedOverflow(style) {
 
 function scrollsY(style) {
   // An overflow-y of auto or scroll is what the box computes whatever overflow-x is (only a `visible` or `clip` y depends on x), so a known y
-  // decides even when x cannot be read — the case of an inline remedy on an element whose classes the check cannot read.
+  // decides even when x cannot be read - the case of an inline remedy on an element whose classes the check cannot read.
   const y = style.get('overflowY');
   if (y && y.known && ['auto', 'scroll', 'overlay'].includes(String(y.value).trim().toLowerCase())) return TRUE;
   const c = computedOverflow(style);
@@ -1313,7 +1313,7 @@ function scrollContainer(style) {
   return c.x !== 'visible' || c.y !== 'visible' ? (c.x === 'clip' && c.y === 'clip' ? FALSE : TRUE) : FALSE;
 }
 
-// ─── Messages ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// --- Messages ----------------------------------------------------------------------------------------------------------------------------
 
 const WHY = 'The host shows a page in a container of fixed height and does not scroll it, so whatever does not fit is cut off with no scrollbar.';
 
@@ -1324,12 +1324,12 @@ function fixText(element, place, fix) {
   // The remedy also writes `minHeight: 0` when the element has a minHeight that may be larger than its container: a minimum wins over a height.
   const keys = fix.minHeight ? `${REMEDY_KEYS}, minHeight: 0` : REMEDY_KEYS;
   if (fix.kind === 'class') {
-    return `Add ${keys} to the "${fix.slot}" slot of ${fix.hook} (the class of the page's top <${element}> at line ${place.line}), and delete any overflow key or shorthands.overflow(…) from that slot (${RULE_REFERENCE}).${shrink}`;
+    return `Add ${keys} to the "${fix.slot}" slot of ${fix.hook} (the class of the page's top <${element}> at line ${place.line}), and delete any overflow key or shorthands.overflow(\u2026) from that slot (${RULE_REFERENCE}).${shrink}`;
   }
   if (fix.kind === 'style') {
-    return `Write ${keys} as the last keys of the inline style of the page's top <${element}> at line ${place.line} — style={{ …, ${keys} }}, and a style given as an expression becomes style={{ ...thatExpression, ${keys} }} — and make style its last attribute: an inline style wins over every class, so the check can read it (${RULE_REFERENCE}).${shrink}`;
+    return `Write ${keys} as the last keys of the inline style of the page's top <${element}> at line ${place.line} \u2014 style={{ \u2026, ${keys} }}, and a style given as an expression becomes style={{ ...thatExpression, ${keys} }} \u2014 and make style its last attribute: an inline style wins over every class, so the check can read it (${RULE_REFERENCE}).${shrink}`;
   }
-  return `Wrap what the page returns at line ${place.line} in <div style={{ ${REMEDY_KEYS} }}>…</div> (${RULE_REFERENCE}).`;
+  return `Wrap what the page returns at line ${place.line} in <div style={{ ${REMEDY_KEYS} }}>\u2026</div> (${RULE_REFERENCE}).`;
 }
 
 function failMessage(element, place, fix) {

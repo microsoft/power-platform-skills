@@ -1,6 +1,6 @@
 'use strict';
 // How the stages of a business process flow the spec describes compare with the ones deployed, and which differences a rebuild
-// applies to the live flow. PURE: no I/O and no SDK handle — the build (sdk-build.js) reads the deployed flow and applies the plan
+// applies to the live flow. PURE: no I/O and no SDK handle - the build (sdk-build.js) reads the deployed flow and applies the plan
 // this makes, and the change classifier (classify-changes.js) asks the same question of two specs, so that an edit the build
 // applies is never filed as debt it does not leave.
 //
@@ -9,13 +9,13 @@
 //   https://learn.microsoft.com/en-us/power-automate/developer/business-process-flows-code
 //   https://learn.microsoft.com/en-us/power-automate/best-practices-entity-attributes
 // An edit therefore falls in one of two classes:
-//   * APPLIED IN PLACE — it leaves every deployed stage where it is in the process, so every record keeps its stage: a stage added
+//   * APPLIED IN PLACE - it leaves every deployed stage where it is in the process, so every record keeps its stage: a stage added
 //     (anywhere), a stage renamed, and the steps of a stage added, renamed, rebound to another column, made required or optional, or
 //     put in another order. A step is only a column binding shown on the stage; no record refers to one.
-//   * REFUSED — it removes a stage or a step, or puts the deployed stages in another order. A record partway through the flow sits
+//   * REFUSED - it removes a stage or a step, or puts the deployed stages in another order. A record partway through the flow sits
 //     on one of its stages, and the platform does not document what becomes of a record whose stage is removed or moved; removing
 //     a step is the spec stripping what a maker may have added to the flow in Maker, which no reconcile of this plugin does (a
-//     reconcile adds and never removes — docs/app-builder-design.md §14). A stage or step the flow has and the spec does not list
+//     reconcile adds and never removes - docs/app-builder-design.md section 14). A stage or step the flow has and the spec does not list
 //     is a removal whether its author dropped it from the spec or a maker added it in Maker: nothing here can tell which, and a
 //     removal is never made on a guess. No stage or step edit of a refused flow is applied, the safe edits included: its stages and
 //     steps are either brought to what the spec says or left exactly as they are (the flow's Active/Draft state is converged on its
@@ -23,7 +23,7 @@
 //
 // The spec identifies a stage and a step by NAME (it carries no id), so a rename cannot be told from a removal plus an addition by
 // names alone. It is told by position: the deployed stages the spec no longer names, and the stages it names that are not deployed,
-// are paired when they sit between the same two stages the two lists share and are the same in number — a stage that is
+// are paired when they sit between the same two stages the two lists share and are the same in number - a stage that is
 // the same stage under another name keeps its place and its id, so no record moves. When the numbers differ the build cannot say
 // which stage is which, and refuses rather than guess. Steps carry no such weight (nothing refers to one), so unmatched steps are
 // paired in the order they appear and only a deployed step left over is a removal.
@@ -73,16 +73,16 @@ function matchSteps(deployedSteps, desiredSteps) {
 }
 
 // Compare the deployed stages (deployedBpfStages) with the desired ones (desiredBpfStages) and say what a rebuild does.
-//   verdict: 'same'    — nothing to change;
-//            'edit'    — `target` is what to apply: one entry per desired stage, in order —
+//   verdict: 'same'    - nothing to change;
+//            'edit'    - `target` is what to apply: one entry per desired stage, in order -
 //                        { name, isNew, stageId, renamedFrom, steps: [{ name, field, required, stepId, renamedFrom }], stepsChanged };
-//            'refused' — `refusals` says why, and no stage or step edit is applied: [{ code, ... }] with `code` one of
+//            'refused' - `refusals` says why, and no stage or step edit is applied: [{ code, ... }] with `code` one of
 //                        'ambiguous-stages' (the deployed flow names two stages alike), 'ambiguous-steps' (two steps of a stage),
 //                        'removed-stages' ({ deployed, desired }: stages dropped, or replaced by a different number),
 //                        'reordered' ({ deployed, desired }: the stages both lists have, in the order each lists them),
 //                        'removed-steps' ({ stage, steps }), 'other-table' ({ stages, entity }: a stage on another table).
 // `opts.entity` is the table the spec's flow is on; a deployed stage on another one is a flow the spec cannot describe, so an edit
-// to it is refused — but only when there is an edit: a flow that already matches is never complained about.
+// to it is refused - but only when there is an edit: a flow that already matches is never complained about.
 function diffBpfStages(deployed, desired, opts = {}) {
   const E = deployed || [];
   const D = desired || [];
@@ -100,7 +100,7 @@ function diffBpfStages(deployed, desired, opts = {}) {
   }
 
   // Between two stages both lists have (an anchor), the deployed stages the spec no longer names and the stages it names that
-  // are not deployed: none deployed — all additions; as many of each — renames, in order; any other count — not told apart.
+  // are not deployed: none deployed - all additions; as many of each - renames, in order; any other count - not told apart.
   const paired = new Array(D.length).fill(null); // desired index -> deployed index
   if (!refusals.length) {
     let ePrev = -1;
@@ -168,7 +168,7 @@ function describeBpfRefusals(refusals) {
     switch (r.code) {
       case 'removed-stages':
         return r.desired.length
-          ? `the flow has stage${r.deployed.length === 1 ? '' : 's'} ${quoted(r.deployed)} where the spec has ${quoted(r.desired)} — with a different number of stages there, the build cannot tell a rename from a removal`
+          ? `the flow has stage${r.deployed.length === 1 ? '' : 's'} ${quoted(r.deployed)} where the spec has ${quoted(r.desired)} \u2014 with a different number of stages there, the build cannot tell a rename from a removal`
           : `the flow has stage${r.deployed.length === 1 ? '' : 's'} ${quoted(r.deployed)}, which the spec does not list`;
       case 'reordered':
         return `the spec lists the stages ${quoted(r.desired)} in another order than the flow's ${quoted(r.deployed)}`;
@@ -186,7 +186,7 @@ function describeBpfRefusals(refusals) {
   });
 }
 
-// Whether a rebuild applies the stage edit from a flow as an EARLIER spec described it to the flow as the spec describes it now — for
+// Whether a rebuild applies the stage edit from a flow as an EARLIER spec described it to the flow as the spec describes it now - for
 // the change classifier, which has no deployed flow to read and takes the earlier spec's as what is deployed (a flow this plugin
 // built, and nobody has edited in Maker, is exactly that). It answers with the same plan the build makes, so an edit the build
 // applies is never filed as debt it leaves behind, and one it refuses always is.

@@ -1,5 +1,5 @@
 'use strict';
-// Base64 and base64url (RFC 4648 §4 and §5) with no Buffer. https://www.rfc-editor.org/rfc/rfc4648
+// Base64 and base64url (RFC 4648 section 4 and section 5) with no Buffer. https://www.rfc-editor.org/rfc/rfc4648
 //
 // Encoding is Buffer#toString: 'base64' padded, 'base64url' unpadded; `{ pad }` gives the other form of either.
 //
@@ -20,8 +20,8 @@
 // before it decodes ("the answer holds no ExportTranslationFile"), a guard this helper does not replace. Anything else answers null. No
 // caller needs a strict base64url decode, so there is none.
 //
-// Every decode answers a new array of its own ArrayBuffer, exactly its length. Canonical text — the base64 Buffer and a Dataverse
-// answer write, padded or not — is decoded into one array allocated at that length and nothing more; see canonicalLength below.
+// Every decode answers a new array of its own ArrayBuffer, exactly its length. Canonical text - the base64 Buffer and a Dataverse
+// answer write, padded or not - is decoded into one array allocated at that length and nothing more; see canonicalLength below.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
 const { bytesView, bytesPrefix } = require('./bytes.js');
@@ -170,7 +170,7 @@ function decodeBase64(text) {
 }
 
 /**
- * The bytes Buffer.from(text, 'base64url') gives — the same reading as decodeBase64.
+ * The bytes Buffer.from(text, 'base64url') gives - the same reading as decodeBase64.
  * @param {string} text
  * @returns {Uint8Array}
  */

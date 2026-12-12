@@ -5,13 +5,13 @@ const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 
 // Resolve the business unit a persona's role lives in, so role QUERIES (teardown, verify) scope to the
 // SAME (name, BU) identity the SDK uses on create (createPersonaRole keys a role by name WITHIN a BU).
-// Returns the explicit `businessUnitId`, else the org ROOT business unit (the SDK's own default — a BU
+// Returns the explicit `businessUnitId`, else the org ROOT business unit (the SDK's own default - a BU
 // with no parent), else NULL when it cannot be resolved. Every current caller treats null as FAIL
 // CLOSED and reports the role as missing rather than matching on name alone (teardown
-// sdk-teardown.js, verify verify-spec.js, and the roleGrant apply path) — a name-only match could
+// sdk-teardown.js, verify verify-spec.js, and the roleGrant apply path) - a name-only match could
 // touch a same-named role in a DIFFERENT business unit, which for a grant is privilege escalation.
 // `q` is a queryRecords fn (the teardown `sdk` or the verify `read`); `cache` memoizes the root-BU
-// lookup for the run — as the lookup IN FLIGHT, not its answer: verify resolves several personas' and
+// lookup for the run - as the lookup IN FLIGHT, not its answer: verify resolves several personas' and
 // grants' roles at once, and a cache that only held the answer (or a placeholder set before the read
 // settled) handed every concurrent caller but the first an unresolved BU, which they all reported as
 // "role not found".
@@ -34,7 +34,7 @@ async function resolveRoleBusinessUnit(q, businessUnitId, cache = {}) {
 }
 
 // The `_businessunitid_value eq <guid>` OData clause (Edm.Guid is UNQUOTED) that scopes a role query to a
-// business unit. Empty string when the BU is unknown — but no caller reaches that today: every one
+// business unit. Empty string when the BU is unknown - but no caller reaches that today: every one
 // treats an unresolved BU as fail-closed before calling this. `bu` is GUID-validated by
 // resolveRoleBusinessUnit, so interpolation is injection-safe.
 function roleBuClause(bu) {

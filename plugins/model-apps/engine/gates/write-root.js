@@ -1,7 +1,7 @@
 'use strict';
 // The core of a WRITE operation's composition root: one run transport, one gate run and the connections of the client roles the
 // operation names (roles.js), each made with its role's credential audience, methods and send-once rule over the operation's
-// own workflow effect store, publication barrier, dispatch kit and managed create kit — and closed again in one order whatever happened.
+// own workflow effect store, publication barrier, dispatch kit and managed create kit - and closed again in one order whatever happened.
 //
 //   made     the run transport is made HERE over the host's http port, and only over a port the host's adapter evidence covers
 //            (`evidence.covers(http)`): a write is sent only where each physical attempt's acceptance and delivery, as far as the
@@ -15,7 +15,7 @@
 //            the host's Power Apps client, which signs with its own credential). A source in the wrong slot, or one that names
 //            no audience, is misbound (WRITE_AUDIENCE_MISBOUND) and refused when the root is made, before anything is sent; a
 //            token is never a transport part (the root's source is the only one), and the Dataverse source is asked only for
-//            the ONE origin the run is pinned to — any other origin is answered with no token, so nothing is signed for it.
+//            the ONE origin the run is pinned to - any other origin is answered with no token, so nothing is signed for it.
 //   connect  `connect(role)`, once per role (WRITE_ROLE_TAKEN): a Dataverse-audience role is a session of the run transport,
 //            gated by the run's one connection of that role, its method rule composed before the gate's admission (a method
 //            the role does not send spends no ticket) and its send-once rule added to the gate's own. The compat role is the
@@ -25,10 +25,10 @@
 //   command  `command(view, fn)`: the operation's command in a configuration write scope beneath `view`; its outcome is the
 //            command's own failure, or else a failure kept beneath it that no later proof superseded.
 //   end      `end(primary)`: one claim, taken by the first call (every caller gets the same end; nothing is spawned or
-//            connected after it) → the spawned work and metadata joined, each failure kept → every view of the run revoked and
-//            every session closed (nothing new is admitted, a retry waiting out its backoff is refused) → drained until the
+//            connected after it) -> the spawned work and metadata joined, each failure kept -> every view of the run revoked and
+//            every session closed (nothing new is admitted, a retry waiting out its backoff is refused) -> drained until the
 //            run has nothing under way (a request held in a mark, a receipt's answer note) and no send is in flight (a send the
-//            work left in flight that the close cut with no answer fails the end) → the storage retired, once. Nothing leaves
+//            work left in flight that the close cut with no answer fails the end) -> the storage retired, once. Nothing leaves
 //            once the run is revoked: the final leave asks the run's last checks (its scope open) again inside the stores' holds,
 //            before the books, so the port itself checks nothing (a check there would follow the books). The primary failure is
 //            the outcome's; the clean-up failures (a spawned failure among them, and a failure the run kept that no later proof
@@ -84,18 +84,18 @@ const TEARDOWN_ROOT_CODES = Object.freeze({ OWNED: 'TEARDOWN_ROOT_OWNED' });
 
 /**
  * The composition root of a teardown's apply (engine/gates/teardown-root.js describes it): ONE owner of ONE Dataverse client
- * over a write root on its own fixed construction path. What is exported is the owner alone — `own(fn)` and `attempts()` —
+ * over a write root on its own fixed construction path. What is exported is the owner alone - `own(fn)` and `attempts()` -
  * never the write root under it, its `connect`, `views`, `run`, a second role or a permit. Its write root:
  *   - is made over a teardown write transport (run-transport.js createTeardownWriteTransport), whose sessions wait a long
  *     Retry-After out as the command line's client did, where an ordinary write root's would hand the 429 back. That policy is
  *     the transport's, fixed when it is made: no part, option or argument of any caller sets it;
  *   - opens its one Dataverse connection over that transport, which screens it against a workflow effect store the transport
  *     makes for itself, empty (`{ envelope: { workflowEffects: [], attempts: [] } }`, frozen): a teardown is how a maker removes
- *     a workflow whose earlier change is unconfirmed, so its delete of that row is sent, as the command line sends it today —
+ *     a workflow whose earlier change is unconfirmed, so its delete of that row is sent, as the command line sends it today -
  *     every other write root is screened against its operation's own store and refuses that row (workflow-effect-gate.js
  *     `refuseUncertain`). No store is handed to it, and none is exported;
  *   - takes exactly its four parts, each an own property read once (TEARDOWN_PARTS; the transport's own members copied once):
- *     any other part — an effect store, a dispatch or create kit, storage, a second source — is a wiring fault, refused, and
+ *     any other part - an effect store, a dispatch or create kit, storage, a second source - is a wiring fault, refused, and
  *     nothing on a prototype is read. The source is the Dataverse credential's; a Power Apps source is misbound.
  * @param {{ transport: object, evidence: object, source: { audience: 'dataverse', getToken: Function }, barrier: object }} parts
  * @returns {Readonly<{ own(fn: (arg: { client: object, settle: Function }) => unknown): Promise<object>, attempts(): ReadonlyArray<object> }>}
@@ -110,8 +110,8 @@ function createTeardownRoot(parts) {
   const transport = Object.assign(Object.create(null), given);
   const makeError = typeof transport.makeError === 'function' ? transport.makeError : null;
   const sources = Object.assign(Object.create(null), { dataverse: source });
-  // Its owner is the root's façade, made and frozen inside the composition BEFORE the evidence is bound (composeWriteRoot), as
-  // every write root's façade is: an owner that could not be made leaves the evidence unbound.
+  // Its owner is the root's facade, made and frozen inside the composition BEFORE the evidence is bound (composeWriteRoot), as
+  // every write root's facade is: an owner that could not be made leaves the evidence unbound.
   return composeWriteRoot(Object.assign(Object.create(null), { transport, evidence, barrier, sources }), true, (root) => {
     let taken = false;
     // A throw of nothing is still the work's failure, kept as an Error whose cause is what was thrown, so the end (which tells a
@@ -161,10 +161,10 @@ function createTeardownRoot(parts) {
  * transport (run-transport.js createBuildWriteTransport) whose ONE deferred workflow effect gate (build-workflow-gate.js)
  * screens every Dataverse connection, and the latch of that gate, held by the build's owner beside the root:
  *   - an own `effects` key is refused by its presence, before anything is read: the build's store is latched by its owner once
- *     it is open (`workflow.latch(groups)`), and bound by `workflow.bind()` — never handed in. Nothing on a prototype is read;
+ *     it is open (`workflow.latch(groups)`), and bound by `workflow.bind()` - never handed in. Nothing on a prototype is read;
  *   - `workflow.mode('off'|'deferred')` is fixed once, before the root's first connection: a later mode is refused, and a
  *     connection made with none sends nothing (the gate refuses every request until it has a mode);
- *   - the façade, `{ root, workflow }`, is made and frozen before the evidence is bound (composeWriteRoot), and the root carries
+ *   - the facade, `{ root, workflow }`, is made and frozen before the evidence is bound (composeWriteRoot), and the root carries
  *     nothing of the latch: what is handed the root (a producer, a lease) cannot bind or unbind its screen.
  * @param {object} parts createWriteRoot's parts, but `effects`
  * @returns {Readonly<{ root: object, workflow: Readonly<{ mode: Function, latch: Function, bind: () => boolean, state: () => string }> }>}
@@ -199,10 +199,10 @@ function createBuildWriteRoot(parts) {
 }
 
 // The one implementation of both construction paths. `teardown` is true only for createTeardownRoot's, whose transport is a
-// teardown write transport and whose façade (`face`, made from the root before the binding) is its owner alone; it is the
+// teardown write transport and whose facade (`face`, made from the root before the binding) is its owner alone; it is the
 // function a build makes its one deferred gate with for createBuildWriteRoot's (this function is private, so none of its callers
 // but that one hands a function), whose transport holds the gate its sessions are screened by and so is handed no store; every
-// ordinary write root's is made as before, its façade the root itself.
+// ordinary write root's is made as before, its facade the root itself.
 function composeWriteRoot(parts, teardown, face = (root) => root) {
   const { transport: given, evidence, effects, dispatch, managedCreate, barrier = null, sources = {}, storage = null, admitSend = () => {}, onRefused } = parts;
   const makeError = given.makeError;
@@ -230,12 +230,12 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
   if (dataverse === null) throw makeError(C.AUDIENCE_UNSERVED, 'This host has no Dataverse credential source; nothing was made and nothing was sent.');
 
   // THE IDENTITY OF EACH LOGICAL SEND, beside the adapter's record of each physical attempt (scripts/host/node-transport.js
-  // `evidencedEngineHttp`). The gate run mints one opaque token per admission — one call of a client, whatever attempts it
-  // makes (a retry, a 401 re-send) — and its final leave puts it in `pending` for the send alone (final-leave.js `heldLeave`).
+  // `evidencedEngineHttp`). The gate run mints one opaque token per admission - one call of a client, whatever attempts it
+  // makes (a retry, a 401 re-send) - and its final leave puts it in `pending` for the send alone (final-leave.js `heldLeave`).
   // The slot is the root's own, handed to the gate run positionally, so no option a read root is made with can carry one. The
   // port's send moves it, at entry, into a frame for that exact call (`framed`), and the evidence is given only `take(call)`:
   // the frame's token for the very call the frame was made for, once; null for any other call, a call already taken, or once
-  // the frame is gone — never a neighbour's. Covered: each physical send through a Dataverse client this root connected. Not
+  // the frame is gone - never a neighbour's. Covered: each physical send through a Dataverse client this root connected. Not
   // covered: a send through a gate connection's fence (`connection.fence`), which this root never makes, and the compat GET,
   // which no gate admits.
   const pending = Object.seal(Object.assign(Object.create(null), { offer: null }));
@@ -263,7 +263,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
   // members copied. A getter of the host's runs now and never again, so no host code runs between the books and the send
   // (engine/tests/hand-off-path.test.js derives the path through this wrapper). The wrapper checks nothing: a check here would
   // follow the books and refuse a request already counted as left. What may not leave once the end began is refused before
-  // the books instead — `end` revokes the run's scopes and closes its sessions before it drains, and the final leave asks both
+  // the books instead - `end` revokes the run's scopes and closes its sessions before it drains, and the final leave asks both
   // again inside the stores' holds (final-leave.js `heldLeave`). Every port call is counted while in flight, once the host's
   // method was entered, so the drain waits for it.
   const takenHttp = takeHttp(hostHttp);
@@ -285,11 +285,11 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
   // differently, and the gate must settle the effect by the very settlement the drain waited for (effect-handle.js
   // `attemptReply` adopts a reply through to its final settlement).
   const adopted = (value) => new Promise((resolve) => { resolve(value); });
-  // How a send settled, read for the sends the end watches (`ending`): 'reply' — an answer, as its consumer reads it; 'not-sent'
-  // — proven never to have left; 'unknown' — anything else: no answer, a rejection, an outcome its consumer cannot read (a
+  // How a send settled, read for the sends the end watches (`ending`): 'reply' - an answer, as its consumer reads it; 'not-sent'
+  // - proven never to have left; 'unknown' - anything else: no answer, a rejection, an outcome its consumer cannot read (a
   // malformed reply), a reading that throws. A Dataverse send is read by the transport's own reading (run-transport.js
   // `settledOf`), set once the transport is made: the attempt's ONE reading, its port call's, which the session's request reads
-  // too — an outcome that answers differently when read again cannot be a reply to one and unknown to the other. A compat GET answers
+  // too - an outcome that answers differently when read again cannot be a reply to one and unknown to the other. A compat GET answers
   // `{ status, headers, body }` (power-apps-service-client.js `get`) and is a reply when its `status` is an own integer, read by
   // descriptor so no getter of the host's runs.
   let settledOf = () => 'unknown';
@@ -298,7 +298,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     return d !== undefined && 'value' in d && Number.isInteger(d.value) ? 'reply' : 'unknown';
   };
   // The sends the end watches: null until `end()` is claimed, then every send in flight at the claim and every one begun after it
-  // — by work the operation did not await, or a spawned task still running while the end joins it — so none is lost to a
+  // - by work the operation did not await, or a spawned task still running while the end joins it - so none is lost to a
   // snapshot taken late.
   // `call` is the port call of a Dataverse send (made by the transport's request, legacy-request.js `portCall`), whose method
   // tells a read (GET, HEAD: no effect to be unsure of) from a write; null for the compat client's GET. A read that is not
@@ -341,14 +341,14 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
   const spawned = new Set();
   const spawnFailures = [];
   // `claim` is the end's one promise, taken synchronously by the first `end()`: from then on nothing is spawned or connected,
-  // and every caller of `end()` is answered by it — the storage is released by one end only. `ended` is the revocation, set
+  // and every caller of `end()` is answered by it - the storage is released by one end only. `ended` is the revocation, set
   // once the spawned work was joined: from then on the compat client refuses too.
   let claim = null;
   let ended = false;
   const refuse = (code) => (message) => makeError(code, message);
   const closedError = () => makeError(C.CLOSED, 'This write operation has ended; nothing was sent.');
   // A failure the end itself words: the host's error when its `makeError` gives one, else a plain Error of the same code and
-  // words — a `makeError` that throws or answers nothing must not skip the steps after it or take the primary's place.
+  // words - a `makeError` that throws or answers nothing must not skip the steps after it or take the primary's place.
   const diagnostic = (code, message) => {
     try {
       const error = makeError(code, message);
@@ -357,7 +357,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     return Object.assign(new Error(message), { code });
   };
   // A rejection or a throw with no reason (`Promise.reject()`, `throw null`, a value that reads false) is still a failure, so it
-  // is kept as an Error of the engine's words whose `cause` is the value itself — never as a value a caller reads as "none".
+  // is kept as an Error of the engine's words whose `cause` is the value itself - never as a value a caller reads as "none".
   const reasoned = (value, what) => {
     if (value) return value;
     const message = `${what} failed without giving a reason.`;
@@ -421,7 +421,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
 
   /**
    * The command `fn`, run in a configuration write scope opened beneath `view` (a view of this run), as its outcome: when
-   * `fn` failed, its own failure — it carries what the command acted on (a kept failure it wrapped, its own refusal); when
+   * `fn` failed, its own failure - it carries what the command acted on (a kept failure it wrapped, its own refusal); when
    * it did not, a failure kept beneath the scope that no later proof superseded (scope-lineage.js), as the scope answers it.
    */
   async function command(view, fn) {
@@ -433,7 +433,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     }
   }
 
-  /** The end, claimed by the first call — synchronously, so a second caller (or a racing one) is answered by the same end. */
+  /** The end, claimed by the first call - synchronously, so a second caller (or a racing one) is answered by the same end. */
   function end(primary = null) {
     if (claim === null) {
       watched = [...inFlight];
@@ -454,7 +454,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     await step('revoke', () => { run.cancel(); });
     const closing = sessions.map((s) => s.close());
     // Drained until nothing of the run is under way: the logical calls the run's views handed to a client (a request held
-    // in a mark, a receipt's answer note — the run's own `pending`, which the revocation refuses at their next check) and
+    // in a mark, a receipt's answer note - the run's own `pending`, which the revocation refuses at their next check) and
     // the physical sends the port entered. Each settling may start the other's last step, so both are asked again.
     await step('drain', async () => {
       await Promise.all(closing);
@@ -467,7 +467,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     // The sends the end watched (`watched`: in flight at the claim, or begun after it). Closing the sessions above cancelled
     // their signal, which a host's port listens to (the Node adapter abandons the request: host/node/http.js), so such a send may
     // be cut. Only a reply leaves it clean. A write with no answer may have been applied, and nobody is left to hear it; a write
-    // proven never sent, or a read left unanswered, changed nothing, but the work it was for is not done either — the end is not
+    // proven never sent, or a read left unanswered, changed nothing, but the work it was for is not done either - the end is not
     // clean after any of them, and none is ever sent again from here.
     const ends = { unknown: 0, 'not-sent': 0, read: 0, reply: 0 };
     for (let i = 0; i < watched.length; i += 1) ends[await watched[i]] += 1;
@@ -477,11 +477,11 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
       const words = `${n === 1 ? `a ${what}` : `${n} ${what}s`} ${rest(n === 1)}`;
       cleanup.push(Object.freeze({ step: 'drain', error: diagnostic(C.CLEANUP_FAILED, words), ...(maybeApplied ? { maybeApplied } : {}) }));
     };
-    if (ends.unknown > 0) told(ends.unknown, 'write', (one) => `still in flight when the write operation ended had no answer: ${one ? 'it' : 'they'} may have been applied — check before retrying`, true);
+    if (ends.unknown > 0) told(ends.unknown, 'write', (one) => `still in flight when the write operation ended had no answer: ${one ? 'it' : 'they'} may have been applied \u2014 check before retrying`, true);
     if (ends['not-sent'] > 0) told(ends['not-sent'], 'write', (one) => `still waiting to be sent when the write operation ended ${one ? 'was' : 'were'} not sent: the work ${one ? 'it was' : 'they were'} for is not done`);
     if (ends.read > 0) told(ends.read, 'read', (one) => `still in flight when the write operation ended had no answer: the work ${one ? 'it was' : 'they were'} for is not done`);
-    // A failure the run kept that no later proof superseded — a mark's, or a receipt's answer note that rejected while it was
-    // drained above — is the operation's even when nobody awaited it: read once, after the drain joined every writer. It is
+    // A failure the run kept that no later proof superseded - a mark's, or a receipt's answer note that rejected while it was
+    // drained above - is the operation's even when nobody awaited it: read once, after the drain joined every writer. It is
     // the outcome when there is no primary, and attached beside a primary that is not it.
     let kept = null;
     await step('run', () => { kept = run.failure(); });
@@ -491,7 +491,7 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
     // A failure is told by its presence (a primary given, a clean-up entry), never by its value.
     const failed = primary !== null || cleanup.length > 0;
     const failure = primary !== null ? primary : (cleanup.length ? cleanup[0].error : null);
-    // Attached beside a primary that takes it; a frozen primary, or a proxy whose traps throw, keeps its own shape — the outcome's
+    // Attached beside a primary that takes it; a frozen primary, or a proxy whose traps throw, keeps its own shape - the outcome's
     // `cleanup` carries the same list either way, and asking must not turn the end into a throw.
     if (failure !== null && typeof failure === 'object' && cleanup.length) {
       try {
@@ -502,9 +502,9 @@ function composeWriteRoot(parts, teardown, face = (root) => root) {
   }
 
   const root = face(Object.freeze({ run, connect, views, spawn, command, end, attempts: () => evidence.attempts(), origin: transport.origin }));
-  // The evidence takes the root's reader LAST, as the final fallible step of making the root — after the façade above is made and
+  // The evidence takes the root's reader LAST, as the final fallible step of making the root - after the facade above is made and
   // frozen (a teardown root's owner included), with nothing but the return after it: a root refused for any other of its parts
-  // (its http or url port, its transport, its dispatch kit or barrier, its façade) leaves the evidence unbound, so a root made
+  // (its http or url port, its transport, its dispatch kit or barrier, its facade) leaves the evidence unbound, so a root made
   // over it after, its parts corrected, binds it. The binding is one call, by contract atomic and one-shot: a trusted host adapter registers the reader, acknowledges the
   // registration by answering with that very reader, and refuses any later one, so a second root over the same evidence is
   // refused. The root checks the acknowledgement, not the storage: no binder, a binder whose lookup or call throws, or one that

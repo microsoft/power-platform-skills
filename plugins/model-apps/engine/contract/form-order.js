@@ -12,14 +12,14 @@
 //   - moving `systemform.isdefault` to another form did not reorder it;
 //   - forms with an EQUAL `Order` are put in an order the platform chooses, which `isdefault` does not
 //     decide: three new forms, all at the `Order="0"` the SDK then gave every new form, were served with
-//     the `isdefault` form LAST — so a table whose Main forms the build had just created did NOT open with
+//     the `isdefault` form LAST - so a table whose Main forms the build had just created did NOT open with
 //     the form the build marked as the default;
 //   - a form with no <DisplayConditions> at all is served after every form that has one.
 // A form the SDK creates carries `<DisplayConditions FallbackForm="true"><Everyone />` with NO `Order`,
 // so it takes no slot in the order Maker lists; the build therefore writes the place of every form it
 // orders, the first of a table included, and puts a new form it does not order after the table's others.
 // So the order is plain formxml, written through the same supported call that sets a form's security
-// roles (the SDK's setFormSecurityRoles) — the private messages behind Maker's "Form order" dialog are
+// roles (the SDK's setFormSecurityRoles) - the private messages behind Maker's "Form order" dialog are
 // not needed. What a user actually opens also depends on two things this module does not control: the
 // form they last switched to for that table (remembered per user, and opened first while they may
 // still open it), and which forms their security roles allow.
@@ -55,7 +55,7 @@ function entitySpecFor(spec, entityLogical) {
 /**
  * True for a table this spec creates and owns: declared, not `existing`, and named with the spec's
  * publisher prefix. Only there does the build make an IMPLICIT choice about what the table opens with
- * — re-pointing a reused or system table is an environment-wide change the author did not ask for. An
+ * - re-pointing a reused or system table is an environment-wide change the author did not ask for. An
  * explicit `isDefault` or `mainFormOrder` is applied on any table.
  */
 function isOwnCustomTable(spec, entityLogical) {
@@ -73,7 +73,7 @@ function declaredMainForms(spec, entityLogical) {
 
 /**
  * The table's `entities[].mainFormOrder`, resolved to its Main form entries, or null when it declares
- * none. A name that resolves to nothing, or a repeat, is left out here — the spec gate rejects both.
+ * none. A name that resolves to nothing, or a repeat, is left out here - the spec gate rejects both.
  */
 function listedMainForms(spec, entityLogical) {
   const entSpec = entitySpecFor(spec, entityLogical);
@@ -164,10 +164,10 @@ function displayConditionsOrder(formxml) {
  * Compare the order a user is served (form ids, first to last) with the build's order for the spec's
  * forms (`planned`: `[{ name, id }]`, first to last). Returns one of:
  *   { ok: true }
- *   { ok: false, reason: 'order', before, after } — `before` is served ahead of `after`, which the spec
+ *   { ok: false, reason: 'order', before, after } - `before` is served ahead of `after`, which the spec
  *                                                    puts first
- *   { ok: false, reason: 'ahead', aheadId }        — a form the spec does not put first is served first
- *   { ok: null, reason: 'first-not-served' }       — this user may not open the first planned form, so
+ *   { ok: false, reason: 'ahead', aheadId }        - a form the spec does not put first is served first
+ *   { ok: null, reason: 'first-not-served' }       - this user may not open the first planned form, so
  *                                                    what users open cannot be judged from their answer
  * and, always, `missing`: the planned forms this user is not served (their security roles), which the
  * served order cannot place.

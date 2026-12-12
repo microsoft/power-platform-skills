@@ -78,7 +78,7 @@ function compileConditions(list, { at, entity, refs, resolveValue, errors }) {
 /**
  * Compile a declared view spec into the typed parts it owns. Pure.
  * @param {object} v  the App Spec view
- * @param {object} [o] { primaryName, resolveValue(entity, attr, value) } — resolveValue maps an option
+ * @param {object} [o] { primaryName, resolveValue(entity, attr, value) } - resolveValue maps an option
  *                     label to its value as viewDef's resolveFilterValue does; default is String.
  * @returns {{ errors: Array<{path,message}>, intent: object|null }}
  */

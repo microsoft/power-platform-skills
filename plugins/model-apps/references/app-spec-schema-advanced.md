@@ -529,6 +529,20 @@ and leaves everything else alone.
 tell a privilege this spec granted from one the role already held (or one a second spec granted) —
 stripping the latter is exactly the outcome this surface exists to avoid. **Revoke in Maker.**
 
+**Each grant needs the maker's approval.** A role grant changes who can reach a table's existing data, so an apply needs an
+`--authorize grant:role:…` key for each role and table, unless the table is one this spec declares (without `existing: true`) and
+the build confirms it created that table in the same run. The plan and the refusal print each key exactly as it must be passed;
+for the example above:
+
+```text
+--authorize grant:role:contoso%20pm%20-%20project%20manager@root/contoso_projectbaseline/read=organization,create=organization,write=organization,delete=organization,append=organization,appendTo=organization,assign=organization,share=organization
+--authorize grant:role:contoso%20pm%20-%20viewer@root/contoso_projectbaseline/read=organization
+```
+
+A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
+table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be
+confirmed as created, its grant is withheld and the run ends incomplete.
+
 **Field reference**
 - `role` **or** `roleId` (**required**, exactly one) — the existing role's display name, or its GUID. Setting both is rejected: they can disagree and only one can be honoured.
 - `businessUnitId` (optional GUID) — scopes a lookup by `role` name. Rejected alongside `roleId`, where nothing would consult it.

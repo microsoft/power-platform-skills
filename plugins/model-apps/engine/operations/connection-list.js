@@ -1,11 +1,11 @@
 'use strict';
-// connection.list — the environment's connections and connection references, for binding a generative page's connector:
+// connection.list - the environment's connections and connection references, for binding a generative page's connector:
 // { connections: [{ connectorId, connectionId, displayName, readyToBind, connectionReferences }], connectionReferences: [{ logicalName,
-// connectorId, connectionId }], connectionsSource, connectionsFallback? } — connections bound by a reference first, then by name
-// (features/app/connection-list.js). Read-only. Its port is the environment's two readers, called in this order: `connections()` →
-// `{ source, value, fallback? }`, the rows of the connections the maker has, and `connectionReferences()` → the `connectionreferences`
+// connectorId, connectionId }], connectionsSource, connectionsFallback? } - connections bound by a reference first, then by name
+// (features/app/connection-list.js). Read-only. Its port is the environment's two readers, called in this order: `connections()` ->
+// `{ source, value, fallback? }`, the rows of the connections the maker has, and `connectionReferences()` -> the `connectionreferences`
 // rows Dataverse answers. The command line (scripts/list-connections.js) binds the first to the SDK-first rule with its `pac connection
-// list` fallback (host/sdk-first.js — a local tool, which is why that binding is the command line's) and the second to its Dataverse
+// list` fallback (host/sdk-first.js - a local tool, which is why that binding is the command line's) and the second to its Dataverse
 // read; a hosted host binds its own. A host that binds neither, or one without both methods, is refused CAPABILITY_UNAVAILABLE naming
 // the port before any read. Its third method, `compareNames(a, b)`, is the host's collation, called synchronously: the order the
 // command line has always given names is its host's locale (String#localeCompare), which the engine does not reach, so the host

@@ -1,14 +1,15 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The bare-V8 write harness (helpers/hosted-write-host.js) end to end: the engine's write root, running in a bare V8 context
 // over in-memory ports, sends one create, one update and one create whose answer is lost after the server applied it — and
-// the run is judged from what a hosted proof can see: the answers, the dispatch records and what the server holds.
+// the run is judged from what a hosted proof can see: the answers, the dispatch records and what the server holds. Hosting has the
+// build 'later' and every write closed (engine/tests/hosted-scope.test.js), so each proof here names the operation it turns on.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHostedWriteHost } = require('./helpers/hosted-write-host.js');
 
 test('hosted write: a create, an update and a create whose answer was lost run on bare V8 — the lost one is marked possibly applied, and its dispatch is on record', async () => {
-  const host = createHostedWriteHost({ operation: 'app.build' });
+  const host = createHostedWriteHost({ operation: 'app.build', profileOverride: 'app.build' });
   const dv = host.views.dataverse;
 
   const account = host.verbs.create('accounts', { body: { name: 'Contoso' } });
@@ -154,7 +155,7 @@ const PROBE = `((g) => function probe(roots, callOut, throwOut) {
 test('hosted write: the realm offers the hosting worker\'s globals and no more, and nothing of Node\'s is reachable from it', () => {
   const { ALLOWED_GLOBALS } = require('./helpers/strict-realm.js');
   const { WORKER_GLOBALS } = require('./helpers/hosted-realm.js');
-  const host = createHostedWriteHost({ operation: 'app.build' });
+  const host = createHostedWriteHost({ operation: 'app.build', profileOverride: 'app.build' });
   const probe = host.hosted.realm.evaluate(PROBE, { filename: 'escape-probe.js', owner: 'driver' });
   const callOut = host.copy.toBare((fn) => fn.call({ from: 'the test' }, { when: 1 }, [2], new Uint8Array([3]), new RangeError('an argument')));
   const throwOut = host.copy.toBare(() => { throw new TypeError('from the test'); });
@@ -169,7 +170,7 @@ test('hosted write: the realm offers the hosting worker\'s globals and no more, 
 });
 
 test('hosted write: the realm copy keeps symbol marks, null prototypes and frozenness in both directions', () => {
-  const host = createHostedWriteHost({ operation: 'app.build' });
+  const host = createHostedWriteHost({ operation: 'app.build', profileOverride: 'app.build' });
   const mark = host.marks.CREATE_ANSWER_LOST;
   const made = host.hosted.realm.evaluate(`(function (mark) { 'use strict';
     const bare = Object.create(null); bare.kind = 'bare'; bare[mark] = true;

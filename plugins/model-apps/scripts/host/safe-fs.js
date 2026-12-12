@@ -1,19 +1,19 @@
 'use strict';
 // One output-confinement primitive for every caller that writes into a directory the user named.
 //
-// Why: a link left at the output name — a symbolic link, a directory junction, or a hard
-// link whose other name lives elsewhere — makes a write, an append, or a delete land on some other
+// Why: a link left at the output name - a symbolic link, a directory junction, or a hard
+// link whose other name lives elsewhere - makes a write, an append, or a delete land on some other
 // file. `writeFileSync` and `appendFileSync` follow links. Replacing the directory entry (write to
 // a temp file in the same directory, then rename) does not.
 //
-// `writeFileSafe(…, { exclusive: true })` is the no-clobber form: it writes the file whole to a sibling nobody else knows and gives it the target's name with a hard link, which
-// fails when the name is taken — so the file system decides whether the name is free, in one step, and a failure removes only the sibling it made. A sibling that cannot be removed is
+// `writeFileSafe(..., { exclusive: true })` is the no-clobber form: it writes the file whole to a sibling nobody else knows and gives it the target's name with a hard link, which
+// fails when the name is taken - so the file system decides whether the name is free, in one step, and a failure removes only the sibling it made. A sibling that cannot be removed is
 // never left unmentioned: the error of a failed write names it, and a write that was published reports it through `onWarning` (see createExclusive).
 //
 // Only the FINAL component is inspected. A symlinked ancestor is the caller's own choice: macOS
 // temp directories live under a symlinked `/var`, and a junctioned project root is a normal setup.
 // That is the same rule as `checkWorkspaceClearable` in workspace-paths.js. That helper is not
-// called here — it also requires an SDK workspace manifest and exists to gate a recursive delete,
+// called here - it also requires an SDK workspace manifest and exists to gate a recursive delete,
 // so reusing it would refuse every ordinary output directory.
 //
 // Windows: `lstat` reports a junction as a symbolic link on some Node versions and not on others.
@@ -27,8 +27,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 // Everything this module writes has the access tokens the process obtained taken out first: it is the one writer of the build's journal and status file, of what a download writes, of a page's file and its deployed copy
-// (tests/output-token-writers.test.js lists every other write in the plugin and why none of them can carry a token). A text is cleaned as a text; bytes — any view of an ArrayBuffer, or a string given with a `hex`,
-// `base64` or `base64url` encoding — are read as the bytes the file gets, and a hit is masked with as many `*` (redactFileData).
+// (tests/output-token-writers.test.js lists every other write in the plugin and why none of them can carry a token). A text is cleaned as a text; bytes - any view of an ArrayBuffer, or a string given with a `hex`,
+// `base64` or `base64url` encoding - are read as the bytes the file gets, and a hit is masked with as many `*` (redactFileData).
 const { redactFileData } = require('./output-redaction.js');
 
 const UNSAFE = 'UNSAFE_OUTPUT';
@@ -54,7 +54,7 @@ function sleepSync(ms) {
 
 // `data` with the access tokens the process obtained taken out (redactFileData), and the options to write it with. A string given with a `hex`, `base64` or `base64url` encoding that held a token comes back as the
 // masked bytes it stands for, and those are written WITHOUT that encoding: `writeFileSync` and `appendFileSync` would otherwise decode them a second time. Every other option, and the encoding of anything else, is
-// the caller's. Throws, before anything is created or written, for data that cannot be checked — never writes it unchecked.
+// the caller's. Throws, before anything is created or written, for data that cannot be checked - never writes it unchecked.
 function checkedForTokens(data, opts) {
   const checked = redactFileData(data, opts);
   if (checked === data || typeof data !== 'string' || typeof checked === 'string') return { data: checked, opts };
@@ -93,7 +93,7 @@ function isFsOrShareRoot(p) {
 
 // True when `readlink` returns a target. A junction lstat did not flag still has one; a plain
 // directory throws EINVAL. A filesystem or share root is not a link even if readlink would
-// return something — it has no parent component that could be one.
+// return something - it has no parent component that could be one.
 function readlinkSaysLink(p, fsImpl) {
   if (isFsOrShareRoot(p)) return false;
   if (typeof fsImpl.readlinkSync !== 'function') return false;
@@ -131,7 +131,7 @@ function inspectOutputDir(resolved, { create, fs: fsImpl, created }) {
         unsafe(`refusing to use ${resolved} as an output directory: it could not be created (${(mkdirErr && mkdirErr.code) || mkdirErr})`, 'create-failed');
       }
       // Re-check after create. mkdir succeeds on a junction that is already there, and that
-      // re-check is what refuses it — a created name is not trusted just because mkdir returned.
+      // re-check is what refuses it - a created name is not trusted just because mkdir returned.
       return inspectOutputDir(resolved, { create, fs: fsImpl, created: true });
     }
     unsafe(`refusing to use ${resolved} as an output directory: it could not be inspected (${(e && e.code) || e})`, 'uninspectable');
@@ -166,7 +166,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The temporary sibling of `filePath` that still holds the file's second name, when there is one: a hidden `.<name>.<pid>.<8 hex>.tmp` in the same folder (siblingTempName) that is the SAME file
 // (same device and file id). That is what an exclusive write leaves when it published the file but could not remove the sibling afterwards (a scanner or a sync client held it), and what a crash
-// between the link and the removal leaves — and the next write of the file is refused as a hard link, which on its own does not say where the other name is. Read with `bigint`, because a Windows
+// between the link and the removal leaves - and the next write of the file is refused as a hard link, which on its own does not say where the other name is. Read with `bigint`, because a Windows
 // file id is 64 bits and a number cannot hold it. A folder that cannot be listed or a file that cannot be read has no hint: the refusal stands without one.
 function leftoverSibling(filePath, fsImpl) {
   try {
@@ -191,7 +191,7 @@ function plantedFilePhrase(code, st, filePath, fsImpl) {
   if (code === 'link') return 'a symbolic link or junction';
   if (code === 'hard-link') {
     const sibling = filePath && fsImpl ? leftoverSibling(filePath, fsImpl) : null;
-    return `a hard link (${st.nlink} names share this file${sibling ? `; one of them is ${sibling}, the temporary name an earlier write could not remove — delete it` : ''})`;
+    return `a hard link (${st.nlink} names share this file${sibling ? `; one of them is ${sibling}, the temporary name an earlier write could not remove \u2014 delete it` : ''})`;
   }
   return 'not a regular file';
 }
@@ -229,7 +229,7 @@ function assertWritableTarget(filePath, fsImpl) {
   return st;
 }
 
-// Inspect only. Missing is allowed — the caller is about to create the name. A link, a junction,
+// Inspect only. Missing is allowed - the caller is about to create the name. A link, a junction,
 // a non-file, or a hard link is refused without opening or replacing it, so a later look that
 // sees one name cannot turn this refusal into a write.
 function assertPlainFileTarget(filePath, opts) {
@@ -261,8 +261,8 @@ function assertPlainFileTarget(filePath, opts) {
 // real directory is allowed. Only an apply creates it: a dry run never opens this workspace (see makeSdk).
 //
 // The journal is apply-only and best-effort. A LINK at its log name must still be refused before auth and before the SDK factory, or the throwaway
-// SDK directory is created and then stranded when the journal later refuses the write. Any other reason the log cannot be used — a folder at that
-// name, an unreadable entry — is the journal's ordinary best-effort case: openJournal disables journaling with a warning, and the build goes on.
+// SDK directory is created and then stranded when the journal later refuses the write. Any other reason the log cannot be used - a folder at that
+// name, an unreadable entry - is the journal's ordinary best-effort case: openJournal disables journaling with a warning, and the build goes on.
 function assertBuildWorkspace(workspaceDir, { apply }) {
   assertWorkspaceDir(workspaceDir, { create: apply === true });
   if (apply !== true) return;
@@ -321,7 +321,7 @@ function writeFileSafe(filePath, data, opts) {
   const resolved = path.resolve(filePath);
   const realDir = assertSafeOutputDir(path.dirname(resolved), { fs: fsImpl });
   const target = path.join(realDir, path.basename(resolved));
-  // `exclusive`: the file is CREATED here, and never replaces one. A name that is taken — by a file, a read-only file, a link, a directory: anything — is reported as taken, and
+  // `exclusive`: the file is CREATED here, and never replaces one. A name that is taken - by a file, a read-only file, a link, a directory: anything - is reported as taken, and
   // the decision is the file system's, made in the single step that gives the finished file its name (createExclusive: a hard link, which fails with EEXIST when the name is
   // taken and never follows a link planted there). The look beforehand only gives the refusal its precise name: it says nothing about the moment of the write, and a caller
   // whose work before the write takes minutes has no other way to promise "not over a file that appeared meanwhile".
@@ -332,7 +332,7 @@ function writeFileSafe(filePath, data, opts) {
   const st = assertWritableTarget(target, fsImpl);
   // The checks above describe the past: a link swapped in before a direct write would be followed.
   // An exclusive temp file plus rename replaces the directory entry, so that link is discarded
-  // rather than followed. `wx` fails instead of reusing a name someone else created — that file
+  // rather than followed. `wx` fails instead of reusing a name someone else created - that file
   // is not ours to delete.
   const tmp = siblingTempName(realDir, path.basename(resolved));
   let createdTmp = false;
@@ -365,11 +365,11 @@ function existsError(target) {
   return e;
 }
 
-// `replacing` is false for a write that creates the name (nothing is being replaced, so "could not be replaced — another program may have it open" would be untrue).
+// `replacing` is false for a write that creates the name (nothing is being replaced, so "could not be replaced - another program may have it open" would be untrue).
 function writeFailure(filePath, err, { replacing = true } = {}) {
   const locked = replacing && process.platform === 'win32' && RENAME_LOCK_CODES.has(err && err.code);
   const e = new Error(locked
-    ? `failed to write ${filePath}: it could not be replaced (${err.code}) — another program may have it open. Close it and retry.`
+    ? `failed to write ${filePath}: it could not be replaced (${err.code}) \u2014 another program may have it open. Close it and retry.`
     : `failed to write ${filePath}: ${(err && err.message) || err}`);
   e.code = 'IO_ERROR';
   return e;
@@ -380,25 +380,25 @@ function siblingTempName(dir, name) {
   return path.join(dir, `.${name}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
 }
 
-// What a failed `link` says about the file system, as opposed to about this file: the codes of a file system that cannot make a second name for a file — FAT and exFAT (libuv reports
+// What a failed `link` says about the file system, as opposed to about this file: the codes of a file system that cannot make a second name for a file - FAT and exFAT (libuv reports
 // Windows' ERROR_INVALID_FUNCTION as EISDIR), some network shares and FUSE mounts (ENOTSUP, EOPNOTSUPP, EPERM on Linux vfat, ENOSYS), a link count already at its limit (EMLINK) or a
-// name that is on another device (EXDEV). Anything else — a full disk, a permission, a vanished folder — is an ordinary write failure.
+// name that is on another device (EXDEV). Anything else - a full disk, a permission, a vanished folder - is an ordinary write failure.
 const HARD_LINK_UNSUPPORTED_CODES = new Set(['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EPERM', 'EXDEV', 'EMLINK', 'EISDIR', 'EINVAL']);
 
 // An exclusive write: the file is written WHOLE to a sibling of the target that only this call knows, and is then given the target's name in one atomic step that refuses to replace
-// anything — a hard link, `link(sibling, target)`, which fails with EEXIST when the name is taken (POSIX link(2); Windows CreateHardLinkW) — and the sibling's own name is removed.
+// anything - a hard link, `link(sibling, target)`, which fails with EEXIST when the name is taken (POSIX link(2); Windows CreateHardLinkW) - and the sibling's own name is removed.
 //
-// Why not create the target itself (`wx`) and write into it: the name then exists, half written, from the moment of the create, and a failed write has to remove it — by its NAME, which
+// Why not create the target itself (`wx`) and write into it: the name then exists, half written, from the moment of the create, and a failed write has to remove it - by its NAME, which
 // another writer may by then have renamed away and replaced with a file of its own (a maker's filled-in settings, say); the unlink would delete that file. Here the only name this call ever
 // removes is the sibling's, which it created exclusively and nobody else knows, so a failure can never reach another writer's file; and a reader never sees a half-written target.
 //
-// A file system without hard links cannot do this: the call then FAILS — `reason: 'no-hard-links'` — rather than fall back to something that cannot keep the promise. A caller that does
+// A file system without hard links cannot do this: the call then FAILS - `reason: 'no-hard-links'` - rather than fall back to something that cannot keep the promise. A caller that does
 // not need it (it replaces a file anyway) does not pass `exclusive`: that write renames a finished sibling over the target, which needs no link, and so works on such a file system.
 //
 // What becomes of the sibling's name, which is the one thing this call may leave behind:
 //   - when the call FAILS (the name is taken, no hard links, the write itself failed) it is removed with the bounded retry a Windows lock needs; one that still cannot be removed is said in the error
-//     (`leftover`, and the sentence in `leftoverNote` that is also at the end of its message) — a file this call could not clean up is not left unmentioned;
-//   - when the file was PUBLISHED, it is complete under its name, which is the write that was asked for, so a sibling that cannot be removed is a WARNING — `opts.onWarning(sentence)` — and not a
+//     (`leftover`, and the sentence in `leftoverNote` that is also at the end of its message) - a file this call could not clean up is not left unmentioned;
+//   - when the file was PUBLISHED, it is complete under its name, which is the write that was asked for, so a sibling that cannot be removed is a WARNING - `opts.onWarning(sentence)` - and not a
 //     failure: the file has two names until someone removes the sibling, and the next write of it is refused as a hard link that names the leftover (leftoverSibling). A caller that passes no
 //     `onWarning` is not told.
 function createExclusive(fsImpl, target, data, opts) {
@@ -453,18 +453,18 @@ function createExclusive(fsImpl, target, data, opts) {
     throw failure;
   }
   // The target is complete under its name. Dropping the sibling's name leaves one name for it; a name that cannot be dropped (Windows holds a just-written file for a moment while a
-  // scanner reads it, hence the retry) leaves the file two names, and that is said — but the write is done, so it is a warning, not a failure.
+  // scanner reads it, hence the retry) leaves the file two names, and that is said - but the write is done, so it is a warning, not a failure.
   const left = dropSibling();
   if (left && opts && typeof opts.onWarning === 'function') {
-    opts.onWarning(`${target} was written in full, but its temporary name ${tmp} could not be removed (${left}): delete it — until then the file has two names, and writing it again is refused as a hard link`);
+    opts.onWarning(`${target} was written in full, but its temporary name ${tmp} could not be removed (${left}): delete it \u2014 until then the file has two names, and writing it again is refused as a hard link`);
   }
   return target;
 }
 
-// Whether `target` is this call's own file: the file `sibling` names — the same device and file id — with the sibling as its second name, which is a link count of exactly two. open(2) gives that test
+// Whether `target` is this call's own file: the file `sibling` names - the same device and file id - with the sibling as its second name, which is a link count of exactly two. open(2) gives that test
 // for a lock made with link(2) over NFS: "use stat(2) on the unique file to check if its link count has increased to 2, in which case the lock is also successful"
-// (https://man7.org/linux/man-pages/man2/open.2.html, O_EXCL). The id alone is not proof: Windows documents the 64-bit file id as not guaranteed unique on ReFS (a Dev Drive) — "The 64-bit identifier in
-// this structure is not guaranteed to be unique on ReFS", https://learn.microsoft.com/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information — so a file another writer put at the target could
+// (https://man7.org/linux/man-pages/man2/open.2.html, O_EXCL). The id alone is not proof: Windows documents the 64-bit file id as not guaranteed unique on ReFS (a Dev Drive) - "The 64-bit identifier in
+// this structure is not guaranteed to be unique on ReFS", https://learn.microsoft.com/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information - so a file another writer put at the target could
 // share it, and only a sibling that really was linked has two names. A doubt is a refusal, never an overwrite. Read with `bigint`, because a Windows file id is 64 bits and a number cannot hold it; a file
 // system that gives files no id (0) cannot say, and a name that cannot be read is not that file.
 function publishedAlready(fsImpl, sibling, target) {
@@ -506,7 +506,7 @@ function unlinkWithRetry(fsImpl, file) {
 }
 
 /**
- * Removes a directory tree — a folder a run made for itself — with the bounded retry a Windows lock needs, as renameWithRetry and unlinkWithRetry have: a scanner or a sync client that has just seen a file
+ * Removes a directory tree - a folder a run made for itself - with the bounded retry a Windows lock needs, as renameWithRetry and unlinkWithRetry have: a scanner or a sync client that has just seen a file
  * written holds it, and `rm` answers EBUSY, EPERM or EACCES for as long as it does. Answers `null` when the tree is gone (one that was never there counts) and, when it is not, the code that stopped it. It never
  * throws: the caller has its answer already, and says a folder that stays (its path is the one thing the maker needs to delete it) rather than fail a run that worked.
  */
@@ -577,7 +577,7 @@ function removeFileSafe(filePath, opts) {
   return true;
 }
 
-// Whether two names reach the same file — the question a writer asks when its output must never be its input. Spelling cannot answer it: on Windows `source.tsx` and
+// Whether two names reach the same file - the question a writer asks when its output must never be its input. Spelling cannot answer it: on Windows `source.tsx` and
 // `SOURCE.tsx` are one file, so is its 8.3 short name (`REVIEW~1.TSX`), and a junction or symbolic link to the folder, a hard link, or an input that is itself a link
 // reaches it under a name that shares nothing with the original. So the file system is asked: `stat` (which follows links, as the read and the write will) gives each
 // name's device and file id, read with `bigint` because a Windows file id is 64 bits. A file system that gives no id (0) is answered by the canonical names instead

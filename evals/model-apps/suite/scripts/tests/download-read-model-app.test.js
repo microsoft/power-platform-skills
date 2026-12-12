@@ -248,3 +248,20 @@ test('in a cold process readModelApp reaches no file system and reads no process
   assert.deepStrictEqual(lazy.pageFiles, handed.pageFiles);
   assert.deepStrictEqual(lazy.warnings, handed.warnings);
 });
+
+test('in a cold process the engine\'s own readModelApp, taken off engine/read/model-app.js, reaches no file system either, with the same answer', () => {
+  const env = { ...process.env };
+  delete env.MODEL_APPS_LEXER_ALONE;
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [COLD, ...args], { encoding: 'utf8', env }));
+  const viaEntry = run();
+  for (const mode of [[], ['no-parser'], ['lazy-parser']]) {
+    const engine = run(...mode, 'engine');
+    assert.deepStrictEqual(engine.violations, [], mode.join(' '));
+    assert.strictEqual(engine.thrown, null, mode.join(' '));
+    if (!mode.length) {
+      assert.strictEqual(engine.ok, true, engine.error);
+      assert.deepStrictEqual(engine.pageFiles, viaEntry.pageFiles);
+      assert.deepStrictEqual(engine.warnings, viaEntry.warnings);
+    }
+  }
+});

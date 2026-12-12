@@ -6,20 +6,24 @@
 //   entropy      { uuid(), bytes(n) }                            engine/ports/entropy.js
 //   url          { parse(text, base?) }                          engine/ports/url.js (a relative `text` is resolved against `base`)
 //   hash         { sha256Hex(data) }
+//   utf8         { decodeFatal(bytes) }                          OPTIONAL: the host's fatal UTF-8 decoder (one leading BOM dropped, null for
+//                bytes that are not UTF-8; on Node scripts/host/node/ports/utf8.js), with which the pages phase decodes a page's bytes
+//                (engine/features/pages/content.js sourceText); taken only when whole, never refused, and the engine's decoder is used
+//                where a host hands none
 //   files        { join, resolve, readBytes, appSource, readText }   the subset of the state modules' `files` port the writer may call;
-//                readText(file) is a file's text as Node's fs.readFileSync(file, 'utf8') answers it — synchronously, its byte order mark
+//                readText(file) is a file's text as Node's fs.readFileSync(file, 'utf8') answers it - synchronously, its byte order mark
 //                and line ends kept, each ill-formed UTF-8 subpart one U+FFFD; a file not there fails coded ENOENT and a folder coded
 //                EISDIR, with Node's own messages (engine/tests/port-conformance/writer-files.js)
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
-//                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
+//                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws - not
 //                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/host/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
 //   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views; its plain
 //                `parser` marker, when a boolean, is kept on what is taken (takeWriterPorts), so the writer's entry can refuse a reader
 //                with no parser before its first request
 //   makerSdk     { load() }                                      the maker SDK module (createMakerSdk, createNodeWorkspaceStorage, SdkError,
-//                …), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
+//                ...), loaded when load() is CALLED and not before: a build that never asks loads no SDK bundle (creates-port.test.js)
 //   scratch      { make(prefix), remove(dir) }                   a throwaway folder for a run that keeps nothing (the Node host's
 //                scripts/host/node/scratch.js: make answers a fresh folder whose name starts with `prefix`, remove takes it and all it
 //                holds, a folder already gone being no error)
@@ -51,7 +55,7 @@
 // must not load (makerSdk, scratch, viewContinuations, defaultViewHolds, refusedViewCreates) is handed as functions that load it when called.
 //
 // Every member is taken, with each method the writer calls, BEFORE the writer reads its spec or options (takeWriterPorts): a host
-// that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
+// that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken -
 // each member, each store and each method read once, every method bound to its own port, all frozen. It never reads the host's object
 // again: a set backed by getters, or one that changes after it was read, would otherwise pass the check and then fail after the build
 // sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/host/sdk-build.js
@@ -63,12 +67,12 @@
 // Nor are the makers of what an attempt uses when its options hand none (WRITER_DEFAULTS, takeWriterDefaults): the publication barrier
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
 // (scripts/host/sdk-build.js nodeWriterDefaults: host/publication-barrier.js createPublicationBarrier and host/command-state-run.js
-// createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
-// and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
+// createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before - so the object is the same
+// and is made at the same moment - and the writer requires neither module. Two more are handed the same way and called only where
 // they are used: the genpage SDK of a pages part handed none (`opts.genpage`: host/genpage-sdk.js makeGenpageSdk, called by the pages
 // phase with the part's arguments) and the ambient route's theme run (host/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
 const { PAGE_VIEWS_METHODS } = require('./page-views.js');
 const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore } = require('./managed-bindings-store.js');
@@ -96,11 +100,19 @@ const WRITER_PORTS = Object.freeze({
   'stores.refusedViewCreates': Object.freeze(['placeOf', 'readAt', 'underLease', 'fileOf']),
 });
 
+// A port a host may hand or not (takePorts' optional ports: taken only when whole, never refused).
+const WRITER_OPTIONAL_PORTS = Object.freeze({
+  utf8: Object.freeze(['decodeFatal']),
+});
+
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
 // configuration quarantine acknowledgments an attempt has already spent. Both held by identity, never serialized.
 const WRITER_INVOCATION = Object.freeze({
   protectedHookups: Object.freeze(['get', 'set']),
   spentAcks: Object.freeze(['has', 'add']),
+});
+const WRITER_OPTIONAL_INVOCATION = Object.freeze({
+  admitted: Object.freeze(['has']),
 });
 
 /**
@@ -112,7 +124,7 @@ const WRITER_INVOCATION = Object.freeze({
  */
 function takeWriterPorts(where, ports) {
   if (ports === null || (typeof ports !== 'object' && typeof ports !== 'function')) return takePorts(where, ports, WRITER_PORTS);
-  // The page readers' `parser` marker (engine/ports/page-views.js) is a plain value, not a method, so takePorts leaves it behind — and the
+  // The page readers' `parser` marker (engine/ports/page-views.js) is a plain value, not a method, so takePorts leaves it behind - and the
   // writer's entry, handed only what was taken, could not see a reader with no parser before its first request. So the port set is read
   // through a stand-in that reads each port from the host's set exactly as takePorts would (once, in the same order, a throw counting as
   // absent), keeping the page readers' object it was answered; its marker is read from that object once, after the take, and kept on the
@@ -135,8 +147,11 @@ function takeWriterPorts(where, ports) {
   } catch {
     parser = undefined;
   }
-  if (typeof parser !== 'boolean') return taken;
-  return Object.freeze({ ...taken, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
+  // The optional decoder is read last, once, after every port above, so the host's set is read in the order it always was.
+  const { utf8 } = takePorts(where, ports, {}, WRITER_OPTIONAL_PORTS);
+  const withUtf8 = utf8 === undefined ? taken : Object.freeze({ ...taken, utf8 });
+  if (typeof parser !== 'boolean') return withUtf8;
+  return Object.freeze({ ...withUtf8, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
 }
 
 /**
@@ -147,11 +162,16 @@ function takeWriterPorts(where, ports) {
  * @returns {Readonly<{ protectedHookups: { get, set }, spentAcks: { has, add } }>}
  */
 function takeWriterInvocation(where, invocation) {
-  return takePorts(where, invocation, WRITER_INVOCATION);
+  // `admitted` (engine/build/entry-pair.js createInvocation: the grant decisions this invocation's pair minted) is optional here: an
+  // invocation without it admitted nothing, and the grant backstop (engine/build/grant-admission.js requireAdmission) then refuses every
+  // apply that grants. It is read after the two latches, so an invocation's latches are read in the order they always were.
+  const taken = takePorts(where, invocation, WRITER_INVOCATION);
+  const { admitted } = takePorts(where, invocation, {}, WRITER_OPTIONAL_INVOCATION);
+  return admitted === undefined ? taken : Object.freeze({ ...taken, admitted });
 }
 
-// Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
-// states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
+// Each a function that makes a new one: publicationBarrier() -> the attempt's publication barrier, commandStateObserver() -> the command
+// states' publication observer of an attempt that applies command states, genpageSdk(...args) -> the genpage SDK of a pages part, made
 // from the arguments host/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
 // host/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
 // engine route asks its lease's theme port instead, and never this.
@@ -173,9 +193,9 @@ function takeWriterInvocation(where, invocation) {
 //                       publication, the recovery workspace and the reconcile, each made once over the contract)
 //   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (host/creates-stable-build.js)
 //   configuration       the configuration kinds' host half: assertCreatesClear(workspaceDir, { spec, env, languageCode, phases,
-//                       quarantineAcknowledgment }) → { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
+//                       quarantineAcknowledgment }) -> { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
 //                       runs under its build lease before the attempt sends anything (it reads the workspace's receipt files);
-//                       protectedConfigurationFor, called with (gate, store, { env, approvals, retirements }) → the protected hookup
+//                       protectedConfigurationFor, called with (gate, store, { env, approvals, retirements }) -> the protected hookup
 //                       over a deferred managed-create gate and its binding store, made with the host's not-found code and protected
 //                       maker; createConfigurationRuntime(args, view?, scope?), sweepPendingConfiguration(spec, opts) and
 //                       carriedConfiguration(bound, ops) (host/configuration-build.js: the runtime of the configuration kinds, the
@@ -208,7 +228,7 @@ const WRITER_DEFAULTS = Object.freeze({
 // phase, never calls it) and the theme run (asked only where a declared theme is applied, on the ambient route). A host that hands
 // none still builds what needs none, as it did when the composition handed only the makers it then called. A build that will need one
 // the host did not hand is refused at the writer's entry, before any request (refuseUnhandedDefaults); the member itself refuses,
-// typed as any other (PORT_MISSING, naming it), where it is called — the backstop for a need the entry cannot see from the spec.
+// typed as any other (PORT_MISSING, naming it), where it is called - the backstop for a need the entry cannot see from the spec.
 // So are the managed settlements: only an apply settles, and each only for what its spec declares (engine/build/writer/entry.js). And the
 // configuration kinds' host half: only an apply runs the receipt guard and the configuration runtime (a dry run returns its plan first).
 // So are the solution's provisioning (an apply's solution step) and the view publication recovery (an apply with a binding store).
@@ -239,13 +259,11 @@ function carriedUnhanded(defaults) {
   }
 }
 
-function portMissing(message, ports) {
-  return Object.assign(new TypeError(message), { code: PORT_MISSING, ports: Object.freeze([...ports]), transient: false });
-}
-
+// `refusal.first` the port and member the take found first missing, where it said (a group's port name has a dot of its own); else
+// portMissing reads them off the first name.
 function refusedWhenUsed(refusal, shape) {
   const refuse = () => {
-    throw portMissing(refusal.message, refusal.ports);
+    throw portMissing(refusal.message, refusal.ports, refusal.first);
   };
   return shape === null ? refuse : Object.freeze(Object.fromEntries(shape.map((method) => [method, refuse])));
 }
@@ -272,13 +290,13 @@ function takeWriterDefaults(where, defaults) {
     } catch (error) {
       if (!error || error.code !== PORT_MISSING) throw error;
       if (WRITER_DEFAULTS_WHEN_USED.includes(name)) {
-        taken[name] = refusedWhenUsed(error, shape);
+        taken[name] = refusedWhenUsed({ message: error.message, ports: error.ports, first: { port: error.port, member: error.member } }, shape);
         if (!unhanded.includes(name)) unhanded.push(name);
       }
       else missing.push(...error.ports);
     }
   }
-  if (missing.length > 0) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length > 0) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing);
   for (const name of Object.keys(WRITER_DEFAULTS_OPTIONAL)) {
     let handed;
     try {
@@ -347,4 +365,4 @@ function refuseUnhandedDefaults(where, taken, willCall) {
   if (names.length > 0) throw portMissing(`${where}: the host must supply ${names.join(', ')}`, names);
 }
 
-module.exports = { WRITER_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };
+module.exports = { WRITER_PORTS, WRITER_OPTIONAL_PORTS, WRITER_INVOCATION, WRITER_DEFAULTS, WRITER_DEFAULTS_WHEN_USED, WRITER_DEFAULT_MEMBERS_WHEN_USED, WRITER_DEFAULTS_OPTIONAL, takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults };

@@ -8,10 +8,12 @@
     "promotion.plan": "on"
   },
   "hosting": {
-    "promotion.plan": "on"
+    "promotion.plan": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "promotion.plan": "[admin] planning a promotion between environments is an administrator's task, not a maker's in the service"
+    }
   }
 }

@@ -12,7 +12,8 @@
 //      the run's home after the command has exited, and a folder removed before it ends is refused (ENOTEMPTY) or made again;
 //   4. nothing else: no product module is loaded or changed here, so what is measured is the command line as a maker runs it.
 // Configuration, by environment variable: MEMORY_BUDGET_PORT (the fake's loopback port), MEMORY_BUDGET_PEAK (a file),
-// MEMORY_BUDGET_HOLD (the descriptor every process the child starts inherits).
+// MEMORY_BUDGET_PEAK_RSS (a file for the highest resident set seen; optional), MEMORY_BUDGET_HOLD (the descriptor every process
+// the child starts inherits).
 const fs = require('node:fs');
 const net = require('node:net');
 const tls = require('node:tls');
@@ -62,13 +63,19 @@ net.Socket.prototype.connect = function connect(...args) {
   return realNetConnect.apply(this, args);
 };
 
+// The resident set is sampled beside the heap (MEMORY_BUDGET_PEAK_RSS, when given): a run can hold memory outside the V8 heap
+// (buffers, module code), which the heap figure alone does not show.
+const rssFile = process.env.MEMORY_BUDGET_PEAK_RSS;
 let peak = 0;
+let peakRss = 0;
 const sample = () => {
-  const used = process.memoryUsage().heapUsed;
-  if (used > peak) peak = used;
+  const usage = process.memoryUsage();
+  if (usage.heapUsed > peak) peak = usage.heapUsed;
+  if (usage.rss > peakRss) peakRss = usage.rss;
 };
 setInterval(sample, 12).unref();
 process.on('exit', () => {
   sample();
   if (peakFile) fs.writeFileSync(peakFile, String(peak));
+  if (rssFile) fs.writeFileSync(rssFile, String(peakRss));
 });

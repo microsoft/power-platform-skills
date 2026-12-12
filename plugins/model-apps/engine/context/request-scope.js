@@ -17,17 +17,17 @@
 //
 // Facets: a scope is a plain object of named facets (`configurationWrite`, `workflowEffect`, ...). A nested wrap merges
 // facet by facet, the inner value winning, which is what a nested `als.run` of the same store does for that store and
-// what separate stores do for different facets — except that an inner value that sets nothing (null, false, undefined)
+// what separate stores do for different facets - except that an inner value that sets nothing (null, false, undefined)
 // never unsets an outer facet (mergeScopes): a protected operation's descendants keep its authority.
 
-// Held in private class fields stamped on the object, never as a property: a property — even under a private symbol,
-// even non-enumerable — is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
+// Held in private class fields stamped on the object, never as a property: a property - even under a private symbol,
+// even non-enumerable - is reachable by reflection (Object.getOwnPropertySymbols, Reflect.ownKeys) and copied by a spread,
 // so any code a request passes through (an injected socket, an observer, a wrapper) could read the write authority and
 // attach it to a request of its own. A private field is invisible to reflection and to a spread, and only this module's
 // class can read it. So an options object is in scope only by its identity: a copy is a new request with no scope, unless
 // a trusted rewrite hands the scope on (transferRequestScope). The field lives on the object, as the property did, so the
 // module keeps no table of its own (the engine's no-module-state rule), and the client and the code that reads the scope
-// back must load this same module — in one realm, one copy.
+// back must load this same module - in one realm, one copy.
 // This makes the scope private, not yet bound: withRequestScope and transferRequestScope still attach whatever scope they are
 // given, so binding a scope to the live operation that may use it is a separate step.
 //
@@ -53,7 +53,7 @@ class WrapperMark extends Stamp {
 // ends it). Kept here, beside the scope it travels in, so the HTTP client can ask about it on every attempt
 // (refuseEnded) without loading a library module. `fenced`: the facet's authority covers EVERY request of its view (a theme
 // read scope counts each one, a configuration write makes each write send-once), so no attempt of any request carrying it may
-// leave once it has ended — a retry scheduled inside the operation, or a view kept past it. A facet whose gate judges only
+// leave once it has ended - a retry scheduled inside the operation, or a view kept past it. A facet whose gate judges only
 // some requests (a publish permit, a dashboard receipt) or fences its own sends (a workflow effect, a create set:
 // send-hooks.js `leaving`) is not fenced here, so every other request of its view leaves as it always did.
 class Lifetime extends Stamp {
@@ -184,7 +184,7 @@ function facetOf(options, name) {
  * The facet `name` of the request's scope, for a reader that cannot judge a request without it: a request that carries none
  * (sent through the plain maker, or a copy of a stamped options object), or names it null, throws RUN_SCOPE_MISSING. A null
  * facet is no authority either: a reader that needs one must not be handed a value it cannot judge by. The reader runs before
- * the send, so the request is never sent — it is not given a default, and never a neighbour run's value.
+ * the send, so the request is never sent - it is not given a default, and never a neighbour run's value.
  */
 function requireFacet(options, name) {
   const value = facetOf(options, name);

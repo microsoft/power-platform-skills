@@ -1676,115 +1676,28 @@
  },
  "sample": {
   "keyless": {
-   "events": [
-    {
-     "label": "2 record(s) -> contoso_customer",
-     "n": 1,
-     "phase": "sample-data",
-     "status": "start",
-     "total": 9
-    },
-    {
-     "label": "2 record(s) -> contoso_customer",
-     "n": 1,
-     "phase": "sample-data",
-     "status": "ok",
-     "total": 9
-    },
-    {
-     "label": "1 record(s) -> contoso_ticket",
-     "n": 2,
-     "phase": "sample-data",
-     "status": "start",
-     "total": 9
-    },
-    {
-     "label": "1 record(s) -> contoso_ticket",
-     "n": 2,
-     "phase": "sample-data",
-     "status": "ok",
-     "total": 9
-    }
-   ],
+   "events": [],
    "warnings": [],
    "waits": [],
-   "stderr": [
-    "WARNING: sample rows for contoso_customer have no idempotency key (no single-column alternate key, and not every row has a non-empty contoso_name) — a re-run or a retried insert will DUPLICATE these 2 row(s). Add a single-column alternate key or give every row a unique contoso_name value.\n"
-   ],
+   "stderr": [],
    "answer": {
-    "entitySetFor": "<function>",
-    "records": {
-     "contoso_customer": [
-      "00000000-0000-4000-8000-000000000900",
-      "00000000-0000-4000-8000-000000000901"
-     ],
-     "contoso_ticket": [
-      "00000000-0000-4000-8000-000000000900"
-     ]
+    "threw": {
+     "<error>": "BuildHalt",
+     "message": "sample-data failed: sampleData['contoso_customer'][1]: this row has no contoso_name value, and contoso_customer has no single-column text alternate key that every row fills, so a re-run could not find this row and would add it again. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.",
+     "cause": {
+      "<error>": "Error",
+      "message": "sampleData['contoso_customer'][1]: this row has no contoso_name value, and contoso_customer has no single-column text alternate key that every row fills, so a re-run could not find this row and would add it again. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.",
+      "transient": false
+     },
+     "code": "sdk-error",
+     "name": "BuildHalt",
+     "phase": "sample-data",
+     "recoverable": false,
+     "retry": "never",
+     "transient": false
     }
    },
-   "calls": [
-    [
-     "seedRecordGraph",
-     [
-      {
-       "entityLogical": "contoso_customer",
-       "records": [
-        {
-         "binds": [],
-         "body": {
-          "contoso_name": "Fabrikam",
-          "contoso_tier": 100000001
-         }
-        },
-        {
-         "binds": [],
-         "body": {
-          "contoso_tier": 100000000
-         }
-        }
-       ]
-      }
-     ],
-     {
-      "createdIds": {},
-      "entitySetFor": "<function>"
-     }
-    ],
-    [
-     "seedRecordGraph",
-     [
-      {
-       "entityLogical": "contoso_ticket",
-       "matchOn": "contoso_name",
-       "records": [
-        {
-         "binds": [
-          {
-           "navProperty": "contoso_CustomerId",
-           "parentEntity": "contoso_customer",
-           "parentIndex": 0
-          }
-         ],
-         "body": {
-          "contoso_name": "T1",
-          "contoso_title": "First"
-         }
-        }
-       ]
-      }
-     ],
-     {
-      "createdIds": {
-       "contoso_customer": [
-        "00000000-0000-4000-8000-000000000900",
-        "00000000-0000-4000-8000-000000000901"
-       ]
-      },
-      "entitySetFor": "<function>"
-     }
-    ]
-   ]
+   "calls": []
   },
   "keyed": {
    "events": [
@@ -2593,9 +2506,12 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "provisionedLanguages",
+    "port": "languages",
     "ports": [
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []
@@ -2605,10 +2521,13 @@
     "<error>": "TypeError",
     "message": "resolveAuthoringLanguage: the host must supply languages.orgLanguageCode, languages.provisionedLanguages",
     "code": "PORT_MISSING",
+    "member": "orgLanguageCode",
+    "port": "languages",
     "ports": [
      "languages.orgLanguageCode",
      "languages.provisionedLanguages"
-    ]
+    ],
+    "transient": false
    },
    "log": [],
    "warnings": []

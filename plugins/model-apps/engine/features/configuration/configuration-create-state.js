@@ -75,6 +75,7 @@
  */
 const { sha256 } = require('../../support/hash.js');
 const { GUID_RE } = require('../../contract/creates-identity.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 const { RETRY } = require('../../transport/retry-policy.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8, utf8ByteLength } = require('../../support/utf8.js');
 const { isBytes, bytesEqual } = require('../../support/bytes.js');
@@ -100,7 +101,7 @@ const OFFER_MODES = Object.freeze(['accept-current', 'defer', 'cancel-unsent']);
 const UNIT_STATES = Object.freeze(['open', 'deferred']);
 const TRANSITIONS = Object.freeze(['prepare', 'seal', 'verify', 'publication-seal', 'publication-acknowledge', 'complete', 'offer', 'resolve', 'quarantine', 'transaction']);
 
-// ── Stop codes ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// -- Stop codes ------------------------------------------------------------------------------------------------------------------------
 // Defined ONCE here; the writer, the build guards and the recovery CLI raise them through configurationCreateHalt. Each carries the
 // way forward an operator can take; "never" in `retry` means no blind automatic re-run of this invocation, not that no later build may run.
 const STOPS = Object.freeze({
@@ -185,6 +186,8 @@ const CONFIGURATION_CREATE_STOP_CODES = Object.freeze(Object.keys(STOPS));
 
 const TEXT_LIMIT = 600;
 const bounded = (s) => (s.length > TEXT_LIMIT ? `${s.slice(0, TEXT_LIMIT - 3)}...` : s);
+// A halt's reason can repeat what a service answered (an acknowledgement's reason): read for shapes and queries whole, before it is cut.
+const boundedReason = (s) => bounded(diagnosticText(s));
 const isCanonicalGuid = (v) => typeof v === 'string' && GUID_RE.test(v) && v === v.toLowerCase();
 const isSha = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -200,7 +203,7 @@ function configurationCreateHalt(code, details = {}) {
   const unitId = isCanonicalGuid(d.unitId) ? d.unitId : null;
   const rootId = isCanonicalGuid(d.rootId) ? d.rootId : null;
   const rootKind = ROW_KINDS.includes(d.rootKind) ? d.rootKind : null;
-  const reason = typeof d.reason === 'string' && d.reason.trim() ? bounded(d.reason.trim()) : null;
+  const reason = typeof d.reason === 'string' && d.reason.trim() ? boundedReason(d.reason.trim()) : null;
   const nextStep = typeof d.nextStep === 'string' && d.nextStep.trim() ? bounded(d.nextStep.trim()) : entry.next;
   const transition = TRANSITIONS.includes(d.transition) ? d.transition : null;
   const dispatched = typeof d.dispatched === 'boolean' ? d.dispatched : null;
@@ -226,12 +229,12 @@ function configurationCreateHalt(code, details = {}) {
 const halt = configurationCreateHalt;
 const invalidState = (reason, extra = {}) => halt('configuration-create-state-invalid', { reason, ...extra });
 
-// ── The receipt over the host's ports ─────────────────────────────────────────────────────────────────────────────────────────────────
+// -- The receipt over the host's ports -------------------------------------------------------------------------------------------------
 // Everything that reads or writes the workspace, draws an id or keeps per-process memory (the checked kind tables, the live handles)
 // lives in this factory, so two hosts never share a handle. `files`, `locks`, `url` and `redact` are engine/state's ports (the lease,
 // the fingerprint, the folder check); `entropy` draws the ids and an offer's nonce; `receipts` holds the quarantine protocol's file
 // operations `files` does not offer (helpers/receipts-port-contract.js in the tests says what each must do). All are read once and
-// checked first, and the factory — and the lease and folder logic it builds — keeps only what was read then: a cleanup in a `catch`
+// checked first, and the factory - and the lease and folder logic it builds - keeps only what was read then: a cleanup in a `catch`
 // (a staged copy's unlink, say) calls the method that was checked, never one read again after a port changed.
 function createConfigurationCreateState(givenPorts) {
   const ports = takePorts('createConfigurationCreateState', givenPorts, {
@@ -245,7 +248,7 @@ function createConfigurationCreateState(givenPorts) {
   const { files, entropy, receipts } = ports;
   const { withRecordLease } = createRecordLease(ports);
   const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
-  // ── The injected kind table ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The injected kind table -----------------------------------------------------------------------------------------------------------
   // The plan module owns the closed field maps; this module only holds every receipt row to them. Checked once per table object.
   const checkedTables = new WeakSet();
   function validateKindTable(kindTable) {
@@ -301,7 +304,7 @@ function createConfigurationCreateState(givenPorts) {
     return out;
   }
 
-  // ── Context ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Context ---------------------------------------------------------------------------------------------------------------------------
   /** The recorded context of a workspace's creates. The environment is kept only as the origin fingerprint page ownership uses. */
   function createStateContext({ environmentUrl, solutionUniqueName, appUniqueName, authoringLanguageCode = null } = {}) {
     let fingerprint;
@@ -327,7 +330,7 @@ function createConfigurationCreateState(givenPorts) {
       && (a.authoringLanguageCode === undefined ? null : a.authoringLanguageCode) === (b.authoringLanguageCode === undefined ? null : b.authoringLanguageCode);
   }
 
-  // ── Strict parse and canonical serialization ─────────────────────────────────────────────────────────────────────────────────────────
+  // -- Strict parse and canonical serialization -----------------------------------------------------------------------------------------
   // True when `v` nests objects or arrays deeper than `limit`. Iterative and stops at the first value past the limit: a 16 MiB file of
   // valid JSON can nest millions of levels (`[[[[...]]]]`), and a recursive walk of that throws an untyped RangeError (stack overflow)
   // instead of the typed state-invalid verdict that lets the operator quarantine the file.
@@ -569,7 +572,7 @@ function createConfigurationCreateState(givenPorts) {
   const quarantineName = (id) => `${QUARANTINE_FILE_PREFIX}${id}.json`;
   const archiveName = (id) => `${ARCHIVE_FILE_PREFIX}${id}.bin`;
 
-  // ── Discovery ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Discovery -------------------------------------------------------------------------------------------------------------------------
   // The workspace folder, checked by the page-ownership helper (a link or junction at its name is refused). Absent answers null.
   function rootOf(workspaceDir, create) {
     try {
@@ -721,7 +724,7 @@ function createConfigurationCreateState(givenPorts) {
     return { root, ...scanQuarantines(root, listEvidence(root)) };
   }
 
-  // ── Verified persistence ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Verified persistence --------------------------------------------------------------------------------------------------------------
   // Writes `text` to `file` atomically and reads it back. Any failure (the plain-file check, the write, the rename, the read-back, or bytes
   // that differ, for instance because the writer's redaction changed them) is `configuration-create-persistence-uncertain`: what is on the
   // disk now is not known, so nothing that depends on it may happen.
@@ -783,7 +786,7 @@ function createConfigurationCreateState(givenPorts) {
     return r.value;
   }
 
-  // ── Build handles ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Build handles ---------------------------------------------------------------------------------------------------------------------
   // A handle is an empty frozen object made only by prepareCreateUnit; its facts live here. It is the in-process proof that this
   // invocation prepared the unit: a receipt read back from disk after a restart never yields one, so no restarted process can resume a row.
   const handles = new WeakMap();
@@ -937,7 +940,7 @@ function createConfigurationCreateState(givenPorts) {
     return !!h && h.live;
   }
 
-  // ── Approval offers ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Approval offers -------------------------------------------------------------------------------------------------------------------
   // A token is `<revision>.<64 hex nonce>`: the revision it was saved at and a random nonce, of which only the SHA-256 is saved. The
   // revision changes with every saved change, so any change at all makes every earlier token stale; the one-use rule follows from that.
   const TOKEN_RE = /^(\d{1,16})\.([0-9a-f]{64})$/;
@@ -1032,7 +1035,7 @@ function createConfigurationCreateState(givenPorts) {
     return { state, removed, deferred };
   }
 
-  // ── Quarantine ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Quarantine ------------------------------------------------------------------------------------------------------------------------
   // Puts the complete, fsynced file `staged` at `dest` ONLY while `dest` does not exist, and atomically: a hard link fails with EEXIST when
   // the name is taken (NTFS and POSIX alike), where a rename would silently replace whatever took the name after any check. The record
   // lease serializes this plugin's writers, but not a sync client, a backup restore or a person, so the no-replace must be the operation

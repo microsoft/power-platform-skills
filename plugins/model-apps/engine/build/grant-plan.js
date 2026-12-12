@@ -1,0 +1,76 @@
+'use strict';
+// A live dry run's grant lines: what the environment says now about the roles and tables the build would grant on, read as the apply's
+// admission reads it (engine/build/grant-admission.js readGrantFacts) and decided as it decides (decideGrantAdmission, with the keys
+// the dry run was given), so the dry run and the apply cannot disagree on a fact both read.
+//
+// Read only: the reader handed to discovery is a GET of the dry run's own client (engine/transport/dataverse-requests.js
+// requestClientOf) and nothing else, so no write capability reaches it. It runs last in engine/build/writer/plan.js annotateLivePlan;
+// when that annotation fails earlier, the grant lines keep their offline text and the plan says the live plan is unavailable.
+//
+// What is printed, in order of precedence:
+//   - a condition on which the apply would refuse (an ambiguous or missing role, a same-name role the SDK would not adopt, a business
+//     unit that is not there, an approved grant whose privilege also reaches another table, and a role, caller or business unit that
+//     could not be read, which the apply refuses too): that refusal, and no grant line, since no key would let the apply proceed;
+//   - otherwise each line labelled with the fact read for it (engine/features/security/grant-approval.js grantPlanLines);
+//   - a table that could not be read gets no label: its line needs its key, as the apply's does (an unread table is not one the
+//     build can show it created), never the conditional sentence that only a confirmed-absent table earns.
+// A refusal shown here is the apply's own decision over the same facts; nothing read is dropped before it is decided, so a live
+// observation that would make the apply refuse is never printed as something the apply would do.
+const { requestClientOf } = require('../transport/dataverse-requests.js');
+const { grantPlanLines } = require('../features/security/grant-approval.js');
+const { readGrantFacts, decideGrantAdmission, GUARD_HEADLINE } = require('./grant-admission.js');
+const { forwardedHeaders } = require('./privilege-map.js');
+const { canonicalPersonaName } = require('../contract/app-spec.js');
+
+const lower = (v) => String(v).trim().toLowerCase();
+
+// A GET of the dry run's client, answering `{ status, data }` as admission's reader does. A thrown request becomes status 0
+// (unread, rather than evidence of absence). The only caller-supplied extra header this reader forwards is `Consistency: Strong`,
+// on the map request (privilege-map.js `forwardedHeaders`).
+function getOnly(provision) {
+  const client = requestClientOf(provision);
+  return async (apiPath, options) => {
+    if (!client || typeof client.get !== 'function') return { status: 0, data: null };
+    try {
+      const headers = forwardedHeaders(apiPath, options);
+      const res = await (headers ? client.get(apiPath, { headers }) : client.get(apiPath));
+      return { status: res && typeof res.status === 'number' ? res.status : 0, data: res ? res.body : null };
+    } catch {
+      return { status: 0, data: null };
+    }
+  };
+}
+
+
+/**
+ * The grant lines of a live dry run, in place of `items`' offline labels (each `{ phase: 'security', label }`).
+ * @param {Array<{ phase: string, label: string }>} items the plan's grant items, replaced in place
+ * @param {object} spec
+ * @param {{ provision: object, approved?: Set<string> }} ports
+ */
+async function labelGrantPlan(items, spec, { provision, approved }) {
+  const read = getOnly(provision);
+  const facts = await readGrantFacts(spec, {
+    read,
+    callerId: async () => { const who = await read('WhoAmI'); return who.status === 200 && who.data ? who.data.UserId : undefined; },
+  });
+  const decided = decideGrantAdmission(spec, facts, { approved: approved instanceof Set ? approved : new Set() });
+  const refusals = decided.refusal && decided.refusal.lines[0] === GUARD_HEADLINE ? decided.refusal.lines.slice(1) : [];
+  let labels;
+  if (refusals.length) {
+    labels = refusals.map((line) => `The apply refuses: ${line}`);
+  } else {
+    const personas = new Map(facts.personas.map((f) => [lower(f.name), f.state]));
+    labels = grantPlanLines(spec, {
+      persona: (p) => { const state = personas.get(lower(canonicalPersonaName(p))); return state === 'new' || state === 'reuse' ? state : undefined; },
+      roleGrant: (index) => {
+        const f = facts.roleGrants.find((x) => x.index === index);
+        return f && f.state === 'resolved' ? `existing role${f.managed ? ', managed' : ''}` : undefined;
+      },
+      table: (name) => { const f = facts.tables.get(name); return f && (f.presence === 'present' || f.presence === 'absent') ? f.presence : undefined; },
+    });
+  }
+  items.splice(0, items.length, ...labels.map((label) => ({ phase: 'security', label })));
+}
+
+module.exports = { labelGrantPlan };

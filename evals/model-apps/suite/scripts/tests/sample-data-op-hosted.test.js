@@ -2,18 +2,22 @@
 // The engine's sample-data operations: data.plan previews the build's sample-data steps, data.add WRITES sample rows in a user's
 // environment. Their vectors (engine/tests/helpers/sample-data-op-vectors.js) run each scenario twice over its own copy of a stand-in
 // environment: through the engine, and as the build's sample-data phase called directly. The steps, warning lines, inserts sent, ids
-// recorded and refusals must be the phase's own: a keyed and a keyless group, the data model in the same build or not, an insert whose
-// answer is lost (stopped, not sent again), a re-run after it (the keyed rows found, none inserted twice) and a re-run in one invocation
-// (the keyless group's proved insert not sent again). A host missing a port is refused by name before any row is read or sent.
+// recorded and refusals must be the phase's own: two keyed groups, a keyless group (refused before any group is sent), the data
+// model in the same build or not, an insert whose answer is lost (stopped, not sent again), a re-run after it (the keyed rows found, none
+// inserted twice) and a re-run in one invocation (neither group inserted twice). A host missing a port is refused by name before any row is read or sent.
 // Run on Node's modules and inside a hosted realm (the hosting worker's globals only, the engine one bundle), both answer the same.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sampleDataOpVectors } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
+// "Through the engine" here is the command line's engine (helpers/command-line-engine.js): it is the command line that these vectors
+// hold to the runner call for call, the thrown error itself included. (In the hosted realm below the engine is the public entry's,
+// and is held to the same vectors run through that entry on Node.)
+const { createCommandLineEngine } = require('../../engine/tests/helpers/command-line-engine.js');
 
 const byName = (vectors) => Object.fromEntries(vectors.scenarios.map((s) => [s.name, s]));
 
 test('sample data through the engine: the phase\'s own steps, lines, inserts and refusals, call for call', async () => {
-  const vectors = await sampleDataOpVectors();
+  const vectors = await sampleDataOpVectors({ createEngine: createCommandLineEngine });
   for (const [name, plan] of Object.entries(vectors.plans)) assert.deepEqual(plan.viaOp, plan.direct, name);
   assert.equal(vectors.plans.secured.viaOp.steps[0].label, 'secured columns before sample data');
   assert.ok(!vectors.plans.securedWithDataModel.viaOp.steps.some((s) => s.label === 'secured columns before sample data'));
@@ -23,11 +27,17 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   }
   const s = byName(vectors);
   assert.equal(s['an insert whose answer is lost'].viaOp.failure.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
+  // A host that embeds the engine (the public entry) is not handed what the phase threw; it is handed that code.
+  assert.equal(byName(await sampleDataOpVectors())['an insert whose answer is lost'].viaOp.failure.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN');
   assert.deepEqual(s['an insert whose answer is lost'].viaOp.log, ['seed contoso_customer matchOn=contoso_name rows=2 inserted=2'], 'stopped: not sent again, the next table not sent');
   assert.equal(s['a re-run after a lost answer'].held.viaOp.contoso_customer.length, 2, 'the keyed rows are not inserted twice');
   assert.match(s['a re-run after a lost answer'].viaOp.log[0], /inserted=0$/);
-  assert.equal(s['a re-run in the same invocation'].held.viaOp.contoso_ticket.length, 2, 'the keyless rows are not inserted twice');
-  assert.ok(s['insert a keyed and a keyless group'].viaOp.lines.some((l) => /contoso_ticket have no idempotency key/.test(l)));
+  assert.equal(s['a re-run in the same invocation'].held.viaOp.contoso_ticket.length, 2, 'the ticket rows are not inserted twice');
+  assert.deepEqual(s['insert two keyed groups'].viaOp.lines, [], 'a keyed group prints no warning');
+  const keyless = s['a keyless group is refused before any group is sent'].viaOp;
+  assert.match(keyless.failure.message, /^sample-data failed: sampleData\['contoso_ticket'\]\[0\]: this row has no contoso_name value/);
+  assert.deepEqual([keyless.log, keyless.events, keyless.lines, keyless.records], [[], [], [], {}], 'refused before any step starts or any group is sent');
+  assert.deepEqual(vectors.keylessPlan, keyless.failure, 'the plan of a keyless group is refused as its insert is, in the same words');
   for (const [answer, withheld] of Object.entries(vectors.withheld)) {
     assert.deepEqual(withheld, { plan: { steps: [] }, add: { tables: [] }, log: [], records: {}, held: {} }, `the host answers ${answer} rows: none planned, none sent`);
   }

@@ -1,18 +1,20 @@
 'use strict';
 // The request policy: for a mode profile and a request, whether the request may run here, or the named refusal it gets.
-// Pure and data-driven: the profile JSON carries every switch. What the spec itself decides — which tables an AI row summary
-// selects — is computed here from the spec, by the build's own selector (ai-candidates.js), never taken from a caller; only what
+// Pure and data-driven: the profile JSON carries every switch. What the spec itself decides - which tables an AI row summary
+// selects - is computed here from the spec, by the build's own selector (ai-candidates.js), never taken from a caller; only what
 // the spec cannot say (which kinds the server answering this call enabled) is a fact the caller supplies.
 //
 // Every switch is in the profile's one schema (engine/policy.js checks it): `operations`, `features`, `rules`, `reasons`.
 //   * coarse: the operation's cell, each App Spec feature's cell, and a feature's rollout flag;
-//   * finer: rules a hosted builder keeps even for a feature that is on, each switched by `profile.rules`. Their codes are
-//     the codes a hosted builder answers with today, so a host that adopts this module keeps its answers.
+//   * finer: rules a hosted builder keeps even for a feature that is on, each switched by `profile.rules`. The first five codes are
+//     the codes a hosted builder answers with today, so a host that adopts this module keeps its answers; `noAssignment` (no role
+//     or field security profile assigned to users or teams) and `chartMeasurePrimaryCount` (a chart counts its primary key, the
+//     one aggregate its writer sends over it) are the engine's own;
 //   * per call: the kinds a server enabled (`enabledKinds`) are checked whenever the caller supplies them. They are a fact
 //     about the server answering this call, not about the profile, so no profile switches them. The filter covers exactly the
-//     fourteen artifact kinds of KINDS below. Every other top-level section is outside it — `commandStates`,
+//     fourteen artifact kinds of KINDS below. Every other top-level section is outside it - `commandStates`,
 //     `duplicateDetectionRules`, `fieldSecurityProfiles`, `pages`, `ai`, `environmentVariables`, `connectionReferences`, `customApis`, `design`,
-//     `configurationIdentity` and `createIdentity` — and is decided by its feature cell (and rules) alone; `solution`, `app` and
+//     `configurationIdentity` and `createIdentity` - and is decided by its feature cell (and rules) alone; `solution`, `app` and
 //     `appShell` are always on, and `schemaVersion`, `minimumPluginVersion` and `languageCode` describe the spec itself.
 // Validating, linting and rendering a spec never refuse on features or rules: an author is told what a spec says before
 // being told where it may be built.
@@ -26,6 +28,12 @@ const { selectSummaryTables } = require('./ai-candidates.js');
 // profile still decides it, so registering it later changes no profile. `app.read` reads an app back from the environment, so it has no spec to refuse.
 // The list is generated (./request-operations.js) from engine/operations/catalog/<id>.json, one file per operation.
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = require('./request-operations.js');
+// The key sample rows are found by is the contract's one decision (sampleRowKeyResolved), so the policy's sampleDataKeyed and
+// sampleDataBounded rules refuse and measure exactly what the build would look up. app-spec.js is loaded at the first call, as
+// spec-features.js loads it.
+const { lazyFunctions } = require('../support/lazy-functions.js');
+const { sampleRowKeyResolved } = lazyFunctions(() => require('./app-spec.js'));
+const { sampleRecordValue } = require('./sample-row-key.js');
 // The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
 // through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
@@ -33,7 +41,7 @@ const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = r
 // engine/operations/registry.js is the list of what is callable; scripts/tests/engine-profiles.test.js holds the two lists apart.
 // Generated beside REQUEST_OPERATIONS above: POLICY_ONLY_OPERATIONS, the operations whose catalogue file has no module
 // (`policyOnly: true`), are policy only under every profile; POLICY_ONLY_IN_PROFILE, by profile name, the registered operations a
-// profile still decides as policy only (`policyOnly: [<profile>, …]`). app.build is one: the command line's build runs it in the
+// profile still decides as policy only (`policyOnly: [<profile>, ...]`). app.build is one: the command line's build runs it in the
 // engine under 'local', and under 'hosting' it stays what it was before it was registered, a decision for a host's own writer.
 // A profile is known by its name only once createEngine has accepted it (engine/profiles/index.js lists the names), so a name is a key here.
 const policyOnlyIn = (profileName) => {
@@ -54,7 +62,7 @@ const OPERATION_VARIANTS = Object.freeze(['app.plan.changedOnly', 'app.build.cha
 const AUTHORING_ONLY = Object.freeze(['spec.validate', 'spec.lint', 'spec.render']);
 // Operations whose request carries no App Spec: the policy decides them on their operation and variant cells alone. Those that also
 // read no spec feature declare `features: 'none'` (create-with-profile.js admits that for this list and the authors only).
-const NO_SPEC = Object.freeze(['app.read', 'solution.provision', 'app.list', 'solution.addPage', 'dataverse.request', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'data.fix', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']);
+const NO_SPEC = Object.freeze(['app.read', 'solution.provision', 'app.list', 'solution.addPage', 'dataverse.request', 'dataverse.read', 'ai.preflight', 'page.sharedCheck', 'page.baseCheck', 'table.lookupMetadata', 'app.commandStates', 'connector.describe', 'connection.list', 'customApi.list', 'language.list', 'table.list', 'solution.inspect', 'spec.writeDoc', 'promotion.plan', 'data.fix', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']);
 
 // Each finer rule a profile switches, and the code it refuses with. Generative pages are not a rule: a profile that cannot build
 // them has the `pages` feature not on, and that cell refuses them by name.
@@ -64,6 +72,8 @@ const RULE_CODES = Object.freeze({
   inlineContent: 'HOSTED_INLINE_CONTENT_REQUIRED',
   sampleDataKeyed: 'HOSTED_SAMPLE_DATA_UNKEYED',
   sampleDataBounded: 'HOSTED_SAMPLE_DATA_TOO_LARGE',
+  noAssignment: 'HOSTED_ASSIGNMENT_UNSUPPORTED',
+  chartMeasurePrimaryCount: 'HOSTED_CHART_MEASURE_UNSUPPORTED',
 });
 const RULES = Object.freeze(Object.keys(RULE_CODES));
 // The per-call check of the kinds a server enabled: not a profile rule, but its refusals are listed with the rules'.
@@ -79,6 +89,9 @@ const KINDS = Object.freeze([
 
 // Rows one call may carry for one table.
 const MAX_SAMPLE_ROWS_PER_TABLE = 200;
+// The sections whose entries can assign what they define to users or teams (`assignTo`): a persona its security role, a field
+// security profile itself (contract/app-spec.js and contract/schema-feature-contract.js validate the lists).
+const ASSIGNING_SECTIONS = Object.freeze(['personas', 'fieldSecurityProfiles']);
 // Existing sample rows are found with ONE GET whose $filter names every row's key. Dataverse answers 414 for a URL near
 // 32 KB, so the filter's encoded length is held under this, which leaves room for the rest of the URL.
 const MAX_SEED_FILTER_LENGTH = 24000;
@@ -104,11 +117,6 @@ function entityByLogical(spec, logical) {
   return index === -1 ? null : spec.entities[index];
 }
 
-function valueOf(row, column) {
-  const key = Object.keys(row || {}).find((k) => k.toLowerCase() === column);
-  return key === undefined ? undefined : row[key];
-}
-
 // The encoded length of the seed filter, built as the SDK builds it: one clause per distinct value, single quotes doubled,
 // the whole filter through encodeURIComponent, e.g. `contoso_name eq 'Task 1' or contoso_name eq 'O''Brien'`.
 function seedQueryLength(column, values) {
@@ -116,27 +124,23 @@ function seedQueryLength(column, values) {
   return encodeURIComponent(distinct.map((v) => `${column} eq '${v.replace(/'/g, "''")}'`).join(' or ')).length;
 }
 
-// The column sample rows are matched on: a single-column alternate key, else the primary name column, and only one every
-// row fills. Without one a rebuild, or a retried insert, adds the rows again, so `column` is null.
-function sampleKey(entity, rows) {
-  const filled = (column) => rows.every((row) => {
-    const value = valueOf(row, column);
-    return value !== undefined && value !== null && value !== '';
-  });
-  // Each candidate with the engine-owned path of the name it came from, so a name the query cannot encode is reported where it is.
-  const keys = (entity.alternateKeys || [])
-    .map((k, j) => ({ columns: k.columns, at: ['alternateKeys', j] }))
-    .filter((k) => k.columns.length === 1)
-    .map((k) => ({ name: k.columns[0], at: k.at }));
-  const primaryName = entity.primaryAttribute && entity.primaryAttribute.schemaName ? entity.primaryAttribute.schemaName : null;
-  const candidates = [...keys, ...(primaryName ? [{ name: primaryName, at: ['primaryAttribute'] }] : [])];
-  const chosen = candidates.find((c) => filled(lower(c.name))) || null;
-  return { column: chosen ? lower(chosen.name) : null, at: chosen ? chosen.at : null, primary: primaryName ? lower(primaryName) : 'primary name' };
+// The column sample rows are matched on (sampleRowKeyResolved, app-spec.js - a single-column alternate key on a text column, else the
+// primary name, and only one every row fills; null when there is none, so a rebuild or a retried insert would add the rows again), the
+// problem that same decision found with the rows (null when none: a key with a problem, e.g. two rows with one name, is refused by
+// validation and the writer, so the keyed rule refuses it too), and the engine-owned path of the name it came from, so a name the query
+// cannot encode is reported where it is. The rows are resolved as the writer resolves them, so a Choice label and its option value
+// are one key here as well.
+function sampleKey(spec, entity, rows) {
+  const { column, problem } = sampleRowKeyResolved(entity, rows, spec);
+  if (!column) return { column: null, problem, at: null };
+  const j = (Array.isArray(entity.alternateKeys) ? entity.alternateKeys : [])
+    .findIndex((k) => isObject(k) && Array.isArray(k.columns) && k.columns.length === 1 && lower(k.columns[0]) === column);
+  return { column, problem, at: j === -1 ? ['primaryAttribute'] : ['alternateKeys', j] };
 }
 
 /**
  * The parts of a spec the rules traverse, checked for the shape they are read in, in spec order. Each finding is
- * { code: 'section-malformed' | 'entry-malformed' | 'wrong-type' | 'unencodable', path } — the section's own type comes from the
+ * { code: 'section-malformed' | 'entry-malformed' | 'wrong-type' | 'unencodable', path } - the section's own type comes from the
  * detector (spec-features.js), the entries' here.
  */
 function specFindings(spec, malformedSections, rules) {
@@ -164,32 +168,50 @@ function specFindings(spec, malformedSections, rules) {
   if (!bad.has('webResources') && Array.isArray(spec.webResources)) {
     spec.webResources.forEach((wr, i) => { if (!isObject(wr) || typeof wr.name !== 'string') add('entry-malformed', ['webResources', i]); });
   }
+  // The two hosted rules below read one property of each entry, so each entry is held to being an object only when its rule is on.
+  if (rules.noAssignment === 'on') {
+    for (const section of ASSIGNING_SECTIONS) {
+      if (!bad.has(section) && Array.isArray(spec[section])) spec[section].forEach((entry, i) => { if (!isObject(entry)) add('entry-malformed', [section, i]); });
+    }
+  }
+  if (rules.chartMeasurePrimaryCount === 'on' && !bad.has('charts') && Array.isArray(spec.charts)) {
+    spec.charts.forEach((ch, i) => { if (!isObject(ch)) add('entry-malformed', ['charts', i]); });
+  }
   if (!bad.has('sampleData') && isObject(spec.sampleData)) {
     for (const [table, rows] of Object.entries(spec.sampleData)) rows.forEach((row, i) => { if (!isObject(row)) add('entry-malformed', ['sampleData', table, i]); });
   }
   // The seed query (seedQueryLength) is the one place the policy encodes or coerces a caller's text: it puts the key column's name
   // and each row's value in that column through String() and encodeURIComponent. encodeURIComponent throws a URIError on a string
-  // that is not well-formed UTF-16 — a lone surrogate, which JSON.parse accepts ("\ud800") — and String() of an object is either
+  // that is not well-formed UTF-16 - a lone surrogate, which JSON.parse accepts ("\ud800") - and String() of an object is either
   // "[object Object]" or whatever its own toString does. So both are held to their shape first, before anything coerces them: the
   // column's name must be well formed (else 'unencodable' at the name, ['entities', i, 'primaryAttribute' | 'alternateKeys', j]), and
-  // each value must be a scalar (a string, a finite number or a Boolean; else 'wrong-type') and, if a string, well formed (else
+  // each value in a column that could be the key must be a scalar (a string, a finite number or a Boolean; else 'wrong-type') and, if a string, well formed (else
   // 'unencodable' at the row). It is read only once every entry above has its shape (sampleKey reads the entity's keys and primary
   // name), and only for a table the bounded rule would encode: one over the row limit is refused on its count, without encoding.
   if (rules.sampleDataBounded === 'on' && findings.length === 0 && isObject(spec.sampleData)) {
     for (const [table, rows] of Object.entries(spec.sampleData)) {
       const index = entityIndex(spec, table);
       if (index === -1 || rows.length === 0 || rows.length > MAX_SAMPLE_ROWS_PER_TABLE) continue;
-      const { column, at } = sampleKey(spec.entities[index], rows);
-      if (!column) continue;
-      if (!column.isWellFormed()) {
+      const entity = spec.entities[index];
+      const { column, at } = sampleKey(spec, entity, rows);
+      if (column && !column.isWellFormed()) {
         add('unencodable', ['entities', index, ...at]);
         continue;
       }
+      // Every column that could be the key, not only the one chosen: an object is no key value (sampleRowKey passes it over and
+      // decides by the next column), so a row that puts one in its alternate key is malformed, not merely keyed by its name.
+      const candidates = [...new Set([
+        ...(Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).filter((k) => k.columns.length === 1).map((k) => lower(k.columns[0])),
+        ...(isObject(entity.primaryAttribute) && typeof entity.primaryAttribute.schemaName === 'string' ? [lower(entity.primaryAttribute.schemaName)] : []),
+      ])].filter((c) => c === column || c.isWellFormed());
       rows.forEach((row, i) => {
-        const value = valueOf(row, column);
-        if (value === undefined || value === null) return;
-        if (!isScalar(value)) add('wrong-type', ['sampleData', table, i]);
-        else if (typeof value === 'string' && !value.isWellFormed()) add('unencodable', ['sampleData', table, i]);
+        for (const c of candidates) {
+          const value = sampleRecordValue(row, c);
+          if (value === undefined || value === null) continue;
+          if (!isScalar(value)) return add('wrong-type', ['sampleData', table, i]);
+          if (typeof value === 'string' && !value.isWellFormed()) return add('unencodable', ['sampleData', table, i]);
+        }
+        return undefined;
       });
     }
   }
@@ -216,6 +238,8 @@ const REFUSAL_MESSAGES = Object.freeze({
   HOSTED_INLINE_CONTENT_REQUIRED: 'a web resource\'s contentPath cannot be read here: inline the file as content (text) or contentBase64 (binary).',
   HOSTED_SAMPLE_DATA_UNKEYED: 'a rebuild, or the engine\'s retry of an insert, would add these sample rows again, because not every row has a primary name value and the table has no single-column alternate key to match them on: give every row a unique primary name, or leave this table\'s sample rows out.',
   HOSTED_SAMPLE_DATA_TOO_LARGE: `these sample rows are more than one call can match against the table (at most ${MAX_SAMPLE_ROWS_PER_TABLE} rows, in a query Dataverse accepts): send fewer rows per call; rows already added are matched and skipped, so the rest can follow in later calls.`,
+  HOSTED_ASSIGNMENT_UNSUPPORTED: 'this host does not assign security roles or field security profiles to users or teams: remove assignTo, and have an administrator of the environment assign them.',
+  HOSTED_CHART_MEASURE_UNSUPPORTED: 'a chart\'s series is its table\'s primary key, and this host builds only a count of it: remove the chart\'s measure, or set it to "count".',
 });
 /** The message of a rule's refusal, from its code and its details (the kind, or the aspect of a table refused). */
 function refusalMessage(code, details) {
@@ -274,10 +298,10 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
       const e = entityByLogical(spec, table);
       if (!e || rows.length === 0) return;
       const at = { section: 'sampleData', index };
-      const key = sampleKey(e, rows);
-      if (!key.column) {
+      const key = sampleKey(spec, e, rows);
+      if (!key.column || key.problem) {
         if (on('sampleDataKeyed')) refuse('sampleDataKeyed', at);
-        return;
+        if (!key.column || on('sampleDataKeyed')) return;
       }
       if (!on('sampleDataBounded')) return;
       // Too many rows is decided on the count alone, before the filter for all of them is built.
@@ -285,10 +309,26 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
         return;
       }
-      const length = seedQueryLength(key.column, rows.map((row) => valueOf(row, key.column)));
+      const length = seedQueryLength(key.column, rows.map((row) => sampleRecordValue(row, key.column)));
       if (length > MAX_SEED_FILTER_LENGTH) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, filterLength: length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
       }
+    });
+  }
+  // Who holds a role or a field security profile is the environment administrator's decision: a persona's or a profile's
+  // `assignTo` ({ teams: [<guid>], users: [<guid>] }) would make it, so it is refused, whatever the lists hold.
+  if (on('noAssignment')) {
+    for (const section of ASSIGNING_SECTIONS) {
+      (Array.isArray(spec[section]) ? spec[section] : []).forEach((entry, index) => {
+        if (entry.assignTo !== undefined) refuse('noAssignment', { section, index });
+      });
+    }
+  }
+  // The chart writer sends `{ attribute: '<table>id', aggregate: ch.measure || 'count' }` as the series (build/writer/view-defs.js
+  // chartDef): the series is always the primary key, so the aggregate it would send is decided the same way here.
+  if (on('chartMeasurePrimaryCount')) {
+    (Array.isArray(spec.charts) ? spec.charts : []).forEach((ch, index) => {
+      if ((ch.measure || 'count') !== 'count') refuse('chartMeasurePrimaryCount', { section: 'charts', index });
     });
   }
   return refusals;
@@ -377,8 +417,8 @@ function decideVariants(profile, operation, variants) {
  * @param {object} profile a mode profile (engine/profiles/*.json), in the one schema engine/policy.js checks
  * @param {{operation: string, spec?: unknown, variants?: string[], rollout?: Record<string, boolean>, enabledKinds?: string[]}} request
  *   variants are the operation variants this request takes (OPERATION_VARIANTS); enabledKinds is checked only when a server supplies
- *   it. The features a request uses are always what the one detector (spec-features.js detectFeatures) finds in the spec — the same
- *   call run() makes — so no caller can narrow them (there is no parameter for it: a list passed beside the spec is not read).
+ *   it. The features a request uses are always what the one detector (spec-features.js detectFeatures) finds in the spec - the same
+ *   call run() makes - so no caller can narrow them (there is no parameter for it: a list passed beside the spec is not read).
  * @returns {{allowed: true, notices: object[], warnings: string[]}
  *   | {allowed: false, code: string, message: string, refusals: object[], notices: object[], warnings: string[]}}
  *

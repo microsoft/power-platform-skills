@@ -35,6 +35,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `promotion.plan` | Plan promoting an app's solution package from a source environment to a target one, read-only: ready, refused (with every refusal) or unknown. Never applies it. | no | `environment`; `files` |
 | `solution.addPage` | Add an app, its generative pages and their connection references to an unmanaged solution. | yes | `environment` |
 | `dataverse.request` | Send one Dataverse Web API request to a path under the Web API root, and answer its status and data. | yes | `environment` |
+| `dataverse.read` | Send one Dataverse Web API GET of a target the model-app download reads, once, and answer its status and data. | no | `environment` |
 | `solution.settings` | Write a solution package's deployment-settings template, or import a package with a settings file applied. | yes | `environment`; `files` |
 | `dataverseOperation.list` | List the built-in Dataverse operations (WhoAmI, RetrieveVersion) a generative page may bind, from the reviewed catalogue. | no | — |
 | `connectionReference.create` | Create, or find and keep, a Dataverse connection reference (by logical name) for a connector, optionally bound to a connection and added to a solution. | yes | `environment` |
@@ -364,6 +365,17 @@ Send one Dataverse Web API request to a path under the Web API root, and answer 
 | `timeout` | number | no | the request timeout in milliseconds (the port's default when absent) |
 | `confirm` | boolean | no | true to send a DELETE: one is refused without it |
 
+## `dataverse.read`
+
+Send one Dataverse Web API GET of a target the model-app download reads, once, and answer its status and data.
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `env` | string | yes | the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to |
+| `path` | string | yes | the path under /api/data/v9.2/, with its query: a target the model-app download reads, never $batch |
+| `includeHeaders` | boolean | no | answer the response headers too |
+| `timeout` | number | no | the request timeout in milliseconds (the port's default when absent) |
+
 ## `solution.settings`
 
 Write a solution package's deployment-settings template, or import a package with a settings file applied.
@@ -523,3 +535,5 @@ Inspect, prepare or resolve the recovery of an interrupted default configuration
 - `charts.declared` — managed charts (reconcile: declared)
 - `webResources.declared` — managed web resource content (reconcile: declared)
 - `commands.managed` — managed command bars (keyed commands)
+- `webResources.script` — web resources a browser can run as code (script, HTML, XSL, SVG, XML)
+- `forms.events` — form event handlers

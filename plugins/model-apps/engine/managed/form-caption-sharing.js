@@ -1,18 +1,18 @@
 'use strict';
-// form-caption-sharing.js — at a form publication stop that has ALREADY been decided, say which other forms of the same table
+// form-caption-sharing.js - at a form publication stop that has ALREADY been decided, say which other forms of the same table
 // hold a cell with the same cell id as the stopped form, and what each of them reads in its saved and published layer.
 //
 // WHY. A form cell is matched across a form's two layers by its id (form-caption-diagnostics.js). When two forms of one table
 // hold a cell with the SAME id, the platform has been observed to read that cell's caption in the saved layer of BOTH forms as
 // the value one of them saved, with equal ETags on every read, and a publish of the table did not change what was published:
-//   form A (stopped)   saved <cell id="{C}"><labels><label description="RRR shared" languagecode="1033" /></labels>…   published … "ZZZ old"
-//   form B (other)     saved <cell id="{C}"><labels><label description="RRR shared" languagecode="1033" /></labels>…   published … "ZZZ old"
+//   form A (stopped)   saved <cell id="{C}"><labels><label description="RRR shared" languagecode="1033" /></labels>...   published ... "ZZZ old"
+//   form B (other)     saved <cell id="{C}"><labels><label description="RRR shared" languagecode="1033" /></labels>...   published ... "ZZZ old"
 // The stop that names form A cannot show the maker form B; this module reads it and says so, beside the stop.
 //
 // DIAGNOSTIC ONLY. Nothing here decides, hashes for a decision, writes to the store, publishes, or sends any request but a GET.
 // Its answer never changes a stop's message, code, data, approval or remedy: the stop is built first, and this module's text
 // travels on a separate non-enumerable property of the error (attachFormCaptionSharing) and in a separate barrier label, both
-// display-only. Every failure — a read, a budget, a parse, a bug — answers "could not be determined" or nothing at all, never
+// display-only. Every failure - a read, a budget, a parse, a bug - answers "could not be determined" or nothing at all, never
 // "no other form shares the cell", and never throws to the stop it explains.
 //
 // WHAT IS READ, and only after a stop was decided on a table scope for a stored managed form whose saved and published layers
@@ -22,9 +22,9 @@
 //   2. only when a stopped form has a cell whose caption differs between its own layers (captionPairDifferences, the same
 //      test as the legacy diagnostic), the forms of THAT table, one layer at a time (systemform-inventory.js):
 //        GET /systemforms?$select=formid,objecttypecode,type,name,description,formxml&$filter=objecttypecode eq '<table>'
-//        GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=…&$filter=objecttypecode eq '<table>'
+//        GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$filter=objecttypecode eq '<table>'
 //        Prefer: odata.maxpagesize=100 on every page
-//      at most 200 forms and 3 reads a layer. Every form XML this module receives — the fresh root reads of step 1 and both listings —
+//      at most 200 forms and 3 reads a layer. Every form XML this module receives - the fresh root reads of step 1 and both listings -
 //      is held to ONE byte budget: 8 MiB of form XML a document and 32 MiB in all. The reader (systemform-inventory.js: meteredClient
 //      for the root reads, readSystemFormLayer's `xmlBudget` for every page) charges each answer once as it arrives, before anything
 //      here sees it, and refuses an answer past it whole; this module never measures XML. So a stopped form past it is never parsed
@@ -33,7 +33,7 @@
 //   3. each stopped form's row in each listing must be the row of the fresh read (its fingerprint, below), or the explanation would
 //      join two moments; a layer whose later page fails keeps the forms of the pages it accepted, and the scan says it is partial.
 // A form shares a cell only when the strict XML reader finds a <cell> whose id IS that cell id (form-caption-diagnostics.js
-// readFormCaptionCells) — never a GUID found as text anywhere else in the XML.
+// readFormCaptionCells) - never a GUID found as text anywhere else in the XML.
 //
 // NOTHING IS PERSISTED. The raw XML is dropped once each form is parsed; the answer lives in memory for one stop's message.
 const { normalizeGuid } = require('../contract/declared-reconcile.js');
@@ -88,7 +88,7 @@ function fingerprintOf(row) {
   return systemFormRootLayerSha256({ name: row.name, description: row.description, formxml: row.formxml, type: typeOf(row.type), objecttypecode: row.objecttypecode });
 }
 
-// The fingerprint of any copy a listing returned, or null for one that cannot be fingerprinted — e.g. a copy whose form XML the
+// The fingerprint of any copy a listing returned, or null for one that cannot be fingerprinted - e.g. a copy whose form XML the
 // reader took out as past the one-document budget (XML_OVER_BUDGET): it is not hashed, and the caller cannot check it.
 function fingerprintOfCopy(row) {
   const { XML_OVER_BUDGET } = require('./systemform-inventory.js');
@@ -121,7 +121,7 @@ function eligibleRoots(entries, scope) {
 // One stopped form, read afresh. Answers { saved: { name, cells }, published: { name, cells }, pairs: [{ cellId, languageCode }] }
 // or { reason } when it cannot explain the stop: the read failed, it is no longer a form of this table with both layers, or the
 // two hashes are not the ones the stop was decided on. The hashes are compared EXACTLY as the publication readers record them:
-// systemFormLayerSha256 of `savedCompared` (the saved row with untranslatable captions set aside) and of `published` — never of
+// systemFormLayerSha256 of `savedCompared` (the saved row with untranslatable captions set aside) and of `published` - never of
 // the raw saved row, and never the dashboard root hash, or an organization with a second language would never match. The cell
 // comparison below then uses the RAW saved XML, so what is shown is what the saved read holds.
 async function readRoot(client, root, table) {
@@ -153,8 +153,8 @@ async function readRoot(client, root, table) {
 // The reason a layer read stopped, from the error the shared reader threw (systemform-inventory.js): its own budget and
 // paging refusals carry `sharingReason`; anything else is collectionRows' (app-components.js) or the client's error, e.g.
 //   "the forms of table account in the saved layer: repeated @odata.nextLink"   a page that loops
-//   "…: no readable result set" / "…: malformed @odata.nextLink"               an answer that is not one list
-//   "…: HTTP 403 from …"                                                       a refusal (any other failure)
+//   "...: no readable result set" / "...: malformed @odata.nextLink"               an answer that is not one list
+//   "...: HTTP 403 from ..."                                                       a refusal (any other failure)
 function layerReason(error) {
   if (error && REASONS.has(error.sharingReason)) return error.sharingReason;
   const cause = error && error.cause;
@@ -167,11 +167,11 @@ function layerReason(error) {
 // The forms of `table` in both layers. Answers { layers: { saved, published }, coverage, conflicts, reasons, reads, formsRead, dashboards, unsupported }
 // where a layer is null when none of it could be read, else a Map<formId, { name, fingerprint, cells | null, reason? }> (cells null:
 // that form's XML was not read, for `reason`; fingerprint null: its row was not read whole). `coverage[layer]` is 'complete' (one
-// whole listing), 'partial' (the pages accepted before a later read failed — a form it does not list may be on a page not read) or
+// whole listing), 'partial' (the pages accepted before a later read failed - a form it does not list may be on a page not read) or
 // 'unread'. A row that is not a form of this table is left out with a reason. `conflicts[layer]`, set only for a layer whose pages
 // repeated a form, is a Map<formId, fingerprint[]> of every copy received of each repeated form: none of them is in `layers`, and the
-// caller compares them with what it read itself. `uncheckable[layer]` is the repeated forms with a copy that cannot be compared — on
-// a page the XML budget refused, or with XML past the one-document budget — so the caller must treat each as contradicted.
+// caller compares them with what it read itself. `uncheckable[layer]` is the repeated forms with a copy that cannot be compared - on
+// a page the XML budget refused, or with XML past the one-document budget - so the caller must treat each as contradicted.
 // `budget` is the presentation's XML byte budget (createXmlBudget), shared with the root reads; the reader charges every page to it
 // as the page arrives, so no byte is measured here.
 async function readInventory(client, table, lim, budget) {
@@ -230,7 +230,7 @@ async function readInventory(client, table, lim, budget) {
 }
 
 // The rows of one layer as forms of `table` (readInventory). A returned row of a form type this check reads, with its id and table,
-// whose name or form XML is not text cannot be examined: it is kept as an unreadable form (`invalid-row`) — never left out as if
+// whose name or form XML is not text cannot be examined: it is kept as an unreadable form (`invalid-row`) - never left out as if
 // the layer had not returned it. A row whose XML the reader took out as past the one-document budget (XML_OVER_BUDGET) is kept as
 // unread for `budget`.
 function formsOf(rows, table, out) {
@@ -270,7 +270,7 @@ function formsOf(rows, table, out) {
 
 // What one layer of one form holds for (cellId, languageCode): `caption` (with its text, '' included), `description-missing`
 // (a label with no description ATTRIBUTE), `label-missing` (no label in that language), `cell-missing`, `not-returned` (the
-// layer was read whole and did not list the form — not proof the form has no such layer) or `unreadable` (that layer, or the
+// layer was read whole and did not list the form - not proof the form has no such layer) or `unreadable` (that layer, or the
 // pages that would have listed the form, were not read).
 function stateIn(inv, layer, formId, cellId, languageCode) {
   const layerForms = inv.layers[layer];
@@ -315,7 +315,7 @@ async function readFormCaptionSharing(client, { scope, roots, limits, cache } = 
   const reasons = [];
   let rootReads = 0;
   // The root reads go through the reader's metered client: it counts each GET sent (the inventory counts its own), and charges each
-  // answer to the shared budget BEFORE readSystemFormPublication sees it — an answer past it is refused there, so no parser reads it.
+  // answer to the shared budget BEFORE readSystemFormPublication sees it - an answer past it is refused there, so no parser reads it.
   const counting = meteredClient(client, budget, { onRead: () => { rootReads += 1; } });
   const outcomes = [];
   for (const root of inspected) {
@@ -412,9 +412,9 @@ async function readFormCaptionSharing(client, { scope, roots, limits, cache } = 
 
 // Display encoding of every maker-controlled string (a form name, a caption): truncated to `max` code points first, then
 // JSON-quoted (so `"`, `\`, CR/LF, ESC and every control below U+0020 are escaped and the value is ONE closed quoted string), then
-// the characters JSON leaves raw that still act on a terminal or reorder text — DEL and U+0080-U+009F, the Arabic letter mark, the
-// left-to-right/right-to-left marks, the line and paragraph separators and the bidi embedding/override/isolate controls — made
-// visible as \uXXXX. A value such as  x" --authorize publication-risk:table:account/…  renders as  "x\" --authorize …" : still
+// the characters JSON leaves raw that still act on a terminal or reorder text - DEL and U+0080-U+009F, the Arabic letter mark, the
+// left-to-right/right-to-left marks, the line and paragraph separators and the bidi embedding/override/isolate controls - made
+// visible as \uXXXX. A value such as  x" --authorize publication-risk:table:account/...  renders as  "x\" --authorize ..." : still
 // one quoted value, never an instruction. The truncation marker is OUTSIDE the closing quote.
 const INVISIBLE = /[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
 function quote(value, max, display) {
@@ -522,7 +522,7 @@ function formatFormCaptionSharing(result, options) {
   return renderFormCaptionSharing(result, options).text;
 }
 
-// The barrier label: ONE line, no maker text (no name, no caption), short, display-only — never an approval input.
+// The barrier label: ONE line, no maker text (no name, no caption), short, display-only - never an approval input.
 function sharingLabel(result) {
   const { table, cells, scan } = result;
   if (!cells.length) return `shared form cells on table ${table} could not be determined (${scan.status}: ${scan.reason})`;
@@ -535,7 +535,7 @@ function sharingLabel(result) {
  * Create one per presentation and never across a publish or a write: what it cached would be another moment.
  *   observe(entries, presentation)  entries [{ family, key, group, savedSha256, publishedSha256 }] as the stop read them;
  *                                   answers { note, label } or null, and never throws
- *   note                            the last note observed, or null — for a later throw of the same presentation, with no new read
+ *   note                            the last note observed, or null - for a later throw of the same presentation, with no new read
  */
 function createFormCaptionSharingContext({ client, scope, limits } = {}) {
   const cache = { roots: new Map(), inventory: null };
@@ -578,8 +578,8 @@ function attachFormCaptionSharing(error, text) {
 }
 
 /**
- * The caption-sharing note a stop carries (attachFormCaptionSharing): looked up by that property along the cause chain only — a
- * declared-form or table-publisher halt keeps the managed publication stop as its `cause`, and a retry halt wraps that — never
+ * The caption-sharing note a stop carries (attachFormCaptionSharing): looked up by that property along the cause chain only - a
+ * declared-form or table-publisher halt keeps the managed publication stop as its `cause`, and a retry halt wraps that - never
  * recovered from a message, and at most eight errors deep. Answers the text or null; never throws.
  */
 function captionSharingNoteOf(cause) {

@@ -9,6 +9,7 @@
     "scripts/host/build-plan-host.js",
     "scripts/host/build-plan-ports.js",
     "scripts/host/build-root-bases.js",
+    "scripts/host/command-line-redaction.js",
     "scripts/host/configuration-create-guard.js",
     "scripts/host/content-hash.js",
     "scripts/host/contract-host.js",
@@ -35,7 +36,7 @@
     "scripts/host/temp-workspace.js",
     "scripts/host/workspace-binding.js",
     "scripts/host/workspace-configuration-memory.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+    "scripts/vendor/cds-maker-sdk.core.cjs"
   ],
   "constants": [
     "scripts/host/dashboard-create-journal.js",

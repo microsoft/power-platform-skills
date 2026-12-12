@@ -1,7 +1,7 @@
 'use strict';
 // What a rebuild checks of the environment it writes a page's bindings into.
 //
-// A binding names what it goes through — a connection reference by the logical name a page calls it by, a Custom API by its unique name — and the spec can state the name and the connector the binding was made for
+// A binding names what it goes through - a connection reference by the logical name a page calls it by, a Custom API by its unique name - and the spec can state the name and the connector the binding was made for
 // (`connectorId`) but cannot make the reference: a connection holds a user's sign-in, and a Custom API is a solution component. So before a rebuild writes a binding it reads what the environment has for the names
 // the spec states (readBindingTargets) and judges it (judgeBindingTargets):
 //   - a reference that exists for ANOTHER connector is refused. The page calls a binding through the reference's logical name, so it would call that connector's operation under this name, with the signed-in user's
@@ -9,17 +9,17 @@
 //   - a reference or a Custom API that is not there is said by name. The page is written with its binding all the same: the page finds the reference by name when it runs, so one made afterwards makes the page work
 //     without a rebuild;
 //   - a Custom API of the other kind (an Action for a Function) or bound to another table is said by name: the runtime refuses such a call before it is sent, so it is a warning and never a refusal;
-//   - a reference of the right connector that has NO connection is said by name — what a solution import leaves when no settings file gives one: the page's calls through it fail until it has one;
-//   - an operation a binding calls that the connector there does not define is said by name, where the environment holds the connector's definition. A connector the platform publishes — every connector that is
-//     not a custom one — has one definition for every environment of its cloud, the one the binding's operations were read from (connector.js), so a reference for the same connector offers them, and nothing is
+//   - a reference of the right connector that has NO connection is said by name - what a solution import leaves when no settings file gives one: the page's calls through it fail until it has one;
+//   - an operation a binding calls that the connector there does not define is said by name, where the environment holds the connector's definition. A connector the platform publishes - every connector that is
+//     not a custom one - has one definition for every environment of its cloud, the one the binding's operations were read from (connector.js), so a reference for the same connector offers them, and nothing is
 //     read for it. A CUSTOM connector's definition is a row of the environment it is in (the `connector` table's `openapidefinition`, which the reference points at through `customconnectorid`), and the copy
-//     there can be another version than the page was made with: that one is read, and an operation it does not define is a warning — the call fails, it does not reach another service.
-// A read that fails is said — the bindings were not checked — and never read as "nothing is there"; a row that answers without a column the check needs (successful but incomplete) is said the same way, as
+//     there can be another version than the page was made with: that one is read, and an operation it does not define is a warning - the call fails, it does not reach another service.
+// A read that fails is said - the bindings were not checked - and never read as "nothing is there"; a row that answers without a column the check needs (successful but incomplete) is said the same way, as
 // not checked, and never read as "compatible". Nothing is refused without evidence that contradicts the binding.
 //
 // BUILT-IN OPERATIONS. Two `actionBindings` names are not Custom APIs at all: WhoAmI and RetrieveVersion, the reviewed built-in Dataverse operations (engine/contract/dataverse-operations.js). They are
 // messages the platform defines, not rows of `customapi`, so reading `customapi` for them could only answer "not there" and send the author to deploy what cannot be deployed. A binding whose name
-// is EXACTLY one of them leaves the Custom API read — before the names are folded in case and cut into requests, so `whoami` beside `WhoAmI` is still read under its own spelling — and nothing is
+// is EXACTLY one of them leaves the Custom API read - before the names are folded in case and cut into requests, so `whoami` beside `WhoAmI` is still read under its own spelling - and nothing is
 // read in its place: whether the environment or its page player offers the operation, and whether the signed-in user may call it, is said as NOT CHECKED, never as "compatible". A binding of that
 // name whose own declarations do not explicitly say "an unbound Function with no inputs" is a warning, and it is written as the spec states it: never repaired, and never refused. Any other
 // spelling (`whoami`, `Microsoft.Dynamics.CRM.WhoAmI`) and any other operation is a Custom API name, read and judged as one.
@@ -27,6 +27,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { PAGE_BINDINGS, statedPageBindings } = require('../../contract/page-bindings.js');
 const { getReviewedDataverseOperation } = require('../../contract/dataverse-operations.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A filter is bounded: the names of a long list are read in requests of this many, not in one URL.
 const CHUNK = 25;
@@ -50,8 +51,8 @@ function connectorKey(id) {
   return last || null;
 }
 
-// The connector ids that are COMPARED, each checked for its syntax first — a value of another shape is evidence of nothing, so it is never compared, and so never a conflict (it is reported as not checked).
-//   a reference row's `connectorid`  exactly the API id Dataverse writes: `/providers/Microsoft.PowerApps/apis/shared_<name>` — a standard connector (`shared_msnweather`) or a custom one
+// The connector ids that are COMPARED, each checked for its syntax first - a value of another shape is evidence of nothing, so it is never compared, and so never a conflict (it is reported as not checked).
+//   a reference row's `connectorid`  exactly the API id Dataverse writes: `/providers/Microsoft.PowerApps/apis/shared_<name>` - a standard connector (`shared_msnweather`) or a custom one
 //                                    (`shared_contoso-5fwidgets-5f6a8c`, whose own identity is the `_customconnectorid_value` lookup). `***`, a bare name, a number or an object is not one.
 //   a binding's `connectorId`        that API id, or its bare `shared_<name>` (both are what a spec may state; references/connectors.md)
 // Each answers the lower-cased connector name, or null.
@@ -64,7 +65,7 @@ const bindingConnectorKey = (id) => (typeof id === 'string' && (CONNECTOR_API_ID
 // written, and a page that states no entry has nothing to check.
 // A changed-only run (`changedOnly.selectedKeys`) writes the pages it selected, and a page another one navigates to only when that page is ABSENT: the pages phase makes an absent target first, from its own spec
 // entry, bindings and all, and leaves one that exists as it is (sdk-build.js, `uploadedThisRun`). Which targets exist is settled by the pages phase, after this check has run, so the run may be told which of its
-// pages are deployed (`changedOnly.deployedKeys`: the changed-only flow passes the pages its last verified apply recorded). A target it is told of is left out; one it is not told of may be absent, so it is checked —
+// pages are deployed (`changedOnly.deployedKeys`: the changed-only flow passes the pages its last verified apply recorded). A target it is told of is left out; one it is not told of may be absent, so it is checked -
 // what is not known is never read as "it exists". A target it was told of and that the pages phase finds absent after all (deleted in Maker since) is checked there, before it is made (pagesMadeUnchecked).
 function pagesStatingBindings(spec, { changedOnly } = {}) {
   const pages = Array.isArray(spec && spec.pages) ? spec.pages : [];
@@ -101,7 +102,7 @@ function pagesLeftOutAsDeployed(spec, changedOnly) {
 }
 
 // The names the pages state for one kind of binding: each once, as the first page spells it (the service compares them without regard to case, and the match here is made in lower case).
-// A built-in operation's binding names no `customapi` row (see the header), so it is left out of the Custom API names — first, before the folding: WhoAmI and whoami would otherwise fold to one
+// A built-in operation's binding names no `customapi` row (see the header), so it is left out of the Custom API names - first, before the folding: WhoAmI and whoami would otherwise fold to one
 // name, and the one read would be WhoAmI's, leaving whoami unread.
 function namesOf(pages, kind) {
   const identity = PAGE_BINDINGS[kind];
@@ -116,14 +117,14 @@ function namesOf(pages, kind) {
   return [...names.values()];
 }
 
-// Whether an `actionBindings` entry names a reviewed built-in operation — by its EXACT name, as the catalogue matches it: `whoami` is a Custom API name.
+// Whether an `actionBindings` entry names a reviewed built-in operation - by its EXACT name, as the catalogue matches it: `whoami` is a Custom API name.
 const isBuiltInOperation = (entry) => Boolean(entry && typeof entry === 'object' && getReviewedDataverseOperation(entry[PAGE_BINDINGS.actionBindings]));
 
 async function readNamed(provision, entity, select, column, names) {
   const rows = [];
   for (let at = 0; at < names.length; at += CHUNK) {
     const filter = names.slice(at, at + CHUNK).map((name) => `${column} eq '${odataLit(name)}'`).join(' or ');
-    rows.push(...((await provision.queryRecords(entity, { select, filter, paginate: true })) || []));
+    rows.push(...((await familiesOf(provision).records.queryRecords(entity, { select, filter, paginate: true })) || []));
   }
   return rows;
 }
@@ -138,14 +139,14 @@ function operationsOf(entry) {
   return [...new Set(listed.filter((operation) => typeof operation === 'string' && operation !== ''))];
 }
 
-// The HTTP methods under which a Swagger 2.0 path item holds an operation. Its other members — `parameters` (shared by its operations), `$ref`, an `x-ms-…` extension — are not operations.
+// The HTTP methods under which a Swagger 2.0 path item holds an operation. Its other members - `parameters` (shared by its operations), `$ref`, an `x-ms-...` extension - are not operations.
 // See: https://swagger.io/specification/v2/#path-item-object
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'];
 
-// The operation ids a custom connector's definition declares — its `openapidefinition`, the Swagger 2.0 document the connector was made from, as text:
-//   { "swagger": "2.0", "info": { … }, "host": "widgets.contoso.example",
-//     "paths": { "/widgets": { "parameters": [ … ], "get": { "operationId": "ListWidgets", … }, "post": { "operationId": "AddWidget", … } }, "/widgets/{id}": { "get": { "operationId": "GetWidget", … } } } }
-// as a Set, matched exactly — case included — as the bundled SDK matches a connector's operation ids (projectConnectorOperations, which is how connector.js lists the ids a binding's `operations` hold).
+// The operation ids a custom connector's definition declares - its `openapidefinition`, the Swagger 2.0 document the connector was made from, as text:
+//   { "swagger": "2.0", "info": { ... }, "host": "widgets.contoso.example",
+//     "paths": { "/widgets": { "parameters": [ ... ], "get": { "operationId": "ListWidgets", ... }, "post": { "operationId": "AddWidget", ... } }, "/widgets/{id}": { "get": { "operationId": "GetWidget", ... } } } }
+// as a Set, matched exactly - case included - as the bundled SDK matches a connector's operation ids (projectConnectorOperations, which is how connector.js lists the ids a binding's `operations` hold).
 // null when the text is not such a document, or holds a path item it cannot see into (a `$ref` to one elsewhere): its operations are then NOT checked, which is never "it defines none".
 function definedOperations(definition) {
   let document;
@@ -168,16 +169,16 @@ function definedOperations(definition) {
 }
 
 // The definitions of the custom connectors `ids` names (lower-cased `connector` ids): Map<id, Set<operation id> | { problem }>. A connector the read does not return, a definition that is not a document
-// this reads (definedOperations), and a read that fails are each a `problem` of the connectors it concerns — never an empty definition.
+// this reads (definedOperations), and a read that fails are each a `problem` of the connectors it concerns - never an empty definition.
 // A `connector` row as the Web API answers it (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/connector):
-//   { "connectorid": "c0000000-0000-4000-8000-0000000000a1", "openapidefinition": "{\"swagger\":\"2.0\",\"paths\":{…}}" }
+//   { "connectorid": "c0000000-0000-4000-8000-0000000000a1", "openapidefinition": "{\"swagger\":\"2.0\",\"paths\":{...}}" }
 async function readDefinitions(reader, ids) {
   const definitions = new Map();
   try {
     if (!reader) throw new Error('the rows cannot be read here');
     for (let at = 0; at < ids.length; at += CHUNK) {
       const filter = ids.slice(at, at + CHUNK).map((id) => `connectorid eq ${id}`).join(' or ');
-      for (const row of (await reader.queryRecords('connector', { select: ['connectorid', 'openapidefinition'], filter, paginate: true })) || []) {
+      for (const row of (await familiesOf(reader).records.queryRecords('connector', { select: ['connectorid', 'openapidefinition'], filter, paginate: true })) || []) {
         const id = row && typeof row.connectorid === 'string' ? row.connectorid.toLowerCase() : '';
         if (!ids.includes(id) || definitions.has(id)) continue;
         const defined = definedOperations(row.openapidefinition);
@@ -193,38 +194,38 @@ async function readDefinitions(reader, ids) {
 
 // What one attempt of a build has read of what the pages' bindings name, for readBindingTargets: per kind, Map<lower-cased name, { row } | { none: true } | { problem }>, and the custom connectors'
 // definitions by id. The check before writing and the pages phase's check of a navigation target it finds it has to make (sdk-build.js) share one, so a name is read ONCE per attempt, and what
-// that read answered — a row, no row, a failure — stands for every check of the attempt. A later check never asks again: it adds no request, and a second read that fails can never turn what
+// that read answered - a row, no row, a failure - stands for every check of the attempt. A later check never asks again: it adds no request, and a second read that fails can never turn what
 // the first one proved (a reference for another connector) into "not checked". A new attempt (the build's re-run of a halt) starts a new one, and reads again.
 function bindingReads() {
   return { references: new Map(), apis: new Map(), definitions: new Map() };
 }
 
 // What the environment has for the names `pages` state: { references, apis, definitions, problems }.
-//   references   Map<lower-cased logical name, { connectorId, connected?, customConnectorId? }> of the connection references (`connectionreference` rows) — or null when no page states a connector binding, or
-//                the read failed. Each piece is kept only as the row PROVES it, and anything else is left out — which judgeBindingTargets reads as "not known", never as "fine":
+//   references   Map<lower-cased logical name, { connectorId, connected?, customConnectorId? }> of the connection references (`connectionreference` rows) - or null when no page states a connector binding, or
+//                the read failed. Each piece is kept only as the row PROVES it, and anything else is left out - which judgeBindingTargets reads as "not known", never as "fine":
 //                  connectorId        the row's `connectorid` when it is a connector's API id (referenceConnectorKey); absent, null, blank or of any other shape leaves it out (the connector is then not compared)
 //                  connected          true or false when the row's `connectionid` is a text or null (null or blank: no connection); absent, or a value of another type, leaves it out (whether it has one is then
 //                                     not checked)
-//                  customConnectorId  the lower-cased GUID in `_customconnectorid_value`; absent, null or not a GUID leaves it out. A null lookup is NOT proof that the connector is not a custom one — a reference
-//                                     made through the Web API can leave it unset — so the operations through such a reference are reported as not checked, not as defined
+//                  customConnectorId  the lower-cased GUID in `_customconnectorid_value`; absent, null or not a GUID leaves it out. A null lookup is NOT proof that the connector is not a custom one - a reference
+//                                     made through the Web API can leave it unset - so the operations through such a reference are reported as not checked, not as defined
 // SUCCESSFUL BUT INCOMPLETE: a read that answers 200 with a row that lacks a column is as much "not known" as a read that fails. Nothing here infers compatibility from a value that is not there.
-//   apis         Map<lower-cased unique name, { isFunction, boundEntity? }> of the Custom APIs (`customapi` rows) — or null likewise, and null when every action binding names a built-in operation,
+//   apis         Map<lower-cased unique name, { isFunction, boundEntity? }> of the Custom APIs (`customapi` rows) - or null likewise, and null when every action binding names a built-in operation,
 //                which is not read (see the header)
-//   definitions  Map<custom connector id, Set<operation id> | { problem }> (readDefinitions) of the custom connectors a binding that calls operations goes through — or null when there is none
+//   definitions  Map<custom connector id, Set<operation id> | { problem }> (readDefinitions) of the custom connectors a binding that calls operations goes through - or null when there is none
 //   problems     { references?, apis? }: why a read failed, as the service said it. A failed read does not stop the other, and is never an empty answer.
-//   unread       { references?, apis? }: Map<lower-cased name, why> — present only beside answered names, which only an attempt's LATER check meets (below): the names an earlier read of the attempt could not
+//   unread       { references?, apis? }: Map<lower-cased name, why> - present only beside answered names, which only an attempt's LATER check meets (below): the names an earlier read of the attempt could not
 //                read. They are not checked and are said so, by name, while the names that were read are judged.
 // Only the rows of the names asked for are kept, whatever the service answered.
-// `seen` (bindingReads) is what the attempt has read so far: a name it holds is not asked for again, and its answer — a row, no row, a failure — is the one this check is given. One check alone (a
+// `seen` (bindingReads) is what the attempt has read so far: a name it holds is not asked for again, and its answer - a row, no row, a failure - is the one this check is given. One check alone (a
 // fresh `seen`) reads every name once and answers exactly as a single read always did: the rows found, or null and why the read failed.
 // A connection reference row as the Web API answers it (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/connectionreference); `connectionid` is null while it has no
 // connection, and `_customconnectorid_value` null when no custom connector is recorded for it:
-//   { "connectionreferencelogicalname": "contoso_msnweather", "connectorid": "/providers/Microsoft.PowerApps/apis/shared_msnweather", "connectionid": "shared-msnweather-…", "_customconnectorid_value": null }
+//   { "connectionreferencelogicalname": "contoso_msnweather", "connectorid": "/providers/Microsoft.PowerApps/apis/shared_msnweather", "connectionid": "shared-msnweather-...", "_customconnectorid_value": null }
 // and a Custom API row (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapi), `bindingtype` 0 Global, 1 Entity, 2 EntityCollection:
 //   { "uniquename": "contoso_ApproveOrder", "isfunction": false, "bindingtype": 1, "boundentitylogicalname": "contoso_item" }
 async function readBindingTargets(provision, pages, seen = bindingReads()) {
   const targets = { references: null, apis: null, definitions: null, problems: {} };
-  const reader = provision && typeof provision.queryRecords === 'function' ? provision : null;
+  const reader = provision && typeof familiesOf(provision).records.queryRecords === 'function' ? provision : null;
   const read = async (kind, entity, select, column, keyOf, valueOf, target) => {
     const names = namesOf(pages, kind);
     if (!names.length) return;
@@ -247,7 +248,7 @@ async function readBindingTargets(provision, pages, seen = bindingReads()) {
     }
     const answers = names.map((name) => [name.toLowerCase(), known.get(name.toLowerCase())]);
     const why = [...new Set(answers.map(([, answer]) => answer.problem))];
-    // Every name unread for one reason — the one read failed, as a single read's failure always read: null, and why.
+    // Every name unread for one reason - the one read failed, as a single read's failure always read: null, and why.
     if (why.length === 1 && why[0] !== undefined) {
       targets.problems[target] = why[0];
       return;
@@ -266,13 +267,13 @@ async function readBindingTargets(provision, pages, seen = bindingReads()) {
   await read('connectorBindings', 'connectionreference', ['connectionreferencelogicalname', 'connectorid', 'connectionid', '_customconnectorid_value'], 'connectionreferencelogicalname',
     (row) => row.connectionreferencelogicalname,
     (row) => ({
-      // Only a connector id of the shape Dataverse writes is kept (referenceConnectorKey): a malformed one is left out, and so read as not known — never as a connector to refuse a binding over.
+      // Only a connector id of the shape Dataverse writes is kept (referenceConnectorKey): a malformed one is left out, and so read as not known - never as a connector to refuse a binding over.
       ...(referenceConnectorKey(row.connectorid) ? { connectorId: row.connectorid } : {}),
-      // A text is the connection (blank: none), and null is none; any other value — a number, an object — says nothing, and is left out like an absent column.
+      // A text is the connection (blank: none), and null is none; any other value - a number, an object - says nothing, and is left out like an absent column.
       ...(row.connectionid === null || typeof row.connectionid === 'string' ? { connected: Boolean(text(row.connectionid)) } : {}),
       ...(typeof row._customconnectorid_value === 'string' && GUID.test(row._customconnectorid_value) ? { customConnectorId: row._customconnectorid_value.toLowerCase() } : {}),
     }), 'references');
-  // The definitions of the custom connectors the bindings that call operations go through — each once, by id. A binding that calls none needs none, and one whose reference names no custom connector cannot
+  // The definitions of the custom connectors the bindings that call operations go through - each once, by id. A binding that calls none needs none, and one whose reference names no custom connector cannot
   // be given one: its operations are reported as not checked (judgeBindingTargets).
   if (targets.references instanceof Map) {
     const ids = [];
@@ -305,8 +306,8 @@ const BUILT_IN_UNCHECKED = 'These are reviewed built-in operation names; their a
 const BUILT_IN_SHAPE = 'This binding does not explicitly match the reviewed unbound, zero-input Function contract. It was preserved; invocation may fail.';
 
 // How a built-in operation's binding departs from "an unbound Function with no inputs", or null when it states exactly that. The binding is a spec's, held to the shapes a spec states
-// (host/page-bindings.js): `isFunction` a boolean, `boundEntityLogicalName` an identifier, `parameterKinds` a map of primitive kinds — or absent. An ABSENT declaration is what a binding written
-// before the declarations were required looks like (`{ "name": "WhoAmI" }`), and it is said apart from a declaration that CONTRADICTS the contract — an Action, a bound table, inputs.
+// (host/page-bindings.js): `isFunction` a boolean, `boundEntityLogicalName` an identifier, `parameterKinds` a map of primitive kinds - or absent. An ABSENT declaration is what a binding written
+// before the declarations were required looks like (`{ "name": "WhoAmI" }`), and it is said apart from a declaration that CONTRADICTS the contract - an Action, a bound table, inputs.
 //   { declaration: 'omitted' | 'contradicted', words }   e.g. words: "declares inputs (Target, Depth)"
 function builtInShape(entry) {
   const contradicted = [];
@@ -328,7 +329,7 @@ function builtInShape(entry) {
 }
 
 // What `targets` says of the bindings `pages` state: { findings, unchecked }.
-//   findings   [{ severity: 'refuse' | 'warn', kind, page: { key, name }, text, … }], a page at a time, in the order a page lists its bindings: its connector conflicts, the references it has none of, the references it
+//   findings   [{ severity: 'refuse' | 'warn', kind, page: { key, name }, text, ... }], a page at a time, in the order a page lists its bindings: its connector conflicts, the references it has none of, the references it
 //              has with no connection, the operations a custom connector there does not define, the Custom APIs it has none of, the Custom APIs that are not as the binding says, and the built-in
 //              operations whose declarations do not explicitly match their contract (`dataverse-operation-shape`, with `binding` and `declaration`: 'omitted' or 'contradicted'). `refuse` is a connector
 //              conflict and nothing else: a binding that is refused is not judged further.
@@ -341,7 +342,7 @@ function judgeBindingTargets(pages, targets) {
   const unchecked = [];
   const nameOf = (entry, identity) => (entry && typeof entry[identity] === 'string' && entry[identity].trim() ? entry[identity].trim() : undefined);
   const sameName = (names, name) => names.some((seen) => seen.toLowerCase() === name.toLowerCase());
-  // Why a name was not read, when an earlier read of the attempt could not read it while other names were read (readBindingTargets `unread`) — undefined for a name that was read.
+  // Why a name was not read, when an earlier read of the attempt could not read it while other names were read (readBindingTargets `unread`) - undefined for a name that was read.
   const unreadWhy = (target, name) => (targets.unread && targets.unread[target] ? targets.unread[target].get(name.toLowerCase()) : undefined);
   const noteUnread = (byWhy, why, name) => {
     const names = byWhy.get(why) || [];
@@ -362,7 +363,7 @@ function judgeBindingTargets(pages, targets) {
     const connectorUnknown = [];
     const connectionUnknown = [];
     const customUnknown = [];
-    // The names that were not read at all, by why: not checked, and said so by name — never "not there".
+    // The names that were not read at all, by why: not checked, and said so by name - never "not there".
     const referencesUnread = new Map();
     const apisUnread = new Map();
     const missingApis = [];
@@ -395,7 +396,7 @@ function judgeBindingTargets(pages, targets) {
         // Only a row that says it has no connection is one with none; a row that does not carry the column says nothing (readBindingTargets).
         if (reference.connected === false && !sameName(disconnected, name)) disconnected.push(name);
         if (reference.connected === undefined && !sameName(connectionUnknown, name)) connectionUnknown.push(name);
-        // The operations of a custom connector, whose definition is the environment's own (see the header). A reference that names no custom connector — the lookup absent, null or not a GUID — is not
+        // The operations of a custom connector, whose definition is the environment's own (see the header). A reference that names no custom connector - the lookup absent, null or not a GUID - is not
         // proven to be for a connector the platform publishes, so its operations are not checked, and that is said.
         const operations = operationsOf(entry);
         if (!operations.length) continue;
@@ -454,14 +455,14 @@ function judgeBindingTargets(pages, targets) {
         if (Boolean(entry.isFunction) !== api.isFunction) {
           mismatches.push({
             binding: name,
-            text: `page ${quoted(page.name)}: Custom API binding ${quoted(name)} says it is ${entry.isFunction ? 'a Function' : 'an Action'}, but the Custom API of that name in this environment is ${api.isFunction ? 'a Function' : 'an Action'} — ${refused('wrong_operation_kind')}`,
+            text: `page ${quoted(page.name)}: Custom API binding ${quoted(name)} says it is ${entry.isFunction ? 'a Function' : 'an Action'}, but the Custom API of that name in this environment is ${api.isFunction ? 'a Function' : 'an Action'} \u2014 ${refused('wrong_operation_kind')}`,
           });
         }
         const wantsTable = text(entry.boundEntityLogicalName);
         if ((wantsTable || '').toLowerCase() !== (api.boundEntity || '').toLowerCase()) {
           const says = wantsTable ? `is bound to table ${shown(wantsTable)}` : 'is for a Global operation';
           const finds = api.boundEntity ? `is bound to table ${shown(api.boundEntity)}` : 'is Global';
-          mismatches.push({ binding: name, text: `page ${quoted(page.name)}: Custom API binding ${quoted(name)} ${says}, but the Custom API of that name in this environment ${finds} — ${refused('invalid_bound_to')}` });
+          mismatches.push({ binding: name, text: `page ${quoted(page.name)}: Custom API binding ${quoted(name)} ${says}, but the Custom API of that name in this environment ${finds} \u2014 ${refused('invalid_bound_to')}` });
         }
       }
     }

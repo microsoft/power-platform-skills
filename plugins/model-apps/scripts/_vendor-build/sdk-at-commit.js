@@ -44,7 +44,7 @@ const readAt = (root, commit, file) => git(root, ['show', `${commit}:${file}`]);
 
 /**
  * `candidate` (absolute, or relative to `base`) as a path relative to `base`, or null when it is not inside `base`. Resolved first,
- * so `a/../../x` is outside however it starts; `..` alone, `../…`, and a path on another drive (path.relative returns it absolute)
+ * so `a/../../x` is outside however it starts; `..` alone, `../...`, and a path on another drive (path.relative returns it absolute)
  * are all outside.
  */
 function pathInside(base, candidate) {
@@ -63,7 +63,7 @@ function materialise({ root, rev, dest, paths }) {
   const tar = `.${commit}.tar`;
   try {
     git(root, ['archive', '--format=tar', '-o', path.join(dest, tar), commit, '--', ...paths]);
-    // Relative to dest, the working folder: GNU tar (Git for Windows ships one) reads "D:\…" as a remote host "D".
+    // Relative to dest, the working folder: GNU tar (Git for Windows ships one) reads "D:\..." as a remote host "D".
     runSync('tar', ['-xf', tar], { cwd: dest, stdio: ['ignore', 'pipe', 'pipe'] });
   } finally {
     fs.rmSync(path.join(dest, tar), { force: true });

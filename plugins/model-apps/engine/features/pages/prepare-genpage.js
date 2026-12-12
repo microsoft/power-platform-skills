@@ -1,20 +1,20 @@
 'use strict';
-// Prepare a generative page WITHOUT deploying it: read what a page write would take — its source, its settings (the table list and the model), its bindings,
-// the navigation it declares, and the RuntimeTypes the caller supplies — check it as the write would, and answer exact hashes of each with what the checks found.
+// Prepare a generative page WITHOUT deploying it: read what a page write would take - its source, its settings (the table list and the model), its bindings,
+// the navigation it declares, and the RuntimeTypes the caller supplies - check it as the write would, and answer exact hashes of each with what the checks found.
 // Nothing is read from or written to a service or the disk, nothing is approved and nothing is deployed: the answer is the input to a later, separate write.
 //
 // WHY. The page backend (host/genpage-sdk.js) checks and hashes a page inside its create and update, with the vendored compiler, after it has made a workspace on
-// disk. A host that only wants to know "is this page ready, and which exact content is it" — the standalone page flow and the app builder alike, before they
-// ask anyone to approve a write — had to run a write to find out. This is that preparation, alone, and it is the same preparation: the content hash is the one
+// disk. A host that only wants to know "is this page ready, and which exact content is it" - the standalone page flow and the app builder alike, before they
+// ask anyone to approve a write - had to run a write to find out. This is that preparation, alone, and it is the same preparation: the content hash is the one
 // create and update answer for the same fields (engine/features/pages/content.js, contentFingerprint), so an approval recorded against it names the content a later write
 // sends, and a write of different content does not match it.
 //
 // THE COMPILER. `deps.typescript` is a compiler in the shape the SDK takes one (engine/features/pages/typescript-provider.js: the namespace, or a function that answers it). Given
-// one, every parse here is that compiler's — the structure gate's (host/page-structure.js, through typescript-views.js, which keeps its views apart per compiler)
-// and the parse check below — and the vendored compiler is never loaded. Given none, the vendored compiler is loaded lazily, exactly as before, where it is first
+// one, every parse here is that compiler's - the structure gate's (host/page-structure.js, through typescript-views.js, which keeps its views apart per compiler)
+// and the parse check below - and the vendored compiler is never loaded. Given none, the vendored compiler is loaded lazily, exactly as before, where it is first
 // needed. No provider is set globally: a call's compiler is that call's.
 //
-// THE HOST'S PART. This module reads nothing itself: the host hands in, once, the two things it reads — its structure gate (`pageStructure`, the one bound to
+// THE HOST'S PART. This module reads nothing itself: the host hands in, once, the two things it reads - its structure gate (`pageStructure`, the one bound to
 // its process's page views) and its loader of the vendored compiler (`loadVendoredTypeScript`, called only on the default path, because the vendored compiler
 // reads its own files to check their provenance). scripts/host/prepare-genpage.js is that binding on Node; with a compiler and a hash handed in per call,
 // nothing here or in the modules it requires needs a file system, so it runs where there is none.
@@ -55,7 +55,7 @@ function parseDiagnostics(ts, fileName, text, kind) {
 }
 
 /**
- * createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) → { prepareGenpage }, over the host's two hand-ins (THE HOST'S PART, above).
+ * createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) -> { prepareGenpage }, over the host's two hand-ins (THE HOST'S PART, above).
  * @param {{ pageStructure: (code: string, options: { ts?: object }) => { code?: string, problems: string[] }, loadVendoredTypeScript: () => object }} host
  */
 function createPrepareGenpage(host) {
@@ -71,10 +71,10 @@ function createPrepareGenpage(host) {
    * @param {{ source: string|Uint8Array, name?: string, config?: { dataSources?: string|string[], model?: string },
    *   bindings?: { connectorBindings?: object[], actionBindings?: object[] }, navigation?: object|object[], runtimeTypes?: string }} input
    * @param {{ typescript?: object|Function, hash?: (text: string) => string }} [deps] `typescript`: the compiler to check with, in the SDK's shape (engine/features/pages/typescript-provider.js); the vendored one otherwise.
-   *   `hash`: the SHA-256 of a text as lower-case hex (its UTF-8 bytes) — a host's own where it has no Node crypto (engine/support/sha256.js, loaded in that host); the engine's otherwise. The hashes
+   *   `hash`: the SHA-256 of a text as lower-case hex (its UTF-8 bytes) - a host's own where it has no Node crypto (engine/support/sha256.js, loaded in that host); the engine's otherwise. The hashes
    *   are the same function either way, so an answer made in one host is compared with one made in the other.
    *
-   * THE PORTS. With both given, nothing here reaches past the language: no file system, no `crypto`, no `process`, no TextDecoder — what a bare V8 isolate has.
+   * THE PORTS. With both given, nothing here reaches past the language: no file system, no `crypto`, no `process`, no TextDecoder - what a bare V8 isolate has.
    * @returns {Readonly<{ ok: boolean, version: string, compiler: { source: 'injected'|'vendored', version: string|null },
    *   hashes: { source: string|null, content: string|null, config: string|null, bindings: string|null, navigation: string|null, runtimeTypes: string|null },
    *   runtimeTypes: { state: 'supplied'|'not-supplied' }, diagnostics: Array<{ severity: 'error'|'warning', code: string, message: string }>, writes: 0 }>}
@@ -191,7 +191,7 @@ function createPrepareGenpage(host) {
       }
     } else if (fields && fields.dataSources && fields.dataSources.length) {
       // Never invented, and never fetched: the tables may not exist yet, and prepare reads nothing live.
-      add('warning', 'PREPARE_RUNTIME_TYPES_NOT_SUPPLIED', `no RuntimeTypes were supplied for ${fields.dataSources.join(', ')}, so the page's use of those tables is not checked here — the write reads their metadata when it runs`);
+      add('warning', 'PREPARE_RUNTIME_TYPES_NOT_SUPPLIED', `no RuntimeTypes were supplied for ${fields.dataSources.join(', ')}, so the page's use of those tables is not checked here \u2014 the write reads their metadata when it runs`);
     }
 
     return deepFreeze({

@@ -1,10 +1,10 @@
 'use strict';
 // The one way the command-state feature talks to Dataverse: reads of the few resources it needs, by a path below the API root, and the one
-// write it makes — a conditional PATCH of one command row's `hidden` / `isdisabled` (`patchRow`). It exposes no other write: no POST, no
+// write it makes - a conditional PATCH of one command row's `hidden` / `isdisabled` (`patchRow`). It exposes no other write: no POST, no
 // PublishXml, no DELETE, no `$batch`; publication stays on the build's own clients.
 //
 // It is built over the plugin's raw az-token client (`createAzHttpClient`, host/sdk-http-client.js), which takes ABSOLUTE urls on the
-// environment's origin and refuses any other, and over the SDK's own `dataverse.apiUrl(path)`, which says what the API root is — so the root
+// environment's origin and refuses any other, and over the SDK's own `dataverse.apiUrl(path)`, which says what the API root is - so the root
 // is never guessed or pinned to a version here. The shared readers in engine/managed/app-components.js call it the way they call the SDK's client:
 //   reader.get('/appmodules?$select=...')              -> GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=...
 //   reader.getAbsolute('<the @odata.nextLink of a page>') -> the continuation, as the platform gave it
@@ -23,7 +23,7 @@ const { CommandStateError, ROW_VERSION, guidOf, serviceAnswerText } = require('.
 const { requirePorts } = require('../../support/required-ports.js');
 const { contractParse } = require('../../ports/url.js');
 
-// The one write: PATCH <root>/appactions(<row id>), nothing after the parenthesis — no $select, no query.
+// The one write: PATCH <root>/appactions(<row id>), nothing after the parenthesis - no $select, no query.
 const ROW_PATCH = /\/appactions\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)$/;
 
 /**
@@ -64,7 +64,7 @@ function createCommandStateTransport({ client, apiUrl } = {}, ports) {
   const parseUrl = contractParse(ports.url);
   if (!client || typeof client.get !== 'function') throw unavailable('no raw client to read with');
   if (typeof apiUrl !== 'function') throw unavailable('no API root to read under');
-  // The API root, e.g. https://contoso.crm.dynamics.com/api/data/v9.0 — what every url this transport sends must start with.
+  // The API root, e.g. https://contoso.crm.dynamics.com/api/data/v9.0 - what every url this transport sends must start with.
   const root = String(apiUrl('/')).replace(/\/$/, '');
   let rootUrl;
   try {

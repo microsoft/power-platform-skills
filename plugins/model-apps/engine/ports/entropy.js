@@ -1,7 +1,7 @@
 'use strict';
 // The `entropy` port: the engine's only source of randomness (ids, the jitter that spreads retries).
-//   uuid() → a version-4 (random) UUID in canonical lower-case text (8-4-4-4-12 hexadecimal digits, RFC 9562 variant);
-//   bytes(n) → a Uint8Array of exactly n bytes.
+//   uuid() -> a version-4 (random) UUID in canonical lower-case text (8-4-4-4-12 hexadecimal digits, RFC 9562 variant);
+//   bytes(n) -> a Uint8Array of exactly n bytes.
 // Both SYNCHRONOUS: the engine allocates ids inside synchronous callbacks. A host whose randomness is asynchronous fills a pool
 // before the run. Secure in every real host; seeded only in tests.
 
@@ -13,7 +13,7 @@ const { encodeHex } = require('../support/hex.js');
  * @typedef {{ uuid(): string, bytes(n: number): Uint8Array }} EntropyPort
  */
 
-// RFC 9562 §5.4: a random UUID has version 4 in the 13th digit and variant 10xx (8, 9, a, b) in the 17th. Only version 4 is
+// RFC 9562 section 5.4: a random UUID has version 4 in the 13th digit and variant 10xx (8, 9, a, b) in the 17th. Only version 4 is
 // accepted: an id the engine mints must be unguessable, and every other version carries a time, a counter or a name instead.
 // https://www.rfc-editor.org/rfc/rfc9562#section-5.4
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -46,7 +46,7 @@ function takeUuid(value) {
 const checkUuid = (value) => takeUuid(value).problems;
 
 /**
- * Take what `bytes(n)` answered: exactly `n` readable bytes, copied. `n` is the engine's own request — trusted, and a wrong one
+ * Take what `bytes(n)` answered: exactly `n` readable bytes, copied. `n` is the engine's own request - trusted, and a wrong one
  * (not a non-negative safe integer) throws TypeError.
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Uint8Array | null }>}
  */
@@ -65,7 +65,7 @@ function takeEntropyBytes(value, n) {
 const checkEntropyBytes = (value, n) => takeEntropyBytes(value, n).problems;
 
 /**
- * A version-4 UUID from 16 random bytes (RFC 9562 §5.4): the version and variant bits are set, the rest is the bytes. For a host
+ * A version-4 UUID from 16 random bytes (RFC 9562 section 5.4): the version and variant bits are set, the rest is the bytes. For a host
  * that draws its own bytes (a seeded test host, a pool) and must answer uuid() from them.
  * @param {Uint8Array} random sixteen bytes
  * @returns {string}

@@ -12,7 +12,7 @@ function setupNotes(run) {
   // Work the maker asked for that the build could not finish or prove (a pin whose outcome stays unknown, an exact
   // Main-form list Dataverse did not read back, a publication still owed). Collected while the phases run, so one such
   // entry never cuts the rest of the build short, and turned into ONE halt after the last phase (below): never a
-  // warning only. The change is saved; the halt is RETRY.NEVER because running the same attempt again cannot prove it —
+  // warning only. The change is saved; the halt is RETRY.NEVER because running the same attempt again cannot prove it -
   // the maker re-runs once the cause is cleared.
   const incomplete = [];
   run.incomplete = incomplete;
@@ -20,7 +20,7 @@ function setupNotes(run) {
   run.markIncomplete = markIncomplete;
 
   // app.theme (Preview): the app's theme, set once per build on the header-less `provision` SDK (made with `themeReads` by
-  // build-model-app.js), through engine/features/app/app-theme.js — required only here, so a spec without a theme never loads it.
+  // build-model-app.js), through engine/features/app/app-theme.js - required only here, so a spec without a theme never loads it.
   // The apply and the verify below are one theme run (themeRunOf: what the apply left unknown, the proven row key and
   // membership carry to the verify), read through a theme read view of that SDK per operation (host/app-theme-reads.js). The theme's
   // app publication is QUEUED on appPublication, never made here, so it must run BEFORE the app publication that is to pay it:
@@ -57,7 +57,7 @@ function setupNotes(run) {
   run.ensureThemeApplied = ensureThemeApplied;
 
   // The names of what this run CREATED on each table (`view Open Tickets`, `form Ticket`, `chart By Area`), and of a
-  // chart whose description it wrote — labels only. A created artifact is as unpublished as a reconciled one, but a
+  // chart whose description it wrote - labels only. A created artifact is as unpublished as a reconciled one, but a
   // create defers no publish into `owed.tables` (only the reconcile, event-wiring and quick-view paths and the
   // default-view enrichment do), so on a first build a table's record held no more than what those left (its default
   // views, a quick view's placement, a form's event wiring) and a failed publish read as if only those were not live.
@@ -86,10 +86,10 @@ function setupNotes(run) {
   run.noteDescribed = noteDescribed;
   // The declared views this run settled through the binding store and proved as they are (the planner answered noChange for a row
   // the store binds, nothing was saved), as `<table>` -> Set of store keys. The publish phase used to ask for the table of EVERY declared view, changed or not, so a rebuild
-  // that changed nothing on a stable app still republished each such table — shipping whatever else was saved there, by anyone. A
+  // that changed nothing on a stable app still republished each such table - shipping whatever else was saved there, by anyone. A
   // managed view owes its table a publish only through its store debt (managedTables.owedTables), which the phase pays anyway; so a
-  // table is no longer asked for on account of a view listed here. Every other reason to publish it — a form, a chart this run wrote,
-  // a deferred reconcile, a debt, a view not listed here — still asks for it. Only views; no request depends on it otherwise.
+  // table is no longer asked for on account of a view listed here. Every other reason to publish it - a form, a chart this run wrote,
+  // a deferred reconcile, a debt, a view not listed here - still asks for it. Only views; no request depends on it otherwise.
   const unchangedManagedViews = new Map();
   const noteUnchangedManagedView = (entityLogical, key) => {
     const logical = String(entityLogical || '').toLowerCase();
@@ -126,7 +126,7 @@ function setupNotes(run) {
   // A planner keeps a failed read by value, as an `unknown` finding whose (non-enumerable) cause is the read's own failure
   // (reconcile-common.js readFailure); a plan holding one sends nothing when applied. `planFresh` plans again, in place, while that
   // failure is the lag of a table this invocation created and the allowance lasts; once it is spent the plan is returned as it is, and
-  // `throwFreshLag` throws that failure after the (empty) apply instead of settling the finding — settled, it would be a final stop
+  // `throwFreshLag` throws that failure after the (empty) apply instead of settling the finding - settled, it would be a final stop
   // that hides the service's answer. Any other unknown settles exactly as before.
   const freshLagOf = (table, r) => {
     for (const u of (r && r.unknown) || []) {

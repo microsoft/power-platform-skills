@@ -1,13 +1,11 @@
 'use strict';
-// The vendored SDK core (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the compatibility entry engine/transport/sdk-facade.js as host/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
+// The vendored SDK core (scripts/vendor/cds-maker-sdk.core.cjs, with the compatibility entry engine/transport/sdk-facade.js as host/sdk-bundle.js runs it) in a bare V8 realm (helpers/bare-commonjs.js), set up with the least that makes it load
 // and compile a generative page. Each piece below was found by running the bundle in the realm without it and reading what failed: the bundle
 // reaches for these at LOAD time, or on the page compile-and-push path.
 //
 // Written in the language and evaluated IN the realm (stand-ins — no host capability behind them):
 //   process      `{ env: {} }`. The bundle reads `process.env.SETTINGS_FALLBACK_REGION` from a settings module evaluated at load.
 //   console      no-op methods.
-//   window, navigator  the headless `window` the core expects a host to install before load (listeners, `location`,
-//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.node.cjs) installs it; the realm has no adapters.
 //   crypto       the Web Crypto global's `randomUUID` and `getRandomValues`, over a fixed linear congruential stream: the SDK mints the ids of the rows
 //                a page push creates with `globalThis.crypto.randomUUID()`. A real host must supply ENTROPY here (an embedder of V8 for the web has
 //                `crypto.getRandomValues`); this stand-in is deterministic, which a comparison wants.
@@ -23,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createBareRealm, PLUGIN } = require('./bare-commonjs.js');
 
-const BUNDLE = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
+const BUNDLE = 'scripts/vendor/cds-maker-sdk.core.cjs';
 const COMPAT = 'engine/transport/sdk-facade.js';
 // The modules the compat entry requires (the push result it hands back, in the shape the plugin reads, and its reader).
 const PUSH_RESULT = 'engine/transport/push-result.js';
@@ -37,11 +35,20 @@ const REQUEST_PORT = 'engine/transport/request-port.js';
 // And the write-outcome reader it binds to each failure it raises (the SDK's typed outcome), with the lost-answer mark it reads.
 const WRITE_OUTCOME = 'engine/transport/write-outcome.js';
 const ANSWER_EVIDENCE = 'engine/transport/answer-evidence.js';
+// And the families it groups each view's members by (the SDK's own placement of each member), which it and the session require at load.
+const SDK_FAMILIES = 'engine/support/sdk-families.js';
+// And the SDK session (the raw client, the worded transport, the lifetime and the views it lays out), which it requires at the first SDK
+// made, with every module the session requires: the decorations it also holds, and theirs.
+const SESSION = [
+  'engine/transport/sdk-session.js', 'engine/transport/dataverse-shim.js', 'engine/support/page-nesting.js', 'engine/transport/collection-answers.js', 'engine/transport/app-header-writes.js',
+  'engine/transport/stored-text-scrub.js', 'engine/transport/sensitive-configuration.js', 'engine/support/errors.js', 'engine/support/bytes.js',
+  'engine/support/utf8.js', 'engine/codec/batch.js',
+];
 // What host/sdk-bundle.js does in Node, written for the realm: the retired SDK's call shape over the SDK core, with the realm's URL (handed in
 // below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `
-var core = require('../vendor/cds-maker-sdk.v2.core.cjs');
+var core = require('../vendor/cds-maker-sdk.core.cjs');
 var compat = require('../../engine/transport/sdk-facade.js');
 var parseUrl = function (text) { return new URL(text); };
 module.exports = Object.assign({}, core, { createMakerSdk: compat.createMakerSdkFactory(core, { parseUrl: parseUrl }) });
@@ -52,15 +59,6 @@ delete globalThis.console;
 var noop = function () {};
 globalThis.process = { env: {} };
 globalThis.console = { log: noop, info: noop, warn: noop, error: noop, debug: noop, trace: noop };
-globalThis.window = {
-  addEventListener: noop,
-  removeEventListener: noop,
-  location: { href: 'https://host.local/', origin: 'https://host.local', search: '', pathname: '/' },
-  requestAnimationFrame: function () { return 0; },
-  cancelAnimationFrame: noop,
-  navigator: { language: 'en-US', userAgent: 'bare-host' },
-};
-globalThis.navigator = globalThis.window.navigator;
 (function () {
   var state = 1;
   function getRandomValues(bytes) {
@@ -114,6 +112,8 @@ function bareSdkRealm() {
       [REQUEST_PORT]: fs.readFileSync(path.join(PLUGIN, REQUEST_PORT), 'utf8'),
       [WRITE_OUTCOME]: fs.readFileSync(path.join(PLUGIN, WRITE_OUTCOME), 'utf8'),
       [ANSWER_EVIDENCE]: fs.readFileSync(path.join(PLUGIN, ANSWER_EVIDENCE), 'utf8'),
+      [SDK_FAMILIES]: fs.readFileSync(path.join(PLUGIN, SDK_FAMILIES), 'utf8'),
+      ...Object.fromEntries(SESSION.map((file) => [file, fs.readFileSync(path.join(PLUGIN, file), 'utf8')])),
       'memory-storage.js': MEMORY_STORAGE,
       [SHAPED]: SHAPED_SDK,
     },

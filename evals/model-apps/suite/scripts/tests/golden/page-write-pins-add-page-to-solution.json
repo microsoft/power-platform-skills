@@ -414,14 +414,14 @@
       {
         "via": "dataverseRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {},
         "body": null
       },
       {
         "via": "makeRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer page-pin-token",
@@ -627,7 +627,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Connection reference 'contoso_ref' has a connectionreferenceid that is not a GUID (42).\n",
+    "stderr": "Connection reference 'contoso_ref' has a connectionreferenceid that is not a GUID (a number). Nothing was added.\n",
     "files": {},
     "requests": [
       {
@@ -652,14 +652,14 @@
       {
         "via": "dataverseRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {},
         "body": null
       },
       {
         "via": "makeRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_ref'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer page-pin-token",
@@ -704,14 +704,14 @@
       {
         "via": "dataverseRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com|connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {},
         "body": null
       },
       {
         "via": "makeRequest",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid&$top=1",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences?$filter=connectionreferencelogicalname eq 'contoso_missing'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer page-pin-token",

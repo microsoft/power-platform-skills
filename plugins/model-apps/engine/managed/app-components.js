@@ -5,15 +5,19 @@
 // The SDK exposes the Main-form write directive, but not component/layer inventory or table
 // references; its cached fetchEntityMetadata projection cannot supply these membership reads.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodulecomponent
-const { odataLit } = require('../contract/odata.js');
+const { odataLit, odataFilterLiteral, sameODataString } = require('../contract/odata.js');
 const { postPublishXml } = require('../codec/publish-xml.js');
 const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
 const { isMainForm } = require('../contract/form-order.js');
 const { compareText } = require('../contract/compare-text.js');
+const { urlWithoutQuery, diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
-const reasonOf = (error) => String((error && error.message) || error || 'read failed');
+const reasonOf = (error) => diagnosticText((error && error.message) || error || 'read failed');
 const listOf = (value) => (Array.isArray(value) ? value : []);
+// A value a service answered that is not what it should be, as a message quotes it: read for shapes WHOLE, then cut to 40 characters - a credential-named member
+// cut before its closing quote, or a JWT cut before its second dot, is no longer a shape.
+const quotedField = (value) => diagnosticText(String(JSON.stringify(value, shapeReplacer))).slice(0, 40);
 const APP_COMPONENT_ENTITY_SOURCES = [
   { componentType: 26, set: 'savedquery', collection: 'savedqueries', idField: 'savedqueryid', entityField: 'returnedtypecode' },
   { componentType: 59, set: 'savedqueryvisualization', collection: 'savedqueryvisualizations', idField: 'savedqueryvisualizationid', entityField: 'primaryentitytypecode' },
@@ -23,6 +27,7 @@ const APP_COMPONENT_ENTITY_SOURCES = [
 // What Dataverse accepts as a table's logical name (contract/table-types.js).
 const { TABLE_NAME } = require('../contract/table-types.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 function componentError(code, message, status) {
   const error = new Error(message);
@@ -42,9 +47,11 @@ function requireGuid(id, label) {
 //   path     below the API root, e.g. `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid`
 //   label    what is being read, for a message
 //   options.code  the `code` of the error thrown (default APP_COMPONENTS_UNVERIFIED), for a caller whose own callers know another vocabulary
+//   options.of    what the read is about (`web resource <guid>`), named after the URL of a refusal: a request that passes its parameters as aliases
+//                 (`/RetrieveDependentComponents(ObjectId=@p1,...)?@p1=<guid>`) names the object only in its query, and the query is not quoted
 //   A client that offers `chain()` (a read-only session's facade, transport/read-only-session.js) is asked for one reader per
 //   collection: its pages are one logical call, the identity the session lets a link be followed by. Any other client is read as it is.
-async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERIFIED' } = {}) {
+async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERIFIED', of = '' } = {}) {
   const client = typeof from.chain === 'function' ? from.chain() : from;
   const rows = [];
   const seen = new Set();
@@ -54,7 +61,7 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
     // The continuation the platform gives is ABSOLUTE and on the same origin:
     //   "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=...&$skiptoken=..."
     // The SDK client's `get` puts the API root in front of whatever it is given, which would make that
-    // `/api/data/v9.0/https://contoso.crm.dynamics.com/api/data/v9.0/...` (HTTP 404), so such a link goes through its `getAbsolute` — which also refuses a link to another origin.
+    // `/api/data/v9.0/https://contoso.crm.dynamics.com/api/data/v9.0/...` (HTTP 404), so such a link goes through its `getAbsolute` - which also refuses a link to another origin.
     // A client without it (a test fake) is handed the link as it was.
     const absolute = /^https?:/i.test(path);
     const response = absolute && typeof client.getAbsolute === 'function' ? await client.getAbsolute(path) : await client.get(path);
@@ -62,8 +69,9 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
       // The platform's own words, as the SDK reports its reads: { "error": { "code": "0x80040220", "message": "The user is not a member of the organization." } }
       const errorBody = response && response.body;
       const reason = errorBody && errorBody.error && typeof errorBody.error.message === 'string' ? errorBody.error.message : '';
-      const url = !absolute && typeof client.apiUrl === 'function' ? client.apiUrl(path) : path;
-      throw componentError(code, `${label}: HTTP ${response && response.status} from ${url}${reason ? `: ${reason}` : ''}`, response && response.status);
+      // The URL is quoted without its query (a filter naming a record, a continuation's skip token), taken off the URL BEFORE the message is composed; the platform's words stay apart.
+      const url = urlWithoutQuery(!absolute && typeof client.apiUrl === 'function' ? client.apiUrl(path) : path);
+      throw componentError(code, `${label}: HTTP ${response && response.status} from ${url}${of ? ` for ${of}` : ''}${reason ? `: ${reason}` : ''}`, response && response.status);
     }
     // Dataverse collections are { value: [...], "@odata.nextLink": "<API URL>" }; an absent/malformed
     // value or continuation is not an empty collection, and cannot prove a complete membership read.
@@ -79,7 +87,7 @@ async function collectionRows(from, path, label, { code = 'APP_COMPONENTS_UNVERI
   return rows;
 }
 
-// The rows of ONE record that are its current layer: the only row, or — when a pending edit makes the platform answer with both layers — the authored one
+// The rows of ONE record that are its current layer: the only row, or - when a pending edit makes the platform answer with both layers - the authored one
 // (componentstate 1, Unpublished: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule). Anything other than exactly
 // one is for the caller to refuse: it does not say which layer is current.
 function currentLayerRows(rows) {
@@ -95,12 +103,12 @@ function currentLayerRow(rows) {
 // How many page ids one read names. The SDK's own check of the pages a sitemap opens reads 50 at a time, so the filter stays a URL.
 const PAGE_LOOKUP_CHUNK = 50;
 
-// The generative pages `ids` in the SAVED layer — the current one, a page that was never published included — as Map<id (lower case), the rows the platform answered for it>: one row, or two when a
+// The generative pages `ids` in the SAVED layer - the current one, a page that was never published included - as Map<id (lower case), the rows the platform answered for it>: one row, or two when a
 // pending edit makes it answer with both layers (`currentLayerRow` picks the one an author sees). An id that no row answers to is not in the map, and a caller that needs one to exist says so.
-// A plain read of the `uxagentproject` collection answers the PUBLISHED layer only, so a page that was created and never published — a build killed after the create change set, a publish that was
-// refused and never finished, a create nobody published — is "not found" by it. A caller that decides whether a page exists, or what to delete, must read this layer:
-//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 4444… or uxagentprojectid eq 5555…
-//   { "value": [ { "uxagentprojectid": "44444444-…", "name": "Overview", "componentstate": 0 } ] }       (componentstate 0 Published, 1 Unpublished: a never-published page has this one row, with 1)
+// A plain read of the `uxagentproject` collection answers the PUBLISHED layer only, so a page that was created and never published - a build killed after the create change set, a publish that was
+// refused and never finished, a create nobody published - is "not found" by it. A caller that decides whether a page exists, or what to delete, must read this layer:
+//   GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&$filter=uxagentprojectid eq 4444... or uxagentprojectid eq 5555...
+//   { "value": [ { "uxagentprojectid": "44444444-...", "name": "Overview", "componentstate": 0 } ] }       (componentstate 0 Published, 1 Unpublished: a never-published page has this one row, with 1)
 // A read that fails, an answer that is no list, and a row with no page id are each an error, never a shorter map: the callers prove things from the rows that come back (see collectionRows).
 async function savedPageRows(client, ids, { label = 'the generative pages', code } = {}) {
   const wanted = [...new Set(ids.map((id) => guidKey(id)))];
@@ -137,9 +145,12 @@ async function currentAppLayer(client, appId) {
   }
 }
 
-async function publishedAppLayer(sdk, { appId, appUnique } = {}) {
+async function publishedAppLayer(sdk, { appId, appUnique, query } = {}) {
   const filter = appUnique !== undefined ? `uniquename eq '${odataLit(appUnique)}'` : `appmoduleid eq ${appId}`;
-  const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 });
+  // `query`: a verify reader's single-flighted read, else the records family's own; each arm names its table, for the preview's read walk.
+  const rows = typeof query === 'function'
+    ? await query('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 })
+    : await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 });
   const row = rows && rows[0];
   if (!row || !row.appmoduleidunique) return { ok: false, reason: `published app '${appUnique || appId}' could not be resolved` };
   return { ok: true, appId: row.appmoduleid, appModuleIdUnique: guidKey(row.appmoduleidunique) };
@@ -153,7 +164,6 @@ async function publishedAppLayer(sdk, { appId, appUnique } = {}) {
 // every row, because a row it cannot place is silently left out below, by the filter or by the normalising of the ids, and the component it stood for then reads as "the app
 // holds no such component": an incomplete list that looks complete. One reason a row, the first that applies.
 function unplaceableRows(rows, componentType) {
-  const shown = (value) => String(JSON.stringify(value)).slice(0, 40);
   const bad = [];
   rows.forEach((row, index) => {
     const at = `row ${index + 1}`;
@@ -163,13 +173,13 @@ function unplaceableRows(rows, componentType) {
     } else if (row.objectid === undefined || row.objectid === null || row.objectid === '') {
       why = `${at} has no objectid`;
     } else if (typeof row.objectid !== 'string' || !FORM_GUID_RE.test(guidKey(row.objectid))) {
-      why = `${at} has an objectid that is no GUID (${shown(row.objectid)})`;
+      why = `${at} has an objectid that is no GUID (${quotedField(row.objectid)})`;
     } else if (row.componenttype === undefined || row.componenttype === null) {
       why = `${at} says no component type`;
     } else {
       // A number, or text that is only a number, as the filter below reads it; `true` and '' are not a type, though Number() would make them 1 and 0.
       const type = typeof row.componenttype === 'number' ? row.componenttype : typeof row.componenttype === 'string' && /^\s*\d+\s*$/.test(row.componenttype) ? Number(row.componenttype) : NaN;
-      if (type !== componentType) why = `${at} has component type ${shown(row.componenttype)}, not ${componentType}`;
+      if (type !== componentType) why = `${at} has component type ${quotedField(row.componenttype)}, not ${componentType}`;
     }
     if (why) bad.push(why);
   });
@@ -179,14 +189,14 @@ function unplaceableRows(rows, componentType) {
 async function appComponentRows(reader, appModuleIdUnique, componentType, opts = {}) {
   const parent = guidKey(appModuleIdUnique);
   const filter = `_appmoduleidunique_value eq ${parent} and componenttype eq ${componentType}`;
-  const rows = typeof reader.queryRecords === 'function'
-    ? await reader.queryRecords('appmodulecomponent', {
-      select: ['objectid', 'componenttype'], filter,
-      ...(opts.top ? { top: opts.top } : { paginate: true }),
-    })
-    : await collectionRows(reader,
-      `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${requireGuid(parent, 'app layer id')} and componenttype eq ${componentType}`,
-      `app component type ${componentType}`);
+  // opts.query (a verify reader's single-flighted read), else the reader's records family's, when it holds one, else its raw client.
+  const rows = typeof opts.query === 'function'
+    ? await opts.query('appmodulecomponent', { select: ['objectid', 'componenttype'], filter, ...(opts.top ? { top: opts.top } : { paginate: true }) })
+    : typeof familiesOf(reader).records.queryRecords === 'function'
+      ? await familiesOf(reader).records.queryRecords('appmodulecomponent', { select: ['objectid', 'componenttype'], filter, ...(opts.top ? { top: opts.top } : { paginate: true }) })
+      : await collectionRows(reader,
+        `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${requireGuid(parent, 'app layer id')} and componenttype eq ${componentType}`,
+        `app component type ${componentType}`);
   if (!Array.isArray(rows)) throw componentError('APP_COMPONENTS_UNVERIFIED', 'app components returned no readable result set');
   if (opts.strict) {
     const bad = unplaceableRows(rows, componentType);
@@ -301,8 +311,8 @@ function createdViewIds(created) {
 }
 
 // The components a NEW app is created with. The legacy projection (no `declared`) is what every existing spec sends: one
-// Main form per table, the views and the charts. `declared: true` (app.pinDeclaredArtifacts) lists every declared form —
-// other Main forms and Quick Create forms included — and the dashboards, still leaving out a Main form that a Main-form
+// Main form per table, the views and the charts. `declared: true` (app.pinDeclaredArtifacts) lists every declared form -
+// other Main forms and Quick Create forms included - and the dashboards, still leaving out a Main form that a Main-form
 // list does not name (the SDK would refuse to pin it).
 function appComponentsFor(created, mainFormsByTable, { declared = false } = {}) {
   const allowed = (table, id) => !mainFormsByTable || !mainFormsByTable[table.toLowerCase()]
@@ -345,7 +355,7 @@ async function applyAppMainForms(provision, appId, mainFormsByTable, { mainForms
     throw componentError('APP_MAIN_FORMS_EXACT_INVALID', `app '${appId}': mainFormsOnUpdate "exact" needs a non-empty Main-form list for at least one table`);
   }
   if (mainFormsByTable === undefined) return;
-  const artifact = await provision.getArtifact('app', appId) || {};
+  const artifact = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const components = { ...(artifact.components || {}), mainFormsByTable, ...(exact ? { mainFormsOnUpdate: 'exact' } : {}) };
   if (components.forms) components.forms = await withoutExcludedMainForms(requestClientOf(provision), components.forms, mainFormsByTable);
   // A fetch never reconstructs this directive. Add a missing top-level components object through
@@ -355,7 +365,7 @@ async function applyAppMainForms(provision, appId, mainFormsByTable, { mainForms
 }
 
 // The ids the spec's declared forms, views, charts and dashboards resolved to (created or reused this run), for
-// app.pinDeclaredArtifacts. `created` is the build's result.created: { forms, formIds, views: { <key>: id }, … }. Every
+// app.pinDeclaredArtifacts. `created` is the build's result.created: { forms, formIds, views: { <key>: id }, ... }. Every
 // declared form is listed (declaredForms); pinDeclaredArtifacts then drops a Main form the Main-form list leaves out.
 function declaredAppPins(created) {
   const values = (map) => Object.values(map || {}).filter(Boolean);
@@ -363,13 +373,13 @@ function declaredAppPins(created) {
 }
 
 // app.pinDeclaredArtifacts: add the declared ids to the app copy's explicit pins before a push. A fetch carries no
-// explicit pins, so without this an update pins only what the navigation's tables derive — a chart of a table the
+// explicit pins, so without this an update pins only what the navigation's tables derive - a chart of a table the
 // navigation does not name never joins the app. Union only: what the copy already lists stays, and a Main form the
 // Main-form list leaves out is not pinned. AddAppComponents only adds, so no existing member is removed.
 async function pinDeclaredArtifacts(provision, appId, declared) {
   const kinds = ['forms', 'views', 'charts', 'dashboards'];
   if (!declared || !kinds.some((kind) => Array.isArray(declared[kind]) && declared[kind].length)) return { added: 0 };
-  const artifact = await provision.getArtifact('app', appId) || {};
+  const artifact = await familiesOf(provision).session.getArtifact('app', appId) || {};
   const before = artifact.components || {};
   const components = { ...before };
   let added = 0;
@@ -395,7 +405,7 @@ async function pinDeclaredArtifacts(provision, appId, declared) {
 //   { mode: 'exact', tables: [{ table, membership: 'exact'|'notExact'|'inconclusive', removed, retained, missing, reason }],
 //     published: 'matches'|'differs'|'unreadable'|'notRead' }
 // Only every table 'exact' AND the published layer read back as 'matches' is done; anything else stays owed and makes
-// the build nonzero — never a quiet fall back to addOnly.
+// the build nonzero - never a quiet fall back to addOnly.
 function exactMembershipOutcome(pushed, appName) {
   const result = pushed && pushed.appMainForms;
   if (!result || result.mode !== 'exact') {
@@ -442,13 +452,28 @@ async function explainAppPushWarnings(client, pushed, appName) {
   return { ...pushed, warnings };
 }
 
-async function mainFormCatalog(client, table) {
+// `objecttypecode` is selected when the catalog feeds a write (resolveMainForms: the ids it answers go into the app's Main-form list),
+// so each row can be checked to be of the table asked for; the download's own read of it (downloadAppMainForms) writes nothing, and keeps
+// the path it always sent. The table name goes into the $filter as one encoded literal (odataFilterLiteral), the same text for a
+// name of letters, digits and `_`.
+async function mainFormCatalog(client, table, { identity = false } = {}) {
   // Keep inactive Main forms in the catalog to distinguish "inactive" from "missing" and detect
   // ambiguous names. Main=2, active=1; dashboards are type 0 and never Main members.
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/systemform
-  return collectionRows(client,
-    `/systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq '${odataLit(table)}' and type eq 2`,
+  const rows = await collectionRows(client,
+    `/systemforms?$select=formid,name,formactivationstate${identity ? ',objecttypecode' : ''}&$filter=objecttypecode eq ${odataFilterLiteral(table)} and type eq 2`,
     `Main forms of '${table}'`);
+  if (identity) {
+    // Answered as { "formid": "<guid>", "name": "Information", "formactivationstate": 1, "objecttypecode": "contoso_item" }: the
+    // table by its logical name. A row of another table (or of none) is refused before any id of the catalog is used.
+    const other = rows.find((row) => !row || !sameODataString(row.objecttypecode, table));
+    if (other !== undefined) {
+      const { shownText, shownValue } = require('../support/shown-text.js');
+      throw componentError('APP_MAIN_FORM_CATALOG_MISMATCH',
+        `the Main forms of '${shownText(table)}' were answered with a form of table ${shownValue(other && other.objecttypecode)}; no Main-form id of it is used`);
+    }
+  }
+  return rows;
 }
 
 async function resolveMainForms(client, spec, createdFormIds = {}) {
@@ -465,7 +490,7 @@ async function resolveMainForms(client, spec, createdFormIds = {}) {
       if (matches.length > 1) throw componentError('APP_MAIN_FORM_AMBIGUOUS', `Main form '${name}' of ${table} is ambiguous among the declared Main forms`);
       const created = matches.length === 1 && createdFormIds[formIdentityKey(matches[0])];
       const knownId = created ? requireGuid(created, `Main form '${name}' of ${table}`) : null;
-      if (!catalog) catalog = await mainFormCatalog(client, table);
+      if (!catalog) catalog = await mainFormCatalog(client, table, { identity: true });
       const named = catalog.filter((form) => dashboardNameKey(form.name) === dashboardNameKey(name));
       const active = named.filter((form) => Number(form.formactivationstate) === 1);
       const activeIds = new Set(active.map((form) => requireGuid(form.formid, `Main form '${name}' of ${table}`)));
@@ -540,7 +565,7 @@ async function readMainFormMembership(client, appModuleIdUnique, tables, { stric
 //   GET /appmodules(<appId>)?$select=appmoduleidunique   ->   { "appmoduleidunique": "<published layer key>" }
 // This is the same read the SDK's own published-layer check makes. Answers { published: 'matches' } only when every
 // listed table has no extra and no missing Main form; 'differs' names the tables that do not; any read that fails or
-// cannot be placed is 'unreadable' — never a match.
+// cannot be placed is 'unreadable' - never a match.
 async function publishedMainFormsProof(client, appId, mainFormsByTable) {
   try {
     const tables = mainFormsByTable && typeof mainFormsByTable === 'object' ? mainFormsByTable : {};
@@ -563,9 +588,9 @@ async function publishedMainFormsProof(client, appId, mainFormsByTable) {
 }
 
 // `strict` (verify of app.mainFormsOnUpdate "exact"): see readMainFormMembership.
-async function appMainFormsFor(sdk, appUnique, tables, { strict = false } = {}) {
+async function appMainFormsFor(sdk, appUnique, tables, { strict = false, query } = {}) {
   try {
-    const layer = await publishedAppLayer(sdk, { appUnique });
+    const layer = await publishedAppLayer(sdk, { appUnique, query });
     if (!layer.ok) return { kind: 'inconclusive', reason: layer.reason };
     const resolved = await resolveMainForms(requestClientOf(sdk), { app: { mainForms: tables } });
     const result = await readMainFormMembership(requestClientOf(sdk), layer.appModuleIdUnique, resolved, { strict });
@@ -612,7 +637,7 @@ function strictAssetAnswers(askedAbout, source) {
       const missing = [...asked].filter((id) => !answered.has(id) && !unusable.has(id));
       const reasons = [];
       if (missing.length) reasons.push(`no ${source.set} record answered for ${list(missing)}`);
-      if (unusable.size) reasons.push(`the ${source.set} answer for ${list([...unusable.keys()])} names no usable table (${String(JSON.stringify([...unusable.values()][0])).slice(0, 40)})`);
+      if (unusable.size) reasons.push(`the ${source.set} answer for ${list([...unusable.keys()])} names no usable table (${quotedField([...unusable.values()][0])})`);
       if (conflicting.size) reasons.push(`the ${source.set} answer for ${list([...conflicting])} names more than one table`);
       return { tables, problem: reasons.length ? reasons.join('; ') : undefined };
     },
@@ -631,7 +656,7 @@ function strictAssetAnswers(askedAbout, source) {
 //   options.savedLayer         look up records through RetrieveUnpublishedMultiple to match the current component inventory: plain reads may omit
 //                              draft forms and charts, although a type-0 dashboard's identity is visible in plain reads even before its first publish.
 //                              The saved lookup supplies the table the component belongs to. Off by default, as the download reads it.
-//                                GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode&$filter=formid eq 33333333-… or formid eq 44444444-…
+//                                GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode&$filter=formid eq 33333333-... or formid eq 44444444-...
 //                              The function is bound to these collections and composable with `$select` and `$filter`:
 //                              https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 async function readAppComponentInventory(sdk, appId, { componentTypes, requireIdentified = false, savedLayer = false } = {}) {
@@ -703,7 +728,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
         const rows = savedLayer
           ? await collectionRows(requestClientOf(sdk), `/${source.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${source.idField},${source.entityField}&$filter=${filter}`,
             `the saved ${source.set} records of the app's components`)
-          : await sdk.queryRecords(source.set, { select: [source.idField, source.entityField], filter, paginate: true });
+          : await familiesOf(sdk).records.queryRecords(source.set, { select: [source.idField, source.entityField], filter, paginate: true });
         if (!Array.isArray(rows)) throw componentError('APP_COMPONENTS_UNVERIFIED', `${source.set} returned no readable result set`);
         for (const row of rows) {
           if (strict) { strict.add(row); continue; }
@@ -832,11 +857,11 @@ function setAppThemeFloor(spec, priorFloor) {
 
 // Resolve only the SPEC's wanted names, so a foreign/deleted component cannot make verification
 // unbounded or turn an unrelated opaque id into a whole-answer failure. A 404 is absence, not unreadable.
-async function appEntityComponentsFor(sdk, appUnique, wanted) {
+async function appEntityComponentsFor(sdk, appUnique, wanted, query) {
   try {
-    const layer = await publishedAppLayer(sdk, { appUnique });
+    const layer = await publishedAppLayer(sdk, { appUnique, query });
     if (!layer.ok) return layer;
-    const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1);
+    const rows = await appComponentRows(sdk, layer.appModuleIdUnique, 1, { query });
     const ids = new Set(rows.map((row) => guidKey(row.objectid)).filter(Boolean));
     const metadataId = async (logical) => {
       const row = await tableMetadata(requestClientOf(sdk), logical, 'MetadataId', { allowMissing: true });
@@ -856,8 +881,9 @@ async function appEntityComponentsFor(sdk, appUnique, wanted) {
   }
 }
 
-module.exports = {
-  currentAppLayer, currentLayerRows, currentLayerRow, savedPageRows, publishedAppLayer, appComponentRows, collectionRows, tableRefs, tableComponentIds, pinAppTables,
+
+/* loads the selector taken lazily above ahead of a read's first call, so the read loads nothing (engine/support/lazy-functions.js PREPARE) */ function prepareReads() { loadFamilies(); } module.exports = {
+  prepareReads, currentAppLayer, currentLayerRows, currentLayerRow, savedPageRows, publishedAppLayer, appComponentRows, collectionRows, tableRefs, tableComponentIds, pinAppTables,
   publishAppComponents, appComponentsFor, applyAppMainForms, explainAppPushWarnings, declaredAppPins, pinDeclaredArtifacts, createdViewIds, exactMembershipOutcome,
   resolveMainForms, readMainFormMembership, publishedMainFormsProof, appMainFormsFor, appEntityComponentsFor,
   APP_COMPONENT_ENTITY_SOURCES, TABLE_NAME, readAppComponentInventory, appComponentEntities, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor,

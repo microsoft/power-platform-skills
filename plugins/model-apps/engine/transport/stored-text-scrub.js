@@ -1,12 +1,12 @@
 'use strict';
 // The workspace storage the SDK writes through, with the tokens taken out of every text it is asked to write.
 //
-// The SDK writes each file of its workspace — an artifact, its metadata, the manifest — through `writeTextAtomic(key, text)`, and
+// The SDK writes each file of its workspace - an artifact, its metadata, the manifest - through `writeTextAtomic(key, text)`, and
 // through nothing else, so this is every file the SDK writes. Everything else is the storage's own and runs ON the storage: a
 // method is called with the storage as `this` and an accessor is read from it, because a storage may keep its state in `#private`
 // fields, which only the object they were made for can read (a wrapper that is merely a child of the storage would be `this`
-// instead, and fail). The wrapper is a Proxy over an empty child of the storage — not over the storage itself, whose own frozen
-// members would bind what a Proxy may answer — so the SDK still finds the folder (`pathFor`, `getRoot`) and an `instanceof` still
+// instead, and fail). The wrapper is a Proxy over an empty child of the storage - not over the storage itself, whose own frozen
+// members would bind what a Proxy may answer - so the SDK still finds the folder (`pathFor`, `getRoot`) and an `instanceof` still
 // holds; a value set through it is set on the storage.
 //
 // `redact(text) => text` is the host's: the Node host passes host/output-redaction.js `redactOutput`, which knows the tokens this

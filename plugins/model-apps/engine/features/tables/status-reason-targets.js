@@ -8,7 +8,7 @@ const STATE_CODE = { Active: 0, Inactive: 1 };
 // unless it says Inactive; any other word has always read as Active) and the declared `value`, else 100000000 + the reason's place in the
 // list. The data-model phase inserts each at these, and verify (status-reasons-keys.js) holds a deployed reason to the same two.
 // The state is the spec's own word, read as an own key of STATE_CODE: `constructor` or `toString` is another word, and reads as Active
-// too — never as the inherited function, which no request can carry.
+// too - never as the inherited function, which no request can carry.
 function statusReasonTargets(entity) {
   return ((entity && entity.statusReasons) || []).map((statusReason, index) => ({
     statusReason,

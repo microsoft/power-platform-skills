@@ -1,155 +1,155 @@
 {
-  "about": "Recorded by running preview-app.js, preview-form.js and lint-app-spec.js, as they were before spec.render and spec.lint moved into the engine, on every App Spec in the contract corpus that crashed them; one case per distinct report. See scripts/tests/cli-crash-stderr.test.js.",
+  "about": "Recorded by running preview-app.js, preview-form.js and lint-app-spec.js, as they were before spec.render and spec.lint moved into the engine, on every App Spec in the contract corpus that crashed them; one case per distinct report. See scripts/tests/cli-crash-stderr.test.js. The preview's cases were recorded again when spec.render came to refuse an App Spec its view cannot draw (SPEC_INVALID, the validator's errors in its details) before the renderer reads it: each now prints the findings preview-app.js reports for an invalid App Spec (\"Invalid App Spec:\" and one line per error) and exits 1, where it printed the renderer's TypeError.",
   "cases": {
     "preview-app/corpus-55": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:16\n  for (const e of spec.entities || []) {\n                       ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - entities must be an array\n  - form references unknown entity 'new_customer'\n  - form new_customer: subgrid references unknown childEntity 'new_ticket'\n  - form references unknown entity 'new_ticket'\n  - form new_ticket: subgrid references unknown childEntity 'new_comment'\n  - form references unknown entity 'new_comment'\n  - chart references unknown entity 'new_ticket'\n  - chart references unknown entity 'new_ticket'\n  - view references unknown entity 'new_customer'\n  - view references unknown entity 'new_ticket'\n  - view references unknown entity 'new_comment'\n  - sitemap subArea references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_ticket'\n  - sitemap subArea references unknown entity 'new_comment'\n"
     },
     "preview-app/corpus-56": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/_graph.js:55\n  return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);\n                                                        ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+      "stderr": "Invalid App Spec:\n  - entity.schemaName is required\n  - form references unknown entity 'new_customer'\n  - view references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_customer'\n"
     },
     "preview-app/corpus-58": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/_graph.js:55\n  return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);\n                                                        ^\n\nTypeError: e.schemaName.toLowerCase is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - entity.schemaName must be a non-empty string (got 42)\n  - form references unknown entity 'new_customer'\n  - view references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_customer'\n"
     },
     "preview-app/corpus-65": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:424\n      cells.push(autoCell(entity.primaryAttribute.schemaName.toLowerCase(), { isRequired: true }));\n                                                  ^\n\nTypeError: Cannot read properties of undefined (reading 'schemaName')\n\n"
+      "stderr": "Invalid App Spec:\n  - entity new_customer: primaryAttribute.schemaName required\n"
     },
     "preview-app/corpus-67": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:424\n      cells.push(autoCell(entity.primaryAttribute.schemaName.toLowerCase(), { isRequired: true }));\n                                                             ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+      "stderr": "Invalid App Spec:\n  - entity new_customer: primaryAttribute.schemaName required\n"
     },
     "preview-app/corpus-70": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:19\n    const cols = (e.columns || []).map((c) => `${c.schemaName} (${c.type || 'Text'})`);\n                                   ^\n\nTypeError: (e.columns || []).map is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - entities[0].columns must be an array\n"
     },
     "preview-app/corpus-73": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:22\n  for (const r of spec.relationships || []) {\n                       ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - relationships must be an array\n  - form new_customer: no OneToMany or ManyToMany relationship between 'new_customer' and subgrid childEntity 'new_ticket'\n  - form new_ticket: no OneToMany or ManyToMany relationship between 'new_ticket' and subgrid childEntity 'new_comment'\n"
     },
     "preview-app/corpus-103": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/form-subgrid-placement.js:161\n  (subgrids || []).forEach((sg, index) => {\n                   ^\n\nTypeError: (subgrids || []).forEach is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - forms[0].subgrids must be an array\n"
     },
     "preview-app/corpus-106": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:60\n  for (const v of views) out.push(`  ▦ view \"${v.name}\" (${lc(v.entity)}): ${(v.columns || []).join(', ')}`);\n                  ^\n\nTypeError: views is not iterable\n\n"
+      "stderr": "Invalid App Spec:\n  - views must be an array\n"
     },
     "preview-app/corpus-115": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:60\n  for (const v of views) out.push(`  ▦ view \"${v.name}\" (${lc(v.entity)}): ${(v.columns || []).join(', ')}`);\n                                                                                               ^\n\nTypeError: (v.columns || []).join is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - views[0].columns must be an array\n"
     },
     "preview-app/corpus-124": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:61\n  for (const c of charts) out.push(`  ◫ chart \"${c.name}\" (${c.chartType}) on ${lc(c.entity)} — ${c.measure || 'count'} by ${c.groupBy}`);\n                  ^\n\nTypeError: charts is not iterable\n\n"
+      "stderr": "Invalid App Spec:\n  - charts must be an array\n"
     },
     "preview-app/corpus-145": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:45\n  for (const a of areas) {\n                  ^\n\nTypeError: areas is not iterable\n\n"
+      "stderr": "Invalid App Spec:\n  - appShell.areas must be an array\n"
     },
     "preview-app/corpus-911": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:385\n            sections: (c.sections || []).map(function (s, si) {\n                                         ^\n\nTypeError: (c.sections || []).map is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - form 'Order': tab 'G' column #1 has a non-array 'sections' — it must be a list of sections\n  - form 'Order': tab 'G' has no sections — add at least one section with fields, or drop the tab.\n"
     },
     "preview-app/corpus-912": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:373\n        name: t.name || generatedTabName(ti),\n                ^\n\nTypeError: Cannot read properties of null (reading 'name')\n\n"
+      "stderr": "Invalid App Spec:\n  - forms[0].tabs[0] must be an object\n  - form 'Order': tab #1 has no sections — add at least one section with fields, or drop the tab.\n"
     },
     "preview-app/corpus-914": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:386\n              const cells = (s.fields || []).map(function (fl) {\n                               ^\n\nTypeError: Cannot read properties of null (reading 'fields')\n\n"
+      "stderr": "Invalid App Spec:\n  - forms[0].tabs[0].sections[0] must be an object\n"
     },
     "preview-app/corpus-915": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:384\n            width: c.width || defaultWidths[ci],\n                     ^\n\nTypeError: Cannot read properties of null (reading 'width')\n\n"
+      "stderr": "Invalid App Spec:\n  - form 'Order': tab 'G' column #1 must be an object, got null\n  - form 'Order': tab 'G' has no sections — add at least one section with fields, or drop the tab.\n"
     },
     "preview-app/corpus-963": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:386\n              const cells = (s.fields || []).map(function (fl) {\n                                             ^\n\nTypeError: (s.fields || []).map is not a function\n\n"
+      "stderr": "Invalid App Spec:\n  - form 'O': a section's fields must be an array of column logical names\n"
     },
     "preview-app/corpus-1021": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:101\n    const appOpens = p.appAccess !== false;\n                       ^\n\nTypeError: Cannot read properties of null (reading 'appAccess')\n\n"
+      "stderr": "Invalid App Spec:\n  - personas[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - persona: persona (the role name) is required and cannot be blank/whitespace-only\n  - persona \"?\": at least one job (jobs[]) is required\n"
     },
     "preview-app/corpus-1022": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:104\n      out.push(`     • job: ${j.name || '(unnamed)'}`);\n                                ^\n\nTypeError: Cannot read properties of null (reading 'name')\n\n"
+      "stderr": "Invalid App Spec:\n  - personas[0].jobs[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - persona \"P\": a job is missing name\n  - persona \"P\" job \"?\": privileges[] is required\n"
     },
     "preview-app/corpus-1184": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:19\n    const cols = (e.columns || []).map((c) => `${c.schemaName} (${c.type || 'Text'})`);\n                                                   ^\n\nTypeError: Cannot read properties of null (reading 'schemaName')\n\n"
+      "stderr": "Invalid App Spec:\n  - entities[0].columns[0] must be an object\n  - entity new_t: a column is missing schemaName\n"
     },
     "preview-app/corpus-1186": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:47\n    for (const g of a.groups || []) {\n                      ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - appShell.areas[0].groups must be an array\n"
     },
     "preview-app/corpus-1187": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:49\n      for (const sa of g.subAreas || []) out.push(`        - ${sa.title || subAreaTarget(sa)}  →  ${subAreaTarget(sa)}`);\n                         ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - appShell.areas[0].groups[0].subAreas must be an array\n"
     },
     "preview-app/corpus-1188": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:46\n    out.push(`  ▸ ${a.label || '(area)'}`);\n                      ^\n\nTypeError: Cannot read properties of null (reading 'label')\n\n"
+      "stderr": "Invalid App Spec:\n  - appShell.areas[0] must be an object\n"
     },
     "preview-app/corpus-1189": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:103\n    for (const j of p.jobs || []) {\n                      ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - personas[0].jobs must be an array\n  - persona \"P\": at least one job (jobs[]) is required\n"
     },
     "preview-app/corpus-1190": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:105\n      for (const pr of j.privileges || []) out.push(`         - ${lc(pr.entity)}: ${accessText(pr.access)} @ ${pr.scope || 'user'}`);\n                         ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - personas[0].jobs[0].privileges must be an array\n  - persona \"P\" job \"j\": privileges must be a non-empty array\n"
     },
     "preview-app/corpus-1197": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:82\n    for (const nav of p.navigatesTo || []) out.push(`      → navigates to ${nav.targetKey}${nav.data ? ` (data: ${Object.keys(nav.data).join(', ')})` : ''}`);\n                        ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+      "stderr": "Invalid App Spec:\n  - pages[0].navigatesTo must be an array\n"
     },
     "preview-app/corpus-1414": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:17\n    out.push(`  • ${labelText(e.displayName, spec && spec.languageCode) || e.schemaName} [${lc(e.schemaName)}]${e.hasNotes ? '  (notes/timeline)' : ''}`);\n                                ^\n\nTypeError: Cannot read properties of null (reading 'displayName')\n\n"
+      "stderr": "Invalid App Spec:\n  - entities[2] must be an object\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n"
     },
     "preview-app/corpus-1415": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/app/preview.js:105\n      for (const pr of j.privileges || []) out.push(`         - ${lc(pr.entity)}: ${accessText(pr.access)} @ ${pr.scope || 'user'}`);\n                                                                        ^\n\nTypeError: Cannot read properties of null (reading 'entity')\n\n"
+      "stderr": "Invalid App Spec:\n  - personas[0].jobs[0].privileges[0] must be an object\n  - personas[0].additionalPrivileges must be an array\n  - persona \"P\" job \"j\": privilege.entity (a table logical name) is required\n  - persona \"P\" job \"j\": privilege on '?' needs a non-empty access[]\n  - persona \"P\" job \"j\": privilege on 'contoso_baseline' needs a non-empty access[]\n"
     },
     "preview-app/corpus-1713": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/features/forms/preview.js:121\n  const entity = entityByLogical(spec, f.entity || '');\n                                         ^\n\nTypeError: Cannot read properties of null (reading 'entity')\n\n"
+      "stderr": "Invalid App Spec:\n  - forms[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - form references unknown entity 'undefined'\n"
     },
     "preview-app/corpus-1763": {
       "exit": 1,
       "stdout": "",
-      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:433\n        cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));\n                                         ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+      "stderr": "Invalid App Spec:\n  - entity new_customer: a column is missing schemaName\n  - column undefined: MultiChoice needs options[] or a globalChoice reference\n  - entity new_customer: a column is missing schemaName\n"
     }
   }
 }

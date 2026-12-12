@@ -1,25 +1,25 @@
 'use strict';
 
-// managed-feature-contract.js — the one settlement path of a declared form, dashboard, business rule or process flow.
+// managed-feature-contract.js - the one settlement path of a declared form, dashboard, business rule or process flow.
 //
 // A managed artifact is a group: a root row plus children (form controls, dashboard tiles, rule slots, process
 // stages) whose ids the store binds together. The shipped single-record path (reconcile-common.js
 // createFeatureSettlement) records bindings one at a time, so a crash between two records leaves the old root bound
-// with only some of its new children — and a crash after the remote write but before any record leaves nothing that
+// with only some of its new children - and a crash after the remote write but before any record leaves nothing that
 // says what was sent. runManagedFeature closes both:
 //   1. register the artifact's scopes and ids with the publication barrier (not a block), and run the feature's
-//      preflight — on every path, recovery included;
+//      preflight - on every path, recovery included;
 //   2. resolve and plan; a proved no-op ensures membership and changes nothing else;
 //   3. persist an attempt (prepareAttempt, with the original declaration it commits beside the feature's state) and
 //      hold its scopes under the attempt's token, then persist the complete expected proof (markSending) BEFORE the
-//      one push — a failed store write means the push is not sent; neither write is made over a publish of the group
+//      one push - a failed store write means the push is not sent; neither write is made over a publish of the group
 //      that may have been sent;
 //   4. apply the change once, prove it from a fresh read against the stored expected proof (never against today's
 //      declaration), require adoption approval for a root whose create was never acknowledged, ensure solution
 //      membership, and commit the whole group in one atomic store write;
 //   5. release only this attempt's hold.
 // A pending attempt found on disk is recovered (recoverManagedAttempt) by its stored expected proof, without sending
-// again — except an attempt whose durable send window proves none of its mutations was carried out (sent through a
+// again - except an attempt whose durable send window proves none of its mutations was carried out (sent through a
 // send observer, createAttemptSendObserver), which continues under its own token, and a create the feature shows was
 // never made (`resumeCreate`), which is sent again under its own token and ids.
 // A prepared attempt that never reached markSending, met by a no-op plan, is retired (retireUnsentAttempt).
@@ -54,7 +54,7 @@ const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboar
 const { canonicalJson } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
 const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./publish-answer.js');
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 // Function.prototype.bind read off a literal, as required-ports.js reads it: a hosted realm offers no global Function.
 const bind = (() => {}).bind;
 
@@ -75,10 +75,10 @@ const UNCERTAIN_PUBLICATION = new Set(['dispatching', 'unconfirmed']);
 // no read tells them apart, so it stays unconfirmed (fail closed) and only the words name the case. One is a publish that
 // did not put the layer live. The other was measured live on a form the build adopted, in an organization with a second
 // language (3082) beside its base one (1033): after the publish the saved read (RetrieveUnpublished) and the published
-// read answered the SAME @odata.etag, and still read a sub-grid's caption apart in the base language — the build's own
+// read answered the SAME @odata.etag, and still read a sub-grid's caption apart in the base language - the build's own
 // PATCH had sent `Issues`, the published read showed it, and the saved read showed the other sub-grid's `Inspections`:
-//   saved      <cell id="…"><labels><label description="Inspections" languagecode="1033" /><label description="Inspections" languagecode="3082" /></labels><control … TargetEntityType "…issue" …
-//   published  <cell id="…"><labels><label description="Issues" languagecode="1033" /></labels><control … TargetEntityType "…issue" …
+//   saved      <cell id="..."><labels><label description="Inspections" languagecode="1033" /><label description="Inspections" languagecode="3082" /></labels><control ... TargetEntityType "...issue" ...
+//   published  <cell id="..."><labels><label description="Issues" languagecode="1033" /></labels><control ... TargetEntityType "...issue" ...
 // A rewrite of the saved layer with the published text did not change that read. A base-language caption is never set
 // aside (engine/managed/formxml-layers.js): it may be a maker's unpublished edit, and a saved read that misreports one caption
 // cannot prove what is live either. So the maker is told to compare and, when it matches, to accept the risk; the debt is
@@ -87,8 +87,8 @@ const LAYERS_READ_APART = 'its saved layer is still the one the publish shipped,
 
 // The words a LAYERS_READ_APART stop appends for the reads (`[{ family, key, captionDifferences }]`) whose reader named
 // the cells and languages whose captions differ (systemform-published.js readSystemFormLayers), e.g.
-//   . managed form "account/main": Caption difference at cell 0f3c… (language 1033). This observation does not show …
-// or '' — always '' when nothing usable can be said. The stop's message, code, remedy and data are built before this
+//   . managed form "account/main": Caption difference at cell 0f3c... (language 1033). This observation does not show ...
+// or '' - always '' when nothing usable can be said. The stop's message, code, remedy and data are built before this
 // and never depend on it: a formatter that throws, is missing or answers anything but non-empty text adds nothing.
 function captionDifferencesNote(reads, names) {
   try {
@@ -108,7 +108,7 @@ function captionDifferencesNote(reads, names) {
 // One stop's view of the other forms of its table that hold a cell with the same id as a stopped form
 // (engine/managed/form-caption-sharing.js). It is asked only AFTER a stop is decided and its block installed, and what it answers is
 // display-only: a non-enumerable note on the error (never its message, code or data) and a second barrier label. The module
-// is loaded only when a stopped group is a form, and anything it throws — or a missing module — adds nothing. `note` is the
+// is loaded only when a stopped group is a form, and anything it throws - or a missing module - adds nothing. `note` is the
 // last note it observed, so a later throw of the same stop shows it with no second read. One context per presentation, never
 // across a send: what it read before a publish is another moment from what a read after it shows.
 function captionSharingContext(client, scope) {
@@ -172,14 +172,14 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   halt(phase, label, code, { cause })  the build's halt FACTORY: it returns the error to throw (the build's
  *                               managedStop returns a never-retry halt and does not throw it);
  *   preflight({ committed, pending, recovering, effects })  required: the feature's own safety checks, run on EVERY
- *                               path — an ordinary run, a prepared attempt, and every recovery (prove, continue,
- *                               resume) — before resolve, prove or any continuation, and before anything is prepared or
+ *                               path - an ordinary run, a prepared attempt, and every recovery (prove, continue,
+ *                               resume) - before resolve, prove or any continuation, and before anything is prepared or
  *                               sent. `committed` is the group as this run first read it, BEFORE any earlier
  *                               uncertain publish is confirmed (resolve and plan see that same read); a recovery is
  *                               then given the group as it stands after that confirmation. `recovering` is true when
  *                               `pending` was marked sending (its scopes are already held); `pending.declaration` is
  *                               the declaration it recorded, if any; `effects` are the workflow effects the store holds
- *                               for the group (the pending attempt's among them: existingRowDispatches reads them —
+ *                               for the group (the pending attempt's among them: existingRowDispatches reads them -
  *                               an early refusal only; every newly proposed workflow write is checked again by
  *                               editSwitchRequired).
  *                               It must not fetch into, overwrite or delete the local copy. It refuses by throwing
@@ -210,7 +210,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   plan({ resolution, committed, resuming?, continuing? })   answers { noop: true } or { root, expected,
  *                                        declarationSha256, declaration?, publication? } (publication: the attempt's
  *                                        { scope, state: 'owed' } or null; declaration: the ORIGINAL authored input as
- *                                        a plain JSON object, for form, dashboard, rule and bpf — checked first
+ *                                        a plain JSON object, for form, dashboard, rule and bpf - checked first
  *                                        (checkDeclaration; an unsafe one is `managed-declaration-refused`, nothing
  *                                        written, retired or sent, any prepared attempt and its hold kept), persisted
  *                                        with the attempt before anything is sent, and committed as the group's
@@ -243,14 +243,14 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               existing row (the store refuses it when the expected proof records a base
  *                               observation). `acknowledgedChildCreates` ([{ kind, key, id }]) is the child-create
  *                               receipt: the children this attempt reserved as new, sent, and proved after this
- *                               acknowledged write — each named under that id by the expected proof, never the root,
+ *                               acknowledged write - each named under that id by the expected proof, never the root,
  *                               never a child observed already there. Both are recorded on the attempt (noteSaved)
  *                               before the commit; a recovery uses only what the original attempt recorded, never
  *                               what a later prove answers. Records may say `origin: 'created'` only for the
  *                               acknowledged root create or a receipted child; a receipt never stands in for the
  *                               root's adoption approval and grants no deletion.
  *                               `declaration` is the one the attempt recorded (on recovery always the attempt's, never
- *                               today's spec; undefined when it recorded none — then, on a send, the plan's). It is
+ *                               today's spec; undefined when it recorded none - then, on a send, the plan's). It is
  *                               the authored input to compare against; the answered consumerState is the feature's
  *                               own derived state and is committed as answered;
  *   ensureMembership({ root, records, recovering })  solution membership, for a clean reused root too;
@@ -383,7 +383,7 @@ async function runManagedFeature(args, reclaim, env) {
     // The plan's completion estimate is checked on every planned path, reuse included, before anything changes: a
     // malformed one is refused, never skipped.
     checkCompletionBytes(planned.completionBytes, `${label}: plan \`completionBytes\``);
-    // The declaration is checked before anything changes — before a prepared attempt is replaced or its hold ends — and
+    // The declaration is checked before anything changes - before a prepared attempt is replaced or its hold ends - and
     // only its plain-data snapshot is compared and stored from here on, so a refusal keeps the old bytes, token and hold.
     const intent = planned.declaration !== undefined ? { ...planned, declaration: env.checkDeclaration(family, key, planned.declaration) } : planned;
     let baseGeneration = pending ? pending.baseGeneration : committed ? committed.generation : null;
@@ -395,10 +395,10 @@ async function runManagedFeature(args, reclaim, env) {
     } else {
       // A prepared attempt records the intent it was planned with (root, declaration and its hash, publication) and
       // sent nothing. A plan that now says something else is a new change: the old intent is retired, never sent
-      // under — its recorded declaration would otherwise be what the new change commits — in the same store write
+      // under - its recorded declaration would otherwise be what the new change commits - in the same store write
       // that prepares the fresh one (`replaces`), so a refusal of either leaves the old attempt, its token and its
       // hold as they were. Store-side, under the lease: refused (`managed-publication-unconfirmed`) over a publish
-      // dispatched since the group was read — nothing written.
+      // dispatched since the group was read - nothing written.
       if (pending) baseGeneration = committed ? committed.generation : null;
       token = store.prepareAttempt({
         family, key, baseGeneration, root: intent.root, expected: null, knownScopes, declarationSha256: intent.declarationSha256,
@@ -423,15 +423,15 @@ async function runManagedFeature(args, reclaim, env) {
   //   1. its send window proves no mutation of it was carried out (attemptProvenUnsent: observed from markSending on,
   //      every counted mutation answered by a not-started rejection, every owned workflow effect unsent or fulfilled by a
   //      read, never sent) and this run
-  //      observes its sends too: resolve and plan again with `continuing: true` — the feature's preflight, the dirty-copy
-  //      refusal included, runs as on any run — and the plan must be exactly what the attempt recorded (same root and ids,
+  //      observes its sends too: resolve and plan again with `continuing: true` - the feature's preflight, the dirty-copy
+  //      refusal included, runs as on any run - and the plan must be exactly what the attempt recorded (same root and ids,
   //      the same expected proof, so the same recorded base; the same declaration hash and publication). Then send it
   //      under the same token, through a new observed window, once the store has checked the zero again under its
   //      lease and moved the window to a new epoch (markSending claim 'continue'): a run whose zero went stale is
   //      refused there, and an older claimant at its next send;
   //   2. a create no answer acknowledged, whose root the feature reads absent in both layers by its stable id
   //      (resumeCreate): resolve, plan and check the same way with `resuming: true`, and send the same create again
-  //      under the same token and ids — a delayed first create can then only fail on the primary key;
+  //      under the same token and ids - a delayed first create can then only fail on the primary key;
   //   3. anything else may have been carried out: prove it by the expected proof it was sent with, from a fresh read,
   //      and commit only what that proves. Never sent again, never re-baselined from today's declaration.
   // A plan that differs stops the build before anything is sent (`create-completion-required`, quarantined): a new
@@ -584,7 +584,7 @@ async function runManagedFeature(args, reclaim, env) {
  * The rows the pending attempt has positive evidence that it created itself: a create effect it owns that a fresh read
  * confirmed, or its own root when an answer acknowledged that create (the attempt's `acknowledgedRoot`, or its saved
  * observation's). Nothing else is that evidence: no committed group, a null base generation, an expected proof with no
- * base, or a create effect that is unsent, dispatching or unconfirmed say only that no binding exists yet — the row may
+ * base, or a create effect that is unsent, dispatching or unconfirmed say only that no binding exists yet - the row may
  * be an existing one the attempt adopted. Answers lowercased row ids.
  */
 function rowsCreatedByAttempt({ pending, effects } = {}) {
@@ -598,7 +598,7 @@ function rowsCreatedByAttempt({ pending, effects } = {}) {
 }
 
 /**
- * Whether `proposed` is the attempt's own Draft → Active completion as far as the store can tell, before any fresh
+ * Whether `proposed` is the attempt's own Draft -> Active completion as far as the store can tell, before any fresh
  * read: a state effect to 'Active' of the pending attempt (its token) on a row the attempt has positive evidence of
  * having created (rowsCreatedByAttempt).
  */
@@ -609,20 +609,20 @@ function ownActivationCandidate({ pending, effects } = {}, proposed) {
 }
 
 /**
- * Whether sending `proposed` — a workflow effect this run is about to record and send ({ attemptToken, rowId, effect:
- * 'create' | 'body' | 'state', desiredState?, ... }) — needs the workflow edit switch (`workflowConditionalEdits`):
+ * Whether sending `proposed` - a workflow effect this run is about to record and send ({ attemptToken, rowId, effect:
+ * 'create' | 'body' | 'state', desiredState?, ... }) - needs the workflow edit switch (`workflowConditionalEdits`):
  *   create  false: a new row is not an edit;
  *   body    true, always: a body write changes a row's logic, even of a Draft this attempt created;
- *   state   false only for the attempt's own Draft → Active completion: `proposed` is the pending attempt's (its token),
+ *   state   false only for the attempt's own Draft -> Active completion: `proposed` is the pending attempt's (its token),
  *           sets 'Active', its row is one the attempt has positive evidence of having created (rowsCreatedByAttempt),
- *           AND `observedState` — the row's state from the feature's own fresh read, made after this attempt's create
- *           and before this dispatch — is 'Draft'. True for every other transition: a deactivation (to 'Draft') or any
+ *           AND `observedState` - the row's state from the feature's own fresh read, made after this attempt's create
+ *           and before this dispatch - is 'Draft'. True for every other transition: a deactivation (to 'Draft') or any
  *           other state, an activation of a row already Active or in any other state, one without a fresh read
  *           (`observedState` omitted), with no pending attempt, and another attempt's effect;
  *   anything else  true.
  * `group` is the store's readGroup(family, key) ({ pending, effects }). A workflow feature whose switch is off checks
- * this before EVERY body or state dispatch it newly proposes — on an ordinary run, a continued or resumed attempt and a
- * recovery alike — and refuses (`workflow-edit-refused`) before it records or sends anything; withWorkflowEffect makes
+ * this before EVERY body or state dispatch it newly proposes - on an ordinary run, a continued or resumed attempt and a
+ * recovery alike - and refuses (`workflow-edit-refused`) before it records or sends anything; withWorkflowEffect makes
  * the same check when given `workflowConditionalEdits: false` and passes it `observedState`. The preflight's
  * existingRowDispatches is an early refusal on top of it, not a substitute: an effect first proposed inside recovery is
  * not on disk when preflight runs.
@@ -637,11 +637,11 @@ function editSwitchRequired(group, proposed, { observedState } = {}) {
  * The body and state effects the pending attempt has recorded and still has to send (definitely-unsent, no dispatch
  * token) that need the edit switch whatever a fresh read shows: every body write, and every state write that is not
  * the attempt's own activation of a row it created (ownActivationCandidate). A workflow feature (rules, process flows)
- * whose edit switch is off refuses in its preflight when this is not empty — an early refusal of what is already on
+ * whose edit switch is off refuses in its preflight when this is not empty - an early refusal of what is already on
  * disk. An own activation it does not list still needs the fresh `observedState: 'Draft'` at its dispatch
  * (editSwitchRequired), and this list does not show that the run stays read-only: an effect first proposed later
  * (inside recovery, say) is checked by editSwitchRequired before it is recorded. An effect that may already have been
- * dispatched is not listed — it is proved, never sent again — and neither is one a read found fulfilled (fulfillEffect):
+ * dispatched is not listed - it is proved, never sent again - and neither is one a read found fulfilled (fulfillEffect):
  * it is never sent.
  */
 function existingRowDispatches({ pending, effects } = {}) {
@@ -659,14 +659,14 @@ function existingRowDispatches({ pending, effects } = {}) {
  * INSIDE the publication barrier's gate, so a request the barrier answers itself is never counted:
  *   createAzHttpClient(env, { request: barrier.gateRequest(observer.wrap()) })     (wrap() defaults to makeRequest)
  * and give the same observer to runManagedFeature (`sendObserver`). With no window, every request passes untouched.
- * A read (GET, HEAD) always passes; any other request — a `$batch` of reads included — is counted on EVERY window
+ * A read (GET, HEAD) always passes; any other request - a `$batch` of reads included - is counted on EVERY window
  * (store.noteAttemptDispatch, synchronous and durable, under the window's epoch; a throw leaves it unsent) and sent once
  * by this layer. The window covers the whole logical operation, not just the `apply` call:
  *   open      (open(store, token, epoch)) counts, and an answer that says the service did not carry the request out
- *             (notStartedAnswer) — received while the window is still open — is recorded too
+ *             (notStartedAnswer) - received while the window is still open - is recorded too
  *             (store.noteAttemptNotStarted) before the answer is handed back, so before any error the feature makes of it;
- *   trailing  (close()) still counts every mutation — a request `apply` left in flight, a client's re-send of it (a 401
- *             refreshed, a transient answer), a layer's resend — and records no not-started answer: a request in flight
+ *   trailing  (close()) still counts every mutation - a request `apply` left in flight, a client's re-send of it (a 401
+ *             refreshed, a transient answer), a layer's resend - and records no not-started answer: a request in flight
  *             when the window closed, or sent after, stays possibly applied, because nothing here can see whether its
  *             caller sends it again. A store that refuses the count (the attempt claimed by another run, so another
  *             epoch; the attempt gone) leaves the request unsent;
@@ -685,7 +685,7 @@ function createAttemptSendObserver(env) {
   // counted on the windows as any request), and the ambient receipt decides only a request that carries no scope.
   // Its read and run are taken once, here, as the observer acquires the store, and called on every request: a store answered null
   // or without either is refused by name (PORT_MISSING) before anything is wrapped or sent, and a store whose members change later
-  // is never read again — the verification read after an acknowledged create is the one taken here.
+  // is never read again - the verification read after an acknowledged create is the one taken here.
   const { read: readReceipt, run: runReceipt } = takePorts('createAttemptSendObserver', { receiptStore: env.receiptStore() }, { receiptStore: ['read', 'run'] }).receiptStore;
   const self = Object.freeze({});
   // The facet a run's view carries a receipt in; the observer that made it is marked on it, so another observer refuses it.
@@ -697,7 +697,7 @@ function createAttemptSendObserver(env) {
     for (const w of counted) w.store.noteAttemptDispatch(w.token, w.epoch);
     return counted.filter((w) => w.state === 'open');
   };
-  // A receipt's own 429 (notStartedAnswer) is credited to its owner's window alone — the receipt's attempt token and epoch —
+  // A receipt's own 429 (notStartedAnswer) is credited to its owner's window alone - the receipt's attempt token and epoch -
   // never to a sibling's. A failed write leaves the mutation counted as possibly applied: it may overstate, never understate.
   const noteNotStarted = (openAtSend, req, res, receipt) => {
     if (!notStartedAnswer(req, res, receipt)) return;
@@ -779,20 +779,20 @@ function createAttemptSendObserver(env) {
       };
     },
     /**
-     * Run `fn` — the one push of a new dashboard's create — with its durable create receipt (store
+     * Run `fn` - the one push of a new dashboard's create - with its durable create receipt (store
      * noteDashboardCreateDraft already recorded it, under the attempt `token` and the send epoch `sendEpoch` its
      * markSending answered). Only the exact create is the receipt's: a direct POST to the systemforms collection, not a
      * `$batch`, whose JSON body names `rootId` in `formid` and whose canonical hash is `bodySha256`. For that request:
      *   1. before it leaves, the receipt's dispatch is recorded (store.noteDashboardCreateDispatch), then it is counted on
      *      every window as any mutation is; a refusal of either sends nothing and answers a local final 409
      *      (`dashboard-create-receipt-refused`, read as final by host/retry-policy.js, so the client does not send again);
-     *   2. a success — 200, 201 or 204, a complete answer, any body a JSON object with no error, any `formid` or
-     *      `OData-EntityId` naming the root — is acknowledged (store.noteDashboardCreateAnswer) BEFORE the answer is
+     *   2. a success - 200, 201 or 204, a complete answer, any body a JSON object with no error, any `formid` or
+     *      `OData-EntityId` naming the root - is acknowledged (store.noteDashboardCreateAnswer) BEFORE the answer is
      *      handed back. A refusal of that write still hands back the real answer, unchanged: a replaced answer would
      *      make the client send the create again;
      *   3. any other answer acknowledges nothing; a not-started answer is recorded on the windows as for any request.
      * Every other request inside `fn` passes as without a receipt. A store error met in 1 or 2 is kept, and thrown here
-     * once `fn` has returned or thrown — after the push, so the push's own error handling never turns a store failure
+     * once `fn` has returned or thrown - after the push, so the push's own error handling never turns a store failure
      * into an unknown write. Answers what `fn` answers. `kind` 'view' makes it a view's refusal witness: no store, no note and no
      * error of its own, so `fn` runs as it is; its exact savedqueries create counts as any mutation and only its own 429 is noted, on its window.
      */
@@ -816,8 +816,8 @@ function createAttemptSendObserver(env) {
      * The explicit form of withDashboardCreateReceipt, same arguments without the push: `facets` to build the run's view
      * with (engine/context/request-scope.js scopedClient), so its exact create is this receipt's as one sent inside
      * withDashboardCreateReceipt's `fn` is; and `end()`, called once the push through that view has returned or thrown
-     * (engine/context/run-scope-gates.js runScoped), which ends the receipt — a mutation sent later through the view is answered
-     * unsent — and throws the receipt store's error as withDashboardCreateReceipt does then.
+     * (engine/context/run-scope-gates.js runScoped), which ends the receipt - a mutation sent later through the view is answered
+     * unsent - and throws the receipt store's error as withDashboardCreateReceipt does then.
      */
     dashboardReceiptFacets(receipt = {}, kind) {
       return receiptFacets(receiptScope(receipt, kind, true, 'dashboardReceiptFacets', ' and the body hash are required'));
@@ -894,8 +894,8 @@ function commit(store, token, baseGeneration, proved, adoptionApproved) {
  * matching workflow write sent once and any other mutation refused unsent (host/workflow-effect-context.js withWorkflowEffectView).
  * `workflowConditionalEdits`: the feature's edit switch. `false` checks the effect first (editSwitchRequired, given
  * `observedState`) and refuses one that needs the switch with `workflow-edit-refused`, nothing recorded or sent;
- * `true` records it as before. A workflow feature passes it on EVERY call — its direct replay path through
- * withWorkflowEffectView included, which makes no check of its own — so omitted leaves the check to the caller.
+ * `true` records it as before. A workflow feature passes it on EVERY call - its direct replay path through
+ * withWorkflowEffectView included, which makes no check of its own - so omitted leaves the check to the caller.
  * `observedState`: for a state effect, the row's state from the feature's own fresh read before this dispatch; only
  * 'Draft' lets the attempt's own activation pass with the switch off.
  * A change the attempt already found made by a read (the store answers its `fulfilled` record) is refused with
@@ -923,8 +923,8 @@ async function withWorkflowEffect({ store, effect, workflowConditionalEdits, obs
   return withWorkflowEffectView(record, (view) => fn(record, undefined, view));
 }
 
-// A publication scope as one comparable key — `table:<logical name>` or `dashboard:<id>`, lowercased and without
-// braces, as the barrier normalises the names it screens in a ParameterXml — or '' for anything else.
+// A publication scope as one comparable key - `table:<logical name>` or `dashboard:<id>`, lowercased and without
+// braces, as the barrier normalises the names it screens in a ParameterXml - or '' for anything else.
 function scopeId(s) {
   if (!s || typeof s !== 'object') return '';
   if (s.type === 'dashboard') return typeof s.id === 'string' && s.id.trim() ? `dashboard:${s.id.trim().replace(/^\{|\}$/g, '').toLowerCase()}` : '';
@@ -933,7 +933,7 @@ function scopeId(s) {
 
 /**
  * What a publish of `scope` puts live, as far as the store knows: a table publish ships the saved layer of EVERY form
- * of the table, and a dashboard publish the dashboard's, so the set is taken from the store, not from the caller —
+ * of the table, and a dashboard publish the dashboard's, so the set is taken from the store, not from the caller -
  * a caller cannot leave a sibling out. Every unit whose scopes (classifyPersisted: the committed publication's scope,
  * a pending attempt's known scopes) include `scope`:
  *   groups     the committed groups published in `scope`, whose saved layers a send must show safe;
@@ -966,9 +966,9 @@ function coverageOf(store, scope) {
  * settled, in one store write, with its original token and the generation each read was judged against
  * (store.confirmPublished). A read that was already true before the send is never evidence that it ended: a carry-only
  * dispatch over layers that were already live stays unconfirmed in every run until the maker accepts the risk
- * (store.acceptUncertainPublication; the block names the approval). Any other outcome — a layer that differs, a read
+ * (store.acceptUncertainPublication; the block names the approval). Any other outcome - a layer that differs, a read
  * that fails or answers no hash, a family with no reader, debt that names no desired hash, a stored group on the scope
- * that is not usable, a write that fails — leaves the dispatch as it is and blocks the scope for the rest of the run
+ * that is not usable, a write that fails - leaves the dispatch as it is and blocks the scope for the rest of the run
  * (barrier.blockScope).
  * A block already set (openManagedContext quarantines a scope that holds an uncertain publication) is never cleared:
  * the rest of the scope's debt waits for the next run, which finds the dispatch confirmed and installs no block.
@@ -1055,11 +1055,11 @@ async function confirmUncertainPublication({ store, barrier, scope, client, read
 }
 
 // What a publish callback's RETURNED answer says, judged by the SDK's `publish.kind`. publishArtifact answers
-//   { type, id, shipped, publish: { kind: 'submitted' } }                    — sent, answered success (no verify)
-//   { …, shipped: true,  publish: { kind: 'verified' } }                     — sent, and the SDK's own read matched
-//   { …, shipped: false, publish: { kind: 'unverifiable', reason } }         — sent, answered success, SDK read inconclusive
-//   { …, shipped: false, publish: { kind: 'failed', error } }                — the request threw (a 503 may still complete)
-//   { …, shipped: false, publish: { kind: 'notApplicable' } }                — nothing to publish: no request was made
+//   { type, id, shipped, publish: { kind: 'submitted' } }                    - sent, answered success (no verify)
+//   { ..., shipped: true,  publish: { kind: 'verified' } }                     - sent, and the SDK's own read matched
+//   { ..., shipped: false, publish: { kind: 'unverifiable', reason } }         - sent, answered success, SDK read inconclusive
+//   { ..., shipped: false, publish: { kind: 'failed', error } }                - the request threw (a 503 may still complete)
+//   { ..., shipped: false, publish: { kind: 'notApplicable' } }                - nothing to publish: no request was made
 // `shipped` is `kind === 'verified'`, so it is false on an ordinary successful publish and is never the test here.
 // A success answer is read back by the caller; a failure is one whose outcome is unknown, never a definite no-start;
 // a no-request kind is left to the barrier, which already knows whether a request passed its permit. A no-request kind
@@ -1130,8 +1130,8 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * `settle` ({ delaysMs, sleep }, both optional) paces the read-back after a success answer: a read that does not show the
  * send yet is made again after each of `delaysMs` (PUBLICATION_SETTLE_DELAYS_MS by default, about 45 s in all) before the
  * send is unconfirmed; `sleep(ms)` waits (a timer by default). A test passes its own so it does not wait in real time.
- * Every `managed-publication-unconfirmed` refusal that names a durable dispatch — a group passed in `groups` whose
- * publish is already uncertain, a covered group of such a dispatch, or this call's own send left unconfirmed — carries
+ * Every `managed-publication-unconfirmed` refusal that names a durable dispatch - a group passed in `groups` whose
+ * publish is already uncertain, a covered group of such a dispatch, or this call's own send left unconfirmed - carries
  * that dispatch as data, `{ dispatchToken, approval, remedy }` (managed-bindings blockedPublication: the remedy is
  * publicationRemedy(scope, dispatchToken), the approval publicationRiskApproval(scope, dispatchToken)), as runManagedFeature's
  * refusal over an earlier publish and the store's own refusals do. A send with no managed group on the scope journals
@@ -1139,9 +1139,9 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * Answers { sent, withheld, confirmed: [{ family, key }] }: confirmed lists every group this call confirmed, a read-only
  * confirmation of an uncertain publication included.
  *
- * Every send also journals the CARRIED groups of the scope: every other covered group, whatever its publication — owed
+ * Every send also journals the CARRIED groups of the scope: every other covered group, whatever its publication - owed
  * and not paid by this call, confirmed, or not-needed with or without a desired hash (a maker's already-published
- * change, a no-write adoption) — with the published and saved layers read just before the send. They are marked
+ * change, a no-write adoption) - with the published and saved layers read just before the send. They are marked
  * dispatching under the send's token in the same write as the debt (store.markPublishDispatch `carried`); their desired
  * intent is never changed. A send that definitely did not start returns each to the publication it had. After a success
  * answer the read-back must show the debt at its desired hash and each carried group at the saved layer it shipped, and
@@ -1154,7 +1154,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  *
  * `carry: true` is a PLAIN publish of the scope that the barrier routed here (host/managed-scope-publisher.js): the build
  * saved something on a table a managed group publishes in and wants that table published. It is sent even when no debt
- * is owed or due, under every check above — the coverage, the reads, the drift refusal, the pending and withhold rules —
+ * is owed or due, under every check above - the coverage, the reads, the drift refusal, the pending and withhold rules -
  * so a plain publish can never put a covered group's unproved saved layer live. With no debt in it, the send journals
  * every covered group as carried; when the scope has none, it writes nothing to the store, and a send whose outcome is
  * not proved still blocks the scope for the run.
@@ -1166,7 +1166,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  *
  * `publish()` must THROW on any failure, and may throw with `definiteNoStart: true` only when the request is known not
  * to have started. Do not return a failure: the SDK's publishArtifact answers a failed publish as a returned
- * `{ shipped: false, publish: { kind: 'failed', … } }`, so a callback should check it and throw. A returned answer is
+ * `{ shipped: false, publish: { kind: 'failed', ... } }`, so a callback should check it and throw. A returned answer is
  * judged by its `publish.kind`, never by `shipped` (which is true only for `verified`, so an ordinary successful
  * publish answers `shipped: false, kind: 'submitted'`): `submitted`, `verified` and `unverifiable` are a success
  * answer and are read back; `failed` is a failure whose outcome is unknown (never a no-start); a no-request kind
@@ -1292,7 +1292,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   const token = typeof newToken === 'function' ? newToken() : env.newToken();
   const covered = due.map(({ family, key }) => ({ family, key }));
   // A publish ships the saved layer of EVERY covered group, not only the debt it pays, so every other covered group is
-  // carried, whatever its publication: owed and not paid here, confirmed, or not-needed (a null desired hash included —
+  // carried, whatever its publication: owed and not paid here, confirmed, or not-needed (a null desired hash included -
   // a maker's already-published change, a no-write adoption). Each is journaled with the debt under the same token
   // before the send, with the published and saved layers read just above, and keeps its publication and desired hash
   // as committed. A send whose answer is lost therefore fences the scope across runs like debt does (quarantined, never
@@ -1322,7 +1322,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
   // journal the dispatch again and record a publish nobody sent as unconfirmed. It is consulted only there: a failure the
   // publisher reports itself (thrown or answered) still wins with its own code and message, as it did before. The throw says nothing about the store:
   // the write may not have started (the publication is still owed) or may have landed before it threw (the dispatch is
-  // recorded, uncertain, under its token) — so it is propagated as it is, never read as "not sent" and never undone.
+  // recorded, uncertain, under its token) - so it is propagated as it is, never read as "not sent" and never undone.
   let markError = null;
   let permitted = null;
   // True only once the send's whole settlement is durably written: every debt confirmed, or the send recorded as
@@ -1397,14 +1397,14 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     // The published read straight after the publish answers can still show the layer as it was being rewritten, so a
     // read that does not show the send yet is read again, a bounded number of times (settle.delaysMs, about 45 s in
     // all), before the send is called unconfirmed. Live-measured on a declared dashboard: PublishXml answered success
-    // (after 7–32 s), and the published read 0.1 s later held a tile's cell caption empty, or as a name the platform
+    // (after 7-32 s), and the published read 0.1 s later held a tile's cell caption empty, or as a name the platform
     // derives (the tile's view's), each in the published layer only:
     //   saved      <label description="Own host frame" languagecode="1033" />   <label description="Open work orders" languagecode="1033" />
     //   published  <label description="" languagecode="1033" />                 <label description="Work Orders" languagecode="1033" />
     // while the reads 42 s and 54 s later were the saved layer exactly. That caption is in a language both layers return,
     // so it is never set aside: only waiting tells a rewrite in flight from a publish that did not ship. Each read
-    // must still show exactly what was shipped — a layer that never comes to equal it stays unconfirmed after the last
-    // read, as before — and a read that fails is unconfirmed at once (fail closed). Only the reads that do not show the
+    // must still show exactly what was shipped - a layer that never comes to equal it stays unconfirmed after the last
+    // read, as before - and a read that fails is unconfirmed at once (fail closed). Only the reads that do not show the
     // send yet are made again: a read that showed it is evidence already.
     for (let attempt = 0; attempt < waits.length && after.some((o) => !shipped(o)); attempt += 1) {
       await pause(waits[attempt]);
@@ -1439,7 +1439,7 @@ async function publishManagedScope({ store, barrier, scope, groups, client, read
     // A carried group was confirmed before this call and stays so: `confirmed` keeps listing the debt this call settled.
     return { sent: true, withheld: false, confirmed: [...readConfirmed, ...[...already, ...due].map(({ family, key }) => ({ family, key }))] };
   } finally {
-    // Fail closed after a send: whatever threw — a confirmation, an outcome write, a read — the scope stays blocked for
+    // Fail closed after a send: whatever threw - a confirmation, an outcome write, a read - the scope stays blocked for
     // the run unless the settlement above was written whole. The block is in memory, so it cannot fail the way the
     // store write did. Then only this publication's own hold ends; every block stays for the run.
     if (dispatched && !settled) gate.blockScope(scope, `${label} (its publish ${failure && failure.definiteNoStart === true ? 'did not start' : 'was sent'} and its outcome is not recorded)`);
@@ -1462,7 +1462,7 @@ function createManagedFeatureContract(host) {
   // Every port and every member is read once, here, and the whole host is judged before anything is made: one PORT_MISSING names
   // all that is missing, null, not a function or whose read throws (engine/support/required-ports.js), never a raw getter
   // exception or a TypeError met mid-run. The answer rules and withWorkflowEffectView are kept as the host's own functions,
-  // unbound — the library re-exports the very functions and they are called bare — and each top-level port is bound to `host`,
+  // unbound - the library re-exports the very functions and they are called bare - and each top-level port is bound to `host`,
   // as takePorts over the host itself would bind it.
   const given = {};
   for (const name of ['receiptStore', 'defaultTransport', 'sleep', 'newToken', 'workflowEffect', 'checkDeclaration', 'answers']) {
@@ -1485,7 +1485,7 @@ function createManagedFeatureContract(host) {
       else missing.push(`${group}.${name}`);
     }
   }
-  if (missing.length) throw Object.assign(new TypeError(`createManagedFeatureContract: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length) throw portMissing(`createManagedFeatureContract: the host must supply ${missing.join(', ')}`, missing);
   const { notStartedAnswer, dataverseErrorCode, receiptOwns, createAnswered, receiptRefused, plainGuid, withWorkflowEffectView } = members;
   const env = Object.freeze({
     receiptStore: ports.receiptStore,

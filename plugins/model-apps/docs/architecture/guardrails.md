@@ -145,7 +145,7 @@ running plugin's version), refused by name as `SERVICE_UNAVAILABLE` at admission
 the views run() is handed (`uses`, `tokens`), so a run gets a frozen context of exactly those, and only a run whose
 tokens go to a port its input needs reads the token source, the identity or the redactor.
 A native operation (`native: true`, today `app.read` and `app.teardown.plan`) is handed no port at all: it declares the views it may call
-(`views: [...]`, each one of the catalogue in `engine/contract/native-views.js`, checked by the registry at load), and
+(`views: [...]`, each one of the catalogue in `engine/contract/native-views.js`, checked by the registry when it loads the operation's descriptor: at the first ask for the operation, and for every operation by `operations-catalog.js --check`), and
 the engine hands it frozen groups holding only those members. Its crossings are its declared views, in the baseline's
 own `declared` group (`<operation file> <view>`, counted once however often it is called), and not counted again among
 the `crossings`. A call to a view its `views` do not declare, and a declared view no call names, each fail as a `form`
@@ -260,7 +260,7 @@ recorder to show what the driver does not reach. Both are for analysis and are n
 `architecture-engine-layers.test.js` checks files under `engine/` (not `engine/tests/`). It passes when
 the folder is absent or empty. Inside it:
 
-- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.v2.core.cjs`.
+- No Node built-in, no package, and nothing outside `engine/` except `scripts/vendor/cds-maker-sdk.core.cjs`.
 - No `process`, `AsyncLocalStorage`, `Date.now()`, `performance.now()`, `Math.random()`, argument-less
   `new Date()`, or `require` with a computed argument.
 - No global that a bare V8 host lacks: `Buffer`, `new URL`, timers, `TextEncoder`/`TextDecoder`, `fetch`,
@@ -307,7 +307,9 @@ live in `ENGINE_GRAPH_RULES` in the helper, each with the reason it exists.
   `contract` (the typed-outcome mark), `profiles` requires nothing, and only the engine root requires either.
   Anything else is `forbidden`, as is a production module that requires `engine/tests`.
 - **Root files** are the facade: `index.js` may require everything; `render-catalog.js` (staged: only a test runs
-  it yet) requires only `index.js`; `policy.js` and `redaction.js` only `errors.js`; `services.js` (the engine services and their refusal)
+  it yet) requires only `index.js`; `policy.js` only `errors.js`; `redaction.js` (the reading of the diagnostic exits toward a host that embeds the engine: `hosted-operations.md`
+  says what it reads and what it does not) `errors.js`, `contract` and `support` (the closed list of the codes a failure keeps); `capability-object.js` (takes a host's capability object, for
+  the public entry and for the command line's host) `create-with-profile.js`, `policy.js`, `profiles` and `support`; `services.js` (the engine services and their refusal)
   `errors.js`, `contract` and `ports`; `bindings.js` (what an admitted operation is handed) `policy.js` and `services.js`;
   `errors.js`, `input-shape.js` and `tokens.js` nothing. No folder requires a root file (that is `upward`).
 - **Reach.** A module that gets, through a chain, to a folder its own folder could not get to through

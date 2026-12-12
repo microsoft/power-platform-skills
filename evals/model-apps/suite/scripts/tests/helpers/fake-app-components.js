@@ -19,6 +19,12 @@
 // A request for ANOTHER app is not this app's: it is answered as for an app that does not exist, and changes nothing (`appId`, the app `appTransport` serves, is APP_ID unless given).
 // The shapes are the raw Web API ones the SDK parses (see the reads in `get`).
 const { APP_ID } = require('./fake-genpage-server.js');
+const { declareRoutes } = require('./fake-routes.js');
+
+// The first resources this layer answers itself (helpers/fake-routes.js); any other goes, untouched by its patterns, to `appTransport`,
+// which gates on its own declaration.
+const ROUTES = declareRoutes({ served: ['EntityDefinitions', 'systemforms', 'savedqueries', 'savedqueryvisualizations', 'appmodulecomponents', 'AddAppComponents'] });
+const routeOf = (url) => new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
 
 const lower = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
 
@@ -45,6 +51,7 @@ function withAppComponents(app, { tables, appId = APP_ID }) {
     get: async (url, options) => {
       const parsed = new URL(url);
       const route = parsed.pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
+      if (!ROUTES.admits(route)) return app.http.get(url, options);
       const filter = parsed.searchParams.get('$filter') || '';
       // The table's own reference, as the SDK resolves each table the navigation opens: GET /EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName
       const definition = /^\/EntityDefinitions\(LogicalName='([^']+)'\)$/.exec(route);
@@ -76,6 +83,7 @@ function withAppComponents(app, { tables, appId = APP_ID }) {
       return app.http.get(url, options);
     },
     post: async (url, body, options) => {
+      if (!ROUTES.admits(routeOf(url))) return app.http.post(url, body, options);
       // The service applies the action to the app it names and answers as for a row that does not exist for any other, so a request for ANOTHER app — which the limit lets through, it is not that edit's — does not change this one.
       if (url.endsWith('/AddAppComponents') && body && typeof body.AppId === 'string' && lower(body.AppId) !== lower(appId)) {
         return { status: 404, headers: {}, body: { error: { message: `appmodule With Id = ${body.AppId} Does Not Exist` } } };
@@ -111,4 +119,4 @@ function withAppComponents(app, { tables, appId = APP_ID }) {
   return { http, members, additions, added };
 }
 
-module.exports = { withAppComponents };
+module.exports = { withAppComponents, ROUTES };

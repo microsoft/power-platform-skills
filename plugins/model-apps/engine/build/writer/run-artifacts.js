@@ -18,11 +18,12 @@ const { resolveExistingFormId, normalizeFormId } = require('../../features/forms
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
 //   200 { "@odata.etag": "W/\"1234567\"", "workflowid": "11111111-1111-4111-8111-111111111111" }
-//   404 { "error": { "code": "0x80040217", "message": "workflow With Id = 11111111-… Does Not Exist" } }
+//   404 { "error": { "code": "0x80040217", "message": "workflow With Id = 11111111-... Does Not Exist" } }
 // A workflow has one layer (no saved and published pair, as a systemform has), so this answer is the whole word on whether the row
 // exists. The client answers a non-2xx as a response ({ status, headers, body }, the body text or parsed JSON) and throws only when
 // no answer came. Only the documented "Does Not Exist" proves the row absent; a 404 without that code, a 401 or 403, a throttle, a
@@ -117,8 +118,8 @@ function setupArtifacts(run) {
     applyMainFormOrder,
     createInPlace,
   } = run;
-  // Every port this setup and its artifact builder use, taken once, here, before anything is read or sent: a run without one — none at
-  // all, or a member whose getter throws — is refused by name (PORT_MISSING) at setup. Read later, a port that failed only after a create
+  // Every port this setup and its artifact builder use, taken once, here, before anything is read or sent: a run without one - none at
+  // all, or a member whose getter throws - is refused by name (PORT_MISSING) at setup. Read later, a port that failed only after a create
   // was sent would replace the stop that names the id the create may have made (ARTIFACT_CREATE_OUTCOME_UNKNOWN) with its own error.
   // The run's `ports` member itself is read once too: a getter that throws is a run with no ports.
   let given;
@@ -141,7 +142,7 @@ function setupArtifacts(run) {
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
     // unchanged (the old behavior silently dropped every edit while still reporting success).
     if (type === 'form') {
-      // Reconcile onto our OWN spec-named form (create it on first build, update it on re-runs) —
+      // Reconcile onto our OWN spec-named form (create it on first build, update it on re-runs) -
       // never onto the entity's stock "Information" form. The stock form can't be deleted (every
       // table must keep one main form), so reconciling onto it would attach the spec's subgrids +
       // parent lookups to an un-deletable form and strand references that block teardown. Gap 2 is
@@ -149,7 +150,7 @@ function setupArtifacts(run) {
       // #796: a lookup that FAILED is never "no form": only an answer with no row is. The stock Main form the platform makes with
       // every table is named "Information", and an earlier attempt may have made the spec's form, so taking a failure for a miss
       // creates a second form of the same name. On a table this invocation created, the metadata-cache lag is read again in place
-      // (readFresh); any other failure — the same answer for a table that was there before, another table's, another code — stops
+      // (readFresh); any other failure - the same answer for a table that was there before, another table's, another code - stops
       // the step with the service's answer, and nothing is created.
       const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
       if (existingId) return await reconcileForm(existingId, def);
@@ -183,8 +184,8 @@ function setupArtifacts(run) {
           if (!out.managed) warnUnadopted('view', out.plan.viewId, out.plan, out.r);
           const made = out.r.saved.find((s) => s.created);
           if (made) noteSaved(def.entityLogicalName, `view ${def.name}`);
-          // A bound view this run proved as it is — the planner answered noChange for a row the store binds (bindUnchanged), nothing
-          // was refused, unknown or saved — gives its table no reason to be published in the publish phase (unchangedManagedViews).
+          // A bound view this run proved as it is - the planner answered noChange for a row the store binds (bindUnchanged), nothing
+          // was refused, unknown or saved - gives its table no reason to be published in the publish phase (unchangedManagedViews).
           // An unadopted look-alike (noChange without bindUnchanged) keeps asking, as before.
           const settled = out.r || {};
           if (out.plan && out.plan.action === 'noChange' && out.plan.bindUnchanged === true && !(settled.saved || []).length && !(settled.refused || []).length && !(settled.unknown || []).length && (settled.unchanged || []).some((u) => u && u.key === stableKey)) noteUnchangedManagedView(def.entityLogicalName, stableKey);
@@ -206,7 +207,7 @@ function setupArtifacts(run) {
         await commitSettledPublishes();
         return created ? created.id : plan.viewId;
       }
-      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => provision.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
+      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault
@@ -221,7 +222,7 @@ function setupArtifacts(run) {
       await createInPlace(id, meta && meta.specForm);
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
-    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost — never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost - never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
     return pushed.id;
@@ -256,14 +257,14 @@ function setupArtifacts(run) {
   // 5. Charts (independent -> parallel; built before forms so a form could reference one).
   // Chart DEFINITION edits are not applied in place on a rebuild (there is no SDK chart-update
   // path yet), so an existing chart is skipped WITH A REASON rather than silently reported as
-  // (re)built — recreate the chart to change it. New charts are created + added to the solution.
+  // (re)built - recreate the chart to change it. New charts are created + added to the solution.
   //
   // Charts whose ENTITY should be published at the end. Keyed by entity so one publish covers it,
   // and holding the artifact id because `publishArtifact` requires the artifact to be
   // WORKSPACE-RESIDENT: it goes readRaw -> readLocal, which throws ArtifactNotFoundError rather
   // than lazily fetching. `findArtifact` does NOT populate the workspace, so an existing chart is
-  // only publishable once something has created or fetched it. Recording it here — at the two
-  // points that actually put it in the workspace — is what keeps phase 8 from handing publish an
+  // only publishable once something has created or fetched it. Recording it here - at the two
+  // points that actually put it in the workspace - is what keeps phase 8 from handing publish an
   // id it cannot resolve. It is also the right SEMANTICS: publish exactly the entities whose charts
   // this run changed.
   const chartsToPublish = new Map();
@@ -444,7 +445,7 @@ function setupArtifacts(run) {
   run.resolvedMainForms = resolvedMainForms;
 
   // 7c. AI features (opt-in via spec.ai). Enable app-level agents + configure per-table row
-  //     summaries. `setAppAiFeatures` never throws — every outcome arrives as data in a bucket.
+  //     summaries. `setAppAiFeatures` never throws - every outcome arrives as data in a bucket.
   // Features the SDK did not put in `applied`, deferred for a post-publish re-issue (see inside the
   // ai-features phase for why the verdict cannot honestly be decided at write time).
   const pendingAiReconfirm = [];
@@ -453,14 +454,14 @@ function setupArtifacts(run) {
   // What the steps of this attempt share (createAttemptState, attempt-state.js), handed to every step of BUILD_STEPS. Every statement that reads an
   // option, the environment or an earlier phase's output runs where it always ran: the members a step makes (createdTables,
   // retryFreshRead, entitySetFor, orderSpec, and what a phase writes for a later one) start empty and are set by that step. What is
-  // NOT at its old position: the declarations that used to sit between phases — the helper closures, and the values made from no read
+  // NOT at its old position: the declarations that used to sit between phases - the helper closures, and the values made from no read
   // (fieldSecurityIds, appendSnapshots, createdInPlace, chartsToPublish, the fallback form order, the cached default-view defer flag,
-  // mainFormsP, pendingAiReconfirm) — are now made above, before the first step, and so are the four initial values below (dataModel,
+  // mainFormsP, pendingAiReconfirm) - are now made above, before the first step, and so are the four initial values below (dataModel,
   // appWasExisting, createAppWithPages, appPublishedByPublishPhase). They are private allocations that send nothing and read nothing
   // the old positions did not, but a build that stops early has made them all, where it used to have made only those before its stop.
   const attemptState = createAttemptState({
     publication: ops ? ops.publication : undefined, workflow: ops ? ops.workflow : undefined, sol, managedArtifacts, owed, runner, bindingReadsOfAttempt, checkLabelLanguagesEarly, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, settleFeatureResult, bindingGroups, managedStop, stable: run.stable, stableCtx, managedTables, tablePublication, isRouted, settleStableResult, planStable, configurationRun, commandStateRun, unconfirmedWebResources, sayViewLabel, preflightResolved: run.preflightResolved, solutionMembers, ensureInSolution, declaredWorkflowStop, settleManagedResult, publishInPhase8, publishReconciled, commitSettledPublishes, publishTablesBeforeApp, appWriters, appPublication, markIncomplete, ensureThemeApplied, savedOnTable, noteSaved, noteDescribed, viewAsksForTable, readFresh, planFresh, throwFreshLag, fieldSecurityIds, hasQuickView, wireFormEvents, fetchFormForWiring, reportLayoutSkip, firstFieldSectionRowsPointer, promoteDefaultForm, applyMainFormOrder, buildArtifact, deferDefaultViewPublish, recordOwed, chartsToPublish, holdRemovedWorkflowAttempts, resolvedMainForms, pendingAiReconfirm,
-    // 2. Data model — idempotent. Discover existing tables/columns/relationships via the SDK
+    // 2. Data model - idempotent. Discover existing tables/columns/relationships via the SDK
     //    (find*/fetch*), then create only what's missing. Captures entitySetName for every
     //    entity (fresh -> createTable result, existing -> findTables hit).
     dataModel: { entities: {}, globalChoiceIds: {}, statusReasonValues: {}, columns: {}, relationships: [], lookupLabels: {} },

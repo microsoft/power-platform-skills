@@ -36,21 +36,31 @@ const { sha256 } = require('../../../../../plugins/model-apps/engine/support/has
 const { environmentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { dashboardNameKey } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { requestClientOf } = require('../../../../../plugins/model-apps/engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
 // `target`, with each call named in `names` pushed to `trace` before it is made on `target` itself; `override` answers
-// its members in their place. Every other member reads through, bound to `target`.
+// its members in their place. Every other member reads through, bound to `target`. A target with families (an SDK: the plugin reads a
+// member where the SDK places it, engine/support/sdk-families.js) answers them with the same traced and overriding members in place.
 function traced(target, trace, names, override = {}) {
-  return new Proxy(target, {
+  const member = (t, k) => {
+    if (Object.prototype.hasOwnProperty.call(override, k)) return override[k];
+    const v = Reflect.get(t, k, t);
+    if (typeof v !== 'function') return v;
+    if (!names.includes(k)) return v.bind(t);
+    return (...a) => { trace.push(k); return v.apply(t, a); };
+  };
+  return new Proxy(target, ownFamilies({
     get(t, k) {
+      if (k === FAMILIES) return familiesWith(t, Object.fromEntries([...names, ...Object.keys(override)].map((name) => [name, member(t, name)])));
       if (Object.prototype.hasOwnProperty.call(override, k)) return override[k];
       const v = Reflect.get(t, k, t);
       if (typeof v !== 'function') return v;
       if (!names.includes(k)) return v.bind(t);
       return (...a) => { trace.push(k); return v.apply(t, a); };
     },
-  });
+  }));
 }
 
 // Each request as it reaches the wire, `<METHOD> <path and query>` under the Web API root, pushed to `trace`; the bodies

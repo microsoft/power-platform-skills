@@ -1,13 +1,14 @@
 'use strict'; // @test area=hosts layer=entry kind=guard
 // The memory a command line needs on a large spec, held relative to the same command on a small spec, measured in the same test on
-// the same Node (helpers/memory-budget.js `small`: one table, a few rows, no inline resource). Each case runs one ordinary command
+// the same Node (helpers/memory-budget.js `small`: one table, no sample rows, no inline resource). Each case runs one ordinary command
 // line in fresh Node processes against the repository's fake Dataverse:
 //   - unconstrained, for its output and request count, and the reference's, for its peak heap;
 //   - with a V8 old-space limit of the reference's peak plus a stated margin, where it must complete with the unconstrained run's
-//     output and requests and leave no scratch or lock behind — so a path that again needs a larger limit than its own fails here,
+//     output and requests and leave no scratch or lock behind - so a path that again needs a larger limit than its own fails here,
 //     on whatever Node runs it, without a fixed heap number that sits at the path's own boundary;
 //   - with the young generation held to 1 MiB (--min/--max-semi-space-size) and --trace-gc, where its young-generation collections
-//     are counted against the reference's: a measure of the bytes allocated that hardly moves between Node versions and platforms.
+//     are counted against the reference's (the live plan's against a fixed total: see CASES): a measure of the bytes allocated that
+//     hardly moves between Node versions and platforms.
 // Measured on Windows (count relative to the reference, and the limit each needs; the reference's default peak is 19 MiB for the
 // preview, 42 for the live plan, 44 for the download, and its count 25, 54 and 68):
 //   preview r128   1.0x (the branch before the preview dropped the sample rows it never draws: 18x); completes at 48 MiB
@@ -15,7 +16,7 @@
 //   download w31   (run with MEMORY_BUDGET_ALL=1) 1.0-1.2x (the branch before the host decoder reached the engine: 48-51x); completes at 40 MiB (that branch: 80)
 //   download w48   1.0-1.2x (that branch: 73-78x); completes at 48 MiB (that branch: 128)
 //   download pw48  1.2x (that branch: 73x); completes at 64 MiB (that branch fails at 64, 80 and 128 and leaves its staged pages)
-// Each count limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice. Each
+// Each ratio limit leaves at least 40% head-room over the highest measured ratio and fails the earlier branch by over twice. Each
 // limit's margin leaves at least 20 MiB over the largest smallest limit measured; the downloads' at least 44 MiB (about 108 MiB in
 // all), as one run of w48 under heavy machine load aborted at the reference's peak + 32 MiB, where 14 runs after it, 10 of them at
 // once, passed: a limit near what a path is seen to need is that coin toss again. The earlier download needed 128 MiB at w48.
@@ -24,10 +25,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const v8 = require('node:v8');
 const vm = require('node:vm');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { measure } = require('./helpers/memory-budget.js');
 const { createNodeEngine } = require('../../../../../plugins/model-apps/scripts/host/engine-node-host.js');
 const { planFiles, planSpec } = require('../../engine/tests/helpers/plan-files.js');
+const { MEASURING_NODE_FLAGS, PAGE_KINDS, measurePageCheckRetention } = require('./helpers/page-check-retention.js');
 // Loaded here, at the top of the file, so its removal of the temp folders is a hook of the file's root test: loaded first inside one of
 // the concurrent cases below, it would be that case's hook and remove the other cases' certificates the moment that case ended.
 require('./helpers/temp-dirs.js');
@@ -67,6 +71,109 @@ test('a plan: once its build runs, the engine holds no copy of the spec beside t
   assert.equal(seen.rows, rows);
   const ratio = (seen.heap - before) / copy;
   assert.ok(ratio < 1.6, `live while the build plans: ${ratio.toFixed(2)}x one copy of the spec (${(copy / 1048576).toFixed(1)} MiB)`);
+});
+
+// The pages phase's parser check on the command line's route (pages-create.js refuseParserlessReader with `pageCheck: 'streaming'`,
+// which only the engine entry pair scripts/host/sdk-build.js composes for build-model-app.js sets): it reads every page's source, and
+// must not keep the text of a page it has proved the reader reads without its parser while it reads the next. The branch before this
+// change kept every text until the last page was read: the 200-page warm rebuild (`again` of helpers/memory-budget.js `pages`) then
+// held all 200 sources at once and failed now and then at an 80 MiB limit, where release 2.28.0 passed. Measured in a child Node (helpers/
+// page-check-retention.js, which says why it is started with MEASURING_NODE_FLAGS), by the files port as each source is read: the heap
+// and the external memory (Buffers) left after a full collection, against what was left before the check, in copies of all the decoded
+// sources (one copy measured there first, and checked here to be about the size of the text, so a calibration that measured nothing
+// cannot pass the ratio); the HIGHEST of the last ten readings is judged. The pages are that helper's PAGE_KINDS. The limit is 40% of
+// one copy of all decoded sources.
+// Run alone, after the plan's reading, for the same reason.
+for (const kind of Object.keys(PAGE_KINDS)) {
+  test(`the pages preflight retains less than 40% of the decoded sources across its late reads: ${kind}`, (t) => {
+    const { chars, copy, readings } = measurePageCheckRetention(kind);
+    assert.ok(copy > 0.8 * chars && copy < 3 * chars, `one copy of the decoded sources measured ${copy} bytes, for ${chars} one-byte characters`);
+    assert.equal(readings.length, 40);
+    const ratio = Math.max(...readings.slice(-10)) / copy;
+    t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / copy).toFixed(3)).join(' ')}x of ${(copy / 1048576).toFixed(1)} MiB`);
+    assert.ok(ratio < 0.4, `live while the check reads the pages: ${ratio.toFixed(2)}x one copy of their sources (${(copy / 1048576).toFixed(1)} MiB)`);
+  });
+}
+
+// The same in the real command line (`cold`, the app of helpers/memory-budget.js `pages3` with its pages replaced by 40 of the pages
+// above), on the route pages-check-route.test.js proves the command line takes: helpers/page-read-sampler.js, preloaded, reads the live
+// heap and external memory before each first read of a page source, and ends the process when the check is over. The command line runs
+// with MEASURING_NODE_FLAGS, for the reason helpers/page-check-retention.js gives (on Node 22 a background optimisation job otherwise
+// still held an earlier page's source and lexer arrays at the 37th read, 0.46x here). Judged against the
+// characters of all the sources (one byte each in a V8 string; the case above checks that one decoded copy is about that size). The
+// branch before this change kept every text read so far (0.75x to 0.98x over the last ten reads, both kinds); this one 0.03x to 0.04x.
+// The limit is the one above.
+// The persona the bound-route cases add (helpers/memory-budget.js `persona`'s): its grant is admitted before the first write, over this
+// invocation's binding, and written in the security phase, after the pages phase this measures.
+const KITCHEN_PLANNER = { persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] };
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+async function commandLinePageRetention(t, sourceOf, { personas = null, nodeFlags = [], env = {} } = {}) {
+  const pages = 40;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-read-sampler-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const record = path.join(dir, 'readings.json');
+  const preload = path.join(dir, 'preload.js');
+  fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${pages});\n`);
+  let chars = 0;
+  const seen = [];
+  const result = await measure({
+    command: 'cold', input: 'pages3', traceGc: false, nodeFlags: [...MEASURING_NODE_FLAGS, ...nodeFlags, '--require', preload], env: { ...env, PAGE_READ_RECORD: record },
+    observe: (a) => { if (!a.foreign && a.complete) seen.push(`${a.method} ${a.url.replace(GUID, '<id>')}`); },
+    prepare: (run) => {
+      const app = path.join(run, 'app');
+      const specFile = path.join(app, 'app-spec.json');
+      const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+      const [template] = spec.pages;
+      spec.pages = Array.from({ length: pages }, (_, i) => ({ ...template, key: `page${i}`, name: `Page ${i}`, source: { kind: 'tsx', codeFile: `Page${i}.tsx` } }));
+      for (const area of spec.appShell.areas) {
+        for (const group of area.groups) {
+          if (group.subAreas.some((sub) => sub.page)) group.subAreas = [...group.subAreas.filter((sub) => !sub.page), ...spec.pages.map((page) => ({ page: page.key, title: page.name }))];
+        }
+      }
+      if (personas) spec.personas = personas;
+      for (let i = 0; i < pages; i += 1) {
+        const source = sourceOf(i);
+        chars += source.length;
+        fs.writeFileSync(path.join(app, `Page${i}.tsx`), source);
+      }
+      fs.writeFileSync(specFile, JSON.stringify(spec));
+    },
+  });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  const readings = JSON.parse(fs.readFileSync(record, 'utf8'));
+  assert.equal(readings.length, pages, 'every page source was read once before any was read again');
+  const ratio = Math.max(...readings.slice(-10)) / chars;
+  t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / chars).toFixed(3)).join(' ')}x of ${(chars / 1048576).toFixed(1)} MiB`);
+  return { ratio, chars, seen };
+}
+for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
+  test(`the command line's pages check retains less than 40% of the decoded sources across its late reads: ${kind}`, { timeout: 300000 }, async (t) => {
+    const { ratio, chars } = await commandLinePageRetention(t, sourceOf);
+    assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
+  });
+}
+
+// The same with a persona in the spec, so the command line opens its pair with the invocation's admission binding (the route a
+// grant-bearing apply takes): the admission's reads and the writes before the pages phase reached the environment, and the pages check
+// still releases each source. Against the same route with the adapter replaced so that it forwards the binding to the ambient pair
+// (helpers/engine-entry-variant.js `ambient-pages`), which admits the same grant but checks pages as a programmatic build does: there the
+// late reads hold most of the sources, so a bound route that fell back to the ambient check fails the case above it.
+for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
+  test(`the command line's pages check retains less than 40% of the decoded sources on the route that admits a grant: ${kind}`, { timeout: 300000 }, async (t) => {
+    const { ratio, chars, seen } = await commandLinePageRetention(t, sourceOf, { personas: [KITCHEN_PLANNER] });
+    assert.ok(seen.some((line) => /^GET \S*\/roles\?/.test(line)), 'the admission read the persona role');
+    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges/.test(line)), 'the admission read the granted table');
+    assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
+    assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
+  });
+}
+test('the route that admits a grant fails the retention limit when its adapter checks pages as the ambient pair does', { timeout: 300000 }, async (t) => {
+  const [kind] = Object.keys(PAGE_KINDS);
+  const { ratio, seen } = await commandLinePageRetention(t, PAGE_KINDS[kind], {
+    personas: [KITCHEN_PLANNER], nodeFlags: ['--require', path.join(__dirname, 'helpers', 'engine-entry-variant.js')], env: { ENGINE_ENTRY_VARIANT: 'ambient-pages' },
+  });
+  assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
+  assert.ok(ratio >= 0.4, `the ambient check held ${ratio.toFixed(2)}x of the sources, under the limit the bound route is held to`);
 });
 
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
@@ -113,12 +220,18 @@ const warmApplyHoldsOneSpec = async () => {
 };
 
 const YOUNG_1MIB = ['--max-semi-space-size=1', '--min-semi-space-size=1'];
-// margin: MiB over the reference's peak for the bounded run; countTimes: young collections at most this many times the reference's.
+// margin: MiB over the reference's peak for the bounded run; countTimes: young collections at most this many times the reference's;
+// totalCount, in its place: young collections at most this many in all.
 const CASES = [
   // A preview renders the spec alone: no request.
   { command: 'preview', input: 'r128', margin: 48, countTimes: 3 },
   // A live plan of 128,000 sample rows reads the environment before it plans.
-  { command: 'live', input: 'r128', margin: 64, countTimes: 25 },
+  // Budget the whole live plan for 128,000 sample rows. The small plan has no sample rows:
+  // cheaper module loading there must not lower this plan's allowance. With 1 MiB
+  // semi-spaces, 1048 is midway between the highest measured fixed count (954) and the
+  // lowest measured unfixed count (1142). Report small and r128-small for diagnosis;
+  // only r128 decides the collection check. The peak-heap check still uses small.
+  { command: 'live', input: 'r128', margin: 64, totalCount: 1048 },
   // A download over an earlier spec that holds a 48 MiB (or, with MEMORY_BUDGET_ALL=1, a 31 MiB) inline web resource reads that file
   // back. The 31 MiB case reads the same path as the 48 MiB one, which fails wherever it does, so by default it is left out.
   ...(process.env.MEMORY_BUDGET_ALL === '1' ? [{ command: 'download', input: 'w31', margin: 64, countTimes: 3 }] : []),
@@ -158,8 +271,9 @@ test('command lines', { concurrency: true }, async (t) => {
     }),
     ...CASES.map(largeSpec),
   ]);
-  function largeSpec({ command, input, margin, countTimes }) {
-    return t.test(`${command} of ${input}: completes within the small reference's peak + ${margin} MiB, at most ${countTimes}x its young collections`, { timeout: 90000 }, async () => {
+  function largeSpec({ command, input, margin, countTimes, totalCount }) {
+    const counts = totalCount ? ` and makes at most ${totalCount} young collections in total` : `, at most ${countTimes}x its young collections`;
+    return t.test(`${command} of ${input}: completes within the small reference's peak + ${margin} MiB${counts}`, { timeout: 90000 }, async (st) => {
       // Only the bounded run needs the reference's peak, so the other two start beside the reference.
       const unbounded = Promise.all([measure({ command, input, traceGc: false }), measure({ command, input, nodeFlags: YOUNG_1MIB })]);
       unbounded.catch(() => {}); // awaited below; a failed reference must not leave its rejection unhandled
@@ -174,6 +288,14 @@ test('command lines', { concurrency: true }, async (t) => {
         assert.equal(run.requests, free.requests);
         assert.deepEqual(run.foreign, []);
         assert.deepEqual(run.leftovers, { temp: [], locks: [] });
+      }
+      if (totalCount) {
+        // Both counts and their difference are printed on a passing run too, so each platform's figures can be read off any run.
+        const figures = `${command} ${input} young collections (${process.platform}, Node ${process.versions.node.split('.')[0]}): ${input}=${counted.youngCollections}, `
+          + `small=${reference.youngCollections}, ${input}-small=${counted.youngCollections - reference.youngCollections}`;
+        st.diagnostic(figures);
+        assert.ok(counted.youngCollections <= totalCount, `${figures}; total limit=${totalCount}, exceeded by ${counted.youngCollections - totalCount}`);
+        return;
       }
       const limit = countTimes * reference.youngCollections;
       assert.ok(counted.youngCollections <= limit, `${counted.youngCollections} young-generation collections (at most ${countTimes} x the reference's ${reference.youngCollections} = ${limit})`);

@@ -798,7 +798,7 @@ test('claim ownership (node): a header list is checked as the copy that is kept 
 // its call at the view's entry first, so the call is claimed (pending) while that code runs. The vendored SDK, real.
 test('claim ownership (node): the SDK\'s own entries hold the call\'s claim while they assemble it — the solution header\'s getter and the URL port of a followed link run with the call pending; each request leaves once', async () => {
   const SDK_NODE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-  const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-ownership-');
   try {
@@ -831,7 +831,7 @@ test('claim ownership (node): the SDK\'s own entries hold the call\'s claim whil
 // no URL port for a followed link, no solution header, no socket; nothing is left pending.
 test('claim ownership (node): an SDK over an entry-checked client, or over a closed view, refuses each call at its entry — no URL port, no header getter, nothing sent (control: an open view sends)', async () => {
   const SDK_NODE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-  const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+  const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
   const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-entry-');
   try {

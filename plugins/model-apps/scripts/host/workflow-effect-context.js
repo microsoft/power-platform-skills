@@ -1,6 +1,6 @@
 'use strict';
 
-// workflow-effect-context.js — the transport side of a declared business rule's or process flow's workflow write.
+// workflow-effect-context.js - the transport side of a declared business rule's or process flow's workflow write.
 //
 // A workflow write cannot be told apart by its URL: a rule body update is
 //   POST /api/data/v9.2/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson
@@ -24,7 +24,7 @@
 // carries it as its `workflowEffect` facet), and which context a request is judged in lives in
 // engine/managed/workflow-effect-context.js, over what it is handed. This module is the Node host's binding: it supplies
 // Node's hashing, tokens, byte decoding and URL parsing. It hands NO ambient context (run-scope-gates.js NO_AMBIENT_SLOT): a
-// request is judged by the context its own scope carries, and one that carries none as a write outside every context — what
+// request is judged by the context its own scope carries, and one that carries none as a write outside every context - what
 // the local route, which never opened one, always got. `runWithWorkflowEffect` keeps its export and refuses RUN_SCOPE_MISSING
 // before `fn` runs, as on a host without async context; a run sends through a view built with `workflowEffectFacets(effect)`.
 

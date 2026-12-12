@@ -14,7 +14,10 @@ const { engineRealm } = require('./helpers/strict-sdk-realms.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { SUPPORTED_KINDS, LIMITS } = require('../../../../../plugins/model-apps/engine/read/solution-inventory.js');
 
-const { engineDir } = registeredEngine();
+// The registered hosting profile has these cells 'later' or 'off' (engine/tests/hosted-scope.test.js); the engine here opens them
+// (helpers/registered-engine.js hostingOn), so the hosted path a later change enables stays proved: safe diagnostics, the same ports.
+const REGISTERED = registeredEngine({ hostingOn: ['customApi.list', 'language.list', 'table.list', 'solution.inspect', 'promotion.plan'] });
+const { engineDir } = REGISTERED;
 
 // Evaluated in the engine realm. `outer.spec()` names the port's asynchronous and synchronous methods; each call is recorded and
 // answered from outside as JSON text (undefined stays undefined). compareNames is the realm's own code-unit order.
@@ -52,7 +55,7 @@ async function sameInRealmAsOnNode({ op, input, methods, answer }) {
   const realms = engineRealm({ root: engineDir });
   const driver = realms.realm.evaluate(`(${composeRead.toString()})`, { filename: 'read-scripts-compose.js', owner: 'driver' })(
     realms.engineApi, realms.bridge.toInner({ spec: () => JSON.stringify(methods), call, callSync, url: urlText }));
-  const { engine: E } = registeredEngine();
+  const { engine: E } = REGISTERED;
   const seen = {};
   for (const profile of ['local', 'hosting']) {
     const nodeCalls = [];
@@ -187,7 +190,7 @@ test('solution.inspect in a bare V8 host reads through the read-only wrapper as 
   const inRealmSdk = realms.realm.evaluate(`(${inspectSdk.toString()})`, { filename: 'inspect-sdk.js', owner: 'driver' });
   const driver = realms.realm.evaluate(`(${composeInspect.toString()})`, { filename: 'inspect-compose.js', owner: 'driver' })(
     realms.engineApi, realms.bridge.toInner({ call: (name, argsText) => Promise.resolve(JSON.stringify(answerGet(JSON.parse(argsText)[0]))) }), inRealmSdk);
-  const onNodeDriver = composeInspect(registeredEngine().engine, { call: (name, argsText) => Promise.resolve(JSON.stringify(answerGet(JSON.parse(argsText)[0]))) }, inspectSdk);
+  const onNodeDriver = composeInspect(REGISTERED.engine, { call: (name, argsText) => Promise.resolve(JSON.stringify(answerGet(JSON.parse(argsText)[0]))) }, inspectSdk);
   const input = JSON.stringify({ solution: 'ContosoCore', includeArtifacts: true });
   for (const profile of ['local', 'hosting']) {
     const onNode = JSON.parse(await onNodeDriver.run(profile, input, true));
@@ -247,7 +250,7 @@ test('spec.writeDoc in a bare V8 host reads the spec and the app\'s roles, and w
   };
   const realms = engineRealm({ root: engineDir });
   const driver = realms.realm.evaluate(`(${composeWriteDoc.toString()})`, { filename: 'write-doc-compose.js', owner: 'driver' })(realms.engineApi, realms.bridge.toInner(outer));
-  const onNodeDriver = composeWriteDoc(registeredEngine().engine, outer);
+  const onNodeDriver = composeWriteDoc(REGISTERED.engine, outer);
   for (const input of [{ specFile: 'app/app-spec.json', envUrl: ORIGIN }, { specFile: 'app/app-spec.json', out: 'docs/plan.md' }]) {
     const text = JSON.stringify(input);
     const onNode = JSON.parse(await onNodeDriver.run('local', text, true));
@@ -324,7 +327,7 @@ test('promotion.plan in a bare V8 host reads the files, then both environments t
   const realms = engineRealm({ root: engineDir });
   const evaluate = (fn, filename) => realms.realm.evaluate(`(${fn.toString()})`, { filename, owner: 'driver' });
   const driver = evaluate(composePromotion, 'promotion-compose.js')(realms.engineApi, realms.bridge.toInner(outer), evaluate(promotionSdk, 'promotion-sdk.js'), evaluate(standInCodec, 'promotion-codec.js'));
-  const onNodeDriver = composePromotion(registeredEngine().engine, outer, promotionSdk, standInCodec);
+  const onNodeDriver = composePromotion(REGISTERED.engine, outer, promotionSdk, standInCodec);
   const input = JSON.stringify({ package: 'pkg.zip', app: 'contoso_Tickets', settings: 'settings.json', requirements: 'requirements.json', acknowledgeNonAtomicImport: true });
   for (const profile of ['local', 'hosting']) {
     const onNode = JSON.parse(await onNodeDriver.run(profile, input, true));

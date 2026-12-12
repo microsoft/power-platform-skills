@@ -104,8 +104,8 @@ function findNewlyUnapprovedRemovals(current, approved) {
 }
 
 function formatNewRemovalDetail(op) {
-  if (op.kind === 'form-field-removal') return `removes field(s): ${op.fields.join(', ')} — not on the list the maker approved (another maker may have added them, or the spec changed since)`;
-  return `drops navigation target(s): ${op.targets.join(', ')} — not on the list the maker approved (another maker may have added them, or the spec changed since)`;
+  if (op.kind === 'form-field-removal') return `removes field(s): ${op.fields.join(', ')} \u2014 not on the list the maker approved (another maker may have added them, or the spec changed since)`;
+  return `drops navigation target(s): ${op.targets.join(', ')} \u2014 not on the list the maker approved (another maker may have added them, or the spec changed since)`;
 }
 
 return { normalizeApprovalRecord, removalRecordFromOps, authorizedFormRemovalMap, findNewlyUnapprovedRemovals, formatNewRemovalDetail };

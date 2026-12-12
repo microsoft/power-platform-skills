@@ -1,13 +1,15 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The retry decisions the command line makes for its writes, held per socket: the same outcome on a real loopback socket, sent
 // through the older helper (host/dataverse-auth.js makeRequest) and through the command line's Node socket (host/node-transport.js),
-// must be sent the same number of times and end the same way, in each of the command line's three retry loops —
+// must be sent the same number of times and end the same way (except where only the Node socket proves a POST was not sent:
+// NOT_SENT_ON_THE_NODE_SOCKET), in each of the command line's three retry loops —
 //   'raw'      host/dataverse-auth.js dataverseRequest (dataverse-request.js and the scripts that send one request);
 //   'policy'   the HTTP client policy (host/sdk-http-client.js createAzHttpClient), as the SDK's callers make it;
 //   'budget'   the same policy with a run's throttle budget (a build's), which hands back a 429 whose wait does not fit.
 // The write methods are the ones a re-send can repeat: a create (POST), a conditional update (PATCH with If-Match), a delete and a
 // publish (PublishXml). What the older socket did is pinned as well (OLD), so a change to the policy shows here as a change and not
-// as a pair that still agrees.
+// as a pair that still agrees. The raw loop's POST cells (create, publish) are the raw request's send rule (engine/transport/
+// answer-evidence.js RAW_REQUEST): sent once, and stopped as an unknown outcome, after any failure or 5xx that does not prove it was not applied.
 //
 // The policy's own idle limits (60 s for a read, 300 s for a write) are its own, so an idle failure is held with a short limit set
 // at the request seam, where the policy hands its `timeout` to the socket: the same limit on both sockets, in every loop.
@@ -109,6 +111,12 @@ function ended(value, origin) {
   return `status ${value.status}`;
 }
 
+// The raw loop's stop for a POST whose outcome is unknown, after one send: a create names its settling read, an action has none.
+const STOPPED = {
+  create: (what) => `1 threw POST outcome unknown (${what}); this attempt was not retried. Settle it with GET accounts(<primary-key>) before resending.`,
+  publish: (what) => `1 threw POST outcome unknown (${what}); this attempt was not retried. No single settling read can be determined; verify the action's effect before resending.`,
+};
+
 const BUDGET = Object.freeze({ fits: (wait) => wait <= 10_000, decline() {}, spend: () => 0, announce() {}, note: () => '' });
 
 async function runCell({ loop, write, socketName, origin, timeout }) {
@@ -138,28 +146,28 @@ async function runCell({ loop, write, socketName, origin, timeout }) {
 // run's budget.
 const OLD = {
   'reset before the answer, then 200': {
-    create: ['2 status 200', '2 status 200', '2 status 200'],
+    create: [STOPPED.create('transport failure'), '2 status 200', '2 status 200'],
     update: ['2 status 200', '1 threw Request failed: {reset} {conditional}', '1 threw Request failed: {reset} {conditional}'],
     delete: ['2 status 200', '1 threw Request failed: {reset}', '1 threw Request failed: {reset}'],
-    publish: ['2 status 200', '1 threw Request failed: {reset}', '1 threw Request failed: {reset}'],
+    publish: [STOPPED.publish('transport failure'), '1 threw Request failed: {reset}', '1 threw Request failed: {reset}'],
   },
   'refused': {
-    create: ['3 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>'],
+    create: [STOPPED.create('transport failure'), '1 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>'],
     update: ['3 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin> {conditional}', '1 threw Request failed: connect ECONNREFUSED <origin> {conditional}'],
     delete: ['3 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>'],
-    publish: ['3 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>'],
+    publish: [STOPPED.publish('transport failure'), '1 threw Request failed: connect ECONNREFUSED <origin>', '1 threw Request failed: connect ECONNREFUSED <origin>'],
   },
   'untrusted certificate': {
-    create: ['3 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}'],
+    create: [STOPPED.create('transport failure'), '1 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}'],
     update: ['3 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted} {conditional}', '1 threw Request failed: {untrusted} {conditional}'],
     delete: ['3 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}'],
-    publish: ['3 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}'],
+    publish: [STOPPED.publish('transport failure'), '1 threw Request failed: {untrusted}', '1 threw Request failed: {untrusted}'],
   },
   'cut off in the body, then 200': {
-    create: ['1 threw Request failed: Response aborted before it completed {post-raw 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}'],
+    create: [STOPPED.create('incomplete response'), '1 threw Request failed: Response aborted before it completed {post-policy 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}'],
     update: ['2 status 200', '1 threw Request failed: Response aborted before it completed {conditional}', '1 threw Request failed: Response aborted before it completed {conditional}'],
     delete: ['2 status 200', '1 threw Request failed: Response aborted before it completed', '1 threw Request failed: Response aborted before it completed'],
-    publish: ['1 threw Request failed: Response aborted before it completed {post-raw 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}'],
+    publish: [STOPPED.publish('incomplete response'), '1 threw Request failed: Response aborted before it completed {post-policy 200}', '1 threw Request failed: Response aborted before it completed {post-policy 200}'],
   },
   '401, then 200': {
     create: ['2 status 200', '2 status 200', '2 status 200'],
@@ -168,16 +176,16 @@ const OLD = {
     publish: ['2 status 200', '2 status 200', '2 status 200'],
   },
   '503, then 200': {
-    create: ['2 status 200', '2 status 200', '2 status 200'],
+    create: [STOPPED.create('HTTP 503'), '2 status 200', '2 status 200'],
     update: ['2 status 200', '2 status 200', '2 status 200'],
     delete: ['2 status 200', '1 status 503', '1 status 503'],
-    publish: ['2 status 200', '1 status 503', '1 status 503'],
+    publish: [STOPPED.publish('HTTP 503'), '1 status 503', '1 status 503'],
   },
   '429 with Retry-After past the 1000th header line, then 200': {
-    create: ['2 status 200', '2 status 200', '2 status 200'],
+    create: ['1 status 429', '2 status 200', '2 status 200'],
     update: ['2 status 200', '2 status 200', '2 status 200'],
     delete: ['2 status 200', '2 status 200', '2 status 200'],
-    publish: ['2 status 200', '1 status 429', '1 status 429'],
+    publish: ['1 status 429', '1 status 429', '1 status 429'],
   },
   'protocol switch': {
     create: ['1 pending', '1 pending', '1 pending'],
@@ -186,11 +194,22 @@ const OLD = {
     publish: ['1 pending', '1 pending', '1 pending'],
   },
   'silent past the idle limit': {
-    create: ['3 threw Request failed: Request timed out', '6 threw Request failed: Request timed out', '6 threw Request failed: Request timed out'],
+    create: [STOPPED.create('transport failure'), '6 threw Request failed: Request timed out', '6 threw Request failed: Request timed out'],
     update: ['3 threw Request failed: Request timed out', '1 threw Request failed: Request timed out {conditional}', '1 threw Request failed: Request timed out {conditional}'],
     delete: ['3 threw Request failed: Request timed out', '1 threw Request failed: Request timed out', '1 threw Request failed: Request timed out'],
-    publish: ['3 threw Request failed: Request timed out', '1 threw Request failed: Request timed out', '1 threw Request failed: Request timed out'],
+    publish: [STOPPED.publish('transport failure'), '1 threw Request failed: Request timed out', '1 threw Request failed: Request timed out'],
   },
+};
+
+// Where the two sockets now part, and why: the Node socket stamps a failure it raised before it handed the request over (a refused
+// connection, a certificate it did not trust) as not sent, and the raw loop sends a POST again only on that stamp; the older socket
+// stamps nothing, so the same failure is an unknown outcome there. Every POST the command line sends raw goes out on the Node socket
+// (dataverse-request.js, add-page-to-solution.js, provision-entities.js); the older socket is left to reads.
+const NOT_SENT_ON_THE_NODE_SOCKET = {
+  'create | refused | raw': '3 threw Request failed: connect ECONNREFUSED <origin>',
+  'publish | refused | raw': '3 threw Request failed: connect ECONNREFUSED <origin>',
+  'create | untrusted certificate | raw': '3 threw Request failed: {untrusted}',
+  'publish | untrusted certificate | raw': '3 threw Request failed: {untrusted}',
 };
 
 async function withPool(jobs, size) {
@@ -202,7 +221,7 @@ async function withPool(jobs, size) {
   return out;
 }
 
-test('every write is sent as often and ends the same on both sockets, in each retry loop, for each outcome', { timeout: 240_000 }, async () => {
+test('every write is sent as often and ends the same on both sockets, in each retry loop, for each outcome, but a raw POST only the Node socket proves was not sent', { timeout: 240_000 }, async () => {
   const cert = makeTestCertificate();
   const tls = https.createServer({ key: cert.key, cert: cert.cert }, (req, res) => res.end('{}'));
   tls.on('tlsClientError', () => {});
@@ -249,7 +268,8 @@ test('every write is sent as often and ends the same on both sockets, in each re
     if (!key.endsWith('| makeRequest')) continue;
     const cell = key.slice(0, -' | makeRequest'.length);
     old[cell] = table[key];
-    if (table[`${cell} | adapter`] !== table[key]) differences.push(`${cell}: makeRequest "${table[key]}", adapter "${table[`${cell} | adapter`]}"`);
+    const adapter = NOT_SENT_ON_THE_NODE_SOCKET[cell] || table[key];
+    if (table[`${cell} | adapter`] !== adapter) differences.push(`${cell}: makeRequest "${table[key]}", adapter "${table[`${cell} | adapter`]}"`);
   }
   const pinned = {};
   for (const [outcome, byWrite] of Object.entries(OLD)) {
@@ -263,7 +283,7 @@ test('every write is sent as often and ends the same on both sockets, in each re
 
 // An upload the server keeps reading past the idle limit: the older socket handed the body to Node in one write, one moment of
 // progress for the idle limit, so it failed as a timeout before an answer, and each loop decided as for any such failure: the raw
-// loop sent it again, the policy re-sent a create and nothing else (with a run's budget the same).
+// loop sent it again (but a POST, which it now stops once), the policy re-sent a create and nothing else (with a run's budget the same).
 test('an upload past the idle limit is sent as often and ends the same on both sockets, in each retry loop', { timeout: 300_000 }, async () => {
   // A fresh server for each cell, and no connection kept: a connection a fast upload has already been through can take a whole
   // body into the operating system's buffers at once, and then the one write completes before the idle limit.
@@ -295,9 +315,9 @@ test('an upload past the idle limit is sent as often and ends the same on both s
     }
   }
   const OLD_UPLOAD = {
-    create: ['3 threw Request failed: Request timed out', '6 threw Request failed: Request timed out', '6 threw Request failed: Request timed out'],
+    create: [STOPPED.create('transport failure'), '6 threw Request failed: Request timed out', '6 threw Request failed: Request timed out'],
     update: ['3 threw Request failed: Request timed out', '1 threw Request failed: Request timed out {conditional}', '1 threw Request failed: Request timed out {conditional}'],
-    publish: ['3 threw Request failed: Request timed out', '1 threw Request failed: Request timed out', '1 threw Request failed: Request timed out'],
+    publish: [STOPPED.publish('transport failure'), '1 threw Request failed: Request timed out', '1 threw Request failed: Request timed out'],
   };
   const old = {};
   const now = {};

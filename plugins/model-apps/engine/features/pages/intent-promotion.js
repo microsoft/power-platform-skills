@@ -3,7 +3,7 @@
 // write (the entry is scripts/promote-intent-pages.js).
 //
 // WHY all-or-nothing: Phase 1.5 dispatches N headless workers and any subset of them can fail. If the orchestrator flipped each page's
-// `source` as that page came back, a partial failure would leave `app-spec.json` half-promoted — some pages claiming a `.tsx` that was
+// `source` as that page came back, a partial failure would leave `app-spec.json` half-promoted - some pages claiming a `.tsx` that was
 // never written, or a page that WAS written still `intent`. Phase 2 then validates under the `deploy` profile and fails, with the spec on
 // disk already corrupted and no clean state to retry from. So every page is validated first, and the spec file is only touched if EVERY
 // page passes.
@@ -24,7 +24,7 @@ function checkPage(files, pageViews, navigationViews, page, absWorkingDir, types
   const key = pageKey(page);
   const file = pageFile(page);
 
-  // Containment check BEFORE any read. `codeFile` is author-editable and, on an edit round-trip, download-derived — so a `../` prefix or
+  // Containment check BEFORE any read. `codeFile` is author-editable and, on an edit round-trip, download-derived - so a `../` prefix or
   // an absolute path would make this read (and then record) a file outside the app folder. The spec is only ever allowed to reference
   // pages inside its own working folder.
   const abs = files.resolveIn(absWorkingDir, file);
@@ -35,7 +35,7 @@ function checkPage(files, pageViews, navigationViews, page, absWorkingDir, types
   if (!files.exists(abs)) return { key, file, problems: ['file was never written'] };
 
   const code = files.readText(abs);
-  // `typescript`: a caller's provider (typescript-provider.js) — the parser is handed the resolved namespace, never the provider as given.
+  // `typescript`: a caller's provider (typescript-provider.js) - the parser is handed the resolved namespace, never the provider as given.
   const { ts = null } = typescriptProviderOptions(typescript).parse;
   const { problems, code: refusalCode } = pageStructure(code, { pageViews, ts });
   // A valid page nested too deeply for the parser is refused with the compile's own code and the page's name, and nothing else is said of
@@ -56,7 +56,7 @@ function checkPage(files, pageViews, navigationViews, page, absWorkingDir, types
   // A call the lexer cannot see is "absent" here, which sends the author looking for a call that is plainly there. A hidden call's token
   // lies after the guess, and the report of the token below names it; only when no token does is the guess named on this line.
   const hidden = declaredNotReferenced.length && !stray.some((r) => r.frontier) ? frontierNote(code, views) : '';
-  if (declaredNotReferenced.length) problems.push(`navigatesTo declares ${declaredNotReferenced.join(', ')} but the code never navigates there${hidden ? ` — ${hidden}` : ''}`);
+  if (declaredNotReferenced.length) problems.push(`navigatesTo declares ${declaredNotReferenced.join(', ')} but the code never navigates there${hidden ? ` \u2014 ${hidden}` : ''}`);
   if (referencedNotDeclared.length) problems.push(`code navigates to ${referencedNotDeclared.join(', ')} which is not in navigatesTo`);
 
   if (stray.length) problems.push(`PAGEREF_ token(s) no navigation rewrite will resolve: ${describePageRefLocations(stray)} (${pageRefAdvice(stray)})`);
@@ -72,7 +72,7 @@ function validatePage(page, absWorkingDir, { typescript } = {}, ports) {
 // `input`: the spec as read (`raw`, mutated here and written back, so unrelated fields and legacy shapes survive the round-trip), its text
 // (`originalText`, for the compare-before-write), its migrated copy (`spec`, to reason about the current shape), the working folder, the
 // spec's path and the staging path beside it. The outcome says what the entry prints and how it exits:
-//   nothing / promoted — `result` for the result line; failed — the report on both streams, exit 3; changed / write-failed — `stderr`, exit 3.
+//   nothing / promoted - `result` for the result line; failed - the report on both streams, exit 3; changed / write-failed - `stderr`, exit 3.
 function promoteIntentPages(input, ports) {
   const { files, pageViews, navigationViews } = takePorts('promoteIntentPages', ports, INTENT_PROMOTION_PORTS.promote);
   const { raw, originalText, spec, workingDir, specPath, tmpPath } = input;
@@ -89,7 +89,7 @@ function promoteIntentPages(input, ports) {
   for (const r of results) {
     const k = files.resolveIn(workingDir, r.file).toLowerCase();
     if (byFile.has(k)) {
-      r.problems.push(`resolves to the same file as page "${byFile.get(k)}" — one page overwrote the other`);
+      r.problems.push(`resolves to the same file as page "${byFile.get(k)}" \u2014 one page overwrote the other`);
     } else byFile.set(k, r.key);
   }
 
@@ -99,7 +99,7 @@ function promoteIntentPages(input, ports) {
     return {
       outcome: 'failed',
       stdout: JSON.stringify({ ok: false, promoted: [], failed }, null, 2) + '\n',
-      stderr: `promotion aborted — ${failed.length} of ${results.length} page(s) failed validation; app-spec.json was NOT modified\n`
+      stderr: `promotion aborted \u2014 ${failed.length} of ${results.length} page(s) failed validation; app-spec.json was NOT modified\n`
         + failed.map((f) => `  - ${f.file}: ${f.problems.join('; ')}`).join('\n') + '\n',
     };
   }
@@ -115,14 +115,14 @@ function promoteIntentPages(input, ports) {
   // Written through a staging file + rename so a crash mid-write cannot truncate the user's spec (a rename replaces an existing
   // destination on POSIX and Windows alike). Compare-and-swap: validating N pages involves N file reads, so a user editing app-spec.json
   // meanwhile would have their change silently overwritten by this stale copy. STAGE FIRST, then re-read and compare in the last instant
-  // before the rename — comparing before the staging write leaves the whole serialize+write window unguarded, the larger of the two. A
+  // before the rename - comparing before the staging write leaves the whole serialize+write window unguarded, the larger of the two. A
   // narrow-window check, not a lock: a write landing between the compare and the rename is still possible. That residual is acceptable
   // because promotion is operator-driven and rerunnable, and the check closes the window that is actually long (page validation).
   try {
     files.writeText(tmpPath, JSON.stringify(raw, null, 2) + '\n');
     if (files.readText(specPath) !== originalText) {
       files.remove(tmpPath);
-      return { outcome: 'changed', stderr: 'app spec changed while pages were being validated; nothing was written — re-run promotion\n' };
+      return { outcome: 'changed', stderr: 'app spec changed while pages were being validated; nothing was written \u2014 re-run promotion\n' };
     }
     files.rename(tmpPath, specPath);
   } catch (e) {

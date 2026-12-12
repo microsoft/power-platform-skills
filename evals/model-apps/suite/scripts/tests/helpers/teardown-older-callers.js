@@ -72,6 +72,7 @@ const WHY = Object.freeze({
   'helpers/replay-plant-child.js': 'the planted schedule replay child (over the lifecycle harness)',
   'helpers/read-recording.js': 'reads a schedule recording (helpers/read-recording.js, from the schedule replays)',
   'helpers/teardown-plan-effects-child.js': 'the teardown-plan effects child (over the app-read replay)',
+  'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
@@ -82,9 +83,10 @@ const IMPORTED = {
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',
-    'helpers/download-oracle.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
+    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
-    'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'sample-insert-once-real-bundle.test.js', 'sdk-options-real-bundle.test.js',
+    'lock-refused-page-publish-real-bundle.test.js', 'push-preview.test.js', 'role-grant-approval.test.js',
+    'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
     'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
@@ -143,6 +145,9 @@ const IMPORTED = {
   ],
   'helpers/teardown-plan-effects-child.js': [
     'teardown-plan-effects.test.js',
+  ],
+  'helpers/cli-sdk-host-probe.js': [
+    'cli-sdk-defaults.test.js',
   ],
 };
 const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));

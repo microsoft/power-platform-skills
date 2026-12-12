@@ -38,4 +38,21 @@ const REFUSALS = [
   { name: 'plain text with the token folded onto several lines', body: `Rejected bearer ${FOLDED}` },
 ];
 
-module.exports = { PARTS, TOKEN, SECRETS, NL, CODE, FOLDED, ESCAPED_INITIALS, REFUSALS, LEADING_N_PARTS, LEADING_N_TOKEN, LEADING_N_SECRETS };
+// Values ANOTHER program printed — pac signs in on its own, so the plugin never obtains them and can know them only by their shape: a JWT (three base64url parts, the first the encoding of a JSON
+// object, so it begins `eyJ`: https://www.rfc-editor.org/rfc/rfc7519#section-3), an opaque value after `Bearer` (a b64token: https://www.rfc-editor.org/rfc/rfc6750#section-2.1) and the key of a storage
+// connection string. Synthetic: nothing here is, or ever was, a credential.
+const SHAPED_JWT_PARTS = [
+  Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url'),
+  Buffer.from('{"note":"synthetic, not a credential"}').toString('base64url'),
+  'syntheticShapedSignatureNotACredential',
+];
+const SHAPED_JWT = SHAPED_JWT_PARTS.join('.');
+const SHAPED_OPAQUE = 'syntheticOpaqueBearerValueNotACredential0123';
+const SHAPED_KEY = Buffer.from('synthetic account key, not a credential').toString('base64');
+// What must not be readable anywhere once a shaped value was printed: each value, and each part of the JWT but its header (`{"alg":"none","typ":"JWT"}` is no secret).
+const SHAPED_SECRETS = [SHAPED_JWT, ...SHAPED_JWT_PARTS.slice(1), SHAPED_OPAQUE, SHAPED_KEY];
+
+module.exports = {
+  PARTS, TOKEN, SECRETS, NL, CODE, FOLDED, ESCAPED_INITIALS, REFUSALS, LEADING_N_PARTS, LEADING_N_TOKEN, LEADING_N_SECRETS,
+  SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS,
+};

@@ -2,27 +2,27 @@
 // Shared structural normalization for an App Spec, used by BOTH validateAppSpec (app-spec.js) and
 // lintAppSpec (spec-lint.js).
 //
-// WHY this exists: both gates run on WORK-IN-PROGRESS specs — lint is the gate an author hits before
+// WHY this exists: both gates run on WORK-IN-PROGRESS specs - lint is the gate an author hits before
 // plan mode, and validate runs on every hand-edited or partially-generated spec. A half-typed
 // collection (`entities: {}`, a `null` left behind after deleting a column, an `appShell.areas` still
 // being reshaped) must produce a structured finding, not a raw TypeError that kills the authoring
 // flow. Both files previously implemented the same coercion verbatim, which is exactly the
-// duplication the plugin's AGENTS.md forbids — and being duplicated, it also drifted.
+// duplication the plugin's AGENTS.md forbids - and being duplicated, it also drifted.
 //
 // TWO RULES, and the second one matters more than it looks:
-//   1. ARRAY-NESS — a known collection that is present but not an array is REPORTED and treated as
+//   1. ARRAY-NESS - a known collection that is present but not an array is REPORTED and treated as
 //      empty, so `for (const x of value)` cannot throw "object is not iterable" and `value.map(...)`
 //      cannot throw "map is not a function".
-//   2. NULL ENTRIES ARE ERRORS, NOT REPAIRS — a null/undefined entry is reported AND replaced with
+//   2. NULL ENTRIES ARE ERRORS, NOT REPAIRS - a null/undefined entry is reported AND replaced with
 //      `{}`. The replacement exists only so the validator can finish and report every OTHER problem
 //      in one pass; it must never make the spec "valid". Normalizing silently was an active hazard:
 //      validateAppSpec checks its own normalized COPY while the caller keeps the ORIGINAL, so a
 //      silently-repaired `appShell.areas: [null]` passed validation and then threw inside the build
-//      — AFTER the solution and data model had already been written to Dataverse. Reporting it keeps
+//      - AFTER the solution and data model had already been written to Dataverse. Reporting it keeps
 //      the failure at the gate, where nothing has been deployed yet.
 //
 // What is deliberately NOT coerced: entries that are strings. Several collections legitimately hold
-// scalars — `views[].columns` (['new_name']), `columns[].options` (['Open','Closed'], which may ALSO
+// scalars - `views[].columns` (['new_name']), `columns[].options` (['Open','Closed'], which may ALSO
 // be objects), `alternateKeys[].columns`, `pages[].dataSources`, and a privilege's `access`. Those
 // are marked `scalar` below and only have their array-ness enforced. A string entry in an OBJECT
 // collection is harmless anyway: property access on a string yields undefined rather than throwing,
@@ -34,8 +34,8 @@
 // flat version silently omitted `views[].filters`, `forms[].tabs`, `pages[].dataSources` and
 // `commands[].buttons[].children`, each of which still crashed lint. Adding a path here is now the
 // single edit required to cover it.
-//   `scalar: true` → enforce array-ness only; entries are legitimately strings.
-//   `children`     → collections nested on each entry of this collection.
+//   `scalar: true` -> enforce array-ness only; entries are legitimately strings.
+//   `children`     -> collections nested on each entry of this collection.
 const COLLECTIONS = {
   entities: { children: { columns: {}, alternateKeys: {}, statusReasons: {} } },
   relationships: {},
@@ -45,16 +45,16 @@ const COLLECTIONS = {
   views: { children: { filters: {}, columns: { scalar: true }, linkEntities: { children: { filters: {} } } } },
   charts: {},
   // A form's generative-page embeds (forms[].genPages) are a list of objects. Each entry's own keys are not listed: an entry's `inputData` is a
-  // free JSON OBJECT handed to the page, and a child listed here would be normalized as a collection — an object there reported as "must be an
+  // free JSON OBJECT handed to the page, and a child listed here would be normalized as a collection - an object there reported as "must be an
   // array" and replaced by []. Unlisted keys pass through as they are; engine/contract/form-page-embeds.js validateFormPageEmbeds checks them.
   forms: { children: { subgrids: {}, events: {}, quickViews: {}, tabs: { children: { sections: {} } }, genPages: {} } },
   commands: { children: { buttons: { children: { children: {} } } } },
   // Business rules and their nested collections. Omitted when `businessRules[]` was introduced, so
   // an object-valued `businessRules`, `conditions` or `actions` reached a raw `for...of` and threw a
-  // TypeError instead of producing a validation error naming the field — the exact failure this map
+  // TypeError instead of producing a validation error naming the field - the exact failure this map
   // exists to prevent.
   businessRules: { children: { conditions: {}, actions: {} } },
-  // Business process flows, for exactly the reason recorded above — and this collection repeated the
+  // Business process flows, for exactly the reason recorded above - and this collection repeated the
   // mistake: an object-valued `businessProcessFlows`, `stages` or `steps` reached the phase's
   // `for...of` and threw `object is not iterable` instead of "must be an array". A flow is edited
   // stage-by-stage while a process is being designed, so a mid-edit object here is realistic.
@@ -70,12 +70,12 @@ const COLLECTIONS = {
   duplicateDetectionRules: { children: { conditions: {} } },
 };
 
-// Root collections that stay ABSENT when the spec does not declare them. An authored list — even an empty one — is what says the spec
+// Root collections that stay ABSENT when the spec does not declare them. An authored list - even an empty one - is what says the spec
 // uses the feature (configuration-artifacts.js hasConfigurationFields: the version-floor warning), so materializing `[]` for every
 // spec would warn about a feature it never mentioned. A malformed value is still reported and replaced by [] (normalizeCollections).
 const OPTIONAL_ROOT_COLLECTIONS = new Set(['environmentVariables', 'connectionReferences', 'customApis', 'duplicateDetectionRules']);
 
-// appShell is an OBJECT at the root (not a collection), so its areas→groups→subAreas chain is walked
+// appShell is an OBJECT at the root (not a collection), so its areas->groups->subAreas chain is walked
 // separately. It is reshaped constantly while navigation is being designed, which makes a non-array
 // at any of its three levels a realistic mid-edit state rather than a pathological one.
 const APP_SHELL_COLLECTIONS = { areas: { children: { groups: { children: { subAreas: {} } } } } };
@@ -123,7 +123,7 @@ function normalizeCollections(owner, descriptors, path, errors) {
 }
 
 // Return `{ spec, errors }` where `spec` is safe to walk with plain `for...of` / `.map()` over any
-// known collection. NEVER mutates the caller's spec — a validator that rewrote its input would
+// known collection. NEVER mutates the caller's spec - a validator that rewrote its input would
 // corrupt the very document the author is still editing.
 //
 // ROOT collections are always materialized as arrays, including absent ones. That is deliberate and

@@ -4,16 +4,16 @@
 // Without the opt-in nothing here runs: a web resource that exists by name is reused untouched and the build only SAYS when
 // its deployed content differs (sdk-build's web-resources phase). With it, the spec's content is the resource's content:
 //   - the row is named by its managed binding first, then by this build's unconfirmed-publication receipt, and only then by
-//     its (platform-unique) name — a name or equal bytes never transfer ownership;
+//     its (platform-unique) name - a name or equal bytes never transfer ownership;
 //   - a row this spec does not manage yet is DISCLOSED before it is first bound or written, even when its bytes already
 //     match: the platform-reported direct dependents of the row (RetrieveDependentComponents) are read completely, and an
-//     answer that cannot be read is an unknown outcome with nothing written or bound — an empty list would claim nothing
+//     answer that cannot be read is an unknown outcome with nothing written or bound - an empty list would claim nothing
 //     else uses the row, which nobody checked;
 //   - an existing row holding a SAVED change nobody published (its saved and published version tokens differ) is not read
 //     for its content or written, whatever approval or receipt it has; a pair that cannot be compared stops too;
 //   - content is written with the SDK's updateWebResource, which PATCHes the row, publishes it inline and reads the
-//     PUBLISHED bytes back; a new resource is created with createWebResource (unique name, no caller id — the SDK cannot
-//     send one — and the id the service acknowledged is the row's id);
+//     PUBLISHED bytes back; a new resource is created with createWebResource (unique name, no caller id - the SDK cannot
+//     send one - and the id the service acknowledged is the row's id);
 //   - when the SDK cannot confirm the publication it throws WEB_RESOURCE_UNVERIFIED with the row id AFTER writing:
 //       { code: 'WEB_RESOURCE_UNVERIFIED', id: '<guid>', message: "... was written, but publishing it failed ..." }
 //     The id is noted in the build's receipt store (web-resource-records.js) at once, and the next run writes the content
@@ -45,7 +45,7 @@ const { sha256 } = require('../../support/hash.js');
 const { decodeBase64 } = require('../../support/base64.js');
 const { encodeUtf8 } = require('../../support/utf8.js');
 const { bytesView, bytesEqual } = require('../../support/bytes.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral, sameODataString } = require('../../contract/odata.js');
 const { collectionRows } = require('../../managed/app-components.js');
 const { runManagedCreate } = require('../../managed/create.js');
 const {
@@ -128,18 +128,18 @@ function readError(code, message) {
 
 /**
  * The reads planning needs, over the SDK's Dataverse client (`provision.dataverse`: `get` answers a non-2xx as a response).
- *   saved(id)     — the row's SAVED layer by id, without content (RetrieveUnpublished: a created row that was never
+ *   saved(id)     - the row's SAVED layer by id, without content (RetrieveUnpublished: a created row that was never
  *                   published is there too): { state: 'present', id, name, type, etag } | { state: 'absent' } | { state: 'unreadable' }
- *   plain(id)     — the row's PUBLISHED layer by id, without content (a plain read): the same shape. A row with no published
+ *   plain(id)     - the row's PUBLISHED layer by id, without content (a plain read): the same shape. A row with no published
  *                   layer answers the documented 404 here.
- *   published(id) — the row's PUBLISHED content by id (a plain read): { state: 'present', content } | absent | unreadable.
- *   byName(name)  — every row of that name, read completely (paged): { state: 'ok', rows: [{ id, name, type, etag }] } | unreadable.
+ *   published(id) - the row's PUBLISHED content by id (a plain read): { state: 'present', content } | absent | unreadable.
+ *   byName(name)  - every row of that name, read completely (paged): { state: 'ok', rows: [{ id, name, type, etag }] } | unreadable.
  * Only the documented "Does Not Exist" 404 (0x80040217) proves a row absent; every other non-2xx proves nothing. `etag` is the
  * row's `@odata.etag` as returned: the version token of the layer that was read (the name lookup reads the published layer):
  *   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype
- *   { "@odata.etag": "W/\"5198\"", "webresourceid": "…", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
+ *   { "@odata.etag": "W/\"5198\"", "webresourceid": "...", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
  *   GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype
- *   { "@odata.etag": "W/\"5197\"", "webresourceid": "…", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
+ *   { "@odata.etag": "W/\"5197\"", "webresourceid": "...", "name": "contoso_/scripts/form.js", "webresourcetype": 3 }
  */
 function webResourceReads(client) {
   const answerOf = async (path) => {
@@ -168,7 +168,7 @@ function webResourceReads(client) {
       // Dataverse stores a web resource emptied by `PATCH { "content": "" }` and published as a null content column; the
       // plain read of that row answers the property WITH the value null (measured live, after the PATCH and PublishXml):
       //   GET /webresourceset(<id>)?$select=webresourceid,content
-      //   { "@odata.etag": "W/\"…\"", "webresourceid": "<id>", "content": null, … }
+      //   { "@odata.etag": "W/\"...\"", "webresourceid": "<id>", "content": null, ... }
       // So `content: null` is the zero-byte value. A row whose answer has NO content property is still unreadable, never
       // "empty": nothing in it says what the published bytes are. Any other type is a malformed answer.
       const has = Object.prototype.hasOwnProperty.call(a.body, 'content');
@@ -180,15 +180,19 @@ function webResourceReads(client) {
     async byName(name) {
       let rows;
       try {
-        rows = await collectionRows(client, `/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '${odataLit(name)}'`, 'web resource lookup', { code: 'WEB_RESOURCE_LOOKUP_UNREADABLE' });
+        // The name goes into the $filter as one encoded literal (odataFilterLiteral): a reserved character in it cannot change the query.
+        rows = await collectionRows(client, `/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq ${odataFilterLiteral(name)}`, 'web resource lookup', { code: 'WEB_RESOURCE_LOOKUP_UNREADABLE' });
       } catch {
         return { state: 'unreadable' };
       }
       const out = [];
       for (const r of rows) {
         if (!r || typeof r.name !== 'string' || !normalizeGuid(r.webresourceid)) return { state: 'unreadable' };
-        // `eq` on a string column is case-insensitive; the name is unique ignoring case.
-        if (r.name.toLowerCase() === String(name).toLowerCase()) out.push({ id: normalizeGuid(r.webresourceid), name: r.name, type: Number(r.webresourcetype), etag: r['@odata.etag'] });
+        // `eq` on a string column is case-insensitive; the name is unique ignoring case. A row of another name answers a question
+        // that was not asked: the lookup cannot be read, never "absent" - an answer read as absent would have the run create a
+        // second resource of the name.
+        if (!sameODataString(r.name, String(name))) return { state: 'unreadable' };
+        out.push({ id: normalizeGuid(r.webresourceid), name: r.name, type: Number(r.webresourcetype), etag: r['@odata.etag'] });
       }
       return { state: 'ok', rows: out };
     },
@@ -198,17 +202,17 @@ function webResourceReads(client) {
 /**
  * The platform-reported DIRECT dependents of a web resource, read completely:
  *   GET /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=<guid>&@p2=61
- *   { "value": [ { "dependentcomponenttype": 60, "dependentcomponentobjectid": "<guid>", … } ], "@odata.nextLink"?: "<same-origin URL>" }
+ *   { "value": [ { "dependentcomponenttype": 60, "dependentcomponentobjectid": "<guid>", ... } ], "@odata.nextLink"?: "<same-origin URL>" }
  * Every continuation is followed (collectionRows; an absolute link goes through the client's same-origin `getAbsolute`). A
  * refusal, a missing `value`, a malformed continuation or an entry without a numeric type and a GUID throws
- * WEB_RESOURCE_DEPENDENTS_UNREADABLE — never a shorter list. Entries are deduplicated by (type, id).
+ * WEB_RESOURCE_DEPENDENTS_UNREADABLE - never a shorter list. Entries are deduplicated by (type, id).
  * These are only the dependencies the platform tracks: a script that loads another by a computed or relative path is not one.
  */
 function readWebResourceDependents(client) {
   return async (id) => {
     const guid = normalizeGuid(id);
     if (!guid) throw readError('WEB_RESOURCE_DEPENDENTS_UNREADABLE', 'the web resource id is not a GUID');
-    const rows = await collectionRows(client, `/RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=${guid}&@p2=${WEB_RESOURCE_COMPONENT_TYPE}`, 'web resource dependents', { code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE' });
+    const rows = await collectionRows(client, `/RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=${guid}&@p2=${WEB_RESOURCE_COMPONENT_TYPE}`, 'web resource dependents', { code: 'WEB_RESOURCE_DEPENDENTS_UNREADABLE', of: `web resource ${guid}` });
     const seen = new Map();
     for (const r of rows) {
       const type = r && r.dependentcomponenttype;
@@ -243,7 +247,7 @@ const isEtag = (t) => typeof t === 'string' && ETAG.test(t);
 
 /**
  * Compare the token already read (`sampled`: { side: 'saved' | 'plain', etag, type }) with the other layer's, read now by id.
- * null — equal; { pending: true } — they differ: a saved change is not published; { unchecked: why } — no answer that can be
+ * null - equal; { pending: true } - they differ: a saved change is not published; { unchecked: why } - no answer that can be
  * compared (a missing or malformed token, a failed read, another row, or the row not found on the second read).
  */
 async function savedChangeStop(reads, id, key, sampled) {
@@ -272,8 +276,8 @@ function disclosure(list) {
  * @param {{ webResource: object, options: object|null, reads: ReturnType<typeof webResourceReads>,
  *           readDependents?: (id: string) => Promise<Array<{componentType: number, objectId: string}>>,
  *           recordedId?: string }} input
- *   options    — webResourceOpts(wr, appDir), or null when the spec's source could not be read;
- *   recordedId — the id this build's receipt store holds for the name (unconfirmed publication), if any.
+ *   options    - webResourceOpts(wr, appDir), or null when the spec's source could not be read;
+ *   recordedId - the id this build's receipt store holds for the name (unconfirmed publication), if any.
  */
 async function planWebResourceUpdate({ webResource, options, reads, readDependents, recordedId }, ctx = {}) {
   const key = lc(webResource && webResource.name);
@@ -299,7 +303,7 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
     const saved = await reads.saved(anchor);
     if (saved.state === 'unreadable') return unknown('web-resource-identity-unreadable', 'the web resource this key names could not be read, so nothing was compared or written');
     if (saved.state === 'absent') {
-      return refuse('web-resource-bound-row-missing', 'the web resource this key is bound to (or this build last wrote) was not found; it is not created again under the same key — repair the binding or the record explicitly');
+      return refuse('web-resource-bound-row-missing', 'the web resource this key is bound to (or this build last wrote) was not found; it is not created again under the same key \u2014 repair the binding or the record explicitly');
     }
     if (lc(saved.name) !== key) return refuse('web-resource-identity-conflict', 'the row this key names now has another name; it is not overwritten or adopted');
     if (wantType !== undefined && saved.type !== wantType) return refuse('web-resource-type-mismatch', 'the row this key names has another web-resource type; a declared resource manages content, not its type');
@@ -324,8 +328,8 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
   plan.receipt = receipt || null;
   plan.options = options;
 
-  // Disclosure first: a row this spec does not manage yet — equal bytes, an approved adoption and a recovered receipt row
-  // included — is never bound or written before its dependents are read completely.
+  // Disclosure first: a row this spec does not manage yet - equal bytes, an approved adoption and a recovered receipt row
+  // included - is never bound or written before its dependents are read completely.
   if (!binding) {
     let list = null;
     if (typeof readDependents === 'function') {
@@ -338,8 +342,8 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
     plan.dependents = disclosure(list);
   }
 
-  // A saved change nobody has published yet — a maker's edit of the content or the label in Power Apps, or a save an earlier
-  // build made and could not publish — must not be overwritten, and must not even be READ for its content first: a read that
+  // A saved change nobody has published yet - a maker's edit of the content or the label in Power Apps, or a save an earlier
+  // build made and could not publish - must not be overwritten, and must not even be READ for its content first: a read that
   // selects `content` of such a row can replace the saved change with a stale copy (measured), which the next publish makes
   // live. So, before the first content read, the row's two version tokens are compared, both read WITHOUT content: the
   // published layer's (the plain row) and the saved layer's (RetrieveUnpublished). One is already in hand (the name lookup
@@ -361,8 +365,8 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
   const wanted = wantedBytes(options);
   plan.desiredSha = bytesSha(wanted);
   const published = await reads.published(plan.id);
-  // The row was found and its tokens compared equal, so a published read that answers no content — or no row: deleted since,
-  // a 404 that is only meaningful with the saved read above — is never taken for anything: nothing is compared or written.
+  // The row was found and its tokens compared equal, so a published read that answers no content - or no row: deleted since,
+  // a 404 that is only meaningful with the saved read above - is never taken for anything: nothing is compared or written.
   if (published.state !== 'present') return unknown('web-resource-content-unreadable', 'the web resource\'s published content could not be read (or the row is gone since it was checked), so it was not compared or written');
   const live = decodeBase64(published.content);
   const liveSha = bytesSha(live);
@@ -389,7 +393,7 @@ async function planWebResourceUpdate({ webResource, options, reads, readDependen
   }
   if (bytesEqual(live, wanted)) {
     plan.action = 'noChange';
-    // Equal bytes bind only an existing binding or an approved adoption — after the disclosure above.
+    // Equal bytes bind only an existing binding or an approved adoption - after the disclosure above.
     plan.bindUnchanged = !!binding || adoptionApproved;
     plan.operations.push(operation({ key, kind: KIND, target: plan.id, action: 'noChange' }));
     return plan;
@@ -422,7 +426,7 @@ function unconfirmedOutcome(result, ctx, plan, id) {
  *   - the read-back answered 200 with other bytes: no cause.
  * The last two are reached only after the SDK's own publish answered success, so no cause is the positive evidence that the
  * publication completed (host/retry-policy.js reads the same distinction). A refused publish proves nothing about the saved
- * layer — the SDK documents a 204 content PATCH whose write was lost when the publish after it was refused under the lock —
+ * layer - the SDK documents a 204 content PATCH whose write was lost when the publish after it was refused under the lock -
  * so it is never confirmed here, however the published layer reads: an unchanged published copy that happens to equal the
  * spec would hide an older saved layer a later publish exposes. Anything that carries a cause, or is not that code, is false.
  */
@@ -437,7 +441,7 @@ function publicationCompleted(err) {
  * ends: the platform answers the emptied row with `content: null`, and the SDK accepts only a string.
  * webResourceReads().published reads null as zero bytes, so one more read settles that case. A publish that completed after
  * this write published whatever the saved layer held, so a published layer that holds exactly the sent bytes leaves nothing
- * pending: the write is confirmed. Anything else — absent, unreadable, other bytes, no reader — is false, and the caller
+ * pending: the write is confirmed. Anything else - absent, unreadable, other bytes, no reader - is false, and the caller
  * keeps the unconfirmed outcome and its receipt exactly as before. A reader that throws is false too: confirmation never
  * turns a write into a failure.
  */
@@ -506,7 +510,7 @@ async function applyCreate(plan, sdk, reads, ctx, result, record) {
       const code = err && typeof err.code === 'string' ? err.code : '';
       if (code === 'WEB_RESOURCE_UNVERIFIED') {
         // The row exists under err.id. When the build's own published read holds the bytes the create sent (a new EMPTY
-        // resource reads back as `content: null`, which the SDK cannot accept), it is a confirmed create of that id — only
+        // resource reads back as `content: null`, which the SDK cannot accept), it is a confirmed create of that id - only
         // after a publish that completed (publicationCompleted); a refused publish keeps the create unconfirmed.
         const id = normalizeGuid(err.id);
         if (id && publicationCompleted(err) && await publishedHolds(reads, id, wantedBytes(plan.options))) {
@@ -534,7 +538,7 @@ async function applyCreate(plan, sdk, reads, ctx, result, record) {
     return result;
   }
   // The SDK may have created and published the row while the port's answer failed or disagreed: possibly written and live.
-  result.unknown.push({ ...refusal(plan.key, serverId ? 'creation-settlement-disagreed' : 'web-resource-write-unknown', 'the web resource create did not settle; it may exist and be published — the next run finds it by name and asks before adopting it'), id: serverId || null, possiblyPublished: true });
+  result.unknown.push({ ...refusal(plan.key, serverId ? 'creation-settlement-disagreed' : 'web-resource-write-unknown', 'the web resource create did not settle; it may exist and be published \u2014 the next run finds it by name and asks before adopting it'), id: serverId || null, possiblyPublished: true });
   return result;
 }
 

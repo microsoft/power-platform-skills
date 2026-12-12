@@ -5,7 +5,7 @@
 // business rule's nodes, a stage and a step keep the id they were written with, so the group binds the whole graph:
 // the root (`bpf`, the workflow GUID), one `bpfStage` record per stage (`stage:<stage key>`) and one `bpfStep` record per
 // step (`step:<stage key>/<step key>`, under its stage). Every id comes from the create catalog BEFORE any local SDK
-// edit or request: the workflow id and stage ids under the flow's id, and a step id under ITS stage's id — the stage
+// edit or request: the workflow id and stage ids under the flow's id, and a step id under ITS stage's id - the stage
 // reserved in the same call (a new stage), or the stage GUID the group holds (a step added to a stage that exists).
 // A retry in a fresh workspace therefore derives the same ids, and a write whose answer was lost is proved at them.
 // The group's consumer state keeps the declaration, what it applied (by key) and the flow's stored backing table
@@ -25,7 +25,7 @@
 // substituted or missing child id is `create-completion-required` whether or not the POST was acknowledged, and
 // nothing is bound. Any change to a flow that already exists refuses before any workflow request with
 // `workflow-edit-refused` unless `opts.workflowConditionalEdits` is on. With the switch, an Active flow is edited as
-// three effects — Draft, body, Active — each conditioned on the version its own proof read returned (an Active
+// three effects - Draft, body, Active - each conditioned on the version its own proof read returned (an Active
 // flow's SDK push is a `$batch` the effect gate cannot read whole, so it is never sent); a state-only change is ONE
 // conditional state write with no definition push. The gate also holds on every recovery path: with the switch off a
 // re-run may prove by reading that an earlier write landed, but it sends nothing to an existing flow. A declaration
@@ -60,8 +60,9 @@ const ARTIFACT = 'bpf';
 const PROOF_SCHEMA = 'bpf/declared-1';
 const DEFAULT_ORDER = 100;
 const { lc, tableOf, nonempty, validateDeclaredBpf } = require('../../contract/bpf-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The PATCH body the SDK sends for a Draft flow's push is these fields of the prepared record, when defined (measured
-// with the vendored bundle: GET workflows(<id>)?$select=…, then PATCH workflows(<id>) with exactly these keys).
+// with the vendored bundle: GET workflows(<id>)?$select=..., then PATCH workflows(<id>) with exactly these keys).
 const PATCH_FIELDS = ['xaml', 'name', 'description', 'processorder'];
 const EDIT_REFUSED_REMEDY = 'A declared process flow can be created and adopted read-only; changing one that already exists stays off until '
   + 'conditional writes are enabled, because a local lock cannot stop another session changing the flow between the read and the write. '
@@ -81,12 +82,12 @@ const stepLocator = (sk, k) => `step:${sk}/${k}`;
 
 /*
  * The vendored SDK keeps a fetched flow's XAML as a parsed tree on `art.bag.xaml`: the document element's attributes
- * and children, `{ a: [[name, value], …], c: [child, …] }`, where a child is an element `{ n, a, c }` (or `{ i, node }`
- * around one) and text is `{ n: '#text', … }`. A linear flow the SDK writes (and a maker's linear flow) is, with text
+ * and children, `{ a: [[name, value], ...], c: [child, ...] }`, where a child is an element `{ n, a, c }` (or `{ i, node }`
+ * around one) and text is `{ n: '#text', ... }`. A linear flow the SDK writes (and a maker's linear flow) is, with text
  * omitted:
  *   x:Members > x:Property*                       this:XrmWorkflow<id>.InputEntities|CreatedEntities > InArgument
  *   mva:VisualBasic.Settings                      mxswa:Workflow > one EntityComposite:
- *   mxswa:ActivityReference AssemblyQualifiedName="Microsoft.Crm.Workflow.Activities.EntityComposite, …"
+ *   mxswa:ActivityReference AssemblyQualifiedName="Microsoft.Crm.Workflow.Activities.EntityComposite, ..."
  *     mxswa:ActivityReference.Properties
  *       sco:Collection x:Key=Variables (empty)    sco:Collection x:Key=Activities > StageComposite*
  *       x:Null|x:String x:Key=RelationshipName, AttributeName      x:Boolean x:Key=IsClosedLoop
@@ -95,8 +96,8 @@ const stepLocator = (sk, k) => `step:${sk}/${k}`;
  *   StepComposite  > Properties: Variables (empty), Activities > Sequence > mcwb:Control*,
  *                                StepLabels > mcwo:StepLabel*, ProcessStepId, IsProcessRequired
  *   mcwb:Control   > mcwb:Control.<property> > InArgument > Literal | x:Null
- * Anything else — another activity in any Activities collection, a stage action, a condition, a Variables entry, an
- * unknown property — is a shape this module does not manage. The check is an allowlist: what it does not name refuses.
+ * Anything else - another activity in any Activities collection, a stage action, a condition, a Variables entry, an
+ * unknown property - is a shape this module does not manage. The check is an allowlist: what it does not name refuses.
  *
  * A control step is recognised by its structure (a `Sequence` whose only children are `mcwb:Control` activities), not
  * by its DisplayName: the SDK and the designer write "ControlStep4", but the name is presentation only and a maker may
@@ -119,8 +120,8 @@ const COMPOSITE_PROPS = {
 const xNode = (c) => (c && c.node) || c;
 const xElements = (n) => ((n && n.c) || []).map(xNode).filter((c) => c && typeof c.n === 'string' && !c.n.startsWith('#'));
 const xAttr = (n, k) => { const hit = ((n && n.a) || []).find((p) => Array.isArray(p) && p[0] === k); return hit ? String(hit[1]) : null; };
-// The attributes that carry a value. `#…` keys are the SDK's own bookkeeping (e.g. `#empty` on a self-closing element)
-// and `xmlns…` keys declare namespaces; neither is a value of the flow.
+// The attributes that carry a value. `#...` keys are the SDK's own bookkeeping (e.g. `#empty` on a self-closing element)
+// and `xmlns...` keys declare namespaces; neither is a value of the flow.
 const xValueAttrs = (n) => ((n && n.a) || []).filter((p) => Array.isArray(p) && !String(p[0]).startsWith('#') && !/^xmlns(:|$)/.test(String(p[0])));
 // The concatenated text directly inside an element. A text node is `{ n: '#text', a: [['#text', value]] }`.
 const xText = (n) => ((n && n.c) || []).map(xNode).filter((c) => c && c.n === '#text').map((c) => xAttr(c, '#text') || '').join('');
@@ -147,15 +148,15 @@ function contentError(el) {
 // A control's own attributes: its identity and flags, and the four arguments the designer may also write inline.
 const CONTROL_FLAGS = new Set(['ControlId', 'IsSystemControl', 'IsUnbound', 'SystemStepType']);
 const CONTROL_ARGS = new Set(['ClassId', 'ControlDisplayName', 'DataFieldName', 'Parameters']);
-// In attribute form a XAML argument value is a literal unless it opens an expression (`[…]`, Visual Basic) or a markup
-// extension (`{…}`, including the `{}` escape); `{x:Null}` is the one extension that is a plain null.
+// In attribute form a XAML argument value is a literal unless it opens an expression (`[...]`, Visual Basic) or a markup
+// extension (`{...}`, including the `{}` escape); `{x:Null}` is the one extension that is a plain null.
 const isPlainArgText = (v) => v === '{x:Null}' || !/^\s*[[{]/.test(v);
 
 /**
  * Why a control's argument is not a supported form; null when it is. The supported forms are:
  *   <mcwb:Control.P />                                                       no value
  *   <mcwb:Control.P><InArgument x:TypeArguments="T" /></mcwb:Control.P>      an empty argument
- *   <mcwb:Control.P><InArgument x:TypeArguments="T"><Literal x:TypeArguments="T" Value="…" /></InArgument></…>
+ *   <mcwb:Control.P><InArgument x:TypeArguments="T"><Literal x:TypeArguments="T" Value="..." /></InArgument></...>
  *   <mcwb:Control.P><InArgument x:TypeArguments="T"><x:Null /></InArgument></mcwb:Control.P>
  * Text in the argument (an expression), any other value activity, a second value or argument, or an attribute outside
  * these is not a form this module manages.
@@ -272,7 +273,7 @@ function compositeError(el, kind) {
 function projectBpf(art) {
   // The SDK's stages and steps are a lossy view of the XAML: an activity it does not model (a stage action, a workflow
   // step, an opaque Sequence) is kept in the artifact's retained XAML and pushed back unchanged. The retained tree is
-  // checked against the linear stage/step shape first, so no write — a metadata-only edit or an adoption included —
+  // checked against the linear stage/step shape first, so no write - a metadata-only edit or an adoption included -
   // can be built on a flow that carries anything else.
   const xamlError = xamlShapeError(art && art.bag && art.bag.xaml);
   if (xamlError) return { unsupported: xamlError };
@@ -464,7 +465,7 @@ async function settleBpf(hands, input, runFeature = null) {
   async function readBody(id, privately) {
     await guard.assertClean(id);
     try {
-      const art = privately ? await privately() : (await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true }), await sdk.getArtifact(ARTIFACT, id));
+      const art = privately ? await privately() : (await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true }), await familiesOf(sdk).session.getArtifact(ARTIFACT, id));
       if (!art) return { missing: true };
       const view = projectBpf(art);
       if (view.unsupported) throw coded('bpf-shape-unsupported', `${label}: ${view.unsupported}; this shape is not managed (nothing is changed)`);
@@ -543,7 +544,7 @@ async function settleBpf(hands, input, runFeature = null) {
   // stages again, and the edit must still end Active.
   async function stageEdit(id, view, map, baseStatus = view.status) {
     guard.noteStaged(id);
-    const stagesNow = async () => ((await sdk.getArtifact(ARTIFACT, id)) || {}).stages || [];
+    const stagesNow = async () => ((await familiesOf(sdk).session.getArtifact(ARTIFACT, id)) || {}).stages || [];
     if (flow.stages !== undefined) {
       for (let i = 0; i < flow.stages.length; i += 1) {
         const st = flow.stages[i];
@@ -583,7 +584,7 @@ async function settleBpf(hands, input, runFeature = null) {
   }
   async function prepared(id, desiredStatus, mode, made) {
     // The SDK's public prepared push: writes nothing, and hands back (frozen) exactly the record `pushPrepared` will send,
-    // the version it is conditioned on, and the SDK's own parse of that record — the projection a fresh read must give
+    // the version it is conditioned on, and the SDK's own parse of that record - the projection a fresh read must give
     // back (its status is kept apart, savedShaOf). `pushPrepared` refuses, typed and before sending, if the workspace copy
     // changed after this.
     // A private preparation (`made`, a reclaim's) hands back only the projection: no record, body or version leaves its workspace.
@@ -674,7 +675,7 @@ async function settleBpf(hands, input, runFeature = null) {
 
   /**
    * Prove this attempt's own create by reading (never by sending it again), then complete its own activation. The
-   * activation needs no edit switch — the row is the one this exact attempt created — and is held to the version of the
+   * activation needs no edit switch - the row is the one this exact attempt created - and is held to the version of the
    * read that proved it (activateOwnCreate: If-Match; a maker's change in between is never undone or activated). A
    * create no answer acknowledged is not known to be this build's: it is neither activated nor bound without the flow's
    * typed adoption approval (`managed-adoption-required`, the attempt kept).
@@ -839,7 +840,7 @@ async function settleBpf(hands, input, runFeature = null) {
     let atId;
     for (;;) {
       try {
-        sameName = await sdk.queryRecords('workflow', { select: ['workflowid'], filter: bpfFilter(flow.name, table), paginate: true });
+        sameName = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: bpfFilter(flow.name, table), paginate: true });
         atId = await readVersion(id);
         break;
       } catch (err) {
@@ -869,7 +870,7 @@ async function settleBpf(hands, input, runFeature = null) {
   }
 
   // The platform names a flow's backing table from its name alone (bpfUniqueName: "new_" and the name lower-cased, only letters and digits kept),
-  // whatever its table, so another process flow deriving the same name — another app's, or one on another table — holds it, and the create is
+  // whatever its table, so another process flow deriving the same name - another app's, or one on another table - holds it, and the create is
   // answered HTTP 400 "BPF entity with this name already exists", which does not prove it never started: the flow could neither be sent again nor
   // dropped. That flow is read first and the create is not sent (a task flow has a backing table too, so any category 4 definition counts):
   //   GET workflows?$select=workflowid,name,primaryentity&$filter=<a definition: category 4, type 1> and uniquename eq 'new_ticketflow'
@@ -877,7 +878,7 @@ async function settleBpf(hands, input, runFeature = null) {
     const backing = bpfUniqueName(flow.name);
     let holders;
     try {
-      holders = await sdk.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity', 'businessprocesstype'], filter: bpfBackingFilter(backing), paginate: true });
+      holders = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'name', 'primaryentity', 'businessprocesstype'], filter: bpfBackingFilter(backing), paginate: true });
     } catch (err) {
       throw coded('create-identity-unverified', `${label}: whether another process flow holds its backing table ${backing} could not be read, so it is not created`, { cause: err });
     }
@@ -909,8 +910,8 @@ async function settleBpf(hands, input, runFeature = null) {
   }
 
   // The bytes this attempt's completion may add to the store (runManagedFeature `completionBytes`; see
-  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them — the root, stage and step
-  // records, the proof (twice: the saved proof is noted on the attempt as well), the consumer state — plus the original
+  // workflow-drive completionBytesFor): the parts its commit adds as finalProof builds them - the root, stage and step
+  // records, the proof (twice: the saved proof is noted on the attempt as well), the consumer state - plus the original
   // declaration and the expected proof. The consumer state keeps the flow, what was applied, the backing table name
   // and the stage map; what was applied is a projection of the proved row, which the final proof requires to be the one
   // this plan sends or keeps (`proved`, by hash), so that projection and the map's keys bound it.
@@ -1070,7 +1071,7 @@ async function settleBpf(hands, input, runFeature = null) {
   /**
    * Recovery of an attempt with no committed group: a create, or a read-only adoption. Only the attempt's own CREATE
    * may continue as a create, and only by proving it (resumeCreate is what sends a create again, when the row is
-   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof — what
+   * proved absent). The discriminator is positive: no base generation, no base observation, no base proof - what
    * expectedOf records for a create and never for an adoption. Neither "not committed" nor "the row is absent" is
    * creation authority: an adoption whose row is gone stops, nothing created.
    */

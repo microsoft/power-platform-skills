@@ -221,7 +221,7 @@ function acknowledgeQuarantines(workspaceDir, raw) {
 }
 
 /**
- * Teardown's guard: refuses any receipt evidence at all except an empty valid receipt — an open or deferred unit, an invalid,
+ * Teardown's guard: refuses any receipt evidence at all except an empty valid receipt - an open or deferred unit, an invalid,
  * unreadable or unknown file, an incomplete or complete quarantine and its archive (configuration-create-state.js
  * assertConfigurationCreateWorkspaceClearable). A build's quarantine acknowledgment is not accepted here. Throws the
  * BuildHalt; `dir` may be the isolated folder a workspace clear is about to remove.

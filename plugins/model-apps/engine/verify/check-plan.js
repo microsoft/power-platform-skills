@@ -14,7 +14,7 @@ const VERIFY_CONCURRENCY = 4;
 // always been reported in, whatever order the reads answered in. The pool is mapLimit (engine/support/map-limit.js),
 // the limiter every other bounded fan-out of this plugin uses, with its `firstInOrder` rule: tasks START in
 // list order, nothing starts once one has failed, and the failure that is thrown is the one of the
-// lowest-numbered task — the error a pass that ran them one after another would have met first.
+// lowest-numbered task - the error a pass that ran them one after another would have met first.
 //
 // A task may wait for an EARLIER one (a promise `section`/`each` returned). That cannot deadlock: tasks start
 // in order, so everything a task waits for has already started.
@@ -46,18 +46,18 @@ function makeCheckPlan(concurrency) {
   // item's index in the list, so the loop a section already has runs unchanged over its one item.
   const each = (items, fn) => handled(Promise.all(Array.from(items, (item, index) => section((buffers) => fn(buffers, [item], index)))));
   // A slow read that depends on no check's answer can be started WITH the pass instead of after the checks
-  // listed before it. It is a task of its own, listed first, that reports nothing — so the report is
+  // listed before it. It is a task of its own, listed first, that reports nothing - so the report is
   // unchanged and it is one of the `concurrency` reads in flight like any other. `fn` must not throw: the
   // check that consumes its answer (`consumer`, the promise its `section` returned) throws it, in that check's own
   // place in the report. One read at a time there is nothing to overlap, so `fn` runs where its consumer first
-  // asks — the original read order.
+  // asks - the original read order.
   //
   // It is also a read the pass stops waiting for once a check LISTED BEFORE ITS CONSUMER has failed (`unlessFailed`).
   // The pass throws the failure of the lowest-numbered task, so after that the consumer cannot change what is thrown
-  // whatever it reports — and the read can be slow as far as this pass is concerned (it is a run of requests to the
+  // whatever it reports - and the read can be slow as far as this pass is concerned (it is a run of requests to the
   // environment, which the pass cannot cancel), so draining it would turn a failure that used to be immediate into a
   // hang. A check listed AFTER the consumer is another matter: the consumer's own failure outranks it, and the
-  // pass must still throw that one, as it did when the checks ran one after another — so a failure there does not
+  // pass must still throw that one, as it did when the checks ran one after another - so a failure there does not
   // end the wait. A read the pass gave up on is left to finish, or hang, on its own; `abandonedReads()` says there
   // was one, so that whoever started it can end it.
   let lowestFailure = Infinity;

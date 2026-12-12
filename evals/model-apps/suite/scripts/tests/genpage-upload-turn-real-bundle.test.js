@@ -506,28 +506,28 @@ test('REAL BUNDLE: what a run is, read again under the pages lease, refuses it w
   assert.strictEqual(second.turnId, TURN);
   assert.deepStrictEqual({ writes: server.writes().length, appWrites: app.state.writes.length, publishes: app.state.publishAttempts, messages: server.messagesOf(first.pageId).length }, before, 'nothing sent');
 });
-// ── A turn bound while the retired v1 SDK compiled pages ──
+// ── A turn bound while the retired single-file SDK compiled pages ──
 
-// The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded it while the
-// plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-v1-slice-trail.json, which is checked below.
-const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
+// The sha256 of the retired single-file SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded it while the
+// plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-route-trail.recorded.json, which is checked below.
+const RETIRED_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(VENDOR, file), 'utf8'));
 
-test('the retired v1 bundle\'s digest the engine recognises is the one recorded when that bundle was vendored', () => {
-  const recorded = require('./fixtures/sdk-v1-slice-trail.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
+test('the retired single-file bundle\'s digest the engine recognises is the one recorded when that bundle was vendored', () => {
+  const recorded = require('./fixtures/sdk-route-trail.recorded.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
   assert.ok(recorded, 'the slice trail records the retired bundle\'s digest');
-  assert.strictEqual(RETIRED_V1_SHA256, recorded[1]);
+  assert.strictEqual(RETIRED_BUNDLE_SHA256, recorded[1]);
   const engine = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'compiler-identity.js'), 'utf8');
-  assert.deepStrictEqual(engine.match(/const RETIRED_V1_BUNDLE_SHA256 = '([0-9a-f]{64})';/).slice(1), [RETIRED_V1_SHA256]);
+  assert.deepStrictEqual(engine.match(/const RETIRED_BUNDLE_SHA256 = '([0-9a-f]{64})';/).slice(1), [RETIRED_BUNDLE_SHA256]);
 });
 
-// The plugin that vendored the v1 bundle answered a retry of such a turn GENPAGE_TURN_STATE_INCOMPLETE only while it could read the bundle's provenance
+// The plugin that vendored the retired single-file bundle answered a retry of such a turn GENPAGE_TURN_STATE_INCOMPLETE only while it could read the bundle's provenance
 // (scripts/vendor/PROVENANCE.json) and found this digest in it; with that file locked by another process, deleted, malformed or naming another digest it
 // answered GENPAGE_TURN_ID_REUSED ("give the same request again to retry it"). Neither wrote the page. Now the digest is a literal and that file is
 // never read, so every one of those cases gets the one answer: the record is incomplete, look before a new turn id. Each case makes the file
 // "exist" for this process only (fs is answered for that one path), so nothing is written to the plugin.
-test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same diagnosis — nothing written, the record kept — whether or not any v1 provenance file exists, reads or holds that digest', async () => {
+test('REAL BUNDLE: a retried create bound under the retired single-file SDK gets the same diagnosis — nothing written, the record kept — whether or not any retired provenance file exists, reads or holds that digest', async () => {
   const { normalizeTurnRequest, makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   const { vendoredCompiler } = require('../../../../../plugins/model-apps/scripts/host/genpage-compiler-identity.js');
   const created = [];
@@ -544,24 +544,24 @@ test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same
   assert.ok(first.ok === false && first.pageId && first.turn && first.turn.id === TURN, `an unfinished create under the turn: ${JSON.stringify(first)}`);
   server.failOn = undefined;
 
-  // Bind the same request as the plugin did while the v1 SDK compiled pages. The request is the one this create sent: hashed under the compiler it
+  // Bind the same request as the plugin did while the retired single-file SDK compiled pages. The request is the one this create sent: hashed under the compiler it
   // ran on, it is exactly what the record holds, so hashed under the retired bundle it is the record that plugin would have left.
   assert.strictEqual(created.length, 1);
   const bound = JSON.parse(fs.readFileSync(record(), 'utf8'));
   const requestUnder = (compilerIdentity) => normalizeTurnRequest({ operation: 'create', environment: INSTANCE, args: created[0], compilerIdentity }).requestSha256;
   assert.strictEqual(requestUnder(vendoredCompiler(readVendorJson).bundledCompilerIdentity()), bound.requestSha256, 'the request is reproduced exactly');
   const ts = readVendorJson(path.join('typescript', 'PROVENANCE.json'));
-  const underV1 = requestUnder({ kind: 'bundled', sdkBundleSha256: RETIRED_V1_SHA256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 });
-  const text = `${JSON.stringify(makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: underV1, effectiveInputsSha256: bound.effectiveInputsSha256 }))}\n`;
+  const requestUnderRetiredCompiler = requestUnder({ kind: 'bundled', sdkBundleSha256: RETIRED_BUNDLE_SHA256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 });
+  const text = `${JSON.stringify(makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: requestUnderRetiredCompiler, effectiveInputsSha256: bound.effectiveInputsSha256 }))}\n`;
   fs.writeFileSync(record(), text);
 
-  const v1Provenance = path.join(VENDOR, 'PROVENANCE.json');
-  assert.ok(!fs.existsSync(v1Provenance), 'the v1 provenance is not vendored');
+  const retiredProvenance = path.join(VENDOR, 'PROVENANCE.json');
+  assert.ok(!fs.existsSync(retiredProvenance), 'the retired bundle\'s provenance is not vendored');
   const stock = (digest) => JSON.stringify({ commit: '0eef55f8c2d0fb3c696734511e9eecaf695effac', bundleSha256: digest });
-  const locked = () => { throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${v1Provenance}'`), { code: 'EBUSY', errno: -4082, syscall: 'open', path: v1Provenance }); };
+  const locked = () => { throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${retiredProvenance}'`), { code: 'EBUSY', errno: -4082, syscall: 'open', path: retiredProvenance }); };
   const cases = [
     ['absent', null],
-    ['readable, this digest', () => stock(RETIRED_V1_SHA256)],
+    ['readable, this digest', () => stock(RETIRED_BUNDLE_SHA256)],
     ['readable, another digest', () => stock('a'.repeat(64))],
     ['malformed', () => '{"bundleSha256":'],
     ['locked by another process', locked],
@@ -571,7 +571,7 @@ test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same
   const names = ['readFileSync', 'openSync', 'existsSync', 'statSync', 'accessSync'];
   const real = Object.fromEntries(names.map((name) => [name, fs[name]]));
   for (const [label, contents] of cases) {
-    const isIt = (file) => typeof file === 'string' && path.resolve(file).toLowerCase() === v1Provenance.toLowerCase();
+    const isIt = (file) => typeof file === 'string' && path.resolve(file).toLowerCase() === retiredProvenance.toLowerCase();
     if (contents) {
       fs.readFileSync = (file, ...rest) => (isIt(file) ? (touched.push(label), contents()) : real.readFileSync(file, ...rest));
       fs.openSync = (file, ...rest) => (isIt(file) ? (touched.push(label), contents(), real.openSync(file, ...rest)) : real.openSync(file, ...rest));
@@ -588,7 +588,7 @@ test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same
     assert.deepStrictEqual({ writes: server.writes().length, pages: server.state.projects.size, published: server.published.length, appWrites: app.state.writes.length }, before, `${label}: nothing written`);
     assert.strictEqual(fs.readFileSync(record(), 'utf8'), text, `${label}: the record is left exactly as it was`);
   }
-  assert.deepStrictEqual(touched, [], 'the v1 provenance is never looked for');
+  assert.deepStrictEqual(touched, [], 'the retired bundle\'s provenance is never looked for');
   const [, answer] = answers[0];
   assert.ok(answer.ok === false && answer.code === 'GENPAGE_TURN_STATE_INCOMPLETE' && answer.outcome === 'nothing' && answer.turnId === TURN, JSON.stringify(answer));
   assert.match(answer.error, /retired v1 SDK/);

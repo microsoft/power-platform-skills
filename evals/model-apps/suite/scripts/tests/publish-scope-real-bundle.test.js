@@ -907,8 +907,8 @@ function formsOutOfTheApp(p, table) {
   assert.ok(![...forms].some((id) => p.org.components.some((c) => c.objectid === id)), `the app holds no form of ${table}`);
 }
 // The read of the Main forms of one table that resolves the spec's `app.mainForms` names:
-//   GET /systemforms?$select=formid,name,formactivationstate&$filter=objecttypecode eq 'contoso_item' and type eq 2
-const readsMainFormCatalog = (c) => c.method === 'GET' && /^\/systemforms\?\$select=formid,name,formactivationstate&\$filter=objecttypecode eq '[a-z_]+' and type eq 2$/.test(c.path);
+//   GET /systemforms?$select=formid,name,formactivationstate,objecttypecode&$filter=objecttypecode eq 'contoso_item' and type eq 2
+const readsMainFormCatalog = (c) => c.method === 'GET' && /^\/systemforms\?\$select=formid,name,formactivationstate,objecttypecode&\$filter=objecttypecode eq '[a-z_]+' and type eq 2$/.test(c.path);
 
 test('the fast route over a navigation a maker took a table out of does not publish that table: its push adds no form of it, and the app holds none', async (t) => {
   const p = pageScenario(t);

@@ -3,7 +3,7 @@
 // `holdEpoch`). A write gate checks, just before a request leaves, that the attempt it was marked for is still sending in
 // the epoch it was marked under. A check made by rereading the file is a pre-check: another run can claim the attempt
 // between that read and the socket. Holding the record lease (record-lease.js) from the check through the port call closes
-// that gap — another build of this workspace cannot claim the attempt while the request is being handed to the port —
+// that gap - another build of this workspace cannot claim the attempt while the request is being handed to the port -
 // and releasing it as soon as the port call returns keeps the lease from being held while the reply is awaited.
 // In a module of its own so the store's file stays within its size budget; it reads the file the way the store does.
 
@@ -21,8 +21,8 @@ const HELD = new Set();
 // writes (engine/build/managed-lifecycle.js), never stored. Why not the handle alone: two invocations of one group share
 // the build's latched handle, so a second one's write for the same attempt would read as the first's own. For each attempt
 // claimed with a key and a real epoch: { key, at: the revision its own last write left }. A write keeps it only when it is
-// made with that key, for the attempt (spends for it), and directly follows it under the lease; every other write —
-// unkeyed, another key's, another process's, another attempt's — loses it for good: neither a refresh nor a later write
+// made with that key, for the attempt (spends for it), and directly follows it under the lease; every other write -
+// unkeyed, another key's, another process's, another attempt's - loses it for good: neither a refresh nor a later write
 // with the key arms it again (only a new claim does). Kept in memory, never in the file, because it witnesses what this
 // invocation wrote, which no file another process can write could vouch for.
 const WITNESS = new WeakMap();
@@ -51,7 +51,7 @@ const witnessedAt = (ctx, token, key, revision) => { const w = (WITNESS.get(ctx)
 // a mark written then would hold a stale dispatch token another invocation can neither send nor settle. So the mark's own
 // change, under the record lease it writes in, rereads the file and proves the claim there (`fenced` for the witness, `owns`
 // for the attempt): a stale claim writes nothing. A keyed mark with a missing or malformed claim, or a claim without a key,
-// is refused (`refuse(why)`, a typed store error) — never taken for the unkeyed mark of the older apply route, which holds
+// is refused (`refuse(why)`, a typed store error) - never taken for the unkeyed mark of the older apply route, which holds
 // no claim at all. Each field is read once, so a claim object that answers differently on a second read changes nothing.
 function markClaim(key, claim, refuse) {
   const token = claim !== null && typeof claim === 'object' ? claim.token : undefined;
@@ -69,10 +69,10 @@ function markClaim(key, claim, refuse) {
 // observation): a rule or process-flow create of a new root the RELEASED plugin marked sending unobserved, which the engine read
 // absent by its reserved id and planned again identically. Why a claim is needed at all: with no window the attempt has no epoch,
 // so a keyed mark of its effects has no claim to carry and is refused, and the create could never be finished on the engine route.
-// The observation is the file's fingerprint (managed-activation-reclaim.js) taken BEFORE that absence read; anything written since —
-// a rival's claim, the release's own late mark, a change undone — moved it, and the claim is refused (`conflict`) with nothing
+// The observation is the file's fingerprint (managed-activation-reclaim.js) taken BEFORE that absence read; anything written since -
+// a rival's claim, the release's own late mark, a change undone - moved it, and the claim is refused (`conflict`) with nothing
 // written, never observed again in this invocation. Then the shape, on the record reread under the lease (`resumable`: the store's
-// resumableCreate): otherwise `pending`. The window opens possibly sent — `possible: 1`, the release's own uncounted send — never at
+// resumableCreate): otherwise `pending`. The window opens possibly sent - `possible: 1`, the release's own uncounted send - never at
 // zero: a zero would let a not-started answer to the NEW send, or no send at all, read as proof that nothing was ever carried out
 // (attemptProvenUnsent), and unlock a continue or a retirement over a create that may still land. Only a keyed claim opens it: the
 // engine's own, whose witness then guards its sends; an older route's or any caller's unkeyed mark is refused with nothing written.

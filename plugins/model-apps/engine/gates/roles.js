@@ -1,6 +1,6 @@
 'use strict';
 // The client roles a write operation's root (write-root.js) mints connections for, each with the credential audience it is
-// signed for, the methods it may send, the ones it sends exactly once and — for every role but the main one — the RESOURCES
+// signed for, the methods it may send, the ones it sends exactly once and - for every role but the main one - the RESOURCES
 // it may send them to. A role is a fixed row here, not a caller's option: what a connection may do is decided by the table the
 // root reads, so a producer cannot widen its own client. An auxiliary role is a capability over its own resources, not a
 // method filter: a command-state client that could PATCH any row would be a second, uncounted Dataverse writer.
@@ -19,9 +19,9 @@
 //                        `/solutions/Microsoft.Dynamics.CRM.ExportTranslation` (engine/verify/translation-labels.js), sent once
 //                        (a retried export re-runs the job).
 //   compat               the SDK's connection and connector reads on the Power Apps service: its OWN credential (never the
-//                        Dataverse token), GET only, on the hosts the SDK's classic route can name — the two Business
+//                        Dataverse token), GET only, on the hosts the SDK's classic route can name - the two Business
 //                        Application Platform hosts and `api.powerapps.com` or a name under it (scripts/lib/
-//                        power-apps-service-client.js lists why each is there) — https, no port, no credentials in the URL,
+//                        power-apps-service-client.js lists why each is there) - https, no port, no credentials in the URL,
 //                        and only the three reads that client's header lists: an environment on a BAP host, the connections
 //                        and one connector (`apis/<name>`) on a runtime host.
 // Every Dataverse role's URL is on the run's pinned origin (the session refuses any other) under a Web API root this engine
@@ -60,8 +60,8 @@ const ROW_VERSION = /^W\/"\d+"$/;
 const ROW_FLAGS = Object.freeze(['hidden', 'isdisabled']);
 const EXPORT_ACTION = '/solutions/Microsoft.Dynamics.CRM.ExportTranslation';
 
-// The JSON object a request's body is, or null. The admission sees the body as the client will send it — the JSON text it
-// serialised (send-hooks.js `decide`), e.g. `{"hidden":true}` — so it is judged as that text parses, the same object the
+// The JSON object a request's body is, or null. The admission sees the body as the client will send it - the JSON text it
+// serialised (send-hooks.js `decide`), e.g. `{"hidden":true}` - so it is judged as that text parses, the same object the
 // service will read; a body that is no JSON text of an object is none of a role's requests.
 function objectOf(body) {
   if (typeof body !== 'string') return null;

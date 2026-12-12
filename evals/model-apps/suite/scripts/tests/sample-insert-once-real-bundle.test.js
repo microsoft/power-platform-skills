@@ -1,22 +1,22 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// Sample rows that have no key are inserted at most once — over the REAL vendored SDK, the plugin's own HTTP client, the build's own
-// whole-run retry loop (buildModelApp) and the stateful fake Dataverse of helpers/fake-lifecycle-org.js, through the harness the
-// lifecycle tests share (helpers/lifecycle-harness.js).
+// A sample insert is sent at most once — over the REAL vendored SDK, the plugin's own HTTP client, the build's own whole-run retry loop
+// (buildModelApp) and the stateful fake Dataverse of helpers/fake-lifecycle-org.js, through the harness the lifecycle tests share
+// (helpers/lifecycle-harness.js).
 //
-// Rows with no single-column alternate key and no unique primary name cannot be matched by a re-run, and the bulk insert that writes
-// them (CreateMultiple) carries no per-row identity the service could use to drop a second copy. So the only thing that keeps a second
-// copy out is never sending the insert again unless it is PROVED that the first did not run. Before this, an insert the service ran and
-// then answered with a SQL timeout (`0x80044151`, a code the build's retry rides out) was sent again by the build's own retry — one
-// successful build, two inserts, two copies. Held here, within one run of the build (a later, separate run is the maker's to make: the
-// stop tells them that it inserts every keyless table's rows again):
+// The bulk insert that writes sample rows (CreateMultiple) carries no per-row identity the service could use to drop a second copy, so an
+// insert is never sent again unless it is PROVED that the first did not run. Before this, an insert the service ran and then answered with
+// a SQL timeout (`0x80044151`, a code the build's retry rides out) was sent again by the build's own retry — one successful build, two
+// inserts, two copies. Every table's rows now carry a key a re-run matches them by (a spec whose rows do not is refused before anything is
+// written: sample-row-keys.test.js), so a later run finds the rows already there. Held here, within one run of the build:
 //   1. every answer that does not PROVE the insert did not run — a SQL timeout, a 500 (one whose words read as a deadlock victim's too:
 //      the HTTP client does not send this request again on one), a gateway's 504, a reset after the send, a 200 whose body could not be
 //      read or was cut off (whatever its words or code say of a name that did not resolve: the status proves the request arrived), a
 //      failure the transport could not explain, a 200 without the ids of the rows or with ids that are not ids (the empty GUID is not
 //      one) — stops the build with the unknown-outcome code, after ONE insert on the wire, in words that name the table, say the rows
-//      may already be there, and say that the next build inserts the sample rows of every keyless table again;
+//      may already be there, and say how the next build finds them;
 //   2. a failure that proves the insert never left still lets the build's retry run it, once, as before;
-//   3. an insert that SUCCEEDED is not sent again when a later phase fails and the build's retry runs every phase again.
+//   3. an insert that SUCCEEDED is not sent again when a later phase fails and the build's retry runs every phase again: the rows are
+//      found by their key.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -24,9 +24,9 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { stampAnswerEvidence } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
 
-// One table whose sample rows have no key: the second row has no primary name, so the build cannot match the rows by name
-// (entity-provision.js chooseMatchOn) and the SDK inserts every row it is given.
-function keylessSpec() {
+// One table whose two sample rows are keyed by their unique primary names (entity-provision.js chooseMatchOn): the SDK looks them up by
+// name and inserts the ones it does not find.
+function notesSpec() {
   return {
     schemaVersion: 2,
     solution: { uniqueName: 'ContosoNotes', displayName: 'Contoso Notes', publisherPrefix: 'contoso' },
@@ -36,7 +36,7 @@ function keylessSpec() {
       primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
       columns: [{ schemaName: 'contoso_body', displayName: 'Body', type: 'Text', maxLength: 200 }],
     }],
-    sampleData: { contoso_note: [{ contoso_name: 'Alpha' }, { contoso_body: 'a note with no name' }] },
+    sampleData: { contoso_note: [{ contoso_name: 'Alpha' }, { contoso_name: 'Beta', contoso_body: 'a second note' }] },
     appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_note', title: 'Notes' }] }] }] },
   };
 }
@@ -99,7 +99,7 @@ function environment({ cut, failFirst = 1, until, later, insertOf } = {}) {
 }
 
 // A build's outcome: the error it stopped with (thrown, or the first a failed result lists), or null when it succeeded.
-async function run(env, spec = keylessSpec()) {
+async function run(env, spec = notesSpec()) {
   let outcome;
   try {
     outcome = await env.harness.build(spec, { verify: false });
@@ -126,30 +126,14 @@ test('an insert that may have run is sent once: the build stops with the unknown
 });
 
 // What every unknown-outcome stop must tell the maker, now that nothing in the workspace remembers the insert for the next build: which
-// table, that its rows may already be there, and that the next build with sample data inserts the rows of EVERY keyless table again —
-// so check first, or build without sample data. It names no file to delete: there is none.
+// table, that its rows may already be there, and that a re-run finds them by their key. It names no file to delete: there is none.
 function assertStopWords(words, what) {
   assert.match(words, /sample row\(s\) for contoso_note\b/, `${what}: which table: ${words}`);
   assert.match(words, /may already be in the contoso_note table/, `${what}: the rows may be there: ${words}`);
   assert.match(words, /'Alpha'/, `${what}: a name to look for`);
-  assert.match(words, /inserts the sample rows again for every table whose rows have no key/, `${what}: what the next build does: ${words}`);
-  assert.match(words, /without --sample-data/, `${what}: the other way: ${words}`);
+  assert.match(words, /A re-run finds this table's rows by contoso_name and inserts only the ones that are missing\./, `${what}: what the next build does: ${words}`);
   assert.doesNotMatch(words, /delete the file|workspace \(/, `${what}: no file to delete: ${words}`);
 }
-
-test('the stop names the keyless tables this build already inserted, whose rows the next build inserts again too', async () => {
-  // Two keyless tables: notes are inserted and proved; the tags' insert then ends with a gateway 504 after it ran.
-  const spec = keylessSpec();
-  spec.entities.push({ schemaName: 'contoso_tag', displayName: 'Tag', pluralName: 'Tags', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [{ schemaName: 'contoso_color', displayName: 'Color', type: 'Text', maxLength: 50 }] });
-  spec.sampleData.contoso_tag = [{ contoso_name: 'Red' }, { contoso_color: 'no name' }];
-  const env = environment({ cut: ANSWERS['a gateway 504 after it ran'], insertOf: 'contoso_tags' });
-  const stopped = await run(env, spec);
-  assert.strictEqual(codeOf(stopped), 'SAMPLE_DATA_OUTCOME_UNKNOWN', messageOf(stopped));
-  assert.strictEqual(env.inserts.length, 1, 'one insert of the tags on the wire');
-  const words = messageOf(stopped);
-  assert.match(words, /sample row\(s\) for contoso_tag\b/, words);
-  assert.match(words, /including contoso_note, whose insert this build already made/, `the notes already inserted are named: ${words}`);
-});
 
 test('a failure that proves the insert never left is still run again by the build\'s retry, once', async () => {
   // The name of the environment did not resolve: nothing was sent (unanswered-create.js unansweredCreateOf, a failure before the request could leave).
@@ -162,16 +146,16 @@ test('a failure that proves the insert never left is still run again by the buil
 
 test('an insert that succeeded is not sent again when a later phase fails and the build runs every phase again', async () => {
   // The views phase's first read, answered with the SQL timeout the build's retry rides out, again and again until the HTTP client gives up
-  // and the build's own loop runs the whole build again. Before, that run inserted the keyless rows a second time: a successful build, two
-  // copies. The insert was proved to have run (every id came back), so this run of the build remembers it and the next run of the phases skips it.
+  // and the build's own loop runs the whole build again. Before, that run inserted the rows a second time: a successful build, two copies.
+  // The next run of the phases finds both rows by their name and sends no insert.
   const viewsRead = { pick: (req) => req.method === 'GET' && /\/savedqueries$/.test(new URL(req.url).pathname), answer: () => json(500, { error: { code: '0x80044151', message: 'SQL timeout expired.' } }) };
   const env = environment({ later: viewsRead });
-  const outcome = await env.harness.build(keylessSpec(), { verify: false });
+  const outcome = await env.harness.build(notesSpec(), { verify: false });
   assert.strictEqual(outcome.result.ok, true, JSON.stringify(outcome.result.errors));
   assert.ok(env.attempts.length >= 1, 'the build ran its phases again');
   assert.strictEqual(env.inserts.length, 1, 'one insert on the wire');
   assert.strictEqual(env.notes(), 2, 'one copy of the rows');
-  assert.ok(outcome.log.some((line) => /contoso_note/.test(line) && /already inserted by an earlier run of this build/.test(line)), `the skip is said: ${outcome.log.join('\n')}`);
+  assert.ok(outcome.log.some((line) => /2 record\(s\) -> contoso_note \(exists — reuse\)/.test(line)), `the reuse is said: ${outcome.log.join('\n')}`);
 });
 
 test('a build whose sample rows are written in one answer sends exactly one insert', async () => {

@@ -3,10 +3,10 @@
 //
 // `requestClientOf(sdk)` answers the client the engine sends a plain Dataverse request through: the members the SDK's raw client had
 // (get, getAbsolute, post, patch, put, delete, withoutSolution, apiUrl, instanceUrl, solutionUniqueName, readConcurrency, httpClient),
-// each request made with the SDK's request call — `sendRequest(view, { method, path, body, headers })` on the SDK's request
+// each request made with the SDK's request call - `sendRequest(view, { method, path, body, headers })` on the SDK's request
 // connection, the solution view of it for a client with a solution, the plain one after `withoutSolution()`. The request connection is
-// the facade's own (engine/transport/sdk-facade.js createRequestPort): over the same transport the raw client sent through, so what
-// leaves is the same request — the same URL (`<instance>/api/data/v9.0<path>`), the caller's headers in their order, `Consistency:
+// the facade's own (engine/transport/sdk-session.js createRequestPort): over the same transport the raw client sent through, so what
+// leaves is the same request - the same URL (`<instance>/api/data/v9.0<path>`), the caller's headers in their order, `Consistency:
 // Strong` on a metadata read that names none, the solution header last on every write of a solution view, the same body handed to
 // the same transport in the same turn, and the same errors. engine/tests/dataverse-request-wire.test.js holds the two to one trail.
 //
@@ -14,7 +14,7 @@
 //   - a request scope (engine/context/request-scope.js) rides on the caller's options object, which the SDK copies: a request whose
 //     options carry one, carry an option other than `headers`, or carry no `headers` (`{}`: the raw client handed the transport that
 //     object where the request call hands it none), is sent through a transport view (the port's `carry`) that hands the transport the
-//     caller's options with the SDK's headers over them, in the caller's scope — what the raw client handed it;
+//     caller's options with the SDK's headers over them, in the caller's scope - what the raw client handed it;
 //   - a path written without its leading '/' is given one, as the raw client's URL builder gave it;
 //   - a request the request call refuses before sending it (its own rules for a path, a header or a body are stricter than the
 //     raw client's: a '#' or a line break in a path, '//', a '.' segment, a header it sets itself, a body that is not one JSON
@@ -28,7 +28,7 @@
 // state PATCH is sent on the client's `httpClient` (the transport) to an absolute `/api/data/v9.2/` URL, which the request call never writes to and whose
 // version it does not build (build/apply-lease-ports.js createLeaseWorkflow, features/process-flows/workflow-drive.js).
 //
-// A holder made without a request port — a test double, or a narrowed client a composition built — answers its own `dataverse`.
+// A holder made without a request port - a test double, or a narrowed client a composition built - answers its own `dataverse`.
 const { scopeOf } = require('../context/request-scope.js');
 
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
@@ -44,8 +44,8 @@ function requestClientOf(holder) {
 
 /**
  * The request client of `holder` when it holds its OWN request port as a data property (every facade and view the compat factory
- * makes), else undefined. For a reader that takes what it is handed as own data only — a read-only session's facade, a port set
- * read once (read/lookup-metadata.js) — and falls back to the holder's own raw client itself: no getter and no inherited value is
+ * makes), else undefined. For a reader that takes what it is handed as own data only - a read-only session's facade, a port set
+ * read once (read/lookup-metadata.js) - and falls back to the holder's own raw client itself: no getter and no inherited value is
  * read here. A read-only session binds its reader's `get`, `getAbsolute` and `apiUrl` from it: `get` sends a GET whichever way it
  * goes (the request call, or the raw client's `get` for a request that call refuses), `getAbsolute` is the raw client's own.
  */

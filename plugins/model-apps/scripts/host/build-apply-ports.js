@@ -86,7 +86,7 @@ const ENVIRONMENT_CALLS = Object.freeze([
 
 /**
  * The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host the caller chose.
- *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(…)` read
+ *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(...)` read
  *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
  * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
  *   probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
@@ -107,14 +107,14 @@ function applyPortsOver(capture, report, make) {
         return Reflect.apply(resolve, path, [dir()]);
       },
       ...Object.fromEntries(FILES_CALLS.slice(3, 7).map((name) => [name, call(name)])),
-      invalidateSnapshot: (workspaceDir) => {
+      invalidateSnapshot: (workspaceDir, fence) => {
         const { assertSnapshotInvalidated, applySnapshotStore } = take();
-        return assertSnapshotInvalidated(applySnapshotStore, workspaceDir);
+        return fence === undefined ? assertSnapshotInvalidated(applySnapshotStore, workspaceDir) : assertSnapshotInvalidated(applySnapshotStore, workspaceDir, fence);
       },
       ...Object.fromEntries(FILES_CALLS.slice(7).map((name) => [name, call(name)])),
     },
     environment: {
-      openEntry: () => call('createEngineEntry')(),
+      openEntry: (binding) => call('createEngineEntry')(binding),
       ...Object.fromEntries(ENVIRONMENT_CALLS.slice(0, 6).map((name) => [name, call(name)])),
       probeWorkspaceBinding: ({ env, workspaceDir }) => {
         const { probeWorkspaceBindingError, makerSdk } = take();

@@ -86,7 +86,7 @@ test('PCF script CI watches every bundled telemetry source without widening unre
   const { COPY_SETS } = require(path.join(REPO_ROOT, 'scripts', 'validate-plugin-copies.js'));
   const copySet = COPY_SETS.find((set) => set.name === 'pcf-from-model-apps');
   const modelSources = new Set([...copySet.verbatim.map((pair) => pair.source), copySet.subset.source]
-    // The four shared test helpers are copied from the model-apps suite, which lives outside the plugin.
+    // The six shared test helpers are copied from the model-apps suite, which lives outside the plugin.
     .filter((source) => source.startsWith('plugins/model-apps/') || source.startsWith('evals/model-apps/suite/')));
   for (const glob of globs) {
     assert.ok(glob.startsWith('plugins/pcf/') || glob.startsWith('evals/pcf/')

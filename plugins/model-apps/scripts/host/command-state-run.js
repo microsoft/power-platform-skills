@@ -1,7 +1,7 @@
 'use strict';
 // Moved to engine/features/commands/command-state-run.js (the build's side of `commandStates[]`: a dry run's plan, an apply's row writes and
 // their proof, the publication observer). This path binds it for the library callers that still require it here, every export in the same
-// order and each the engine's very value — but createCommandStateRun.
+// order and each the engine's very value - but createCommandStateRun.
 //
 // The one thing the engine takes that it cannot have: the URL parser the approval keys read the environment's origin with. It is Node's
 // WHATWG parser through contract-host.js parseUrlFacts, the parse host/command-state-contract.js gave the run before the split, so every

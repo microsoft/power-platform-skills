@@ -6,8 +6,8 @@
 // which requires authentication for its socket and its token, and authentication, which scrubs what it hands back, need not
 // require each other.
 //
-// An answer that is not a success is what an SDK makes an error message of — `ConnectionError` QUOTES the body, and the
-// scripts print that message — and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
+// An answer that is not a success is what an SDK makes an error message of - `ConnectionError` QUOTES the body, and the
+// scripts print that message - and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
 // part of it. So a caller takes the token out of such an answer, and out of a transport failure's text, before anything can
 // see it. A SUCCESS is never touched: its bytes are the caller's data. There is one scrubber, and every caller takes it from
 // here (host/sdk-http-client.js re-exports these names for the callers that already take them from there).
@@ -44,6 +44,22 @@ function scrubAnswer(value, token, depth = 0) {
   return scrubbed;
 }
 
+// scrubAnswer with each key DEFINED as the copy's own data property, not assigned: an answer's own `__proto__` key (JSON.parse makes
+// one of `{"__proto__": ...}`) stays a key and sets no prototype, and every copy's prototype is Object.prototype, the plain data a
+// read-only session hands out. Only a hosted run's sessions copy with it (transport/http-client.js `ownKeyCopies`); every other
+// caller keeps scrubAnswer, whose copy is unchanged.
+function scrubOwnKeys(value, token, depth = 0) {
+  if (typeof value === 'string') return scrub(value, token);
+  if (value === null || typeof value !== 'object') return value;
+  if (depth >= MAX_SCRUB_DEPTH) return '<too deeply nested to scrub>';
+  if (Array.isArray(value)) return value.map((item) => scrubOwnKeys(item, token, depth + 1));
+  const scrubbed = {};
+  for (const [key, item] of Object.entries(value)) {
+    Object.defineProperty(scrubbed, scrub(key, token), { value: scrubOwnKeys(item, token, depth + 1), enumerable: true, writable: true, configurable: true });
+  }
+  return scrubbed;
+}
+
 // A value shorter than this is no access token (the Azure CLI's are JWTs of hundreds of characters), and taking it out of a message would blank every place the message has the same few letters.
 // The Power Apps client has no such floor: it is given a token by one function, and a short one there is a test's.
 const MIN_SCRUBBED_TOKEN_LENGTH = 16;
@@ -55,4 +71,4 @@ function scrubBearer(text, headers) {
   return bearer && bearer[1].length >= MIN_SCRUBBED_TOKEN_LENGTH ? scrub(text, bearer[1]) : String(text);
 }
 
-module.exports = { scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };
+module.exports = { scrub, scrubAnswer, scrubOwnKeys, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };

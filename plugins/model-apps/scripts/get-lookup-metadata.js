@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // get-lookup-metadata: the lookup columns of the tables a generative page reads, each with its COMPLETE target set and the concrete
-// paths a page can filter a target through — what the genpage planner records in a page's `#### Lookup metadata` (and saves as
+// paths a page can filter a target through - what the genpage planner records in a page's `#### Lookup metadata` (and saves as
 // `lookup-metadata.json` in its working folder), so neither the planner nor the page builder guesses a lookup's targets or a
 // navigation path. Read-only: it composes the SDK's table metadata with the lookup-details relationship read (engine/read/lookup-metadata.js
 // says how, and why a shared path such as Owner's `ownerid` is never a target discriminator).
@@ -12,14 +12,14 @@
 //   --env     the environment's https origin, e.g. https://contoso.crm.dynamics.com
 //   --tables  one table logical name or several, comma-separated (spaces around a name are dropped; a name given twice is read once)
 //
-// Output (stdout, one pure-ASCII JSON line), exit 0 — only after every table and every relationship page was read:
+// Output (stdout, one pure-ASCII JSON line), exit 0 - only after every table and every relationship page was read:
 //   { "ok": true, "tables": [ { "logicalName": "opportunity", "primaryIdAttribute": "opportunityid", "primaryNameAttribute": "name",
 //       "lookups": [ { "column": "customerid", "readProperty": "_customerid_value", "attributeType": "Customer",
 //                      "targets": ["account", "contact"],
 //                      "paths": [ { "target": "account", "navigationProperty": "customerid_account", "referencedKey": "accountid",
-//                                   "relationship": "opportunity_customer_accounts" }, … ],
-//                      "sharedPaths": [] }, … ] } ] }
-//   A failed or incomplete read: { "ok": false, "error": "<message>", "code": "<code>" } on stdout and the message on stderr, exit 1 —
+//                                   "relationship": "opportunity_customer_accounts" }, ... ],
+//                      "sharedPaths": [] }, ... ] } ] }
+//   A failed or incomplete read: { "ok": false, "error": "<message>", "code": "<code>" } on stdout and the message on stderr, exit 1 -
 //   never an empty or shorter candidate list. Codes: LOOKUP_TABLE_NOT_FOUND (the environment has no table of that name), LOOKUP_METADATA_INCOMPLETE,
 //   LOOKUP_RELATIONSHIPS_UNREADABLE, or the SDK's own (CONNECTION_ERROR for any other refused request, and when the Azure CLI cannot give a token).
 //
@@ -65,7 +65,7 @@ async function readLookups(env, { tables }, httpClient) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
   process.exit(1);
 }
 

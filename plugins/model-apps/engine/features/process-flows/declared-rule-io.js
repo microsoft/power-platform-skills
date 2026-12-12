@@ -19,6 +19,7 @@ const { intentSha256 } = require('../../contract/declared-reconcile.js');
 const { takePorts } = require('../../support/required-ports.js');
 
 const settlement = () => require('./rule-settlement.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // rule-settlement.js ARTIFACT: the SDK's artifact kind of a business rule.
 const ARTIFACT = 'businessRule';
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
@@ -31,8 +32,8 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
  * as a pass.
  */
 async function readLiveRule(sdk, id) {
-  await sdk.fetchArtifact(ARTIFACT, id, { overwrite: true });
-  const art = await sdk.getArtifact(ARTIFACT, id);
+  await familiesOf(sdk).session.fetchArtifact(ARTIFACT, id, { overwrite: true });
+  const art = await familiesOf(sdk).session.getArtifact(ARTIFACT, id);
   return art && typeof art === 'object' ? art : null;
 }
 

@@ -10,39 +10,39 @@
 //             the host's, every capability it needs is offered (SESSION_CAPABILITY_UNAVAILABLE), each family's storage purpose is
 //             one the operation needs and the storage port serves (SESSION_STORAGE_UNAVAILABLE). What it cannot hand is refused by
 //             name: a write family (SESSION_WRITE_UNDECLARED when the operation declares no mutation, else
-//             SESSION_WRITE_UNSUPPORTED — writes come with the write scopes, not through this root), a child view (`of`, SESSION_CHILD_VIEW_UNSUPPORTED:
+//             SESSION_WRITE_UNSUPPORTED - writes come with the write scopes, not through this root), a child view (`of`, SESSION_CHILD_VIEW_UNSUPPORTED:
 //             a declared view of another family), a custom surface, SDK options or read-POST recognisers (SESSION_SURFACE_UNAPPROVED)
 //             and a target of its own (`orgUrl`: the target is the run transport's, pinned before anything opens). A family may ask
 //             for theme capture (`theme: true`, nothing else). A root is made for ONE operation (`parts.operation`): its read policy
 //             and facade surface are that operation's, and a declaration of any other is refused (SESSION_DECLARATION_INVALID).
-//   open      per family, in the order declared: storage.open({ role, purpose }) → the storage guarded (workspace-storage-guard.js)
-//             → ONE gate run (gate-run.js) → a session of the run transport (run-transport.js `openSession`) gated by that run's
+//   open      per family, in the order declared: storage.open({ role, purpose }) -> the storage guarded (workspace-storage-guard.js)
+//             -> ONE gate run (gate-run.js) -> a session of the run transport (run-transport.js `openSession`) gated by that run's
 //             one connection, whose client is made with the gate's decisions and whose final send of every attempt checks the
-//             read policy (read-policy.js `admitSend`) and then the gate's handoff → that session's client checked
-//             (read-only-session.js, the same policy's `admitCall`) → the run's root view → for the first family, the run's
-//             `prepare(get)` (its reads before any SDK, under the root's ticket: the navigation language) → the SDK made ONCE over
+//             read policy (read-policy.js `admitSend`) and then the gate's handoff -> that session's client checked
+//             (read-only-session.js, the same policy's `admitCall`) -> the run's root view -> for the first family, the run's
+//             `prepare(get)` (its reads before any SDK, under the root's ticket: the navigation language) -> the SDK made ONCE over
 //             the checked client unbound, with the language `prepare` answered
-//             (`createSession`; a request it sends itself carries no ticket and is refused) → the SDK as the run's root view sees
-//             it (`withTransport`) → its workspace initialised through that view → the read-only facade over the view, which is
+//             (`createSession`; a request it sends itself carries no ticket and is refused) -> the SDK as the run's root view sees
+//             it (`withTransport`) -> its workspace initialised through that view -> the read-only facade over the view, which is
 //             all the operation is handed (never the SDK, its client or anything that reaches them). A theme family also gets
 //             its theme reads port (`themeReadsOf`): each capture a child scope of the run, judged and counted at the send, with
 //             a facade of the theme surface only, made for that scope and revoked with it.
-//   use       `use(sessions, themes)`, awaited — never called once the invocation is cancelled. `themes` holds the theme reads
+//   use       `use(sessions, themes)`, awaited - never called once the invocation is cancelled. `themes` holds the theme reads
 //             port of each theme family by name, apart from the facades.
-//   Per request, in order: the checked transport's snapshot and `policy.admitCall` (with the continuation chain's claim) → the
-//             client's admission (`policy.admitCall`, then the gate's: the ticket spent) → per attempt, the session's fence
-//             (closed, snapshot, signature, `admitSend`, the run's dispatch observers, closed/cancelled) → the gate's handoff
-//             (ticket, attempt, lineage, the screened request, rechecks) → closed/cancelled, a last time → the http port.
+//   Per request, in order: the checked transport's snapshot and `policy.admitCall` (with the continuation chain's claim) -> the
+//             client's admission (`policy.admitCall`, then the gate's: the ticket spent) -> per attempt, the session's fence
+//             (closed, snapshot, signature, `admitSend`, the run's dispatch observers, closed/cancelled) -> the gate's handoff
+//             (ticket, attempt, lineage, the screened request, rechecks) -> closed/cancelled, a last time -> the http port.
 //   close     always, in a `finally`: every facade and checked transport is revoked, every storage guard and transport session
 //             closed (a retry waiting out its backoff wakes and is refused: nothing leaves after close); the work still in flight
 //             is awaited, at most `drainMs` (SESSION_WORK_OUTLIVED_USE, with whether it then drained). Then, in reverse, per
-//             family whose work drained: its SDK disposed, then its storage released — the release ONLY after a disposal that
+//             family whose work drained: its SDK disposed, then its storage released - the release ONLY after a disposal that
 //             succeeded. A family whose work had NOT drained is neither disposed nor released under that work: its storage is
 //             RETAINED and the outcome hands the caller its cleanup owner (`retained`: `settled()` and a once-only `release()`
 //             that never rejects, and itself awaits the drain, then the disposal, then the release, answering
 //             { released: true } or { released: false, quarantined }).
-//   quarantine  When the disposal or the release stays uncertain — the SDK would not dispose (or none that could be was made),
-//             the release threw or rejected, the host answered an open with no release — the storage is QUARANTINED
+//   quarantine  When the disposal or the release stays uncertain - the SDK would not dispose (or none that could be was made),
+//             the release threw or rejected, the host answered an open with no release - the storage is QUARANTINED
 //             (SESSION_STORAGE_QUARANTINED, listed in `quarantined` by family with what it retains and why): never released, never
 //             handed back as releasable, and never to be reused. What holds it may still be live; only the host can reclaim it.
 //
@@ -74,7 +74,7 @@ const { takeClock } = require('../ports/clock.js');
 const { missingAtAdmission } = require('../ports/requirements.js');
 const { guardWorkspaceStorage } = require('../transport/workspace-storage-guard.js');
 const { createReadPolicy } = require('../transport/read-policy.js');
-const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED } = require('../transport/read-only-session.js');
+const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED, recordOf } = require('../transport/read-only-session.js');
 const { admitDeclaration, SESSION_ROOT_CODES: CODES } = require('./session-admission.js');
 const { createGateRun } = require('./gate-run.js');
 const { callEntryOf } = require('../context/scope-lineage.js'); // given to the SDK below: its clients are this run's
@@ -212,7 +212,7 @@ function createSessionRoot(parts) {
     const prepare = readRunOptions(options);
     if (prepare === undefined) return refused(CODES.DECLARATION_INVALID, 'the run options are { prepare? }, prepare a function');
     let prepared = null;
-    // `prepare(get)`: the reads a run makes before any SDK is made — the navigation language the SDK is constructed with — through
+    // `prepare(get)`: the reads a run makes before any SDK is made - the navigation language the SDK is constructed with - through
     // the FIRST family's root view (so each carries the root's ticket and passes every check a read of the SDK passes). `get(query)`
     // reads `query` under the environment's Web API root and answers { status, headers, body }; it refuses once `prepare` settled.
     // What `prepare` answers is read once, as own data: `{ languageCode? }`, a whole LCID, handed to every family's SDK.
@@ -252,7 +252,7 @@ function createSessionRoot(parts) {
     const stepOf = (record, name, code, fields) => ({ key: `${record.index}:${name}`, family: record.name, name, code, ...fields });
 
     // Revoking takes effect at once, from inside the cancel notification: the revocations are synchronous, and every transport
-    // session is closed (its fence refuses from then on) before any of their close promises is waited on — `wait: false`.
+    // session is closed (its fence refuses from then on) before any of their close promises is waited on - `wait: false`.
     const revokeSteps = (list) => [
       ...list.flatMap((record) => [['facade', 'revoke'], ['checked', 'revoke'], ['guard', 'close']].map(([part, end]) => stepOf(
         record, `${part}.${end}`, CODES.CLEANUP_FAILED, { skip: () => !record[part], run: () => record[part][end]() },
@@ -346,14 +346,14 @@ function createSessionRoot(parts) {
       if (stopIfCancelled()) return;
       await Reflect.apply(initWorkspace, seen, []);
       if (stopIfCancelled()) return;
-      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal });
+      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
       if (family.theme) record.themes = themeReadsOf(record, root, made);
       stopIfCancelled();
     }
 
     // The theme reads port of a theme family (the shape engine/features/app/app-theme.js `createAppThemeRun` takes, as
     // theme-read-session.js gives it): `guarded(sdk)` recognises the family's handed facade, and `open(sdk, descriptor, work)` opens
-    // `themeRead(descriptor)` beneath the family's root view and runs `work(scope, themed)` — `themed` the THEMED_READ_SURFACE of
+    // `themeRead(descriptor)` beneath the family's root view and runs `work(scope, themed)` - `themed` the THEMED_READ_SURFACE of
     // the SDK seen through that child scope, made for it and revoked when its work settles (and with the family), so a captured
     // method of it is refused after the scope ends. The facade the operation holds has no theme capability of its own.
     function themeReadsOf(record, root, made) {
@@ -365,7 +365,7 @@ function createSessionRoot(parts) {
           if (typeof work !== 'function') return Promise.reject(fault.raise(new TypeError('themeReads.open: work is a function')));
           const run = record.gateRun;
           return root.withScope(run.themeRead(descriptor), (child) => {
-            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise, linkRefusal: policy.linkRefusal });
+            const themed = readOnlyFacade(child.seen(made), { makeError, surface: THEMED_READ_SURFACE, calls: readCallsOf({ record, base: child, made, makeError }), refused: fault.raise, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
             record.themed.push(themed);
             const reader = child.themeRead;
             const scope = Object.freeze({
@@ -448,7 +448,7 @@ function createSessionRoot(parts) {
     const idleOf = (record) => drained.get(record) === true && !(record.guard && record.guard.busy);
 
     // The steps that end one family once its work is accounted for, in order: quarantine what has no disposable SDK, dispose the
-    // SDK, release the storage — the release ONLY after a disposal that succeeded (or when no SDK was made at all). `due` says
+    // SDK, release the storage - the release ONLY after a disposal that succeeded (or when no SDK was made at all). `due` says
     // whether the family's work is done (close: it drained; the retained owner: it settled); `ends` where the outcome goes.
     const endSteps = (record, due, ends) => [
       stepOf(record, 'storage.quarantine', CODES.STORAGE_QUARANTINED, {
@@ -515,7 +515,7 @@ function createSessionRoot(parts) {
     }
 
     // The cleanup owner of storage whose work outlived close. Its release is memoised and never rejects: it awaits the drain, then
-    // runs the same end steps as close (the same `ran` set, so nothing is disposed twice) — the disposal, then the release, in that
+    // runs the same end steps as close (the same `ran` set, so nothing is disposed twice) - the disposal, then the release, in that
     // order, because a release under live work, or under an SDK that would not dispose, hands the storage to a new owner while the
     // old one may still write it. What stays uncertain is quarantined, never handed back as releasable.
     function retainedOwner(record) {

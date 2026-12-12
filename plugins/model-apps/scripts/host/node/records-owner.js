@@ -3,12 +3,12 @@
 // the verdict on another's, the expiry rule and today's distrust-marker names.
 //
 // judge reads a plain-data copy of the stamp (an accessor, a cycle or a stamp that throws is unknown, never a throw) and decodes
-// only the two shapes this host writes, EXACTLY: a stamp of host/process-owner.js (v, pid, at, host, platform, and — only when this host runs
-// on Linux — ns and start; no other field), judged by its rule (another machine, platform or pid namespace: unknown; gone: dead); and an
+// only the two shapes this host writes, EXACTLY: a stamp of host/process-owner.js (v, pid, at, host, platform, and - only when this host runs
+// on Linux - ns and start; no other field), judged by its rule (another machine, platform or pid namespace: unknown; gone: dead); and an
 // older token of { pid, at } and nothing else, judged by the single-machine pid rule (probeProcess: a pid that cannot be
 // checked is unknown). Either may carry the string `rnd` every lock token adds beside its stamp (host/safe-fs.js,
-// host/apply-snapshot-store.js: `{ ...stamp, rnd }`), so a lock read back is judged as it was written. Anything else — another machine's token in the older shape, a stamp with a field this host never
-// writes, a later version — is unknown: a pid this machine does not run proves nothing about a process it did not stamp.
+// host/apply-snapshot-store.js: `{ ...stamp, rnd }`), so a lock read back is judged as it was written. Anything else - another machine's token in the older shape, a stamp with a field this host never
+// writes, a later version - is unknown: a pid this machine does not run proves nothing about a process it did not stamp.
 
 const { ownerExpired, RECORD_NAMESPACE } = require('../../../engine/ports/records.js');
 const { plainDataCopy } = require('../../../engine/ports/shape.js');

@@ -31,16 +31,16 @@ const HEX64 = Object.freeze(/^[0-9a-f]{64}$/);
 const FIELDS = Object.freeze(['bodySha256', 'declarationSha256', 'draftSha256', 'epoch', 'keySha256', 'schemaVersion', 'storeSha256', 'token', 'viewId']);
 
 // What the maker does about a local copy at an artifact whose change the store still holds pending. Order matters: the pending
-// change is proved (or its unsent create finished) only against the declaration it was prepared from — a run with any other
+// change is proved (or its unsent create finished) only against the declaration it was prepared from - a run with any other
 // declaration stops with create-completion-required ("declared differently since its change was prepared") and keeps the
-// attempt — so the change the maker wants is set aside and applied only after the original declaration has settled. The
+// attempt - so the change the maker wants is set aside and applied only after the original declaration has settled. The
 // discard is the SDK's local one: it removes the workspace copy only, never the row on the service and never the binding store.
 // `held` (creates-stable-build.js refusedHeld) may name a record of this artifact's rate-limited create that the build could not read
 // (acceptRefusal): no proof and no obstacle, so the steps name the file, which the maker may remove.
 const pendingAdvice = (kind, key, held = null) => [
   `To go on, in this order: 1. keep the change you want (from the local copy or from the spec) somewhere apart;`,
   `2. keep the spec's declaration of this ${kind} (${key}) exactly as it was when its change was prepared, or put it back;`,
-  `3. discard only the local copy of this ${kind} — the maker SDK's local discard (deleteArtifact) or a refresh of the local copy — which removes nothing on the service and leaves the managed binding store as it is;`,
+  `3. discard only the local copy of this ${kind} \u2014 the maker SDK's local discard (deleteArtifact) or a refresh of the local copy \u2014 which removes nothing on the service and leaves the managed binding store as it is;`,
   `4. run the build again with that original declaration (add ${authorizeFlag(`adopt:${kind}:${key}`)} if the build asks for it), which proves the change or finishes its create;`,
   `5. only then put your change into the spec and run the build again.`,
   `A changed declaration before step 4 stops at this ${kind} with create-completion-required and keeps the pending change`,
@@ -100,7 +100,7 @@ function heldPlan(heldByKey, kind, key, label, source, client, next) {
 
 // The ids of the views named like `intent` on its table, the planner's own lookup by name (GET only):
 //   GET <env>/api/data/v9.2/savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'
-//   200 { "value": [ { "savedqueryid": "<guid>" }, … ] }
+//   200 { "value": [ { "savedqueryid": "<guid>" }, ... ] }
 // A quote in the name is doubled (an OData string literal). A read that fails names none; the stop still says why it stopped.
 async function namesakes(client, intent) {
   const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -122,7 +122,7 @@ function sameName(label, ids, id) {
 }
 
 // The pending create's root by its stable id, in both layers: 'absent' only when each answers 404 with the Dataverse
-// "object does not exist" code, { "error": { "code": "0x80040217", … } } — a 404 an intermediary answers carries no such
+// "object does not exist" code, { "error": { "code": "0x80040217", ... } } - a 404 an intermediary answers carries no such
 // code and proves nothing. RetrieveUnpublished reads the saved layer; a plain retrieve the published one.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 const resumeReader = ({ client, label, fam, code, coded, notFoundCode }) => async ({ pending }) => {
@@ -296,7 +296,7 @@ function createStableViewRefusal(host) {
       // again from the unchanged declaration and sends the create once (the kept-draft path, creates-stable-build.js assertCleanContinuation).
       const { fileOf } = companion('fileOf');
       const at = placeOf(store, pending.token);
-      const steps = [`To go on: 1. keep a copy of any edit of this draft or of its declaration somewhere apart; 2. discard only the local copy of this view — the maker SDK's local discard (deleteArtifact) or a refresh of the local copy — which removes nothing on the service;`,
+      const steps = [`To go on: 1. keep a copy of any edit of this draft or of its declaration somewhere apart; 2. discard only the local copy of this view \u2014 the maker SDK's local discard (deleteArtifact) or a refresh of the local copy \u2014 which removes nothing on the service;`,
         `3. remove the file ${fileOf(at)}, the record of that create, which held only for the draft as it was;`,
         `4. run the build again, with the declaration as it was when its create was rate-limited, which makes the draft again and sends that create once at ${held.viewId}; 5. only then make your edit again and run the build again`];
       throw Object.assign(stop(`${label}: the local draft at ${held.viewId} is not the one whose create Dataverse rate-limited (${draft ? 'the create request it makes differs' : 'it was changed or removed'}); nothing was sent. ${steps.join(' ')}`), { orderedSteps: true });

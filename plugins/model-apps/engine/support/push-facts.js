@@ -7,7 +7,7 @@
 //   { type, id, outcome, local?, followUp?, effects?, knownEffects?, primary?, publish?, publishScope?, reason?, error?, resend? }
 // e.g. a lost answer:          { type: 'view', id: '<id>', outcome: 'unknown', primary: 'unknown', knownEffects: [], resend: 'never' }
 //      saved, not recorded:    { type: 'view', id: '<id>', outcome: 'saved', local: { kind: 'notRecorded', error }, resend: 'never' }
-//      a later-row conflict:   { type: 'businessRule', id: '<id>', outcome: 'partial', primary: 'committed', effects: [ … ] }
+//      a later-row conflict:   { type: 'businessRule', id: '<id>', outcome: 'partial', primary: 'committed', effects: [ ... ] }
 // and a deferred enrichment record carries `{ results, reconciliationRequired: [{ type, id }] }` instead.
 //
 // A consumer may wrap the error it was handed (a BuildHalt, a create annotation, an `Error` with a `cause`), so an error's facts
@@ -118,8 +118,8 @@ const codeText = (error) => {
  * What a push that may have written proved and left open, for the answer and the stop that report it; null without facts (the
  * vendored bundle) or for a push that settled (saved and recorded, adopted, unchanged, or refused with nothing written):
  *   { proved:    the committed effects, each { phase?, operation?, targetId? } (the ids the server is known to hold),
- *     unknown:   { type, id } — the artifact whose state on the server is not known,
- *     recording: the workspace's record of it — 'notRecorded', or null when the workspace said nothing against it,
+ *     unknown:   { type, id } - the artifact whose state on the server is not known,
+ *     recording: the workspace's record of it - 'notRecorded', or null when the workspace said nothing against it,
  *     causes:    { remote: the code of the answer that failed (null: none), local: the code of the recording's failure (null: none) } }
  * e.g. a bar whose first new button was created and whose second POST was refused (403), the recording timing out:
  *   { proved: [{ phase: 'children', operation: 'create', targetId: '<button id>' }], unknown: { type: 'command', id: '<bar id>' },
@@ -138,7 +138,7 @@ function writeReceiptOf(value) {
   };
 }
 
-/** A receipt (writeReceiptOf) in words, for a stop: "written for certain: <ids>; not known: <type> <id>; the server's answer: <code>; …". */
+/** A receipt (writeReceiptOf) in words, for a stop: "written for certain: <ids>; not known: <type> <id>; the server's answer: <code>; ...". */
 function writeReceiptWords(receipt) {
   if (!receipt) return '';
   const ids = receipt.proved.map((e) => e.targetId).filter(Boolean);
@@ -188,8 +188,8 @@ function answerBeneath(error) {
   return inner !== null && typeof inner === 'object' && inner !== error ? inner : error;
 }
 
-// THE INVOCATION'S REGISTRY OF FINAL OUTCOMES. One list per write root — the invocation's publication barrier, which every attempt,
-// publish and clean-up of the invocation already shares — of the pushes whose outcome is final (neverResend), each
+// THE INVOCATION'S REGISTRY OF FINAL OUTCOMES. One list per write root - the invocation's publication barrier, which every attempt,
+// publish and clean-up of the invocation already shares - of the pushes whose outcome is final (neverResend), each
 // { type, id, code, scope } with `scope` the publish scope the writer blocked (or null). It is filled at the provisioning SDK's one choke
 // point (engine/managed/final-outcome-veto.js) before the caller sees the answer, and read by the outer retry (build-model-app.js: any entry and
 // the attempt is never run again). Kept ON the root, under a registered non-enumerable symbol, so a new invocation (a new root) starts

@@ -4,7 +4,7 @@
 // Central feature-flag gate for the /genpage skill.
 //
 // WHY: a GenPage capability typically spans several repos that ship on independent
-// cadences — a pac CLI verb, a host/authoring runtime, and a maker/admin ECS setting.
+// cadences - a pac CLI verb, a host/authoring runtime, and a maker/admin ECS setting.
 // Until ALL of them are live in PROD, the skill must behave exactly as it did before
 // the capability existed. A committed, default-OFF flag lets us merge the skill code
 // ahead of release and flip it on in a follow-up (or per-run via env var) once
@@ -24,7 +24,7 @@
 // AGENTS.md where an env var overrides committed config:
 //   1. env var  GENPAGE_ENABLE_<FLAG>
 //   2. committed feature-flags.json at the plugin root
-//   3. default: false  (fail-closed — unknown/unset flags are OFF)
+//   3. default: false  (fail-closed - unknown/unset flags are OFF)
 //
 // CLI probe (so an LLM-driven skill step can gate on the exit code): scripts/feature-flags.js
 //   node scripts/feature-flags.js <flag>
@@ -38,7 +38,7 @@ const path = require('node:path');
 const FLAGS_PATH = path.resolve(__dirname, '..', '..', 'feature-flags.json');
 
 // The catalog, the precedence and the checks are engine/contract/feature-flags.js, which needs no
-// Node; this module is its Node binding — the environment is process.env and the committed file is read here — and the command line.
+// Node; this module is its Node binding - the environment is process.env and the committed file is read here - and the command line.
 const rules = require('../../engine/contract/feature-flags.js');
 const { FLAGS, KNOWN_FLAGS, envVarName, parseBool, validateFlags, dataverseOperationsDisabledMessage } = rules;
 
@@ -67,7 +67,7 @@ function isDataverseOperationsEnabled(opts) {
 }
 
 // The fail-closed gate for list-dataverse-operations.js: exit 3 = "feature off", with one constant line. The line goes to stderr and the
-// process ends at once, so the write is made blocking first — on Linux and macOS a pipe's writes are otherwise queued and the exit cuts them off
+// process ends at once, so the write is made blocking first - on Linux and macOS a pipe's writes are otherwise queued and the exit cuts them off
 // (output-redaction.js). `exit`/`write` are injectable for unit testing.
 function exitIfDataverseOperationsDisabled(opts = {}) {
   if (isDataverseOperationsEnabled(opts)) return undefined;

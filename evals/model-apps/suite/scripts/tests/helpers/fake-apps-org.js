@@ -42,8 +42,12 @@
 const { randomUUID } = require('node:crypto');
 const { FakeGenPageServer, API: PAGE_API } = require('./fake-genpage-server.js');
 const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
+const { declareRoutes } = require('./fake-routes.js');
 
 const ENTITY_SETS = { solution: 'solutions', organization: 'organizations', webresource: 'webresourceset', sitemap: 'sitemaps', appmodule: 'appmodules', uxagentproject: 'uxagentprojects', savedquery: 'savedqueries' };
+// The first resources this fake answers (helpers/fake-routes.js): any other is recorded in `unexpected` and answered 404, whatever
+// a pattern below would match.
+const ROUTES = declareRoutes({ served: ['EntityDefinitions', 'solutions', 'organizations', 'uxagentprojects', 'uxagentprojectfiles', 'agentconversationmessages', 'systemforms', 'appmodules', 'appmodulecomponents', 'sitemaps', 'roles', 'savedqueries', 'settingdefinitions', 'appsettings', 'AddAppComponents', 'AddSolutionComponent', 'PublishXml', '$batch'] });
 const GUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 
@@ -392,9 +396,10 @@ function createFakeAppsOrg(options = {}) {
 
   // A `$batch` change set. The SDK sends one to take an app and its sitemap away together (a failed create's rollback, a delete): every operation
   // is a DELETE by id, and all of them are applied, or — one that the fake cannot apply — none, as a change set is.
+  // Each child is held to the declared first resources before the matcher below sees it: the gate in request() admits only the outer `$batch`.
   function batch({ operations }) {
     const removable = (op) => op.method === 'DELETE' && new RegExp(`^/(appmodules|sitemaps)\\(${GUID}\\)`).test(op.path);
-    const refused = operations.find((op) => !removable(op));
+    const refused = operations.find((op) => !ROUTES.admits(op.path) || !removable(op));
     if (!operations.length || refused) {
       unexpected.push(`POST $batch (${refused ? `${refused.method} ${refused.path}` : 'no operations'})`);
       return json(400, { error: { code: '0x80060888', message: 'the fake org applies only change sets of deletes by id' } });
@@ -417,9 +422,11 @@ function createFakeAppsOrg(options = {}) {
     requests.push(recorded);
     const early = options.answer && options.answer(recorded);
     if (early) return early;
-    if (PAGE_PATH.test(where)) return pageRequest({ method, headers, body: isJson ? body : undefined }, where);
-    const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where, headers) : null;
-    if (answered) return answered;
+    if (ROUTES.admits(where)) {
+      if (PAGE_PATH.test(where)) return pageRequest({ method, headers, body: isJson ? body : undefined }, where);
+      const answered = method === 'GET' ? get(where) : method === 'POST' ? (recorded.operations ? batch(recorded) : post(where, recorded.body || {})) : method === 'DELETE' ? remove(where, headers) : null;
+      if (answered) return answered;
+    }
     unexpected.push(`${method} ${where}`);
     return json(404, { error: { code: '0x80060888', message: `the fake org does not answer ${method} ${where}` } });
   }
@@ -440,4 +447,4 @@ function createFakeAppsOrg(options = {}) {
   };
 }
 
-module.exports = { createFakeAppsOrg, json, batchResponse, parseBatch };
+module.exports = { createFakeAppsOrg, json, batchResponse, parseBatch, ROUTES };

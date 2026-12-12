@@ -1,0 +1,392 @@
+{
+  "about": [
+    "The Dataverse Web API names the recorded runs dispatch and the test fakes declare, each with where it is known from, for helpers/dataverse-routes.js.",
+    "Entity sets marked service-document are in the service document of a live environment (GET /api/data/v9.2/ and /v9.0/ list the same sets); their tables, and the private ones marked metadata, are from that environment's EntityDefinitions?$select=LogicalName,EntitySetName.",
+    "Operations are from that environment's $metadata. Navigations, casts and the rest cite Microsoft Learn. Only names are kept: no environment, id or count.",
+    "The fixture lists explicit exceptions separately under acceptedExceptions. The declaredUnserved entries record spellings that returned 404 in live verification."
+  ],
+  "entitySets": {
+    "accounts": {
+      "table": "account",
+      "source": "service-document"
+    },
+    "appactions": {
+      "table": "appaction",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appaction"
+    },
+    "appmodulecomponents": {
+      "table": "appmodulecomponent",
+      "source": "service-document"
+    },
+    "appmodules": {
+      "table": "appmodule",
+      "source": "service-document"
+    },
+    "asyncoperations": {
+      "table": "asyncoperation",
+      "source": "service-document"
+    },
+    "businessunits": {
+      "table": "businessunit",
+      "source": "service-document"
+    },
+    "connectionreferences": {
+      "table": "connectionreference",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/connectionreference"
+    },
+    "contacts": {
+      "table": "contact",
+      "source": "service-document"
+    },
+    "customapirequestparameters": {
+      "table": "customapirequestparameter",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/customapirequestparameter"
+    },
+    "customapiresponseproperties": {
+      "table": "customapiresponseproperty",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/customapiresponseproperty"
+    },
+    "customapis": {
+      "table": "customapi",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/customapi"
+    },
+    "duplicateruleconditions": {
+      "table": "duplicaterulecondition",
+      "source": "service-document"
+    },
+    "duplicaterules": {
+      "table": "duplicaterule",
+      "source": "service-document"
+    },
+    "environmentvariabledefinitions": {
+      "table": "environmentvariabledefinition",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/environmentvariabledefinition"
+    },
+    "environmentvariablevalues": {
+      "table": "environmentvariablevalue",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/environmentvariablevalue"
+    },
+    "fieldpermissions": {
+      "table": "fieldpermission",
+      "source": "service-document"
+    },
+    "fieldsecurityprofiles": {
+      "table": "fieldsecurityprofile",
+      "source": "service-document"
+    },
+    "fileattachments": {
+      "table": "fileattachment",
+      "source": "service-document"
+    },
+    "imagedescriptors": {
+      "table": "imagedescriptor",
+      "source": "metadata (private table: not in the service document)"
+    },
+    "importjobs": {
+      "table": "importjob",
+      "source": "service-document"
+    },
+    "msdyn_componentlayers": {
+      "table": "msdyn_componentlayer",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/msdyn_componentlayer"
+    },
+    "organizations": {
+      "table": "organization",
+      "source": "service-document"
+    },
+    "privileges": {
+      "table": "privilege",
+      "source": "service-document"
+    },
+    "publishers": {
+      "table": "publisher",
+      "source": "service-document"
+    },
+    "roleprivilegescollection": {
+      "table": "roleprivileges",
+      "source": "service-document"
+    },
+    "roles": {
+      "table": "role",
+      "source": "service-document"
+    },
+    "savedqueries": {
+      "table": "savedquery",
+      "source": "service-document"
+    },
+    "savedqueryvisualizations": {
+      "table": "savedqueryvisualization",
+      "source": "service-document"
+    },
+    "sitemaps": {
+      "table": "sitemap",
+      "source": "service-document"
+    },
+    "solutioncomponentdefinitions": {
+      "table": "solutioncomponentdefinition",
+      "source": "metadata (private table: not in the service document)"
+    },
+    "solutioncomponents": {
+      "table": "solutioncomponent",
+      "source": "service-document"
+    },
+    "solutions": {
+      "table": "solution",
+      "source": "service-document"
+    },
+    "stagesolutionuploads": {
+      "table": "stagesolutionupload",
+      "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/stagesolutionupload"
+    },
+    "systemforms": {
+      "table": "systemform",
+      "source": "service-document"
+    },
+    "systemusers": {
+      "table": "systemuser",
+      "source": "service-document"
+    },
+    "teams": {
+      "table": "team",
+      "source": "service-document"
+    },
+    "webresourceset": {
+      "table": "webresource",
+      "source": "service-document"
+    },
+    "workflows": {
+      "table": "workflow",
+      "source": "service-document"
+    }
+  },
+  "fixtureCreated": {
+    "reason": "A custom set is certified only by a matching recorded successful create and replay. A missing or ambiguous answer certifies nothing."
+  },
+  "metadataSets": {
+    "EntityDefinitions": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api",
+    "GlobalOptionSetDefinitions": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api",
+    "RelationshipDefinitions": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api"
+  },
+  "metadataNavigations": {
+    "EntityDefinitions": [
+      "Attributes",
+      "Keys",
+      "ManyToManyRelationships",
+      "ManyToOneRelationships",
+      "OneToManyRelationships"
+    ]
+  },
+  "metadataNavigationsSource": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/entitymetadata",
+  "casts": {
+    "Attributes": [
+      "BooleanAttributeMetadata",
+      "DateTimeAttributeMetadata",
+      "DecimalAttributeMetadata",
+      "DoubleAttributeMetadata",
+      "FileAttributeMetadata",
+      "ImageAttributeMetadata",
+      "IntegerAttributeMetadata",
+      "LookupAttributeMetadata",
+      "MemoAttributeMetadata",
+      "MoneyAttributeMetadata",
+      "MultiSelectPicklistAttributeMetadata",
+      "PicklistAttributeMetadata",
+      "StateAttributeMetadata",
+      "StatusAttributeMetadata",
+      "StringAttributeMetadata"
+    ]
+  },
+  "castsSource": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata",
+  "navigations": {
+    "appmodules": [
+      "appmoduleroles_association"
+    ],
+    "customapis": [
+      "CustomAPIRequestParameters",
+      "CustomAPIResponseProperties"
+    ],
+    "duplicaterules": [
+      "DuplicateRule_DuplicateRuleConditions"
+    ],
+    "environmentvariabledefinitions": [
+      "environmentvariabledefinition_environmentvariablevalue"
+    ],
+    "roles": [
+      "appmoduleroles_association"
+    ],
+    "systemusers": [
+      "systemuserroles_association"
+    ],
+    "teams": [
+      "teamroles_association"
+    ]
+  },
+  "navigationsSource": "The table reference page of the set's table, Relationships section: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/about-entity-reference",
+  "columnValues": {},
+  "columnValuesSource": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/file-column-data",
+  "operations": {
+    "unbound": [
+      "AddAppComponents",
+      "AddSolutionComponent",
+      "CompoundUpdateDuplicateDetectionRule",
+      "CreateCustomerRelationships",
+      "ExportSolution",
+      "ImportSolution",
+      "InsertOptionValue",
+      "InsertStatusValue",
+      "PublishAllXml",
+      "PublishXml",
+      "RemoveAppComponents",
+      "RetrieveAvailableLanguages",
+      "RetrieveCurrentOrganization",
+      "RetrieveDependentComponents",
+      "RetrieveLocLabels",
+      "RetrieveProvisionedLanguages",
+      "RetrieveSetting",
+      "SaveSettingValue",
+      "SetLocLabels",
+      "StageSolution",
+      "WhoAmI"
+    ],
+    "bound": {
+      "AddPrivilegesRole": {
+        "binding": "entity",
+        "sets": [
+          "roles"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addprivilegesrole"
+      },
+      "CreateMultiple": {
+        "binding": "collection",
+        "sets": "*",
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/createmultiple"
+      },
+      "ExportTranslation": {
+        "binding": "collection",
+        "sets": [
+          "solutions"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/exporttranslation"
+      },
+      "PublishDuplicateRule": {
+        "binding": "entity",
+        "sets": [
+          "duplicaterules"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishduplicaterule"
+      },
+      "ReplacePrivilegesRole": {
+        "binding": "entity",
+        "sets": [
+          "roles"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/replaceprivilegesrole"
+      },
+      "RetrieveFilteredForms": {
+        "binding": "collection",
+        "sets": [
+          "systemforms"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrievefilteredforms"
+      },
+      "RetrieveUnpublished": {
+        "binding": "entity",
+        "sets": [
+          "appmodules",
+          "savedqueries",
+          "savedqueryvisualizations",
+          "sitemaps",
+          "systemforms",
+          "webresourceset"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublished"
+      },
+      "RetrieveUnpublishedMultiple": {
+        "binding": "collection",
+        "sets": [
+          "appmodules",
+          "savedqueries",
+          "savedqueryvisualizations",
+          "sitemaps",
+          "systemforms",
+          "webresourceset"
+        ],
+        "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple"
+      }
+    },
+    "environmentGated": {
+      "CreateProcessWithWfomJson": {
+        "binding": "entity",
+        "sets": [
+          "workflows"
+        ],
+        "reason": "A business rule member some environments do not declare; the build answers its absence as BUSINESS_RULE_API_UNAVAILABLE (plugins/model-apps/AGENTS.md, business rules)."
+      },
+      "RetrieveProcessWithWfomJson": {
+        "binding": "entity",
+        "sets": [
+          "workflows"
+        ],
+        "reason": "A business rule member some environments do not declare; the build answers its absence as BUSINESS_RULE_API_UNAVAILABLE (plugins/model-apps/AGENTS.md, business rules)."
+      }
+    }
+  },
+  "queryOptions": [
+    "$expand",
+    "$filter",
+    "$orderby",
+    "$select",
+    "$skiptoken",
+    "$top"
+  ],
+  "queryOptionsSource": [
+    "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/overview",
+    "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/page-results"
+  ],
+  "privilegeMap": {
+    "select": [
+      "LogicalName",
+      "Privileges"
+    ],
+    "source": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/entitymetadata"
+  },
+  "batch": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api",
+  "ref": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/associate-disassociate-entities-using-web-api",
+  "acceptedExceptions": {
+    "about": "The captured metadata and cited references do not establish these names. Routes that need one are reported separately as explicit exceptions; each exception must still be in use.",
+    "entitySets": {
+      "agentconversationmessages": {
+        "table": "agentconversationmessage"
+      },
+      "appsettings": {
+        "table": "appsetting"
+      },
+      "organizationsettings": {
+        "table": "organizationsetting"
+      },
+      "settingdefinitions": {
+        "table": "settingdefinition"
+      },
+      "uxagentprojectfiles": {
+        "table": "uxagentprojectfile"
+      },
+      "uxagentprojects": {
+        "table": "uxagentproject"
+      }
+    },
+    "bindings": {
+      "RetrieveUnpublishedMultiple": [
+        "appsettings",
+        "uxagentprojects"
+      ]
+    },
+    "columnValues": {
+      "uxagentprojectfiles": [
+        "filecontent"
+      ]
+    }
+  },
+  "declaredUnserved": {
+    "privilegeobjecttypecodeses": "The private privilege set's logical collection name. A live environment answers it 404; the fakes declare it only to answer 404 as that environment does."
+  }
+}

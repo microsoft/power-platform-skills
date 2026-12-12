@@ -9,9 +9,9 @@ const { formRemovals } = require('../features/app/op-diff.js');
 const { AUTO_TAB_NAME } = require('../contract/form-subgrid-placement.js');
 
 // The read-only / hidden flags the build writes for an AUTO-layout form: one entry per field the compiled
-// layout places — the primary column, the table's declared columns, its parent lookups — whose compiled cell
+// layout places - the primary column, the table's declared columns, its parent lookups - whose compiled cell
 // carries a flag, in the cell's own terms (`control.isReadOnly`, `visible: false`). These are exactly the
-// fields the build's reconcile places and re-asserts (`want` → applyFieldControlOptions in sdk-build.js); a
+// fields the build's reconcile places and re-asserts (`want` -> applyFieldControlOptions in sdk-build.js); a
 // `fieldOptions` flag on any other field is never written (spec-lint warns about it).
 function autoLayoutFieldFlags(spec, formSpec) {
   const out = [];
@@ -31,13 +31,13 @@ function autoLayoutFieldFlags(spec, formSpec) {
   }
   return out;
 }
-// What a build does with each OTHER cell of a Notes host before it judges the section — the answer
+// What a build does with each OTHER cell of a Notes host before it judges the section - the answer
 // `timelineVerifyProblem` (form-timeline.js) asks for one cell at a time:
 //
-//   (cell) → {}                          not a bound field (a maker's web resource, a quick view, a sub-grid, a spacer): a build
+//   (cell) -> {}                          not a bound field (a maker's web resource, a quick view, a sub-grid, a spacer): a build
 //                                        never touches it, so it stays
 //            { name }                    a field the build leaves where it is
-//            { name, goes }              a field the build takes out of the host first — `destructive` when it removes it, which
+//            { name, goes }              a field the build takes out of the host first - `destructive` when it removes it, which
 //                                        takes --allow-destructive
 //            { name, unsure, destructive? }  a field verify cannot tell the build's treatment of; `unsure` says why
 //
@@ -45,25 +45,25 @@ function autoLayoutFieldFlags(spec, formSpec) {
 // its field passes have run, and they take out of the host the fields the spec says belong elsewhere. `--verify` reads the
 // published form BEFORE any of that, so judging the form as published would send the maker to move by hand a field the
 // build moves or removes itself. A bound field leaves the host by:
-//   · placement  an explicit layout that declares it in another section moves its cell there (placeFieldInSection);
-//   · an anchor  `fieldOptions[field].after` moves it beside the anchor (applyFieldPositions) — on any layout, whatever
-//                `prune` says — unless the anchor is not on the form or sits in a section the build owns, where no field
+//   - placement  an explicit layout that declares it in another section moves its cell there (placeFieldInSection);
+//   - an anchor  `fieldOptions[field].after` moves it beside the anchor (applyFieldPositions) - on any layout, whatever
+//                `prune` says - unless the anchor is not on the form or sits in a section the build owns, where no field
 //                is placed (planFieldAdjacent). The build places anchored fields in DEPENDENCY order, so an anchor that
 //                sits in the host but has an anchor of its own is moved out first, and the field follows it (canAnchor);
-//   · the prune  an explicit layout with prune on removes a field it does not list. That is `formRemovals`, the function
+//   - the prune  an explicit layout with prune on removes a field it does not list. That is `formRemovals`, the function
 //                behind the destructive gate, so the two cannot disagree about which fields go; the removal needs
 //                --allow-destructive.
 //
 // What a pass does is predicted only for a field the published form has ONE cell of. Each of those passes acts on a single cell
-// of a field — the first it finds in the form's order AT THAT MOMENT, and the prune removes one cell of a field per run — and that
+// of a field - the first it finds in the form's order AT THAT MOMENT, and the prune removes one cell of a field per run - and that
 // is not the published order: the topology pass has reordered tabs and sections and moved named sections between tabs by then
 // (planOrderMoves), and a pass can move the very cell a later pass looks for. With two cells in different sections nothing
 // short of replaying the build says which one it acts on, so for a field the form has more than once that a pass WOULD act on
 // verify does not predict either way: it says it cannot tell (`unsure`), rather than promise a repair the build then declines or
 // send the maker to move by hand what the build moves itself. A field that no pass touches stays whichever cell is acted on, so
 // that stays a plain "the build leaves it", one cell of it or several. The same uncertainty reaches a field anchored to an ANCHOR
-// the form has more than once, one of whose cells is in a section the build owns — its own anchor, or the end of a chain of
-// anchors (canAnchor) — and the reason names the field the form has more than once, not an anchor of one cell on the way to it.
+// the form has more than once, one of whose cells is in a section the build owns - its own anchor, or the end of a chain of
+// anchors (canAnchor) - and the reason names the field the form has more than once, not an anchor of one cell on the way to it.
 //
 // This is a prediction from the spec and the published form. It cannot see what only happens as the build runs: a removal
 // the maker declines at the preflight, or one the build holds back because the form changed since, or a move it skips
@@ -83,7 +83,7 @@ function notesHostInspector(spec, formSpec, deployed) {
   const removals = new Set(formRemovals({ tabs: deployed }, def));
   const anchors = def.__fieldPositions || {};
   // Every cell that binds a field, per field, in the published form's order, with the section it is in. A quick view carries
-  // its lookup's name in `datafieldname` and is not that field — the build skips it when it looks for a field's cell
+  // its lookup's name in `datafieldname` and is not that field - the build skips it when it looks for a field's cell
   // (findFieldCellLocation), so it must not count as one here.
   const cellsOf = new Map();
   for (const tab of deployed || []) for (const column of (tab && tab.columns) || []) for (const section of (column && column.sections) || []) {
@@ -95,9 +95,9 @@ function notesHostInspector(spec, formSpec, deployed) {
       cellsOf.get(logical).push({ section, cell });
     }
   }
-  // Whether the build, positioning a field beside `field`, finds it in a section it does not own: `true` — it moves the field
-  // there; `false` — it declines (planFieldAdjacent: the anchor is on the form in a section the build owns, or not on it at
-  // all); `{ chain }` — that depends on which of several cells of a field the build finds first. `chain` runs from `field`
+  // Whether the build, positioning a field beside `field`, finds it in a section it does not own: `true` - it moves the field
+  // there; `false` - it declines (planFieldAdjacent: the anchor is on the form in a section the build owns, or not on it at
+  // all); `{ chain }` - that depends on which of several cells of a field the build finds first. `chain` runs from `field`
   // through the anchors it is itself placed after, down to that field: a field placed after one that hangs on such a field is
   // as uncertain as it is.
   const canAnchor = (field, seen = new Set()) => {
@@ -107,7 +107,7 @@ function notesHostInspector(spec, formSpec, deployed) {
     if (cells.every((c) => !isEngineHostSection(c.section))) return true;
     if (cells.length > 1) return { chain: [field] };
     // One cell, in a section the build owns. It is taken out before anything is positioned beside it when the layout declares
-    // it elsewhere, and when it is anchored itself its own move is made first (dependency order) — a field anchored to it
+    // it elsewhere, and when it is anchored itself its own move is made first (dependency order) - a field anchored to it
     // follows it out. `seen` ends a cycle, which the build refuses to place at all.
     if (declaredIn[field] !== undefined) return true;
     const next = anchors[field];
@@ -122,7 +122,7 @@ function notesHostInspector(spec, formSpec, deployed) {
   const moreThanOnce = (chain) => (chain.length === 1
     ? `its anchor '${chain[0]}' is on the form more than once`
     : `its anchor '${chain[0]}' follows ${chain.slice(1).map((f) => `'${f}'`).join(', which follows ')}, which is on the form more than once`);
-  // What the build does with the cell of `logical` it acts on — the same three rules, in the order the passes run them — or
+  // What the build does with the cell of `logical` it acts on - the same three rules, in the order the passes run them - or
   // nothing when no pass touches the field.
   const ruleFor = (logical) => {
     if (declaredIn[logical] !== undefined) return { goes: `your layout places it in section '${declaredIn[logical]}', so it is moved there` };
@@ -216,8 +216,8 @@ function layoutAutoMatch(deployed) {
     },
   };
 }
-// The (LCID, text) pairs a spec's tab or section label declares. A non-empty string is one pair, in `language` — the language the build
-// writes a string label in; a localized label, a map keyed by LCID ({ "1033": "Overview", "1036": "Aperçu" }), is one pair per entry
+// The (LCID, text) pairs a spec's tab or section label declares. A non-empty string is one pair, in `language` - the language the build
+// writes a string label in; a localized label, a map keyed by LCID ({ "1033": "Overview", "1036": "Aper\u00e7u" }), is one pair per entry
 // that has a valid LCID and a non-empty text; anything else (no label, an empty one, a shape the build cannot write) declares nothing, and so
 // is not held to anything.
 function declaredLabels(authored, language) {
@@ -237,8 +237,8 @@ function authorsStringLabel(f) {
 //
 // Why this exists: form verification used to prove only that a form row EXISTS with the right
 // (entity, name, type), plus whether it is the table default. Every wrong-layout failure this plugin
-// has hit — fields flattened into the first section, a tab appended on every rebuild, a relocated
-// field piled into a full row — therefore finished with an unqualified PASS. Existence is not proof
+// has hit - fields flattened into the first section, a tab appended on every rebuild, a relocated
+// field piled into a full row - therefore finished with an unqualified PASS. Existence is not proof
 // of shape.
 //
 // Shape being parsed (attribute order varies; quotes may be single or double):
@@ -247,15 +247,15 @@ function authorsStringLabel(f) {
 //       <column width="60%"><sections>
 //         <section name="sec_summary" ...><rows>
 //           <row><cell ...><control datafieldname="new_name" .../></cell></row>
-//   … and a cell may carry no control at all (a spacer), or a control with no datafieldname
-//   (a sub-grid, the notes timeline, a web resource) — those are NOT bound fields and are skipped.
+//   ... and a cell may carry no control at all (a spacer), or a control with no datafieldname
+//   (a sub-grid, the notes timeline, a web resource) - those are NOT bound fields and are skipped.
 //   The form's HEADER and FOOTER, and a tab's own TABHEADER and TABFOOTER (before the tab's <columns>), hold cells in rows of their own,
 //   outside the sections of the body:
-//     <header id="…"><rows><row><cell …><control datafieldname="new_name" disabled="false" /></cell></row></rows></header>
+//     <header id="..."><rows><row><cell ...><control datafieldname="new_name" disabled="false" /></cell></row></rows></header>
 //   They are returned beside the tabs, as `outer`: [{ part: 'header' | 'footer' | 'tabheader' | 'tabfooter', tab, cell }] in document
 //   order, `tab` being the name of the tab a tabheader or tabfooter belongs to. A field placed there is a placement of the field as much as
 //   a section's is, and the build flags it (artifact-intent.js findFieldOuterCells), so verify must see it.
-//   `languages` is every language a label of the form is in — a tab's, a section's, a field's, a header cell's alike — as the LCIDs the labels name,
+//   `languages` is every language a label of the form is in - a tab's, a section's, a field's, a header cell's alike - as the LCIDs the labels name,
 //   ascending: `<label description="Overview" languagecode="1033" />` adds 1033, and a label that names no language adds none. It is what the READ
 //   carries of the form (see labelProblem, which is where it matters). A tab and a section also carry their `id`, when the FormXML gives them one: the key a translation
 //   export has their captions by.
@@ -278,8 +278,8 @@ function parseFormTopology(xml) {
     const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(raw || '');
     return m ? (m[1] != null ? m[1] : m[2]) : undefined;
   };
-  // The display flags verify compares — tab `expanded`/`visible`, section `visible`/`showlabel`, cell
-  // `visible`, control `disabled` — are `xs:boolean`, so "true"/"false" or "1"/"0", and the schema gives
+  // The display flags verify compares - tab `expanded`/`visible`, section `visible`/`showlabel`, cell
+  // `visible`, control `disabled` - are `xs:boolean`, so "true"/"false" or "1"/"0", and the schema gives
   // none of them a default. An absent (or unreadable) one stays undefined; the comparison applies what
   // the form renders without it.
   // See: https://learn.microsoft.com/en-us/power-apps/developer/model-driven-apps/form-xml-schema
@@ -287,7 +287,7 @@ function parseFormTopology(xml) {
     const v = String(attr(raw, name) === undefined ? '' : attr(raw, name)).trim().toLowerCase();
     return v === 'true' || v === '1' ? true : (v === 'false' || v === '0' ? false : undefined);
   };
-  // The `id` of a tab or a section as the FormXML writes it (`<tab id="0a0a0a0a-…" name="tab_one" …>`), kept only when the element has one. It is what a translation
+  // The `id` of a tab or a section as the FormXML writes it (`<tab id="0a0a0a0a-..." name="tab_one" ...>`), kept only when the element has one. It is what a translation
   // export keys the element's captions by (host/translation-labels.js), so the captions a read of this form cannot show can be found there.
   const idOf = (raw) => { const id = attr(raw, 'id'); return id === undefined ? {} : { id }; };
   let m;
@@ -311,7 +311,7 @@ function parseFormTopology(xml) {
     else if (tag === 'section' && column) {
       const ratio = attr(raw, 'columns');
       // `columns` is a width RATIO string, not a count: "11" is two equal columns, "1111" is four.
-      // ABSENT means the width is UNKNOWN — left undefined so the occupancy check skips rather than
+      // ABSENT means the width is UNKNOWN - left undefined so the occupancy check skips rather than
       // assuming a 1-column grid and inventing an overflow that is not there.
       section = { name: attr(raw, 'name'), ...idOf(raw), label: undefined, columns: ratio ? String(ratio).length : undefined, visible: flag(raw, 'visible'), showLabel: flag(raw, 'showlabel'), rows: [], fields: [] };
       column.sections.push(section);
@@ -333,12 +333,12 @@ function parseFormTopology(xml) {
     // not an attribute. The BUILD matches containers name -> label -> position, so without this the
     // verifier can never make the label pass and would disagree with a label-matched reshape.
     // `label` is the FIRST one, which is what the container matching reads; `labels` is every language the container carries,
-    // each as { lcid, text } (a label per <label languagecode="1033" description="…">), which is what --verify holds the layout's
+    // each as { lcid, text } (a label per <label languagecode="1033" description="...">), which is what --verify holds the layout's
     // label against: the build writes one language and a maker's translations stay beside it, listed in whatever order the platform
     // gives them. The language is kept because a label is only the spec's if it is the spec's in ITS language; one a label never
     // names (no `languagecode`) has `lcid: undefined`, and is the spec's in no language.
     // `languages` is wider than that: the language of EVERY label, a cell's (a field's caption, the empty one of a header cell) included, because it
-    // answers a different question — which languages this read of the form carries at all (live: every label of a published form's read, the
+    // answers a different question - which languages this read of the form carries at all (live: every label of a published form's read, the
     // fields' and the header cells' as much as the tabs' and sections', was in the one language, 1033).
     else if (tag === 'label') {
       const lcid = normalizeLanguageCode(attr(raw, 'languagecode'));
@@ -354,9 +354,9 @@ function parseFormTopology(xml) {
     }
     else if (tag === 'control' && (section || part)) {
       // Only BOUND fields reach `fields[]`. A control with no `datafieldname` is a sub-grid, the
-      // notes timeline or a web resource — engine-owned, never something the spec's field list
+      // notes timeline or a web resource - engine-owned, never something the spec's field list
       // claims to place. The CELL still records that a control was present, because that is what
-      // distinguishes an engine-owned section from a merely empty one — and its `classid`
+      // distinguishes an engine-owned section from a merely empty one - and its `classid`
       // (`{06375649-C143-495E-A496-C962E5B4488E}`, braces and case as written), which is what still
       // marks a timeline or sub-grid host a maker added a field to (isEngineHostSection).
       const f = attr(raw, 'datafieldname');
@@ -371,9 +371,9 @@ function parseFormTopology(xml) {
       if (cell) cell.control = Object.assign(f ? { fieldName: String(f).toLowerCase() } : {}, classId ? { classId } : {}, controlId === undefined ? {} : { id: controlId }, disabled === undefined ? {} : { disabled });
     }
     // A sub-grid names the relationship it shows as ELEMENT text, not as an attribute:
-    //   <control id="…" classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}"><parameters>
-    //     <RelationshipName>new_customer_new_ticket</RelationshipName><TargetEntityType>new_ticket</TargetEntityType>…
-    // It is the only parameter verify reads — it is what says WHICH grid a section holds — so it is read up to the
+    //   <control id="..." classid="{E7A81278-8635-4D9E-8D4D-59480B391C5B}"><parameters>
+    //     <RelationshipName>new_customer_new_ticket</RelationshipName><TargetEntityType>new_ticket</TargetEntityType>...
+    // It is the only parameter verify reads - it is what says WHICH grid a section holds - so it is read up to the
     // next tag and kept on the control for findGridSection (engine/contract/form-subgrid-placement.js).
     else if (tag === 'relationshipname' && !selfClosing && cell && cell.control) {
       const end = s.indexOf('<', re.lastIndex);

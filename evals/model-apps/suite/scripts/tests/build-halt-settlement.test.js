@@ -79,7 +79,7 @@ async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_AR
   } else {
     const counted = (built) => Object.freeze({ withAttempt: (kind, work) => { leases.push(kind); return built.withAttempt(kind, work); } });
     const engineBuildDeps = settlingDeps((built, ...rest) => { const made = realEngineDeps.engineBuildDeps(counted(built), ...rest); return deps ? deps(made) : made; });
-    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
+    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, openApplyEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
     // main() rejects with a halt, which the command line's handler prints and exits on (build-model-app.js `main().catch(reportMainFailure)`).
     const { thrown } = r.settled;
     if (thrown) { try { await r.run.cli.exports.reportMainFailure(thrown); } catch (e) { if (e.exitCode === undefined) throw e; exit = e.exitCode; } } else exit = r.settled.exitCode;

@@ -1,26 +1,26 @@
 'use strict';
-// What the environment says about who can OPEN a model-driven app: the security roles associated with it — the N:N `appmoduleroles` relationship, the
+// What the environment says about who can OPEN a model-driven app: the security roles associated with it - the N:N `appmoduleroles` relationship, the
 // rows the app launcher reads to decide which apps a user without a maker-level role sees. READ-ONLY: nothing here writes, and every failure is an
 // answer ({ ok: false, reason } / { state: 'unreadable' }), never a throw, because both callers report what they could not read instead of failing on it.
 //
-//   verify-model-app.js  appIdFor / appRoleIdsFor — the ids of the roles a deployed app has, to prove the app is associated with the roles its personas author.
+//   verify-model-app.js  appIdFor / appRoleIdsFor - the ids of the roles a deployed app has, to prove the app is associated with the roles its personas author.
 //                        They read as they always did: the published layer, and an answer that carries no list is read as no ids (verify then FAILS the persona's
 //                        check, the safe side).
-//   persona-restore.js   appRoleIdsComplete — the same ids for the managed download's persona proof, read strictly (see its comment): there a missing id
+//   persona-restore.js   appRoleIdsComplete - the same ids for the managed download's persona proof, read strictly (see its comment): there a missing id
 //                        is written into the spec as `appAccess: false`, so a short or malformed answer must be a refusal, not a shorter list.
-//   write-app-spec-doc.js  appRolesOf — the roles (by name) an app has, for the design document: an extension of an app that already has roles
+//   write-app-spec-doc.js  appRolesOf - the roles (by name) an app has, for the design document: an extension of an app that already has roles
 //                          says nothing about them in its spec, and the document is where a reviewer is told what they are. It states what it read, so it is
 //                          strict where verify is lenient: see below.
 //
 // What the document reads must be an ANSWER, never a guess.
-//   * The app is looked up in the SAVED layer — `resolveArtifact('app', { uniqueName })`, the SDK's own lookup, which the teardown deletes an app by and which finds
-//     a draft (engine/features/app/sitemap-pages.js neverPublishedNavigation) — and not by the published-layer probe the build and verify make (`findArtifact`, `queryRecords`): an
+//   * The app is looked up in the SAVED layer - `resolveArtifact('app', { uniqueName })`, the SDK's own lookup, which the teardown deletes an app by and which finds
+//     a draft (engine/features/app/sitemap-pages.js neverPublishedNavigation) - and not by the published-layer probe the build and verify make (`findArtifact`, `queryRecords`): an
 //     app that was saved and never published has no published row, and "does not exist yet" is a statement about the environment that probe cannot make. An app is
 //     absent only when the saved layer, which holds the published apps too, has none.
 //   * The roles are read through collectionRows (engine/managed/app-components.js), the plugin's one reader of a paged collection: a refusal, an answer that is no list, a link
 //     that is no link and a page that repeats are each an error, never a shorter list, and the continuation is followed to its end. Every row must then name a role.
 //     Only a list with nothing in it says the app has no role; a draft whose roles the platform will not read (HTTP 404 by id for an app with no published row), a
-//     refused read and a malformed answer are each "unreadable" — which the document words as "not checked".
+//     refused read and a malformed answer are each "unreadable" - which the document words as "not checked".
 //
 // The relationship is read directly (`GET /appmodules(<id>)/appmoduleroles_association`): the SDK has associate and disassociate helpers for it
 // and no modeled read.
@@ -28,52 +28,60 @@
 //      https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/share-model-driven-app
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
-const { collectionRows } = require('../../managed/app-components.js');
-const { laterPages, pagedReader } = require('../../managed/later-pages.js');
+const { collectionRows, prepareReads: prepareComponentReads } = require('../../managed/app-components.js');
+const { foldPages, nextLinkOf, deferredFold, pagedReader } = require('../../managed/later-pages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
+const { lazyFunctions, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
-const reasonOf = (err) => ((err && err.message) ? String(err.message).slice(0, 200) : 'read failed');
+const reasonOf = (err) => ((err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed');
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // The association rows of an app, with the role columns in `select` (the navigation property answers role rows).
 const associationPath = (appId, select) => `/appmodules(${appId})/appmoduleroles_association?$select=${select.join(',')}`;
 
-// Resolve the app module id from its unique name, in the published layer. Undefined when there is no such app there.
-async function appIdFor(sdk, appUnique) {
-  const rows = await sdk.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
+// Resolve the app module id from its unique name, in the published layer. Undefined when there is no such app there. `{ query }`
+// (optional) is the record read to send with - a verify reader's single-flighted read; without it, the SDK's records family's own.
+async function appIdFor(sdk, appUnique, { query } = {}) {
+  const rows = typeof query === 'function'
+    ? await query('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 })
+    : await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 });
   return rows && rows[0] && rows[0].appmoduleid;
 }
 
 // verify's view: the ids of the roles the deployed app has, lower-cased, so verify proves the app<->role rows the launcher uses rather than inferring
 // access from a role's existence or from the build's result. { ok: true, roleIds, incomplete? } | { ok: false, reason }. Unchanged from before the design document read the
-// same relationship — including what it makes of an answer that carries no list — and kept apart from appRolesOf's strictness on purpose.
+// same relationship - including what it makes of an answer that carries no list - and kept apart from appRolesOf's strictness on purpose.
 // The first page is read and judged exactly as it always was; a role the service puts on a LATER page (an app with many roles, or a small
-// page size) is read through laterPages, inside the Web API root — reading the first page alone reported such a role "not
-// associated" although it is. A later page that cannot be read keeps every id already read and adds `incomplete` (why): a role
+// page size) is read too, inside the Web API root (managed/later-pages.js foldPages) - reading the first page alone reported such a role
+// "not associated" although it is. A later page that cannot be read keeps every id already read and adds `incomplete` (why): a role
 // among them is associated, as it was before the later pages were read; verify says the list could not be read in full for one that
-// is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is.
-async function appRoleIdsFor(sdk, appUnique) {
+// is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is. Every page is read, and a
+// row whose id cannot be read fails the read only after the last one, as when every page was gathered before an id was looked at.
+async function appRoleIdsFor(sdk, appUnique, { query } = {}) {
   try {
-    const appId = await appIdFor(sdk, appUnique);
+    const appId = await appIdFor(sdk, appUnique, { query });
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
     if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
     // One reader for every page: a read-only session's chain makes them one logical call, the identity its links may be followed by.
     const client = pagedReader(requestClientOf(sdk));
     const path = associationPath(appId, ['roleid']);
-    const res = await client.get(path);
+    const roleIds = [];
+    const folder = deferredFold((r) => {
+      const id = r && r.roleid;
+      if (id) roleIds.push(String(id).toLowerCase());
+    });
+    let res = await client.get(path);
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
-    // Not spread: an answer whose value is no list must keep failing with the TypeError verify has always reported.
-    const firstIds = ((res.body && res.body.value) || []).map((r) => r && r.roleid);
-    const later = await laterPages(client, path, res.body, 'the association rows');
-    const laterIds = later.rows.map((r) => r && r.roleid);
-    return {
-      ok: true,
-      roleIds: firstIds.concat(laterIds)
-        .filter(Boolean)
-        .map((id) => String(id).toLowerCase()),
-      ...(later.incomplete ? { incomplete: later.incomplete } : {}),
-    };
+    // `.map` on this very expression, as before: an answer whose value is no list must keep failing with the TypeError verify has
+    // always reported, and V8 words that error by the expression it was called on.
+    ((res.body && res.body.value) || []).map(folder.fold);
+    const link = nextLinkOf(res.body);
+    res = undefined; // the first page is let go before the next one is asked for
+    const incomplete = await foldPages(client, path, link, 'the association rows', folder.fold);
+    if (folder.failed) throw folder.error;
+    return { ok: true, roleIds, ...(incomplete ? { incomplete } : {}) };
   } catch (err) {
     return { ok: false, reason: reasonOf(err) };
   }
@@ -81,7 +89,7 @@ async function appRoleIdsFor(sdk, appUnique) {
 
 /**
  * The managed download's view (engine/features/app/persona-restore.js): the same ids as appRoleIdsFor, read the strict way, because there the answer is not a check
- * but a value WRITTEN into the spec — a role missing from it becomes `appAccess: false`, and a build from that spec dissociates the role from the app.
+ * but a value WRITTEN into the spec - a role missing from it becomes `appAccess: false`, and a build from that spec dissociates the role from the app.
  * So the rows come through collectionRows (every page, a malformed or refused answer an error) and every row must name a role by a GUID; anything
  * less is { ok: false, reason }, never a shorter list. appRoleIdsFor keeps its lenient contract for verify, where a short list fails safe.
  *   { ok: true, roleIds } (lower-case, braces stripped) | { ok: false, reason }
@@ -117,8 +125,8 @@ async function appRoleIdsComplete(sdk, appUnique) {
 async function appRolesOf(sdk, appUnique) {
   const unreadable = (reason) => ({ state: 'unreadable', appUnique, reason });
   try {
-    if (typeof sdk.resolveArtifact !== 'function') return unreadable('the SDK has no app lookup');
-    const found = await sdk.resolveArtifact('app', { uniqueName: appUnique });
+    if (typeof familiesOf(sdk).discovery.resolveArtifact !== 'function') return unreadable('the SDK has no app lookup');
+    const found = await familiesOf(sdk).discovery.resolveArtifact('app', { uniqueName: appUnique });
     if (!Array.isArray(found)) return unreadable('the app lookup answered no list');
     if (!found.length) return { state: 'absent', appUnique };
     const appId = found[0] && typeof found[0].id === 'string' ? found[0].id.trim() : '';
@@ -137,4 +145,8 @@ async function appRolesOf(sdk, appUnique) {
   }
 }
 
-module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf };
+// Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
+// while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
+function prepareReads() { loadFamilies(); prepareComponentReads(); }
+
+module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads };

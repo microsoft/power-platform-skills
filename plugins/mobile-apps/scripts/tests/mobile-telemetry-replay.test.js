@@ -9,6 +9,7 @@ const { spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { appendLocal } = require('../lib/telemetry/lib/local-log');
 const { readPriorEvents } = require('../lib/mobile-telemetry-dispatcher');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./helpers/mobile-telemetry-dispatchers');
 
 const appInstanceId = '11111111-1111-4111-8111-111111111111';
 const environmentId = '22222222-2222-4222-8222-222222222222';
@@ -52,10 +53,16 @@ test('prior event scan reads nested and rotated logs without Dirent path metadat
 
 test('first resolution replays this app across sessions without duplicating logs or replaying twice', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-replay-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const acks = path.join(root, 'dispatcher-acks');
+  fs.mkdirSync(acks);
+  t.after(() => {
+    // The replay dispatcher resolution starts is detached; a timeout fails the test
+    // and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(acks, [root]);
+  });
   const configDir = path.join(root, 'config');
   const probe = path.join(root, 'probe.json');
-  const env = { ...process.env, PATH: '', POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
+  const env = { ...process.env, ...ackEnv(acks), PATH: '', POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: path.resolve(__dirname, '../lib/telemetry/ikey.json'),
     POWER_PLATFORM_SKILLS_FAKE_HTTPS: probe, POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '' };
   fs.writeFileSync(path.join(root, 'app.json'), JSON.stringify({ expo: { extra: { telemetry: { appInstanceId, cluster: null } } } }));
@@ -110,7 +117,9 @@ test('first resolution replays this app across sessions without duplicating logs
   assert.equal(optedOutReplay.status, 0);
   assert.equal(fs.readFileSync(probe, 'utf8'), 'unchanged');
   assert.equal(run().status, 0);
-  await delay(100);
+  // Only the first resolution started a dispatcher, and it has exited, so no late
+  // replay can still change the probe.
+  assert.equal(waitForDispatchers(acks), 1);
   assert.equal(fs.readFileSync(probe, 'utf8'), 'unchanged');
 });
 

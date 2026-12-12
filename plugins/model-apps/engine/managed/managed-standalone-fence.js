@@ -32,7 +32,7 @@
 // A host that hands one wrongly is refused then, typed PORT_MISSING (`<group>.<member>`), with nothing of that read done.
 const { describeWithheldApp } = require('../gates/publication-barrier.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
-const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
+const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 
 // The code of an app write a standalone entry refused because managed debt withholds a table or dashboard it may put live.
 const APP_WRITE_WITHHELD = 'publication-withheld';
@@ -47,7 +47,7 @@ function fenceError(code, message, extra) {
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 
 // The names the build gave the store (engine/build openBuildBindingGroups): the app's by the build's own rule
-// (engine/contract/app-unique-name.js — `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
+// (engine/contract/app-unique-name.js - `app.uniqueName` is optional, an authored spec derives it from the publisher prefix and the display
 // name) and the solution's unique name. { app, solution }; `app` is null when the spec gives neither form, `solution` null when
 // it names none. Never a guess: a part the spec cannot give is null, and the caller decides whether that fails closed.
 function namesOf(spec) {
@@ -126,7 +126,7 @@ function makeStandaloneFence(host) {
     }
     if (missing.length > 0) {
       const order = Object.entries(spec).flatMap(([group, members]) => members.map((m) => `${group}.${m}`)).filter((k) => missing.includes(k));
-      throw Object.assign(new TypeError(`${where}: the host must supply ${order.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(order) });
+      throw portMissing(`${where}: the host must supply ${order.join(', ')}`, order);
     }
     // Held only once every member this read asked for is good: a refused read holds nothing of it.
     for (const [key, value] of values) taken.set(key, value);
@@ -169,7 +169,7 @@ function makeStandaloneFence(host) {
 
   /**
    * Discover the managed debt of one app's workspace into a publication barrier.
-   * opts: { environment, appDir?, workspaceDir?, spec?, barrier?, appUniqueName? } — `spec` names the app and solution (else the
+   * opts: { environment, appDir?, workspaceDir?, spec?, barrier?, appUniqueName? } - `spec` names the app and solution (else the
    * app folder's app-spec.json); `appUniqueName` is the app's name as the service gives it (the pages lease is keyed by it,
    * host/standalone-page-lease.js), discovered beside the spec's own name when the two differ; `barrier` is filled (a new one
    * when omitted). Answers { barrier, absent, debt }. Throws `managed-binding-store-unreadable` for a store it cannot trust or
@@ -188,7 +188,7 @@ function makeStandaloneFence(host) {
     const names = spec ? namesOf(spec) : readSpecNames(appDir ? ports.resolve(appDir) : ports.dirname(ports.resolve(ws)), ports);
     const apps = [...new Set([names.app, nonEmpty(leased) ? leased : null].filter(Boolean))];
     if (!names.solution || !apps.length) {
-      throw fenceError(ports.CODES.unreadable, `the workspace ${ws} holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json — nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen`);
+      throw fenceError(ports.CODES.unreadable, `the workspace ${ws} holds a managed binding store, and the app and solution it belongs to could not be read from the app's app-spec.json \u2014 nothing was changed; run from the app folder (or name it with --app-dir) so the build's withheld publications are seen`);
     }
     let absent = true;
     const debt = [];
@@ -220,7 +220,7 @@ function makeStandaloneFence(host) {
    *   - `underLease({ appUniqueName })`, inside the app's build and pages leases (host/standalone-page-lease.js) and before the
    *     edit's first read or write: the store is discovered again into `barrier`, by the spec's app name and by the name the
    *     leases are keyed by, and the app write is refused if anything is withheld. A build holds the build lease for its whole
-   *     apply, so debt it left after the first read — while this entry read the app's name, before it took the leases — is
+   *     apply, so debt it left after the first read - while this entry read the app's name, before it took the leases - is
    *     seen here; once the leases are held no build of this workspace can add more.
    * `barrier` is what the backend's transport is gated by. It exists whenever the environment can hold a store, even with no
    * store yet: one may appear before the lease is taken, and the transport must screen by what the leased read discovers. An
@@ -245,7 +245,7 @@ function makeStandaloneFence(host) {
    * The read of the managed debt that decides, made under the app's build lease before the first publish the root could send
    * (teardown-model-app.js runTeardownApp). The entry's first read (runEntry) only gates the transport from its first request: a build
    * of this app could record a hold after it and let its lease go before the teardown took the lease. Once the lease is held no build
-   * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to — the second
+   * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to - the second
    * read a standalone page write makes under its leases (openStandaloneAppWriteFence). A store that cannot be read now widens
    * that barrier to withhold every table and dashboard (the transport cannot be handed another), and the failure is named on the
    * answer so the resets' publish is withheld with it (host/sdk-teardown.js).

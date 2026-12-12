@@ -1,5 +1,5 @@
 'use strict';
-// READING A PUSH RESULT AS PLAIN DATA — the half of engine/transport/push-result.js that decides whether an SDK answer is one the
+// READING A PUSH RESULT AS PLAIN DATA - the half of engine/transport/push-result.js that decides whether an SDK answer is one the
 // adapter can vouch for, before that file decides what it means. Kept apart so the mapping reads as the table it applies.
 //
 // Engine rules: no Node API and no module state.
@@ -10,7 +10,7 @@ const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 // READING A RESULT WITHOUT RUNNING IT. Everything an SDK answer holds is read through own data-property descriptors, once, into a
 // plain copy this file owns: a getter is never run (it could answer differently on each read, or throw and take the other items'
-// receipts with it), nothing inherited is read, and a value with a `then` — which `await` would run — is never held as data. The
+// receipts with it), nothing inherited is read, and a value with a `then` - which `await` would run - is never held as data. The
 // copy is checked against a CLOSED schema per outcome (the newer SDK's declarations, SDK commit ac96a6ebc8eb): a field it does
 // not declare, a field of the wrong kind or an absent required one makes the result malformed. Errors are the exception: they are
 // kept by reference (a caller needs the SDK's own object), after a check that they are errors, are no thenables, and carry their
@@ -20,7 +20,7 @@ class Malformed {
 }
 const malformed = (problem) => { throw new Malformed(problem); };
 
-// The descriptor of `key`, own or inherited — the first on the prototype chain — found without running anything.
+// The descriptor of `key`, own or inherited - the first on the prototype chain - found without running anything.
 function lookup(value, key) {
   for (let current = value, depth = 0; current !== null && depth < 32; current = Object.getPrototypeOf(current), depth += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(current, key);
@@ -117,7 +117,7 @@ function variant(tag, variants) {
 }
 const pick = (from, names) => Object.fromEntries(names.map((name) => [name, from[name]]));
 // An error, kept by reference: an Error (its prototype chain says so, read without running anything), no thenable, and a `code`
-// that, if it has one, is plain data — `coded` asks for one.
+// that, if it has one, is plain data - `coded` asks for one.
 const anError = (coded) => (value, path) => {
   if (!isObject(value) || Array.isArray(value)) malformed(`${path} is not an error`);
   let proto = Object.getPrototypeOf(value);
@@ -200,7 +200,7 @@ const PENDING_PUBLISH = shape({
 const EAGER_ENRICHMENT = shape({ updated: req(list(text)) });
 
 // A result's owned copy, or why it is not one. `where` is 'single' (a single or prepared push) or 'item' (a pushAll item or a
-// deferred enrichment result — the only places a notAttempted result can stand).
+// deferred enrichment result - the only places a notAttempted result can stand).
 function readResult(value, where) {
   try {
     const result = PUSH_RESULT(value, 'result');

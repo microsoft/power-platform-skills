@@ -37,7 +37,7 @@ function itemOf({ table, eligible, reasons, details, sameCaption, row }) {
 /**
  * Lists the modern commands of an app's tables, through `reader` (the command-state transport):
  *   { app: { uniqueName, appId }, entity?, location?, optimisticConcurrency, tables, count, candidates, commands }
- * A failed or incomplete read is thrown as the reader threw it (a CommandStateError with its code) — never an empty listing.
+ * A failed or incomplete read is thrown as the reader threw it (a CommandStateError with its code) - never an empty listing.
  * @param {object} reader
  * @param {{ app: string, entity?: string, location?: string }} args - `location` one of BARS
  */

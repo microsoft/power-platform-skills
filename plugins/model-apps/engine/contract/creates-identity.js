@@ -2,8 +2,8 @@
 // Stable create identities: the id a supported create is sent with, RECOMPUTED from the spec every time it is needed and never stored.
 //
 // Why recomputed: an answer to a create can be lost after the row committed (a dropped connection, a write timeout). A build that mints
-// a random id again on its next run cannot recognise that row, so it creates a second one. An id computed from what the spec says —
-// the solution, the table or app, the kind of artifact and its key — is the same in every process, workspace and machine, so the next
+// a random id again on its next run cannot recognise that row, so it creates a second one. An id computed from what the spec says -
+// the solution, the table or app, the kind of artifact and its key - is the same in every process, workspace and machine, so the next
 // run asks the server for THAT id before it looks anything up by name, and a re-send of the create meets the same primary key. Nothing
 // is written to disk to make this work, so nothing can be lost, stale or forged.
 //
@@ -39,7 +39,7 @@ const { isBytes, bytesView } = require('../support/bytes.js');
 const ALGORITHM_VERSION = 1;
 const ACTIVATION_VALUE = 'stable-v1';
 
-// RFC 9562 §6.6: the predefined URL namespace.
+// RFC 9562 section 6.6: the predefined URL namespace.
 const URL_NAMESPACE = '6ba7b811-9dad-11d1-80b4-00c04fd430c8';
 const NAMESPACE_URL = 'https://github.com/microsoft/power-platform-skills/model-apps/create-identity/v1';
 
@@ -95,9 +95,9 @@ function formatGuid(bytes) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
-// RFC 9562 §5.5: SHA-1 over namespace bytes then name bytes; the first 16 bytes, version nibble 5, variant bits 10.
+// RFC 9562 section 5.5: SHA-1 over namespace bytes then name bytes; the first 16 bytes, version nibble 5, variant bits 10.
 // A name that is bytes (a Uint8Array of any realm, a Buffer included) is hashed as those bytes; anything else as the UTF-8 of
-// String(name), a lone surrogate as U+FFFD — what Buffer.from(String(name), 'utf8') made before this module stopped using Node's
+// String(name), a lone surrogate as U+FFFD - what Buffer.from(String(name), 'utf8') made before this module stopped using Node's
 // crypto. (A plain, non-Buffer Uint8Array was then String()-ed; no caller passes one.)
 function uuidV5(namespace, name) {
   const ns = guidBytes(namespace);
@@ -120,7 +120,7 @@ const NAMESPACE = uuidV5(URL_NAMESPACE, NAMESPACE_URL);
 // (strings and integers), so a part can never be canonicalised twice or by the wrong rule.
 
 // A logical, schema or unique name (table, column, solution, app, custom API, variable schema name): ASCII-lowercased, because
-// Dataverse compares these case-insensitively. Surrounding whitespace is REJECTED rather than trimmed — an invalid name must fail the
+// Dataverse compares these case-insensitively. Surrounding whitespace is REJECTED rather than trimmed - an invalid name must fail the
 // spec's validation, not be silently repaired into some other artifact's identity.
 const IDENTIFIER_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 function identifierPart(value, what = 'name') {
@@ -129,7 +129,7 @@ function identifierPart(value, what = 'name') {
 }
 
 // A display name of an artifact Dataverse looks up by name (a view, form, chart or dashboard without an explicit key): the same
-// measured folding the build's name lookups use (app-spec.js dashboardNameKey — case, accents, widths, trailing spaces), so two
+// measured folding the build's name lookups use (app-spec.js dashboardNameKey - case, accents, widths, trailing spaces), so two
 // names the server treats as one artifact give one identity. Not a generic trim/lowercase/NFC.
 function nameKeyPart(value, what = 'name') {
   if (typeof value !== 'string' || !value) throw invalid(`create identity: ${what} must be a non-empty string`);
@@ -139,7 +139,7 @@ function nameKeyPart(value, what = 'name') {
 }
 
 // An explicit stable key a new feature declaration carries: the validator's output, byte for byte. No second trim, case or Unicode
-// conversion — the spec's duplicate-key validation applies this same function, so what it calls distinct stays distinct here.
+// conversion - the spec's duplicate-key validation applies this same function, so what it calls distinct stays distinct here.
 function stableKeyPart(value, what = 'key') {
   if (typeof value !== 'string' || !value) throw invalid(`create identity: ${what} must be a non-empty string`);
   return value;
@@ -165,7 +165,7 @@ const SCOPE_KINDS = Object.freeze({
   app: Object.freeze(['solution', 'app']),
 });
 
-// Root kind → its scope(s) and the arity of its key. `min`/`max` count key parts after the scope.
+// Root kind -> its scope(s) and the arity of its key. `min`/`max` count key parts after the scope.
 const ROOT_KINDS = Object.freeze({
   view: Object.freeze({ scopes: ['table'], min: 2, max: 2 }), // [queryType, key]
   form: Object.freeze({ scopes: ['table'], min: 2, max: 2 }), // [formType, key]
@@ -216,11 +216,11 @@ function isPart(p) {
 
 function checkParts(parts, { min, max }, what) {
   if (!Array.isArray(parts)) throw invalid(`create identity: ${what} must be an array`);
-  if (parts.length < min || parts.length > max) throw invalid(`create identity: ${what} has ${parts.length} part(s); expected ${min === max ? min : `${min}–${max}`}`);
+  if (parts.length < min || parts.length > max) throw invalid(`create identity: ${what} has ${parts.length} part(s); expected ${min === max ? min : `${min}\u2013${max}`}`);
   if (!parts.every(isPart)) throw invalid(`create identity: every part of ${what} must be a string or a non-negative integer`);
 }
 
-// Validates a root identity spec — { scope: { kind, solution, table?, app? }, kind, keyParts } — and answers its canonical scope parts.
+// Validates a root identity spec - { scope: { kind, solution, table?, app? }, kind, keyParts } - and answers its canonical scope parts.
 // The scope's names are canonicalised here (they are always logical/unique names); keyParts must already be canonical.
 function validateCreateIdentitySpec(spec) {
   if (!spec || typeof spec !== 'object') throw invalid('create identity: the spec must be an object');
@@ -243,7 +243,7 @@ function stableCreateIdV1(spec) {
   return uuidV5(NAMESPACE, encodeUtf8(JSON.stringify(rootInput(spec))));
 }
 
-// A child is derived under its ACTUAL parent id — an established, imported or legacy parent's real id included — never under a
+// A child is derived under its ACTUAL parent id - an established, imported or legacy parent's real id included - never under a
 // hypothetical derived replacement of it.
 function stableChildIdV1(actualParentId, childKind, childKeyParts) {
   if (typeof actualParentId !== 'string' || !GUID_RE.test(actualParentId)) throw invalid(`create identity: the parent id '${actualParentId}' is not a GUID`);
@@ -255,7 +255,7 @@ function stableChildIdV1(actualParentId, childKind, childKeyParts) {
 }
 
 // The optional root spec field that turns protection on for every supported factory: absent is legacy, and present must be EXACTLY
-// 'stable-v1' — null, a boolean, an object or an unknown version is an error, never read as "off" or "on".
+// 'stable-v1' - null, a boolean, an object or an unknown version is an error, never read as "off" or "on".
 function readCreateIdentityMode(appSpec) {
   if (!appSpec || typeof appSpec !== 'object' || !Object.prototype.hasOwnProperty.call(appSpec, 'createIdentity')) return 'legacy';
   if (appSpec.createIdentity === ACTIVATION_VALUE) return ACTIVATION_VALUE;

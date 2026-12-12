@@ -42,6 +42,13 @@
 const INSTANCE = 'https://contoso.crm.dynamics.com';
 const API = `${INSTANCE}/api/data/v9.0`;
 const GUID = '([0-9a-fA-F-]{36})';
+const { declareRoutes } = require('./fake-routes.js');
+// The first resources the server answers (helpers/fake-routes.js), gated at the top of `execute` and of a `$batch`: any other is
+// answered as an unknown route is (GET 404, anything else 405), whatever a pattern in `execute` would match.
+const ROUTES = declareRoutes({ served: ['EntityDefinitions', 'organizations', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'uxagentprojects', 'uxagentprojectfiles', 'agentconversationmessages', 'systemforms', 'PublishXml', '$batch'] });
+// The first resources `appTransport` answers itself; any other goes, untouched by its patterns, to the server's own transport.
+const APP_ROUTES = declareRoutes({ served: ['EntityDefinitions', 'appmodulecomponents', 'appmodules', 'sitemaps', 'savedqueries', 'uxagentprojects', 'PublishXml', 'AddAppComponents'] });
+const routeOf = (url) => new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
 
 const json = (status, body, headers = {}) => ({ status, headers, body });
 // What a refusal the fault hooks inject says. Dataverse's 429 is its service protection limit, whose error code is what the newer SDK reads to
@@ -308,6 +315,8 @@ class FakeGenPageServer {
   }
 
   receiveBatchNow(url, body) {
+    const target = String(url).replace(/^https?:\/\/[^/]+\/api\/data\/v[0-9.]+/, '');
+    if (!ROUTES.admits(target) || target.replace(/^\//, '') !== '$batch') return Promise.resolve(json(404, { error: { message: `no route for POST ${target}` } }));
     this.batches.push(body);
     this.requests.push({ method: 'POST', path: '/$batch', headers: {}, body, batched: false });
     if (this.beforeBatch) this.beforeBatch(body);
@@ -386,6 +395,7 @@ class FakeGenPageServer {
 
   execute(state, request, transport) {
     const { method, path, headers, body } = request;
+    if (!ROUTES.admits(path)) return json(method === 'GET' ? 404 : 405, { error: { message: `no route for ${method} ${path}` } });
     const unpublishedVisible = headerOf(headers, 'MSCRM.IncludeUnpublished') === 'true';
     const ifMatch = headerOf(headers, 'If-Match');
     const updateGate = () => (ifMatch === undefined
@@ -642,6 +652,7 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
     get: async (url, options) => {
       const parsed = new URL(url);
       const route = parsed.pathname.replace(/^\/api\/data\/v[0-9.]+/, '');
+      if (!APP_ROUTES.admits(route)) return pageHttp.get(url, options);
       const entity = /\/EntityDefinitions\(LogicalName='([^']+)'\)/.exec(route);
       if (entity && ['appmodule', 'appmodulecomponent', 'sitemap', 'savedquery'].includes(entity[1])) {
         const sets = { appmodule: 'appmodules', appmodulecomponent: 'appmodulecomponents', sitemap: 'sitemaps', savedquery: 'savedqueries' };
@@ -670,6 +681,7 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
       return pageHttp.get(url, options);
     },
     post: async (url, body, options) => {
+      if (!APP_ROUTES.admits(routeOf(url))) return pageHttp.post(url, body, options);
       if (url.endsWith('/PublishXml') && /<appmodules>/.test(body.ParameterXml || '')) {
         state.publishAttempts += 1;
         if (state.failures > 0) { state.failures -= 1; return reply({ error: { message: 'PublishXml unavailable' } }, 503); }
@@ -684,6 +696,7 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
       return pageHttp.post(url, body, options);
     },
     patch: async (url, body, options) => {
+      if (!APP_ROUTES.admits(routeOf(url))) return pageHttp.patch(url, body, options);
       if (/\/sitemaps\(/.test(url)) {
         state.writes.push({ kind: 'sitemap', body });
         state.xml = body.sitemapxml;
@@ -719,4 +732,4 @@ function fakeWorld(world = {}) {
   return { server, app, http: app ? app.http : server.http() };
 }
 
-module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder };
+module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder, ROUTES, APP_ROUTES };

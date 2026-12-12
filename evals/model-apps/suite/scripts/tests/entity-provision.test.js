@@ -793,6 +793,9 @@ test('buildSeedGroup prefers a single-column alternate key as matchOn over the p
   // Declare a single-column alternate key on new_customer; its column is set (non-empty) in the sample.
   spec.entities[0].alternateKeys = [{ schemaName: 'new_codekey', columns: ['new_code'] }];
   spec.sampleData.new_customer = [{ new_name: 'Acme', new_tier: 'Pro', new_code: 'AC-1' }];
+  // Undeclared, the key column's type is not known, so it is no key and the primary name is used.
+  assert.strictEqual(buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} }).matchOn, 'new_name');
+  spec.entities[0].columns.push({ schemaName: 'new_code', type: 'Text' });
   const group = buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} });
   assert.strictEqual(group.matchOn, 'new_code', 'alt-key column wins over primary name');
 });
@@ -805,7 +808,7 @@ test('buildSeedGroup rejects duplicate primary-name values when matchOn would fa
   ];
   assert.throws(
     () => buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} }),
-    /duplicate new_name value 'Same'[\s\S]*single-column alternate key/,
+    /duplicate new_name value 'Same' in rows 0 and 1[\s\S]*single-column text alternate key/,
   );
 });
 
@@ -826,13 +829,14 @@ test('buildSeedGroup rejects duplicate values in the single-column alternate key
   );
 });
 
-test('buildSeedGroup omits matchOn (no dedup) when the key value is empty in a record', () => {
+test('buildSeedGroup refuses a group whose row has no key a re-run could find it by, naming the table and the row', () => {
   const spec = seedSpec();
-  // A record with no primary name value and no alternate key -> no safe dedup key -> omit matchOn.
+  // A record with no primary name value and no alternate key: a re-run could not find it, so it is refused rather than inserted.
   spec.sampleData.new_customer = [{ new_tier: 'Pro' }];
-  const group = buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} });
-  assert.strictEqual(group.matchOn, undefined, 'no non-empty key -> every record inserted');
-  assert.ok(!('primaryAttribute' in group));
+  assert.throws(
+    () => buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} }),
+    /^Error: sampleData\['new_customer'\]\[0\]: this row has no new_name value, and new_customer has no single-column text alternate key/,
+  );
 });
 
 // --- #544: self-referencing $parent (a hierarchy on one table) ---------------------------------
@@ -863,6 +867,7 @@ function recordingSdk() {
   let n = 0;
   return {
     calls,
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       const g = groups[0];
       calls.push({ names: g.records.map((r) => r.body.new_name), binds: g.records.map((r) => r.binds), createdIds: JSON.parse(JSON.stringify(opts.createdIds || {})) });
@@ -1003,49 +1008,66 @@ test('#544 an unknown $parent.lookup names the valid ones', () => {
   );
 });
 
-// --- provisionSampleData: keyless-seeding warning ------------------------------------------
-function runSample(spec) {
-  // The keyless-seeding warning goes to stderr (non-fatal), so capture stderr for the duration of the run.
+// --- provisionSampleData: a keyless group is refused before it is sent ------------------------------
+function runSample(spec, sent = []) {
+  // Capture stderr for the duration of the run: a keyed group prints nothing of its own there.
   const origWrite = process.stderr.write.bind(process.stderr);
   const warnings = [];
   process.stderr.write = (s) => { warnings.push(String(s)); return true; };
   const runner = makeRunner({ emit: () => {}, total: 1 });
   // Row ids as Dataverse answers them: a keyless insert is proved only by a valid id per row (engine/transport/insert-outcome.js).
-  const sdk = { seedRecordGraph: async () => ({ createdIds: { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] } }) };
+  const sdk = { withTransport() { return this; }, seedRecordGraph: async (groups) => { sent.push(groups); return { createdIds: { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] } }; } };
   const dataModel = { entities: { new_log: { logicalName: 'new_log', entitySetName: 'new_logs' } }, statusReasonValues: {} };
   return provisionSampleData({ sdk, provision: {}, runner, spec, dataModel })
     .then(() => warnings)
     .finally(() => { process.stderr.write = origWrite; });
 }
 
-test('provisionSampleData WARNS in the op label when a group has no idempotency key — a re-run would duplicate', async () => {
+test('provisionSampleData REFUSES a group with no key a re-run could match, and sends nothing', async () => {
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'new' },
     entities: [{ schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
     relationships: [],
-    sampleData: { new_log: [{ new_tier: 'x' }, {}] }, // no non-empty new_name + no alt-key -> matchOn undefined
+    sampleData: { new_log: [{ new_tier: 'x' }, {}] }, // no non-empty new_name and no alternate key
   };
-  const labels = await runSample(spec);
-  assert.ok(labels.some((l) => /no idempotency key/.test(l)), `expected a keyless-seeding warning; got ${JSON.stringify(labels)}`);
+  const sent = [];
+  await assert.rejects(runSample(spec, sent), /sampleData\['new_log'\]\[0\]: this row has no new_name value/);
+  assert.deepEqual(sent, [], 'nothing is sent');
 });
 
-test('provisionSampleData does NOT warn when the primary name gives a stable key', async () => {
+test('provisionSampleData prints nothing of its own when the primary name gives a stable key', async () => {
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'new' },
     entities: [{ schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
     relationships: [],
     sampleData: { new_log: [{ new_name: 'A' }, { new_name: 'B' }] },
   };
-  const labels = await runSample(spec);
-  assert.ok(!labels.some((l) => /no idempotency key/.test(l)), 'a keyed spec must not warn');
+  assert.deepEqual(await runSample(spec), []);
+});
+
+test('provisionSampleData passes over a Choice alternate key, as validation does, and keys the rows by their primary name', async () => {
+  // The SDK always puts the key in quotes (`new_stage eq '100000000'`), which the service answers with a 400 for a Choice column, so
+  // a non-text key is no key: the rows are matched by their names, as for a table without that key. Without names they are refused.
+  const entity = { schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [{ schemaName: 'new_stage', type: 'Choice', options: ['Open', 'Closed'] }],
+    alternateKeys: [{ schemaName: 'new_stagekey', displayName: 'Stage', columns: ['new_stage'] }] };
+  const spec = (rows) => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, entities: [entity], relationships: [], sampleData: { new_log: rows } });
+  const named = spec([{ new_name: 'A', new_stage: 'Open' }, { new_name: 'B', new_stage: 100000001 }]);
+  const { validateAppSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+  assert.deepEqual(validateAppSpec(named, { profile: 'structural' }).warnings.filter((w) => /sampleData/.test(w)), []);
+  const sent = [];
+  await runSample(named, sent);
+  assert.deepEqual(sent.map((groups) => groups.map((g) => g.matchOn)), [['new_name']]);
+  const unnamed = [];
+  await assert.rejects(runSample(spec([{ new_stage: 'Open' }, { new_stage: 100000001 }]), unnamed), /sampleData\['new_log'\]\[0\]: this row has no new_name value/);
+  assert.deepEqual(unnamed, [], 'nothing is sent');
 });
 
 // --- a step that finds what it makes already there is reported as a reuse, not as created ----------------------------------
 // The sample-data step runs over the shipped SDK, whose seeder reuses a row it finds by name and returns that row's id exactly
 // as it returns a new one, and over the real HTTP client, the layer that sends a throttled request again; the environment here
 // holds the rows named in `present`. `refuse` answers that many first POSTs with a service-protection 429 (nothing committed).
-// `sent` collects every request; `view` 'none' takes the SDK's views away (the step as it was before it had one), 'throws' makes
-// asking for one throw.
+// `sent` collects every request; `view` 'self' makes the SDK's view the SDK itself (the step as it was before it had one: no count of
+// the writes, no reading of the rows a lookup returns), 'none' takes the SDK's views away, 'throws' makes asking for one throw.
 async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real', fail = [] } = {}) {
   const fs = require('node:fs');
   const os = require('node:os');
@@ -1072,6 +1094,7 @@ async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfPa
   };
   const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'TOK', request, sleep: async () => {} });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, languageCode: 1033 });
+  if (view === 'self') sdk.withTransport = function self() { return this; };
   if (view === 'none') sdk.withTransport = undefined;
   if (view === 'throws') sdk.withTransport = () => { throw new Error('no view'); };
   const events = [];
@@ -1103,19 +1126,26 @@ test('sample rows created, wholly or in part, still end as done', async () => {
   assert.deepStrictEqual((await seedOver(['A'])).ended, ['ok 2 record(s) -> new_log']);
 });
 
-// The view only decides how the step is reported. Seeding through it sends what seeding through the SDK itself sends (the step as it
-// was before it had a view), and a view that cannot be made leaves the step exactly as it was: the same requests, ended as done.
-test('the write-counting view adds no request, and a view that cannot be made neither halts the seed nor changes what it sends', async () => {
+// The view decides how the step is reported and which returned row a sample row is (sample-key-answers.js). Seeding through it sends
+// what seeding through the SDK itself sends (the step as it was before it had a view). It is part of the seeding path: an SDK that
+// cannot give one is refused before any sample row is looked up or written, never seeded without it.
+test('the write-counting view adds no request, and an SDK that cannot give one is refused before any sample-row request', async () => {
   for (const present of [['A', 'B'], ['A'], []]) {
     const before = [];
-    const was = await seedOver(present, { sent: before, view: 'none' });
+    const was = await seedOver(present, { sent: before, view: 'self' });
     assert.deepStrictEqual(was.ended, ['ok 2 record(s) -> new_log'], `${present}: before the view, every seed ended as done`);
     const viewed = [];
     await seedOver(present, { sent: viewed });
     assert.deepStrictEqual(viewed, before, `${present}: the view adds no request`);
-    const thrown = [];
-    assert.deepStrictEqual(await seedOver(present, { sent: thrown, view: 'throws' }), was, `${present}: no view, the step as before`);
-    assert.deepStrictEqual(thrown, before, `${present}: no view, the same requests`);
+    for (const view of ['none', 'throws']) {
+      const sent = [];
+      const halt = await seedOver(present, { sent, view }).then(() => null, (err) => err);
+      assert.ok(halt, `${present} ${view}: refused`);
+      assert.strictEqual(halt.name, 'BuildHalt', `${present} ${view}`);
+      assert.strictEqual(halt.code, 'SAMPLE_DATA_VIEW_UNAVAILABLE', `${present} ${view}`);
+      assert.match(halt.message, /No sample row was written/, `${present} ${view}`);
+      assert.deepStrictEqual(sent, [], `${present} ${view}: no request sent`);
+    }
   }
 });
 

@@ -399,32 +399,25 @@ test('existing table whose other Main forms carry no order: the new form cannot 
 
 // --- tables ordered by hand, and what cannot be done -----------------------------------------------------
 
+// The two tests below hold the form's order on this file's model of the environment's forms. A spec that grants privileges (a persona,
+// a roleGrant) is applied only once admitted, over the route a maker's apply takes, so they keep to specs that grant none. On that route,
+// form-security-roles.test.js holds that a persona-restricted form keeps the non-zero place the forms phase gave it.
 test('a table ordered by hand (securityRoles.order) gets no order step at all, and the security phase still writes its order', async () => {
-  const spec = specFor({
-    personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Assign', privileges: [{ entity: T, access: ['read'] }] }] }],
-  });
+  const spec = specFor();
   spec.forms[1].securityRoles = { everyone: true, order: 5 };
   const env = makeEnv();
-  const { step } = await build(spec, env, {
-    phases: ['forms', 'security'],
-    extraProvision: { createPersonaRole: async () => ({ roleId: 'dddddddd-dddd-dddd-dddd-dddddddddddd', reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] }) },
-  });
+  const { step } = await build(spec, env, { phases: ['forms', 'security'] });
   assert.deepStrictEqual(step(/^form order for/), []);
   assert.deepStrictEqual(env.writes(), [[ALT, { everyone: true, order: 5 }]], 'only the author\u2019s own securityRoles write');
   assert.deepStrictEqual(planFor(spec, { phases: ['forms'] }).filter((p) => /form order/.test(p.label)), []);
 });
 
 test('securityRoles WITHOUT an order keeps the position the forms phase gave the form', async () => {
-  const spec = specFor({
-    personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Assign', privileges: [{ entity: T, access: ['read'] }] }] }],
-  });
-  spec.forms[1].securityRoles = { personas: ['Dispatcher'] };
+  const spec = specFor();
+  spec.forms[1].securityRoles = { everyone: true };
   const env = makeEnv();
-  await build(spec, env, {
-    phases: ['forms', 'security'],
-    extraProvision: { createPersonaRole: async () => ({ roleId: 'dddddddd-dddd-dddd-dddd-dddddddddddd', reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] }) },
-  });
-  assert.deepStrictEqual(env.byName(ALT).dc, { roleIds: ['dddddddd-dddd-dddd-dddd-dddddddddddd'], fallbackForm: true, order: 1 });
+  await build(spec, env, { phases: ['forms', 'security'] });
+  assert.deepStrictEqual(env.byName(ALT).dc, { everyone: true, fallbackForm: true, order: 1 });
 });
 
 test('a declared Main form the forms phase produced no id for: the table is not ordered, and the step names the form', async () => {

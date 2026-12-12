@@ -9,6 +9,7 @@ const { spawnSync } = require('node:child_process');
 const { TRACKED_SKILL_NAMES } = require('../lib/mobileapp-hook-utils');
 const { withStableDispatchCwd } = require('../../hooks/run-telemetry');
 const { fireAndForget } = require('../lib/mobile-telemetry-dispatcher');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./helpers/mobile-telemetry-dispatchers');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const PLUGIN_VERSION = JSON.parse(
@@ -33,8 +34,16 @@ function fixture(t) {
     event_stream_name: 'MobileAppsTestEvent',
     disabled: false,
   }));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return { root, projectRoot, configDir, ikeyPath };
+  const ackDir = path.join(root, 'dispatcher-acks');
+  fs.mkdirSync(ackDir);
+  t.after(() => {
+    // Every detached dispatcher the test started must have exited first; a timeout
+    // fails the test and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(ackDir, [root], {
+      sessionsDir: path.join(configDir, 'telemetry', 'mobile-app', 'sessions'),
+    });
+  });
+  return { root, projectRoot, configDir, ikeyPath, ackDir, ackEnv: ackEnv(ackDir) };
 }
 
 function runHook(mode, payload, context, extraEnv = {}) {
@@ -45,6 +54,7 @@ function runHook(mode, payload, context, extraEnv = {}) {
     timeout: 10_000,
     env: {
       ...process.env,
+      ...context.ackEnv,
       POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
       POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
       // Positive tests keep the local mirror but can never contact OneCollector.
@@ -180,6 +190,7 @@ test('checkpoint CLI records and dispatches every lifecycle state without host-s
       cwd: context.projectRoot, encoding: 'utf8', timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         PLUGIN_ROOT: '',
         CLAUDE_SKILL_DIR: '',
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
@@ -232,6 +243,7 @@ test('checkpoint CLI keeps the invoking hook session across fresh processes', (t
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
@@ -268,6 +280,7 @@ test('runner emits the Application Insights selection event', (t) => {
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -307,6 +320,7 @@ test('runner threads the pretool source into the Application Insights selection 
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -346,6 +360,7 @@ test('runner falls back to prompt when an invalid source is passed to the Applic
       timeout: 10_000,
       env: {
         ...process.env,
+        ...context.ackEnv,
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
         POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
@@ -557,6 +572,8 @@ test('environment opt-out keeps the local mirror and suppresses transmission', (
 
   assert.equal(result.status, 0);
   assert.equal(waitForEvents(context, 1).length, 1);
+  // The dispatcher has exited, so a POST it had made would already be in the probe.
+  assert.equal(waitForDispatchers(context.ackDir), 1);
   assert.equal(fs.existsSync(probePath), false);
 });
 
@@ -668,7 +685,8 @@ test('another plugin namespace and embedded command are no-ops', (t) => {
     session_id: 'session-1',
     prompt: 'please run /mobile-app:deploy',
   }, context);
-  sleep(300);
+  // Any dispatcher the hook started has exited, so no late write can follow the check.
+  waitForDispatchers(context.ackDir);
   assert.equal(fs.existsSync(logPath(context)), false);
 });
 
@@ -684,6 +702,6 @@ test('disabled repository config creates no telemetry artifacts', (t) => {
   runHook('pretool', toolPayload(context), context, {
     POWER_PLATFORM_SKILLS_IKEY_JSON: disabledIkey,
   });
-  sleep(300);
+  waitForDispatchers(context.ackDir);
   assert.equal(fs.existsSync(path.join(context.configDir, 'telemetry')), false);
 });

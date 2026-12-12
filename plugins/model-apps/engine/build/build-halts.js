@@ -10,14 +10,15 @@ const { RETRY, judgeFailure } = require('../transport/retry-policy.js');
 const { SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 const { publicationRiskApproval } = lazyFunctions(() => require('../managed/binding-facts.js'));
 const { specDeclaresAttribute } = lazyFunctions(() => require('../contract/app-spec.js'));
 
 // A managed publish whose answer was lost, and that no fresh read can settle (it carried only layers that were already live),
 // blocks its scope across runs until the maker accepts the risk (managed-bindings.js acceptUncertainPublication). Every refusal
 // over it carries the blocked dispatch as DATA (managed-bindings.js blockedPublication): { dispatchToken, approval:
-// 'publication-risk:<scopeKey>/<dispatchToken>', remedy } — on the error itself when the publish protocol or the store threw it,
-// on a cause when a feature's or the table publisher's halt wraps it (err.cause, err.cause.cause, …). So the dispatch is read
+// 'publication-risk:<scopeKey>/<dispatchToken>', remedy } - on the error itself when the publish protocol or the store threw it,
+// on a cause when a feature's or the table publisher's halt wraps it (err.cause, err.cause.cause, ...). So the dispatch is read
 // from those properties and never parsed out of a message. Answers { scope, dispatchToken, approval, remedy } or null.
 function blockedPublicationOf(err) {
   const seen = new Set();
@@ -59,7 +60,7 @@ function offerPublicationRisk(err, { say } = {}) {
 // nor say the scope stayed blocked, so it ends the invocation with a halt that sends nothing more and is never retried.
 // The next build reads the store afresh and finds the dispatch either accepted or still blocked.
 function recordPublicationRisk(store, blocked, say) {
-  const detail = (e) => String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
+  const detail = (e) => diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
   try {
     const out = store.acceptUncertainPublication({ scope: blocked.scope, dispatchToken: blocked.dispatchToken, approval: blocked.approval });
     say(`accepted the risk of dispatch ${blocked.dispatchToken} (${blocked.approval}); ${(out && out.released ? out.released.length : 0)} managed group(s) owe their publish again. This run stays stopped: run the build again to publish it after the usual checks`);
@@ -130,7 +131,7 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
   const nameOf = (t) => (Array.isArray(t[2]) && t[2].length ? t[2].join(', ') : `${t[0]} ${t[1]}`);
   const publishes = (Array.isArray(owedPublishes) ? owedPublishes : []).filter((t) => Array.isArray(t) && t[0] && t[1]);
   if (publishes.length) {
-    say(`the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish ${publishes.map(nameOf).join('; ')} — the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
+    say(`the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish ${publishes.map(nameOf).join('; ')} \u2014 the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
   }
   for (const d of (Array.isArray(owedLengths) ? owedLengths : []).filter((x) => x && typeof x.table === 'string' && x.tried !== true)) {
     say(`table ${d.table}, which an earlier attempt of this run created, may not have its name column ${d.column} at ${d.asked} characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check ${d.column} in Maker and set it to ${d.asked} characters if it differs`);
@@ -147,29 +148,29 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
 // A failure is transient (safe to auto-retry, since the build is idempotent) when the SERVICE said so, by the
 // structure of its answer: the HTTP status it answered (429, 502, 503, 504), a timeout or a reset of the
 // transport, or a condition it names by the `error.code` of its answer (a customization or solution lock, SQL
-// giving up waiting, a concurrent request on the same record, a SQL deadlock victim — the generic SQL error code
-// with the platform's deadlock signature in the service's own answer — the lag of a column the spec creates). A
-// status that is not one of those — a 403, a 404, a 400, a 500 — is final, whatever the answer says: an answer
+// giving up waiting, a concurrent request on the same record, a SQL deadlock victim - the generic SQL error code
+// with the platform's deadlock signature in the service's own answer - the lag of a column the spec creates). A
+// status that is not one of those - a 403, a 404, a 400, a 500 - is final, whatever the answer says: an answer
 // echoes what the maker named, and "SQL Timeout Reader" is a legal name for a view, a role, a persona, a flow,
-// a page, and — `contoso_customizationlockexception` — a table. Only a failure that carries no HTTP status at
+// a page, and - `contoso_customizationlockexception` - a table. Only a failure that carries no HTTP status at
 // all (a plain error, the words a helper reported by value) is read by the service's own words as a fallback:
 // customization lock, concurrent-op guard, SQL timeout, "try again later". What the build or the maker named
 // is never read: a halt's message quotes views, roles, personas, flows, pages, paths and the workspace's
 // folder. So the decision is made from the STRUCTURE of the failure first, and the plugin's own text is out of
-// it — host/retry-policy.js holds the rule (`judgeFailure`), and tests/halt-retry-policy.test.js holds every
+// it - host/retry-policy.js holds the rule (`judgeFailure`), and tests/halt-retry-policy.test.js holds every
 // halt the build raises to a policy of its own. A failure that says it must not be retried (`transient: false`
 // anywhere along its causes) or that the SDK or the plugin types as a refusal (VALIDATION_ERROR,
 // VERSION_CONFLICT, a file system error) is never retried, whatever it quotes.
 // NOTE: the engine's `recoverable` flag means "re-runnable phase", NOT "transient error", so it is
 // deliberately NOT used here.
 //
-// `spec` (optional) enables the one condition that depends on what the build itself creates — the lag of a
+// `spec` (optional) enables the one condition that depends on what the build itself creates - the lag of a
 // column the spec declares (see MISSING_ATTRIBUTE_CODES in host/retry-policy.js). Without it that condition never
 // fires, so a caller that passes no spec gets exactly the classification it always had.
 function isTransientHalt(err, { spec } = {}) {
   if (!err) return false;
   // A dashboard the build could neither add to its solution nor remove again says `transient: false`
-  // (sdk-build.js): its message quotes the causes verbatim — a customization lock, "try again later" —
+  // (sdk-build.js): its message quotes the causes verbatim - a customization lock, "try again later" -
   // but the add and its undo were both refused just now, which is a person's to look at, and a dashboard
   // the build could not record (host/dashboard-creation-records.js) would be found by a retry as a lone name
   // match and reused outside the solution, the state the undo exists to prevent. One it recorded is added by
@@ -177,13 +178,13 @@ function isTransientHalt(err, { spec } = {}) {
   const judgement = judgeFailure(err, spec ? { declares: (table, column) => specDeclaresAttribute(spec, table, column) } : {});
   if (judgement.never) return false;
   if (judgement.transient) return true;
-  // Here the failure carries no HTTP status at all. `text` is only what the service said — a halt's own
-  // message, and what an error says of its url, are not in it — unless an error declares its own words
+  // Here the failure carries no HTTP status at all. `text` is only what the service said - a halt's own
+  // message, and what an error says of its url, are not in it - unless an error declares its own words
   // (`retryText`), and then those alone are.
   const msg = judgement.text;
   return (
     /CustomizationLockException|another solution (install|removal)|try again later|SQL timeout|concurrent [dD]elete/i.test(msg) ||
-    // A SQL deadlock victim was rolled back, so the idempotent build can simply run again — the same
+    // A SQL deadlock victim was rolled back, so the idempotent build can simply run again - the same
     // footing as the "SQL timeout" above, with a less ambiguous outcome (see SQL_DEADLOCK_VICTIM).
     SQL_DEADLOCK_VICTIM.test(msg)
   );
@@ -195,7 +196,7 @@ function backoffMs(attempt, random) {
 }
 
 // The wait before the next run after a web-resource publish the customization lock refused (host/retry-policy.js, publishLockRefusalOf): ~30 s, 60 s, 90 s, with the same jitter. The
-// lock is held for as long as the operation that holds it runs — a solution import, another publish — which is a minute and more, so the ordinary backoff spent all
+// lock is held for as long as the operation that holds it runs - a solution import, another publish - which is a minute and more, so the ordinary backoff spent all
 // three runs while it was still held (#848). The runs are the same three: only the wait before each is longer. 180 s in all, inside the five-minute budget a run
 // allows itself for waiting out a throttle (engine/transport/throttle-budget.js), which a 429 draws from.
 const LOCK_WAITS_MS = Object.freeze([30000, 60000, 90000]);

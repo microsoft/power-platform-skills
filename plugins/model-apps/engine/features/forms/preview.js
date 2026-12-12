@@ -1,7 +1,7 @@
 'use strict';
 // Form wireframe preview: render an App Spec form (the exact layout the builder will create,
-// via formDef) as an ASCII wireframe — tabs, sections, fields with type-appropriate widget
-// hints, the Notes/timeline block, and sub-grids — so the user can *see* a form during the
+// via formDef) as an ASCII wireframe - tabs, sections, fields with type-appropriate widget
+// hints, the Notes/timeline block, and sub-grids - so the user can *see* a form during the
 // interactive authoring turn before approving it. Pure (no I/O); the CLI is preview-form.js.
 const { compileFormIntent } = require('./artifact-intent.js');
 const { entityByLogical } = require('../../contract/_graph.js');
@@ -13,8 +13,8 @@ const INNER = 63; // content width inside the box borders
 // Widget hint per App Spec column type. ASCII/width-1 glyphs only, so the box aligns in any
 // terminal (emoji render 1 or 2 columns inconsistently across terminals).
 const WIDGET = {
-  Text: '[____]', Memo: '[text area]', Choice: '[▼ select]', MultiChoice: '[▼ multi-select]',
-  Boolean: '[◯ yes/no]', Money: '[$ amount]', DateTime: '[date/time]', Integer: '[# number]',
+  Text: '[____]', Memo: '[text area]', Choice: '[\u25bc select]', MultiChoice: '[\u25bc multi-select]',
+  Boolean: '[\u25ef yes/no]', Money: '[$ amount]', DateTime: '[date/time]', Integer: '[# number]',
   BigInt: '[# number]', Decimal: '[# number]', Double: '[# number]', File: '[file]',
   Image: '[image]', AutoNumber: '[# auto]', Customer: '[lookup]', Lookup: '[lookup]',
 };
@@ -34,7 +34,7 @@ function fieldType(entity, fieldName) {
 function vwidth(s) {
   let w = 0;
   for (const ch of s) {
-    if (ch.codePointAt(0) === 0xfe0f) continue; // variation selector — zero width
+    if (ch.codePointAt(0) === 0xfe0f) continue; // variation selector - zero width
     w += /\p{Extended_Pictographic}/u.test(ch) ? 2 : 1;
   }
   return w;
@@ -43,31 +43,31 @@ function clip(s, w) {
   if (vwidth(s) <= w) return s;
   let out = '';
   for (const ch of s) { if (vwidth(out) + vwidth(ch) > w - 1) break; out += ch; }
-  return out + '…';
+  return out + '\u2026';
 }
 const vpad = (s, w) => s + ' '.repeat(Math.max(0, w - vwidth(s)));
 // One bordered row, padded to the inner visual width.
 function row(content) {
   const s = clip(content, INNER);
-  return `│ ${s}${' '.repeat(Math.max(0, INNER - vwidth(s)))} │`;
+  return `\u2502 ${s}${' '.repeat(Math.max(0, INNER - vwidth(s)))} \u2502`;
 }
 function rule(label) {
   const tag = label ? ` ${label} ` : '';
-  const dashes = '┄'.repeat(Math.max(0, INNER - vwidth(tag)));
+  const dashes = '\u2504'.repeat(Math.max(0, INNER - vwidth(tag)));
   return row(`${tag}${dashes}`);
 }
 function topBorder(title) {
-  const tag = `─ ${title} `;
-  return `┌${tag}${'─'.repeat(Math.max(0, INNER + 2 - vwidth(tag)))}┐`;
+  const tag = `\u2500 ${title} `;
+  return `\u250c${tag}${'\u2500'.repeat(Math.max(0, INNER + 2 - vwidth(tag)))}\u2510`;
 }
-const BOTTOM = `└${'─'.repeat(INNER + 2)}┘`;
+const BOTTOM = `\u2514${'\u2500'.repeat(INNER + 2)}\u2518`;
 
 // Display label for a field logical name. compileFormIntent emits push-ready cells that OMIT the
 // label (the SDK adapter derives it from attribute metadata at push), so the preview
 // resolves the display name itself from the spec entity (falling back to the logical name).
 //
 // A relationship's lookup is not in entities[].columns, so `lookups` (logical -> label, from
-// lookupColumnsFor — the same rule the build labels the column by) answers for it; without that a
+// lookupColumnsFor - the same rule the build labels the column by) answers for it; without that a
 // lookup field read as its logical name here, which is exactly the label the bug put on the real form.
 function labelFor(entity, fn, lang, lookups) {
   if (!entity) return fn;
@@ -83,7 +83,7 @@ function labelFor(entity, fn, lang, lookups) {
 // appears to be mistaken for an authored read-write intent.
 //
 // Shared with the row renderer, which needs the tag's WIDTH to decide whether a row must be stacked
-// — deriving it twice is how the two would drift apart.
+// - deriving it twice is how the two would drift apart.
 function stateTag(cell) {
   const state = [];
   if (cell.visible === false) state.push('hidden');
@@ -96,12 +96,12 @@ function stateTag(cell) {
 // State is placed BEFORE the widget deliberately, and `avail` (the cell's rendered width) lets this
 // protect the state further. Cells are clipped to the column width and `clip()` truncates the END,
 // so an annotation appended after the widget is exactly what gets cut. Ordering alone is still not
-// enough: with a long display name the annotation itself is what gets cut, producing "(read-o…" — a
+// enough: with a long display name the annotation itself is what gets cut, producing "(read-o..." - a
 // half-printed state flag, which is the silent-state failure this annotation exists to prevent. A
 // truncated LABEL stays recognisable; a truncated state does not. So the decorative widget hint is
 // surrendered first, the name is truncated after that, and the state is never truncated.
 //
-// When even that is not enough — the tag alone is wider than the column — the ROW renderer stacks
+// When even that is not enough - the tag alone is wider than the column - the ROW renderer stacks
 // the cells at full width instead of calling this with an impossible `avail`.
 function fieldLabel(entity, cell, lang, avail, lookups) {
   const fn = cell.control.fieldName;
@@ -136,18 +136,18 @@ function renderFormWireframe(spec, f) {
 
   const tabLabels = def.tabs.map((t) => t.label || 'General');
   if (tabLabels.length > 1) {
-    lines.push(row(`Tabs:  ${tabLabels.map((t, i) => (i === 0 ? `‹${t}›` : t)).join('   ')}`));
+    lines.push(row(`Tabs:  ${tabLabels.map((t, i) => (i === 0 ? `\u2039${t}\u203a` : t)).join('   ')}`));
     lines.push(row(''));
   }
 
   for (const tab of def.tabs) {
     const ti = def.tabs.indexOf(tab);
     // The banner carries the tab's authored STATE, so it must render whenever that state is not the
-    // default — not only when there are several tabs to tell apart. A single tab that is collapsed or
+    // default - not only when there are several tabs to tell apart. A single tab that is collapsed or
     // hidden would otherwise preview as an ordinary open tab, and the wireframe IS the approval gate:
     // silently dropping "(collapsed)" or "(hidden)" has the maker approve a different form.
     const annotated = tab.expanded === false || tab.visible === false;
-    if (tabLabels.length > 1 || annotated) lines.push(row(`${tab.expanded === false ? '▸' : '▾'} ${tab.label || 'General'}${tab.visible === false ? '   (hidden)' : ''}${tab.expanded === false ? '   (collapsed)' : ''}`));
+    if (tabLabels.length > 1 || annotated) lines.push(row(`${tab.expanded === false ? '\u25b8' : '\u25be'} ${tab.label || 'General'}${tab.visible === false ? '   (hidden)' : ''}${tab.expanded === false ? '   (collapsed)' : ''}`));
     // New topology inserts a FormColumn layer between tab and section.
     const cols = tab.columns || [];
     for (let ci = 0; ci < cols.length; ci++) {
@@ -156,19 +156,19 @@ function renderFormWireframe(spec, f) {
       // columns rather than sections stacked in sequence. Rendering them truly side by side would
       // need column-aware wrapping of every section; naming the split keeps the preview honest
       // about the structure without pretending to be a pixel layout.
-      if (cols.length > 1) lines.push(row(`  ╷ column ${ci + 1} of ${cols.length}${col.width ? `  (${col.width})` : ''}`));
+      if (cols.length > 1) lines.push(row(`  \u2577 column ${ci + 1} of ${cols.length}${col.width ? `  (${col.width})` : ''}`));
       for (const item of columnItems(layout, ti, ci, col.sections, placed)) {
         if (item.subgrid) {
-          lines.push(rule(`▦ ${item.subgrid.label || item.subgrid.childEntity}`));
-          lines.push(row(`   (sub-grid  →  ${item.subgrid.childEntity})`));
+          lines.push(rule(`\u25a6 ${item.subgrid.label || item.subgrid.childEntity}`));
+          lines.push(row(`   (sub-grid  \u2192  ${item.subgrid.childEntity})`));
           continue;
         }
         const sec = item.section;
         // The Notes section is the one the compiler added: a layout may declare a section named `section_notes` too,
         // and that one is drawn with its fields like any other (columnItems says which is which, by place).
         if (item.engine && sec.name === 'section_notes') {
-          lines.push(rule('▤ Notes / Timeline'));
-          lines.push(row('   (activity timeline + notes — type to add a note)'));
+          lines.push(rule('\u25a4 Notes / Timeline'));
+          lines.push(row('   (activity timeline + notes \u2014 type to add a note)'));
           continue;
         }
         // `showLabel: false` means Dataverse renders NO section heading, so showing one here would
@@ -183,7 +183,7 @@ function renderFormWireframe(spec, f) {
           // ordering in fieldLabel() being necessary but not sufficient: once the tag ALONE is wider
           // than the column, reserving "at least one name character" still leaves the tag itself to
           // be eaten by clip(). ` (hidden, read-only)` needs 20 columns; a three-column row gives 18
-          // and a four-column row 13, so the approval gate went back to showing `(hidden, read-o…`.
+          // and a four-column row 13, so the approval gate went back to showing `(hidden, read-o...`.
           //
           // When that happens the row is rendered one cell per line at full width, which keeps the
           // state intact at the cost of the side-by-side depiction. The wireframe exists to report
@@ -206,13 +206,13 @@ function renderFormWireframe(spec, f) {
   }
 
   if (unplaced.length) {
-    lines.push(rule('▦ Sub-grids'));
-    for (const sg of unplaced) lines.push(row(`   • ${sg.label || sg.childEntity}  →  ${sg.childEntity}`));
+    lines.push(rule('\u25a6 Sub-grids'));
+    for (const sg of unplaced) lines.push(row(`   \u2022 ${sg.label || sg.childEntity}  \u2192  ${sg.childEntity}`));
   }
   const events = f.events || [];
   if (events.length) {
-    lines.push(rule('» Form JS'));
-    for (const ev of events) lines.push(row(`   • ${ev.event}${ev.attribute ? `(${ev.attribute})` : ''}  →  ${ev.function}`));
+    lines.push(rule('\u00bb Form JS'));
+    for (const ev of events) lines.push(row(`   \u2022 ${ev.event}${ev.attribute ? `(${ev.attribute})` : ''}  \u2192  ${ev.function}`));
   }
 
   lines.push(BOTTOM);

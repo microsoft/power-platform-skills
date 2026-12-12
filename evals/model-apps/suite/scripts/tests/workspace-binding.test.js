@@ -87,7 +87,7 @@ function v1Workspace(dir, instanceUrl) {
 // the folder holds something, as one a build was run in does.
 async function workspaceFor(instanceUrl, dir = tempDir('binding-ws-'), { built = false } = {}) {
   // The SDK refuses to be made for a URL with a path, or for plain http to any host but this machine, so a workspace that records
-  // one is an OLD workspace: the earlier SDK (v1) recorded the URL it was given as it was. It is laid out as that SDK left it.
+  // one is an OLD workspace: the retired single-file SDK recorded the URL it was given as it was. It is laid out as that SDK left it.
   const url = new URL(instanceUrl);
   const isOld = url.pathname.replace(/\/+$/, '') !== '' || (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
   if (isOld) {

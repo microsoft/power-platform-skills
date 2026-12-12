@@ -1,5 +1,5 @@
 'use strict';
-// promotion.plan — plans promoting an app from one environment to another, PLAN ONLY: the target environment's SDK reads both
+// promotion.plan - plans promoting an app from one environment to another, PLAN ONLY: the target environment's SDK reads both
 // environments (GET only, through readOnlyHttpClient, which counts them and refuses a write before it is sent) and says whether the
 // package could be promoted: ready, refused (with every refusal) or unknown. There is no apply and no fallback to a plain solution
 // import; engine/read/promotion-plan.js explains why.
@@ -87,7 +87,7 @@ module.exports = {
       throw err;
     }
   },
-  // The plan names the package's solution, publisher, app, values and coverage subjects — the package's and the environments' words —
+  // The plan names the package's solution, publisher, app, values and coverage subjects - the package's and the environments' words -
   // so a safe answer says whether it is ready, that each part is there, and counts the refusals, warnings, requirements and steps. The
   // flags that say nothing was applied, and the request counts, are the engine's.
   result: R.object({

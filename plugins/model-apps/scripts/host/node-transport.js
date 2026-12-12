@@ -1,10 +1,10 @@
 'use strict';
 // The socket the command line's Dataverse requests go out on: the Node http adapter (node/http.js) under the plugin's HTTP
 // policy, in the answer shape that policy reads (engine/transport/legacy-request.js). An entry script hands it to the policy in
-// one line —
+// one line -
 //   const client = createAzHttpClient(env, nodeTransport(env));            // host/sdk-http-client.js
 //   await dataverseRequest(env, 'GET', 'WhoAmI', null, { ...nodeTransport(env) });
-// — so scripts/lib never reaches the Node adapters itself (docs/architecture/guardrails.md, "Who may use the Node host adapters").
+// - so scripts/lib never reaches the Node adapters itself (docs/architecture/guardrails.md, "Who may use the Node host adapters").
 //
 // What it holds, per call of nodeTransport:
 //   - one adapter in the 'engine' credential shape, allow-listing exactly the environment's origin for the 'dataverse' audience.
@@ -16,7 +16,7 @@
 //   - the adapter as Node's request client (node/http.js `asNodeRequestClient`), so what makeRequest's use of that client decided
 //     is decided the same: a body in one write (an upload that outlasts the idle limit times out; an early final answer leaves
 //     Node to finish the body and pool the connection), the idle limit handed to Node as given;
-//   - a request that client never settled — a protocol switch, an end Node reports by 'close' alone — left waiting, as it was:
+//   - a request that client never settled - a protocol switch, an end Node reports by 'close' alone - left waiting, as it was:
 //     the port settles it and gives back its bytes and its cancel subscription, and only then is the caller's promise kept
 //     pending, here, on the outcome the adapter marked (node/http.js leftUnsettledByNode). So the next request on this transport
 //     is not refused for what the first one held;
@@ -27,7 +27,7 @@
 //     left waiting (a protocol switch) holds nothing of the process alive. A request is bounded, as it always was, by its idle
 //     limit;
 //   - a reply's headers read as Node's request client read them by default: its first 1000 lines (node/http.js
-//     answerHeaderView), so a header past them — a late ETag or Retry-After — is not seen, and a retry that read the headers
+//     answerHeaderView), so a header past them - a late ETag or Retry-After - is not seen, and a retry that read the headers
 //     decides as it did, and merged into the object that client made of them (node/http-headers.js nodeMergedHeaders: a
 //     `__proto__` line is dropped, as Node drops it). The port's outcome still carries every line;
 //   - a reply's singleton headers read as Node merged them (legacy-request.js `singletons`), where a hosting host reads a
@@ -38,8 +38,8 @@
 // the caller's headers (engine/transport/legacy-request.js lists the two cases; scripts/tests/transport-wire-parity.test.js
 // holds them, and the answers, failures, retries and process endings that are the same).
 //
-// `request` rejects, as makeRequest did, for a URL Node cannot parse or a header Node would not write — the same checks Node's
-// request client makes synchronously (https://nodejs.org/api/http.html#httpvalidateheadernamename-label) — before anything is
+// `request` rejects, as makeRequest did, for a URL Node cannot parse or a header Node would not write - the same checks Node's
+// request client makes synchronously (https://nodejs.org/api/http.html#httpvalidateheadernamename-label) - before anything is
 // sent. `overrides` is for tests: `agents` (a test certificate, a pinned pool), `clock`, `lookup`, a smaller byte budget
 // (`maxInFlightBytes`) and a `cancel` signal to watch.
 const http = require('node:http');
@@ -55,12 +55,12 @@ const { dataverseOrigin } = require('./dataverse-origin.js');
 // The largest Buffer this runtime makes: what makeRequest could have assembled at the most, so no reply it read is refused.
 const LOCAL_MAX_BYTES = bufferConstants.MAX_LENGTH;
 // What Node's own parser lets through, which the older socket read as an answer: any three-digit status (000 to 999), and any
-// number of header lines — the adapter, as Node's request client, lets its parser read every line, and the answer is read by the
+// number of header lines - the adapter, as Node's request client, lets its parser read every line, and the answer is read by the
 // first 1000 of them as that client read it (answerHeaderView). Wider than a hosting host's (engine/ports/http.js
 // HOSTED_ANSWER_LIMITS), so a reply the command line read before is not refused now, nor retried differently.
 const LOCAL_ANSWER_LIMITS = answerLimits({ maxHeaders: Number.MAX_SAFE_INTEGER, maxHeaderValues: Number.MAX_SAFE_INTEGER, minStatus: 0, maxStatus: 999 });
 // What makeRequest sent, which had no limits of its own (Node's request client writes any number of header lines, and a URL of
-// any length): so a request the older socket sent — a query built from many names, an apiPath given to dataverse-request.js — is
+// any length): so a request the older socket sent - a query built from many names, an apiPath given to dataverse-request.js - is
 // not refused now. Wider than a hosting host's (engine/ports/http.js HOSTED_REQUEST_LIMITS).
 const LOCAL_REQUEST_LIMITS = requestLimits({ maxHeaders: Number.MAX_SAFE_INTEGER, maxHeaderValues: Number.MAX_SAFE_INTEGER, maxUrlLength: Number.MAX_SAFE_INTEGER });
 // The 'engine' shape requires a tokens port; the policy above reads its token from the Azure CLI and signs, so nothing reads this.
@@ -79,7 +79,7 @@ const asBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.
 const NODE_SOCKET_ANSWER = Object.freeze({
   answerLimits: LOCAL_ANSWER_LIMITS,
   // A reply repeating a singleton header (ETag, OData-EntityId, Retry-After, Content-Type) with values that differ is read as
-  // Node merged it — the first, or OData-EntityIds joined — as the command line always read it, not as unreadable.
+  // Node merged it - the first, or OData-EntityIds joined - as the command line always read it, not as unreadable.
   singletons: 'as-node-merged',
   // Read by the first 1000 header lines, as Node's request client read a reply by default, and merged by Node's own code.
   answerHeaderView,
@@ -115,8 +115,8 @@ function commandLinePort(envUrl, tokens, overrides, evidence) {
     ...(overrides.agents ? { agents: overrides.agents } : {}),
     ...(overrides.lookup ? { lookup: overrides.lookup } : {}),
   });
-  // A write root's port is the adapter's own: every outcome settles — one Node's request client never settled (a 101 that
-  // switched protocols) is a no-answer the gate run refuses as unknown, with the attempt's evidence — so the root's end drains
+  // A write root's port is the adapter's own: every outcome settles - one Node's request client never settled (a 101 that
+  // switched protocols) is a no-answer the gate run refuses as unknown, with the attempt's evidence - so the root's end drains
   // it. Only the command line keeps the wait below, which its callers have always had.
   if (evidence) return native;
   // The adapter as the policy's port, but for a settled outcome Node's request client never settled: that one is never handed
@@ -142,16 +142,16 @@ function nodeEngineHttp(envUrl, tokens, overrides = {}) {
 /**
  * The command line's port for a write root (engine/gates/write-root.js), with the adapter's record of each physical attempt
  * beside it: `accepted` once the port's send returned without throwing, and `delivery`, said only as far as the adapter knows it:
- *   'flushed'  Node emitted the request's 'finish' — its last byte was handed to the local OS. Not delivery to the peer, nor the
+ *   'flushed'  Node emitted the request's 'finish' - its last byte was handed to the local OS. Not delivery to the peer, nor the
  *              service's acknowledgement: a reset can still follow, and a 503 can follow it.
  *   'unsent'   the attempt settled not-sent and nothing of it was ever handed to Node (the hand-over in node/http.js never ran):
  *              no byte of it can have left. The only negative that is proof.
- *   'unknown'  anything else — still in flight, or handed over without 'finish' (a reset part-way through the body delivers some
+ *   'unknown'  anything else - still in flight, or handed over without 'finish' (a reset part-way through the body delivers some
  *              of it). Never read as "no bytes": the peer may hold part or all of the request.
  * `request` is the method and path Node was handed for the attempt (null for one never handed over), read off Node's request so
  * the call is read exactly as the plain port reads it. It names no logical send: two attempts with the same request are not
  * thereby the same send. `offer` does, and only as far as the one reader registered with `offers(take)` says: the adapter
- * records, at each send's entry, what that reader answers for the call — null while none is registered, and never one made up
+ * records, at each send's entry, what that reader answers for the call - null while none is registered, and never one made up
  * here. Registration is one call, kept once and answered with the reader itself; a second is refused (it throws) and never
  * replaces the first. It belongs to the host that hands this evidence to exactly one write root, whose reader
  * (engine/gates/write-root.js `framed`) answers the same opaque token, compared by reference, for every attempt of one call (a
@@ -238,7 +238,7 @@ function nodeTransport(envUrl, overrides = {}) {
 
 /**
  * The process socket: what the command line hands the teardown's engine route (host/teardown-apply.js, through
- * host/injected-socket.js takeSocket) for a real run — Node's global https agent itself, by identity.
+ * host/injected-socket.js takeSocket) for a real run - Node's global https agent itself, by identity.
  *
  * The older route passed no agent, so Node sent each request on `https.globalAgent`, read at that request. The engine route takes
  * the agent it is handed once, as an own property, and a host that hands none is refused, so nothing falls through to Node's

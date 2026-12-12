@@ -6,7 +6,7 @@
 //
 // WHY a script and not just "check the env var in the prompt": `/genpage` decides this at several
 // gates (create-vs-edit, an agent's needs_input, plan approval, the browser-verify offer). Each
-// one re-deriving the rule from prose is how they end up disagreeing — and a gate that guesses
+// one re-deriving the rule from prose is how they end up disagreeing - and a gate that guesses
 // "attended" under Copilot autopilot or Claude auto-accept stalls the whole run with no output
 // explaining why. One command, one answer, and the eval harness can assert it.
 //

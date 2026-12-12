@@ -6,7 +6,8 @@
 // WHY THIS EXISTS
 // Marketplace installs copy one plugin directory, not the whole repository. The pcf plugin therefore
 // carries local copies of model-apps helpers, the model-apps vendored SDK bundle, and a shared
-// report-issue workflow. A PR can touch only the source side or only the copy side, and plugin CI is
+// report-issue workflow. The mobile-apps and power-pages test suites share one test helper, which
+// each keeps in its own tree. A PR can touch only the source side or only the copy side, and plugin CI is
 // path-filtered by design, so a plugin-local drift test is not enough. This root validator is the
 // single source of truth for those copy sets; it runs on every PR and is invoked by both plugin test
 // suites so whichever side changes must refresh the other in the same PR.
@@ -29,6 +30,7 @@ const COPY_SETS = [
       ['engine/contract/dataverse-origin.js', 'engine/contract/dataverse-origin.js'],
       ['scripts/host/output-redaction.js', 'scripts/host/output-redaction.js'],
       ['engine/contract/output-redaction.js', 'engine/contract/output-redaction.js'],
+      ['engine/contract/token-shapes.js', 'engine/contract/token-shapes.js'],
       ['engine/contract/token-spellings.js', 'engine/contract/token-spellings.js'],
       ['engine/contract/token-bytes.js', 'engine/contract/token-bytes.js'],
       ['engine/contract/odata.js', 'scripts/lib/odata.js'],
@@ -40,11 +42,13 @@ const COPY_SETS = [
       ['scripts/host/cli-failure.js', 'scripts/host/cli-failure.js'],
       ['engine/contract/cli-failure.js', 'engine/contract/cli-failure.js'],
       ['engine/support/token-scrub.js', 'engine/support/token-scrub.js'],
+      ['engine/support/url-query.js', 'engine/support/url-query.js'],
       ['engine/support/required-ports.js', 'engine/support/required-ports.js'],
       ['engine/transport/stored-text-scrub.js', 'engine/transport/stored-text-scrub.js'],
       ['scripts/host/contract-host.js', 'scripts/host/contract-host.js'],
       ['engine/transport/http-client.js', 'engine/transport/http-client.js'],
       ['engine/transport/answer-evidence.js', 'engine/transport/answer-evidence.js'],
+      ['scripts/host/raw-post-send.js', 'scripts/host/raw-post-send.js'],
       ['engine/context/request-scope.js', 'engine/context/request-scope.js'],
       ['engine/context/mark-join.js', 'engine/context/mark-join.js'],
       ['engine/transport/send-hooks.js', 'engine/transport/send-hooks.js'],
@@ -58,19 +62,24 @@ const COPY_SETS = [
       ['scripts/lib/telemetry/skill-completed.js', 'scripts/lib/telemetry/skill-completed.js'],
       ['scripts/check-auth.js', 'scripts/check-auth.js'],
       ['scripts/resolve-interaction-mode.js', 'scripts/resolve-interaction-mode.js'],
-      ['scripts/vendor/cds-maker-sdk.v2.core.cjs', 'scripts/vendor/cds-maker-sdk.v2.core.cjs'],
+      // The vendored SDK core is a generated artifact kept byte-exact (`-text` in scripts/vendor/.gitattributes; its provenance
+      // records the hash of its raw bytes), so its copy is compared byte for byte: a line-ending conversion is drift, not a match.
+      ['scripts/vendor/cds-maker-sdk.core.cjs', 'scripts/vendor/cds-maker-sdk.core.cjs', { byteIdentical: true }],
       ['scripts/vendor/cds-maker-sdk.provenance.json', 'scripts/vendor/cds-maker-sdk.provenance.json'],
       ['scripts/vendor/.gitattributes', 'scripts/vendor/.gitattributes'],
-    ].map(([source, copy]) => ({
+    ].map(([source, copy, extra]) => ({
       source: path.posix.join('plugins/model-apps', source),
       copy: path.posix.join('plugins/pcf', copy),
+      ...extra,
     })).concat([
-      // The four test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
+      // The six test helpers pcf's suite shares with model-apps' come from model-apps' suite, which lives outside the plugin
       // (evals/model-apps/suite) so that an install of model-apps carries no tests.
       { source: 'evals/model-apps/suite/scripts/tests/helpers/capability-ledger.js', copy: 'plugins/pcf/scripts/tests/helpers/capability-ledger.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/flag-probe-preload.js', copy: 'plugins/pcf/scripts/tests/helpers/flag-probe-preload.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/az-guard.js', copy: 'plugins/pcf/scripts/tests/helpers/az-guard.js' },
       { source: 'evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js', copy: 'plugins/pcf/scripts/tests/helpers/node-test-suite.js' },
+      { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-check.js' },
+      { source: 'evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js', copy: 'plugins/pcf/scripts/tests/helpers/node-entry-probe.js' },
       {
         source: 'plugins/model-apps/scripts/lib/telemetry/ikey.json',
         copy: 'plugins/pcf/scripts/lib/telemetry/ikey.json',
@@ -119,6 +128,18 @@ const COPY_SETS = [
         'authTokenMemo',
       ],
     },
+  },
+  {
+    // Test-only: waits for the detached telemetry dispatchers a test starts. Byte-identical:
+    // it has no plugin-specific part (each plugin binds its dispatcher in a small wrapper).
+    name: 'telemetry-test-dispatchers',
+    verbatim: [
+      {
+        source: 'plugins/mobile-apps/scripts/tests/helpers/telemetry-dispatchers.js',
+        copy: 'plugins/power-pages/scripts/tests/telemetry-dispatchers.js',
+        byteIdentical: true,
+      },
+    ],
   },
 ];
 

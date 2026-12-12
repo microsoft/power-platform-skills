@@ -42,7 +42,7 @@ function setLatched(state, fn) {
 }
 
 /**
- * The create facets of one run. `managedCreate`: the content kit (checked here), or null — a run without it opens no
+ * The create facets of one run. `managedCreate`: the content kit (checked here), or null - a run without it opens no
  * create set, and its screens are exactly what they were. From the run: `owner` (its identity), `currentAttempt()`,
  * `viewLineages` (view -> lineage), `effectHandle(admission, inner, ctx)` (its workflow send handle),
  * `handoffRefused(why)` (its refusal of a handoff), `late(evidence)` (keeps a reply that is no longer the set's) and
@@ -59,19 +59,19 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
   const pinScopes = new WeakMap();
   const draftRefusals = new Map();
   // The run's publication barrier, bound once (bindPinBarrier): its create pins are what the hook sets, and its pin screen
-  // is asked at every handoff of every connection of the run — universal, independent of any scope, so a sibling, the
+  // is asked at every handoff of every connection of the run - universal, independent of any scope, so a sibling, the
   // root or a second client of the run cannot write a pinned row either.
   let barrier = null;
   let pinScreen = null;
   // The bound screen's teller of an attempt's physical answer (publication-pin-screen.js answerTo), read once at binding.
   let answerTo = null;
-  // The bound barrier's answer to `out`: null (exactly) to hand it off, or the pin's refusal — read closed (leave-loop.js
+  // The bound barrier's answer to `out`: null (exactly) to hand it off, or the pin's refusal - read closed (leave-loop.js
   // pinAnswerOf: the pin's 409, with a reason of its closed list for this request, an answer not read before) and answered
   // as the gate's own 409, never the screen's object. An answer that is neither is refused (fail closed: a screen that
-  // answered something else — undefined, a bare 409 or a 201 included — has not said the write may leave).
+  // answered something else - undefined, a bare 409 or a 201 included - has not said the write may leave).
   const pinReads = LL.createDecisions();
   // Each issuance's token for the pin screen (issuance -> a frozen empty object): what a pin may know of the physical attempt it
-  // is shown — the same token at each screen of one send (its dispatch check, its handoff, a re-read), another for each new
+  // is shown - the same token at each screen of one send (its dispatch check, its handoff, a re-read), another for each new
   // issuance (a retry, a 401 refresh). Opaque by design: it is not the issuance (whose `{ token }` is a credential), the
   // admission, the send or the logical offer (which spans retries), and nothing reads it back.
   const surrogates = new WeakMap();
@@ -105,7 +105,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
   });
 
   // The state of the managed create set `lineage` is in (the nearest: a set opened beneath another one is its own), or
-  // null — always null for a run without the kit.
+  // null - always null for a run without the kit.
   const setOf = (lineage) => {
     const key = kit ? L.lineageFacets(lineage).managedCreateSet : undefined;
     return key ? sets.get(key) : null;
@@ -113,8 +113,8 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
 
   // The workflow screen of a request admitted inside a managed create set: the two gates the ambient route composes in
   // the client's one slot (host/managed-create-transport.js composeWriteGates, the workflow effect gate first, as
-  // the build composes them), asked in that order, with the same refusals. Whatever refuses it — either gate,
-  // two claims, a claimed handle's mark — is kept as the set's first local failure before it is thrown.
+  // the build composes them), asked in that order, with the same refusals. Whatever refuses it - either gate,
+  // two claims, a claimed handle's mark - is kept as the set's first local failure before it is thrown.
   function screenInSet(admission, set, facts) {
     const req = { ...facts, headers: admission.headers };
     const { w, m } = setLatched(set, () => {
@@ -142,7 +142,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     return {
       dispatching() {
         // A set that ended refuses by its own rule (the ambient refusal); one still open whose scope is gone refuses here
-        // — now, and again inside the set's dispatching after its store read (the store's code), right before the seal.
+        // - now, and again inside the set's dispatching after its store read (the store's code), right before the seal.
         const authorised = () => {
           if (!set.closed && (admission.attempt !== currentAttempt() || !L.lineageLive(admission.lineage))) {
             throw handoffRefused('its scope closed, or its attempt ended, before its create set sealed it');
@@ -159,7 +159,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
       answered(res) {
         // A reply is read for the set only while the request is still the set's: in the attempt and the scope it was
         // admitted in, and the store holding its seal in the set's send window (another run may have claimed the attempt
-        // since) — asked before the reply is read and again once it is (the set's handle). Otherwise it is late evidence:
+        // since) - asked before the reply is read and again once it is (the set's handle). Otherwise it is late evidence:
         // nothing is noted for whoever holds the attempt now, and the close counts the request unknown. A transport error
         // after the handoff is such a reply too; a request that never reached the socket has no reply for the set at all.
         const ours = () => (admission.attempt !== currentAttempt() ? 'superseded' : !L.lineageLive(admission.lineage) ? 'closed' : null);
@@ -169,7 +169,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
   }
 
   // Whether `view` may pin a draft now: `{ scope }`, the pins of the create scope it was made in (the nearest), or
-  // `{ why }` — no create scope, or one that ended, was cancelled or belongs to an attempt that is over.
+  // `{ why }` - no create scope, or one that ended, was cancelled or belongs to an attempt that is over.
   const authority = (view) => {
     const lineage = viewLineages.get(view);
     const key = lineage ? L.lineageFacets(lineage).createRun : undefined;
@@ -202,7 +202,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     /**
      * At the handoff of `admission`'s request `out` (the run's fence, nothing awaited from here to the socket): `recheck()`,
      * the workflow gate's; then the run's create pins (a 409 a pin stops it with is answered here: it never leaves); then
-     * — inside a set — the set's own (open, unlatched, its seal recorded and still the store's), asked after the pins'
+     * - inside a set - the set's own (open, unlatched, its seal recorded and still the store's), asked after the pins'
      * matchers since they are code outside the gate. Each refusal is kept as the set's first local failure. Answers the
      * pin's 409, or null to go on to the run's last checks (stillOpen). `issuance`: the credential the hand-off was checked
      * with, shown to the pin screen only as its token (pinStop).
@@ -251,7 +251,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     methods: {
       /**
        * Bind the run's managed binding store (host/managed-create-transport.js createDeferredManagedCreateGate `bind`):
-       * once, to one store — the same store again is a no-op, another one a wiring fault.
+       * once, to one store - the same store again is a no-op, another one a wiring fault.
        */
       bindManagedCreateStore(next) { store = MC.checkBind(store, next); },
       /** Whether the run is bound to `store` (the ambient gate's `boundTo`). */
@@ -299,7 +299,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
       },
       /**
        * Bind the run's publication barrier (host/publication-barrier.js: `pinScreen`, `pinCreate`, and `publishScreen().watch`,
-       * which tells the run its changes): once — the same barrier again is a no-op, another one a wiring fault. Its pin
+       * which tells the run its changes): once - the same barrier again is a no-op, another one a wiring fault. Its pin
        * screen is asked at every handoff of the run.
        */
       bindPinBarrier(next) {
@@ -315,8 +315,8 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
         // during which a pin was placed or released is read again (final-leave.js `rechecked`), and a pass decided while a
         // change is under way is refused. A barrier that offers no watch would have its pins read once, a pass decided on a
         // barrier that changed meanwhile: it is not bound (fail closed). Its watch answers the barrier's own cell saying a
-        // change is under way (barrier-changes.js): a tell can come too late — a run bound mid-change hears only the end, an
-        // earlier watcher's callback runs before this one is told — and the cell does not, so a barrier that answers none
+        // change is under way (barrier-changes.js): a tell can come too late - a run bound mid-change hears only the end, an
+        // earlier watcher's callback runs before this one is told - and the cell does not, so a barrier that answers none
         // is not bound either.
         const told = typeof next.publishScreen === 'function' ? next.publishScreen() : null;
         if (!told || typeof told.watch !== 'function') throw new TypeError('bindPinBarrier: the barrier offers no publishScreen().watch to tell the run its changes; the run is not bound to it');

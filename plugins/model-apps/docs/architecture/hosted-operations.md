@@ -11,12 +11,12 @@ can be enabled.
 | Name | Callable through the engine | `local` | `hosting` | Who runs it today |
 |---|---|---|---|---|
 | `spec.validate`, `spec.lint`, `spec.render` | yes | on | on | the engine |
-| `app.plan` | yes | on | on | the engine (a legacy port does the planning) |
-| `app.verify` | yes | on | on | the engine |
-| `app.read` | yes | on | off | the engine, over the host's per-call ports |
+| `app.plan` | yes | on | later | the engine, over the host's `files` port (and its `environment` port for a live plan); under `hosting`, refused by its cell |
+| `app.verify` | yes | on | later | the engine, over the host's `environment` and `files` ports; under `hosting`, refused by its cell |
+| `app.read` | yes | on | later | the engine, over the host's per-call ports; under `hosting`, refused by its cell |
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
-| `app.build` | under `local` yes; under `hosting` **no — policy only** | on | on | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, a host's own writer |
+| `app.build` | under `local` yes; under `hosting` **no — policy only** | on | later | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, nothing: a call is refused `OPERATION_NOT_CALLABLE` |
 | `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
@@ -33,8 +33,153 @@ name is in both lists, or in neither. For a policy-only name, a profile's cell d
   The refusal has `outcome: 'nothing'` and `retry: false`, and its details are
   `{ operation, profile, cell }`. A name the policy does not know is still `UNKNOWN_OPERATION`.
 
-So a hosted engine today validates, lints, renders, plans and verifies. It does not build, add sample data
-or tear down. `scripts/tests/engine-profiles.test.js` holds these claims.
+So a hosted engine today validates, lints and renders, and nothing else. Every other hosting cell is
+`later` or `off`, the general Web API request (`dataverse.request`) and the reads included. The read-only
+Web API request (`dataverse.read`: one GET, sent once, of a target the model-app download reads, never a
+`$batch`, under the bound environment) is `later`, and the two App Spec facets that put a maker's code into the
+app, web resources a browser can run as code (`webResources.script`: every type but a style sheet or a raster
+image) and form event handlers (`forms.events`), are `later` while `webResources` and `forms` keep their own cells. Each reason of an
+operation, variant or App Spec feature cell that is not `on` starts with its class, so a refusal says whether
+the gap is planned or deliberate: `[later]` (offered once what the reason names exists; a `later` cell always
+has this tag), `[admin]` (an administrator's task), `[pro-dev]` (a developer's tool), `[not-hosted]`
+(meaningless in a sandbox) or `[service]` (the service owns it, as it owns creating the solution an app is
+built into). `engine/policy.js` refuses to load a profile in which such a reason has no tag; a rule's reason
+says why the rule is on and carries none. `engine/tests/hosted-scope.test.js` pins one row per hosting cell;
+`engine/tests/hosted-boundary.test.js` proves, on the shipped engine and its profiles, that nothing a hosted
+engine admits sends a write, a `$batch` or a staging commit; `scripts/tests/engine-profiles.test.js` holds the
+claims above. The engine also refuses to load a profile whose `name` is not the name it is registered under
+(`engine/profiles/index.js`).
+
+The `hosting` profile turns on seven rules, all `off` under `local`. Two of them exist for hosting only:
+`noAssignment` refuses a persona's or a field security profile's `assignTo` (`HOSTED_ASSIGNMENT_UNSUPPORTED`),
+because who holds a role is the environment administrator's decision; `chartMeasurePrimaryCount` refuses a
+chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
+table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
+authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
+neither of the two fires on any operation a hosted engine admits. A refusal names the App Spec section and
+index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
+receives keeps that section.
+
+## Ports are inert declarations
+
+A host hands the engine its ports as objects whose members are the host's functions. Reading a port, or
+one of its members, is a declaration: it must run no host code and have no effect. Only a call does
+something. `engine/tests/refusal-before-send.test.js` proves this for the memory host's ports, and
+`scripts/tests/refusal-before-send.test.js` for the Node host's: reading every member leaves an empty
+effect log.
+
+The engine does not rely on it to say what a failed run changed, because it cannot check it: a getter or
+a Proxy's trap runs the host's code on a read, and asking whether a member is one (its descriptor) is
+itself a trap a Proxy answers.
+
+## What a failure says it changed
+
+The outcome of a failed run is decided in one place, `conclude` in `engine/create-with-profile.js`,
+after the last host code the run calls — the SDK's error projector included. Two rules decide it:
+
+| Path | Outcome | What proves it |
+|---|---|---|
+| the failure states `nothing` or `partial` by the engine's own mechanisms: a refusal, the operation's read-only kind, the operation's own statement of what it left (a command's printed outcome, an upload that wrote nothing) | that statement, as before | the operation's and the engine's code, unchanged by this rule |
+| the failure states `unknown`, or states nothing | `nothing` if the run read no member of, and called no function of, the host's ports, services, token source or SDK (its redactor apart — taken when the engine was made, and without effects by contract: "What an answer is read for"); otherwise `unknown` | the run's own contact flag, set by the one layer every such read and call goes through (`pinPorts`, the token source, the native opener, the SDK projector, the functions a run is handed as facts) |
+
+The second row only ever turns an `unknown` into a `nothing`, and only on the engine's own record: nothing a
+host says is that record. The first row is the engine as it was: what it said before, including what an
+operation passes on from its host (a page command's printed outcome, a lease refused before it called back),
+it still says.
+One answer that said `nothing` now says `unknown`, decided only from a fact the engine itself holds of the
+run: `spec.writeDoc` when its write of the document RETURNED and the run then fails, for example
+`IDENTITY_CHANGED`. The operation declares the `wrote` view and calls it once `writeSafe` returns; from then
+on the dispatcher treats the run as one that mutates. A write that throws is answered as before: the engine
+cannot tell a write that throws after saving from one refused before writing (a read-only file, a folder as
+the target), and a writer that saves and then throws breaks the files port's contract. For the same reason
+`prepare-compiler-refresh` answers every check of its output as before: the files port does not say whether
+`outputFolder` created the folder or found it there, so asking for it is no fact that the run changed anything.
+
+An error a host throws is read and written exactly as before — the same members, the same marks, in the
+same order — so a frozen error, a Proxy that revokes itself, or the same error thrown again in a later run
+is answered as it was. A page command states `nothing` by marking the error its host threw, as before, so an
+error that cannot be marked (frozen, sealed or not extensible) states nothing and answers `unknown`, as it did.
+`engine/tests/no-contact-nothing.test.js` drives every operation of the catalogue through its refusals, with
+every host and SDK access recorded, and holds that a `nothing` comes either with an empty recording or as
+one of the pinned runs of the operations' own statements (`fixtures/no-contact-stated.json`, pinned per
+operation, ground and code to the exact input and refusal, and to the diagnostics level and hooks of each run).
+`engine/tests/thrown-error-access.test.js` makes every error a host function throws a recording Proxy and pins,
+for every run of the catalogue and of the calls it cannot reach, each access the engine makes to it
+(`fixtures/thrown-error-access.json`, recorded on the engine before this correction).
+The claim is about what the engine and its host did:
+the caller's own code — traps on the request object it passes (a Proxy passed as the request) and the hooks
+it hands (`enabledKinds`, `onWarning`) — is not host contact, and is not counted.
+
+## What an answer is read for
+
+There are two readings, and a host is in one or the other by how its engine is made — never by what it hands or by its
+diagnostics level.
+
+**A host that embeds the engine** (`engine/index.js` `createEngine`, and the hosted bundle) is reached by an operation in
+two ways, and the engine reads one of them. Nothing has to be handed or declared for it, and safe and full diagnostics are
+read alike. This is a contract about named exits: it does not say that everything leaving the engine is read.
+
+| DIAGNOSTIC exits — read by the engine's own rule (`engine/redaction.js`) | |
+|---|---|
+| what `run()` resolves with | the result, the retained warnings, the error and its cause, the policy's notices; a refusal made before the operation ran is an answer like any other. The whole result is read for known tokens and shapes; only credential-member-name masking is left off in caller-requested data |
+| what `run()` rejects with (full diagnostics) | an error of the engine's making, made for that rejection: `REDACTOR_CONTRACT`; `NOT_PLAIN_DATA`; or, for any other throw outside the operation — a host's function or a defect of the engine's own, which it cannot tell apart without reading what was thrown — `RUN_FAILED` in neutral words — named with the failure's listed code instead ("A failure's code") when the engine's rule leaves that code as it is. What was thrown is neither looked into nor copied |
+| the live warning hook, `run(request, { onWarning })` | each warning as it is told, under full diagnostics; under safe ones the fixed note that warnings were withheld, which passes the engine's rule too (the tokens the run knows, and shapes) and the live gate, and is not shown to the host's redactor |
+| a port method that TELLS the host something (`environment.emit`, `log`, `line`, `warn`; `files.report`) | one call with all its arguments; and what a PRODUCER handed to one — a function among the arguments — answers or throws, whenever the host calls it, after the run has settled too (the build's report lines) |
+
+| WORK interfaces — trusted, NOT read | |
+|---|---|
+| a port method that ASKS the host to do work, and its arguments | a request to send, a text to write, a spec to build: the work itself |
+| a function lent to such a method, and what it returns | a signer (`environment.request`'s `options.tokens.get` hands the host the run's token: the host's transport builds the header), a reader or a client of the operation's, a continuation the host runs under its lease and whose answer it hands back |
+| the file writers (`files.writeSafe`, `files.writeOut`, `files.persistAppliedBaseline`, the lease a teardown clears its workspace under) | content the host is asked to store. This repository's own host takes the tokens the process obtained out of everything it writes (`scripts/host/output-redaction.js`), and an embedding host is expected to do the same for what it stores |
+| a native run's invocation ports (`hooks.invocation`: `http.send`, `staging.open` and what it writes, `records`, …) | the caller's own ports, which the run signs its requests and publishes its download through |
+| the host's redactor itself | it is handed the tokens the run obtained, to look for them |
+
+The engine does not mask what the host needs in order to work. `engine/tests/fixtures/port-roles.json` is the inventory:
+every port method an operation declares, as told or asked; for each asked method, how many arguments a call carries and
+each place a function is lent — at the top or anywhere inside what is handed, in an array or a Map too, however deep — as a signer,
+a continuation or a function lent for the work; and the methods of the invocation ports as the port contracts
+(`engine/ports`) declare them, whichever configuration of a port asks for a method and whether a host must offer the port
+or not. `engine/tests/port-roles.test.js` holds it to the operation registry and to the contracts, and every run of the
+suite is watched (`scripts/tests/helpers/port-roles-preload.js`): a function handed to a host at a role the inventory
+does not list, a call that carries an argument more than the inventory lists, and anything else the watch does not look into
+(a getter, a trap that throws, a call too large to look through: `!unread`), fail the run — a run that writes the inventory
+again too, where only a newly seen role or argument position is not counted. The watch looks at every own key of whatever
+is handed, a function's too, under its own name, and names a function wherever it is reached (one hung on itself too); only
+the elements of an actual typed array, numbers by construction, are passed over. Its stated limit is a stack: it never
+materializes one to inventory it. An own key `stack` of anything — an error, or any object `Error.captureStackTrace` was
+handed — is written as `!stack` before its descriptor is looked up and is not looked into, so a function put there is not
+inventoried; the runner and the inventory writer know that exact mark as the limit, no role and no failure. Not part of either: what
+`createEngine` throws for a composition it refuses (an unknown profile, a redactor it cannot take) — no run exists yet.
+`ports.redact` is captured at construction. If reading it throws, `createEngine` throws before any run exists.
+
+| The rule on a diagnostic exit | |
+|---|---|
+| One hand-over | one answer; one live warning; one telling call with all its arguments. 1. the engine's rule on each piece as the run gave it; 2. the host's own redactor, `redact(text, tokens)`, when it handed one — once for each text and member name of a piece, never twice; 3. the same rule once more over the whole hand-over, with the tokens the run knows at that moment, so a token obtained while the redactor was asked about a later piece is taken out of an earlier one. The last reading is the first one's function: there is no second, different reader |
+| For a token the run obtained | one of 16 characters or more: whole (also folded onto lines, or with an escape in it), each of its parts of 24 characters or more, and each spelling of 24 characters or more that `engine/contract/token-spellings.js` names (base64, percent-encoded, HTML). A shorter value is not a token to the engine, and the base64 of a token shorter than 18 characters is not among the spellings. `<token>` stands in its place |
+| For a credential the run was never told about | by its shape (`engine/contract/token-shapes.js`: a JWT, an `Authorization` header, a connection string's secret field, a form's or a URL's secret parameter), whether or not the run obtained a token. What is promised is that recognised shapes and guaranteed token spellings are masked — not that no clear text remains. The rule reads a grammar, not a secret: `Password=not-set` is taken out too, and a shape's value that begins with `<` is left as it is (a placeholder, another tool's stand-in, the rule's own `<token>` — and whatever follows it up to the value's end). A token the run obtained is taken out after a `<` as anywhere |
+| A diagnostic object | a warning, an error or an event is read as its text would be: a member NAMED as a credential (`access_token`, `password`, `Authorization`, `AccountKey`, …) is taken out whatever its value, an Error there like any other, before the redactor is asked |
+| What is handed back | the copy that was read: an Error becomes a plain object without its stack, a member that is not enumerable is left out. A thrown cause is read once the run has obtained a token, and not handed over before that — the engine does not look into what a host threw unless it always did, but for one look at its own data member `code` (see A failure's code) |
+| A failure's code | where the cause is not handed over, `error.cause` is `{ code }` when the failure's code is one of the engine's listed codes: ONE guarded look, at the hand-over, at the failure's OWN DATA member `code` — no getter is run, nothing inherited counts, nothing is coerced, and a trap that throws means no code — finds a string on the closed list (`FAILURE_CODES`, `engine/support/refusal.js`; generated by `scripts/tests/helpers/failure-codes.js`: the build's refusals, a data fix's (`DATA_FIX_*`), the build halts' literal codes, a create stop (`create-*`), the Power Apps client's (`POWER_APPS_*`), a promotion plan's input, and `PORT_MISSING`). What is carried is the list's own string, and it is read like any other text that leaves the engine: a listed code that is a token the run knows is handed over as `<token>`, and a full rejection then says `RUN_FAILED`. What this gives up: a carried code no longer means that the engine itself selected it — a host's or a maker's object that spells a listed code is carried too — and a code deleted or replaced on the failure before the hand-over changes the answer. Not carried: any other code — the SDK's, a host's, the codes of the engine's other error classes (a command-state error, an inflate or zip-read error, a configuration or caption refusal, …) and any code not on the list; those reach an embedding host only once the run has obtained a token. The command-line behavior is unchanged. |
+| The host's redactor | the one the host's ports held when the engine was made: taken once, then, and never read from the ports during a run — so admission touches no port, a refusal is read by it like any answer, and a host that changes its policy makes a new engine (assigning `ports.redact` later changes nothing). `ports.redact` is captured at construction. If reading it throws, `createEngine` throws before any run exists. In the one-object form, `null` and `undefined` mean absent; other primitives and arrays are rejected with `PORT_MISSING`. A non-callable object accepted by the port check supplies no redactor. In the two-argument form, any non-function is ignored. It must be without effects: its calls are not counted as contact with the host ("What a failure says it changed") |
+| A failure of the reading | a redactor that throws, answers anything but a string, or answers a text the rule cannot read within its bound — and a text of the run's own past that bound — and a value the engine cannot observe — an answer, a warning, a value told to a telling port, a producer's answer or the message of what it threw, one classification read of a promise's `then`, a member the projection of a safe answer reads — because its own code (a getter, a Proxy's trap) throws as it is looked at, is the run's private state, set where it happens. It is known by WHERE it is thrown, never by what: every such look is guarded on the run's scope before any catch could translate what it throws, and an exception there marks the run whatever its value — an error the engine made, in this run or an earlier one, too. The descriptor-based projection of a safe answer's schema runs no accessor; the safe refused-plan path does observe `payload.errors`, through a getter where it is one. Not a failure of the reading: an explicit refusal (a value that is not plain data), a producer that throws or rejects (its promise's assimilation too), and a recipient that throws. The mark is the run's: no error object that operation code could catch and alter carries it, so it holds whether or not the operation catches the error it is handed. A producer that itself throws or rejects has failed, not the reading: the host is handed that failure's message, read, and the run is not marked. Nothing of the failed hand-over is handed. A value told that is not plain data is latched as the failure is. Every live delivery — a warning to the live hook, a telling call, a producer's answer or failure, the engine's fixed note — leaves the engine at ONE transfer boundary (`engine/redaction.js` `transfer`), which reads what is handed, then asks ONE gate what the run has latched: while anything is latched, nothing live is delivered, the engine's fixed notes included (they skip only the host's redactor, not the gate). A delivery abandoned because preparing or reading it failed is recorded on the run there, by where it happened, before control returns to the operation or the host — a value nested deeper than the reader can follow too — so a run whose operation caught it does not succeed. The host's own function is called after the gate, outside the engine's catch, so what it throws is its own and marks nothing. The promise a producer's caller is handed is the engine's own, settled only at that boundary. It is the run's in two phases. Every answer of an embedding run — an operation's, a refusal made before it ran, a full rejection, a safe fallback — passes ONE final hand-over (`finish`), which reads everything that could call back into the engine first and then decides the answer once, immediately before it is returned or thrown, with no host call or wait in between. A failure met at any moment before that decision decides the answer, whatever the operation answered — an error, a throw, or a success: for an otherwise admissible, stable plain-data payload, a fresh `REDACTOR_CONTRACT` rejection under full diagnostics and the fixed `OPERATION_FAILED` envelope under safe ones; for a changing or code-running observation the exact code is unspecified, and the run does not succeed (the edge of this promise, below). The final hand-over decides by the latch alone: what the operation threw is never recognised by its kind, so an engine-made error it saved and threw again is `RUN_FAILED` (or its listed code) like any other throw. After it, a hand-over that fails — a report line the host calls for later — fails ALONE, in the same fixed words: nothing is marked on the run, the answer it gave stands, and the next call is read afresh, after a run that failed too. A value told that is not plain data is not told, and it decides the answer: the run answers `NOT_PLAIN_DATA` whether its operation then succeeded or failed, under safe diagnostics as under full ones, so an operation's own failure cannot stand in for it; when both happened, the reading's failure decides the answer, as above. A producer whose answer is a promise is judged when that answer is read. An ordinary thenable's `then` runs in the promise-resolution job; a same-constructor Promise's override is called synchronously with one argument. Treat the override's returned value or later throw as PRODUCTION, even if it already called that argument. A failure while the settled answer is read is the reading's too: for plain data nested deeper than the reader can follow, `REDACTOR_CONTRACT` under full diagnostics and the fixed envelope under safe ones |
+| Live delivery | a warning or an event is read with what the run knows when it is delivered. One delivered before the run obtained a token is not called back; the warnings the answer keeps are read again, from what the operation gave, when the run settles |
+| Not asked of the redactor | the engine's constants, which carry nothing of a run: the notes that warnings were withheld or dropped, the fixed envelope of a failed safe run, and a rejection's words. The note a safe run tells the live warning hook is read by the engine's rule all the same, with the tokens the run knows — a constant today, and read so that it stays safe if it ever is not |
+
+**The edge of this promise.** At the named embedding diagnostic exits, the engine transfers only the diagnostic payload it read, or its prescribed fixed diagnostic. Engine-owned wrappers and control fields are not foreign payloads. Work ports, signers, the redactor and composition errors are outside this promise. For an otherwise admissible, stable plain-data payload, a reading failure gives `REDACTOR_CONTRACT` under full diagnostics and the fixed `OPERATION_FAILED` envelope under safe diagnostics. For a changing or code-running observation the exact failure code is unspecified, but a live delivery withheld before the terminal decision cannot leave the run successful. A later failure affects only that delivery.
+
+**This repository's command line** (`scripts/host/engine-node-core.js`, every command): its engines are made through the
+internal factory and handed the reading the command line has always had (`scripts/host/command-line-redaction.js`): the
+redactor the host hands, asked once a token was obtained (the dispatcher hands the rule of its process's guard);
+`[REDACTED]` for a whole token where none is handed (the download, the teardown plan); the very values, and the Error
+itself as the cause, of a run that obtained none. A command line's process guards what it writes instead
+(`scripts/host/output-redaction.js`), and its commands use what a run answers before anything is written — the download
+opens its read again for the app name a refusal names — so a second reading in the engine would change requests, exit
+codes and bytes. The public entry, the operation descriptors and the hosted bundle have no way to that reading: the
+factory's fourth argument is passed by that one module, which `scripts/tests/architecture-engine-layers.test.js` names.
+
+`engine/tests/redaction-engine-rule.test.js` holds the first reading, under Node and through the bundled engine in a realm
+that has only the language; `engine/tests/redaction-scope.test.js` and `scripts/tests/bearer-echo-stand-in.test.js` the
+second.
 
 ## Before a host enables writes
 

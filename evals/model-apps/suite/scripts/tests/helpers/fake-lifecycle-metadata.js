@@ -33,7 +33,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-update-entity-relationships-using-web-api
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/image-attributes#update-image-columns
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filter.js');
 
 const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -423,12 +423,25 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     systemColumn(table, 'utcconversiontimezonecode', 'IntegerAttributeMetadata', { IsValidForCreate: true, IsValidForUpdate: true });
   }
 
+  // Keep generated IDs unique within their fake collection. A replay restarts its seeded stream (replay-determinism.js), so setup
+  // and a later phase can draw the same ID. Derive a replacement from the colliding ID instead of advancing the stream.
+  function freshId(taken) {
+    let id = randomUUID();
+    for (let n = 1; taken(lc(id)); n += 1) {
+      const h = createHash('sha256').update(`${id}:${n}`).digest('hex');
+      id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[parseInt(h[16], 16) % 4]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    }
+    return id;
+  }
+  const tableIdTaken = (id) => [...tables.values()].some((t) => lc(t.MetadataId) === id);
+  const privilegeIdTaken = (id, own) => own.some((p) => lc(p.PrivilegeId) === id) || [...tables.values()].some((t) => (t.Privileges || []).some((p) => lc(p.PrivilegeId) === id));
+
   // A table definition from a create request (or a seed). `sent` is the EntityMetadata body: its `Attributes` hold the primary name column.
   function makeTable(sent, { custom = true } = {}) {
     const logical = lc(sent.SchemaName || sent.LogicalName);
     const table = {
       ...clone(sent),
-      MetadataId: sent.MetadataId || randomUUID(),
+      MetadataId: sent.MetadataId || freshId(tableIdTaken),
       LogicalName: logical,
       SchemaName: sent.SchemaName || logical,
       EntitySetName: sent.EntitySetName || `${logical}s`,
@@ -466,9 +479,8 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     // The eight privileges the platform makes for a user- or organization-owned table (`prv<Type><SchemaName>`), which a role grants.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/security-roles#privileges
     const ownedByUser = table.OwnershipType === 'UserOwned';
-    table.Privileges = ['Create', 'Read', 'Write', 'Delete', 'Append', 'AppendTo', 'Assign', 'Share']
-      .filter((type) => ownedByUser || !['Assign', 'Share'].includes(type))
-      .map((type) => ({ PrivilegeId: randomUUID(), Name: `prv${type}${table.SchemaName}`, PrivilegeType: type, CanBeBasic: ownedByUser, CanBeLocal: ownedByUser, CanBeDeep: ownedByUser, CanBeGlobal: true, CanBeEntityReference: false, CanBeParentEntityReference: false }));
+    table.Privileges = [];
+    for (const type of ['Create', 'Read', 'Write', 'Delete', 'Append', 'AppendTo', 'Assign', 'Share'].filter((x) => ownedByUser || !['Assign', 'Share'].includes(x))) table.Privileges.push({ PrivilegeId: freshId((id) => privilegeIdTaken(id, table.Privileges)), Name: `prv${type}${table.SchemaName}`, PrivilegeType: type, CanBeBasic: ownedByUser, CanBeLocal: ownedByUser, CanBeDeep: ownedByUser, CanBeGlobal: true, CanBeEntityReference: false, CanBeParentEntityReference: false });
     addSystemColumns(table);
     for (const attribute of sent.Attributes || []) {
       const made = addAttribute(table, makeAttribute(table, attribute));

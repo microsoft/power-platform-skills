@@ -1,9 +1,9 @@
 'use strict';
 
 // The Node host's SDK bases for the build root (build-root.js, its `bases` part): the two SDK instances a build works through,
-// made as the plugin has always made them — the solution one over a
+// made as the plugin has always made them - the solution one over a
 // throwaway workspace and with the solution's header, the header-less provision one over the app folder's workspace and
-// recovering a lost create's answer — but over the root's Dataverse session, each told how to read a run client's call entry.
+// recovering a lost create's answer - but over the root's Dataverse session, each told how to read a run client's call entry.
 // They are made without the theme read policy: on this route theme reads go through the theme port, not the SDK's own guard.
 // The workspaces are this host's storage, which is why they are a part: the root itself does no I/O.
 

@@ -21,11 +21,12 @@ function mkdirTemp() {
   return dir;
 }
 
-function runCli(args, { errorMessage = null } = {}) {
+function runCli(args, { errorMessage = null, guarded = false } = {}) {
   const code = `
     const Module = require('node:module');
     const scriptPath = ${JSON.stringify(scriptPath)};
     const authPath = ${JSON.stringify(authPath)};
+    if (${guarded}) require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'output-redaction.js'))}).installStreamGuard();
     const realAuth = require(authPath);
     const originalLoad = Module._load;
     Module._load = function(request, parent, isMain) {
@@ -124,6 +125,13 @@ test('Dataverse request failures are written to stderr and exit 1', () => {
   assert.equal(res.status, 1);
   assert.equal(res.stdout, '');
   assert.match(res.stderr, /^token unavailable\r?\n$/);
+});
+
+test('the rows a request answers are the caller\'s data: a column aliased with a credential\'s name keeps its value on stdout with the stream guards on', () => {
+  const rows = { value: [{ sig: 'approved', password: 'kept', access_token: 7 }] };
+  const res = runCli(['https://org.crm.dynamics.com', 'post', 'accounts', '--body', JSON.stringify(rows)], { guarded: true });
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(res.stdout).data.body, rows);
 });
 
 test('the real script refuses a path that leaves the Web API root, with no Azure CLI on PATH', () => {

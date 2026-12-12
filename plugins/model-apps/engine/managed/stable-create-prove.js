@@ -7,6 +7,8 @@
 
 const { normalizeGuid, projectionBaseline } = require('../contract/declared-reconcile.js');
 const { FAMILY, PROOF_SCHEMA, committedRecord } = require('./stable-create-facts.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const coded = (code, message, extra) => Object.assign(new Error(message), { code }, extra || {});
 // One view or chart attempt's proof: a fresh read must hold exactly the projection the attempt expected; then both layers are read
@@ -20,10 +22,10 @@ function proverFor({ sdk, store, bindings }, { kind, key, label, client, scope }
     const id = normalizeGuid(expected.rootId);
     let fresh;
     try {
-      await sdk.fetchArtifact(kind, id, { overwrite: true });
-      fresh = await sdk.getArtifact(kind, id);
+      await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
+      fresh = await familiesOf(sdk).session.getArtifact(kind, id);
     } catch (err) {
-      throw coded(CODES.completion, `${label}: ${id} could not be read back to prove the change (${String((err && err.message) || err).slice(0, 200)}); it stays pending and its table is not published`, { cause: err });
+      throw coded(CODES.completion, `${label}: ${id} could not be read back to prove the change (${diagnosticText((err && err.message) || err).slice(0, 200)}); it stays pending and its table is not published`, { cause: err });
     }
     const live = fresh ? fam.mod.liveFull(fresh) : null;
     const baseline = live ? projectionBaseline(live) : null;

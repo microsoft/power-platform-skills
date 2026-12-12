@@ -139,7 +139,20 @@ async function todays() {
 // parts the larger modules were cut into; reads, turns and requests are unchanged.
 // Modules 3a0d0aadeff4d78b since the app's role associations are read to their last page: engine/managed/later-pages.js, the pager the
 // role read shares with the download's column reads, joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '3a0d0aadeff4d78b' });
+// Modules aed9df9838893d60 since engine/contract/token-shapes.js, the rule output redaction reads a token by its shape with, joined the
+// loaded set; reads, turns and requests are unchanged.
+// Modules 50c124b976588b7e since engine/support/url-query.js, the part of that rule a URL's query is read with, joined it; reads, turns
+// and requests are unchanged.
+// Modules 20ad33d763a8f40c since the rule for a sample row's key (engine/contract/sample-row-key.js) and the sample-data step's reading of
+// its lookup of existing rows under the key's fold (engine/features/tables/sample-key-answers.js) joined the loaded set; reads, turns
+// and requests are unchanged.
+// Modules 975f9dcb8b57aac8 since the SDK session's raw `dataverse` client and worded transport (engine/transport/dataverse-shim.js),
+// cut out of the session when it took the facade's behaviours, joined the loaded set; reads, turns and requests are unchanged.
+// Modules b24f17a9ccca635d since readers reach the SDK's members where the SDK places them (engine/support/sdk-families.js, which joined
+// the loaded set); reads, turns and requests are unchanged.
+// The build entry and writer now check whether an apply declares grants. Even without any grants, these checks read inputs.
+// Renaming the SDK core changed only the loaded-module digest; the requests and turn count are unchanged.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '4fe9d0aa2eef41d6' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

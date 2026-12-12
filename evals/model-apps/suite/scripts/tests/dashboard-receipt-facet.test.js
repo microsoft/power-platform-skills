@@ -322,3 +322,37 @@ test('a keyed receipt for a root that is not its scope\'s declared target is ref
   }, { ...FACET });
   assert.deepEqual(r, { works: 0, status: REFUSED, receipt: { dispatched: null, acknowledged: false }, sent: [] });
 });
+
+// The permit's facet fetches the dashboard through the forked child's SESSION family (support/sdk-families.js), where the SDK places the
+// read, and publishes by name (a publish is no read); a receipt's push stays by name. A fork whose families claim the route but hold no
+// fetch is not composed, even with a fetch by name; a fork with no families is its own session family, as every holder is.
+test('a declared dashboard\'s permit fetches through the fork\'s session family and publishes by name; a claimed fork with no family fetch is not composed', async () => {
+  const { createDeclaredDashboard } = require('../../../../../plugins/model-apps/engine/build/dashboard-facet.js');
+  const { FAMILIES } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
+  const ROW = '66666666-6666-4666-8666-666666666666';
+  const calls = [];
+  const flat = () => ({
+    fetchArtifact(type, row) { calls.push(['fetch by name', type, row, this]); return Promise.resolve('fetched by name'); },
+    publishArtifact(type, row) { calls.push(['publish by name', type, row, this]); return Promise.resolve('published'); },
+  });
+  const session = { fetchArtifact(type, row) { calls.push(['fetch through the session family', type, row, this]); return Promise.resolve('fetched'); } };
+  const permitOver = (ws) => {
+    const declared = createDeclaredDashboard({
+      forkOf: () => ws, closed: () => null, live: () => true, active: () => true, ingress: () => null,
+      refused: (why) => Object.assign(new Error(`refused: ${why}`), { code: 'REFUSED' }),
+      notComposed: (why) => Object.assign(new Error(`not composed: ${why}`), { code: 'NOT_COMPOSED' }),
+    });
+    const work = async (facet) => [await facet.fetchArtifact('dashboard', ROW), await facet.publishArtifact('dashboard', ROW)];
+    return declared({ scope: {}, workspace: 'ws' }, 'permit', { scope: { type: 'dashboard', id: ROW } }, work, (args, adapter) => adapter({}));
+  };
+  const claimed = Object.defineProperty(flat(), FAMILIES, { value: Object.freeze({ session: Object.freeze(session) }) });
+  assert.deepEqual(await permitOver(claimed), ['fetched', 'published']);
+  assert.deepEqual(calls, [['fetch through the session family', 'dashboard', ROW, session], ['publish by name', 'dashboard', ROW, claimed]], 'the family\'s fetch once, none by name');
+  calls.length = 0;
+  const lacking = Object.defineProperty(flat(), FAMILIES, { value: Object.freeze({ session: Object.freeze({}) }) });
+  await assert.rejects(permitOver(lacking), { code: 'NOT_COMPOSED', message: 'not composed: the selected workspace has no fetchArtifact or publishArtifact over this scope' });
+  assert.deepEqual(calls, [], 'nothing fetched or published');
+  const unclaimed = flat();
+  assert.deepEqual(await permitOver(unclaimed), ['fetched by name', 'published']);
+  assert.deepEqual(calls.map(([what, , , self]) => [what, self === unclaimed]), [['fetch by name', true], ['publish by name', true]], 'a fork with no families is its own session family');
+});

@@ -91,6 +91,10 @@ test('op closure recorder: inner owns nested calls, handed readers are apart, re
   assert.deepEqual(s.ops['op.check'].calls, { 'lib/ops.js': ['check'], 'lib/util.js': ['madeOnly'] });
   assert.deepEqual(s.ops['op.check'].injected, { 'lib/util.js': ['externalOnly'] });
   assert.deepEqual(s.ops['op.check'].handed, ['reader.get']);
+  // The same reader read through its families (an SDK's, engine/support/sdk-families.js) is counted as the read by name is.
+  assert.deepEqual(s.ops['op.placed'].calls, { 'lib/ops.js': ['checkPlaced'] });
+  assert.deepEqual(s.ops['op.placed'].injected, { 'lib/util.js': ['externalOnly'] });
+  assert.deepEqual(s.ops['op.placed'].handed, ['reader.get']);
   assert.deepEqual(identity, {
     reexportedFunction: true, reexportedClass: true, instanceOfReexport: true, name: 'used', length: 2, ownProperty: 'own property', entryName: 'outer', entryLength: 1,
   });

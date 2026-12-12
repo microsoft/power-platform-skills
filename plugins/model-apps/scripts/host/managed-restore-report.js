@@ -4,8 +4,8 @@
 //
 // Why a seam at all: the plain download names what it leaves out (download-model-app.js notRoundTrippedSummary) before anything
 // is restored, so a family the managed download DOES restore (a proved view, a proved chart) would still be reported as left out
-// — the same false statement the report exists to prevent. The CLI asks the read to defer the report (`deferReport`), restores
-// what it can, subtracts the ids it restored — exact ids, never display names: two views of one table may share a name — and prints
+// - the same false statement the report exists to prevent. The CLI asks the read to defer the report (`deferReport`), restores
+// what it can, subtracts the ids it restored - exact ids, never display names: two views of one table may share a name - and prints
 // the report once. A library caller that does not ask gets the report as it always did.
 //
 // What a family adapter answers, the fixed reasons and the subtraction are the engine's (engine/contract/managed-restore-report.js),

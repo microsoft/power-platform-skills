@@ -3,7 +3,7 @@
 //
 // Without the opt-in, the build creates a missing chart and leaves an existing one alone apart from
 // its description (sdk-build's chart phase). With it, the chart the spec names converges to the
-// spec's supported shape — chartType, the group-by column and the measure — and to the
+// spec's supported shape - chartType, the group-by column and the measure - and to the
 // description/title the spec sets explicitly. Everything else on the live chart is kept.
 //
 // Why a push is safe here when the legacy description path avoids one: the SDK's ChartAdapter
@@ -20,7 +20,7 @@
 // series or categories, or a measure on a joined table, was shaped outside that model; rewriting it
 // would invent semantics, so it is refused, not reduced.
 //
-// Identity: an existing managed binding is the authority — a bound chart is edited by its bound id
+// Identity: an existing managed binding is the authority - a bound chart is edited by its bound id
 // only, and a bound chart that is gone is refused (never re-resolved by name to a same-name
 // replacement). Unbound, the exact name on the table (the SDK refuses an ambiguous name).
 //
@@ -62,6 +62,7 @@ const {
   withWriteReceipt,
 } = require('../contract/declared-reconcile.js');
 const { CHART_TYPES, ID_MEASURES, lc, isDeclaredChart, declaredChartKey, compileChartIntent } = require('../contract/chart-reconcile.js');
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 /**
  * The live chart's FULL ownable projection, or null when its shape is outside the supported model.
@@ -154,7 +155,7 @@ async function planChartReconcile({ chart, sdk, chartArtifact }, ctx = {}) {
   }
   if (!id) {
     try {
-      id = normalizeGuid(await sdk.findArtifact('chart', { name: intent.name, entity: intent.entity }));
+      id = normalizeGuid(await familiesOf(sdk).discovery.findArtifact('chart', { name: intent.name, entity: intent.entity }));
     } catch (err) {
       // The SDK refuses a name two rows share (AMBIGUOUS_ARTIFACT): choosing one would edit a row the spec
       // may not mean, so the maker names it instead. Any other failure leaves existence unknown, with the read's own
@@ -173,8 +174,8 @@ async function planChartReconcile({ chart, sdk, chartArtifact }, ctx = {}) {
   plan.chartId = id;
   let current;
   try {
-    await sdk.fetchArtifact('chart', id);
-    current = await sdk.getArtifact('chart', id);
+    await familiesOf(sdk).session.fetchArtifact('chart', id);
+    current = await familiesOf(sdk).session.getArtifact('chart', id);
   } catch (err) {
     if (binding && isNotFound(err)) plan.refused.push(refusal(key, 'chart-bound-row-missing', 'the chart this key is bound to is gone; repair the binding explicitly before it can be recreated'));
     else plan.unknown.push(refusal(key, 'chart-unreadable', 'the chart could not be read'));
@@ -219,8 +220,8 @@ async function planChartReconcile({ chart, sdk, chartArtifact }, ctx = {}) {
 /** The stored chart's full projection, read back after a write, or null when it cannot be read. */
 async function readObserved(sdk, id) {
   try {
-    await sdk.fetchArtifact('chart', id);
-    const fresh = await sdk.getArtifact('chart', id);
+    await familiesOf(sdk).session.fetchArtifact('chart', id);
+    const fresh = await familiesOf(sdk).session.getArtifact('chart', id);
     return (fresh && liveFull(fresh)) || null;
   } catch {
     return null;
@@ -237,7 +238,7 @@ const TITLE_NOT_STORED = 'the chart was written, but it has no title element the
 // A view or chart create run on a managed create port (see view-reconcile.js applyViewCreate). The port and its child
 // must be complete for this route, checked as own data members before anything is pinned: the port's `creates` holding a
 // `run` function, the child's `materialised` and `pushArtifact` functions. Anything else is refused, typed
-// (`creation-port-incomplete`), with nothing pinned or sent and never the build's own SDK instead — whatever the port made
+// (`creation-port-incomplete`), with nothing pinned or sent and never the build's own SDK instead - whatever the port made
 // of the throw. A throw once the push has started is the push's unknown outcome, never a refusal. The draft is made by the
 // build's own SDK (createArtifact) and pinned and pushed by the child, so the port must hand a child over that same
 // workspace. view-reconcile.js holds the same function.
@@ -334,7 +335,7 @@ async function applyChartPlan(plan, sdk, ctx) {
   }
   const rejected = (rules) => ({ ...refusal(plan.key, 'chart-rejected', 'the SDK refused the chart edit before anything was sent'), rules });
   try {
-    const current = await sdk.getArtifact('chart', id);
+    const current = await familiesOf(sdk).session.getArtifact('chart', id);
     const it = plan.intent;
     for (const part of plan.changed) {
       if (part === 'chartType') await sdk.updateElement('chart', id, '/chartType', it.chartType);

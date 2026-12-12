@@ -1,13 +1,13 @@
 'use strict';
 // SDK build engine: turn a validated App Spec into ordered @maker-studio/cds-maker-sdk
 // calls, emitting granular progress events the orchestrator narrates. Deterministic and
-// IDEMPOTENT — every table/column/relationship/solution is checked-then-created, so new,
+// IDEMPOTENT - every table/column/relationship/solution is checked-then-created, so new,
 // existing, and mixed environments all work (create-table is automatically optional).
 // All Dataverse access goes through the SDK (findTables/findColumns/fetchEntityMetadata for
 // discovery, create* for writes), so the workspace ends up holding the metadata for reuse.
 //
-// Phases (ordered): solution · data-model · sample-data · views · charts · forms · app-shell
-//   · publish.  Select a subset with opts.phases (see resolvePhases).
+// Phases (ordered): solution - data-model - sample-data - views - charts - forms - app-shell
+//   - publish.  Select a subset with opts.phases (see resolvePhases).
 // emit(event): { phase, status:'start'|'ok'|'skip'|'error', label, n, total, detail? }
 // On an SDK error, throws a BuildHalt the orchestrator can gate on (AskUserQuestion).
 
@@ -78,7 +78,7 @@ require('./ai-app-settings.js');
 const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
 const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', runtimeAtLoad);
 const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepAtLoad);
-const { runSdkBuild } = require('../../engine/build/writer/entry.js');
+const { runSdkBuild, checkSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
 const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
@@ -107,7 +107,7 @@ const managedBindingsStore = managedBindingsPort();
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
-// The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
+// The managed settlements (WRITER_DEFAULTS managedContract ... stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (host/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
 // one loads nothing (a build that settles no declared rule loads no rule settlement, creates-port.test.js), the module is loaded where
@@ -204,11 +204,13 @@ function nodeWriterPorts() {
     entropy: node.entropy,
     url: node.url,
     hash: node.hash,
+    // The fatal UTF-8 decoder the pages phase decodes a page's bytes with (engine/ports/writer.js: optional; TextDecoder's fatal mode).
+    utf8: node.utf8,
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
-    // library binding (host/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
+    // library binding (host/entity-provision.js) hands it - Date.now, a plain setTimeout and Math.random - each looked up when called,
     // since the build's replay and frozen-clock helpers patch exactly these three after this module loads. Not `clock` and `entropy`:
     // the clock's sleep needs a cancel and re-arms until its own now() passes, which a frozen Date.now never lets happen, and taking the
     // jitter from `entropy` would draw from the crypto stream and shift every id and nonce after it.
@@ -256,4 +258,18 @@ function nodeWriterPorts() {
 }
 
 
-module.exports = { ...require('../../engine/build/entry-pair.js').entriesOver(runSdkBuild, { portsOf: nodeWriterPorts, defaults: nodeWriterDefaults }), nodeWriterPorts, nodeWriterDefaults, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };
+// The ambient pair, which every programmatic caller gets, and the command line's own (command-line-build.js): the same composition, whose
+// pages phase checks each page as it reads it (engine/build/writer/pages-create.js streamedPageNeedingParser). createEngineEntry is the
+// ambient pair's, as it always was: it takes no argument and ignores any it is handed, so it opens an unbound pair, which admits no grant.
+// An apply opens its pair with the admission binding engine/build/apply-run.js builds for the invocation ({ environment, read, callerId,
+// approved }): the programmatic and native applies through openApplyEntry (the ambient pair), and main() of build-model-app.js, run as the
+// process's main module, through commandLineEngineEntry, with the token it minted. The token chooses how pages are checked and the binding
+// what the invocation may grant; neither stands for the other. The binding is forwarded as it came, once, and never read here: the pair
+// (engine/build/entry-pair.js) is its only judge. Handed anything but that token, commandLineEngineEntry answers the ambient pair's entry,
+// unbound, and its binding is not honoured.
+const BUILD_COMPOSITION = { portsOf: nodeWriterPorts, defaults: nodeWriterDefaults, check: checkSdkBuild };
+const AMBIENT_ENTRIES = require('../../engine/build/entry-pair.js').entriesOver(runSdkBuild, BUILD_COMPOSITION);
+const COMMAND_LINE_ENTRIES = require('../../engine/build/entry-pair.js').entriesOver(runSdkBuild, BUILD_COMPOSITION, { pageCheck: 'streaming' });
+const commandLineEngineEntry = (token, binding) => (require('./command-line-build.js').isBuildEntryToken(token) ? COMMAND_LINE_ENTRIES.createEngineEntry(binding) : AMBIENT_ENTRIES.createEngineEntry());
+
+module.exports = { ...AMBIENT_ENTRIES, createEngineEntry: () => AMBIENT_ENTRIES.createEngineEntry(), openApplyEntry: (binding) => AMBIENT_ENTRIES.createEngineEntry(binding), commandLineEngineEntry, nodeWriterPorts, nodeWriterDefaults, BUILD_STEPS, driveBuildSteps, createCallInputs, createAttemptState, openBuildBindingGroups, protectedConfigurationInPlay, publishTargets, createTablePublication, partialEnrichment, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, normalizeFormId, planFor, annotateLivePlan, previewTargetOf, previewItemsForPlan, resolvePhases, PHASES, BuildHalt, SDK_COLUMN_TYPE, viewDef, defaultViewColumns, subgridLabel, enrichesDefaultViews, dashboardsInSolution, findDashboardsByName, findPinnedDashboard, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, chartDef, dashboardTileOpts, dashboardComponent, compileFormIntent, formFieldLogicals, appDef, appUniqueName, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader, commandsByEntity, commandDef, businessRuleDef, businessRuleFilter, bpfDef, bpfFilter, webResourceOpts, webResourceContentState, WEB_RESOURCE_KINDS, FORM_EVENTS, acquireAppPagesLease, personaRoleSpecFor, resolveRoleBusinessUnit, roleBuClause, roleGrantLabel, resolveRoleGrantTarget, existingAppSitemapIsWritten, pagesFirstRule, applyAppHeader, applyAppHeaderText, warnAppIconNotApplied, inspectBpfStages, applyBpfStages, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt, COMMAND_DEFAULT_PARAMETERS };

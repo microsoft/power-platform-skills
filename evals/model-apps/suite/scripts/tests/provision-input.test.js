@@ -337,6 +337,7 @@ test('malformed provisioning inputs return errors before writes', async () => {
     createGlobalOptionSet: async () => ({ metadataId: 'g' }),
     createRelationship: async (o) => ({ schemaName: o.schemaName, metadataId: 'rel' }),
     createRecordsBulk: async () => [],
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async () => ({ createdIds: {} }),
   };
   const provision = {

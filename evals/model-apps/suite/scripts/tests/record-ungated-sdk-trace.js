@@ -8,7 +8,7 @@
 //   node scripts/tests/record-ungated-sdk-trace.js --check    record and compare; exit 1 at the first difference, writing nothing
 //   ... --fixture <path>                                      the file to write or compare instead of the committed fixture (tests)
 //
-// sdk-facade-slice.test.js compares today's module with this fixture on every run, and with the old module itself when git
+// sdk-routes.test.js compares today's modules with this fixture on every run, and with the old module itself when git
 // can show that commit (a full clone).
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const fs = require('node:fs');
@@ -53,7 +53,7 @@ async function main(opts) {
     const base = loadBaseCompat(dir);
     if (!base) throw new Error(`git cannot show ${BASE_COMMIT} here: record from a full clone`);
     const SDK_NODE = require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
-    const SDK_CORE = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
+    const SDK_CORE = require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'));
     const traces = await ungatedTraces(base.createCompatMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'run') });
     const text = `${JSON.stringify({ source: BASE_COMMIT, traces }, null, 2)}\n`;
     const shown = path.relative(process.cwd(), opts.fixture);

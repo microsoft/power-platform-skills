@@ -23,8 +23,8 @@
 // run's workflow effect opened beneath the lease's view, and `bindLatchedWorkflow()`, the bind of the store the owner latched
 // (apply-lease-ports.js createLeaseWorkflow). Each port is checked against its family's column before the next maker is asked,
 // and the six are sealed once, as one fresh frozen bag, with the command's sealer. A port that is not exactly its family's frozen
-// shape — a member left out, given as undefined, added, keyed by a symbol, inherited or read through a getter (never run), or a
-// surface given by another family or an earlier lease — is refused before anything is sealed or sent: it would be a family of
+// shape - a member left out, given as undefined, added, keyed by a symbol, inherited or read through a getter (never run), or a
+// surface given by another family or an earlier lease - is refused before anything is sealed or sent: it would be a family of
 // writes reachable through something nobody composed, or another lease's. A maker's own failure is the lease's, as it was thrown.
 //
 // Readers. A lease's page backend and isolated reader are made by the host's `readers` part over a client of the lease's own
@@ -310,7 +310,7 @@ function createRootLeases(parts) {
     // it once, never again on a 5xx or a lost answer. It sits behind the lease's fence, so a reader kept past its lease refuses unsent.
     // It lives here, not on Built, because only a lease can fence it to the running post lease. A root that reserved no such connection
     // hands none, and the captions stay unverified: they are never exported through the provision SDK instead. The action answers 200 with
-    //   { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
+    //   { "@odata.context": "...#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/exporttranslation
     // The verify's selectors below (its translation export reader and theme run) are the post lease's alone: a pre or attempt lease
     // carries neither, and admits no theme reader, so nothing the build or its identity read is handed can reach the verify's readers.
@@ -446,7 +446,7 @@ function createRootLeases(parts) {
    * maker throwing) is final for the root: its work is not run, and every later lease is refused for the life of the root, so the
    * command must treat that first rejection as the end of the build. A lease member reaches no further than one level: what a
    * member hands out in turn (an SDK's own transport, kept past the lease) is refused by the run's gate with the gate's codes, not
-   * the lease's — unsent either way. The work must not await the root's settle: an end awaits the lease's running work (an end
+   * the lease's - unsent either way. The work must not await the root's settle: an end awaits the lease's running work (an end
    * begun from outside cancels it and waits for it), so a settle awaited from inside that work would wait for itself.
    */
   async function withAttempt(kind, work) {

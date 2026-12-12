@@ -20,21 +20,21 @@
 //     contract names is refused as TOO_MANY before any key is judged, so a hostile result cannot make a checker allocate a
 //     problem per key; an open-key map (headers, sink fields) is bounded the same way.
 //   - a list is a real array (of any realm) whose `length` is a non-negative safe integer no larger than the contract's bound,
-//     with every index an own data property and NO other own property — an extra string key or a symbol key on a list is
+//     with every index an own data property and NO other own property - an extra string key or a symbol key on a list is
 //     UNKNOWN_PROPERTY, reported once for the list, never ignored.
 //
 // A problem is plain data: `{ code, at }`. `code` is one of PORT_PROBLEMS; `at` names where, built only from the contract's own
-// field names and from indexes (`files[2].path`, `headers#3` for the third own key of a headers object) — never from a key or a
+// field names and from indexes (`files[2].path`, `headers#3` for the third own key of a headers object) - never from a key or a
 // value the host chose, so nothing a host wrote reaches a message through a problem. In an open-key map every problem about a
 // key is named by its ordinal, an unreadable or accessor key included.
 //
 // Two forms of every checker. `check<Thing>(value)` answers the problems only: the diagnostic form. `take<Thing>(value)` reads the
-// value the same single time and, when there is no problem, also hands out an OWNED snapshot — plain data copied into frozen
+// value the same single time and, when there is no problem, also hands out an OWNED snapshot - plain data copied into frozen
 // objects and arrays of this realm, bytes copied, and each method of a port captured once and bound to the port it was read
-// from — so that what was checked is exactly what the engine goes on to use: a getter that answers differently later, a list the
+// from - so that what was checked is exactly what the engine goes on to use: a getter that answers differently later, a list the
 // host mutates, or a byte it changes after the answer, changes nothing taken. A port taker answers `{ problems, port }`, a result
 // taker `{ problems, value }`; with any problem the second member is null (and a null `value` with no problem is the result
-// null itself, where a contract allows it). Some checkers take a second, TRUSTED argument — an option the engine or the host
+// null itself, where a contract allows it). Some checkers take a second, TRUSTED argument - an option the engine or the host
 // sets, never the value under judgment (a bound, a declared form, a rule table): it is validated on its own, and a wrong one
 // throws TypeError, outside the total reading of the first argument.
 
@@ -301,7 +301,7 @@ function ownArray(value, at, problems, { max = DEFAULT_MAX_ITEMS } = {}) {
 }
 
 /**
- * A deep, frozen copy of a JSON-like plain value — null, a boolean, a string, a finite number, a plain object or a list of them —
+ * A deep, frozen copy of a JSON-like plain value - null, a boolean, a string, a finite number, a plain object or a list of them -
  * no deeper than `depth` and with at most DEFAULT_MAX_ITEMS values in all, or undefined when it is anything else (a function, a
  * symbol, an accessor, a class instance, a cycle). Used for the engine's own descriptions handed to a host (a claim's target and
  * principal), so what was checked is exactly what is sent. Adds no problem itself: the caller names the field.

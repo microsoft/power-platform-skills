@@ -19,12 +19,13 @@
 //   refused      incomplete ownership evidence the command line read past is a failed preview that stops at the pages step: a name
 //                spelt like a record in another case (alias-receipt), and more page-ownership names than a hosted runtime's
 //                listing reads (overflow);
-//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's (invalid-spec).
+//   envelope     a spec the structural validation refuses is the engine's SPEC_INVALID, its errors the command line's (invalid-spec);
+//   query        a failed request is quoted without its query, in both streams (unauthorized: helpers/teardown-plan-oracle.js withoutQuotedQuery).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { CASES } = require('./helpers/teardown-plan-oracle.js');
+const { CASES, APPROVED, withoutQuotedQuery } = require('./helpers/teardown-plan-oracle.js');
 const { normalizer } = require('./helpers/download-oracle.js');
 const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
@@ -180,6 +181,10 @@ for (const name of Object.keys(CASES)) {
       assert.ok(oldLine);
       const stderr = g.stderr.replace(oldLine, oldLine.replace(old.plan[pagesAt], failedLabel)) + `Operation completed with 1 error(s); see stdout JSON\n`;
       assert.deepEqual(now, { exit: 1, stdout: `${JSON.stringify({ ok: false, dryRun: true, plan, errors: result.errors })}\n`, stderr });
+    } else if (APPROVED[name].includes('query')) {
+      // Approved pair: the failed request the record quotes with its query is quoted without it; every other character is the record's.
+      assert.notEqual(withoutQuotedQuery(g.stdout), g.stdout);
+      assert.deepEqual(now, { exit: g.exit, stdout: withoutQuotedQuery(g.stdout), stderr: withoutQuotedQuery(g.stderr) });
     } else {
       assert.deepEqual(now, { exit: g.exit, stdout: g.stdout, stderr: g.stderr });
     }

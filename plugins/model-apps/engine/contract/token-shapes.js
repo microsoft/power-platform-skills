@@ -1,0 +1,229 @@
+'use strict';
+// A token known only by its SHAPE, and (re-exported from engine/support/url-query.js) the query string of a URL in the text of an error. Pure: no Buffer and no
+// Node built-in, so it runs wherever the rest of engine/contract runs. Read by the output rule (output-redaction.js re-exports it) and by the sinks of host/output-redaction.js that print text the tool
+// composes (its streams, its result, the error that ends a process) - never by a sink that writes a maker's artifact (a page's source, a downloaded file).
+const { TOKEN_MARKER } = require('../support/token-scrub.js');
+const { MIN_TOKEN_LENGTH } = require('./token-spellings.js');
+// In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
+const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+
+// The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
+// own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
+// a credential's own grammar puts it; a key and a value with nothing around them (`password = getSetting()`, `sig == expected`) is code or prose, never a shape.
+// Each form below shows a raw text, and what it becomes:
+//   - a JWT, recognised by its structure (https://www.rfc-editor.org/rfc/rfc7519#section-3, https://www.rfc-editor.org/rfc/rfc7516#section-3): base64url parts
+//     joined by dots, the first the encoding of a JSON object, so it begins `eyJ` (case matters - base64url is case-sensitive). A signed one has three parts; an
+//     encrypted one five, the second EMPTY when the key is agreed directly (`"alg":"dir"`). The whole JWT is the value:
+//         refused eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.c2lnbmF0dXJl for this call      -> refused <token> for this call
+//         eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYxMjM0.Y2lwaGVy.dGFnMTIz           -> <token>
+//   - an Authorization header (https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2): the scheme and whatever credentials follow it, of any length - the
+//     header says what they are. A JSON or quoted spelling of the header is read too; an expression that BUILDS one (`'Bearer ' + token`, `${token}`) is not:
+//         Authorization: Bearer abc123                    -> Authorization: Bearer <token>
+//         {"Authorization":"Basic dXNlcjpwYXNz"}          -> {"Authorization":"Basic <token>"}
+//   - `Bearer` in prose, with no header around it: a b64token (https://www.rfc-editor.org/rfc/rfc6750#section-2.1) of MIN_TOKEN_LENGTH characters or more on the
+//     same line, holding a digit and a letter - `the bearer authentication-header` and `Bearer token required` are prose. A sentence's final dots stay outside:
+//         the service refused Bearer abcdefghij0123456789.     -> the service refused Bearer <token>.
+//   - a connection string's secret field, read by the connection-string grammar
+//     (https://learn.microsoft.com/dotnet/framework/data/adonet/connection-string-syntax): `Key=value` pairs separated by `;`, a value quoted in `"..."` (a `""`
+//     inside), `'...'` (a `''` inside) or `{...}`, or unquoted up to the next `;` - commas and spaces belong to it. A field is read as one when a `;` comes before it,
+//     or when it is the first field and another `Key=` follows it. AccountKey, SharedAccessKey and SharedAccessSignature (Azure Storage and Service Bus:
+//     https://learn.microsoft.com/azure/storage/common/storage-configure-connection-string) name nothing but a credential, so one of them alone is read as well,
+//     when its value is a base64 run of 8 characters or more that is not followed by a call or a member (`AccountKey=readKey()` is code):
+//         Server=tcp:x;User ID=maker;Password="a;b""c";Encrypt=true     -> Server=tcp:x;User ID=maker;Password="<token>";Encrypt=true
+//         AccountName=contoso;AccountKey=c2VjcmV0a2V5;EndpointSuffix=x  -> AccountName=contoso;AccountKey=<token>;EndpointSuffix=x
+//   - a form body's or a URL's secret parameter, by its exact name (https://www.rfc-editor.org/rfc/rfc6749#section-4.4, a SAS `sig`:
+//     https://learn.microsoft.com/rest/api/storageservices/create-service-sas): after `?`, `#` or one `&` (never `&&`), or first, with `&name=` after it:
+//         https://x.blob.core.windows.net/p?sv=2024&sig=abc%2Bdef      -> https://x.blob.core.windows.net/p?sv=2024&sig=<token>
+//         grant_type=client_credentials&client_secret=abc&scope=x       -> grant_type=client_credentials&client_secret=<token>&scope=x
+//   - a JSON member that names a secret, by the same names: {"access_token": "abc"} -> {"access_token": "<token>"}
+// Only the value becomes TOKEN_MARKER: the scheme, the key, the quotes and the white space stay, so a reader still sees what stood there. A value that begins with `<`
+// (a marker, `<token>`, or a placeholder another scrubber put there) is not read, so a text read twice is changed once. A JWT, a Bearer and an Authorization value may
+// follow a JSON escape's letter (`\nBearer ...`, as a serialised diagnostic spells a line break) as well as a character that is not part of a token. Every pattern is
+// ASCII, so the offsets found in bytes read as latin1 are the offsets of those bytes. Nothing here crosses a line break.
+// COST: one pass of the regular expression engine. Each shape begins at a fixed word (`eyJ`, a scheme, a key), and every quantified run is bounded by characters
+// that cannot repeat the start, so the time grows with the text.
+
+// A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
+const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
+const B64U = '[A-Za-z0-9_-]';
+// Where a JWT, a scheme or the Authorization header may begin: not inside a word, right after a JSON escape's letter (`\n`, `\t`, ...), or right after a
+// terminal's escape sequence (`\x1b[1m`), whose final letter is not part of a word.
+const START = String.raw`(?:(?<![A-Za-z0-9_-])|(?<=\\[nrtbf])|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))`;
+const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
+const CS_GENERIC = ['Password', 'Pwd', 'ClientSecret'].map(ci).join('|');
+const CS_DISTINCT = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'].map(ci).join('|');
+const CS_KEYS = `${CS_DISTINCT}|${CS_GENERIC}`;
+// A connection-string value, in each of its quotings; group `q` is the inner value of a quoted one. A quoted value does not begin with white space, which is how
+// code that BUILDS a connection string reads (`"Server=x;Password=" + pwd + ";"`).
+const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x00-\x1f]|"")*)"|'(?<${n}sq>[^'\s\x00-\x1f](?:[^'\x00-\x1f]|'')*)'|\{(?<${n}br>[^}\s\x00-\x1f][^}\x00-\x1f]*)\}|(?<${n}un>[^;"'\\<>\s\x00-\x1f][^;"'\\<>\x00-\x1f]*))`;
+// The same, as a STREAM reads it (shapeSpans' `stream` form): no `"..."` value, and no `'...'` or `{...}` value that holds a `"` or a `\`. In serialised JSON a `"` that
+// follows `=` is the quote that closes a string - `{"message":"Server=S;Password=","ok":true}` holds no quoted password - and a value with a `"` or a `\` in it
+// would reach across a string's end or into an escape.
+const CS_STREAM_VALUE = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>[^'"\\\s\x00-\x1f](?:[^'"\\\x00-\x1f]|'')*)'|\{(?<${n}br>[^}"\\\s\x00-\x1f][^}"\\\x00-\x1f]*)\}|(?<${n}un>[^;"'\\<>\s\x00-\x1f][^;"'\\<>\x00-\x1f]*))`;
+const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token|id_token|password';
+const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
+
+// The rules, with a connection string's value read by `value`, and the JSON member that NAMES a secret read only with `member`.
+const rules = (value, member) => [
+  // A JWE (five parts, the second may be empty), then a JWS (three).
+  String.raw`${START}(?<jwt>eyJ${B64U}{8,}\.(?:${B64U}*\.${B64U}{2,}\.${B64U}{2,}\.${B64U}{2,}|${B64U}{2,}\.${B64U}*))`,
+  // The Authorization header, in a header line, a JSON member or a quoted pair.
+  String.raw`${START}${ci('Authorization')}["']?[ \t]*[:=][ \t]*["']?(?:${SCHEMES})[ \t]+["']?(?!\$\{)(?<auth>[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*)`,
+  // `Bearer` in prose.
+  String.raw`${START}(?:Bearer|bearer|BEARER)[ \t]+(?<bearer>(?=[A-Za-z0-9._~+/-]*[0-9])(?=[A-Za-z0-9._~+/-]*[A-Za-z])[A-Za-z0-9._~+/-]{${MIN_TOKEN_LENGTH},}=*)`,
+  // A connection-string field after `;`.
+  String.raw`;[ \t]*(?:${CS_KEYS})=(?!=)${value('a')}`,
+  // The first field of a connection string: another `Key=` follows it.
+  String.raw`(?<![^\s"'(\[{,])(?:${CS_KEYS})=(?!=)${value('b')}(?=;[ \t]*[A-Za-z][A-Za-z0-9 _]*=)`,
+  // A key that names nothing but a credential, alone.
+  String.raw`(?<![A-Za-z0-9_])(?:${CS_DISTINCT})=(?!=)(?<lone>[A-Za-z0-9+/%_-]{8,}={0,2})(?![A-Za-z0-9_(]|\.[A-Za-z_])`,
+  // A form or query parameter after `?`, `#` or one `&`.
+  String.raw`(?:[?#]|(?<!&)&)(?:${FORM_KEYS})=(?!=)(?<form>${FORM_VALUE})`,
+  // The first form parameter, with another after it.
+  String.raw`(?<![^\s"'])(?:${FORM_KEYS})=(?!=)(?<lead>${FORM_VALUE})(?=&[A-Za-z_][A-Za-z0-9_.-]*=)`,
+  // A JSON member that names a secret.
+  ...(member ? [String.raw`"(?:${FORM_KEYS})"[ \t]*:[ \t]*"(?<json>(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])+)"`] : []),
+].join('|');
+
+// The three FORMS of the grammar (shapeSpans):
+//   text    a text the tool composes, read whole: every rule above;
+//   data    a string VALUE in the data a caller asked for (a row, a record, a download's listing): every rule but the JSON member that NAMES a secret - a column a
+//           query aliased `sig` is the caller's (`{"sig":"approved"}` inside a value is data too), and a name is read only in the tool's own structures (shapeReplacer);
+//   stream  a write to stdout or stderr, read on its own, which may be serialised JSON: no member name either, and no rule whose value can hold a `"` or a `\`
+//           (CS_STREAM_VALUE). Every value the remaining rules mask is a run of characters with no `"`, no `\` and no control character, which begins after a
+//           character the rule names (`=`, a space, a scheme, a quote, an escape's letter) - so in JSON it lies inside ONE string and never splits an escape, and
+//           `<token>` (or as many `*`) in its place leaves the JSON valid, with the same members (tests/output-shape-sinks.test.js generates the objects).
+const FORMS = {
+  text: new RegExp(rules(CS_VALUE, true), 'gd'),
+  data: new RegExp(rules(CS_VALUE, false), 'gd'),
+  stream: new RegExp(rules(CS_STREAM_VALUE, false), 'gd'),
+};
+
+const VALUE_GROUPS = ['jwt', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'json'];
+const isSpace = (unit) => unit === 0x20 || unit === 0x09;
+
+/**
+ * Where `text` holds a token shape: for each, the span of its VALUE, `[from, to)` - the scheme, key or quotes around a value are not in it - in the order they
+ * occur, none overlapping. An empty array for a text that holds none, and for anything that is not a text. `form` is the grammar's form (FORMS): `text`, `data`
+ * or `stream`.
+ * @param {string} text
+ * @param {'text' | 'data' | 'stream'} [form]
+ * @returns {Array<[number, number]>}
+ */
+function shapeSpans(text, form = 'text') {
+  const spans = [];
+  if (typeof text !== 'string' || text === '') return spans;
+  const shapes = Object.hasOwn(FORMS, form) ? FORMS[form] : FORMS.text;
+  shapes.lastIndex = 0;
+  for (let match = shapes.exec(text); match !== null; match = shapes.exec(text)) {
+    const groups = match.indices.groups;
+    const name = VALUE_GROUPS.find((key) => groups[key] !== undefined);
+    if (name === undefined) continue;
+    let [from, to] = groups[name];
+    // A sentence that ends right after a Bearer value ends with a dot the value's characters include: the dot is the sentence's. White space at the end of an
+    // unquoted connection-string value is the text's, not the value's.
+    if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;
+    if (name === 'aun' || name === 'bun') while (to > from && isSpace(text.charCodeAt(to - 1))) to -= 1;
+    if (to > from && text.charCodeAt(from) !== 0x3c) spans.push([from, to]);
+  }
+  return spans;
+}
+
+/**
+ * `text` with the value of every token shape in it (shapeSpans, in the grammar's `form`) replaced by TOKEN_MARKER, and the rest of it as it was; the very string
+ * when it holds none, and anything that is not a text as it is.
+ * @template T
+ * @param {T} text
+ * @param {'text' | 'data' | 'stream'} [form]
+ * @returns {T}
+ */
+function redactShapes(text, form = 'text') {
+  const spans = shapeSpans(text, form);
+  if (spans.length === 0) return text;
+  let out = '';
+  let kept = 0;
+  for (const [from, to] of spans) {
+    out += text.slice(kept, from) + TOKEN_MARKER;
+    kept = to;
+  }
+  return out + text.slice(kept);
+}
+
+// The names of a member whose value is a credential, whatever it looks like: the exact names (case and all) the JSON-member grammar above reads, so a value the
+// tool serialises itself is masked by its name as the same value inside a text would be by its shape.
+const SECRET_MEMBER = new Set(FORM_KEYS.split('|'));
+
+// A value a credential-named member can carry a credential in: a non-empty string, a number, an object or array with something in it. `null`, a boolean, `''`,
+// `[]` and `{}` carry nothing (and say that nothing was there); a function, `undefined` and a symbol are left out by JSON, and a BigInt makes it throw, as before.
+const carries = (value) => (typeof value === 'string' && value !== '') || typeof value === 'number'
+  || (value !== null && typeof value === 'object' && Object.keys(value).length > 0);
+
+/**
+ * A JSON.stringify replacer for a structure the TOOL composes about its own work, all of it (a journal line, a receipt, a diagnostic): a member whose NAME is a
+ * credential's (SECRET_MEMBER: `access_token`, `password`, ... exactly) becomes TOKEN_MARKER, whole, whatever its value is and looks like - a number, an object, an
+ * array as much as a string (carries) - an opaque value has no shape to be known by, but its name says what it is. A member that only DESCRIBES one
+ * (`format: "password"`) is not named as one. Every other string value is serialised with its token shapes taken out (redactShapes): scrubbed value by value
+ * BEFORE it is serialised, never as the serialised text - there a line break before `Bearer` is the two characters `\n`, and a quote inside a value is `\"`.
+ * Never for the data a caller asked for: resultReplacer.
+ * @param {string} key
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function shapeReplacer(key, value) {
+  if (SECRET_MEMBER.has(key) && carries(value)) return TOKEN_MARKER;
+  return typeof value === 'string' ? redactShapes(value) : value;
+}
+
+/**
+ * A JSON.stringify replacer for a RESULT the tool prints (host/output-redaction.js composedJson), which is two things: the tool's own account of its work, and the
+ * data a caller asked for. A fresh one per result: it tells them apart as JSON.stringify walks the result from the top, by the holder each member is in (`this`).
+ *   the tool's own   the result's own members (`ok`, `code`, a count) and everything inside a member named in `diagnostics` (`error`, `errors`, `warnings`, ...):
+ *                    read as shapeReplacer reads them - a credential-named member masked whatever its value;
+ *   data             everything else inside the result - the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
+ *                    all data): no member is read by its NAME - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
+ *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`).
+ *   { "ok": false, "access_token": 7, "error": { "message": "...", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
+ *   -> { "ok": false, "access_token": "<token>", "error": { "message": "...", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
+ * @param {Iterable<string>} diagnostics
+ * @returns {(this: object, key: string, value: unknown) => unknown}
+ */
+function resultReplacer(diagnostics) {
+  const named = new Set(diagnostics);
+  let envelope = null;
+  let started = false;
+  const own = new WeakSet();
+  const data = new WeakSet();
+  const isObject = (value) => value !== null && typeof value === 'object';
+  return function readMember(key, value) {
+    if (!started) {
+      // The first call is the result itself, in a holder of its own (`{ "": result }`).
+      started = true;
+      if (isObject(value)) {
+        if (Array.isArray(value)) data.add(value);
+        else envelope = value;
+      }
+      return typeof value === 'string' ? redactShapes(value) : value;
+    }
+    if (this === envelope || own.has(this)) {
+      const read = shapeReplacer(key, value);
+      if (read === value && isObject(value)) (this === envelope && !named.has(key) ? data : own).add(value);
+      return read;
+    }
+    if (isObject(value)) data.add(value);
+    return typeof value === 'string' ? redactShapes(value, 'data') : value;
+  };
+}
+
+/**
+ * Another program's or a service's words (an error's message) as a diagnostic of the tool quotes them: no query on a URL in it (withoutQueryStrings), then no
+ * token shape (redactShapes). For the WHOLE text, BEFORE it is cut to a length or squashed onto one line: a JWT cut before its second dot, or a Bearer value
+ * cut below MIN_TOKEN_LENGTH characters, is no longer a shape, and a query cut inside a quoted filter is no longer a query the backstop can find the end of.
+ * Pure, for the engine; a host also takes out the tokens this process obtained (host/output-redaction.js composedText). Anything is read as its text.
+ * @param {unknown} text
+ * @returns {string}
+ */
+function diagnosticText(text) {
+  return redactShapes(withoutQueryStrings(String(text)));
+}
+
+module.exports = { shapeSpans, redactShapes, shapeReplacer, resultReplacer, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };

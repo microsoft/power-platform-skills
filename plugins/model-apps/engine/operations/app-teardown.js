@@ -1,5 +1,5 @@
 'use strict';
-// app.teardown — remove what an App Spec declares from an environment: the command line's `teardown-model-app.js --apply`
+// app.teardown - remove what an App Spec declares from an environment: the command line's `teardown-model-app.js --apply`
 // (and the exported teardownModelApp a caller hands its own SDK to), as an engine operation. It DELETES the app and what it owns.
 //
 // The order is the command line's, unchanged:
@@ -11,31 +11,31 @@
 //      (journal.unresolved), the managed fence is read again (environment.rereadFence), then the fenced teardown below; the host's own
 //      work that must exclude a build (environment.underLease) runs before the lease is let go, and a workspace folder this teardown
 //      made is removed after it;
-//   5. the fenced teardown: the changed-only snapshot is tombstoned (journal.tombstone) — a tombstone that cannot be written stops
-//      the run before it deletes —, its entry kept fresh (journal.beat) while the run deletes (environment.runTeardown: the steps, the
+//   5. the fenced teardown: the changed-only snapshot is tombstoned (journal.tombstone) - a tombstone that cannot be written stops
+//      the run before it deletes -, its entry kept fresh (journal.beat) while the run deletes (environment.runTeardown: the steps, the
 //      host's SDK), and then released (journal.release), the snapshot deleted only by a clean run that is the last to finish;
 //   6. an apply that ran closes with its count and the kept publisher (engine/teardown/lines.js).
 //
 // Its I/O is its two ports, each method pinned once by the engine before run() (bindings.js pinPorts): a host that lacks one is
 // refused CAPABILITY_UNAVAILABLE, naming it, before anything is read or changed.
-//   environment — this run's side of the environment, as the host holds it:
-//     runTeardown(spec, { apply, workspaceDir, env }, { emit, warn }) → the run's result: the steps, on the host's SDK, with the
+//   environment - this run's side of the environment, as the host holds it:
+//     runTeardown(spec, { apply, workspaceDir, env }, { emit, warn }) -> the run's result: the steps, on the host's SDK, with the
 //       managed fence and the page-ownership readers the host holds (engine/teardown/run.js runTeardown);
-//     applying() → the caller's `apply` option as it stands now: read again at each moment the command line's run read it (below);
-//     rereadFence() — the managed fence read again under the lease (scripts/host/managed-standalone-fence.js rereadManagedFence);
-//     log(line), warn(message), emit(event) — the host's printer; `emit` is not called when the host asks the operation to count
+//     applying() -> the caller's `apply` option as it stands now: read again at each moment the command line's run read it (below);
+//     rereadFence() - the managed fence read again under the lease (scripts/host/managed-standalone-fence.js rereadManagedFence);
+//     log(line), warn(message), emit(event) - the host's printer; `emit` is not called when the host asks the operation to count
 //       (`options.tally`: it handed no printer of its own, so the steps are printed and counted here, as the command line does);
-//     underLease(result, { workspaceCreated }) — the host's work that must still exclude a build (the command line's --clear-workspace);
-//     endFenced(ran, tombstoned), endLeased(work), endWarned(warn) — the host's end of the run under the lease (engine/teardown/apply-end.js
+//     underLease(result, { workspaceCreated }) - the host's work that must still exclude a build (the command line's --clear-workspace);
+//     endFenced(ran, tombstoned), endLeased(work), endWarned(warn) - the host's end of the run under the lease (engine/teardown/apply-end.js
 //       leaseSettlement); a host that ends nothing hands them through (`ran`, `work`, `warn` as they are);
-//   journal — the workspace's durable state:
-//     missingTop(dir) — the highest missing folder on the way to `dir`, or null; unresolved(dir) — throws the configuration create
+//   journal - the workspace's durable state:
+//     missingTop(dir) - the highest missing folder on the way to `dir`, or null; unresolved(dir) - throws the configuration create
 //     evidence a teardown is refused on; withLease({ workspaceDir, appUniqueName, warn }, work); tombstone(dir); beat(dir, teardownId)
-//     → stop(); release(dir, teardownId, { keep? }); removeCreatedDir(dir, createdDir).
+//     -> stop(); release(dir, teardownId, { keep? }); removeCreatedDir(dir, createdDir).
 //
 // Apply or preview is decided where the command line's run decided it: `options.apply` is the caller's option as the host first read it
 // (the printer's, when the steps are counted here; else the authorization's), and `environment.applying()` reads it again at each later
-// moment the run read it — the authorization (when the printer took the first read), the lease, the fence, the steps and the summary — so
+// moment the run read it - the authorization (when the printer took the first read), the lease, the fence, the steps and the summary - so
 // a caller that withdraws `apply` before the steps start (a warning's handler, a getter) gets a preview and nothing deleted. A run the
 // authorization admitted as a preview stays one: a later read that says apply is answered as no apply.
 //
@@ -95,7 +95,7 @@ module.exports = {
       const now = applyingNow();
       return admitted || !now ? now : false;
     };
-    // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it requires explicit --allow-destructive — the
+    // Fail-closed: a teardown --apply DELETES real artifacts (app, tables, solution), so it requires explicit --allow-destructive - the
     // same authorization the builder's destructive gate uses. Dry-run is unaffected (it only prints the plan). The op set is the pure
     // planTeardown, reused via op-diff so the gate and the steps can never disagree about what will be deleted.
     if (admitted && opts.allowDestructive !== true) {
@@ -107,7 +107,7 @@ module.exports = {
       }
     }
     // The configuration kinds are never deleted by a teardown: nothing proves this app owns an environment variable, a connection reference,
-    // a Custom API or a duplicate rule (configurationTeardownNotes). Each declared item is named as kept — names only, never a value — and a
+    // a Custom API or a duplicate rule (configurationTeardownNotes). Each declared item is named as kept - names only, never a value - and a
     // Custom API bound to a table the spec makes is called out, because Dataverse refuses that table's delete while the API exists. Named
     // before the fence below is taken, so nothing here can leave the fence or its heartbeat behind. Nor is a field security profile
     // deleted: users and teams can hold one beyond this app (fieldSecurityTeardownNotes), named as kept the same way, by name only.
@@ -128,8 +128,8 @@ module.exports = {
       if (apply() && workspaceDir) {
         const tomb = ports.journal.tombstone(workspaceDir);
         if (!tomb.ok) {
-          const msg = `could not fence the changed-only snapshot before teardown (${tomb.reason}) — nothing was deleted. Let any running build of this app finish, then re-run the teardown.`;
-          log(`\n✗ ${msg}`);
+          const msg = `could not fence the changed-only snapshot before teardown (${tomb.reason}) \u2014 nothing was deleted. Let any running build of this app finish, then re-run the teardown.`;
+          log(`\n\u2717 ${msg}`);
           return { ok: false, errors: [msg] };
         }
         createdWorkspaceDir = tomb.createdDir || createdWorkspaceDir;
@@ -146,9 +146,9 @@ module.exports = {
         r = await ports.environment.endFenced(ran, teardownId !== null);
       } finally {
         if (stopBeat) stopBeat();
-        // Every teardown that FINISHES drops its entry from the tombstone's list of teardowns in flight — a clean one, one that finished
-        // with errors, and one that threw. Only a CLEAN teardown may also delete the snapshot — the app is gone, so a fresh rebuild must
-        // start a new baseline — and then only as the last one to finish: an overlapping teardown still deleting keeps its fence. One that
+        // Every teardown that FINISHES drops its entry from the tombstone's list of teardowns in flight - a clean one, one that finished
+        // with errors, and one that threw. Only a CLEAN teardown may also delete the snapshot - the app is gone, so a fresh rebuild must
+        // start a new baseline - and then only as the last one to finish: an overlapping teardown still deleting keeps its fence. One that
         // failed or threw keeps the tombstone (`keep`: a surviving artifact must not be rebaselined), in a folder it created too.
         if (teardownId) {
           const clean = !!(r && r.ok && !r.dryRun && !r.survivors);
@@ -158,9 +158,9 @@ module.exports = {
             if (createdWorkspaceDir) removeWorkspaceAfter = true;
           } else if (clean) {
             // On the result, so the host leaves the workspace alone: --clear-workspace would delete the fence.
-            log(`\n▸ ${keptSnapshot(r, rel, engineRoute)}`);
+            log(`\n\u25b8 ${keptSnapshot(r, rel, engineRoute)}`);
           } else if (!rel.ok) {
-            log(`\n▸ could not drop this teardown from the changed-only fence (${rel.reason}); the snapshot stays tombstoned, and a later teardown may keep it until this process has exited.`);
+            log(`\n\u25b8 could not drop this teardown from the changed-only fence (${rel.reason}); the snapshot stays tombstoned, and a later teardown may keep it until this process has exited.`);
           }
         }
       }
@@ -174,8 +174,8 @@ module.exports = {
       // above it that did not exist are noted first, to be removed again after a clean teardown.
       createdWorkspaceDir = ports.journal.missingTop(workspaceDir);
       const leased = async () => {
-        // A workspace holding configuration create evidence — an open or deferred unit, an unreadable or unknown receipt file, a
-        // quarantine marker or archive — is refused before the fence and before any delete: only configuration recovery may settle it.
+        // A workspace holding configuration create evidence - an open or deferred unit, an unreadable or unknown receipt file, a
+        // quarantine marker or archive - is refused before the fence and before any delete: only configuration recovery may settle it.
         const refused = configurationRefusal(() => ports.journal.unresolved(workspaceDir), log);
         if (refused) return refused;
         ports.environment.rereadFence();

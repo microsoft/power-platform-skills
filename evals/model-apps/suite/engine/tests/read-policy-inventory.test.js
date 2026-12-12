@@ -52,7 +52,7 @@ const NOT_A_READ = Object.freeze([
   { where: /^sdk$/, text: /^\/(?:additionalAttributes|appHeader|basePaletteColor|font|lockPrimary|logo|palette)\b/, why: 'JSON pointers of the SDK\'s theme validation messages' },
   { where: /^sdk$/, text: /^\/(?:components|conversation|content|dataSources|files|name|newTurn|published|siteMap|sitemapId|source)\b/, why: 'JSON pointers of the SDK\'s artifact validation messages' },
   { where: /^sdk$/, text: /^\/headerAndNavigationRefresh$/, why: 'a JSON pointer of the SDK\'s app validation messages' },
-  { where: /^sdk$/, text: /^\$\{[cfs]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages' },
+  { where: /^sdk$/, text: /^\$\{[cfls]\}\/(?:groups\/|subAreas\/|position$)/, why: 'JSON pointers of the SDK\'s sitemap and dashboard validation messages (the letters are the minifier\'s names)' },
   { where: /^sdk$/, text: /^\$\{o\}\/id$/, why: 'the JSON pointer of the SDK\'s duplicate sitemap id message' },
   { where: /^sdk$/, text: /^(?:fetchArtifact|listArtifacts)\('genPage'\)$/, why: 'the SDK\'s error-message text naming a member' },
   { where: /^sdk$/, text: /^(?:Attributes|OptionSet|publisherid)\(\$select=/, why: '$expand values, not paths' },
@@ -61,6 +61,7 @@ const NOT_A_READ = Object.freeze([
   { where: /session-root\.js$/, text: /^\$\{transport\.origin\}\/api\/data\/v9\.2\/\$\{query\}$/, why: 'the URL of a prepared read: the Web API root before a query the run names' },
   { where: /theme-read\.js$/, text: /retrieveunpublishedmultiple\(\)$/, why: 'the theme gate compares the SDK\'s paths in lower case; it sends none' },
   { where: /theme-read\.js$/, text: /^\/solutioncomponentdefinitions$/, why: 'the theme gate names the theme WRITE\'s component-type lookup; the download never sends it' },
+  { where: /token-shapes\.js$/, text: /^\$\{START\}/, why: 'regular-expression sources of the credential shapes a read\'s error text is masked by; no request' },
 ]);
 const notARead = (candidate) => NOT_A_READ.find((n) => n.where.test(candidate.where) && n.text.test(candidate.text)) || null;
 
@@ -73,7 +74,7 @@ const isClientRead = ({ receiver, method, text }) => method === 'getAbsolute' ||
 // The read arguments the source cannot resolve to a listed path, by where and what is unresolved (a RegExp on each reason), with why.
 const UNRESOLVED_READS = Object.freeze([
   { where: /app-components\.js$/, reason: /: body\['@odata\.nextLink'\]$/, why: 'collectionRows follows the service\'s own next link; the session\'s continuation chain admits only a link that continues the read it answered' },
-  { where: /later-pages\.js$/, reason: /: (?:body|pageBody)\['@odata\.nextLink'\]$/, why: 'laterPages follows the service\'s own next link, each checked first to name the collection its first page was read from, under the same Web API root, and not to repeat; the session\'s continuation chain admits only one that continues the read it answered' },
+  { where: /later-pages\.js$/, reason: /: foldPage\((?:res\.body, folder\.fold|body, fold)\)$/, why: 'foldPages follows the service\'s own next link — each page\'s `@odata.nextLink`, answered by foldPage as it folds the page (the caller\'s first page, then each later one) so the page itself is let go — each checked first to name the collection its first page was read from, under the same Web API root, and not to repeat; the session\'s continuation chain admits only one that continues the read it answered' },
   { where: /session-root\.js$/, reason: /: `\$\{transport\.origin\}\$\{WEB_API_ROOT\}\$\{query\}`$/, why: 'a prepared read: the run names the query, and the session holds it to the policy when it is sent' },
 ]);
 // The holes read as a query (glued after a path): each a call of a query builder — the SDK's (`R`, then `S`; T.sdkQueryBuilder), its

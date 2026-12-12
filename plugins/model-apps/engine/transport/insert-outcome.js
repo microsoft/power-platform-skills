@@ -8,7 +8,7 @@ const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 // A bulk insert of sample rows (the SDK's CreateMultiple, through seedRecordGraph) is one transaction that carries no identity of its rows:
 // the service cannot tell a second copy of it from the first, so a row with no key a re-run can match it by (chooseMatchOn in
 // entity-provision.js) is written again by every insert that runs. So an insert is sent again ONLY on proof that the earlier one did not
-// run — never because its failure is one a retry usually rides out. The SDK raises a failed insert as its ConnectionError:
+// run - never because its failure is one a retry usually rides out. The SDK raises a failed insert as its ConnectionError:
 //   HTTP 504 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Gateway Timeout          statusCode 504
 //   HTTP 500 from https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: SQL timeout expired.     statusCode 500
 //   Transport failure reaching https://<org>/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: socket hang up
@@ -17,12 +17,12 @@ const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 //   CreateMultiple on 'contoso_thing' returned 0 id(s) for 2 row(s)
 // Proof that the insert did not run (provedNotRun) is, for a failure of the insert's own URL, only one of:
 //   - a status-0 failure POSITIVELY recognised as one before the request could leave, or one the transport proved it never dispatched
-//     (unanswered-create.js createProvedUnsent). A status-0 failure it does not recognise — a 200 whose body was cut off or was too large to
-//     read, a failure the transport could not name — is not proof: the request may have left;
+//     (unanswered-create.js createProvedUnsent). A status-0 failure it does not recognise - a 200 whose body was cut off or was too large to
+//     read, a failure the transport could not name - is not proof: the request may have left;
 //   - the service protection limits' 429 after sends each refused that way (no earlier send ambiguous, http-client.js HTTP_SEND_HISTORY);
 //   - any other 4xx but 408 and 425: the service answered a refusal, and the action rolls its whole transaction back.
-// Everything else — a 500 (a SQL timeout, 0x80044151, is one, and a code the build's retry otherwise rides out), a gateway's 502/503/504,
-// a reset or a timeout once the request could have left, a 200 without a valid id for every row — may have written every row. It is final
+// Everything else - a 500 (a SQL timeout, 0x80044151, is one, and a code the build's retry otherwise rides out), a gateway's 502/503/504,
+// a reset or a timeout once the request could have left, a 200 without a valid id for every row - may have written every row. It is final
 // (a refusal, which the build's own retry never runs again), and the maker checks. A failure of any other request (the entity set read,
 // the match query) comes before the insert is sent, so it keeps the ordinary rules.
 // Nothing outside this run remembers such an insert: a later build with sample data inserts the rows again, so the stop says so.
@@ -43,7 +43,7 @@ function provedNotRun(error) {
   }
   return status >= 400 && status < 500 && status !== 408 && status !== 425;
 }
-// How an insert that may have run ended, for the maker's words — `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }` — or null when
+// How an insert that may have run ended, for the maker's words - `{ status }`, `{ timedOut }`, `{ idsMissing }`, `{ unread }` - or null when
 // the failure is not the insert's (`sent`: the seeder's view saw the insert leave, which makes any failure after it the insert's), or proves
 // it did not run.
 function bulkInsertOutcomeUnknown(error, { sent = false } = {}) {
@@ -57,7 +57,7 @@ function bulkInsertOutcomeUnknown(error, { sent = false } = {}) {
 }
 const SAMPLE_DATA_OUTCOME_UNKNOWN = 'SAMPLE_DATA_OUTCOME_UNKNOWN';
 
-// A Dataverse row id, as the SDK hands back the CreateMultiple answer's `Ids`: a GUID, 8-4-4-4-12 hex digits — but not the empty GUID
+// A Dataverse row id, as the SDK hands back the CreateMultiple answer's `Ids`: a GUID, 8-4-4-4-12 hex digits - but not the empty GUID
 // (Guid.Empty, all zeros), which has the shape and names no row.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createmultiple
 const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,14 +75,14 @@ function validIds(got, rows, seen) {
 // Whether a KEYED group's `got` holds a usable id for each of its rows. The SDK hands back the ids of the rows it found by the key and of the
 // rows it inserted alike, one per row (a repeat is two rows with one key value, so repeats are allowed); a found row's id is the service's
 // own, so every one must be usable. With no counting view (`loose`: a test double's SDK, whose ids are its own) only an id that names
-// nothing — none, empty, all zeros — is refused.
+// nothing - none, empty, all zeros - is refused.
 function keyedIds(got, rows, loose) {
   const named = (id) => (loose ? typeof id === 'string' && id !== '' && !EMPTY_ID.test(id) : usableId(id) !== null);
   return Array.isArray(got) && got.length === rows && got.every(named);
 }
 
 // What the next build does, now that nothing outside this run remembers the insert: it inserts the sample rows of every table without a key
-// again — the ones this build already inserted too (`seeded`, named), whose rows are written whatever became of this insert.
+// again - the ones this build already inserted too (`seeded`, named), whose rows are written whatever became of this insert.
 function rerunWords(seeded, table) {
   const own = String(table).toLowerCase();
   const done = seeded ? [...seeded.done.keys()].map((k) => JSON.parse(k)).filter(([env, t]) => env === seeded.environment && t !== own).map(([, t]) => t) : [];
@@ -157,7 +157,7 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
     // `sent`: true or false when the counting view saw whether this call sent an insert; null when there is no view. A keyed call that sent
-    // one is not done without a usable id for each row either — a child would bind to no row — and stops on the same words, whose re-run by
+    // one is not done without a usable id for each row either - a child would bind to no row - and stops on the same words, whose re-run by
     // the key is safe.
     const after = bulkSends();
     const sent = before !== null && after !== null ? after > before : null;

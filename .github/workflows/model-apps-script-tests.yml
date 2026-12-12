@@ -35,6 +35,7 @@ on:
             - "plugins/pcf/scripts/host/sdk-http-client.js"
             - "plugins/pcf/scripts/host/output-redaction.js"
             - "plugins/pcf/engine/contract/output-redaction.js"
+            - "plugins/pcf/engine/contract/token-shapes.js"
             - "plugins/pcf/engine/contract/token-spellings.js"
             - "plugins/pcf/engine/contract/token-bytes.js"
             - "plugins/pcf/scripts/lib/odata.js"
@@ -48,6 +49,7 @@ on:
             - "plugins/pcf/scripts/lib/telemetry/skill-completed.js"
             - "plugins/pcf/scripts/lib/telemetry/ikey.json"
             - "plugins/pcf/scripts/host/dataverse-auth.js"
+            - "plugins/pcf/scripts/host/raw-post-send.js"
             - "plugins/pcf/engine/support/token-scrub.js"
             - "plugins/pcf/engine/support/required-ports.js"
             - "plugins/pcf/engine/transport/stored-text-scrub.js"
@@ -64,17 +66,20 @@ on:
             - "plugins/pcf/engine/support/base64.js"
             - "plugins/pcf/engine/support/errors.js"
             - "plugins/pcf/engine/support/url-facts.js"
+            - "plugins/pcf/engine/support/url-query.js"
             - "plugins/pcf/scripts/host/dataverse-origin.js"
             - "plugins/pcf/engine/contract/dataverse-origin.js"
             - "plugins/pcf/scripts/check-auth.js"
             - "plugins/pcf/scripts/resolve-interaction-mode.js"
-            - "plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs"
+            - "plugins/pcf/scripts/vendor/cds-maker-sdk.core.cjs"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/pcf/scripts/vendor/.gitattributes"
             - "plugins/pcf/scripts/tests/helpers/capability-ledger.js"
             - "plugins/pcf/scripts/tests/helpers/flag-probe-preload.js"
             - "plugins/pcf/scripts/tests/helpers/az-guard.js"
             - "plugins/pcf/scripts/tests/helpers/node-test-suite.js"
+            - "plugins/pcf/scripts/tests/helpers/node-entry-check.js"
+            - "plugins/pcf/scripts/tests/helpers/node-entry-probe.js"
             - "plugins/pcf/skills/report-issue/report-issue-workflow.md"
             - "plugins/pcf/skills/report-issue/SKILL.md"
             - ".github/workflows/model-apps-script-tests.yml"
@@ -156,6 +161,42 @@ jobs:
                   mkdir -p "$RUNNER_TEMP/model-apps-downgrade"
                   (cd "$RUNNER_TEMP/model-apps-downgrade" && tar -xf ../model-apps-downgrade.tar)
                   echo "MODEL_APPS_DOWNGRADE_SCRIPTS=$RUNNER_TEMP/model-apps-downgrade/plugins/model-apps/scripts" >> "$GITHUB_ENV"
+
+            # The commits the committed command-line baselines were recorded at (evals/model-apps/suite/scripts/tests/fixtures/cli-baselines/*.json), for the
+            # differential's `check` (scripts/tests/cli-differential.test.js), which records the scenarios from that commit's tree. The checkout is shallow, so they
+            # are fetched by their hashes; run-tests.test.js checks this list against the baselines, so a baseline recorded again fails until it is named here.
+            # In CI the tests FAIL without them rather than skip.
+            - name: fetch-cli-baseline-commits
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 8bbba80a64e16e2fbe3e2fe56ec9ef22c6c7a170 91e5124e714a784608f0589fa61571df224e3bcb
+
+            # The builds of this plugin that shipped (plugins/model-apps/scripts/_vendor-build/shipped-builds.json): a vendor build and its tests
+            # read each one's identity, compile evidence and files from its commit with git (shipped-builds.js), never rebuilding it. The
+            # checkout is shallow, so they are fetched by their hashes; run-tests.test.js holds this list to shipped-builds.json. In CI the
+            # tests FAIL without them rather than skip.
+            - name: fetch-shipped-builds
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
+
+            # The SDK the uptake replaced, for the paired selectors (scripts/tests/sdk-uptake-observable-changes.test.js): its SDK core,
+            # adapters and safe-code pin are read by blob id (helpers/uptake-parent-bundle.js) from a public commit whose tree holds
+            # them (the helper's SOURCE; a test checks this step names it). The checkout is shallow, so the commit is fetched by its
+            # hash. In CI the tests FAIL without it rather than skip.
+            - name: fetch-sdk-uptake-parent
+              shell: bash
+              run: git fetch --no-tags --depth=1 origin 2c9bff7be357924650a5bd9c4de2ab1631d0b96d
+
+            # The xmldom the vendored SDK bundles, at the version its provenance records, for the strict XML reader's oracle test
+            # (scripts/tests/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no
+            # longer installs its xmldom as a global the test could take, so it is installed beside the suite: under RUNNER_TEMP and
+            # without install scripts, as the parsers below. In CI the test FAILS without it rather than skip.
+            - name: install-xmldom-oracle
+              shell: bash
+              run: |
+                  version=$(node -p "require('./plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json').thirdPartyPackages['@xmldom/xmldom']")
+                  mkdir -p "$RUNNER_TEMP/xmldom-oracle"
+                  npm install --prefix "$RUNNER_TEMP/xmldom-oracle" --no-save --ignore-scripts --no-audit --no-fund "@xmldom/xmldom@$version"
+                  echo "XMLDOM_ORACLE_PATH=$RUNNER_TEMP/xmldom-oracle/node_modules/@xmldom/xmldom" >> "$GITHUB_ENV"
 
             # run-tests.js is the plugin's own regression gate: it runs every
             # scripts/tests/*.test.js and exits non-zero on any failure. Invoking it
@@ -309,3 +350,34 @@ jobs:
               shell: bash
               working-directory: evals/model-apps/suite
               run: node scripts/run-tests.js --oracles
+
+    # The vendor build's own guards - the drift guard over the SDK's hosting steps, the scan of the production core, the compiler
+    # evidence - are held to the variants they must refuse in scripts/tests/vendor-build-hosting-steps.test.js, which needs the build's
+    # pinned esbuild and ESLint. The suite job installs no dependency, so there those tests skip. This job installs the build's locked
+    # tools (a clean install in its own folder, from its lockfile, without install scripts) and runs that file with VENDOR_BUILD_TOOLS_REQUIRED=1,
+    # under which a missing tool fails the test instead of skipping it.
+    test-model-apps-vendor-build-tools:
+        name: test-model-apps-vendor-build-tools
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+            VENDOR_BUILD_TOOLS_REQUIRED: "1"
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-node
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 22
+
+            - name: install-vendor-build-tools
+              shell: bash
+              working-directory: plugins/model-apps/scripts/_vendor-build
+              run: npm ci --ignore-scripts --no-audit --no-fund
+
+            - name: run-vendor-build-tool-tests
+              shell: bash
+              working-directory: evals/model-apps/suite
+              run: node --test scripts/tests/vendor-build-hosting-steps.test.js

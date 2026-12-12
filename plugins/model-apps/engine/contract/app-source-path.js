@@ -2,7 +2,7 @@
 // The pure App Spec contract half of scripts/host/app-source-path.js, which re-exports these names.
 
 // `path.posix.normalize`, written out so the contract needs no `node:path`. It follows Node's algorithm (lib/path.js, normalize and
-// normalizeString): `.` and empty segments go; `..` removes the segment before it, or — when there is none, or it is itself `..` —
+// normalizeString): `.` and empty segments go; `..` removes the segment before it, or - when there is none, or it is itself `..` -
 // stays in a relative path and goes in an absolute one; an empty result is `.` (`./` with a trailing separator) or `/`; a trailing
 // `/` is kept. A test holds it equal to `path.posix.normalize` over generated paths. See: https://nodejs.org/api/path.html#pathnormalizepath
 function normalizePosix(text) {

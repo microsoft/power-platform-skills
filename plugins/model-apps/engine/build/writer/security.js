@@ -18,6 +18,9 @@ const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js'
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
 const { BuildHalt } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+// A grant step the boundary withheld ends as `withheld` (shown "\u2298 ... (withheld)", journalled so), not as done.
+const WITHHELD_STEP = Object.freeze({ withheldIf: (out) => out === 'withheld' });
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
 // holds (associate: the link exists; dissociate: it's already gone), so a re-run is idempotent. Matches
@@ -25,7 +28,7 @@ const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 // one: a ConnectionError carries `.statusCode` (not `.status`) and the raw Dataverse body on `.cause`
 // (its `error.code` is the concrete Dataverse code, e.g. 0x80060891 "duplicate"/0x80040217 "not found");
 // a 412 becomes an `SdkError` with code/message `VERSION_CONFLICT`. A bare 400/404 is NOT swallowed
-// unless the body/message specifically says duplicate/exists (associate) or not-found (dissociate) — so a
+// unless the body/message specifically says duplicate/exists (associate) or not-found (dissociate) - so a
 // genuine failure still surfaces. `mode` is 'associate' or 'dissociate'.
 function isBenignAssociationError(err, mode) {
   if (!err) return false;
@@ -40,7 +43,7 @@ function isBenignAssociationError(err, mode) {
     if (status === 412 || status === 409 || /version_conflict/i.test(code) || /version conflict/.test(msg)) return true;
     return /duplicate|already exists?/.test(msg) || /0x80060891|0x80040237/.test(dvCode) || /duplicate/.test(dvCode);
   }
-  // dissociate: a link that is already gone is a 404 / "does not exist" — the desired end state.
+  // dissociate: a link that is already gone is a 404 / "does not exist" - the desired end state.
   if (status === 404) return true;
   // Only a 400 or a status-less SDK error may be read by its words (Dataverse answers some missing-link
   // dissociates with a 400 carrying 0x80040217): a refusal (401/403), a conflict or throttle (409/412/429)
@@ -54,7 +57,7 @@ function isBenignAssociationError(err, mode) {
 // read privilege: prvReadAppModule lets the role read app definitions, but a model-driven app only
 // APPEARS for a non-admin when a security role is associated to it (appmoduleroles). Without this the
 // persona gets data access but the app never shows in their app list. Idempotent: a re-run re-POSTs the
-// same $ref, which Dataverse rejects as a duplicate — swallowed (the link already exists) via the
+// same $ref, which Dataverse rejects as a duplicate - swallowed (the link already exists) via the
 // SDK-accurate isBenignAssociationError; any other error re-throws. See appmodule N:N `appmoduleroles`:
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 async function ensureAppAvailableToRole(sdk, appId, roleId) {
@@ -68,10 +71,10 @@ async function ensureAppAvailableToRole(sdk, appId, roleId) {
 // Reverse of ensureAppAvailableToRole: remove the app<->role association so the app STOPS appearing for
 // a persona whose `appAccess` flipped to false. The injected appmodule-read privilege is already removed
 // by the role's ReplacePrivileges convergence, but the association is grant-only and would otherwise
-// persist — so a role flipped to data-only would still surface the app for a user who has appmodule read
+// persist - so a role flipped to data-only would still surface the app for a user who has appmodule read
 // from any other role. Best-effort + idempotent: a link that's already gone (404) is the desired state.
 async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
-  if (typeof sdk.disassociateRecords !== 'function') return; // older bundle without dissociate → no-op
+  if (typeof sdk.disassociateRecords !== 'function') return; // older bundle without dissociate -> no-op
   try {
     await sdk.disassociateRecords('appmodule', appId, 'appmoduleroles_association', roleId);
   } catch (err) {
@@ -90,48 +93,68 @@ function roleGrantLabel(g) {
 //
 // Fail-closed on every ambiguity, because the write is a privilege grant: granting on the wrong role is
 // a silent access-control defect that no later phase would catch.
-//   - `roleId` pinned → confirm the row EXISTS (an absent id is a stale pin, not a create trigger — this
+//   - `roleId` pinned -> confirm the row EXISTS (an absent id is a stale pin, not a create trigger - this
 //     surface never creates a role) and report its name so the build log names what was actually changed.
-//   - `role` name → exact-match within the resolved business unit (explicit `businessUnitId`, else the org
-//     ROOT BU — the same identity `createPersonaRole`, teardown and verify use). 0 matches and >1 match
+//   - `role` name -> exact-match within the resolved business unit (explicit `businessUnitId`, else the org
+//     ROOT BU - the same identity `createPersonaRole`, teardown and verify use). 0 matches and >1 match
 //     are BOTH errors; ">1" happens when the same role name exists in several BUs and the author must
 //     disambiguate.
 //
 // Unlike the persona path this deliberately does NOT require the SDK ownership marker: the whole point is
-// to extend a role somebody else built. `ismanaged` is not a blocker either — Dataverse permits
+// to extend a role somebody else built. `ismanaged` is not a blocker either - Dataverse permits
 // AddPrivilegesRole on a managed role, and refusing would block the bug's actual scenario (a solution's
 // shipped roles). It IS surfaced in the returned detail so the log says what was touched.
 async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (grant.roleId) {
-    const rows = await provision.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
     const row = rows && rows[0];
-    if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment — correct the id, or target the role by name`);
+    if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment \u2014 correct the id, or target the role by name`);
     return { roleId: String(row.roleid), name: row.name || '', managed: row.ismanaged === true };
   }
   const name = String(grant.role).trim();
-  const bu = await resolveRoleBusinessUnit((e, o) => provision.queryRecords(e, o), grant.businessUnitId, buCache);
+  const bu = await resolveRoleBusinessUnit((e, o) => familiesOf(provision).records.queryRecords(e, o), grant.businessUnitId, buCache);
   // FAIL CLOSED when the BU cannot be resolved. Teardown/verify fall back to a name-only match because a
   // false negative there is merely noisy; here a name-only match could grant privileges on a same-named
   // role in a DIFFERENT business unit, which is a real privilege escalation.
-  if (!bu) throw refusal(`roleGrant "${name}": could not resolve the business unit to scope the role lookup — pin the role with 'roleId' instead`);
-  const rows = await provision.queryRecords('role', {
+  if (!bu) throw refusal(`roleGrant "${name}": could not resolve the business unit to scope the role lookup \u2014 pin the role with 'roleId' instead`);
+  const rows = await familiesOf(provision).records.queryRecords('role', {
     select: ['roleid', 'name', 'ismanaged'],
     filter: `name eq '${String(name).replace(/'/g, "''")}'${roleBuClause(bu)}`,
     top: 5,
   });
   // Count DISTINCT role ids (a paginating server can repeat a row, which is still one role), and refuse a
-  // lookup the server said is incomplete — "exactly one" is not proven by a page that says more exist.
+  // lookup the server said is incomplete - "exactly one" is not proven by a page that says more exist.
   // `rows` is read before any copy: the SDK's `hasMore` is non-enumerable (engine/support/query-completeness.js).
   const judged = exactOne(rows || [], 'roleid');
-  if (judged.outcome === 'incomplete') throw refusal(`roleGrant "${name}": the role lookup was incomplete — pin the role with 'roleId'`);
+  if (judged.outcome === 'incomplete') throw refusal(`roleGrant "${name}": the role lookup was incomplete \u2014 pin the role with 'roleId'`);
   const matches = judged.outcome === 'none' ? [] : distinctRows(rows, 'roleid').rows;
-  if (!matches.length) throw refusal(`roleGrant "${name}": no security role with that name exists in business unit ${bu} — check the spelling (the name must match EXACTLY), or pin the role with 'roleId'`);
-  if (matches.length > 1) throw refusal(`roleGrant "${name}": ${matches.length} roles share that name in business unit ${bu} — pin the one you mean with 'roleId'`);
+  if (!matches.length) throw refusal(`roleGrant "${name}": no security role with that name exists in business unit ${bu} \u2014 check the spelling (the name must match EXACTLY), or pin the role with 'roleId'`);
+  if (matches.length > 1) throw refusal(`roleGrant "${name}": ${matches.length} roles share that name in business unit ${bu} \u2014 pin the one you mean with 'roleId'`);
   return { roleId: String(matches[0].roleid), name: matches[0].name || name, managed: matches[0].ismanaged === true };
 }
 
 // The security phase.
+//
+// An apply's grants keep to what admission decided (engine/build/grant-admission.js): each persona call, additive call and flow grant
+// is sent over a view that lets through only the privilege requests admission allowed (./grant-boundary.js). A withheld call is
+// recorded and the rest go on; once the grants are done, any withheld call ends the run incomplete, never retried. That outcome is
+// latched for the whole invocation: a failure raised after a call was withheld - a role lookup the service did not answer, another
+// step's own error - ends the run with the withheld calls said first and is not run again either, since another run would send the
+// withheld grant's request again.
 async function securityPhase(callInputs, attemptState) {
+  const { spec, provision } = callInputs;
+  const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, createdTableIds: attemptState.createdTables instanceof Set ? require('../../features/tables/created-table-identities.js').createdTableIdentities(attemptState.createdTables) : undefined, provision })
+    : null;
+  try {
+    await securitySteps(callInputs, attemptState, boundary);
+  } catch (err) {
+    if (boundary) boundary.haltIfWithheld(err);
+    throw err;
+  }
+}
+
+async function securitySteps(callInputs, attemptState, boundary) {
   const { spec, provision } = callInputs;
   const { sol, runner, result, ensureInSolution, fieldSecurityIds } = attemptState;
 
@@ -141,19 +164,35 @@ async function securityPhase(callInputs, attemptState) {
   //     spec. Runs AFTER app-shell so the app module exists to be (a) read via the injected appmodule
   //     privilege and (b) associated to the role so the app opens for the persona. All writes go through
   //     the header-less `provision` client and role solution membership is added explicitly (same
-  //     pattern as app/forms/views), because — like appmodule/savedquery creates — a create carrying the
+  //     pattern as app/forms/views), because - like appmodule/savedquery creates - a create carrying the
   //     MSCRM.SolutionUniqueName header is rejected; the role lands in the default solution and is then
   //     moved into the app's solution.
   {
     const appId = result.created.app; // null when app-shell is excluded from this run (partial phases)
     for (const persona of spec.personas || []) {
       const roleSpec = personaRoleSpecFor(persona);
-      const roleName = canonicalPersonaName(persona); // trimmed identity — matches the SDK + teardown/verify
+      const roleName = canonicalPersonaName(persona); // trimmed identity - matches the SDK + teardown/verify
       await runner.run('security', `security role "${roleName}"`, async () => {
         let rr;
+        const call = boundary ? boundary.personaCall(persona, roleSpec, roleName) : null;
+        if (call && call.withheld) return 'withheld';
+        if (call && !call.sdk) throw new BuildHalt(`security role "${roleName}" was not authored: the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
+        let failure;
         try {
-          rr = await provision.createPersonaRole(roleSpec);
+          const sdk = call ? call.sdk : provision;
+          rr = await sdk.createPersonaRole(roleSpec);
         } catch (err) {
+          failure = err;
+        }
+        if (call) {
+          // The view's own record decides, not the SDK's answer: a refused or unconfirmed call is withheld whatever the SDK returned.
+          const settled = call.settle(rr, failure);
+          if (settled === undefined) return 'withheld';
+          if (settled.error) failure = settled.error;
+          else rr = { ...rr, roleId: settled.roleId };
+        }
+        if (failure) {
+          const err = failure;
           // Fail-closed on any SDK security error: a SEC-1 conflict (a hand-built or managed same-name
           // role the SDK refuses to adopt) or an apply-time metadata guard (an entity that does not
           // support a requested access, or the shared-privilege same-scope rule). Halt with the SDK's message (a refusal of a role that is
@@ -163,30 +202,32 @@ async function securityPhase(callInputs, attemptState) {
         }
         result.created.roles[roleName] = rr;
         // Ensure the role is in the app's solution on EVERY run so an export/import carries it.
-        // AddSolutionComponent is idempotent server-side (re-adding an existing component returns 200 —
+        // AddSolutionComponent is idempotent server-side (re-adding an existing component returns 200 -
         // live-verified), so this ALSO repairs a role that missed membership on a prior run
-        // (created, then the add failed, then reused — a `!reused` gate would skip the repair forever).
+        // (created, then the add failed, then reused - a `!reused` gate would skip the repair forever).
         // NOT swallowed: a real failure means the exported solution would omit the role and silently break
-        // access in the target env, so it fails the phase fail-closed — same as the app/sitemap adds.
+        // access in the target env, so it fails the phase fail-closed - same as the app/sitemap adds.
         // A role the SDK just created cannot be a member yet, so only a REUSED one consults the membership read.
         if (sol && sol.uniqueName) {
           if (rr.reused) await ensureInSolution(rr.roleId, COMPONENT_TYPE.role);
           else await provision.addSolutionComponent({ componentId: rr.roleId, componentType: COMPONENT_TYPE.role, solutionUniqueName: sol.uniqueName });
         }
         // Reconcile app availability to match `appAccess`: associate so the app appears for the persona
-        // (default), or DISSOCIATE when the persona opted out — otherwise a role flipped true->false would
+        // (default), or DISSOCIATE when the persona opted out - otherwise a role flipped true->false would
         // keep surfacing the app (the read privilege is converged away, but the association is grant-only).
+        // Over the boundary, the app access reconciled is the admitted persona's (grant-boundary.js personaCall), not the spec object's.
+        const appAccess = call ? call.appAccess : persona.appAccess !== false;
         if (appId) {
-          if (persona.appAccess !== false) await ensureAppAvailableToRole(provision, appId, rr.roleId);
+          if (appAccess) await ensureAppAvailableToRole(provision, appId, rr.roleId);
           else await ensureAppNotAvailableToRole(provision, appId, rr.roleId);
         }
         const priv = (rr.appliedPrivileges || []).length;
         const assigned = (rr.assignedTeams || []).length + (rr.assignedUsers || []).length;
-        return `${rr.reused ? 'reused' : 'created'} — ${priv} privilege${priv === 1 ? '' : 's'}${appId && persona.appAccess !== false ? ', app access' : ''}${assigned ? `, ${assigned} assignment(s)` : ''}`;
-      });
+        return `${rr.reused ? 'reused' : 'created'} \u2014 ${priv} privilege${priv === 1 ? '' : 's'}${appId && appAccess ? ', app access' : ''}${assigned ? `, ${assigned} assignment(s)` : ''}`;
+      }, WITHHELD_STEP);
     }
 
-    // 7a-bis. Role grants (`roleGrants[]`) — ADD privileges for a table to a PRE-EXISTING role. AB#6686429.
+    // 7a-bis. Role grants (`roleGrants[]`) - ADD privileges for a table to a PRE-EXISTING role. AB#6686429.
     //
     // The scenario this exists for: a table is added to an app whose solution already ships four data
     // roles. Before this, the table, its forms and its nav deployed while every non-admin persona still
@@ -194,7 +235,7 @@ async function securityPhase(callInputs, attemptState) {
     //
     // ADDITIVE, never converging. `addEntityPrivilegesToRole` compiles to `AddPrivilegesRole`, so a
     // privilege the role already holds is re-asserted and every privilege the spec does NOT mention is
-    // left alone. That is what makes it safe to point at a role somebody else owns — and it is also why
+    // left alone. That is what makes it safe to point at a role somebody else owns - and it is also why
     // this surface cannot REVOKE (documented in references/app-spec-schema-advanced.md).
     //
     // Idempotency comes from Dataverse, not from a read-compare here: re-POSTing a grant the role already
@@ -208,7 +249,7 @@ async function securityPhase(callInputs, attemptState) {
     const roleGrantBuCache = {}; // memoize the root-BU lookup across grants in this build
     // Resolved-id guards. The static validator can only compare NAMES, so a `roleId` pinned at a role
     // a persona also authors, or a name-and-id pair aliasing one role, both slip past it. Both are
-    // caught here on the identity that actually matters — the resolved Dataverse role id:
+    // caught here on the identity that actually matters - the resolved Dataverse role id:
     //   * persona overlap would let ReplacePrivilegesRole converge the grant away on the next build,
     //     and a failure BETWEEN the two passes leaves the access removed;
     //   * two grants on one role split a depth conflict across two SDK calls, where the SDK's
@@ -233,7 +274,7 @@ async function securityPhase(callInputs, attemptState) {
       } catch (err) {
         // Fail-closed: an unresolvable or ambiguous role means we do not know what we would be granting
         // on. Halting is better than skipping, because a skipped grant reads as a successful build whose
-        // users still cannot open the table — the exact failure this feature was filed for.
+        // users still cannot open the table - the exact failure this feature was filed for.
         // The resolver's own refusals (no such role, several, no business unit) are marked; a failure of the service while it asked (a 503 on the read) is run again.
         throw new BuildHalt(`roleGrant ${label} could not be resolved: ${err && err.message ? err.message : err}`, { phase: 'security', code: 'role-grant-unresolved', recoverable: false, cause: err, retry: retryPolicyFor(err) });
       }
@@ -242,7 +283,7 @@ async function securityPhase(callInputs, attemptState) {
         throw new BuildHalt(
           `roleGrant ${label} resolves to role ${target.roleId}, which is also persona "${personaRoleIds.get(idKey)}" in this spec. `
           + 'The build CONVERGES a persona\'s role (privileges not declared on the persona are removed), so this grant would be '
-          + 'undone on the next build — declare these privileges on that persona\'s job instead.',
+          + 'undone on the next build \u2014 declare these privileges on that persona\'s job instead.',
           { phase: 'security', code: 'role-grant-persona-overlap', recoverable: false, retry: RETRY.NEVER },
         );
       }
@@ -260,9 +301,19 @@ async function securityPhase(callInputs, attemptState) {
     for (const { grant, label, target } of resolvedGrants) {
       await runner.run('security', `grant privileges to existing role ${label}`, async () => {
         let applied;
+        // Over the boundary, the call is bound to the role admission resolved: a role resolved differently now is refused by the view.
+        const index = (spec.roleGrants || []).indexOf(grant);
+        const call = boundary ? boundary.roleGrantCall(index, grant, target.name || target.roleId) : null;
+        if (call && call.withheld) return 'withheld';
+        if (call && !call.sdk) throw new BuildHalt(`roleGrant ${label} was not applied: the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
         try {
-          applied = await provision.addEntityPrivilegesToRole(target.roleId, grant.privileges);
-        } catch (err) {
+          const sdk = call ? call.sdk : provision;
+          applied = await sdk.addEntityPrivilegesToRole(target.roleId, grant.privileges);
+          if (call && call.settle() === false) return 'withheld';
+        } catch (caught) {
+          const settled = call ? call.settle(caught) : { error: caught };
+          if (settled === false) return 'withheld';
+          const err = settled.error;
           // Apply-time metadata guards live here: a table that exposes no such access, and the SDK's
           // shared-privilege rule (two tables aliasing to one prv* must request one depth). Both are
           // author errors that only live metadata can detect, so they surface with the SDK's own message.
@@ -270,7 +321,7 @@ async function securityPhase(callInputs, attemptState) {
         }
         const n = Array.isArray(applied) ? applied.length : 0;
         // Keyed on the resolved ROLE ID, with the display name carried in the value. Keying on
-        // `target.name` collapsed two DIFFERENT roles that share a display name — which the spec
+        // `target.name` collapsed two DIFFERENT roles that share a display name - which the spec
         // gate deliberately allows, because a role is identified by (name, business unit) and the
         // same name in two BUs is two roles. The second grant then overwrote the first in this map,
         // so `--json` consumers saw one grant where two were applied. The id is the identity the
@@ -281,7 +332,7 @@ async function securityPhase(callInputs, attemptState) {
         // solution would take an ownership decision the author did not ask for. If the role is already a
         // component of this solution, its updated privileges export with it either way.
         return `${n} privilege${n === 1 ? '' : 's'} granted on ${target.name || target.roleId}${target.managed ? ' (managed role)' : ''}`;
-      });
+      }, WITHHELD_STEP);
     }
 
     // 7b-bis. Business process flow role grants (`businessProcessFlows[].securityRoles`). #513.
@@ -299,7 +350,7 @@ async function securityPhase(callInputs, attemptState) {
     // The table NAME is taken from `created.bpfBackingTables`, which the flow phase read back from
     // the deployed `workflow.uniquename`. It is only DERIVED from the display name as a last resort:
     // a flow authored elsewhere, or renamed after creation, keeps its original unique name, and
-    // granting on the derivation would target a table that does not exist — or one that belongs to
+    // granting on the derivation would target a table that does not exist - or one that belongs to
     // something else. The fallback still covers the doubles and older projections that do not carry
     // the field, where the derivation is the correct answer anyway.
     const flowsWithRoles = (spec.businessProcessFlows || []).filter((f) => f && f.securityRoles);
@@ -307,7 +358,7 @@ async function securityPhase(callInputs, attemptState) {
       const flowKey = `${String(f.entity).toLowerCase()}|${f.name}`;
       const backingTable = result.created.bpfBackingTables[flowKey] || bpfUniqueName(f.name);
       const label = `flow "${f.name}" (backing table ${backingTable})`;
-      // The flow must have been built in THIS invocation, or its backing table may not exist —
+      // The flow must have been built in THIS invocation, or its backing table may not exist -
       // ACTIVATION is what creates it. Checked BEFORE runner.run and reported through runner.skip,
       // because a value returned from runner.run is not emitted: a silent skip would report a clean
       // build in which nobody can run the process, which is the failure #513 exists to fix.
@@ -318,12 +369,20 @@ async function securityPhase(callInputs, attemptState) {
         continue;
       }
       await runner.run('security', `flow roles for ${f.name}`, async () => {
-        const personas = (f.securityRoles.personas || []);
-        // Case-INSENSITIVE, exactly like the form path immediately below — and for the same reason.
+        // Over the boundary, the backing table is the one read back by the workflow id the flow phase built, never a name or a guess.
+        const grantedTable = boundary ? await boundary.flowBackingTable(built, f.entity, f.name) : backingTable;
+        if (!grantedTable) { boundary.flowWithheld(f.name, f.securityRoles.personas || []); return 'withheld'; }
+        // A withheld role's flow grants are withheld with it: each is said, with the keys that persona's call carried, and the flow's step
+        // is withheld, never reported as granted.
+        const declared = f.securityRoles.personas || [];
+        const withheldHere = declared.filter((p) => boundary && boundary.isWithheldPersona(canonicalPersonaName({ persona: p }) || ''));
+        for (const p of withheldHere) boundary.flowPersonaWithheld(f.name, p);
+        const personas = declared.filter((p) => !withheldHere.includes(p));
+        // Case-INSENSITIVE, exactly like the form path immediately below - and for the same reason.
         // `validateBpfSecurityRoles` resolves the persona reference against a LOWERCASED set, so a
         // spec naming "dispatcher" for a persona declared as "Dispatcher" validates clean. A
         // case-sensitive lookup here would then halt at the near-last phase, with a message claiming
-        // the persona "has no role in this build" — which is false; it was declared and its role was
+        // the persona "has no role in this build" - which is false; it was declared and its role was
         // created. Late halt, wrong diagnosis, half-built app.
         const roleByLower = new Map(Object.entries(result.created.roles || {})
           .map(([name, rr]) => [String(name).trim().toLowerCase(), rr]));
@@ -332,30 +391,43 @@ async function securityPhase(callInputs, attemptState) {
           if (!rr || !rr.roleId) throw new BuildHalt(`${label}: persona '${p}' has no role in this build`, { phase: 'security', code: 'bpf-role-unresolved', recoverable: false, retry: RETRY.NEVER });
           return { persona: p, roleId: rr.roleId };
         });
+        let grantedAll = withheldHere.length === 0;
         for (const { persona, roleId } of roleIds) {
+          const requests = [{ entity: grantedTable, access: BPF_ROLE_ACCESS, scope: 'organization' }];
+          const call = boundary ? boundary.flowCall({ flow: f.name, entity: f.entity, workflowId: built, persona, roleId, requests }) : null;
+          if (call && call.withheld) { grantedAll = false; continue; }
+          if (call && !call.sdk) throw new BuildHalt(`${label}: could not grant to persona '${persona}': the build's client cannot send it through a checked view, so nothing was sent.`, { phase: 'security', code: 'grant-view-unavailable', recoverable: false, retry: RETRY.NEVER });
           try {
             // Organization scope is not a choice: the backing table is org-owned and its privileges
             // report CanBeGlobal only, so any other depth is rejected by the platform.
-            await provision.addEntityPrivilegesToRole(roleId, [{ entity: backingTable, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
-          } catch (err) {
+            const sdk = call ? call.sdk : provision;
+            await sdk.addEntityPrivilegesToRole(roleId, requests);
+            if (call && call.settle() === false) grantedAll = false;
+          } catch (caught) {
+            const settled = call ? call.settle(caught) : { error: caught };
+            if (settled === false) { grantedAll = false; continue; }
+            const err = settled.error;
             throw new BuildHalt(`${label}: could not grant to persona '${persona}': ${err && err.message ? err.message : err}`, { phase: 'security', code: 'bpf-role-grant-failed', recoverable: false, cause: err, retry: retryPolicyFor(err) });
           }
         }
-        result.created.bpfRoleGrants[f.name] = { backingTable, personas };
-        return `${roleIds.length} persona(s) granted ${BPF_ROLE_ACCESS.join('/')} on ${backingTable}`;
-      });
+        if (!grantedAll) return 'withheld';
+        result.created.bpfRoleGrants[f.name] = { backingTable: grantedTable, personas };
+        return `${roleIds.length} persona(s) granted ${BPF_ROLE_ACCESS.join('/')} on ${grantedTable}`;
+      }, WITHHELD_STEP);
     }
+    // Every withheld grant call, said together: the run is incomplete, and nothing after the grants runs.
+    if (boundary) boundary.haltIfWithheld();
 
     // 7b. Offer forms to specific security roles (`forms[].securityRoles`). AB#6648526.
     //
     // This runs in the SECURITY phase, not the forms phase, because a persona's role does not exist
-    // until the loop above has run — `forms[]` is built at phase 6, `personas[]` at phase 13.
+    // until the loop above has run - `forms[]` is built at phase 6, `personas[]` at phase 13.
     //
     // The roles do NOT live in a relationship. MEASURED against a live environment: `systemform`
     // declares no many-to-many relationships and reports
     // `CanBeInManyToMany: { Value: false, CanBeChanged: false }`, there is no `systemformrole`
     // entity, and `role`'s six N:N partners are systemuser / privilege / appmodule / team /
-    // application / applicationuser — none of them forms. They live INSIDE `formxml`, as a
+    // application / applicationuser - none of them forms. They live INSIDE `formxml`, as a
     // `<DisplayConditions>` child of `<form>`, which is why only the SDK's dedicated call can write
     // them and why no `associateRecords` shape ever worked.
     //
@@ -367,9 +439,9 @@ async function securityPhase(callInputs, attemptState) {
       const formId = result.created.formIds[formIdentityKey(f)];
       if (!formId) {
         // The forms phase did not run in this invocation (`--phases security`, or a --changed-only
-        // apply). Skipping is right — silently doing nothing is not, because the author asked for a
+        // apply). Skipping is right - silently doing nothing is not, because the author asked for a
         // restriction and its absence is a security-relevant difference.
-        runner.skip('security', `form roles for ${label} (form not built in this run — re-run with the forms phase)`);
+        runner.skip('security', `form roles for ${label} (form not built in this run \u2014 re-run with the forms phase)`);
         continue;
       }
       await runner.run('security', `form roles for ${label}`, async () => {
@@ -378,18 +450,18 @@ async function securityPhase(callInputs, attemptState) {
         if (sr.everyone === true) opts2.everyone = true;
         else {
           // Personas, not GUIDs: the spec names roles the way an author does, and the build resolves
-          // them against the roles it just created. An unresolved name is a HALT, not a warning — a
+          // them against the roles it just created. An unresolved name is a HALT, not a warning - a
           // typo would otherwise silently produce a form offered to nobody.
           //
           // Matched CASE-INSENSITIVELY, because the spec gate that pre-checks these names is
           // case-insensitive. A case-sensitive lookup here made `personas: ["dispatcher"]` against a
-          // declared `"Dispatcher"` pass validation and then halt in phase 7b — the LAST thing the
+          // declared `"Dispatcher"` pass validation and then halt in phase 7b - the LAST thing the
           // build does, after every table, form, view, chart, dashboard, page and role already
           // exists. That is precisely the half-built outcome the business-rule skip exists to avoid,
           // and it also falsified this function's own promise that a bad name is caught at the gate.
           //
           // This index is only UNAMBIGUOUS because `personas[]` already rejects two names differing
-          // solely by case — a rule that lives elsewhere in app-spec.js and was written for an
+          // solely by case - a rule that lives elsewhere in app-spec.js and was written for an
           // unrelated reason. Nothing links the two, so form-security-roles.test.js pins it: relax
           // that rule and one of the two roles would silently win here, offering a form to the wrong
           // one with every other test still green.
@@ -403,7 +475,7 @@ async function securityPhase(callInputs, attemptState) {
             return rr.roleId;
           });
         }
-        // Both are PRESERVED by the SDK when omitted, so only send what the author actually set —
+        // Both are PRESERVED by the SDK when omitted, so only send what the author actually set -
         // sending `undefined` would be indistinguishable from "reset it" if that ever changes.
         if (sr.fallbackForm !== undefined) opts2.fallbackForm = sr.fallbackForm;
         if (sr.order !== undefined) opts2.order = sr.order;

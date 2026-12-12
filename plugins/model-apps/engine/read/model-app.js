@@ -7,25 +7,25 @@
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { hydrateSpec, readParseUrl } = require('../features/app/hydrate-spec.js');
 const { createPageViews } = require('../features/pages/typescript-views.js');
-const { fetchSitemap, sitemapGenPages, appNavigationMatchesSitemap } = require('../features/app/sitemap-pages.js');
+const { fetchSitemap, sitemapGenPages, appNavigationMatchesSitemap, prepareReads: prepareSitemapReads } = require('../features/app/sitemap-pages.js');
 const { sitemapEntityTables } = require('../contract/app-spec.js');
-const { readAppComponentInventory, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor } = require('../managed/app-components.js');
+const { readAppComponentInventory, downloadAppMainForms, setAppMembershipFloor, setAppThemeFloor, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { DEFAULT_MAX_SIZE_KB } = require('../contract/column-types.js');
 const { setSchemaFeaturesFloor } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
-const { classifyThemeLogo, downloadPublisherPrefix, droppedSubareaCount, iconWebResources, recoverAppSolution } = require('./app-assets.js');
+const { classifyThemeLogo, downloadPublisherPrefix, droppedSubareaCount, iconWebResources, recoverAppSolution, prepareReads: prepareAssetReads } = require('./app-assets.js');
 const { collectGlobalChoices, downloadCapabilities, finalizeGlobalChoices, partialReadWarnings, untypedColumnNames, untypedColumnWarnings } = require('./table-columns.js');
-const { collectSitemap, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, readDescriptionInventory } = require('./app-inventory.js');
-const { compareNotes, validatedDownloadConcurrency } = require('./download-basics.js');
-const { entityFromMetadata, readEntityWithDescriptions } = require('./tables.js');
+const { collectSitemap, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, readAppShellSettings, readDescriptionInventory, prepareReads: prepareInventoryReads } = require('./app-inventory.js');
+const { compareNotes, validatedDownloadConcurrency, prepareReads: prepareBasicReads } = require('./download-basics.js');
+const { entityFromMetadata, readEntityWithDescriptions, prepareReads: prepareTableReads } = require('./tables.js');
 const { memoryPageSink } = require('./page-tree.js');
 const { notRoundTrippedReport, notRoundTrippedWarning } = require('./omissions-report.js');
 const { preserveAuthoredLanguageCodeFrom, priorSpecName, priorSpecReaders } = require('./prior-spec.js');
 const { reportWithheld } = require('./prior-snapshot.js');
 const { isThenable } = require('../support/thenable.js');
-const { readAppPages } = require('./app-pages.js');
-const { readDashboards } = require('./dashboards.js');
-const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js');
+const { readAppPages, prepareReads: preparePageReads } = require('./app-pages.js');
+const { readDashboards, prepareReads: prepareDashboardReads } = require('./dashboards.js');
+const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js'); const { lazyFunctions, lazyExport, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js'));
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
 // membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:
@@ -40,14 +40,14 @@ const { readRelationships, relationshipsSkippedWarning } = require('./relationsh
 //             reverse-resolved (typescript-views.js, by readers made per read). The command-line host hands in loadPageParser, which honours its lexer-alone
 //             switch, and nodeReadServices() as `services` (both host/download-read.js). None: such a page is a PAGE_PARSER_REQUIRED refusal that names it.
 //   pageSink  where the page tree goes ({ prepare, receive, source, replaceSource, settle }): the host's, which writes it, or, the default,
-//             memoryPageSink's, which holds it — and then the result carries the settled files as `pageFiles` ([{ pageId, files }]).
+//             memoryPageSink's, which holds it - and then the result carries the settled files as `pageFiles` ([{ pageId, files }]).
 //             stagingPageSink (page-tree.js) stages it in a host's staging session instead, which the host commits.
 //   warn      handed each warning as it arises; `progress` each diagnostic line that is not one.
 //   services  required: { parseUrl }, the App Spec contract's URL parser, which judges a URL subarea's link and a binding's dataset.
 // `outDir` only names <out> in warnings and refusals. `themeReads` ({ guarded, open }; the command line's is its read session's, engine/operations/app-read.js) is the port a captured theme is read through: none refuses it as unreadable.
 //   ensureParser  optional: an async function a host whose parser loads lazily hands in beside `parser`. A page the parser was needed
 //             for and not yet there (PAGE_PARSER_UNAVAILABLE) calls it once: answered true, the page is reverse-resolved again (the loader is
-//             asked anew — an unavailable parser is never cached); answered false, it is the PAGE_PARSER_REQUIRED refusal.
+//             asked anew - an unavailable parser is never cached); answered false, it is the PAGE_PARSER_REQUIRED refusal.
 async function readModelApp(sdk, options = {}, { prior, parser, ensureParser, warn = () => {}, progress = () => {}, pageSink, services, themeReads, bindIdentity } = {}) {
   const parseUrl = readParseUrl(services, 'readModelApp');
   const warnings = [];
@@ -67,7 +67,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // readable when the SDK can prove their current layer and sitemap; publishing is not a blanket fix.
   let app;
   try {
-    app = await sdk.fetchArtifact('app', appId);
+    app = await familiesOf(sdk).session.fetchArtifact('app', appId);
   } catch (e) {
     const code = e && e.code;
     if (code === 'APP_SITEMAP_UNRESOLVED' || code === 'APP_SITEMAP_SHARED' || code === 'APP_UPDATE_NO_ETAG') {
@@ -81,7 +81,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   const resolvedUnique = [app && app.uniqueName, app && app.uniquename, appUnique]
     .find((value) => typeof value === 'string' && value.trim());
   if (!resolvedUnique) {
-    return { ok: false, error: `the app's immutable unique name could not be resolved (${appId}) — refusing to emit a rebuildable spec without its identity` };
+    return { ok: false, error: `the app's immutable unique name could not be resolved (${appId}) \u2014 refusing to emit a rebuildable spec without its identity` };
   }
   appUnique = resolvedUnique.trim();
   if (bindIdentity) bindIdentity(appUnique);
@@ -93,17 +93,17 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // "real names" source. The raw sitemap XML is the single authoritative membership record.
   const smResult = await fetchSitemap(sdk, appUnique, { currentLayer: componentInventory.layer });
   if (!smResult.ok) {
-    return { ok: false, error: `could not read the app sitemap during download (${smResult.reason}) — refusing to write a spec without the authoritative page set` };
+    return { ok: false, error: `could not read the app sitemap during download (${smResult.reason}) \u2014 refusing to write a spec without the authoritative page set` };
   }
   // The SDK takes the first unpublished-aware row ($top=1), not the componentstate=1 row.
   // No tested XML -> appShell converter preserves its bags/icons/titles, so refuse a mixed
   // snapshot instead of turning a missed draft subarea into a hidden table or lost restriction.
   if (!appNavigationMatchesSitemap(app, smResult.xml)) {
-    return { ok: false, error: "the app's sitemap has an unpublished change the SDK could not read consistently — publish the app, then download again" };
+    return { ok: false, error: "the app's sitemap has an unpublished change the SDK could not read consistently \u2014 publish the app, then download again" };
   }
   // app.theme (Preview), read with the other capabilities (--include-capabilities; `captureTheme` defaults to it). Read here,
-  // before the pages or anything else is written, so a strict download that cannot state the theme exactly — the "no theme"
-  // sentinel, attributes outside the schema, an unreadable row, a missing or non-image logo — refuses with nothing written
+  // before the pages or anything else is written, so a strict download that cannot state the theme exactly - the "no theme"
+  // sentinel, attributes outside the schema, an unreadable row, a missing or non-image logo - refuses with nothing written
   // (engine/features/app/app-theme.js appThemeDownloadOutcome). --allow-lossy-download leaves the field out instead, and says so.
   let appTheme = null;
   if (captureTheme) {
@@ -115,8 +115,8 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   let themeLogo = appTheme && appTheme.write && appTheme.logo ? appTheme.logo.webResourceName : null;
   // The theme's header logo is preflighted here as well, before anything is written: whether it can be exported decides
   // whether a strict download refuses (APP_THEME_LOGO_UNEXPORTABLE), and that refusal must leave the output folder as it
-  // was. It is exported as an icon referenced by path is — re-declared `external: true` (a build creates it when missing,
-  // and teardown never deletes it) only when it is this publisher's own unmanaged image with content — so it needs the
+  // was. It is exported as an icon referenced by path is - re-declared `external: true` (a build creates it when missing,
+  // and teardown never deletes it) only when it is this publisher's own unmanaged image with content - so it needs the
   // publisher prefix: the app's solution is read here, once, and both answers are reused below (no second read). Only a
   // captured theme that names a logo does this; every other download keeps its order of reads.
   let themePreflight = null;
@@ -130,19 +130,19 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     if (logoClass.kind === 'unexportable') {
       // A rebuild into a fresh environment would refuse the theme for its missing logo, so the theme is not portable as written.
       const why = `app.theme: its header logo '${themeLogo}' could not be exported (${logoClass.why})`;
-      if (!allowLossy) return { ok: false, code: 'APP_THEME_LOGO_UNEXPORTABLE', error: `${why} — refusing to write a spec whose theme names an image it does not carry. Pass --allow-lossy-download to write the spec without app.theme.` };
+      if (!allowLossy) return { ok: false, code: 'APP_THEME_LOGO_UNEXPORTABLE', error: `${why} \u2014 refusing to write a spec whose theme names an image it does not carry. Pass --allow-lossy-download to write the spec without app.theme.` };
       say(`WARNING: app.theme was LEFT OUT (APP_THEME_LOGO_UNEXPORTABLE): ${why.replace(/^app\.theme: /, '')}. A build from this spec leaves the app's theme as it is.\n`);
       appTheme = { write: false };
       themeLogo = null;
     } else if (logoClass.kind === 'reference') {
       // Another publisher's, or managed: left as a bare reference, as such a navigation icon is (re-declaring it would make a
       // build create a resource under a prefix it does not own). The image must exist where the spec is built.
-      say(`NOTE: app.theme's header logo '${themeLogo}' is ${logoClass.what}, so it is referenced, not exported — it must exist in the environment you build into.\n`);
+      say(`NOTE: app.theme's header logo '${themeLogo}' is ${logoClass.what}, so it is referenced, not exported \u2014 it must exist in the environment you build into.\n`);
     }
   }
   const { entities: entityLogicals, icons, customRefs, navRefs } = collectSitemap(app);
-  // [{ pageId, title? }] — deduped by id; membership-only (title is the XML-decoded subarea label,
-  // NOT the page's real name — the real name comes from the env-wide list below).
+  // [{ pageId, title? }] - deduped by id; membership-only (title is the XML-decoded subarea label,
+  // NOT the page's real name - the real name comes from the env-wide list below).
   const smPages = sitemapGenPages(smResult.xml);
   let pages = [];
   // Ids a download left in navigation calls instead of turning them back into PAGEREF_ tokens: see the reverse resolution below.
@@ -179,12 +179,12 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     }
   }
   const entities = [];
-  const noPrimaryName = [];   // sitemap tables — a hard failure (the user asked for these)
-  const droppedComponents = []; // component-only tables — dropped with a warning (best-effort input)
+  const noPrimaryName = [];   // sitemap tables - a hard failure (the user asked for these)
+  const droppedComponents = []; // component-only tables - dropped with a warning (best-effort input)
   const metadataErrors = new Map(); // logical -> error message (the read itself failed)
   // Tables whose LABEL reads failed. Distinct from `metadataErrors`: the table itself was recovered
   // and the spec is usable, but only the SDK's flattened single-language labels survived, so
-  // a multi-language table silently downloads as English-only. Reported rather than swallowed —
+  // a multi-language table silently downloads as English-only. Reported rather than swallowed -
   // by READ, because the table's own read and the columns' read carry different things, and each
   // warning must say only what the read that failed carries.
   const tableLabelReadFailures = new Map(); // logical -> reason
@@ -221,7 +221,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     const clashedColumns = [];
     // A metadata READ failure is not the same as metadata that reports no primary name, and it must
     // not be swallowed: a 429/503 on a sitemap table used to drop it silently, leaving its subarea
-    // behind so validation later complained about a "sitemap subArea references unknown entity" —
+    // behind so validation later complained about a "sitemap subArea references unknown entity" -
     // the confusing downstream error the explicit branch below exists to avoid. Bucket it by origin
     // exactly like the no-primary-name case, so the user is told the table AND the reason.
     try {
@@ -242,12 +242,12 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
       continue;
     }
     // `primaryAttribute` is REQUIRED by App Spec validation, so an entity without one cannot be
-    // emitted — the spec would fail to validate and the user could not rebuild at all. Guessing the
+    // emitted - the spec would fail to validate and the user could not rebuild at all. Guessing the
     // name is what caused ADO 6603392, so the only honest options are fail or drop.
     //
     // Which one depends on WHERE the table came from. A sitemap table is one the user explicitly
     // navigated to: failing loudly names it and is actionable. A component-only table is a hidden
-    // dependency this download newly discovered on a best-effort basis — aborting the whole download
+    // dependency this download newly discovered on a best-effort basis - aborting the whole download
     // over one (which previously downloaded fine, because it was never included) would be a
     // regression with no override flag, so drop it and say so. NOTE the SDK returns '' (not
     // undefined) for a missing PrimaryNameAttribute, which `entityFromMetadata` maps to null.
@@ -272,18 +272,18 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     // Overridable, like the dropped-subarea path: without an escape hatch a download that used to
     // succeed produces nothing at all, which is an availability regression on a READ-ONLY command.
     if (!allowLossy) {
-      return { ok: false, error: `could not read the primary-name column for table(s): ${withReason(noPrimaryName)} — refusing to write a spec with a guessed or missing primary attribute (re-run with --allow-lossy-download to drop them instead)` };
+      return { ok: false, error: `could not read the primary-name column for table(s): ${withReason(noPrimaryName)} \u2014 refusing to write a spec with a guessed or missing primary attribute (re-run with --allow-lossy-download to drop them instead)` };
     }
-    say(`WARNING: ${noPrimaryName.length} sitemap table(s) were DROPPED because their primary-name column could not be read (${withReason(noPrimaryName)}) — --allow-lossy-download was set. Their navigation entries are dropped too; the spec will not rebuild them.\n`);
+    say(`WARNING: ${noPrimaryName.length} sitemap table(s) were DROPPED because their primary-name column could not be read (${withReason(noPrimaryName)}) \u2014 --allow-lossy-download was set. Their navigation entries are dropped too; the spec will not rebuild them.\n`);
     for (const l of noPrimaryName) sitemapSet.delete(l);
   }
   if (droppedComponents.length) {
-    say(`WARNING: ${droppedComponents.length} app component table(s) were omitted from the spec because Dataverse reported no primary-name column (${withReason(droppedComponents)}) — they are NOT in the app's navigation, and the deployed app still references them; declare them by hand if a rebuild needs them.\n`);
+    say(`WARNING: ${droppedComponents.length} app component table(s) were omitted from the spec because Dataverse reported no primary-name column (${withReason(droppedComponents)}) \u2014 they are NOT in the app's navigation, and the deployed app still references them; declare them by hand if a rebuild needs them.\n`);
   }
-  // AB#6686428: the two label reads are the ONLY source of multi-language labels — the table's own (its display name, plural and
+  // AB#6686428: the two label reads are the ONLY source of multi-language labels - the table's own (its display name, plural and
   // description) and the columns' (which also carries the flags and type names the column filters read). When one fails the table
-  // is still recovered, so the download succeeds and the spec looks complete — but it carries the SDK's flattened single-language
-  // labels and every other language is gone. Silently degrading there is the same shape as the bug this feature fixes, so say so —
+  // is still recovered, so the download succeeds and the spec looks complete - but it carries the SDK's flattened single-language
+  // labels and every other language is gone. Silently degrading there is the same shape as the bug this feature fixes, so say so -
   // once per READ, naming only what that read carries: the table's read failing says nothing about the columns, and the columns'
   // read failing says nothing about the table. Not a gate: an English-only spec is still a usable spec, and failing a read-only
   // command over it would be worse.
@@ -301,11 +301,11 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   if (attributeReadFailures.size) {
     // Without this read no Virtual column has the type name entityFromMetadata names an unexpressible one by, so none is named: the
     // platform's own virtual columns could not be told from it. That is what the last clause says, and it is said only here.
-    say(`WARNING: the column read failed for ${attributeReadFailures.size} table(s) (${failureDetail(attributeReadFailures)}). Their COLUMN labels and descriptions fall back to ONE language, so a column labelled in several languages downloads as single-language and rebuilding into a FRESH environment would recreate it that way. That read also carries the flags that identify a lookup's synthetic '<lookup>name' column, so those tables may additionally have captured one as a real Text column — delete any you see before a cross-environment rebuild — and the type names that tell a column of a type the App Spec cannot express from the platform's own, so any such column on those tables was left out without being named. Re-run the download to recover them.\n`);
+    say(`WARNING: the column read failed for ${attributeReadFailures.size} table(s) (${failureDetail(attributeReadFailures)}). Their COLUMN labels and descriptions fall back to ONE language, so a column labelled in several languages downloads as single-language and rebuilding into a FRESH environment would recreate it that way. That read also carries the flags that identify a lookup's synthetic '<lookup>name' column, so those tables may additionally have captured one as a real Text column \u2014 delete any you see before a cross-environment rebuild \u2014 and the type names that tell a column of a type the App Spec cannot express from the platform's own, so any such column on those tables was left out without being named. Re-run the download to recover them.\n`);
   }
   // #564: the option-set read is the ONLY source of a Choice/MultiChoice column's type. When it
   // fails the table is still recovered and the spec still looks complete, but every choice column on
-  // it comes back untyped — so a rebuild into a FRESH environment creates them as Text. Reported
+  // it comes back untyped - so a rebuild into a FRESH environment creates them as Text. Reported
   // with the reason, and separately from the untyped list below, because "we could not look" is a
   // different fact from "this column has no substantiated type", and only the first is re-runnable.
   if (optionSetReadFailures.size) {
@@ -315,11 +315,11 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // the read did not return (see the failure warning above), or an attribute type the spec cannot
   // declare. Rebuilding into an org that ALREADY has the table reuses the column and this is inert;
   // rebuilding into a FRESH org creates it as Text, because the data-model phase falls back to
-  // `c.type || 'Text'`. That silent downgrade is why this is announced by name — and with its cause
+  // `c.type || 'Text'`. That silent downgrade is why this is announced by name - and with its cause
   // where the download knows it: one text naming two of its options (untypedColumnWarnings). A list read in part says so first.
   const untyped = untypedColumnNames(entities);
   for (const line of [...partialReadWarnings(partialReads), ...untypedColumnWarnings(untyped, labelClashColumns)]) say(line);
-  // A File or Image column whose read failed is still in the spec, typed, but without what that read carries — so a rebuild into a
+  // A File or Image column whose read failed is still in the spec, typed, but without what that read carries - so a rebuild into a
   // FRESH environment makes it at the build's default size (and an image not asked to be the table's primary one) instead of as it is
   // here. Said per READ, with the reason, as the option-set failure is: the read is what is re-runnable, and the File read failing
   // says nothing about the Image columns, nor the other way round.
@@ -329,7 +329,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   if (mediaReadFailures.Image.size) {
     say(`WARNING: the Image column read failed for ${mediaReadFailures.Image.size} table(s) (${failureDetail(mediaReadFailures.Image)}). Their Image columns are captured WITHOUT the maximum size each was made with or whether one is the table's primary image, so rebuilding into a FRESH environment would create them at the default size of ${DEFAULT_MAX_SIZE_KB} KB, none of them asked to be the table's primary image. Re-run the download to recover them before a cross-environment rebuild.\n`);
   }
-  // A read that answered, but without a column's row or with a value that cannot be used (missingMediaDetail) — what an answer read
+  // A read that answered, but without a column's row or with a value that cannot be used (missingMediaDetail) - what an answer read
   // while the table changes can carry. The column is kept with whatever valid detail came back; what did not is named per column,
   // and the consequence is said only for the kinds of detail that are missing.
   if (incompleteMediaColumns.length) {
@@ -342,7 +342,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     say(`WARNING: the File/Image column read came back incomplete for ${named.length} column(s): ${named.join(', ')}. Each is captured without what did not come back, so rebuilding into a FRESH environment would ${consequences.join(' and would ')}. Re-run the download to recover them before a cross-environment rebuild.\n`);
   }
   // A column whose type the App Spec cannot express is left out of columns[] (entityFromMetadata's `unexpressible`). A rebuild into
-  // an environment that has the table leaves it as it is — a build never deletes a column a spec does not list — but one into a
+  // an environment that has the table leaves it as it is - a build never deletes a column a spec does not list - but one into a
   // FRESH environment would not make it at all, so each is named rather than dropped without a word.
   if (unexpressibleColumns.length) {
     say(`WARNING: ${unexpressibleColumns.length} column(s) have a type the App Spec cannot express and were left out of the spec (${unexpressibleColumns.join(', ')}). Rebuilding this spec into an environment that already has the table leaves them as they are, but rebuilding into a FRESH environment would not create them: add them there in Maker after the rebuild.\n`);
@@ -357,10 +357,10 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
 
   // App identity comes from the app's REAL, immutable uniquename (`appUnique`, captured from Dataverse as
   // `appmodule.uniquename`; guaranteed present here because the read bails at the sitemap gate above).
-  // It is exactly what the build (appUniqueName → findArtifact) + teardown must match — NOT the mutable
+  // It is exactly what the build (appUniqueName -> findArtifact) + teardown must match - NOT the mutable
   // display name (a rename would miss the existing app). Its leading segment is ALSO parsed as a
   // publisher-prefix FALLBACK, with a full `<prefix>_<name>` shape check (a bare token is not a valid app
-  // uniquename — its leading segment must be followed by `_<name>`).
+  // uniquename - its leading segment must be followed by `_<name>`).
   //
   // This app-derived value is only a fallback: the app's name does not reliably encode the publisher of
   // the solution that owns it (ADO 6603390). The authoritative prefix is the recovered solution's owning
@@ -368,13 +368,13 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
 
   // Solution container (best-effort): the real unmanaged solution the appmodule belongs to, for a clean
   // teardown, plus its owning publisher's customization prefix. Falls back to the restricted 'Default'
-  // when recovery finds nothing — that fallback cannot be torn down, but teardown skips it safely (see
+  // when recovery finds nothing - that fallback cannot be torn down, but teardown skips it safely (see
   // system-solutions.js) rather than erroring.
   // The theme's logo preflight (above) already read it, before anything was written: that answer is reused.
   const recovered = themePreflight ? themePreflight.recovered : await recoverAppSolution(sdk, appId);
   const { solutionCandidates, solutionUnreadable, publisherUnreadable, prefixUnknown, trustedPrefix } = downloadPublisherPrefix(recovered, appUnique);
   // Several real solutions (#587 item 9), or a membership that could not be read: the spec keeps
-  // 'Default' rather than a guess — the one solution a teardown never deletes — and says so. The
+  // 'Default' rather than a guess - the one solution a teardown never deletes - and says so. The
   // candidates are returned as well as printed, so the JSON result carries them.
   if (solutionCandidates) {
     say(`WARNING: this app belongs to ${solutionCandidates.length} unmanaged solutions (${solutionCandidates.join(', ')}) and a download cannot tell which one you manage it in, so the spec's solution is left as 'Default', which a teardown never deletes. Set solution.uniqueName in app-spec.json to that solution before a rebuild or teardown.\n`);
@@ -383,12 +383,12 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     say(`WARNING: the solutions this app belongs to could not be read (${solutionUnreadable}), so the spec's solution is left as 'Default', which a teardown never deletes, and its business rules and solution-owned global choices are reported as unknown. Set solution.uniqueName in app-spec.json before a rebuild or teardown.\n`);
   }
 
-  // Prefix precedence: the SOLUTION's publisher (authoritative) → the app-uniquename guess (fallback).
+  // Prefix precedence: the SOLUTION's publisher (authoritative) -> the app-uniquename guess (fallback).
   // `prefixResolved` means "this prefix is trustworthy", which gates the icon own-vs-foreign
   // classification below; it must be true for BOTH trusted sources, or a genuine own-publisher custom
   // nav icon stops round-tripping. It stays false only for the unverified 'new' default.
   // Several candidate solutions whose publishers do not share one prefix, none that could be read, or a
-  // publisher whose read FAILED — the one solution's included: the prefix is UNKNOWN. The app-name guess is
+  // publisher whose read FAILED - the one solution's included: the prefix is UNKNOWN. The app-name guess is
   // exactly the heuristic that ambiguity refuses to use (see recoverAppSolution), and a wrong prefix renames
   // every relationship not carrying it, so a same-environment rebuild creates each a second time. So it is
   // not used: the prefix stays the unverified default, and relationships keep their deployed names. (A failed
@@ -407,17 +407,17 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   if (recovered && recovered.displayName) solution.displayName = recovered.displayName;
   // `recoverAppSolution` already unwraps the solution's description; carry it across. This object is
   // built fresh (rather than spread from `recovered`) so an unrecovered solution still gets its
-  // required defaults, which is why each field has to be copied deliberately — a field added to
+  // required defaults, which is why each field has to be copied deliberately - a field added to
   // `recoverAppSolution` and not copied here is silently dropped, as this one was.
   if (recovered && recovered.description) solution.description = recovered.description;
 
-  // Icon web resources — looked up by NAME (the sitemap stores the web-resource name, not its id).
+  // Icon web resources - looked up by NAME (the sitemap stores the web-resource name, not its id).
   // Bare-name icons are re-declared as-is; a CUSTOM (unmanaged) web resource referenced by a PLATFORM
   // path (e.g. a modern nav vectorIcon `/WebResources/<pub>/icons/x.svg`) is ALSO re-declared so the icon
-  // survives a rebuild into a fresh env that lacks it — but ONLY when it belongs to THIS app's own
+  // survives a rebuild into a fresh env that lacks it - but ONLY when it belongs to THIS app's own
   // publisher (`solution.publisherPrefix`). A FOREIGN-prefix / OOB reference is left as a bare reference:
   // re-declaring it would make the build try to createWebResource under an unregistered prefix on a fresh
-  // env → a hard BuildHalt, turning a cosmetic broken icon into a failed build.
+  // env -> a hard BuildHalt, turning a cosmetic broken icon into a failed build.
   // A table icon is shared metadata, not proof this app created the resource. Reuse the
   // own-prefix/unmanaged gates of path-referenced navigation icons and their teardown protection.
   const tableIconNames = entities.map((e) => tableVectorIcons.get(e.schemaName.toLowerCase())).filter(Boolean);
@@ -442,13 +442,13 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     // can't classify as own-vs-foreign. Its sitemap reference round-trips but the WR isn't re-declared, so
     // the icon will dangle on a rebuild into a fresh env. Surface it now (the build-time portability
     // warning is the backstop). Without this, an unverified-prefix download would silently drop the icon.
-    say(`WARNING: ${unresolvedNavIcons.length} custom nav-icon web resource(s) could not be captured (${unresolvedNavIcons.join(', ')}) — their sitemap reference is kept, but declare the web resource(s) in webResources[] if you rebuild into a fresh environment, or the icon will be missing there.\n`);
+    say(`WARNING: ${unresolvedNavIcons.length} custom nav-icon web resource(s) could not be captured (${unresolvedNavIcons.join(', ')}) \u2014 their sitemap reference is kept, but declare the web resource(s) in webResources[] if you rebuild into a fresh environment, or the icon will be missing there.\n`);
   }
   if (unresolvedTableIcons.length) {
-    say(`WARNING: ${unresolvedTableIcons.length} table-icon web resource(s) could not be captured (${unresolvedTableIcons.join(', ')}) — their vectorIcon references are omitted. Rebuilding here keeps the existing icons, but declare the SVG resources and table vectorIcon fields before rebuilding into a fresh environment.\n`);
+    say(`WARNING: ${unresolvedTableIcons.length} table-icon web resource(s) could not be captured (${unresolvedTableIcons.join(', ')}) \u2014 their vectorIcon references are omitted. Rebuilding here keeps the existing icons, but declare the SVG resources and table vectorIcon fields before rebuilding into a fresh environment.\n`);
   }
 
-  // Dashboards (declared as DashBoard sitemap subareas) — reconstructed with id-passthrough tiles.
+  // Dashboards (declared as DashBoard sitemap subareas) - reconstructed with id-passthrough tiles.
   let dashboards = [];
   let dashboardReconstructionError = null;
   // Per-dashboard failures are collected rather than swallowed. They are the usual cause of a
@@ -478,7 +478,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     relationshipsSkipped = rel.skipped;
   } catch (e) {
     // A total failure must not sink the download, but it must not masquerade as "this app has no
-    // relationships" either — that is precisely the silent absence #567 was filed about.
+    // relationships" either - that is precisely the silent absence #567 was filed about.
     relationshipsSkipped = [{ name: '(all)', entity: 'unknown', reason: `relationship metadata could not be read (${e && e.message})` }];
     say(`WARNING: relationships could not be reconstructed: ${e && e.message}\n`);
   }
@@ -498,10 +498,10 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
     solution: async () => solution,
     design: async () => (manifest ? manifest.design : undefined),
     // #564: the shared option sets the downloaded columns bind to. Reduced to the sets an EMITTED
-    // column actually references (and canonicalized to one casing) — `globalChoiceDecls` is gathered
+    // column actually references (and canonicalized to one casing) - `globalChoiceDecls` is gathered
     // from RAW metadata, which includes attributes later filtered out and tables later dropped, and
     // every declaration here becomes a `createGlobalOptionSet` write in the target environment.
-    // Declared so a rebuild into a FRESH environment can create them — `createGlobalOptionSet` probes
+    // Declared so a rebuild into a FRESH environment can create them - `createGlobalOptionSet` probes
     // by Name and reuses, so declaring one the target org already has is a no-op, not a duplicate.
     globalChoices: async () => finalizeGlobalChoices(entities, globalChoiceDecls),
     // Captured on the way past so the role-restriction warning below can read it. The accessor stays
@@ -513,7 +513,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
       const referenced = new Set();
       for (const e of entities || []) for (const c of (e && e.columns) || []) if (c && c.globalChoice) referenced.add(String(c.globalChoice).toLowerCase());
       // Scoped the way the solution was resolved: the one solution; EVERY candidate when there are
-      // several — each contains the app, and scoping by none would report their business rules as
+      // several - each contains the app, and scoping by none would report their business rules as
       // "none", the silent absence this report exists to prevent; unknown when unreadable.
       const scope = solutionUnreadable
         ? new Error(`the solutions this app belongs to could not be read (${solutionUnreadable})`)
@@ -545,7 +545,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   setSchemaFeaturesFloor(spec);
   if (spec.app.tables !== undefined || spec.app.mainForms !== undefined || spec.app.theme !== undefined) {
     // The earlier spec read now, as the download always read it here: whether it is there, then its text. Either read may answer
-    // later (a host's snapshot of it), so both are read first and handed on as they came out — a failure of either is thrown where
+    // later (a host's snapshot of it), so both are read first and handed on as they came out - a failure of either is thrown where
     // that read is made, and so warned of as it always was.
     const earlier = {};
     try {
@@ -573,10 +573,10 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   // download gap loses a customization; this one silently WIDENS access, so it is named explicitly.
   const restricted = (capturedInventory && capturedInventory.roleRestrictedForms) || [];
   if (restricted.length) {
-    say(`WARNING: ${restricted.length} form(s) are restricted to specific security roles (${restricted.map((f) => `${f.entity}.${f.name}`).join(', ')}). This download does not reconstruct forms[], so that restriction is NOT carried into the spec — rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\n`);
+    say(`WARNING: ${restricted.length} form(s) are restricted to specific security roles (${restricted.map((f) => `${f.entity}.${f.name}`).join(', ')}). This download does not reconstruct forms[], so that restriction is NOT carried into the spec \u2014 rebuilding into a fresh environment would recreate them visible to EVERY role. Re-declare it with forms[].securityRoles before a cross-environment rebuild.\n`);
   }
   // AB#6686423: name the artifact classes this download leaves out of the rebuildable spec. The
-  // reported failure was not that they are omitted — that is a documented limitation — but that
+  // reported failure was not that they are omitted - that is a documented limitation - but that
   // NOTHING said so, so a second session reading the spec could not tell "this app has no views"
   // from "this download does not carry views".
   // The notes come in the order the component rows were read, which Dataverse does not fix (compareNotes).
@@ -597,4 +597,4 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   return { ok: true, spec, pages, entities, webResources, droppedSubareas, droppedSubareaDetails, dashboardReconstructionError, dashboardWarnings, notRoundTripped, relationships, relationshipsSkipped, publisher: { prefix: solution.publisherPrefix, resolved: solution.prefixResolved }, ...(navIdsLeft.length ? { navIdsLeft } : {}), ...(pageBindings ? { pageBindings } : {}), ...(solutionCandidates ? { solutionCandidates } : {}), ...(fieldSecurityOmitted.length ? { fieldSecurityProfiles: { omitted: fieldSecurityOmitted } } : {}), ...(deferReport ? { deferredReport: { inventory: capturedInventory, membershipNotes } } : {}) };
 }
 
-module.exports = { readModelApp };
+/* readModelApp is handed out through a getter that, when the read is acquired, loads the family selector of this file and of every file it reads through, so its first call loads nothing (engine/support/lazy-functions.js PREPARE) */ function prepareReads() { loadFamilies(); prepareComponentReads(); prepareSitemapReads(); prepareAssetReads(); prepareInventoryReads(); prepareBasicReads(); prepareTableReads(); preparePageReads(); prepareDashboardReads(); } module.exports = { readModelApp: undefined }; lazyExport(module.exports, 'readModelApp', () => { prepareReads(); return readModelApp; });

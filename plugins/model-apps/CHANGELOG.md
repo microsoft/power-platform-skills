@@ -5,6 +5,24 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [Unreleased]
+
+- Except for adding a solution component, a raw POST stops when its outcome is uncertain. It names a read to check the result, or says no single read can settle it.
+- **Sample rows need a key:** a unique text alternate key or a unique primary name, or the build refuses the spec before writing anything.
+- **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
+- **Private work folder and stale locks:** securing the private work folder never opens it wider on the way; if it cannot be secured the message says so. A data fix takes over a lock left by a dead run on this machine.
+- **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
+- **Long lists:** Verifying app roles and downloading column details use less memory; results are unchanged.
+- **Downloading an app uses less memory.**
+- **Large apps:** Rebuilding a large app uses less memory.
+- Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
+- Repairs stop without resending throttled rows if the wait fails.
+- Repairs keep confirmed results if the clock or ID service fails afterward.
+- Repairs mark rows with unreadable write replies uncertain, not safe to retry.
+- Repairs reject invalid batch callbacks instead of ignoring them.
+- If you edit during or after push preparation, prepare again.
+- Internal: the SDK build no longer has a `--v2` switch.
+
 ## [2.30.0]
 
 - **Custom page telemetry on by default:** `/genpage` adds Application Insights only when you ask to measure something; `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` turns it off. Plugin usage telemetry is unchanged.
@@ -20,7 +38,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Downloading a draft app by id remembers what it downloaded,** so nav titles and icons later changed in the designer survive rebuilds.
 - **`solutions.js inspect --include-artifacts`** lists the forms, views and other parts of an unmanaged table the solution holds whole.
 - **Paged lists read whole:** verify finds every role, download every column setting; download leftovers go after a day.
-- **Verify catches more:** unpublished dashboard captions, a refused app publish, a blank view name. A solution found by name prints `(exists — reuse)`.
+- **Verify catches more:** unpublished dashboard captions, a refused app publish, a blank view name. A solution found by name prints <code>(exists &#8212; reuse)</code>.
 
 ## [2.28.0]
 
@@ -210,7 +228,7 @@ The bundled SDK is unchanged (commit a3443479).
 - **On Windows, a script that cannot make its new plugin temp folder private retries removing it for up to ten seconds**; it
   used to leave it, sending every later script to the plain temp folder. A timeout or killed script can still leave it.
 - **Pages that use `of` as a variable or type name are read correctly by the build's page checks** wherever its context rules
-  out a `for…of` keyword; where it could be one, the earlier cautious reading stays.
+  out a <code>for&#8230;of</code> keyword; where it could be one, the earlier cautious reading stays.
 
 ## [2.20.2]
 
@@ -283,7 +301,7 @@ The bundled SDK is unchanged (commit a3443479, as in 2.18.0).
   (`0x80040216`, `0x80090457`): it is sent again only once a read proves it missing.
 - **An alternate key over another key's columns (`0x80060894`) stops the build whatever language the platform answers in**, unless
   the existing key is the declared one; in English it was skipped, never created.
-- **Built-in JavaScript property names (`__proto__`, `constructor`, `toString`, …) work like any other name** for a dashboard,
+- **Built-in JavaScript property names (`__proto__`, `constructor`, `toString`, &#8230;) work like any other name** for a dashboard,
   persona, business process flow or status reason, and `constructor` for a page key.
 - **A generated page whose default export is a generic arrow function is accepted.** The `async` forms of two rare return types
   that 2.18.0 let through are now refused; name such a type with a type alias.
@@ -337,12 +355,12 @@ The bundled SDK is updated to commit d603c799.
 
 ### Fixed
 
-- **Dashboard tiles show their charts and lists**: an unsized tile is now 1 column × 12 rows; a rebuild does not resize existing
+- **Dashboard tiles show their charts and lists**: an unsized tile is now 1 column &#215; 12 rows; a rebuild does not resize existing
   tiles.
 - A relationship is reused or verified only when the environment states its whole identity; an N:N name on another intersect table
   is refused (`relationship-name-taken`).
 - All throttle waits share the run's five-minute budget; past it, the build stops with `throttle-budget-exhausted` before its next
-  write — run it again to continue.
+  write &#8212; run it again to continue.
 - `solution-settings.js import` resends an import refused with `0x80071151` (another import or publish running) when its job proves
   nothing started.
 - `--verify` checks localized tab and section captions from one translation export.
@@ -436,7 +454,7 @@ The Notes timeline renders and unchanged rebuilds send far fewer writes.
 
 - **`subgrids[]` placement** (AB#6651699): `tab`, `column`, `after` and `before` place a related-records grid; a rebuild moves grids
   earlier releases appended after Notes.
-- **`primaryAttribute.maxLength`** (1–850) sets a new table's name column; it was ignored before.
+- **`primaryAttribute.maxLength`** (1&#8211;850) sets a new table's name column; it was ignored before.
 
 ### Changed
 
@@ -561,7 +579,7 @@ AI feature values, navigation and default-form fixes, and a refreshed SDK.
   and a renamed dashboard is reused by `dashboards[].dashboardId`.
 - **AI feature values** (AB#6714731): `true` now writes `2` (*On*) for every feature; rebuilding an
   AI-enabled app turns NL grid search back on.
-- **`ai-preflight`** no longer shows ✓ with M365 Copilot off, and reports NL charts' *Auto* as the
+- **`ai-preflight`** no longer shows &#10003; with M365 Copilot off, and reports NL charts' *Auto* as the
   platform default.
 - **`appShell` keys the build does not read are errors** ([#631]), e.g. a `title` on an area or
   group, which take `label`.
@@ -687,8 +705,8 @@ fixes from rebuilding a real app into a second environment.
 ### Added
 
 - **Localized labels** (AB#6686428, [#537]): an author-facing name may be a map keyed by LCID, e.g.
-  `{ "1033": "Project Baseline", "3082": "Línea base del proyecto" }`. Not for `globalChoices[]`;
-  see `references/app-spec-schema.md` → *Localized labels*.
+  <code>{ "1033": "Project Baseline", "3082": "L&#237;nea base del proyecto" }</code>. Not for `globalChoices[]`;
+  see `references/app-spec-schema.md` &#8594; *Localized labels*.
 - **`roleGrants[]`** adds privileges to an existing role the spec does not own (AB#6686429). It is
   additive and one-way.
 - **`businessProcessFlows[].securityRoles`** chooses who may run a flow ([#513]).
@@ -728,7 +746,7 @@ fixes from rebuilding a real app into a second environment.
 - **A table key the build cannot honour now fails instead of being dropped** ([#537]):
   `entities[].languageCode` and `entities[].localizedLabels` used to validate clean and then be
   silently ignored. Unknown table keys are rejected, and the error names what to write instead.
-- **The `languageCode` error says what to write** — a concrete LCID, and an explicit rejection of a
+- **The `languageCode` error says what to write** &#8212; a concrete LCID, and an explicit rejection of a
   language tag, which would otherwise build every label in the wrong language.
 - **A non-string `entities[].schemaName` is an error, not a raw `TypeError`** that discarded every
   other problem found so far.
@@ -873,7 +891,7 @@ any skill's public surface.
   proves an app-scope override row.
 - **`ai.appFeatures` accepts non-boolean values** such as `2` ("on for everyone").
 - **Download invented primary-name columns**, **replaced the solution's publisher prefix with
-  `new`**, and **dropped tables with no sitemap entry** — all three now read from Dataverse.
+  `new`**, and **dropped tables with no sitemap entry** &#8212; all three now read from Dataverse.
 - **Teardown could permanently burn an app's unique name** by stranding its sitemap; the app module
   and its sitemap are now deleted atomically in one OData `$batch`.
 
@@ -881,7 +899,7 @@ any skill's public surface.
 
 - Re-vendored `cds-maker-sdk`. An injected `HttpClient` must now implement `postRaw` for the atomic
   `$batch`.
-- **model-apps now runs in CI** (ubuntu × windows × macos, Node 20 × 22, plus the offline evals).
+- **model-apps now runs in CI** (ubuntu &#215; windows &#215; macos, Node 20 &#215; 22, plus the offline evals).
 
 ## 2.4.0
 
@@ -890,7 +908,7 @@ local-dev ergonomics, sample coverage, and an automated eval suite. No breaking 
 
 ### Added
 
-- **`/app-builder` (Preview)**: natural-language intent → deployed model-driven app (tables, forms,
+- **`/app-builder` (Preview)**: natural-language intent &#8594; deployed model-driven app (tables, forms,
   views, charts, dashboards, generative pages, app + sitemap, sample data) via the headless vendored
   `cds-maker-sdk`.
 - **Security roles per persona (`personas[]`)**, sized to each persona's jobs and associated with the
@@ -929,7 +947,7 @@ local-dev ergonomics, sample coverage, and an automated eval suite. No breaking 
 - **App EDIT does not re-pin a new chart**: a chart added to an existing app needs a manual pin or a
   rebuild.
 
-## 2.3.0 — 2026-07-23
+## 2.3.0 &#8212; 2026-07-23
 
 Plugin observability and authoring guardrails. No breaking changes.
 
@@ -957,21 +975,21 @@ Local-dev ergonomics, sample coverage, and an automated eval suite. No breaking 
 
 ### Added
 
-- **Local-dev manifest** — working dirs get `package.json` and `genpage.d.ts`, so `npm install` and
+- **Local-dev manifest** &#8212; working dirs get `package.json` and `genpage.d.ts`, so `npm install` and
   editor IntelliSense work after generation.
-- **Eval suite** — TAP v13 runners for workflow and code assertions, 10 shipping fixtures, and
+- **Eval suite** &#8212; TAP v13 runners for workflow and code assertions, 10 shipping fixtures, and
   `capture-fixture.js` to turn a real `/genpage` run into one.
-- **Dialog and overlay guidance** plus samples — portalled Fluent surfaces are confined to the page
+- **Dialog and overlay guidance** plus samples &#8212; portalled Fluent surfaces are confined to the page
   so a modal cannot escape the preview and cover the designer.
 - **Feature-flag gate for connectors (default OFF)**, with all connector work owned by a single
   `genpage-connector-builder` agent invoked from both the create and edit flows.
 
 ### Fixed
 
-- **`queryTable` returns a `DataTable`, not an array** — 7 samples and fixtures iterated the result
+- **`queryTable` returns a `DataTable`, not an array** &#8212; 7 samples and fixtures iterated the result
   directly, producing `X.map is not a function` at runtime.
 
-## 2.1.0 — 2026-05-13
+## 2.1.0 &#8212; 2026-05-13
 
 Replaces the Dataverse MCP server + Python SDK fallback with Node.js Web API scripts. Adds solution
 selection, prefix discipline, and a consolidated auth pre-flight.
@@ -986,9 +1004,9 @@ selection, prefix discipline, and a consolidated auth pre-flight.
 - Solution selection with prefix-conflict warnings, and a transactional creation log.
 
 ### Fixed
-- **Prefix drift is structurally impossible** — the plan stores logical-name suffixes only, and the
+- **Prefix drift is structurally impossible** &#8212; the plan stores logical-name suffixes only, and the
   full name is constructed from one source of truth.
-- **`pac model create` always passes `--solution`** — the CLI's "active solution" fallback errors
+- **`pac model create` always passes `--solution`** &#8212; the CLI's "active solution" fallback errors
   in practice.
 
 ### Performance
@@ -1006,12 +1024,12 @@ selection, prefix discipline, and a consolidated auth pre-flight.
 
 ---
 
-## 2.0.0 — 2026-05-12
+## 2.0.0 &#8212; 2026-05-12
 
 Major refactor of `/genpage` into an agent-orchestrated architecture.
 
 ### Breaking
-- **PAC CLI ≥ 2.7.0** required.
+- **PAC CLI &#8805; 2.7.0** required.
 - Skill output now lives in a per-invocation working directory.
 - Plan-mode approval is mandatory; no skip or auto-accept.
 
@@ -1021,12 +1039,12 @@ Major refactor of `/genpage` into an agent-orchestrated architecture.
 - A plan schema contract, a verified Fluent icon list, and a 16-eval suite across three tiers.
 
 ### Migration from 1.x
-1. `dotnet tool update --global Microsoft.PowerApps.CLI.Tool` (to ≥ 2.7.0).
-2. Existing deployed pages keep working — only the local workflow and layout changed.
+1. `dotnet tool update --global Microsoft.PowerApps.CLI.Tool` (to &#8805; 2.7.0).
+2. Existing deployed pages keep working &#8212; only the local workflow and layout changed.
 
 ---
 
-## 1.0.6 — earlier in 2026
+## 1.0.6 &#8212; earlier in 2026
 
 PageInput support, FluentProvider flicker fix, lookup `$select` rule, data caching pattern. See git
 history for details.

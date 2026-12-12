@@ -43,7 +43,7 @@ function registerEntities(ctx) {
       const rows = (await read.findColumns(logical)) || [];
       const cols = new Set(rows.map((c) => String(c.logicalName || c).toLowerCase()));
       for (const c of e.columns || []) add('column', `${e.schemaName}.${c.schemaName}`, cols.has(String(c.schemaName).toLowerCase()));
-      // A present column is also held to its declared type, from the rows just read for its existence — no further request. A type
+      // A present column is also held to its declared type, from the rows just read for its existence - no further request. A type
       // cannot be changed in place, so a mismatch is a failed check that names both types; a row that does not state its type is
       // `unverified`, never a pass. A row that is only a name (some readers return strings) is not compared at all.
       const types = columnTypeChecks(e, rows);
@@ -53,7 +53,7 @@ function registerEntities(ctx) {
       // specific renderer, so "a config row exists" would pass even if the deployed renderer were a
       // star rating where the spec asked for a radial dial.
       //
-      // Guarded on the reader exposing the capability — most callers construct a reader with only
+      // Guarded on the reader exposing the capability - most callers construct a reader with only
       // the methods they need, and an optional preview must never turn into a TypeError for them.
       // A 404 means the preview is not provisioned on this environment, which is exactly the case
       // the build SKIPS; reporting it as a failed check would flag every app on such an org for a
@@ -78,7 +78,7 @@ function registerEntities(ctx) {
       }
       // Status reasons and alternate keys, each declared one by its name (engine/features/tables/status-reasons-keys.js): what the build gives a reason (its
       // state, and the value the spec pins) and a key (its columns) is what is held to. Reader-gated like the rest, and read once for the
-      // table, only for a table that declares any — a spec that declares neither sends no request for them. A read that fails is reported on
+      // table, only for a table that declares any - a spec that declares neither sends no request for them. A read that fails is reported on
       // each check it was for, with the reason, and the pass goes on.
       if (Array.isArray(e.statusReasons) && e.statusReasons.length && typeof read.statusReasons === 'function') {
         const answer = await answerOf(() => read.statusReasons(logical));
@@ -89,7 +89,7 @@ function registerEntities(ctx) {
         for (const c of alternateKeyChecks(e, answer)) add('alternate-key', c.name, c.present, c.detail);
       }
       // Date behaviours and table flags, each declared one held to a fresh read of what is deployed. Reader-gated, and read once for the
-      // table only when it declares one — a spec that declares neither sends no request for them. What the read cannot state is
+      // table only when it declares one - a spec that declares neither sends no request for them. What the read cannot state is
       // `unverified`, never a pass.
       if ((e.columns || []).some((c) => c && c.type === 'DateTime' && c.dateTimeBehavior !== undefined) && typeof read.dateBehaviors === 'function') {
         reportFeatureChecks(verifyDateBehaviors(e, await readOrNull(() => read.dateBehaviors(logical))), add, unverified);
@@ -140,7 +140,7 @@ function registerRelationships(ctx) {
       if (!r || (r.type !== 'OneToMany' && r.type !== 'ManyToMany')) continue;
       const rawSchema = r.type === 'ManyToMany' ? manyToManySchemaName(r, prefix) : relationshipSchemaName(r, prefix);
       const schema = String(rawSchema).toLowerCase();
-      // A 1:N lives on the referencing (child) entity; an N:N is symmetric — check entity1.
+      // A 1:N lives on the referencing (child) entity; an N:N is symmetric - check entity1.
       const child = String((r.type === 'ManyToMany' ? (r.entity1 || r.entity2) : r.referencing) || '').toLowerCase();
       if (!child) continue;
       if (!relCache.has(child)) {

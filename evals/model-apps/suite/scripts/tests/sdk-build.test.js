@@ -322,6 +322,7 @@ function mockSdk(opts = {}) {
       return { logicalName: o.schemaName.toLowerCase() };
     },
     createRecordsBulk: async (e, rows) => { calls.push({ name: 'createRecordsBulk', args: [e, rows] }); return rows.map((_, i) => `${e}-${i}`); },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       calls.push({ name: 'seedRecordGraph', args: [groups, opts] });
       const createdIds = {};
@@ -5551,6 +5552,40 @@ const personaSpec = () => makeSpec({
   ],
 });
 
+// The security phase grants privileges, so a test of what it sends runs over the route a maker's apply takes
+// (helpers/direct-writer-route.js): the real SDK over the fake environment, admitted first, read on the wire and in the fake's rows.
+// The persona tables are made in the same run, so a first build needs no key; a rebuild grants on tables an earlier run made, so it
+// passes the keys the refusal prints for them. `state.refuse(req)` answers one request in the environment's place (null passes it on).
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
+const PERSONA_PHASES = ['solution', 'data-model', 'app-shell', 'security'];
+const PERSONA_KEYS = [
+  'grant:role:ticket%20agent@root/new_ticket/read=businessUnit,create=businessUnit,write=businessUnit',
+  'grant:role:ticket%20agent@root/new_customer/read=user',
+  'grant:role:dispatcher@root/new_ticket/read=organization,assign=organization',
+];
+const answer = (statusCode, message, code = '0x80040203') => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
+function personaRoute() {
+  const state = { refuse: null, sentRoles: false };
+  const route = directWriterRoute({ transport: (request) => async (req) => {
+    if (req.method === 'POST' && /\/roles$/.test(new URL(req.url).pathname)) state.sentRoles = true;
+    return (state.refuse && state.refuse(req)) || request(req);
+  } });
+  return { ...route, state, build: (opts = {}) => route.apply(personaSpec(), { phases: PERSONA_PHASES, emit: () => {}, warn: () => {}, ...opts }) };
+}
+// The security phase's writes: from its first role write on.
+function securityWrites(sent) {
+  const i = sent.findIndex((r) => r.method !== 'GET' && /^\/roles/.test(r.path));
+  return i < 0 ? [] : sent.slice(i).filter((r) => r.method !== 'GET');
+}
+const roleIdOf = (org, name) => org.find('roles', (r) => r.name === name)[0].roleid;
+const roleAddsOf = (sent) => securityWrites(sent).filter((r) => r.path === '/AddSolutionComponent' && r.body.ComponentType === 20).map((r) => r.body.ComponentId);
+const roleLinksOf = (sent) => securityWrites(sent).filter((r) => r.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(r.path));
+const isRoleLink = (req) => req.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(new URL(req.url).pathname);
+function dropRoleMembership(org, roleId) {
+  const rows = org.rowsOf('solutioncomponents');
+  for (const [key, row] of [...rows]) if (row.data.componenttype === 20 && row.data.objectid === roleId) rows.delete(key);
+}
+
 test('personaRoleSpecFor maps jobs + lower-cases entities + injects an organization-scoped appmodule read', () => {
   const spec = personaSpec();
   const mapped = personaRoleSpecFor(spec.personas[0]);
@@ -5573,30 +5608,36 @@ test('personaRoleSpecFor trims the persona name (canonical identity matches the 
 });
 
 test('security phase: appAccess:false DISSOCIATES the app from the role (converges away app access)', async () => {
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
   // Ticket Agent (app-access) → associate; Dispatcher (appAccess:false) → dissociate.
-  const assoc = find(calls, 'associateRecords');
-  const disassoc = find(calls, 'disassociateRecords');
-  assert.strictEqual(assoc.length, 1, 'only the app-access persona is associated');
-  assert.strictEqual(disassoc.length, 1, 'the opted-out persona is dissociated');
-  assert.strictEqual(disassoc[0].args[0], 'appmodule');
-  assert.strictEqual(disassoc[0].args[2], 'appmoduleroles_association');
+  const links = roleLinksOf(run.sent);
+  assert.strictEqual(links.length, 1, 'only the app-access persona is associated');
+  assert.match(links[0].body['@odata.id'], new RegExp(`/roles\\(${roleIdOf(route.org, 'Ticket Agent')}\\)$`));
+  const unlinks = securityWrites(run.sent).filter((r) => r.method === 'DELETE');
+  assert.strictEqual(unlinks.length, 1, 'the opted-out persona is dissociated');
+  assert.match(unlinks[0].path, new RegExp(`^/appmodules\\([^)]+\\)/appmoduleroles_association\\(${roleIdOf(route.org, 'Dispatcher')}\\)/\\$ref$`));
 });
 
 test('security phase: a role solution-membership failure FAILS the build (not silently swallowed)', async () => {
   // A role missing from the solution silently breaks export/import, so the phase must fail-closed.
-  const { sdk } = mockSdk();
-  sdk.addSolutionComponent = async (o) => { if (o.componentType === 20) throw new Error('solution add failed'); };
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk, apply: true }), /solution add failed/);
+  const route = personaRoute();
+  route.state.refuse = (req) => (req.method === 'POST' && /\/AddSolutionComponent$/.test(new URL(req.url).pathname) && JSON.parse(req.body).ComponentType === 20 ? answer(400, 'solution add failed') : null);
+  const run = await route.build();
+  assert.ok(run.error, 'the build halts');
+  assert.match(run.error.message, /solution add failed/);
 });
 
 test('security phase: a REUSED role is STILL added to the solution (idempotent re-add repairs membership)', async () => {
-  const { sdk, calls } = mockSdk({ rolesExist: true });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  // AddSolutionComponent is idempotent server-side, so membership is re-ensured on every run (a role that
-  // missed the add on a prior run — created, add failed, then reused — is repaired here).
-  assert.strictEqual(find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === 20).length, 2, 'both reused roles re-ensured in the solution');
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  // Both roles missed their add (created, add failed, then reused): the rebuild — whose grants now need the keys — repairs it.
+  const ids = ['Ticket Agent', 'Dispatcher'].map((n) => roleIdOf(route.org, n));
+  ids.forEach((id) => dropRoleMembership(route.org, id));
+  const run = await route.build({ authorize: PERSONA_KEYS });
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent).sort(), ids.sort(), 'both reused roles re-ensured in the solution');
 });
 
 // --- rebuild writes: what a rebuild REUSES joins the solution only when the solution is not proven to hold it ------
@@ -5609,16 +5650,20 @@ test('security phase: a REUSED role is STILL added to the solution (idempotent r
 const addsOf = (calls, type) => find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === type).map((c) => c.args[0].componentId);
 
 test('rebuild writes: a reused role the solution already holds is not added again — one it lacks still is', async () => {
-  const { sdk, calls } = mockSdk({ rolesExist: true, solutionMembers: [[20, 'role-Ticket Agent']] });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.deepStrictEqual(addsOf(calls, 20), ['role-Dispatcher']);
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  dropRoleMembership(route.org, roleIdOf(route.org, 'Dispatcher'));
+  const run = await route.build({ authorize: PERSONA_KEYS });
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent), [roleIdOf(route.org, 'Dispatcher')]);
 });
 
 test('rebuild writes: a role the SDK just created is always added — it cannot be a member yet', async () => {
-  const { sdk, calls } = mockSdk({ solutionMembers: [[20, 'role-Ticket Agent'], [20, 'role-Dispatcher']] });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.deepStrictEqual(addsOf(calls, 20).sort(), ['role-Dispatcher', 'role-Ticket Agent']);
-  assert.strictEqual(find(calls, 'queryRecords').filter((c) => c.args[0] === 'solutioncomponent').length, 0, 'nothing reused, so nothing read');
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent).sort(), ['Dispatcher', 'Ticket Agent'].map((n) => roleIdOf(route.org, n)).sort());
+  assert.strictEqual(run.sent.filter((r) => r.method === 'GET' && /^\/solutioncomponents/.test(r.path)).length, 0, 'nothing reused, so nothing read');
 });
 
 test('rebuild writes: a reused view, chart and form the solution already holds are not added again', async () => {
@@ -5709,50 +5754,67 @@ test('rebuild writes: a membership read that fails leaves every re-assert in pla
 });
 
 test('security phase: a duplicate app<->role association (realistic 400 + 0x80060891) is swallowed', async () => {
-  const { sdk, calls } = mockSdk({ associateDuplicate: true });
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true }); // must NOT throw
-  assert.ok(r.created.roles['Ticket Agent']);
-  assert.ok(find(calls, 'associateRecords').length >= 1);
+  const route = personaRoute();
+  const refused = [];
+  route.state.refuse = (req) => (route.state.sentRoles && isRoleLink(req) && refused.push(req) ? answer(400, 'A record with matching key values already exists.', '0x80060891') : null);
+  const run = await route.build(); // must NOT halt
+  assert.ok(run.result, run.error && run.error.message);
+  assert.ok(run.result.created.roles['Ticket Agent']);
+  assert.ok(refused.length >= 1, 'the association was sent, and refused');
 });
 
 test('security phase: a NON-duplicate association failure HALTS the build (not mistaken for idempotency)', async () => {
-  const { sdk } = mockSdk({ associateFail: true });
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk, apply: true }), /bad request|invalid argument/);
+  const route = personaRoute();
+  route.state.refuse = (req) => (route.state.sentRoles && isRoleLink(req) ? answer(400, 'invalid argument') : null);
+  const run = await route.build();
+  assert.ok(run.error, 'the build halts');
+  assert.match(run.error.message, /bad request|invalid argument/);
 });
 
 test('security phase: authors one role per persona, adds each to the solution, associates the app for app-access personas', async () => {
-  const { sdk, calls } = mockSdk();
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.strictEqual(find(calls, 'createPersonaRole').length, 2, 'one createPersonaRole per persona');
-  assert.ok(r.created.roles['Ticket Agent'] && r.created.roles['Dispatcher'], 'RoleResult captured per persona');
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.strictEqual(securityWrites(run.sent).filter((r) => r.method === 'POST' && r.path === '/roles').length, 2, 'one role created per persona');
+  assert.ok(run.result.created.roles['Ticket Agent'] && run.result.created.roles['Dispatcher'], 'RoleResult captured per persona');
   // Each role is added to the app's solution (componentType 20 = Role).
-  assert.strictEqual(find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === 20).length, 2);
-  // Only the app-access persona (Ticket Agent) is associated to the app module (Dispatcher opted out).
-  const assoc = find(calls, 'associateRecords');
-  assert.strictEqual(assoc.length, 1, 'only the app-access persona is linked to the app');
-  assert.strictEqual(assoc[0].args[0], 'appmodule');
-  assert.strictEqual(assoc[0].args[2].relationshipName, 'appmoduleroles_association');
-  assert.strictEqual(assoc[0].args[2].targetEntity, 'role');
+  assert.strictEqual(roleAddsOf(run.sent).length, 2);
+  // Only the app-access persona (Ticket Agent) is associated to the app module (Dispatcher opted out), through appmoduleroles_association.
+  const links = roleLinksOf(run.sent);
+  assert.strictEqual(links.length, 1, 'only the app-access persona is linked to the app');
+  assert.match(links[0].path, /^\/appmodules\([^)]+\)\/appmoduleroles_association\/\$ref$/);
+  assert.match(links[0].body['@odata.id'], /\/roles\([0-9a-f-]+\)$/);
 });
 
-test('security phase: a SEC-1 conflict (foreign same-name role) halts the build fail-closed', async () => {
-  const { sdk } = mockSdk({ roleConflict: true });
-  await assert.rejects(
-    runSdkBuild(personaSpec(), { sdk, apply: true }),
-    (e) => e.phase === 'security' && e.code === 'security-role-failed' && /could not be authored/.test(e.message)
-  );
+test('security phase: a same-name role the tooling did not make stops the build before anything is sent', async () => {
+  const route = personaRoute();
+  const other = '99999999-0000-4000-8000-000000000009';
+  route.org.seedRow('roles', { roleid: 'cccccccc-0000-4000-8000-00000000000c', name: 'Ticket Agent', description: null, _businessunitid_value: route.org.IDS.businessUnit, ismanaged: false, _createdby_value: other, _modifiedby_value: other });
+  const run = await route.build();
+  assert.ok(run.refusal, 'refused before the build ran');
+  assert.strictEqual(run.refusal.code, 'security-role-failed');
+  assert.match(run.refusal.message, /could not be authored/);
+  assert.deepStrictEqual(run.sent.filter((r) => r.method !== 'GET'), [], 'nothing was sent');
 });
 
-test('security phase: the SDK\'s refusal of a role another identity changed halts in plain words; any other answer keeps the SDK\'s', async () => {
-  const refusal = (status) => (spec) => Object.assign(new Error(`A role named '${spec.persona}' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.`), { code: 'INVALID_ARGUMENT', ...(status ? { statusCode: status } : {}) });
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(0) }).sdk, apply: true }), (e) => {
-    assert.strictEqual(e.code, 'security-role-failed');
-    assert.match(e.message, /security role "Ticket Agent" could not be authored: someone else \(an administrator, say\) changed security role "Ticket Agent" after this tooling made it, so the build will not change the role or give it to anyone: check the role and who holds it, then delete or rename it, and run the build again/);
-    assert.doesNotMatch(e.message, /SDK marker|refusing/);
-    return true;
-  });
+test('security phase: a role another identity changed stops the build in plain words; any other answer keeps the SDK\'s', async () => {
+  const words = "A role named 'Ticket Agent' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.";
+  const route = personaRoute();
+  route.org.seedRow('roles', { roleid: 'cccccccc-0000-4000-8000-00000000000c', name: 'Ticket Agent', description: 'Authored by @maker-studio/cds-maker-sdk (persona/security role).', _businessunitid_value: route.org.IDS.businessUnit, ismanaged: false, _createdby_value: route.org.IDS.user, _modifiedby_value: '99999999-0000-4000-8000-000000000009' });
+  const run = await route.build();
+  assert.ok(run.refusal, 'refused before the build ran');
+  assert.strictEqual(run.refusal.code, 'security-role-failed');
+  assert.match(run.refusal.message, /security role "Ticket Agent" could not be authored: someone else \(an administrator, say\) changed security role "Ticket Agent" after this tooling made it, so the build will not change the role or give it to anyone: check the role and who holds it, then delete or rename it, and run the build again/);
+  assert.doesNotMatch(run.refusal.message, /SDK marker|refusing/);
   // A 403 that quotes the same words is not the SDK's own refusal (that one sends nothing): its message stays the SDK's.
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(403) }).sdk, apply: true }), (e) => /could not be authored: A role named 'Ticket Agent' .*refusing to modify/.test(e.message));
+  const denied = personaRoute();
+  denied.state.refuse = (req) => (req.method === 'POST' && /\/roles$/.test(new URL(req.url).pathname) ? answer(403, words) : null);
+  const halted = await denied.build();
+  assert.ok(halted.error, 'the build halts');
+  // Sent and rejected by the service: reported as rejected, quoting the service's words, and never rewritten into the plain words above.
+  assert.match(halted.error.message, /Persona role 'Ticket Agent': the role create did not complete: A role named 'Ticket Agent' .*refusing to modify/);
+  assert.match(halted.error.message, /The request was sent and the service rejected it \(HTTP 403\)\. Earlier changes may remain; remaining operations were withheld; the run is incomplete\./);
+  assert.doesNotMatch(halted.error.message, /someone else \(an administrator, say\)/);
   const { roleRefusalWords } = require('../../../../../plugins/model-apps/engine/features/security/role-refusal-words.js');
   assert.match(roleRefusalWords('R', Object.assign(new Error("A role named 'R' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it."), { code: 'INVALID_ARGUMENT' })), /^security role "R" was made by another sign-in/);
   assert.match(roleRefusalWords('R', new Error('wrapped', { cause: Object.assign(new Error('412'), { code: 'VERSION_CONFLICT', statusCode: 412 }) })), /changed on the server while the build was updating it/);
@@ -5760,10 +5822,14 @@ test('security phase: the SDK\'s refusal of a role another identity changed halt
 });
 
 test('security phase: a duplicate app<->role association on re-run is swallowed as idempotent success', async () => {
-  const { sdk, calls } = mockSdk({ associateDuplicate: true });
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true }); // must NOT throw
-  assert.ok(r.created.roles['Ticket Agent'], 'role still authored despite the duplicate-association rejection');
-  assert.ok(find(calls, 'associateRecords').length >= 1);
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  const refused = [];
+  route.state.refuse = (req) => (isRoleLink(req) && refused.push(req) ? answer(400, 'A record with matching key values already exists.', '0x80060891') : null);
+  const run = await route.build({ authorize: PERSONA_KEYS }); // must NOT halt
+  assert.ok(run.result, run.error && run.error.message);
+  assert.ok(run.result.created.roles['Ticket Agent'], 'role still authored despite the duplicate-association rejection');
+  assert.ok(refused.length >= 1, 'the association was sent, and refused');
 });
 
 test('security phase: planFor lists one role item per persona', () => {

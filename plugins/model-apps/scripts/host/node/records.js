@@ -9,17 +9,17 @@
 //   await port.withLease('apply-snapshot.json', { family: 'snapshot' }, (lease) => port.replaceUnderLease(lease, name, bytes));
 //
 // THE ROOT is an existing plain folder (host/safe-fs.js assertSafeOutputDir), anchored by its (device, inode) when the adapter is made and checked again
-// before every operation: a folder that was replaced or moved rejects the call. LIMIT: (device, inode) is the whole identity — no handle is held (Node opens
-// by path only, so a held one would not confine a read) — and a folder deleted and made again under a REUSED inode is not told apart (./records-reader.js).
+// before every operation: a folder that was replaced or moved rejects the call. LIMIT: (device, inode) is the whole identity - no handle is held (Node opens
+// by path only, so a held one would not confine a read) - and a folder deleted and made again under a REUSED inode is not told apart (./records-reader.js).
 //
 // NAMES. A logical name keeps its separators; ./records-names.js spells it as a file name in the flat folder (every name
 // today's scripts write is its own spelling, so one record is one file to both) and proves the spelling has no aliases.
 //
 // WHAT IS DECLARED: persistent; coordination 'workspace' (every process on this machine that uses the folder through these
-// helpers is excluded; another machine on a shared folder is not judged — its owners are 'unknown', never dead);
+// helpers is excluded; another machine on a shared folder is not judged - its owners are 'unknown', never dead);
 // writes 'under-lease'; families { record: 'upsert', snapshot: 'upsert', app: 'none', pages: 'none' }; unguarded, by default
-// every action the namespace names — { 'distrust-marker': ['create', 'retire'], 'page-ownership': ['create-if-absent',
-// 'retire'], 'page-published': ['replace'], 'deployed-baseline': ['replace'] } — or the narrower grant `options.unguarded`
+// every action the namespace names - { 'distrust-marker': ['create', 'retire'], 'page-ownership': ['create-if-absent',
+// 'retire'], 'page-published': ['replace'], 'deployed-baseline': ['replace'] } - or the narrower grant `options.unguarded`
 // gives (today's writers write those without a lock of their own); the owner service. NOT advertised: 'cas' (a version is the
 // SHA-256 of the bytes, so it repeats when the same bytes are written again, and the folder has no compare-and-swap).
 //
@@ -27,12 +27,12 @@
 // proven-gone rule (host/record-lease.js: LEASE_ATTEMPTS tries, LEASE_WAIT_MS apart), the app and pages families by takeLockFile
 // (one stamp for both pages locks, canonical then legacy, released in reverse by releaseLockFile), the snapshot family by
 // acquireLease with today's { pid, at } token and its rule (a numeric time: the pid's liveness here, whichever machine wrote the
-// token; no readable token: the lock's age past LEASE_STALE_MS — on this adapter's clock, which is Date.now in production).
+// token; no readable token: the lock's age past LEASE_STALE_MS - on this adapter's clock, which is Date.now in production).
 // Every lease is advisory and local, with the two weaknesses the port states (`description.leases`). Only the WAIT between two record-family
 // attempts changed: it is asynchronous (clock.sleep), and an in-process release of the same lock wakes it at once, so a holder
 // in this process can release while another task waits. Every file operation of a call is synchronous, with no await between
 // a check and the action it guards: two tasks in one process are competitors for the same lock file, as two processes are
-// (this process's own stamp is alive, so the second is busy or waits) — never reentrant and never interleaved inside a step.
+// (this process's own stamp is alive, so the second is busy or waits) - never reentrant and never interleaved inside a step.
 // A borrow is of an active handle this adapter gave, of the same family and the same ordered lock files (an identical name, or
 // a name the volume answers with the same file), and the holder releases only after every borrow it lent settled.
 //
@@ -60,8 +60,8 @@
 // After a restart a record reads back as its last committed write; a `.tmp` left behind is staging, never a record nor listed.
 //
 // READS. A record is read only when it is a regular file with one link (lstat) whose open descriptor is that same file (dev, ino),
-// with exactly one link before and after the read and within the size bound before anything is allocated — else 'not-a-file',
-// 'unsafe', 'denied' (EACCES, EPERM, EBUSY) or, past `maxRecordBytes`, 'too-large' — and the folder is checked again after. An
+// with exactly one link before and after the read and within the size bound before anything is allocated - else 'not-a-file',
+// 'unsafe', 'denied' (EACCES, EPERM, EBUSY) or, past `maxRecordBytes`, 'too-large' - and the folder is checked again after. An
 // OPENED record whose link count is not one refuses the whole listing ('unsafe'): its entry vanishing next proves no absence.
 // LISTINGS. A listing is one state as far as this process's writes go (each call's file work is synchronous); against other writers
 // it is revalidated, not a snapshot (the port's `complete: true`): two enumerations, with every matching entry's identity, size and
@@ -107,8 +107,8 @@ const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 /**
  * @param {{ root: string, clock: { now: () => number, sleep: Function }, limits?: object, warn?: (message: string) => void,
  *   unguarded?: object, overflowBounds?: boolean, receiptNames?: boolean }} options `unguarded`: a narrower grant than every action
- *   the namespace names (copied when made); `overflowBounds: true`: an overflowing listing names its bound, `{ overflow: true, bound }` — 'matches'
- *   (`listMax`), 'scanned' (`maxScan`) or 'bytes' (`maxListBytes`) — for a caller that takes it (engine/ports/records.js `bounds`);
+ *   the namespace names (copied when made); `overflowBounds: true`: an overflowing listing names its bound, `{ overflow: true, bound }` - 'matches'
+ *   (`listMax`), 'scanned' (`maxScan`) or 'bytes' (`maxListBytes`) - for a caller that takes it (engine/ports/records.js `bounds`);
  *   `receiptNames: true`: EVERY listing classifies names as the receipts' one classifier does (./records-names.js entryClassifier)
  */
 function createNodeRecords(options) {
@@ -131,8 +131,8 @@ function createNodeRecords(options) {
   const counts = { refused: 0 };
   const live = new Set(); // engine leases held now
   const waits = new Set(); // lease waits not yet settled: the record family's, and the app family's for the workspace lease
-  const handles = new WeakMap(); // handle → lease
-  const wakers = new Map(); // folded lock name → wakes of record-family waits on it (a false wake only costs a try)
+  const handles = new WeakMap(); // handle -> lease
+  const wakers = new Map(); // folded lock name -> wakes of record-family waits on it (a false wake only costs a try)
   const misuse = (message) => { counts.refused += 1; return Promise.reject(new TypeError(message)); };
   const misuseNow = (message) => { counts.refused += 1; throw new TypeError(message); };
   const validName = (name) => typeof name === 'string' && name.length > 0;
@@ -167,7 +167,7 @@ function createNodeRecords(options) {
     return { st };
   }
   // At most `size` + 1 bytes from the descriptor: one byte more than its fstat said shows it grew, and the caller's size check
-  // then refuses it — a file that keeps growing is never read to its end into memory.
+  // then refuses it - a file that keeps growing is never read to its end into memory.
   function readBounded(fd, size) {
     const buffer = Buffer.alloc(size + 1);
     let total = 0;
@@ -399,12 +399,12 @@ function createNodeRecords(options) {
     }
     if (last.ok) return runLease(lease, fn);
     // Today's record lease tries every refusal again, errors included. A create Windows still refuses with EPERM after the
-    // bound is a name being deleted — a lock in use — and answers busy; any other error is the folder's, and rejects.
+    // bound is a name being deleted - a lock in use - and answers busy; any other error is the folder's, and rejects.
     if (last.error) { if (isWin && last.error.code === 'EPERM') return { kind: 'busy' }; throw last.error; }
     return { kind: last.refused };
   }
   // The app family starts as a build's start does, in its one order (host/app-operation-lease.js startUnderWorkspaceLease): the workspace lease
-  // first — the same bound, its waits woken by a release here — then the build lock under it, the workspace lease let go before the callback.
+  // first - the same bound, its waits woken by a release here - then the build lock under it, the workspace lease let go before the callback.
   // A --clear-workspace holds that lease while it moves the folder. Every refusal of the workspace lease is busy, as it is one code today.
   async function startApp(lease, fn) {
     const wait = {};
@@ -537,7 +537,7 @@ function createNodeRecords(options) {
   }
   // An absent name is done before anything is tried. After a failed unlink a name that is gone is done (this removal or
   // another won); a file still under it is `uncertain`, never a rejection: an equal (dev, ino) from two lstats does not prove
-  // the file was untouched — it may have been removed and another made that reuses the id — so continuity is unproven.
+  // the file was untouched - it may have been removed and another made that reuses the id - so continuity is unproven.
   function unlinkRecord(physical) {
     const file = fileOf(physical);
     try { fs.lstatSync(file); } catch (error) {

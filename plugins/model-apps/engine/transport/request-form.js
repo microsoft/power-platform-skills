@@ -25,8 +25,8 @@ function requestHeaders(source) {
   return headers;
 }
 
-// The URL as a request is sent to it: without its fragment. A fragment never goes on the wire — makeRequest sent the parsed path
-// and query, and Node's own request client does the same with a URL — while the port refuses a URL that carries one (it is not
+// The URL as a request is sent to it: without its fragment. A fragment never goes on the wire - makeRequest sent the parsed path
+// and query, and Node's own request client does the same with a URL - while the port refuses a URL that carries one (it is not
 // a request target). In the URL Standard the first '#' always starts the fragment, whatever follows it, so cutting there is the
 // parser's own reading. See https://url.spec.whatwg.org/#url-parsing (fragment state) and
 // https://www.rfc-editor.org/rfc/rfc9110#section-7.1 (the target is the path and query).

@@ -25,18 +25,18 @@ function declaredDashboardsByKey(spec) {
  */
 function registerDashboards(ctx) {
   const { spec, read, opts, plan } = ctx;
-  // DASHBOARDS — existence, then that every deployed chart tile is internally consistent (#586 item 3).
+  // DASHBOARDS - existence, then that every deployed chart tile is internally consistent (#586 item 3).
   // A chart tile names a table (`TargetEntityType`), a view and a chart. The platform accepts and
   // publishes a tile whose chart belongs to ANOTHER table, and two same-named charts on different
-  // tables made the build produce exactly that — live, with the dashboard present and verify passing.
+  // tables made the build produce exactly that - live, with the dashboard present and verify passing.
   // So a dashboard is proven only when each chart tile's view and chart both belong to its table.
   //
   // That is a check of the tiles the BUILD makes, so it holds native chart tiles only. A tile that is no native chart is skipped,
-  // as it always was: the Assistant, an iframe, a web resource, and any custom control — a grid or a chart a custom control hosts
+  // as it always was: the Assistant, an iframe, a web resource, and any custom control - a grid or a chart a custom control hosts
   // among them. The SDK types such a chart `chart`, as it does a native one (it used to type every custom-control tile as the
   // Assistant), but the App Spec cannot describe it and the build never writes or edits it, so the chart and view it carries are
   // not ones the spec declares: holding it to them failed a dashboard the build had left untouched. It is skipped, not listed
-  // `unverified`, because that is for a check verify sets out to make and cannot decide, and this is one it never makes — the
+  // `unverified`, because that is for a check verify sets out to make and cannot decide, and this is one it never makes - the
   // same answer as before the SDK change. The classification is the download's (engine/features/dashboards/tiles.js), so the two agree.
   //
   // Existence is checked for every dashboard. The tile check needs `dashboardComponents` on the
@@ -49,19 +49,19 @@ function registerDashboards(ctx) {
       return rows && rows[0] ? String(rows[0][entityColumn] || '').toLowerCase() : null; // null = no such row
     } catch { return undefined; } // undefined = could not look
   };
-  // Tile parameters carry braced GUIDs (`{…}`); a filter needs the bare, unquoted form.
+  // Tile parameters carry braced GUIDs (`{...}`); a filter needs the bare, unquoted form.
   const bareGuid = (g) => { const s = String(g || '').replace(/[{}]/g, '').trim().toLowerCase(); return /^[0-9a-f-]{36}$/.test(s) ? s : ''; };
-  // The dashboard this spec builds, by name → `{ id }`, or `{ id: null, detail }` when it is absent or
+  // The dashboard this spec builds, by name -> `{ id }`, or `{ id: null, detail }` when it is absent or
   // cannot be told apart. A name can also match another app's dashboard (names are not unique, and
   // Dataverse compares them ignoring case, most accents and trailing spaces), so with several matches
-  // it is the one the app's solution holds — the one the build reuses (dashboardsInSolution,
+  // it is the one the app's solution holds - the one the build reuses (dashboardsInSolution,
   // dashboard-lookup.js). The dashboard check below and the sitemap subarea check both ask this, so the two
   // can never pick different dashboards: live, the subarea check took the first match, and a
   // same-named dashboard of another app sorted first and failed a correctly wired app. Memoized per
   // name, so each name is read once.
   const ownDashboards = new Map();
   // A downloaded dashboard's pinned id (dashboards[].dashboardId) is what the build binds first, so it
-  // is what verify checks first — after a rename in the designer the name alone finds nothing.
+  // is what verify checks first - after a rename in the designer the name alone finds nothing.
   const pinByName = new Map((spec.dashboards || []).filter((d) => d && d.name && d.dashboardId).map((d) => [d.name, d.dashboardId]));
   const declaredPinNames = new Set([...declaredDashboardsByKey(spec).values()].filter((d) => d.name && d.dashboardId).map((d) => d.name));
   // A DECLARED dashboard (dashboards[].reconcile "declared", its build path on) that the managed bindings of this workspace
@@ -84,7 +84,7 @@ function registerDashboards(ctx) {
       if (!g) continue;
       const bound = bareGuid(g.root && g.root.id);
       const pin = d.dashboardId === undefined ? '' : bareGuid(d.dashboardId);
-      if (!bound) boundByName.set(d.name, { detail: `its managed binding (${key}) records no dashboard id — unverified, not proven correct` });
+      if (!bound) boundByName.set(d.name, { detail: `its managed binding (${key}) records no dashboard id \u2014 unverified, not proven correct` });
       else if (d.dashboardId !== undefined && pin !== bound) boundByName.set(d.name, { detail: `its dashboardId ${String(d.dashboardId)} is not the dashboard its managed binding (${key}) is bound to (${bound}); correct or remove the dashboardId` });
       else boundByName.set(d.name, { id: bound });
     }
@@ -97,7 +97,7 @@ function registerDashboards(ctx) {
         const row = await findPinnedDashboard(read, b.id);
         return row ? { id: row.id } : { id: null, detail: `the dashboard its managed binding is bound to (${b.id}) was not found` };
       } catch (e) {
-        return { id: null, detail: `the dashboard its managed binding is bound to (${b.id}) could not be read (${(e && e.message) || e}) — unverified, not proven correct` };
+        return { id: null, detail: `the dashboard its managed binding is bound to (${b.id}) could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct` };
       }
     }
     if (pinByName.has(name)) {
@@ -105,7 +105,7 @@ function registerDashboards(ctx) {
         const pinned = await findPinnedDashboard(read, pinByName.get(name));
         if (pinned) return { id: pinned.id };
       } catch (e) {
-        return { id: null, detail: `its dashboardId could not be resolved (${(e && e.message) || e}) — unverified, not proven correct` };
+        return { id: null, detail: `its dashboardId could not be resolved (${(e && e.message) || e}) \u2014 unverified, not proven correct` };
       }
       // An unbound DECLARED dashboard is held to its dashboardId as the build holds it (the pin is resolved before any name
       // lookup there, and a pin that names no dashboard is refused, never replaced by a namesake). Its name is not evidence
@@ -119,7 +119,7 @@ function registerDashboards(ctx) {
     try {
       rows = await findDashboardsByName(read, name);
     } catch (e) {
-      return { id: null, detail: `could not be read (${(e && e.message) || e}) — unverified, not proven correct` };
+      return { id: null, detail: `could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct` };
     }
     if (!rows || !rows.length) return { id: null, detail: '' };
     if (rows.length === 1) return { id: rows[0].id };
@@ -151,7 +151,7 @@ function registerDashboards(ctx) {
     const problems = [];
     let components = null;
     try { components = await read.dashboardComponents(dashboardId); } catch (e) {
-      problems.push(`its tiles could not be read (${(e && e.message) || e}) — unverified, not proven correct`);
+      problems.push(`its tiles could not be read (${(e && e.message) || e}) \u2014 unverified, not proven correct`);
     }
     for (const c of components || []) {
       if (!c || c.type !== 'chart' || hostsCustomControl(c)) continue;
@@ -161,7 +161,7 @@ function registerDashboards(ctx) {
       const chartTable = await ownerTable('savedqueryvisualization', 'savedqueryvisualizationid', 'primaryentitytypecode', bareGuid(p.VisualizationId));
       const viewTable = await ownerTable('savedquery', 'savedqueryid', 'returnedtypecode', bareGuid(p.ViewId));
       if (chartTable === undefined || viewTable === undefined) {
-        problems.push(`${label}: its chart or view could not be resolved — unverified, not proven correct`);
+        problems.push(`${label}: its chart or view could not be resolved \u2014 unverified, not proven correct`);
       } else if (chartTable !== table || viewTable !== table) {
         const wrong = [];
         if (chartTable !== table) wrong.push(`its chart ${chartTable ? `belongs to ${chartTable}` : 'does not exist'}`);

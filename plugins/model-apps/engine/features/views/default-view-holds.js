@@ -72,7 +72,7 @@ function createDefaultViewHolds(ports) {
   function recordDefaultViewHold(workspaceDir, environment, logical, ids) {
     const root = workspaceRoot(workspaceDir, true);
     if (!comparesAndSets) {
-      // The released read-merge-write: one read, one atomic replace — the same file calls, bytes and errors as before the split. Two
+      // The released read-merge-write: one read, one atomic replace - the same file calls, bytes and errors as before the split. Two
       // builds of different apps in one workspace that merge at the same moment can still lose one's hold (the later replace wins); that
       // needs a lock design of its own, and is not patched here.
       const all = readAll(root);
@@ -87,7 +87,7 @@ function createDefaultViewHolds(ports) {
     // still changing (or still busy) after LEASE_ATTEMPTS tries fails the record, as any other write error does.
     const file = files.join(root, FILE);
     // The environment and the ids are taken on the first try, after the file is read and parsed, in the order the released merge takes
-    // them: a damaged file is still the first error, then the environment. `ids` may be any iterable, read once — so it is kept as an
+    // them: a damaged file is still the first error, then the environment. `ids` may be any iterable, read once - so it is kept as an
     // array, and a merge made again after a conflict still holds every id.
     let key;
     let idList;

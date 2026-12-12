@@ -23,6 +23,7 @@ const {
   captureSuccessfulDataverseRequest,
   runCommand,
 } = require('../emit-telemetry-checkpoint');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./helpers/mobile-telemetry-dispatchers');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const COMMAND_RUNNER = path.join(PLUGIN_ROOT, 'scripts', 'run-with-telemetry.sh');
@@ -35,13 +36,34 @@ const provisioned = {
 
 function tempProject(context) {
   const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-lifecycle-'));
-  context.after(() => fs.rmSync(projectRoot, {
-    recursive: true,
-    force: true,
-    maxRetries: 5,
-    retryDelay: 20,
-  }));
+  const acks = ackDir(projectRoot);
+  fs.mkdirSync(acks);
+  context.after(() => {
+    // A process started with dispatcherEnv(projectRoot) can leave detached
+    // dispatchers writing under projectRoot; all must have exited, or the test fails
+    // and the folder is left in place rather than raced. The removal that follows
+    // the wait is itself retried (maxRetries in the helper), because on Windows a
+    // scanner or a just-exited process can hold a file for a moment.
+    removeAfterDispatchers(acks, [projectRoot, acks]);
+  });
   return projectRoot;
+}
+
+// Beside the project, not in it: some tests list the project folder.
+function ackDir(projectRoot) {
+  return `${projectRoot}.dispatchers`;
+}
+
+function dispatcherEnv(projectRoot) {
+  return ackEnv(ackDir(projectRoot));
+}
+
+// Every event in the project's local mirror must come from a dispatcher the test
+// waited for; one started without the seam could still be writing.
+function waitForProjectDispatchers(projectRoot, configDir) {
+  return waitForDispatchers(ackDir(projectRoot), {
+    sessionsDir: path.join(configDir, 'telemetry', 'mobile-app', 'sessions'),
+  });
 }
 
 function telemetryContext(projectRoot) {
@@ -262,6 +284,7 @@ test('command runner preserves exit code and propagates measured span context', 
     POWER_PLATFORM_SKILLS_IKEY_JSON: telemetry.ikeyPath,
     POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
     POWER_PLATFORM_SKILLS_NODE_BINARY: process.execPath,
+    ...dispatcherEnv(projectRoot),
   };
   const result = spawnSync('bash', [
     COMMAND_RUNNER,
@@ -299,6 +322,7 @@ test('command runner preserves exit code and propagates measured span context', 
     'failed',
   );
   assert.doesNotMatch(JSON.stringify(report), /captured-env|writeFileSync/);
+  assert.ok(waitForProjectDispatchers(projectRoot, telemetry.configDir) > 0);
 });
 
 test('command runner executes once when telemetry has syntax or import failures', (context) => {
@@ -486,6 +510,7 @@ test('checkpoint CLI carries lifecycle context across fresh processes', (context
     POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
     POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
+    ...dispatcherEnv(projectRoot),
   };
   const cli = path.join(PLUGIN_ROOT, 'scripts', 'emit-telemetry-checkpoint.js');
   const run = (...args) => {
@@ -605,6 +630,7 @@ test('checkpoint CLI carries lifecycle context across fresh processes', (context
       .sort((left, right) => left[0] - right[0]),
     [[1, 'needs_context'], [2, 'completed']],
   );
+  assert.ok(waitForProjectDispatchers(projectRoot, configDir) > 0);
 });
 
 test('successful parent completion requires every child to finish', (context) => {
@@ -785,6 +811,7 @@ process.on('exit', () => {
     POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
     POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
+    ...dispatcherEnv(projectRoot),
   };
   const runCli = (args) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['--require', traceFs, cli, ...args], {
@@ -878,6 +905,7 @@ process.on('exit', () => {
     assert.equal(report.spans.length, 3);
     assert.equal(report.state, 'completed');
   }
+  assert.ok(waitForProjectDispatchers(projectRoot, configDir) > 0);
 });
 
 test('run lock times out instead of writing through another process lock', (context) => {

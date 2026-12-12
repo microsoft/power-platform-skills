@@ -20,7 +20,7 @@ const PLUGIN_ROOT = path.resolve(__dirname, "..");
 const TELEMETRY_DIR = path.join(PLUGIN_ROOT, "scripts", "lib", "telemetry");
 
 // Master kill-switch: MODEL_APPS_DISABLE_HOOKS=1 disables every model-apps hook
-// (validators + telemetry emit) — an operator escape hatch. Checked before any
+// (validators + telemetry emit) - an operator escape hatch. Checked before any
 // requires/stdin/work so it is a clean no-op (exit 0). Telemetry also has its own
 // finer-grained opt-out (ikey.json disabled, /model-apps:telemetry off, *_OPTOUT).
 if (process.env.MODEL_APPS_DISABLE_HOOKS === "1" || process.env.MODEL_APPS_DISABLE_HOOKS === "true") {
@@ -80,7 +80,7 @@ function readStdin() {
       telemetryDir: TELEMETRY_DIR,
       sessionId: sessionLib.resolveHostSessionId(parsed),
       // Drop the Entra directory object id before the shared helper attaches it as
-      // eventInfo — model-apps telemetry carries no user-level identifier (an
+      // eventInfo - model-apps telemetry carries no user-level identifier (an
       // intentional drift from power-pages). Org/tenant GUIDs still flow via the
       // helper's own pacAuth reads.
       _readPacAuth: () => {
@@ -90,7 +90,7 @@ function readStdin() {
       },
     });
   } catch {
-    // fail closed — telemetry never blocks the user's prompt
+    // fail closed - telemetry never blocks the user's prompt
   }
 
   process.exit(0);

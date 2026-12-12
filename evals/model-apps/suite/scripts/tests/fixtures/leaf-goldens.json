@@ -3730,7 +3730,9 @@
   },
   "exports": {
    "hash": [
-    "sha256:function"
+    "sha256:function",
+    "sha256With:function",
+    "checkedSha256:function"
    ],
    "contentHash": [
     "annotateContentHashes:function",
@@ -3746,6 +3748,10 @@
     "rejectLocalizedGlobalChoice:function",
     "sampleKeyIdentity:function",
     "dashboardNameKey:function",
+    "sampleRowKey:function",
+    "sampleRowsResolved:function",
+    "sampleRowKeyResolved:function",
+    "sampleRowKeyFinding:function",
     "compareVersions:function",
     "APP_MEMBERSHIP_MIN_VERSION:string",
     "APP_MEMBERSHIP_UPDATE_MIN_VERSION:string",

@@ -1,0 +1,276 @@
+'use strict';
+// The query string of a URL in the text of a diagnostic: taken out of a URL the tool holds before it quotes it (urlWithoutQuery, requestErrorText), and - a
+// backstop - out of a text the tool did not compose (withoutQueryStrings). Pure: no Node built-in. engine/contract/token-shapes.js re-exports it for the output
+// rule and its sinks; engine/support/err-msg.js reads an error's text through it.
+
+/**
+ * `url` without its query string - from `?` up to a fragment, which stays when it names a place (`#permissions`) and goes when it carries parameters (`#access_token=...`). For a URL the tool HOLDS and
+ * is about to quote in a diagnostic: the query (a SAS signature, a token, a filter naming a record) says nothing more about why the request failed. The very string
+ * when it has no query, and anything that is not a text as it is.
+ *   https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name#x   -> https://contoso.crm.dynamics.com/api/data/v9.2/appmodules#x
+ * @template T
+ * @param {T} url
+ * @returns {T}
+ */
+function urlWithoutQuery(url) {
+  if (typeof url !== 'string') return url;
+  const hash = url.indexOf('#');
+  const query = url.indexOf('?');
+  const pathEnd = query === -1 || (hash !== -1 && hash < query) ? hash : query;
+  if (pathEnd === -1) return url;
+  const fragment = hash === -1 ? '' : url.slice(hash);
+  const kept = fragment.includes('=') ? '' : fragment;
+  const result = url.slice(0, pathEnd) + kept;
+  return result === url ? url : result;
+}
+
+// ---- The query of a URL in a text the tool did not compose ---------------------------------------------------------------------------------------------------
+// A BACKSTOP: where the tool composes a diagnostic from a URL it holds, it takes the query out first (urlWithoutQuery). A text it did not compose - the vendored
+// SDK's `HTTP 404 from <url>: <what the service said>`, `Transport failure reaching <url>: <why>` - quotes the URL as it was SENT, an OData query's white space
+// and quotes with it, and is read here, once, left to right:
+//   HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=name&$filter=appmoduleid eq 2222: not a member
+//                                                                          +-------- the query ------------------+
+// The path runs to white space, a double quote, an angle bracket, a backtick, a backslash, `?` or `#` (a single quote is the path's: an OData key is quoted in
+// it, `EntityDefinitions(LogicalName='account')`). The query runs from `?` to the first of: white space, a double quote, an angle bracket, a backtick, a
+// backslash, a `#` (the fragment stays), or a single quote that does not open a literal. Inside the value of `$filter` an OData literal is read whole
+// (`'a: b'`, with `''` for a quote - https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_URLComponents), and white space is
+// read as the filter's when an operator is next to it (`name eq 'x' and statecode eq 0`). The punctuation a sentence puts after a URL - `.,;:!?`, and a `)` or
+// `]` the query did not open - is the sentence's and stays. Every character is visited a bounded number of times, so the time grows with the text.
+const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'has', 'in']);
+const FILTER_JOINS = new Set(['and', 'or', 'not']);
+const SCHEME = /\bhttps?:\/\//gi;
+// White space is Unicode's (what `\s` matches in a regular expression, and the next-line control U+0085): a no-break space after `?v=1` ends the URL as a space does, so the next word stays.
+// https://tc39.es/ecma262/#sec-white-space and #sec-line-terminators
+const isWhite = (unit) => (unit === 0x20 || (unit >= 0x09 && unit <= 0x0d) || unit === 0x85 || unit === 0xa0 || unit === 0x1680 || (unit >= 0x2000 && unit <= 0x200a)
+  || unit === 0x2028 || unit === 0x2029 || unit === 0x202f || unit === 0x205f || unit === 0x3000 || unit === 0xfeff);
+// What ends a URL's path: white space, `"`, `<`, `>`, `` ` ``, `\`, and the start of its query or fragment.
+const endsPath = (unit) => isWhite(unit) || unit === 0x22 || unit === 0x3c || unit === 0x3e || unit === 0x60 || unit === 0x5c || unit === 0x3f || unit === 0x23 || unit < 0x20;
+// What ends a query wherever it is: white space, `"`, `<`, `>`, `` ` ``, `\`, `#`, a control character.
+const endsQuery = (unit) => isWhite(unit) || unit === 0x22 || unit === 0x3c || unit === 0x3e || unit === 0x60 || unit === 0x5c || unit === 0x23 || unit < 0x20;
+const isSentencePunctuation = (unit) => unit === 0x2e || unit === 0x2c || unit === 0x3b || unit === 0x3a || unit === 0x21 || unit === 0x3f;
+const isLetter = (unit) => (unit >= 0x61 && unit <= 0x7a) || (unit >= 0x41 && unit <= 0x5a);
+const isNameUnit = (unit) => isLetter(unit) || (unit >= 0x30 && unit <= 0x39) || unit === 0x5f || unit === 0x2e || unit === 0x2f;
+
+// The lowercase letters of the word that begins at `at`, or '' (at most `cap` letters are read: an operator is short).
+function wordAt(text, at, cap = 4) {
+  let end = at;
+  while (end < text.length && end - at <= cap && isLetter(text.charCodeAt(end))) end += 1;
+  return end - at > cap ? '' : text.slice(at, end).toLowerCase();
+}
+
+// The lowercase letters of the word that ends at `end` (exclusive), or '' (at most four letters back).
+function wordBefore(text, end) {
+  let at = end;
+  while (at > 0 && end - at <= 4 && isLetter(text.charCodeAt(at - 1))) at -= 1;
+  if (end - at > 4 || (at > 0 && isNameUnit(text.charCodeAt(at - 1)))) return '';
+  return text.slice(at, end).toLowerCase();
+}
+
+// Whether the white space at `at` inside a `$filter` value belongs to the filter: the word before it is an operator or a join (`eq`, `and`), or the word after
+// it is an operator, or a join followed by a name and an operator (`and statecode eq 0`) or by a function's call (`and contains(name,'x')`, `or not ...`).
+// Returns where the filter goes on, or -1.
+function filterGoesOn(text, at) {
+  let next = at;
+  while (next < text.length && (text.charCodeAt(next) === 0x20 || text.charCodeAt(next) === 0x09)) next += 1;
+  if (next >= text.length || isWhite(text.charCodeAt(next))) return -1;
+  const before = wordBefore(text, at);
+  if (FILTER_OPS.has(before) || FILTER_JOINS.has(before)) return next;
+  const after = wordAt(text, next);
+  const afterEnd = next + after.length;
+  const spaced = (pos) => pos < text.length && (text.charCodeAt(pos) === 0x20 || text.charCodeAt(pos) === 0x09);
+  if (FILTER_OPS.has(after) && spaced(afterEnd)) return next;
+  if ((after === 'and' || after === 'or') && spaced(afterEnd)) {
+    let name = afterEnd;
+    while (spaced(name)) name += 1;
+    if (text.charCodeAt(name) === 0x28 || wordAt(text, name) === 'not') return next;
+    let nameEnd = name;
+    while (nameEnd < text.length && nameEnd - name < 256 && isNameUnit(text.charCodeAt(nameEnd))) nameEnd += 1;
+    if (nameEnd > name && text.charCodeAt(nameEnd) === 0x28) return next;
+    if (nameEnd === name || !spaced(nameEnd)) return -1;
+    let op = nameEnd;
+    while (spaced(op)) op += 1;
+    const word = wordAt(text, op);
+    if (FILTER_OPS.has(word) && spaced(op + word.length)) return next;
+  }
+  return -1;
+}
+
+// Whether the `'` at `at` opens an OData literal: it follows white space, `(`, `=`, `,` or their percent-encodings.
+function opensLiteral(text, at) {
+  const before = at > 0 ? text.charCodeAt(at - 1) : -1;
+  if (before === 0x20 || before === 0x09 || before === 0x28 || before === 0x3d || before === 0x2c) return true;
+  const encoded = at >= 3 ? text.slice(at - 3, at).toUpperCase() : '';
+  return encoded === '%20' || encoded === '%28' || encoded === '%2C' || encoded === '%3D';
+}
+
+// The end of the span [from, end) without the punctuation a sentence puts after a URL - `.,;:!?` - and without a `)` or `]` the span did not open:
+//   (see https://x/p?a=1)   the `)` is the sentence's        https://x/p?f=fn(a)   the `)` is the query's
+function trimTail(text, from, end) {
+  let opened = 0;
+  let closed = 0;
+  let squareOpened = 0;
+  let squareClosed = 0;
+  for (let i = from; i < end; i += 1) {
+    const unit = text.charCodeAt(i);
+    if (unit === 0x28) opened += 1;
+    else if (unit === 0x29) closed += 1;
+    else if (unit === 0x5b) squareOpened += 1;
+    else if (unit === 0x5d) squareClosed += 1;
+  }
+  while (end > from) {
+    const unit = text.charCodeAt(end - 1);
+    if (isSentencePunctuation(unit)) end -= 1;
+    else if (unit === 0x29 && closed > opened) { end -= 1; closed -= 1; } else if (unit === 0x5d && squareClosed > squareOpened) { end -= 1; squareClosed -= 1; } else break;
+  }
+  return end;
+}
+
+// The end of the fragment that begins with the `#` at `at`: up to what ends a query (white space, a quote, a bracket of markup, another `#`), without a
+// sentence's punctuation after it.
+function fragmentEndAt(text, at) {
+  let end = at + 1;
+  while (end < text.length && !endsQuery(text.charCodeAt(end))) end += 1;
+  return trimTail(text, at + 1, end);
+}
+
+// Whether the fragment [at, end) carries parameters, `#access_token=...&state=...` (https://www.rfc-editor.org/rfc/rfc6749#section-4.2.2): a `=` in it. A fragment
+// that names a place on a page (`#permissions`, `#sec_URLComponents`) has none.
+function isParameterFragment(text, at, end) {
+  return text.slice(at + 1, end).includes('=');
+}
+
+/**
+ * `text` with the query string of every http(s) URL in it taken out - the fragment and everything after the URL kept: the backstop for the text of an ERROR the tool
+ * did not compose (see above). The very string when no URL in it has a query, and anything that is not a text as it is.
+ *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$select=name: not found   -> HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules: not found
+ * @template T
+ * @param {T} text
+ * @returns {T}
+ */
+function withoutQueryStrings(text) {
+  if (typeof text !== 'string' || !text.includes('://')) return text;
+  const n = text.length;
+  let out = '';
+  let kept = 0;
+  // Where a literal's search last failed, and the end of that line: a later `'` before it fails too, without a second search (the scan stays linear).
+  let failedFrom = -1;
+  let failedLineEnd = -1;
+  const closeOf = (open) => {
+    if (open > failedFrom && open < failedLineEnd) return -1;
+    for (let at = open + 1; at < n; at += 1) {
+      const unit = text.charCodeAt(at);
+      if (unit === 0x0a || unit === 0x0d) {
+        failedFrom = open;
+        failedLineEnd = at;
+        return -1;
+      }
+      if (unit === 0x27) {
+        if (text.charCodeAt(at + 1) === 0x27) at += 1;
+        else return at;
+      }
+    }
+    failedFrom = open;
+    failedLineEnd = n;
+    return -1;
+  };
+  SCHEME.lastIndex = 0;
+  for (let match = SCHEME.exec(text); match !== null; match = SCHEME.exec(text)) {
+    let at = match.index + match[0].length;
+    while (at < n && !endsPath(text.charCodeAt(at))) at += 1;
+    if (at < n && text.charCodeAt(at) === 0x23) {
+      // No query, but a fragment: one that carries parameters (`#access_token=...`, an implicit-grant redirect) goes; a plain one (`#permissions`) stays.
+      const fragmentEnd = fragmentEndAt(text, at);
+      SCHEME.lastIndex = Math.max(fragmentEnd, at + 1);
+      if (!isParameterFragment(text, at, fragmentEnd)) continue;
+      out += text.slice(kept, at);
+      kept = fragmentEnd;
+      continue;
+    }
+    if (at >= n || text.charCodeAt(at) !== 0x3f) {
+      SCHEME.lastIndex = Math.max(at, match.index + match[0].length);
+      continue;
+    }
+    const query = at;
+    let end = at + 1;
+    let param = end;
+    let inFilter = false;
+    let named = false;
+    while (end < n) {
+      const unit = text.charCodeAt(end);
+      if (unit === 0x26) {
+        param = end + 1;
+        inFilter = false;
+        named = false;
+        end += 1;
+        continue;
+      }
+      if (unit === 0x3d && !named) {
+        named = true;
+        const name = text.slice(param, end).toLowerCase();
+        inFilter = name === '$filter' || name === '%24filter' || name === 'filter';
+        end += 1;
+        continue;
+      }
+      if (unit === 0x27) {
+        if (!inFilter || !opensLiteral(text, end)) break;
+        const close = closeOf(end);
+        if (close === -1) break;
+        end = close + 1;
+        continue;
+      }
+      if ((unit === 0x20 || unit === 0x09) && inFilter) {
+        const next = filterGoesOn(text, end);
+        if (next === -1) break;
+        end = next;
+        continue;
+      }
+      if (endsQuery(unit)) break;
+      end += 1;
+    }
+    if (end < n && text.charCodeAt(end) === 0x23) {
+      // A fragment follows the query: the query goes whole, and the fragment with it when it carries parameters.
+      const fragmentEnd = fragmentEndAt(text, end);
+      const dropped = isParameterFragment(text, end, fragmentEnd) ? fragmentEnd : end;
+      SCHEME.lastIndex = Math.max(fragmentEnd, query + 1);
+      out += text.slice(kept, query);
+      kept = dropped;
+      continue;
+    }
+    end = trimTail(text, query + 1, end);
+    SCHEME.lastIndex = Math.max(end, query + 1);
+    if (end <= query + 1) continue;
+    out += text.slice(kept, query);
+    kept = end;
+  }
+  return kept === 0 ? text : out + text.slice(kept);
+}
+
+/**
+ * The message of an error as a diagnostic quotes it, with the query of a request URL taken out. The SDK's ConnectionError composes its message from the request it
+ * sent - its own `statusCode` and `url`, then the service's words:
+ *   HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.2/appmodules?$filter=name eq 'a: b': Not found
+ *   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch?x=1: read ECONNRESET
+ * so its lead is REBUILT from those fields with the URL's query removed (urlWithoutQuery) when the message really begins with it - never found by reading the
+ * sentence, where `: ` inside a filter is not the end of the URL - and the service's words after it are read apart, by the backstop (withoutQueryStrings). Any other
+ * message is read whole by the backstop. A thrown string is read the same way; anything else is `String(error)`.
+ * @param {unknown} error
+ * @returns {string}
+ */
+function requestErrorText(error) {
+  if (typeof error === 'string') return withoutQueryStrings(error);
+  if (!error || !error.message) return String(error);
+  const message = String(error.message);
+  if (typeof error.url === 'string' && Number.isInteger(error.statusCode)) {
+    const lead = (url) => (error.statusCode > 0 ? `HTTP ${error.statusCode} from ${url}` : `Transport failure reaching ${url}`);
+    const sent = lead(error.url);
+    if (message.startsWith(sent)) {
+      const rest = message.slice(sent.length);
+      const after = withoutQueryStrings(rest);
+      const shown = lead(urlWithoutQuery(error.url));
+      return shown === sent && after === rest ? message : shown + after;
+    }
+  }
+  return withoutQueryStrings(message);
+}
+
+module.exports = { urlWithoutQuery, withoutQueryStrings, requestErrorText };

@@ -2,7 +2,7 @@
 // Hex text and bytes with no Buffer. encodeHex is Buffer#toString('hex') (lower case). decodeHex is Buffer.from(text, 'hex') exactly,
 // because the callers that decode hex today (the identity GUID, the approval nonce) must see the same bytes after they move:
 //   - digits are read in pairs from the start, either case; the first pair holding a character that is not a hex digit ends the
-//     decode, and a trailing odd digit is dropped ('41g2' → [0x41], '414' → [0x41]);
+//     decode, and a trailing odd digit is dropped ('41g2' -> [0x41], '414' -> [0x41]);
 //   - a UTF-16 code unit above 0xFF is read by its low byte, as Node's decoder reads a two-byte string ('\u0141' reads as 'A').
 // decodeHexStrict answers null for anything that is not an even number of hex digits, for a caller that must not guess.
 

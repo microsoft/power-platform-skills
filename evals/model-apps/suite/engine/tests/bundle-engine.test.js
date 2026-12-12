@@ -109,7 +109,7 @@ const REFUSALS = [
   ['a file that does not exist', "require('./missing.js');\n", /index\.js:1: .*'\.\/missing\.js' does not exist/],
   ['a file of another type', "require('./a.cjs');\n", /index\.js:1: .*only \.js and \.json/],
   ['a test file', "require('./tests/helper.js');\n", /index\.js:1: .*engine\/tests\//],
-  ['the vendored SDK', "require('../scripts/vendor/cds-maker-sdk.v2.core.cjs');\n", /index\.js:1: .*the vendored SDK is not bundled.*composition root/],
+  ['the vendored SDK', "require('../scripts/vendor/cds-maker-sdk.core.cjs');\n", /index\.js:1: .*the vendored SDK is not bundled.*composition root/],
   ['__dirname', 'module.exports = __dirname;\n', /index\.js:1: .*__dirname/],
   ['__filename', '\n\nmodule.exports = __filename;\n', /index\.js:3: .*__filename/],
   ['module.parent', 'module.exports = module.parent;\n', /index\.js:1: .*module\.parent/],

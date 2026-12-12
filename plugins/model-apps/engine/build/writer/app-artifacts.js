@@ -14,8 +14,9 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { assertUnconfirmedWebResourceIdentity, isGoneRow, isUnconfirmedWrite, keepRowOf, keepUnconfirmedWebResource, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// A simple, self-contained default app-tile icon (SVG) — a rounded square with the app's initial.
+// A simple, self-contained default app-tile icon (SVG) - a rounded square with the app's initial.
 // Generated INTO the app's solution so the app never depends on an arbitrary external/managed icon
 // (which fails to import into an environment where that managed solution isn't installed).
 function defaultAppIconSvg(appName) {
@@ -28,18 +29,18 @@ function defaultAppIconSvg(appName) {
 
 // Resolve the app's tile-icon web resource id, ensuring it lives IN this solution. Uses
 // spec.app.icon (a declared web resource) when set; otherwise generates a default SVG icon named
-// `<appUniqueName>_icon` and adds it to the solution (idempotent — reused by name on a re-run).
+// `<appUniqueName>_icon` and adds it to the solution (idempotent - reused by name on a re-run).
 // Returns the web-resource id, or undefined if it can't be resolved (the SDK then falls back).
 // A generated icon an earlier run created and could not confirm the publication of is written again by id
 // (writeOwnedWebResource), and is not looked up by name.
 async function ensureAppIcon(spec, created, deps) {
   const { provision, sol, runner, unconfirmed } = deps;
   const findByName = async (name) => {
-    const rows = await provision.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(name)}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid'], filter: `name eq '${odataLit(name)}'`, top: 1 });
     return rows && rows[0] && rows[0].webresourceid;
   };
   if (spec.app && spec.app.icon) {
-    // An explicit author icon — created this run (in webResources) or already present by name.
+    // An explicit author icon - created this run (in webResources) or already present by name.
     return (created.webResources && created.webResources[spec.app.icon]) || (await findByName(spec.app.icon)) || undefined;
   }
   const name = `${appUniqueName(spec)}_icon`;
@@ -47,7 +48,7 @@ async function ensureAppIcon(spec, created, deps) {
   const existing = recordedId ? undefined : await findByName(name);
   if (existing) {
     created.webResources[name] = existing;
-    runner.skip('app-shell', `app icon (generated) ${name} (exists — reuse)`);
+    runner.skip('app-shell', `app icon (generated) ${name} (exists \u2014 reuse)`);
     return existing;
   }
   let id;
@@ -64,17 +65,17 @@ async function ensureAppIcon(spec, created, deps) {
 // Read the durable page manifest (`<appUnique>_pagemanifest`). Looked up by NAME via queryRecords
 // (getWebResource needs the GUID we don't have yet). content is base64; `text` is the decoded serialized
 // content, used by persist's content-dedup. Returns a DISCRIMINATED shape:
-//   present:false — the web resource is ABSENT (a fresh app, or never authored pages). manifest is null;
+//   present:false - the web resource is ABSENT (a fresh app, or never authored pages). manifest is null;
 //                   the caller reconciles as "no identity" and creates pages. NOT a corrupt state.
-//   present:true  — the web resource EXISTS with non-empty content. manifest is the parsed payload, OR
-//                   null when the content fails to parse — a CORRUPT manifest. The caller MUST HALT
+//   present:true  - the web resource EXISTS with non-empty content. manifest is the parsed payload, OR
+//                   null when the content fails to parse - a CORRUPT manifest. The caller MUST HALT
 //                   fail-closed (`pages-manifest-corrupt`) rather than treat a corrupt payload as "no
-//                   identity → recreate", which would orphan the real (still-live) pages.
+//                   identity -> recreate", which would orphan the real (still-live) pages.
 // An empty/whitespace content row is treated as ABSENT (present:false): there is nothing to parse and
-// nothing corrupt, so it must not trigger the corrupt HALT — but we keep `id` so persist reuses the row.
+// nothing corrupt, so it must not trigger the corrupt HALT - but we keep `id` so persist reuses the row.
 async function readPageManifest(provision, appUnique) {
   const name = manifestResourceName(appUnique);
-  const rows = await provision.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });
+  const rows = await familiesOf(provision).records.queryRecords('webresource', { select: ['webresourceid', 'content'], filter: `name eq '${odataLit(name)}'`, top: 1 });
   const wr = rows && rows[0];
   if (!wr) return { id: undefined, manifest: null, text: undefined, present: false };
   const hasContent = typeof wr.content === 'string' && wr.content.length > 0;
@@ -86,7 +87,7 @@ async function readPageManifest(provision, appUnique) {
 }
 
 // Create or UPDATE the durable page manifest and (idempotently) re-assert its solution membership EVERY
-// run (design §7.3). CONTENT-DEDUP: the write is SKIPPED when the manifest already holds exactly `content`
+// run (design section 7.3). CONTENT-DEDUP: the write is SKIPPED when the manifest already holds exactly `content`
 // (== lastContent). Called immediately after EVERY page create (crash-safety) AND once at the end;
 // dedup means a single-page first build issues one create + zero updates, an N-new-page first build one
 // create + (N-1) updates, and a no-op final persist. Stored as type 'js' (webresourcetype 3): there is no
@@ -97,7 +98,7 @@ async function readPageManifest(provision, appUnique) {
 // why a first build that deploys pages makes the membership read.
 // `unconfirmed` (the ninth) is the run's record of the web resources whose publication could not be confirmed (host/web-resource-records.js). A write
 // the SDK could not confirm (WEB_RESOURCE_UNVERIFIED) is recorded and stops the step (keepUnconfirmedWebResource). The next run writes the manifest again
-// whenever its PUBLISHED copy — what readPageManifest reads, and `lastContent` is — is not what the run wants, by the id that read finds or, when no plain
+// whenever its PUBLISHED copy - what readPageManifest reads, and `lastContent` is - is not what the run wants, by the id that read finds or, when no plain
 // read finds the row (a manifest created and never published), by the id the record holds; the name is never created again while the record holds it.
 async function persistPageManifest(provision, spec, keyToId, sol, appUnique, existingId, lastContent, solutionMembers, unconfirmed) {
   const name = manifestResourceName(appUnique);
@@ -141,11 +142,11 @@ async function persistPageManifest(provision, spec, keyToId, sol, appUnique, exi
 // a re-add of an already-present component is tolerated so this never fails an otherwise-good build.
 async function ensureSitemapInSolution(provision, sol, appUnique, solutionMembers) {
   try {
-    const rows = await provision.queryRecords('sitemap', { select: ['sitemapid'], filter: `sitemapnameunique eq '${odataLit(appUnique)}'`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('sitemap', { select: ['sitemapid'], filter: `sitemapnameunique eq '${odataLit(appUnique)}'`, top: 1 });
     const sitemapId = rows && rows[0] && rows[0].sitemapid;
     if (!sitemapId) return;
     await ensureSolutionComponent(provision, solutionMembers, { componentId: sitemapId, componentType: COMPONENT_TYPE.sitemap, solutionUniqueName: sol.uniqueName });
-  } catch { /* best-effort — the app + its sitemap already exist; a component-pin hiccup must not fail the build */ }
+  } catch { /* best-effort - the app + its sitemap already exist; a component-pin hiccup must not fail the build */ }
 }
 
 module.exports = { ensureAppIcon, ensureSitemapInSolution, persistPageManifest, readPageManifest };

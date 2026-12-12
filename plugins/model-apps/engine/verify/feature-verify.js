@@ -9,14 +9,14 @@
 //   present | missing | ambiguous | misplaced | indeterminate
 // and only `present` passes. The five stay distinct here because each means something different to the maker:
 // `missing` is not permission to create, `misplaced` is not permission to rewrite, `ambiguous` and `indeterminate`
-// are "cannot tell" — none of them is a pass, and none of them is turned into another.
+// are "cannot tell" - none of them is a pass, and none of them is turned into another.
 //
 // Identity. A control the build recorded (its row id, the SDK-minted control id) is VERIFIED by that id. A control
 // looked up by caption alone is DISCOVERY: the SDK answers `identity: 'caption'`, and a caption-mode `present` proves
-// only that some served row has that caption — perhaps another solution's. Such a check is reported `unverified`
+// only that some served row has that caption - perhaps another solution's. Such a check is reported `unverified`
 // (CAPTION_ONLY), never `pass`.
 //
-// Hidden and disabled. A disabled row — or a row under a disabled or unhosted ancestor — is served on no surface, so
+// Hidden and disabled. A disabled row - or a row under a disabled or unhosted ancestor - is served on no surface, so
 // the SDK answers `misplaced` (its candidate is proved elsewhere) and that fails here. A row that is served but
 // `hidden`, or under a hidden menu, is present in the served data and invisible to the user: it fails too (HIDDEN /
 // ANCESTOR_HIDDEN). What the SDK computes is a PREDICTION from the saved rows, not a read of the runtime or of what a
@@ -24,7 +24,7 @@
 //
 // Dashboards. The witness compares the SAVED row with the artifact the build pushed (`expected`): `matching` passes;
 // `present` (no expected given) is existence only and is not content equality, so it is `unverified`;
-// `conflicting` and `missing` fail; `unreadable` — including COMPARISON_NOT_ESTABLISHED — is `unverified`. It
+// `conflicting` and `missing` fail; `unreadable` - including COMPARISON_NOT_ESTABLISHED - is `unverified`. It
 // complements, and does not replace, verify-spec.js's published-layer tile check: a dashboard can match in the saved
 // layer and still be unpublished.
 //
@@ -34,6 +34,7 @@
 // Foreign controls (rows the build did not declare) are tolerated: only declared controls are asked about.
 
 const { GUID_RE, findingOf, publicError, checkClosedObject, isNonEmptyString } = require('../support/readonly-operations.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const COMMAND_SURFACES = Object.freeze(['form', 'homeGrid', 'subGrid', 'associatedGrid']);
 const CONTROL_KINDS = Object.freeze(['button', 'flyout', 'split']);
@@ -107,7 +108,7 @@ function queryOf(control) {
   };
 }
 
-// What the inspection observed about a row — the stored facts a live proof records (row id, Location, isdisabled),
+// What the inspection observed about a row - the stored facts a live proof records (row id, Location, isdisabled),
 // never its caption or script.
 function rowFacts(row) {
   return {
@@ -180,7 +181,7 @@ async function inspectCommandControls(sdk, target) {
   const controls = target.controls;
   let inspection;
   try {
-    inspection = await sdk.inspectArtifact('command', String(target.entity).toLowerCase(), {
+    inspection = await familiesOf(sdk).inspection.inspectArtifact('command', String(target.entity).toLowerCase(), {
       find: controls.map(queryOf),
       ...(target.appModuleId ? { appModuleId: target.appModuleId.toLowerCase() } : {}),
     });
@@ -214,7 +215,7 @@ async function witnessDashboard(sdk, target) {
   const base = { key: target.key, kind: 'dashboard', id: target.id, basis: DASHBOARD_BASIS };
   let w;
   try {
-    w = await sdk.inspectArtifact('dashboard', target.id, target.expected ? { expected: target.expected } : undefined);
+    w = await familiesOf(sdk).inspection.inspectArtifact('dashboard', target.id, target.expected ? { expected: target.expected } : undefined);
   } catch (err) {
     // INVALID_ARGUMENT (a malformed expected artifact, refused before any request) or a transport failure the SDK did
     // not answer in-band: either way nothing was established.
@@ -264,7 +265,7 @@ async function verifyFeatures(sdk, { commands = [], dashboards = [] } = {}) {
   };
 }
 
-/** One line per check that did not pass — what verify prints. */
+/** One line per check that did not pass - what verify prints. */
 function describeFeatureCheck(check) {
   const where = check.kind === 'command' ? `command '${check.key}' on ${check.entity}` : `dashboard '${check.key}'`;
   const text = {

@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { assertWorkspaceFlagIsIgnored, assertMissingWorkspaceValueIsRefused } = require('./helpers/workspace-flag-probe.js');
 const dataverse = require('../lib/pcf-dataverse.js');
 
 const scriptPath = path.join(__dirname, '..', 'verify-pcf.js');
@@ -226,27 +226,56 @@ test('verify-pcf reports a registered control separately from draft-only binding
   });
 });
 
-// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is accepted (an
-// existing call must not break) and ignored. Run as a real process over the real SDK and the real binding check
-// (helpers/fake-org-client-preload.js answers the reads), so nothing between the flag and the disk is stubbed: every read succeeds, and
-// neither the named folder nor `.maker-workspace` in the working folder exists afterwards.
-test('verify-pcf accepts --workspace and writes nothing', () => {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-verify-cwd-'));
-  try {
-    const ran = spawnSync(process.execPath, [
-      '--require', path.join(__dirname, 'helpers', 'fake-org-client-preload.js'),
-      scriptPath, '--env', 'https://contoso.crm.dynamics.com', '--control', 'new_Contoso.StarRating',
-      '--table', 'account', '--form', 'Information', '--column', 'name', '--workspace', path.join(cwd, 'ws'),
-    ], { cwd, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' }, timeout: 60000 });
-    const payload = JSON.parse(ran.stdout);
-    assert.equal(payload.error, undefined, ran.stderr);
-    assert.equal(payload.control.registered.ok, true);
-    assert.equal(payload.bindings.length, 1);
-    assert.equal(payload.bindings[0].form.name, 'Information');
-    assert.deepEqual(fs.readdirSync(cwd), [], 'no --workspace folder and no .maker-workspace');
-  } finally {
-    fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  }
+// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is left out of the
+// usage text but is still accepted, with its value, and ignored: a call written for the released version must not break. Each way of
+// passing it (see helpers/workspace-flag-probe.js) exits and prints as the same call without it, and writes nothing — for a form the
+// control is not bound on (exit 1) and for one it is (exit 0).
+const VERIFY_BASE_ARGS = [
+  '--env', 'https://contoso.crm.dynamics.com', '--control', 'new_Contoso.StarRating',
+  '--table', 'account', '--form', 'Information', '--column', 'name',
+];
+
+// The default form of the fake org has `name` on the plain text box; here the control is also declared for the web client
+// (<controlDescription> with one <customControl> per form factor), which is what a bound field looks like in FormXML.
+const BOUND_FORMXML = `<form><tabs><tab><columns><column><sections><section><rows><row>
+  <cell><control id="name" classid="{F9A8A302-114E-466A-B582-6771B2AE0D92}" datafieldname="name" uniqueid="{11111111-1111-4111-8111-111111111111}" /></cell>
+</row></rows></section></sections></column></columns></tab></tabs>
+<controlDescriptions>
+  <controlDescription forControl="{11111111-1111-4111-8111-111111111111}">
+    <customControl id="{4273EDBD-AC1D-40d3-9FB2-095C621B552D}" />
+    <customControl formFactor="0" name="MscrmControls.Field.TextBox" />
+    <customControl formFactor="1" name="MscrmControls.Field.TextBox" />
+    <customControl formFactor="2" name="new_Contoso.StarRating"><parameters><value>name</value></parameters></customControl>
+  </controlDescription>
+</controlDescriptions></form>`;
+
+test('verify-pcf answers a call with --workspace <dir> as the call without it when the control is not bound', () => {
+  const without = assertWorkspaceFlagIsIgnored(scriptPath, '--workspace', VERIFY_BASE_ARGS);
+  const payload = JSON.parse(without.stdout);
+  assert.equal(payload.error, undefined, without.stderr);
+  assert.equal(payload.control.registered.ok, true);
+  assert.equal(payload.bindings.length, 1);
+  assert.equal(payload.bindings[0].form.name, 'Information');
+  assert.equal(without.status, 1);
+});
+
+test('verify-pcf answers a call with --workspace <dir> as the call without it when the control is bound', () => {
+  const without = assertWorkspaceFlagIsIgnored(scriptPath, '--workspace', VERIFY_BASE_ARGS, { env: { PCF_FAKE_ORG_FORMXML: BOUND_FORMXML } });
+  const payload = JSON.parse(without.stdout);
+  assert.equal(payload.error, undefined, without.stderr);
+  assert.equal(payload.bindings[0].draft.status, 'bound');
+  assert.equal(without.status, 0, without.stdout);
+});
+
+test('verify-pcf still refuses --workspace with no value, as released', () => {
+  assertMissingWorkspaceValueIsRefused(scriptPath, '--workspace', VERIFY_BASE_ARGS);
+});
+
+test('verify-pcf usage text does not show --workspace', async () => {
+  const cli = await run([]);
+  assert.equal(cli.exitCode, 1);
+  assert.match(cli.stderrText(), /^Usage:\n {2}node scripts\/verify-pcf\.js --env <url>/);
+  assert.doesNotMatch(cli.stderrText(), /workspace/);
 });
 
 test('verify-pcf usage errors print usage and do not create an SDK', async () => {
@@ -341,7 +370,9 @@ test('verify-pcf validates every repeated --param before creating an SDK', async
   });
 
   assert.equal(cli.exitCode, 1);
-  assert.match(cli.stderrText(), /invalid --param 'not-a-param'/);
+  // Named by its place among the --param flags: it has no name, and what stands there can be a value, so nothing of it is repeated.
+  assert.match(cli.stderrText(), /\ninvalid --param 1\n$/);
+  assert.doesNotMatch(cli.stderrText(), /not-a-param/);
   assert.equal(madeSdk, false);
   assert.equal(cli.stdoutText(), '');
 });

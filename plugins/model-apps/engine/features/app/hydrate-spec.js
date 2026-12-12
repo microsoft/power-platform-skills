@@ -1,7 +1,7 @@
 'use strict';
 const { isSafeHttpUrl, webResourceNameFromRef, FORM_GUID_RE, statedPageBindings } = require('../../contract/app-spec.js');
 // Reconstruct a COMPLETE app-spec from a DEPLOYED app (the edit flow's "pull everything" step). Pure
-// + testable: `read` supplies the deployed state — the app (sitemap JSON, via the SDK's app read
+// + testable: `read` supplies the deployed state - the app (sitemap JSON, via the SDK's app read
 // path which surfaces entity/genPage/icon subareas), its generative pages (read through the SDK),
 // its entities (mapped from metadata), and its solution. hydrateSpec composes these into a spec that
 // round-trips through build() with no changes, so create == edit and nothing (incl. Maker-made
@@ -13,7 +13,7 @@ const { isSafeHttpUrl, webResourceNameFromRef, FORM_GUID_RE, statedPageBindings 
 // pages) get the name-based shape (back-compat).
 
 // Map a sitemap SubAreaJson (from the SDK app read path) back to an app-spec subarea. GenPage
-// subareas resolve to a `page` target via `pageRefById` (id → key for v2, id → name for legacy);
+// subareas resolve to a `page` target via `pageRefById` (id -> key for v2, id -> name for legacy);
 // DashBoard subareas resolve to a `dashboard` target by name; CustomPage/unmapped are omitted.
 // `parseUrl` judges a URL subarea's link (the contract's isSafeHttpUrl): the one the read was handed.
 function subAreaToSpec(sa, pageRefById, dashboardNameById, parseUrl) {
@@ -34,21 +34,21 @@ function subAreaToSpec(sa, pageRefById, dashboardNameById, parseUrl) {
   }
   if (sa.type === 'URL' && sa.url) {
     // A URL subarea is EITHER a real link OR a web-resource TOKEN (`$webresource:<name>`, which
-    // Dataverse also serves at `/WebResources/<name>`) — the Site Map Designer's "custom page backed
+    // Dataverse also serves at `/WebResources/<name>`) - the Site Map Designer's "custom page backed
     // by an HTML web resource". BOTH round-trip: the validator accepts a token whose web resource is
     // declared in `webResources[]`, and `collectSitemap` adds that name to the download's
-    // `customRefs`, so its CONTENT is fetched and re-declared — the same path a custom nav icon
+    // `customRefs`, so its CONTENT is fetched and re-declared - the same path a custom nav icon
     // referenced by token already takes.
     //
     // Anything else (a `javascript:`/`file:` scheme, a malformed string) cannot be expressed in the
     // App Spec, so it is dropped here rather than emitted. Passing it through made the WHOLE download
-    // fail validation and write no spec at all, blocking download → edit → rebuild for the entire app
+    // fail validation and write no spec at all, blocking download -> edit -> rebuild for the entire app
     // over one nav entry (issue #430). A drop is counted in `droppedSubareas`, so the maker is told
     // which entry will be missing and `--allow-lossy-download` writes the rest.
     if (webResourceNameFromRef(sa.url) || isSafeHttpUrl(sa.url, parseUrl)) return { ...base, url: sa.url };
     return null;
   }
-  return null; // CustomPage / unmapped — not hydrated
+  return null; // CustomPage / unmapped - not hydrated
 }
 
 function droppedSubareaDetail(sa) {
@@ -124,22 +124,22 @@ async function hydrateSpec(read, services) {
   const webResources = ((await read.webResources()) || []).map((wr) => withDescription(wr || {}, wr && (wr.description !== undefined ? wr.description : wr.Description)));
   // Optional accessor: hydrateSpec has callers that predate relationship reconstruction (#567) and
   // pass no `relationships`. The two states are kept APART rather than both collapsing to `[]`:
-  //   · `undefined` — nobody could look, so the key is OMITTED rather than asserting an absence,
+  //   - `undefined` - nobody could look, so the key is OMITTED rather than asserting an absence,
   //     which is the silent-absence problem the feature exists to end;
-  //   · `[]` — a real read proved there are none, which is a fact worth recording.
+  //   - `[]` - a real read proved there are none, which is a fact worth recording.
   const relationships = read.relationships ? ((await read.relationships()) || []) : undefined;
   const dashboards = ((read.dashboards ? await read.dashboards() : []) || [])
     .map((d) => withDescription(d || {}, d && (d.description !== undefined ? d.description : d.Description)));
   // `prefixResolved` is a TRANSIENT download-time signal (whether recoverAppSolution trusted the publisher
   // prefix) consumed by iconWebResources BEFORE hydrate; strip it so it never leaks into the persisted,
-  // user-facing spec — the build reads only uniqueName + publisherPrefix from solution.
+  // user-facing spec - the build reads only uniqueName + publisherPrefix from solution.
   const { prefixResolved, ...solutionRaw } = (await read.solution()) || { uniqueName: 'Default', publisherPrefix: 'new' };
   const solution = withDescription(solutionRaw, solutionRaw.description !== undefined ? solutionRaw.description : solutionRaw.Description);
   void prefixResolved;
-  // `design` is threaded through from the page manifest (§7.3) when present; undefined for legacy apps.
+  // `design` is threaded through from the page manifest (section 7.3) when present; undefined for legacy apps.
   const design = read.design ? await read.design() : undefined;
   // #564: shared option sets bound by a downloaded Choice/MultiChoice column. Emitted only when the
-  // app actually binds one — an empty `globalChoices: []` on every other download would read as a
+  // app actually binds one - an empty `globalChoices: []` on every other download would read as a
   // positive claim that the app uses no shared choices, which this download cannot substantiate.
   const globalChoices = read.globalChoices ? ((await read.globalChoices()) || []) : [];
   const descriptionInventory = read.descriptionInventory ? sanitizeDescriptionInventory(await read.descriptionInventory()) : undefined;
@@ -180,14 +180,14 @@ async function hydrateSpec(read, services) {
 
   // BACK-COMPAT: a page reconstructed from an app deployed BEFORE `directEntry` existed carries
   // `pageInput` and no `directEntry`. App Spec validation requires the pair, and download validates
-  // BEFORE writing — so without a default, downloading such an app fails and writes NO spec file at
+  // BEFORE writing - so without a default, downloading such an app fails and writes NO spec file at
   // all, leaving the author nothing to edit and no way back into the round-trip. That is precisely
-  // the "one unrelated nav entry blocks the whole download → edit → rebuild flow" failure #430 was
+  // the "one unrelated nav entry blocks the whole download -> edit -> rebuild flow" failure #430 was
   // filed for, and it would have been reintroduced by the rule that fixed a different hole.
   //
   // Default to the CONSERVATIVE behaviour. `emptyState` does not promise a picker the already-
   // deployed `.tsx` never had, which `selector` would. It is a prospective intent for the NEXT
-  // rebuild, not a claim about what the deployed page does today — that is genuinely unknown here,
+  // rebuild, not a claim about what the deployed page does today - that is genuinely unknown here,
   // since the page was written before the field existed and implements neither behaviour explicitly.
   // The value is written into the spec visibly, with a note saying where it came from, so the author
   // can decide rather than discover it later.
@@ -208,7 +208,7 @@ async function hydrateSpec(read, services) {
     };
   };
 
-  // A page's connector and Custom API bindings, as the download read them — written when the page has any. An empty list says nothing the page does not already say by having none, and
+  // A page's connector and Custom API bindings, as the download read them - written when the page has any. An empty list says nothing the page does not already say by having none, and
   // a spec that stated one would claim the page's bindings were cleared on purpose (a rebuild writes a stated list as the page's own, `[]` clearing it), as `dataSources` is left out when empty.
   const bindingsOf = (p) => Object.fromEntries(Object.entries(statedPageBindings(p)).filter(([, list]) => list.length));
 
@@ -217,18 +217,18 @@ async function hydrateSpec(read, services) {
     ...(hasKeys ? { schemaVersion: 2 } : {}),
     solution,
     // Round-trip the app's REAL, immutable uniquename so a rebuild resolves the EXISTING app by identity
-    // (appUniqueName prefers this over the display-name derivation) — survives a display-name rename and
+    // (appUniqueName prefers this over the display-name derivation) - survives a display-name rename and
     // never creates a duplicate app. Omitted for a legacy read that didn't surface it.
     //
     // `newLook` / `headerNavigationRefresh` are emitted ONLY when the app carries an explicit app-scope
     // override (#514). Absent means the app inherits the environment, and the build treats an omitted
-    // field the same way, so omitting is faithful — emitting a value for an inherited setting would
+    // field the same way, so omitting is faithful - emitting a value for an inherited setting would
     // invent an override the app never had.
     app: {
       name: app.name,
       description: app.description || '',
       // #583: the routing description round-trips when the app has one. The SDK sets `aiDescription` on
-      // a fetched app whenever `appmodule.aiappdescription` is non-empty — including whitespace-only — so
+      // a fetched app whenever `appmodule.aiappdescription` is non-empty - including whitespace-only - so
       // a blank one is dropped here: validation refuses a blank value, and one the platform left blank
       // would otherwise fail the whole download. Absent stays absent, and the build never writes an absent
       // field, so a rebuild cannot blank one the platform wrote.
@@ -243,20 +243,20 @@ async function hydrateSpec(read, services) {
     webResources,
     views: [],
     // NOT reconstructed (documented limitation): views, charts, forms, and commands. VIEWS were
-    // tried but reverted — the deployed savedquery set can't reliably distinguish app-builder-
+    // tried but reverted - the deployed savedquery set can't reliably distinguish app-builder-
     // authored views from Dataverse's auto-generated Active/Inactive/QuickFind/Lookup/AdvancedFind
     // system views (LIVE-verified: `isdefault` marks the AUTHORED primary "Active" view TRUE and the
-    // SYSTEM "Inactive" view FALSE, so no `isdefault`/`querytype` filter isolates author views — it
+    // SYSTEM "Inactive" view FALSE, so no `isdefault`/`querytype` filter isolates author views - it
     // grabbed the wrong one). Charts/forms/commands also need structured reads the SDK doesn't expose.
     //
     // FORMS specifically stay out even though the SDK now exposes `formTypes` on its form listing:
     // listing them was never the blocker. The App Spec form shape cannot express everything a
     // deployed `formxml` carries (header/footer, business-process control, related-entity nav,
-    // control parameters, event libraries), so a reconstruction would be lossy — and a lossy form
+    // control parameters, event libraries), so a reconstruction would be lossy - and a lossy form
     // declared in the spec is worse than an absent one, because rebuilding into a FRESH environment
     // would recreate a form that silently lost those controls while reporting success.
     //
-    // All four survive on the live app — a rebuild into the SAME environment preserves them — but are
+    // All four survive on the live app - a rebuild into the SAME environment preserves them - but are
     // absent from the downloaded spec, so edit them in Maker or a fresh spec. This is no longer
     // silent: every deployed form/view/chart, and every command-bar customisation of the app's tables,
     // is listed in `descriptionInventory` below, and `download-model-app` reports the omission by class
@@ -284,7 +284,7 @@ async function hydrateSpec(read, services) {
           // Carry the deployed GenPageId so the downloaded spec is a self-describing EDIT-SNAPSHOT:
           // a rebuild reuses this id (reconcilePageIds authority #1) instead of minting a new one, even for
           // a page the user added in Maker that our manifest never knew about. A portable fresh-authored
-          // spec has no pageIds; a downloaded edit-snapshot does — that is the intended distinction.
+          // spec has no pageIds; a downloaded edit-snapshot does - that is the intended distinction.
           // See references/app-spec-schema.md (pages[].pageId) and docs/app-builder-design.md.
           ...(p.pageId ? { pageId: p.pageId } : {}),
           ...(p.purpose !== undefined ? { purpose: p.purpose } : {}),
@@ -308,7 +308,7 @@ async function hydrateSpec(read, services) {
           codeFile: p.codeFile,
         })),
     appShell,
-    // design from the page manifest (§7.3) — omit entirely when absent so the spec stays minimal.
+    // design from the page manifest (section 7.3) - omit entirely when absent so the spec stays minimal.
     ...(design !== undefined ? { design } : {}),
     // Views, charts, forms, business rules, and global choices are not structurally reconstructed by
     // this hydrator today. Keep their descriptions in a read-only inventory so an inspecting agent can
@@ -322,7 +322,7 @@ async function hydrateSpec(read, services) {
     droppedSubareas: { value: droppedSubareaDetails.length, enumerable: false },
     droppedSubareaDetails: { value: droppedSubareaDetails, enumerable: false },
     // Page keys that received a defaulted `directEntry` (see directEntryOf above). Surfaced so the
-    // download CLI can tell the author a value was chosen FOR them — a silently injected behaviour
+    // download CLI can tell the author a value was chosen FOR them - a silently injected behaviour
     // would be its own bug, quieter than the hard failure it replaces.
     directEntryDefaulted: { value: directEntryDefaulted, enumerable: false },
   });

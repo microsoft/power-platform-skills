@@ -6,7 +6,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { kitchenSinkSpec, appUniqueName } = require('./lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, appUniqueName } = require('./lifecycle-harness.js');
 
 const PHASES = ['build', 'rebuild', 'edit', 'download', 'verify', 'teardown'];
 
@@ -111,14 +111,15 @@ function editedSpec() {
 const EDITED_PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen, edited</div>; }\n";
 
 // The phases of the lifecycle over one harness, in order: each { phase, before, run }. `before` is what the maker does between two
-// phases (the edit of the page's source), which is not part of the phase's trail.
+// phases (the edit of the page's source), which is not part of the phase's trail. The rebuild and the edit pass the grant keys: they
+// create no table, so every grant they make needs the maker's approval (KITCHEN_SINK_GRANT_KEYS).
 function lifecycleSteps(harness) {
   const spec = kitchenSinkSpec();
   const edited = editedSpec();
   return [
     { phase: 'build', run: () => harness.build(spec) },
-    { phase: 'rebuild', run: () => harness.build(spec) },
-    { phase: 'edit', before: () => fs.writeFileSync(path.join(harness.appDir, 'KitchenPage.tsx'), EDITED_PAGE_SOURCE), run: () => harness.build(edited) },
+    { phase: 'rebuild', run: () => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }) },
+    { phase: 'edit', before: () => fs.writeFileSync(path.join(harness.appDir, 'KitchenPage.tsx'), EDITED_PAGE_SOURCE), run: () => harness.build(edited, { authorize: KITCHEN_SINK_GRANT_KEYS }) },
     { phase: 'download', run: () => harness.download(appUniqueName(edited), path.join(harness.appDir, '..', 'download')) },
     { phase: 'verify', run: () => harness.verify(edited) },
     { phase: 'teardown', run: () => harness.teardown(edited) },

@@ -1,6 +1,6 @@
 'use strict';
 // The explicit managed download's persona proof (download-model-app.js --include-managed --managed-manifest <file>): a persona a
-// restored declared process flow's `securityRoles` name, read back from the role a build made for it — written only when a
+// restored declared process flow's `securityRoles` name, read back from the role a build made for it - written only when a
 // rebuild of the downloaded spec provably leaves that role EXACTLY as it is.
 //
 // WHY exactness, not a best guess. `personas[]` is not a reference to a role: a build OWNS the persona's role. It reuses the
@@ -38,6 +38,8 @@ const { hasMoreOf } = require('../../support/query-completeness.js');
 const { personaRoleSpecFor } = require('./persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../security/role-lookup.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The one job a persona read from a role carries: the role says what it may do, not which job each privilege serves.
 const JOB_NAME = 'Privileges read from the environment';
@@ -45,7 +47,7 @@ const JOB_NAME = 'Privileges read from the environment';
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/solutioncomponent
 const ROLE_COMPONENT = 20;
 // Every table with the privileges it exposes, in one metadata read: what maps a held privilege id back to its table. A row:
-//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", … } ] }
+//   { "LogicalName": "account", "Privileges": [ { "PrivilegeId": "<guid>", "Name": "prvReadAccount", "PrivilegeType": "Read", ... } ] }
 // Metadata is answered whole (no paging); an answer that says otherwise is not trusted.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
@@ -53,7 +55,7 @@ const TABLES_PATH = '/EntityDefinitions?$select=LogicalName,Privileges';
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const bare = (v) => lc(v).replace(/[{}]/g, '');
-const messageOf = (e) => String((e && e.message) || e).slice(0, 200);
+const messageOf = (e) => diagnosticText((e && e.message) || e).slice(0, 200);
 const listed = (items) => (items.length > 3 ? `${items.slice(0, 3).join(', ')} and ${items.length - 3} more` : items.join(', '));
 const rank = (depth) => DEPTH_RANK[lc(depth)] || 0;
 // Dataverse depth name -> App Spec scope, and PrivilegeType -> App Spec access token (the SDK's spelling, `appendTo`).
@@ -74,10 +76,10 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!memos.has(key)) memos.set(key, fn());
     return memos.get(key);
   };
-  const query = (table, options) => sdk.queryRecords(table, options);
+  const query = (table, options) => familiesOf(sdk).records.queryRecords(table, options);
   const buCache = {};
   const tablePrivileges = (table) => memo(`table:${table}`, async () => {
-    const rows = await sdk.getEntityPrivileges(table);
+    const rows = await familiesOf(sdk).security.getEntityPrivileges(table);
     if (!Array.isArray(rows) || !rows.length) throw new Error('no privileges were answered');
     return rows;
   });
@@ -153,7 +155,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName }) {
     if (!app || !app.ok) return refuse(`whether the app is associated with its role could not be read (${(app && app.reason) || 'no answer'})`);
     const appAccess = app.roleIds.includes(roleId);
 
-    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } — the mask is a bitmask (depthFromMask).
+    // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } - the mask is a bitmask (depthFromMask).
     let privRows;
     try {
       privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${roleId}`, paginate: true });

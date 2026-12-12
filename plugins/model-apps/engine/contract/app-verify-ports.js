@@ -1,8 +1,8 @@
 'use strict';
 // The environment port of app.verify (engine/verify/verify-run.js): the members a host hands the verify run, by name. Data only.
 //
-// A verify reads the environment and, beside it, the workspace's baseline and binding store and the spec's folder — the same
-// machine's — so every member is on the one port. Each is called with no receiver the run relies on, and answers as said:
+// A verify reads the environment and, beside it, the workspace's baseline and binding store and the spec's folder - the same
+// machine's - so every member is on the one port. Each is called with no receiver the run relies on, and answers as said:
 //   checkWorkspace(workspaceDir)            refuses a workspace that is a link (throws); a folder that cannot be inspected throws an error
 //                                           whose `reason` is 'uninspectable', which the run reads as a folder with no baseline
 //   workspaceRefusal(error)                 the error the run throws for a refused workspace, as the host will recognise it
@@ -24,7 +24,7 @@ const VERIFY_RUN_PORTS = Object.freeze([
 ]);
 
 // What readerHost() answers (engine/verify/verify-reader.js `host`):
-//   readTranslationLabels(sdk, solutionUniqueName, …)  the solution's translation export, keyed by element id
+//   readTranslationLabels(sdk, solutionUniqueName, ...)  the solution's translation export, keyed by element id
 //   readLiveForm / readLiveDashboard / readLiveRule / readLiveBpf  a declared artifact's live read
 //   configurationCheck(sdk)                 the configuration kinds' check over that SDK: (spec, bindings, managedManifest) => findings
 //   parseUrlFacts()                         the URL parser a command-state read takes

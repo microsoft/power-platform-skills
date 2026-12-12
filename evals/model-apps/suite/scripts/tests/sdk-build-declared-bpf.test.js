@@ -33,6 +33,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
+const { admitForTest } = require('./helpers/grant-admission-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 const { readVerifyManifest } = require('../../../../../plugins/model-apps/scripts/host/declared-form-io.js');
@@ -87,7 +88,9 @@ const storeOf = (dir) => openManagedBindings({ workspaceDir: dir, environment: O
 // One invocation, as build-model-app.js assembles it: a fresh barrier, send observer, workflow effect gate and SDK over the same
 // wire and the same build workspace `dir`, which holds the binding store. `gate: false` leaves the client without a gate.
 // `configureSdk(sdk, gate)`, when given, adjusts that invocation's SDK before the build runs (e.g. an operation it lacks).
-async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...opts } = {}) {
+// A spec that grants privileges (a persona, a roleGrant) to its security phase is admitted first, as the apply command admits it
+// (helpers/grant-admission-for-test.js), with the maker's `authorize` keys; a refusal is answered as `err`, nothing sent after it.
+async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, authorize, ...opts } = {}) {
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
   const workflowEffectGate = gate ? createDeferredWorkflowGate() : null;
@@ -96,17 +99,20 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     const bind = workflowEffectGate.bind;
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
-  const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
+  const { sdk, httpClient } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
   if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;
   let err;
   try {
-    out = await runSdkBuild(spec, {
+    const buildOpts = {
       sdk, apply: true, publish: false, workspaceDir: dir, appDir: dir, env: ORIGIN, warn: (w) => warnings.push(String(w)),
       phases: ['business-process-flows'], publicationBarrier: barrier, sendObserver, ...(workflowEffectGate ? { workflowEffectGate } : {}), ...opts,
-    });
+    };
+    const admitted = await admitForTest(spec, buildOpts, httpClient, ORIGIN, authorize);
+    if (admitted.refusal) throw admitted.refusal;
+    out = await (admitted.runBuild || runSdkBuild)(spec, admitted.opts);
   } catch (e) {
     err = e;
   }
@@ -754,7 +760,7 @@ async function rolesBuilt({ persona = DISPATCHER, grants = true, member = true, 
   const backingOf = (flow) => wire.row(storeOf(dir).readGroup('bpf', `new_ticket/${flow.name}`).committed.root.id).uniquename;
   const backing = backingOf(ROLED);
   assert.ok(backing, 'the built flow names its backing table');
-  for (const flow of [ROLED, ...also]) roles.table(backingOf(flow), ORG_OWNED);
+  for (const flow of [ROLED, ...also]) roles.table(backingOf(flow), { ...ORG_OWNED, bpf: true });
   const { sdk } = await sdkOver(wire);
   const { roleId } = await sdk.createPersonaRole(personaRoleSpecFor(persona));
   if (grants) await sdk.addEntityPrivilegesToRole(roleId, [{ entity: backing, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
@@ -1867,28 +1873,33 @@ test('retiring a removed flow leaves an unrelated rule attempt and its effects e
 test('a change of the security roles alone sends no workflow write, grants on the stored backing table, and the managed download restores the flow as now written', async () => {
   await withBpf(true, async () => {
     const wire = createWorkflowWire();
+    // The persona's role is made and granted by the real SDK over the wire (helpers/role-wire.js), as an apply makes it.
+    const roles = withRoles(wire, { solution: SOLUTION });
+    roles.table('new_ticket');
     const dir = makeTempDir('declared-bpf-');
-    const grants = [];
     const persona = { persona: 'Ops', appAccess: false, jobs: [{ name: 'Triage', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] };
+    // The ticket table was made before these runs, so the persona's grant on it needs the maker's approval in each of them; the flow's
+    // backing table is read back by the flow's id, so its grant needs none.
+    const authorize = ['grant:role:ops@root/new_ticket/read=user'];
     // A flow a maker made, with a backing table name the build would not derive: the grant must follow the stored one.
     const seeded = await build(wire, makeTempDir('declared-bpf-'), specWith([legacy(FLOW)]));
     assert.equal(seeded.err, undefined);
     wire.row(seeded.out.created.businessProcessFlows[KEY]).uniquename = 'new_maker_owned_backing';
-    const configureSdk = (sdk) => {
-      sdk.createPersonaRole = async () => ({ roleId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', reused: true, appliedPrivileges: [] });
-      sdk.addEntityPrivilegesToRole = async (roleId, privileges) => { grants.push({ roleId, privileges }); return privileges; };
-    };
+    roles.table('new_maker_owned_backing', { ...ORG_OWNED, bpf: true });
+    const added = (run) => run.writes.filter((e) => /Microsoft\.Dynamics\.CRM\.AddPrivilegesRole$/.test(e.path));
     const phases = ['business-process-flows', 'security'];
     const spec = { ...specWith([FLOW]), personas: [persona] };
     assert.deepEqual(validateAppSpec(spec, { profile: 'deploy' }).errors, []);
-    assert.equal((await build(wire, dir, spec, { phases, configureSdk, authorizedAdoption: new Set([APPROVAL]) })).err, undefined);
-    assert.equal(grants.length, 0);
+    const first = await build(wire, dir, spec, { phases, authorize, authorizedAdoption: new Set([APPROVAL]) });
+    assert.equal(first.err, undefined, chainText(first.err));
+    assert.deepEqual(added(first), [], 'no flow grant while the flow names no persona');
 
     const updated = { ...FLOW, securityRoles: { personas: ['Ops'] } };
-    const next = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, configureSdk });
+    const next = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, authorize });
     assert.equal(next.err, undefined, chainText(next.err));
     assert.deepEqual(next.writes.filter((e) => /^workflows/i.test(e.path)), [], 'no workflow write');
-    assert.deepEqual(grants.map((g) => g.privileges[0].entity), ['new_maker_owned_backing']);
+    const backingIds = ['Create', 'Read', 'Write', 'Delete'].map((type) => roles.idOf(`prv${type}New_maker_owned_backing`)).sort();
+    assert.deepEqual(added(next).map((e) => (e.body.Privileges || []).map((p) => p.PrivilegeId).sort()), [backingIds], 'one grant, on the stored backing table');
     const group = storeOf(dir).readGroup('bpf', GROUP);
     assert.deepEqual(group.committed.originalDeclaration, updated, 'the commit records the flow as now written');
     assert.equal(group.committed.consumerState.declaration.backing, 'new_maker_owned_backing', 'and keeps the backing table it proved');
@@ -1896,7 +1907,7 @@ test('a change of the security roles alone sends no workflow write, grants on th
     // The same flow again records nothing new.
     const file = storeFileOf(dir);
     const before = fs.readFileSync(file, 'utf8');
-    const same = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, configureSdk });
+    const same = await build(wire, dir, { ...spec, businessProcessFlows: [updated] }, { phases, authorize });
     assert.equal(same.err, undefined);
     assert.deepEqual(same.writes.filter((e) => /^workflows/i.test(e.path)), []);
     assert.equal(fs.readFileSync(file, 'utf8'), before, 'an unchanged declaration is a no-op');

@@ -22,21 +22,21 @@ const { subgridPlacementChecks } = require('./subgrid-checks.js');
 function registerFormLabels(ctx) {
   const { spec, read, opts, plan, formIdentity, readBoundFormId, useCombinedFormRead, readFormXml } = ctx;
 
-  // Form TOPOLOGY. Existence is not proof of shape: every wrong-layout defect this plugin has hit —
+  // Form TOPOLOGY. Existence is not proof of shape: every wrong-layout defect this plugin has hit -
   // fields flattened into the first section, a duplicate tab appended on each rebuild, a relocated
-  // field piled into an already-full row — deployed a form that EXISTS with the right name and type,
+  // field piled into an already-full row - deployed a form that EXISTS with the right name and type,
   // so verify reported an unqualified PASS while the layout was wrong.
   //
   // Scope is deliberately the AUTHORED subset, not an exact match: the engine appends sub-grid and
   // notes sections the spec never declares, and a maker may add their own. So this asserts that every
   // tab and section the author declared is present, and that every field lands in the section the
-  // author put it in — and says nothing about containers it did not declare.
+  // author put it in - and says nothing about containers it did not declare.
   //
   // Only EXPLICIT layouts are checked. An `auto` layout declares no shape to honour, so there is
   // nothing to verify beyond the field list the existing checks already cover.
   //
   // Fail-closed: when the formxml cannot be read the check is reported NOT present with the read
-  // error, never skipped — "we could not look" must not read as "the layout is correct". That
+  // error, never skipped - "we could not look" must not read as "the layout is correct". That
   // applies to a MISSING READER CAPABILITY too: gating the whole oracle on
   // `typeof read.formTopology === 'function'` let a reader without it skip every layout check, so an
   // explicit form passed verify on identity and default checks alone with no layout proof at all.
@@ -48,13 +48,13 @@ function registerFormLabels(ctx) {
   // is another one publishes its captions in the flag's language, so a verify that held them to the organization's called them missing.
   //
   // Known or not: the build stops rather than pick a language when it cannot read the organization, and here a picked language would pass as
-  // evidence about what an existing deployment was written in — a guess that passes a stale caption as readily as it fails a
+  // evidence about what an existing deployment was written in - a guess that passes a stale caption as readily as it fails a
   // correct one. So when nothing answers, the string labels are reported `unverified` with the reason (`undetermined`), not held to a language.
   // `fromOrganization` says the language was inferred, not given, so a mismatch can tell the maker a build run with another one needs the flag.
   // Read once per pass, and only when a form authors a string label.
   //
   // A language that is known is not always one the form's READ can show (labelProblem says why): a label compared in a language no label of the
-  // form is in is listed `unverified` too, whichever way the language was learnt — unless the translation export of the app's solution (below) can settle it.
+  // form is in is listed `unverified` too, whichever way the language was learnt - unless the translation export of the app's solution (below) can settle it.
   let authoringLanguageP;
   const authoringLanguage = () => authoringLanguageP || (authoringLanguageP = (async () => {
     let fromOrganization = false;
@@ -68,8 +68,8 @@ function registerFormLabels(ctx) {
     return lcid ? { lcid, fromOrganization } : { reason };
   })());
   // The translation export of the app's solution: the one read that carries a tab's and a section's caption in EVERY provisioned language, where the form's own read carries the
-  // languages the platform chooses to show (labelProblem). It is a request that takes seconds (7.5–11.2 s measured, for a solution of one table, and more as the solution grows),
-  // so it is made only when some caption needs it — the settling step of the form loop, below, is the one place that asks — and once for the whole pass: every form's task awaits the same
+  // languages the platform chooses to show (labelProblem). It is a request that takes seconds (7.5-11.2 s measured, for a solution of one table, and more as the solution grows),
+  // so it is made only when some caption needs it - the settling step of the form loop, below, is the one place that asks - and once for the whole pass: every form's task awaits the same
   // promise. `reason` is why there is no export; a reader that cannot ask for one (`translationLabels` is optional, like the other reads) is treated as no export at all, with no reason
   // to give, so the captions are listed exactly as they were before an export was read.
   const solutionName = spec.solution && spec.solution.uniqueName;
@@ -93,7 +93,7 @@ function registerFormLabels(ctx) {
       const entity = String(f.entity || '').toLowerCase();
       const name = f.name || `${f.entity} form`;
       const formFieldOptions = fieldOptionsMap(f);
-      // An AUTO layout declares no shape, so it has no topology to prove — but its `fieldOptions` can
+      // An AUTO layout declares no shape, so it has no topology to prove - but its `fieldOptions` can
       // still make a field read-only or hidden, which the build asserts on every apply. Those flags are
       // proven on their own (`form-field-state`); without this an auto-layout form's declared state was
       // never checked at all. Exactly the flags the BUILD writes are proven: those on the fields the
@@ -108,9 +108,9 @@ function registerFormLabels(ctx) {
       const kind = explicit ? 'form-topology' : autoFlagged.length || autoCompileError ? 'form-field-state' : 'form-identities';
       if (autoCompileError) {
         // Only an unvalidated spec reaches this (validation requires every table's primary column), but a
-        // layout the compiler cannot read cannot say which fields the build places — so nothing is proven.
+        // layout the compiler cannot read cannot say which fields the build places - so nothing is proven.
         add(kind, `${entity}.${name}`, false,
-          `could not compile the layout to tell which fields the build places (${autoCompileError}) — the field state is unverified, not proven correct`);
+          `could not compile the layout to tell which fields the build places (${autoCompileError}) \u2014 the field state is unverified, not proven correct`);
         continue;
       }
       // A declared form's layout is read from the row its binding identifies (formIdentity), as its presence is: one that is unsettled
@@ -120,7 +120,7 @@ function registerFormLabels(ctx) {
       if (who && who.conflict) continue;
       if (!canReadTopology) {
         add(kind, `${entity}.${name}`, false,
-          'this reader exposes no deployed-layout source, so the layout is UNVERIFIED — not proven correct');
+          'this reader exposes no deployed-layout source, so the layout is UNVERIFIED \u2014 not proven correct');
         continue;
       }
       let id = null;
@@ -137,7 +137,7 @@ function registerFormLabels(ctx) {
         // verified layout.
         if (idError) {
           add(kind, `${entity}.${name}`, false,
-            `could not resolve the deployed form id (${idError}) — the layout is unverified, not proven correct`);
+            `could not resolve the deployed form id (${idError}) \u2014 the layout is unverified, not proven correct`);
         }
         continue;
       }
@@ -147,7 +147,7 @@ function registerFormLabels(ctx) {
       try { xml = await readFormXml(entity, id); } catch (e) { readError = (e && e.message) || String(e); }
       if (!xml) {
         add(kind, `${entity}.${name}`, false,
-          `could not read the deployed form layout${readError ? `: ${readError}` : ''} — the layout is unverified, not proven correct`);
+          `could not read the deployed form layout${readError ? `: ${readError}` : ''} \u2014 the layout is unverified, not proven correct`);
         continue;
       }
 
@@ -157,13 +157,13 @@ function registerFormLabels(ctx) {
       add('form-identities', `${entity}.${name}`, identityProblems.length === 0, identityProblems.join('; '));
       const { tabs: deployed, outer, languages: carriedLanguages } = parseFormTopology(xml);
       // The Notes timeline, on any layout: Dynamics renders it only under the control id `notescontrol` in a
-      // tall cell (engine/contract/form-timeline.js), so a form that carries it in the shape an older build wrote — or not at
-      // all — has not got the timeline the spec asks for, however many other checks pass. The form need only
+      // tall cell (engine/contract/form-timeline.js), so a form that carries it in the shape an older build wrote - or not at
+      // all - has not got the timeline the spec asks for, however many other checks pass. The form need only
       // carry ONE timeline that renders: a maker may have moved it, or added their own, and the build never edits
       // a timeline it does not own. The engine's own host is judged by its rows as well (the build converges
       // them, so rows still missing are a fix not applied); a timeline a maker added, by its id and span alone.
       // What the detail tells the maker to do follows what a build will do about THIS form, which is not always
-      // "build again" (timelineVerifyProblem) — and what it does to the fields in the host first is predicted from the
+      // "build again" (timelineVerifyProblem) - and what it does to the fields in the host first is predicted from the
       // spec and this published form (notesHostInspector).
       if (wantsTimeline(spec, f)) {
         const problem = timelineVerifyProblem(deployed, isEngineHostSection, { inspect: notesHostInspector(spec, f, deployed) });
@@ -195,32 +195,32 @@ function registerFormLabels(ctx) {
       const stateFlag = (what, specKey, xmlAttr, deployedValue, want) => flagProblem(what, xmlAttr, deployedValue, want, true, `${specKey}: ${want}`);
       // A container's published labels against the one the spec AUTHORS for it, language by language. A label is a (languagecode,
       // description) pair: the platform keeps one per language, and a maker's translations stay beside the one the build writes, so
-      // a label is held to the pair the spec declares and never to the same text in any other language — "Summary" published only in
+      // a label is held to the pair the spec declares and never to the same text in any other language - "Summary" published only in
       // French is not the English relabel that never landed. A string is the build's authoring language (`language`); a localized
       // label, a map keyed by LCID, is one pair per entry, and only what it declares is held (a translation it does not mention is a
-      // maker's). A declared label the published container carries in no such language — or carries no label at all — is a mismatch
+      // maker's). A declared label the published container carries in no such language - or carries no label at all - is a mismatch
       // like any other: nothing published is no proof of the caption, so it never certifies one. Not compared: a container the spec
       // gives no label (the compiler's `General` / `Details` default is what the build writes on create and fills in on a rebuild, but
       // the spec never asked for it, and a maker's own caption on such a container is not a relabel that failed to land).
       // `language` is the form's authoring language (authoringLanguage): a string label is held to it, and where it is not known there is nothing
-      // to hold the string to — it is listed in `unverifiedLabels`, neither passed nor failed. A label map names its own languages and is compared
+      // to hold the string to - it is listed in `unverifiedLabels`, neither passed nor failed. A label map names its own languages and is compared
       // as ever. `comparedInOrganizationLanguage` is set when a string was held to a language inferred from the organization and the container
       // carries captions only in others, which is what a build run with a language flag leaves: the detail then says what to give verify.
       //
       // A language is also one the READ may not show, however well known: the platform decides which languages' labels go into the FormXML a caller
-      // reads, and it can return fewer than the form stores. Measured live — a form built and published with Spanish (3082) captions in an
+      // reads, and it can return fewer than the form stores. Measured live - a form built and published with Spanish (3082) captions in an
       // organization whose base language is English (1033) keeps both languages (a translation export finds them), yet the published FormXML
       // comes back with every label in 1033 alone, whether or not the request asks for the other language:
-      //   <tab name="t"><labels><label description="Overview" languagecode="1033" /></labels> …
+      //   <tab name="t"><labels><label description="Overview" languagecode="1033" /></labels> ...
       // The Spanish caption is then missing from the READ, not from the form, and failing it as missing failed a build that had written it right. So
-      // when no label anywhere in the form — `carriedLanguages`, any element's — is in the language a label is compared in, that language is one this
+      // when no label anywhere in the form - `carriedLanguages`, any element's - is in the language a label is compared in, that language is one this
       // read cannot show: the label is not compared but listed in `unshownLabels`, neither passed nor failed, like a language that cannot be
       // established. A map is split the same way, entry by entry: the languages the read carries are compared and the others listed. A language
-      // that some label does carry is compared exactly as above, strictly — a stale caption in it fails. `carriedLanguages` is empty only for a form
+      // that some label does carry is compared exactly as above, strictly - a stale caption in it fails. `carriedLanguages` is empty only for a form
       // that publishes no label at all, which names no language to be missing from: what such a form lacks is a caption, and is a mismatch as ever
       // (the read measured live carried every label of the form, in the base language).
-      // RetrieveLocLabels cannot read them either (a form's `formxml` "does not support localized labels": HTTP 400). A translation export can — it carries every provisioned
-      // language, the published layer, one row per tab or section keyed by the id the element has in the FormXML — so the captions a read cannot show are looked up there
+      // RetrieveLocLabels cannot read them either (a form's `formxml` "does not support localized labels": HTTP 400). A translation export can - it carries every provisioned
+      // language, the published layer, one row per tab or section keyed by the id the element has in the FormXML - so the captions a read cannot show are looked up there
       // (the settling step below, which asks for the export once per pass and only when there is such a caption), and only the ones the export cannot settle stay `unverified`.
       const unverifiedLabels = [];
       const unshownLabels = new Map();
@@ -250,7 +250,7 @@ function registerFormLabels(ctx) {
       };
       // The state the build asserts for a field: only the ENABLED flags are ever written (a rebuild never
       // clears a lock or a hide applied in the designer), so only `true` is proven. `where` says where a SECOND (or
-      // later) cell of the field sits — "section 'x'", "the form header" — which the message then names as another placement; the first
+      // later) cell of the field sits - "section 'x'", "the form header" - which the message then names as another placement; the first
       // cell reads as it always did.
       const fieldStateProblems = (fl, eff, dc, where) => {
         const what = where === undefined ? `field '${fl}'` : `field '${fl}' (another placement, in ${where})`;
@@ -260,7 +260,7 @@ function registerFormLabels(ctx) {
       // EVERY cell of a bound field on the published form, each with where it sits: the body's sections in form order, then the form's
       // header and its footer, and each tab's own header and footer, which hold cells of their own (a maker can place a field there). The
       // build asserts a read-only or hidden field on all of them (a deployed form can hold a field more than once: a maker can place it in
-      // a second section, or in the header), so verify holds all of them to it — a second placement left editable or visible is a mismatch,
+      // a second section, or in the header), so verify holds all of them to it - a second placement left editable or visible is a mismatch,
       // like the first.
       const bodyCellsOf = (fl) => {
         const out = [];
@@ -272,7 +272,7 @@ function registerFormLabels(ctx) {
       const cellsOf = (fl) => [...bodyCellsOf(fl), ...outer
         .filter(({ cell }) => cell.control && cell.control.fieldName === fl && !isNonFieldControl(cell.control))
         .map(({ part, tab, cell }) => ({ cell, where: part === 'header' || part === 'footer' ? `the form ${part}` : `the ${part.slice(3)} of tab '${String(tab || '(unnamed)')}'` }))];
-      // The cells of `fl` other than `first` — the one already judged — held to the same flags.
+      // The cells of `fl` other than `first` - the one already judged - held to the same flags.
       const otherPlacementProblems = (fl, eff, first) => {
         for (const { cell, where } of cellsOf(fl)) if (cell !== first) fieldStateProblems(fl, eff, cell, where);
       };
@@ -292,10 +292,10 @@ function registerFormLabels(ctx) {
           otherPlacementProblems(field, { readOnly, hidden }, dc);
         }
         add(kind, `${entity}.${name}`, problems.length === 0,
-          problems.length ? `deployed field state does not match the authored one — ${problems.slice(0, 6).join('; ')}${problems.length > 6 ? `; +${problems.length - 6} more` : ''}` : '');
+          problems.length ? `deployed field state does not match the authored one \u2014 ${problems.slice(0, 6).join('; ')}${problems.length > 6 ? `; +${problems.length - 6} more` : ''}` : '');
         continue;
       }
-      // What the COMPILER emitted for this layout — tab state, form-column widths, section state — taken
+      // What the COMPILER emitted for this layout - tab state, form-column widths, section state - taken
       // from the compiler itself rather than re-derived, so verify expects exactly what the build was asked
       // to converge (an undeclared width is the equal split, an undeclared flag is `true`). Its tabs, their
       // form-columns and their sections line up index for index with the spec's; the compiler only APPENDS
@@ -305,7 +305,7 @@ function registerFormLabels(ctx) {
       const labelLanguage = authorsStringLabel(f) ? await authoringLanguage() : undefined;
       const compiledTabs = compileFormIntent(spec, f).tabs || [];
       // Where the DEPLOYED form actually placed each bound field, as the IDENTITY of the section
-      // holding it — not merely its name.
+      // holding it - not merely its name.
       //
       // A name alone aliases: the builder can produce two sections called `packed_fields` in
       // DIFFERENT tabs (one holding the fields, one empty in the requested tab), and a name-keyed
@@ -320,7 +320,7 @@ function registerFormLabels(ctx) {
         for (const fl of sec.fields || []) if (!placedIn.has(fl)) placedIn.set(fl, sec);
       }
 
-      // ORDER. The authored containers must deploy in the layout's order — the build moves them into it
+      // ORDER. The authored containers must deploy in the layout's order - the build moves them into it
       // (planOrderMoves). Only their RELATIVE order is compared: a tab or section the layout does not
       // mention (a maker's own, an engine host) has no place in it. `matched` holds the deployed index of
       // each container matched, in layout order.
@@ -333,18 +333,18 @@ function registerFormLabels(ctx) {
         const pct = (w) => { const m = /^\s*(\d+(?:\.\d+)?)\s*%\s*$/.exec(String(w === undefined ? '' : w)); return m ? Number(m[1]) : null; };
         return pct(got) !== null && pct(got) === pct(want);
       };
-      // Match containers the way the BUILD does — name, then label, then position — using the same
+      // Match containers the way the BUILD does - name, then label, then position - using the same
       // function it uses. A label- or position-matched container deliberately KEEPS its deployed
       // name (form scripts and business rules reference section names), so looking one up by the
       // AUTHORED name reported a perfectly good auto-to-explicit migration as "section absent" and
       // failed a build that had done exactly what was asked. Live-reproduced.
       const claimedTabs = new Set();
       const tabOrder = [];
-      // Where each authored tab / section was matched on the deployed form — what a sub-grid's placement is
+      // Where each authored tab / section was matched on the deployed form - what a sub-grid's placement is
       // judged against (subgridPlacementChecks), since a matched container keeps its deployed name.
       const matchedTabs = [];
       const matchedSections = new Map();
-      // The section names the author declared — the same set the build's compiler records — so the
+      // The section names the author declared - the same set the build's compiler records - so the
       // label and position passes skip a section another want owns by name, exactly as the build does.
       // Tabs follow the same rule, from the same kind of set.
       const authoredNames = authoredSectionNames(f);
@@ -355,7 +355,7 @@ function registerFormLabels(ctx) {
         const tabName = String(t.name || generatedTabName(ti)).toLowerCase();
         // Match the label the COMPILER emits, not the raw authored one. `compileFormIntent` defaults
         // a tab to 'General' and a section to 'Details', so the deployed container carries the
-        // default — comparing against `undefined` would skip the label pass and fall through to
+        // default - comparing against `undefined` would skip the label pass and fall through to
         // position, picking a different container than the build did.
         const tabHit = matchContainer(deployed, { name: tabName, label: t.label || 'General' }, ti, { claimed: claimedTabs, skip: tabSkip });
         if (!tabHit) { problems.push(`tab '${tabName}' is absent`); return; }
@@ -376,7 +376,7 @@ function registerFormLabels(ctx) {
           const deployedColumn = (got.columns || [])[ci];
           const deployedSections = (deployedColumn || {}).sections || [];
           const compiledColumn = (compiledTab.columns || [])[ci] || {};
-          // The width the build writes on every apply — the authored one, or the compiler's equal split.
+          // The width the build writes on every apply - the authored one, or the compiler's equal split.
           if (deployedColumn && compiledColumn.width !== undefined && !sameWidth(deployedColumn.width, compiledColumn.width)) {
             problems.push(`tab '${tabName}' form-column ${ci + 1} is deployed ${deployedColumn.width === undefined ? 'with no width' : `${deployedColumn.width} wide`}, the spec declares ${compiledColumn.width}`);
           }
@@ -386,7 +386,7 @@ function registerFormLabels(ctx) {
             if (!sec || typeof sec !== 'object') return;
             const secName = String(sec.name || generatedSectionName(ti, ci, si)).toLowerCase();
             // Every want here is authored (the spec's own sections), and an authored section never
-            // matches an engine HOST by name, label or position — the same rule the build's topology pass
+            // matches an engine HOST by name, label or position - the same rule the build's topology pass
             // follows, a host a maker added a field to included. A section a maker filled with a control
             // but that carries the authored name is still found by it.
             const secHit = matchContainer(deployedSections, { name: secName, label: sec.label || 'Details' }, si,
@@ -402,11 +402,11 @@ function registerFormLabels(ctx) {
             stateFlag(`section '${secName}'`, 'visible', 'visible', secHit.item.visible, compiledSection.visible !== false);
             stateFlag(`section '${secName}'`, 'showLabel', 'showlabel', secHit.item.showLabel, compiledSection.showLabel !== false);
             labelProblem(`section '${secName}'`, secHit.item, sec.label, labelLanguage);
-            // The grid width the COMPILER emits for this authored section — taken from the same
+            // The grid width the COMPILER emits for this authored section - taken from the same
             // function the compiler uses, never re-derived here. Reading the raw `columns` instead
             // failed forms that deployed exactly as compiled: an omitted `columns` compiles to 1,
             // and a QuickCreate section is capped at 1, so "the spec declares 2" was never what the
-            // build was asked to produce. It is still the AUTHORED width, not the deployed one — see
+            // build was asked to produce. It is still the AUTHORED width, not the deployed one - see
             // the span comparison below for why that distinction matters.
             const wantCols = sectionGridWidth(sec, f.formType || 'Main');
             // GRID WIDTH. Checked independently, because the span comparison below derives its
@@ -420,12 +420,12 @@ function registerFormLabels(ctx) {
             // OCCUPANCY: no deployed row may carry more columns of content than its section has.
             // This is the shape defect the reconcile fixes (a field packed into a full row, or a
             // widened span overflowing one), and a field-to-section check alone cannot see it.
-            // Skipped when the deployed section declares no width — unknown is not "one".
+            // Skipped when the deployed section declares no width - unknown is not "one".
             //
             // A row-spanning cell also fills its column(s) in the rows beneath it (FormXML rows follow
             // HTML-table semantics), so a row's occupancy is its own cells PLUS the slots still reserved
             // by spans from the rows above. Counting a row's own cells alone verified a full row
-            // sitting under a rowspan — live, `[name rowspan=2, tier] / [code, zeta]` in a 2-column
+            // sitting under a rowspan - live, `[name rowspan=2, tier] / [code, zeta]` in a 2-column
             // section passed, with row 2 needing three columns.
             if (Number.isFinite(secCols) && secCols >= 1) {
               for (const [ri, occupancy] of rowOccupancy(secHit.item.rows || []).entries()) {
@@ -437,12 +437,12 @@ function registerFormLabels(ctx) {
               }
             }
             // A span the author DECLARED must be the deployed span. An UNDECLARED one is not
-            // checked — the build never writes it, so a maker's hand-widened cell must survive
+            // checked - the build never writes it, so a maker's hand-widened cell must survive
             // both the rebuild and the verification.
             //
             // "Declared" means what the COMPILER was asked for: the inline entry merged over the
             // form's `fieldOptions`, by the compiler's own merge. Checking inline objects only left
-            // every `fieldOptions` span unverified — including one the build had to skip.
+            // every `fieldOptions` span unverified - including one the build had to skip.
             const deployedCellOf = (logical) => (secHit.item.rows || [])
               .flatMap((r2) => r2.cells || [])
               .find((c) => c.control && c.control.fieldName === logical && !isNonFieldControl(c.control));
@@ -454,7 +454,7 @@ function registerFormLabels(ctx) {
               const dc = deployedCellOf(fl);
               if (!dc) continue; // placement is reported separately below
               fieldStateProblems(fl, eff, dc);
-              // …and every other cell the form holds the field in, wherever it sits — once per field: a layout that lists one twice
+              // ...and every other cell the form holds the field in, wherever it sits - once per field: a layout that lists one twice
               // (the spec gate refuses it) would otherwise report its other placements twice.
               if (!otherPlacementsChecked.has(fl)) {
                 otherPlacementsChecked.add(fl);
@@ -463,7 +463,7 @@ function registerFormLabels(ctx) {
               for (const key of ['colspan', 'rowspan']) {
                 const declared = Number(eff[key]);
                 if (!Number.isFinite(declared) || declared < 1) continue; // not declared
-                // Compare the EFFECTIVE span, clamped against the AUTHORED grid width — never the
+                // Compare the EFFECTIVE span, clamped against the AUTHORED grid width - never the
                 // deployed one. Deriving the expectation from what was deployed let a section that
                 // came out too narrow LOWER ITS OWN EXPECTATION and excuse a wrong span: authored
                 // `columns: 4, colspan: 4` deployed as `columns: 1, colspan: 1` verified PASS. The
@@ -479,7 +479,7 @@ function registerFormLabels(ctx) {
                 }
               }
             }
-            // Fields are compared against the section OBJECT that was matched, not its name — the
+            // Fields are compared against the section OBJECT that was matched, not its name - the
             // deployed section legitimately keeps its own name, and two sections can share one.
             // Identity comparison is what catches a field sitting in a same-named section under a
             // DIFFERENT tab, which a name comparison reported as correct.
@@ -502,10 +502,10 @@ function registerFormLabels(ctx) {
       });
       orderProblem(tabOrder, 'the tabs');
 
-      // The captions the form's read cannot show (`unshownLabels`) are looked up in the translation export of the app's solution — by the id of the tab or section each was compared
-      // against, in the language the spec declares it in — and judged like any other: the same text is right, and anything else is a mismatch (an empty cell is a caption that is not
+      // The captions the form's read cannot show (`unshownLabels`) are looked up in the translation export of the app's solution - by the id of the tab or section each was compared
+      // against, in the language the spec declares it in - and judged like any other: the same text is right, and anything else is a mismatch (an empty cell is a caption that is not
       // there). What the export cannot say stays in `unshownLabels`, with the reason, to be listed `unverified` as it was before an export was read; `held.note` is what the entry
-      // says of the export then — that it could not be read, or what it could not settle. A mismatch is a problem of THIS form, so this runs before its check is reported.
+      // says of the export then - that it could not be read, or what it could not settle. A mismatch is a problem of THIS form, so this runs before its check is reported.
       if (unshownLabels.size && canReadTranslations) {
         const exported = await translations();
         for (const [lcid, held] of unshownLabels) {
@@ -535,8 +535,8 @@ function registerFormLabels(ctx) {
       }
 
       add('form-topology', `${entity}.${name}`, problems.length === 0,
-        problems.length ? `deployed layout does not match the authored one — ${problems.slice(0, 6).join('; ')}${problems.length > 6 ? `; +${problems.length - 6} more` : ''}${
-          comparedInOrganizationLanguage === undefined ? '' : ` — the labels were compared in the organization's base language (${comparedInOrganizationLanguage}), because verify was told no other: if the build was run with --language-code, give verify the same flag (or pin "languageCode" in the spec)`}` : '');
+        problems.length ? `deployed layout does not match the authored one \u2014 ${problems.slice(0, 6).join('; ')}${problems.length > 6 ? `; +${problems.length - 6} more` : ''}${
+          comparedInOrganizationLanguage === undefined ? '' : ` \u2014 the labels were compared in the organization's base language (${comparedInOrganizationLanguage}), because verify was told no other: if the build was run with --language-code, give verify the same flag (or pin "languageCode" in the spec)`}` : '');
       if (unverifiedLabels.length) {
         const n = unverifiedLabels.length;
         unverified.push(`form-labels:${entity}.${name} (${n === 1 ? 'the label' : 'the labels'} of ${unverifiedLabels.slice(0, 6).join(', ')}${n > 6 ? `, +${n - 6} more` : ''} ${n === 1 ? 'was' : 'were'} not compared: `
@@ -544,7 +544,7 @@ function registerFormLabels(ctx) {
           + `Pass --language-code <lcid> (the one the build was run with) or set "languageCode" in the spec to compare ${n === 1 ? 'it' : 'them'})`);
       }
       // The labels compared in a language the form's read does not carry (labelProblem), one entry per language: what happened, and what to do. A string
-      // label's language is the one verify was told, so the maker may also tell it another the read carries — and where it was not told but inferred from
+      // label's language is the one verify was told, so the maker may also tell it another the read carries - and where it was not told but inferred from
       // the organization, the flag that gives it the build's own is what most likely settles it.
       for (const [lcid, held] of unshownLabels) {
         const whats = held.items.map((item) => item.what);

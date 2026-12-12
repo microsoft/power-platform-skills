@@ -8,10 +8,12 @@
     "connection.list": "on"
   },
   "hosting": {
-    "connection.list": "on"
+    "connection.list": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "connection.list": "[pro-dev] listing connections serves a developer wiring connectors, not a maker building an app in the service"
+    }
   }
 }

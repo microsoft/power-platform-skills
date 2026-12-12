@@ -1,19 +1,19 @@
 'use strict';
-// The exclusive create of a configuration quarantine file — its marker or its archive — for the Node records adapter
+// The exclusive create of a configuration quarantine file - its marker or its archive - for the Node records adapter
 // (./records.js createExclusive), made as today's quarantine makes it (host/configuration-create-state.js writeMarker,
 // moveToArchive, installNoReplace), so that an install one of them cut short is finished by the other:
 //   1. staged under `<file>.<pid>.<ms>.<random>.tmp`, fsynced. That is today's staged name, and the only one today's
 //      continuation (releaseOwnStagedName) removes when an install stopped between its link and the removal of the staged
 //      name; a staged name of any other shape would stay as the file's second name, and every later change of the file
 //      would be refused.
-//   2. linked to its name: a hard link never replaces, so a taken name refuses (EEXIST) — the volume's own exclusion.
+//   2. linked to its name: a hard link never replaces, so a taken name refuses (EEXIST) - the volume's own exclusion.
 //   3. the staged name removed (unlinkWithRetry, as today). One that cannot be removed leaves the file with two names.
 // An install cut between 2 and 3 leaves the file with two names, and every read of it answers 'unsafe'. releaseOwnStaged is
 // today's continuation's half of that boundary (host/configuration-create-state.js releaseOwnStagedName, not exported there),
 // under the same conditions, so that the adapter finishes such an install as today's continuation does.
 // The marker is staged by writeFileAtomic, exactly as today's writeMarker stages it (the same steps). The archive is staged by
 // an exclusive create of the bytes it is given (open 'wx', write, fsync, close): today copies the state file by the volume
-// (copyFile with COPYFILE_EXCL, then an fsync) — the same names and the same durability, by other calls. Its bytes are written
+// (copyFile with COPYFILE_EXCL, then an fsync) - the same names and the same durability, by other calls. Its bytes are written
 // as given, never masked: today's archive is a verbatim copy of a file nobody could read, and host/output-redaction.js is not
 // applied to it.
 const fs = require('node:fs');
