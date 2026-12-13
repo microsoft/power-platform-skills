@@ -69,7 +69,7 @@ const {
   PORT_PROBLEMS, problem, attempt, portObject, takeMethod, declared, ownData, ownArray, readableBytes, isText, nonEmptyText, total,
   readMember, taking, takingPort, checkUnique,
 } = require('./shape.js');
-const { CREDENTIAL_SHAPES, takeTokens } = require('./credentials.js');
+const { CREDENTIAL_SHAPES, takeTokens, takeAttestation } = require('./credentials.js');
 const { takeCancel } = require('./cancel.js');
 
 /**
@@ -128,14 +128,14 @@ const { takeCancel } = require('./cancel.js');
  *   ones to the code that takes its outcomes: answerLimits)
  * @typedef {HttpNotSent | HttpNoAnswer | HttpReply} HttpOutcome
  * @typedef {'timeout' | 'reset' | 'tls' | 'dns-temporary' | 'dns-permanent' | 'too-large' | 'cancelled' | 'refused-url'
- *   | 'no-credential' | 'other'} HttpCause
+ *   | 'no-credential' | 'binding-mismatch' | 'other'} HttpCause
  */
 
 const HTTP_CAUSES = Object.freeze([
-  'timeout', 'reset', 'tls', 'dns-temporary', 'dns-permanent', 'too-large', 'cancelled', 'refused-url', 'no-credential', 'other',
+  'timeout', 'reset', 'tls', 'dns-temporary', 'dns-permanent', 'too-large', 'cancelled', 'refused-url', 'no-credential', 'binding-mismatch', 'other',
 ]);
-// The causes that can only be known before anything was dispatched, so they are only ever a not-sent.
-const NOT_SENT_ONLY_CAUSES = Object.freeze(['refused-url', 'no-credential']);
+// The causes that can only be known before anything was dispatched, so only ever a not-sent ('binding-mismatch': http-signed.js).
+const NOT_SENT_ONLY_CAUSES = Object.freeze(['refused-url', 'no-credential', 'binding-mismatch']);
 const HTTP_PHASES = Object.freeze(['before-headers', 'during-body']);
 const HTTP_OUTCOME_KINDS = Object.freeze(['not-sent', 'no-answer', 'reply']);
 
@@ -175,6 +175,8 @@ const HEADER_VALUE = /^[^\r\n\0]*$/;
 const METHOD = /^[A-Z]+$/;
 // In the engine-signing shape the one authorization header the engine's token adapter sets: a bearer token.
 const BEARER = /^Bearer [A-Za-z0-9\-._~+/]+=*$/;
+// Method-override headers: a GET naming another method in one is that method to some services, so no read ever carries one.
+const METHOD_OVERRIDE_HEADERS = Object.freeze(['x-http-method', 'x-http-method-override', 'x-method-override']);
 
 /**
  * Take an `http` port: `send` read once and bound, the declared credential shape, and in the 'engine' shape the tokens port
@@ -189,9 +191,10 @@ function takeHttp(port) {
     const shape = declared(port, 'credentials', 'http', problems, CREDENTIAL_SHAPES);
     const audiences = takeAudiences(port, problems);
     const idleTimeout = takeIdleTimeout(port, problems);
-    const tokens = readMember(port, 'tokens', 'http', problems);
+    // The host-signing shape has no token port: `tokens` is never READ, its presence (`in`: own or inherited, no getter) refused.
+    const tokens = shape === 'host' ? presence(port, 'tokens', problems) : readMember(port, 'tokens', 'http', problems);
     if (tokens.unreadable || audiences === null || idleTimeout === null) return null;
-    // The host-signing shape has no token port at all: no signing credential is ever handed to JavaScript.
+    const issuance = takeIssuanceMember(port, shape, problems);
     if (shape === 'host' && tokens.present) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'http.tokens'));
     if (shape === 'engine') {
       if (!tokens.present) problems.push(problem(PORT_PROBLEMS.MISSING, 'http.tokens'));
@@ -201,9 +204,13 @@ function takeHttp(port) {
         return Object.freeze({ credentials: shape, audiences, idleTimeout, tokens: taken.port, send });
       }
     }
-    return Object.freeze({ credentials: shape, audiences, idleTimeout, send });
+    return Object.freeze({ credentials: shape, audiences, ...(issuance ? { issuance } : {}), idleTimeout, send });
   });
 }
+
+const presence = (port, key, problems) => { const read = attempt(() => key in port); if (!read.ok) problems.push(problem(PORT_PROBLEMS.UNREADABLE, `http.${key}`)); return read.ok ? { present: read.value === true } : { unreadable: true }; };
+// HOST-SIGNED READS: a port's own `issuance` DESCRIPTOR, read once; any is taken by http-signed.js (its header), loaded only then.
+const takeIssuanceMember = (port, shape, problems) => { const read = attempt(() => Object.getOwnPropertyDescriptor(port, 'issuance')); return read.ok && read.value === undefined ? null : require('./http-signed.js').takePortIssuance(read, shape, problems); };
 
 // Whether the host honours the advisory `idleMs`: a boolean when declared, false when absent, null when unreadable.
 function takeIdleTimeout(port, problems) {
@@ -447,6 +454,9 @@ function answerLimits(limits) {
 
 // The limits a call is checked by: HOSTED_REQUEST_LIMITS, the bounds above, unless the host checks under wider ones.
 const HOSTED_REQUEST_LIMITS = Object.freeze({ maxHeaders: MAX_REQUEST_HEADERS, maxHeaderValues: MAX_REQUEST_HEADER_VALUES, maxUrlLength: MAX_URL_LENGTH });
+// This file's header rules for a bound read's pairs (http-signed.js takeBoundRead), handed in so that module never requires this one;
+// none of its names repeats: no read either hosted operation sends repeats a field, so a repeat is refused, never joined or dropped.
+const BOUND_READ_RULES = Object.freeze({ name: HEADER_NAME_ANY_CASE, value: HEADER_VALUE, limits: HOSTED_REQUEST_LIMITS, forbidden: Object.freeze([...FORBIDDEN_REQUEST_HEADERS, ...FRAMING_REQUEST_HEADERS, 'authorization', ...METHOD_OVERRIDE_HEADERS]), repeatable: Object.freeze([]) });
 
 /**
  * Request limits, checked: HOSTED_REQUEST_LIMITS when absent, else a frozen copy of whole numbers, each no narrower than the
@@ -488,13 +498,15 @@ function readAnswerHeaders(value, at, problems, limits) {
  * body bytes copied, the headers a frozen null-prototype map of frozen lists.
  * @param {unknown} value
  * @param {object} [limits] the answer limits the host answers under (answerLimits; HOSTED_ANSWER_LIMITS when absent)
+ * @param {{ attestation?: boolean }} [options] TRUSTED: `attestation: true` for a bound read's outcome, whose answers are attested (http-signed.js)
  * @returns {Readonly<{ problems: ReadonlyArray<{ code: string, at: string }>, value: Readonly<HttpOutcome> | null }>}
  */
-function takeHttpOutcome(value, limits) {
+function takeHttpOutcome(value, limits, options = undefined) {
   const bounds = answerLimits(limits);
+  const attested = options === undefined ? false : require('./http-signed.js').attestedOption(options);
   const isStatus = (status) => Number.isInteger(status) && status >= bounds.minStatus && status <= bounds.maxStatus;
   return taking('outcome', (problems) => {
-    const fields = ownData(value, 'outcome', problems, { allowed: ['kind', 'cause', 'phase', 'status', 'headers', 'body'], required: ['kind'] });
+    const fields = ownData(value, 'outcome', problems, { allowed: ['kind', 'cause', 'phase', 'status', 'headers', 'body', ...(attested ? ['attestation'] : [])], required: ['kind'] });
     if (!fields || !('kind' in fields)) return null;
     const { kind } = fields;
     if (!HTTP_OUTCOME_KINDS.includes(kind)) {
@@ -503,8 +515,9 @@ function takeHttpOutcome(value, limits) {
     }
     const present = (key) => key in fields;
     const refuse = (keys) => { for (const key of keys) if (present(key)) problems.push(problem(PORT_PROBLEMS.UNKNOWN_PROPERTY, `outcome.${key}`)); };
+    const attestation = present('attestation') ? { attestation: takeAttestation(fields.attestation, 'outcome.attestation').value } : {};
     if (kind === 'not-sent') {
-      refuse(['phase', 'status', 'headers', 'body']);
+      refuse(['phase', 'status', 'headers', 'body', 'attestation']);
       if (!present('cause')) problems.push(problem(PORT_PROBLEMS.MISSING, 'outcome.cause'));
       else if (!HTTP_CAUSES.includes(fields.cause)) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'outcome.cause'));
       return Object.freeze({ kind, cause: fields.cause });
@@ -522,7 +535,7 @@ function takeHttpOutcome(value, limits) {
       const out = { kind, cause: fields.cause, phase: fields.phase };
       if (present('status')) out.status = fields.status;
       if (headers !== undefined) out.headers = headers;
-      return Object.freeze(out);
+      return Object.freeze({ ...out, ...attestation });
     }
     refuse(['cause', 'phase']);
     for (const key of ['status', 'headers', 'body']) if (!present(key)) problems.push(problem(PORT_PROBLEMS.MISSING, `outcome.${key}`));
@@ -531,7 +544,7 @@ function takeHttpOutcome(value, limits) {
     const bodyOk = present('body') && readableBytes(fields.body);
     if (present('body') && !bodyOk) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'outcome.body'));
     if (problems.length) return null;
-    return Object.freeze({ kind, status: fields.status, headers, body: ownedCopy(fields.body) });
+    return Object.freeze({ kind, status: fields.status, headers, body: ownedCopy(fields.body), ...attestation });
   });
 }
 
@@ -583,5 +596,5 @@ module.exports = {
   MAX_REQUEST_HEADERS, MAX_REQUEST_HEADER_VALUES, MAX_ANSWER_HEADERS, MAX_ANSWER_HEADER_VALUES, MAX_URL_LENGTH, HOSTED_ANSWER_LIMITS, answerLimits,
   HOSTED_REQUEST_LIMITS, requestLimits,
   checkHttp, takeHttp, checkSendCall, takeSendCall, checkHttpOutcome, takeHttpOutcome, forbiddenHeaders, readSingletonHeader,
-  allowedTarget,
+  allowedTarget, METHOD_OVERRIDE_HEADERS, BOUND_READ_RULES, takeBoundRead: (image, expected) => require('./http-signed.js').takeBoundRead(image, expected, BOUND_READ_RULES), takeBoundOutcome: (raw, issuance, limits) => require('./http-signed.js').takeBoundOutcome(raw, issuance, answerLimits(limits), { takeHttpOutcome, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES, HTTP_PHASES }),
 };

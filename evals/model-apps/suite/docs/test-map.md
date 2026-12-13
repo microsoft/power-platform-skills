@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1251 stamped files.
+1259 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 114 | 5 | 0 | 10 | 0 | 129 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 126 | 4 | 8 | 8 | 0 | 146 |
+| hosts | 126 | 4 | 16 | 8 | 0 | 154 |
 | support | 49 | 4 | 6 | 1 | 0 | 60 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -1230,6 +1230,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/sdk-session-paired.test.js`
   - guard
+    - `engine/tests/host-credentials.test.js`
+    - `engine/tests/host-signed-client.test.js`
+    - `engine/tests/host-signed-legacy-request.test.js`
+    - `engine/tests/host-signed-native.test.js`
+    - `engine/tests/host-signed-port.test.js`
+    - `engine/tests/host-signed-read-policy.test.js`
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`
     - `scripts/tests/sdk-retired-bundle-not-loaded.test.js`
@@ -1264,6 +1270,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/write-root-node-evidence.test.js`
     - `scripts/tests/write-root-roles.test.js`
     - `scripts/tests/write-root-sdk-compositions.test.js`
+  - guard
+    - `engine/tests/host-signed-reads.test.js`
+    - `engine/tests/host-signed-signer.test.js`
   - pin
     - `scripts/tests/sdk-publication-real-bundle.test.js`
     - `scripts/tests/upsert-created-real-bundle.test.js`

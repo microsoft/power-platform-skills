@@ -362,9 +362,9 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // so a host that lacks one is refused before anything is called.
     let native = null;
     if (op.native) {
-      touch(); // the invocation is the host's ports (native-views.js): judging it reads them
-      const judged = admitNative(op, ownData(given, 'invocation'), profile.name);
-      if (judged.refusal) return { refusal: refuse(opId, capabilityUnavailable(op, judged.refusal.capability, judged.refusal.why)) };
+      touch(); // the invocation is the host's ports (native-views.js): judging it reads them; an app it selects for an operation that takes none, naming another than the input, is invalid input, never ignored (NATIVE_RUNS `selection`; no native operation takes none yet)
+      const judged = admitNative(op, ownData(given, 'invocation'), profile.name, input);
+      if (judged.refusal || judged.invalid) return { refusal: refuse(opId, judged.refusal ? capabilityUnavailable(op, judged.refusal.capability, judged.refusal.why) : invalid(op, `invalid input for '${op.id}': ${judged.invalid}`, [judged.invalid], [{ code: 'not-applicable', path: ['app'] }])) };
       native = judged.native;
     }
     // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles

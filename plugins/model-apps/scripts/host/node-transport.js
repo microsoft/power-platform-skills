@@ -71,7 +71,7 @@ const asBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.
 // How the command line's older socket was read, beyond the port: the answer as makeRequest shaped it (legacy-request.js options)
 // and the client over it as createAzHttpClient made it (host/sdk-http-client.js: Date.parse for a Retry-After, Buffers).
 // nodeTransport reads its answers with it, and the download's engine run (host/app-read-download.js) hands it to
-// the run's transport as its `reading` (engine/transport/run-transport.js takeReading), so the run reads, waits and resends as the
+// the run's transport as its `reading` (engine/transport/legacy-request.js takeReading), so the run reads, waits and resends as the
 // older route did: a reset or a timeout sent again because the socket's words diagnose it (answer-evidence.js mayResend), a
 // date read as Date.parse reads it. That client had no throttle budget either; the download's session is made without one by its
 // gated settings (engine/transport/read-policy.js SESSION_SETTINGS, app.read on the local profile), not by this reading. scripts/tests/run-transport-node-parity.test.js holds

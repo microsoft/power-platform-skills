@@ -179,12 +179,17 @@ function sameBody(snap, body) {
 // derived: a header a wrapper above the fence adds is refused, however it is named - a wrapper declares its headers to the
 // admission instead.
 const DERIVED = Object.freeze(['authorization', 'content-length']);
+// The credential of an attempt its host signs: no token, so no text a header could equal (a symbol is never a header's value).
+const HOST_SIGNED = Symbol('host-signed');
 const DEFAULTS = Object.freeze({ accept: Object.freeze(['application/json', '*/*']), 'odata-maxversion': Object.freeze(['4.0']), 'odata-version': Object.freeze(['4.0']) });
 
 // Why `value` (undefined when absent), leaving under the derived `name`, is not what the client derives for a body `snap`
-// sent `binary` with the credential `bearer` it was issued (null when none was), or null.
+// sent `binary` with the credential `bearer` it was issued (null when none was), or null. `bearer` HOST_SIGNED is an attempt
+// its host signs outside JavaScript (run-transport.js, host signing): its Authorization is then required ABSENT - the host
+// adds the one Authorization after the hand-off, so one present here is a credential that reached JavaScript, or a forgery.
 function derivedChange(name, value, snap, binary, bearer) {
   if (name === 'content-length' && !(binary && snap.kind === 'bytes')) return value === undefined ? null : `its ${name} frames no body of bytes`;
+  if (name === 'authorization' && bearer === HOST_SIGNED) return value === undefined ? null : `its ${name} is present, and its host signs it`;
   if (value === undefined) return `its ${name} is missing`;
   if (typeof value !== 'string') return `its ${name} is not one line of text`;
   if (name === 'authorization') return typeof bearer === 'string' && value === `Bearer ${bearer}` ? null : `its ${name} is not the credential the client was issued for it`;
@@ -279,5 +284,5 @@ function portCallChange(expected, prepared) {
 
 module.exports = {
   portCallOf, portCallChange,
-  READS, CONDITIONS, readOnce, canonicalHeaders, normalizedHeaders, admittedHeaders, bodySnapshot, sameBody, sameHeaderValue, ownedBody, headersChange, headerCopy, DERIVED, DEFAULTS,
+  READS, CONDITIONS, readOnce, canonicalHeaders, normalizedHeaders, admittedHeaders, bodySnapshot, sameBody, sameHeaderValue, ownedBody, headersChange, headerCopy, DERIVED, DEFAULTS, HOST_SIGNED,
 };

@@ -628,11 +628,11 @@ const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sl
  *   asked as that module says - a client given none sends exactly as it always did - and
  *   `throttle`, the budget a run allows itself for waiting out a throttled service (engine/transport/throttle-budget.js: `fits`, `spend`, `announce`, `decline`, `note`), which every wait this client takes for a throttled answer (HTTP 429) is
  *   then drawn from - see `waitOutThrottle`. A client given none waits exactly as it always did, and the pcf plugin, which has none, never passes one.
- * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void, ownKeyCopies?: boolean }} [options] - what only the run transport passes, and only for a gated session whose read policy
+ * @param {{ resendSafeReads: boolean, noteParsed?: (value: unknown) => void, ownKeyCopies?: boolean, hostSigned?: true }} [options] - what only the run transport passes, and only for a gated session whose read policy
  *   admits nothing but bodyless GETs (run-transport.js `openSession`): `resendSafeReads`, re-send such a GET the port failed after
  *   dispatch was possible, by its words (answer-evidence.js mayResendSafeRead), as the command line's socket did. It is kept apart
  *   from `deps` so that a client made without it looks up exactly what it always did on the host's object - an ungated caller's
- *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`). `ownKeyCopies`, read once and only as an own property, on only when exactly true: a hosted run's session's failure answers are copied by token-scrub.js `scrubOwnKeys`, each key the copy's own.
+ *   dependencies are never asked a new question. `noteParsed(value)`, read once and only as an own property: told each success body the language's own JSON.parse made here, before it is returned (a read session marks them, support/clone.js `markParsed`). `ownKeyCopies`, read once and only as an own property, on only when exactly true: a hosted run's session's failure answers are copied by token-scrub.js `scrubOwnKeys`, each key the copy's own. `hostSigned`, read once by its own descriptor (an accessor is refused unrun, as is a value not a boolean), on only when exactly true: a session its host signs (see `hostSigned` below) - no token is asked for or attached, and a 401 is not answered by signing again; `getToken` is then one that refuses (ports/credentials.js composeHostCredentials).
  * @returns {{get,post,patch,delete,put,postRaw,patchRaw}}
  */
 function createHttpClient(orgUrl, deps, options) {
@@ -653,12 +653,12 @@ function createHttpClient(orgUrl, deps, options) {
   const toHostBytes = typeof host.toHostBytes === 'function' ? host.toHostBytes : (bytes) => bytes;
   // A session whose read policy admits only bodyless GETs may re-send one the port failed after dispatch was possible, by its words
   // (answer-evidence.js mayResendSafeRead) - so its reads retry as the command line's did. Off unless the session says so; `ownKeyCopies` (an own `true` only) as well.
-  const resendSafeReads = options !== undefined && options.resendSafeReads === true, ownKeyCopies = options !== undefined && Object.hasOwn(options, 'ownKeyCopies') && options.ownKeyCopies === true;
-  // Same-origin guard: this client attaches an Azure bearer token for the org, and the SDK always
-  // calls back with a FULL URL under that org (instanceUrl + /api/data/v9.x/...). To keep the
-  // credential boundary fail-closed, construction requires a Dataverse environment ORIGIN (the same
-  // check every token request makes, see `dataverseOrigin`), the token is requested for that
-  // validated origin rather than the caller's text, and any request to a different origin is refused.
+  const hostSignedOwn = options !== undefined ? Object.getOwnPropertyDescriptor(options, 'hostSigned') : undefined;
+  if (hostSignedOwn !== undefined && !('value' in hostSignedOwn && typeof hostSignedOwn.value === 'boolean')) throw new TypeError('createHttpClient: options.hostSigned is true when given');
+  const resendSafeReads = options !== undefined && options.resendSafeReads === true, ownKeyCopies = options !== undefined && Object.hasOwn(options, 'ownKeyCopies') && options.ownKeyCopies === true, hostSigned = hostSignedOwn !== undefined && hostSignedOwn.value === true;
+  // Same-origin guard: this client attaches an Azure bearer token for the org, and the SDK always calls back with a FULL URL under that org (instanceUrl +
+  // /api/data/v9.x/...). To keep the credential boundary fail-closed, construction requires a Dataverse environment ORIGIN (the same check every token request
+  // makes, see `dataverseOrigin`), the token is requested for that validated origin rather than the caller's text, and any request to a different origin is refused.
   const expectedOrigin = dataverseOrigin(String(orgUrl));
   if (!expectedOrigin) {
     throw new Error(`Invalid Dataverse org URL "${orgUrl}": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).`);
@@ -917,15 +917,15 @@ function createHttpClient(orgUrl, deps, options) {
     const maxAttempts = 6;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const last = attempt === maxAttempts - 1;
-      const bearer = ensureToken();
-      if (bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
+      const bearer = hostSigned ? null : ensureToken();
+      if (bearer !== null && bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
       // Told to the host (`noteToken`), which on the command line notes it for everything the process writes, not only for this client's answers: a service may repeat a token it was sent by any client, in an answer that is a success (host/output-redaction.js).
-      noteToken(bearer);
+      if (bearer !== null) noteToken(bearer);
       // An explicit admission's gate is told it too, with the scope of the request it signs (send-hooks.js `issued`): it holds
       // this attempt's Authorization to the credential issued for ITS request. Nothing for a client given no admission.
       hooks.issued(bearer, scope);
       const headers = {
-        Authorization: `Bearer ${bearer}`,
+        ...(bearer !== null ? { Authorization: `Bearer ${bearer}` } : {}),
         Accept: 'application/json',
         'OData-MaxVersion': '4.0',
         'OData-Version': '4.0',
@@ -984,7 +984,7 @@ function createHttpClient(orgUrl, deps, options) {
         await sleep(backoffMs(attempt));
         continue;
       }
-      if (res.statusCode === 401 && !last && !once) {
+      if (res.statusCode === 401 && !last && !once && !hostSigned) {
         // The process-wide token memo is safe for ordinary repeats, but a 401 is the server telling
         // us this token was rejected. The retry must bypass that memo or it can only resend the same
         // rejected bearer value and convert a refresh path into a guaranteed second 401.

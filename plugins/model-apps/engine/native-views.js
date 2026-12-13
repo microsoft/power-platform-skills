@@ -6,14 +6,15 @@
 // The invocation is the host's, per call, beside the request (run()'s second argument, `hooks.invocation`) - never request data:
 //   { ports, target, deadlineMs, maxResponseBytes, app, reading? }
 //     ports             the host's ports (engine/ports/*): sources over the output folder, sdk, http (engine credentials, the
-//                       'dataverse' audience), clock, entropy, cancel, url, storage, staging, and compiler where it has one;
+//                       'dataverse' audience; or HOST-SIGNED READS, transport/host-signed-run.js), clock, entropy, cancel, url,
+//                       storage, staging, and compiler where it has one;
 //     target            the environment URL the run is pinned to;
 //     deadlineMs        the invocation's one absolute deadline, in the clock port's domain (transport/run-transport.js);
 //     maxResponseBytes  the most one Dataverse answer may hold;
 //     app               the host's selection, `{ uniqueName, appId? }`: the app it opened the run for (read/app-selection.js);
-//     reading           a LOCAL host only: how its older socket was read (transport/run-transport.js takeReading), so the run's
+//     reading           a LOCAL host only: how its older socket was read (transport/legacy-request.js takeReading), so the run's
 //                       client reads, waits and resends as the command line's did;
-//     managed           a LOCAL host only: the explicit managed download's restore, `{ restore(args) }` (managedPortOf).
+//     managed           a LOCAL host only: the explicit managed download's restore, `{ restore(args) }` (read/app-selection.js).
 // Each member is read once, as an own data property. A missing or misshapen invocation is no ports: the run is refused by the
 // first need nothing offers.
 //
@@ -21,7 +22,7 @@
 // declarations and method shapes and calls nothing), and the operation's admission needs (ports/requirements.js) met by what that
 // composition offers - else the first unmet need, by name. The cancel signal and the URL parser are no capability a requirement
 // names, but every native run needs both, so either missing is refused the same way; and so is a missing or misshapen selection,
-// as the capability 'selection'.
+// as the capability 'selection' where its row's rule requires one (NATIVE_RUNS `selection`).
 //
 // openNative (dispatch, the run admitted): the composition the admission judged, and nothing read again. The run is handed only the
 // members its descriptor's `views` declare (contract/native-views.js), each group frozen with no prototype; what there is to declare -
@@ -70,9 +71,8 @@ const { createSessionRoot } = require('./gates/session-root.js');
 const { dataverseOrigin } = require('./contract/dataverse-origin.js');
 const { openStagingPublish, failureOutcome, publicationFacts } = require('./read/staging-publish.js');
 const { capturePriorSpec, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('./read/prior-snapshot.js');
-const { admitSelection, createAppBinding, boundPublish } = require('./read/app-selection.js');
+const { selectionByRule, createAppBinding, boundPublish, own, recordLimitsOf, recordFolderOf, managedPortOf, restoredIdsOf } = require('./read/app-selection.js');
 const { NATIVE_VIEWS } = require('./contract/native-views.js');
-const { RECORD_LIMITS } = require('./contract/page-ownership-names.js');
 const { recordChecks } = require('./gates/record-checks.js');
 const { createMemoryStoragePort } = require('./transport/memory-storage-port.js');
 const { SESSION_CLOSED } = require('./transport/read-only-session.js');
@@ -86,67 +86,23 @@ function deepFreeze(value) {
   if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); }
   return value;
 }
-// The bounds of the run's records listing (contract/page-ownership-names.js RECORD_LIMITS): a hosted runtime's own, always; a LOCAL
-// host may hand its composition's, the four of them as positive whole numbers, which the records view admits a listing by and the
-// reader words a refusal with. The host's store is the one that enforces them: the view only checks no answer exceeds its count.
-function recordLimitsOf(given, profile) {
-  if (given === undefined) return RECORD_LIMITS;
-  if (profile !== 'local') throw new TypeError('openNative: only a local host hands the run its own record limits');
-  const keys = Object.keys(RECORD_LIMITS);
-  // Read once, so a getter cannot answer one number to the check and another to the run.
-  const taken = given && typeof given === 'object' && Object.keys(given).length === keys.length ? Object.fromEntries(keys.map((key) => [key, given[key]])) : null;
-  if (!taken || !keys.every((key) => Number.isSafeInteger(taken[key]) && taken[key] > 0)) {
-    throw new TypeError(`openNative: record limits are exactly ${keys.join(', ')}, each a positive whole number`);
-  }
-  return Object.freeze(taken);
-}
-// The records folder's own name (no path), which a LOCAL host may hand so a refusal can name the folder a maker knows: a hosted
-// runtime's folders are not the maker's to name. A name with a separator or a control character is no folder's own name: refused.
-function recordFolderOf(given, profile) {
-  if (given === undefined) return null;
-  if (profile !== 'local') throw new TypeError('openNative: only a local host names the run\'s records folder');
-  if (typeof given !== 'string' || given.length === 0 || given.length > 255 || /[\\/\u0000-\u001f\u007f-\u009f]/.test(given) || given === '.' || given === '..') {
-    throw new TypeError('openNative: the records folder is named by its own name, with no path');
-  }
-  return given;
-}
-// The explicit managed download's restore, which a LOCAL host may hand (`invocation.managed`, { restore(args) }): it proves what the
-// host's binding store names through the run's own read session and puts it back into the spec. A hosted runtime has no store of
-// the maker's to restore from, so one handed by a hosting host is refused, as is anything that is not such a port.
-function managedPortOf(given, profile) {
-  if (given === undefined) return null;
-  if (profile !== 'local') throw new TypeError('openNative: only a local host hands the run a managed restore');
-  const restore = own(given, 'restore');
-  if (typeof restore !== 'function') throw new TypeError('openNative: a managed restore is { restore(args) }');
-  return Object.freeze({ restore: (args) => Reflect.apply(restore, given, [args]) });
-}
-// What a managed restore answers the engine: the ids it put back into the spec, by inventory class (contract/managed-restore-report.js
-// subtractRestored), copied as strings so nothing of the host's is kept.
-function restoredIdsOf(answer) {
-  const ids = own(answer, 'restoredIds');
-  const out = Object.create(null);
-  for (const kind of ['views', 'charts']) {
-    const list = own(ids, kind);
-    if (list === undefined) continue;
-    if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) throw new TypeError(`a managed restore answers its restored ${kind} as ids`);
-    out[kind] = Object.freeze([...list]);
-  }
-  return Object.freeze({ restoredIds: Object.freeze(out) });
-}
 // Each native operation's row (see the header). `input` is the admission fact (requirements.js): app.read reads the earlier spec
 // from the output folder; the teardown preview is handed its spec inline. `scratch` 'host' takes the host's storage port; 'memory'
 // a private in-memory one, made per run. `theme` says whether the session's family reads the theme, from the input. `session: 'once'`
 // seals the run's read session after its first entry: a second `session.read` - while the first runs, or after it - is refused
 // (SESSION_CLOSED, kept as the run's fault) and opens nothing, so a captured entry point can never reopen reads the run has closed.
 // app.read's row has no such member and its session entry is exactly what it was.
+// `selection`: what the run is bound to (read/app-selection.js selectionByRule) - 'invocation', the host's `app`; or 'none', with
+// `namedApp(input)`. Both rows are 'invocation': app.teardown.plan binds its run by the selection (`boundApp`, `bindApp`), so it
+// cannot take none until its binding comes from its input; openNative refuses a run that takes none (it has no binding to hand).
 const NATIVE_RUNS = deepFreeze(Object.assign(Object.create(null), {
   'app.read': {
-    input: 'folder', scratch: 'host', records: false,
+    input: 'folder', scratch: 'host', records: false, selection: 'invocation',
     views: ['session.read', 'prior.capture', 'staging.open', 'compiler.offered', 'compiler.ensure', 'compiler.parser', 'managed.offered', 'managed.restore'],
     theme: (input) => input.includeCapabilities === true,
   },
   'app.teardown.plan': {
-    input: 'inline', scratch: 'memory', records: true, session: 'once',
+    input: 'inline', scratch: 'memory', records: true, session: 'once', selection: 'invocation',
     views: ['session.read', 'records.list', 'records.read'],
     theme: () => false,
   },
@@ -157,15 +113,12 @@ function nativeRun(id) {
   return NATIVE_RUNS[id];
 }
 
-// An own data property's value, or undefined: no getter, no trap, nothing inherited.
-function own(value, key) {
-  if (value === null || typeof value !== 'object') return undefined;
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
-  } catch {
-    return undefined;
-  }
+// A row's selection rule over the invocation's `app` (`given`, read once as own data) and the operation's `input`: { selection }
+// (null for a run that takes none), { refusal } for a missing capability, or { invalid } (read/app-selection.js selectionByRule).
+function selectionRefusal(row, given, input) {
+  const namedApp = own(row, 'namedApp');
+  const chosen = selectionByRule(own(row, 'selection'), given, () => (typeof namedApp === 'function' ? namedApp(input) : null));
+  return chosen.missing ? { refusal: { capability: SELECTION, why: 'which this host did not supply' } } : chosen;
 }
 
 /**
@@ -173,9 +126,10 @@ function own(value, key) {
  * @param {{ id: string }} op
  * @param {unknown} invocation the host's `hooks.invocation`, already read once
  * @param {'local' | 'hosting'} profile
- * @returns {{ refusal: { capability: string, why: string } } | { native: object }}
+ * @param {unknown} [input] the admitted input, read only by an operation that takes no selection (NATIVE_RUNS `selection: 'none'`)
+ * @returns {{ refusal: { capability: string, why: string } } | { invalid: string } | { native: object }}
  */
-function admitNative(op, invocation, profile) {
+function admitNative(op, invocation, profile, input) {
   const row = nativeRun(op.id);
   const read = Object.freeze(Object.fromEntries(INVOCATION_KEYS.map((key) => [key, own(invocation, key)])));
   const host = composeHost(read.ports);
@@ -197,9 +151,9 @@ function admitNative(op, invocation, profile) {
   }
   const absent = RUN_VIEWS.find((name) => !composed.views[name]);
   if (absent) return { refusal: { capability: absent, why: 'which this host did not supply' } };
-  const selection = admitSelection(read.app);
-  if (!selection) return { refusal: { capability: SELECTION, why: 'which this host did not supply' } };
-  return { native: Object.freeze({ operation: op.id, invocation: read, composed, facts, selection }) };
+  const selected = selectionRefusal(row, read.app, input);
+  if (selected.refusal || selected.invalid) return selected;
+  return { native: Object.freeze({ operation: op.id, invocation: read, composed, facts, selection: selected.selection }) };
 }
 
 /**
@@ -212,6 +166,8 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
   const { invocation, composed, facts, selection } = native;
   const row = nativeRun(op.id);
   if (native.operation !== op.id) throw new TypeError(`openNative: the composition was admitted for ${native.operation}, not ${op.id}`);
+  // A run that takes no selection has no binding to hand its reads or its publication (NATIVE_RUNS): refused, nothing opened.
+  if (selection === null) throw new TypeError(`openNative: ${op.id} takes no selection, and a native run without one cannot be opened yet`);
   const views = composed.views;
   const { core } = views.sdk;
   const makeError = (code, message) => new core.SdkError(code, message);
@@ -221,7 +177,8 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     if (views.cancel.isCancelled() === true) throw makeError('CANCELLED', 'The operation was cancelled.');
   };
 
-  // A host that signs its own requests has no tokens port: the run transport refuses it below (HOST_SIGNING_UNSUPPORTED).
+  // A host that signs its own requests has no tokens port, and its run is handed no way to ask for one (transport/host-signed-run.js).
+  const hostSigns = views.http.credentials === 'host';
   let tokens = null;
   if (views.http.credentials === 'engine') {
     const source = composeTokenSource({ tokens: views.http.tokens, clock: views.clock });
@@ -229,7 +186,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     tokens = tokensForCall({ source, cache: makeCache(), makeCache, scope });
   }
   let transport = null;
-  // The reading of an older socket is a LOCAL host's (run-transport.js takeReading): a hosting host's run keeps the engine's own, and copies a failure's answer key by key as its own (`hosted`).
+  // The reading of an older socket is a LOCAL host's (legacy-request.js takeReading): a hosting host's run keeps the engine's own, and copies a failure's answer key by key as its own (`hosted`).
   if (invocation.reading !== undefined && facts.profile !== 'local') throw new TypeError('openNative: only a local host hands the run the reading of its socket');
   const recordLimits = recordLimitsOf(invocation.recordLimits, facts.profile);
   const recordFolder = recordFolderOf(invocation.recordFolder, facts.profile);
@@ -261,7 +218,8 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
     // ENGINE refusal, so it faults the read session like any other (gates/session-fault.js), and it stops the session: every
     // further send is refused at the session's hand-off - the client that asked still holds the bearer it sent before and would
     // sign with it - and the publication is refused. `root` is made below; a token is only ever asked for once a session sends.
-    getToken: (origin, { fresh = false } = {}) => {
+    // A run its host signs is given neither (undefined): it holds no token, so there is none to ask for or to fail.
+    getToken: hostSigns ? undefined : (origin, { fresh = false } = {}) => {
       if (!tokens) return null;
       try {
         return tokens.get(origin, { fresh });
@@ -270,7 +228,7 @@ function openNative({ op, native, input, scope, parseUrl, warn, sdkHost = null }
         throw error;
       }
     },
-    tokenFailure: (origin) => (tokens ? tokens.failure(origin) : null),
+    tokenFailure: hostSigns ? undefined : (origin) => (tokens ? tokens.failure(origin) : null),
     dataverseOrigin,
     target: invocation.target,
     makeError,
@@ -597,4 +555,4 @@ function publishOnCancel(publication, cancel, binding, stopIfCancelled, faultOf)
   });
 }
 
-module.exports = { NATIVE_CAPABILITY_NAMES, admitNative, openNative, withPublication, ownedSuccess, faultFailure };
+module.exports = { NATIVE_CAPABILITY_NAMES, admitNative, openNative, selectionRefusal, withPublication, ownedSuccess, faultFailure };

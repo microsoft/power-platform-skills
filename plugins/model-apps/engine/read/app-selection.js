@@ -17,6 +17,8 @@
 //
 // Unique names and ids compare case-insensitively, as Dataverse matches them (`uniquename eq '...'` finds the app in any case).
 
+const { RECORD_LIMITS } = require('../contract/page-ownership-names.js');
+
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const SELECTION_KEYS = Object.freeze(['uniqueName', 'appId']);
 // A Dataverse unique name is far shorter; the bound only keeps a host's mistake from being carried through the run.
@@ -47,6 +49,28 @@ function admitSelection(value) {
 }
 
 const same = (found, selected) => typeof found === 'string' && found.toLowerCase() === selected.toLowerCase();
+
+// What a native operation's selection rule (native-views.js NATIVE_RUNS `selection`) makes of the host's `app` (`given`, as handed):
+//   'invocation'  the run is bound to the app the host's invocation selects: { selection }, or { missing: true } when it is missing
+//                 or misshapen (native-views.js refuses it as the capability 'selection');
+//   'none'        the operation takes no selection - it reads no app, or names the app in its own input (`namedOf()`: the unique
+//                 name its input names, or null; asked only when an app was handed): { selection: null }. An `app` handed to it is
+//                 never silently ignored: one that is misshapen, or names another app than its input does (or any, when its input
+//                 names none), is { invalid } - INVALID_INPUT at admission, nothing read.
+// Any other rule is the engine's defect.
+const SELECTION_RULES = Object.freeze(['invocation', 'none']);
+function selectionByRule(rule, given, namedOf) {
+  if (!SELECTION_RULES.includes(rule)) throw new TypeError(`a native run's selection is one of ${SELECTION_RULES.join(', ')}`);
+  if (rule === 'invocation') {
+    const selection = admitSelection(given);
+    return selection ? { selection } : { missing: true };
+  }
+  if (given === undefined) return { selection: null };
+  const handed = admitSelection(given);
+  if (handed === null) return { invalid: 'the host selected an app this operation cannot read (it takes no selection, and the one handed is misshapen)' };
+  if (!same(namedOf(), handed.uniqueName)) return { invalid: 'the host selected another app than the one this operation\'s input names (it takes no selection, and never ignores one)' };
+  return { selection: null };
+}
 
 /**
  * One run's binding to an admitted selection (see the header).
@@ -86,4 +110,68 @@ function boundPublish(binding, publish) {
   };
 }
 
-module.exports = { admitSelection, createAppBinding, boundPublish, MAX_UNIQUE_NAME };
+// WHAT ELSE A LOCAL HOST ALONE MAY HAND A NATIVE RUN beside its ports and its selection (../native-views.js, the invocation's
+// `recordLimits`, `recordFolder` and `managed`), each read once as own data and refused from a hosting host.
+// An own data property's value, or undefined: no getter, no trap, nothing inherited.
+function own(value, key) {
+  if (value === null || typeof value !== 'object') return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// The bounds of the run's records listing (contract/page-ownership-names.js RECORD_LIMITS): a hosted runtime's own, always; a LOCAL
+// host may hand its composition's, the four of them as positive whole numbers, which the records view admits a listing by and the
+// reader words a refusal with. The host's store is the one that enforces them: the view only checks no answer exceeds its count.
+function recordLimitsOf(given, profile) {
+  if (given === undefined) return RECORD_LIMITS;
+  if (profile !== 'local') throw new TypeError('openNative: only a local host hands the run its own record limits');
+  const keys = Object.keys(RECORD_LIMITS);
+  // Read once, so a getter cannot answer one number to the check and another to the run.
+  const taken = given && typeof given === 'object' && Object.keys(given).length === keys.length ? Object.fromEntries(keys.map((key) => [key, given[key]])) : null;
+  if (!taken || !keys.every((key) => Number.isSafeInteger(taken[key]) && taken[key] > 0)) {
+    throw new TypeError(`openNative: record limits are exactly ${keys.join(', ')}, each a positive whole number`);
+  }
+  return Object.freeze(taken);
+}
+// The records folder's own name (no path), which a LOCAL host may hand so a refusal can name the folder a maker knows: a hosted
+// runtime's folders are not the maker's to name. A name with a separator or a control character is no folder's own name: refused.
+function recordFolderOf(given, profile) {
+  if (given === undefined) return null;
+  if (profile !== 'local') throw new TypeError('openNative: only a local host names the run\'s records folder');
+  if (typeof given !== 'string' || given.length === 0 || given.length > 255 || /[\\/\u0000-\u001f\u007f-\u009f]/.test(given) || given === '.' || given === '..') {
+    throw new TypeError('openNative: the records folder is named by its own name, with no path');
+  }
+  return given;
+}
+// The explicit managed download's restore, which a LOCAL host may hand (`invocation.managed`, { restore(args) }): it proves what the
+// host's binding store names through the run's own read session and puts it back into the spec. A hosted runtime has no store of
+// the maker's to restore from, so one handed by a hosting host is refused, as is anything that is not such a port.
+function managedPortOf(given, profile) {
+  if (given === undefined) return null;
+  if (profile !== 'local') throw new TypeError('openNative: only a local host hands the run a managed restore');
+  const restore = own(given, 'restore');
+  if (typeof restore !== 'function') throw new TypeError('openNative: a managed restore is { restore(args) }');
+  return Object.freeze({ restore: (args) => Reflect.apply(restore, given, [args]) });
+}
+// What a managed restore answers the engine: the ids it put back into the spec, by inventory class (contract/managed-restore-report.js
+// subtractRestored), copied as strings so nothing of the host's is kept.
+function restoredIdsOf(answer) {
+  const ids = own(answer, 'restoredIds');
+  const out = Object.create(null);
+  for (const kind of ['views', 'charts']) {
+    const list = own(ids, kind);
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) throw new TypeError(`a managed restore answers its restored ${kind} as ids`);
+    out[kind] = Object.freeze([...list]);
+  }
+  return Object.freeze({ restoredIds: Object.freeze(out) });
+}
+
+
+module.exports = {
+  admitSelection, selectionByRule, createAppBinding, boundPublish, MAX_UNIQUE_NAME, own, recordLimitsOf, recordFolderOf, managedPortOf, restoredIdsOf,
+};

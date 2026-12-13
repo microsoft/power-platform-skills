@@ -110,7 +110,7 @@ function requestHttp(transport, { tokens: given } = {}) {
 
 /**
  * How the old client read this transport (host/sdk-http-client.js createAzHttpClient over it), as the run's `reading`
- * (engine/transport/run-transport.js takeReading): the words each failure came with, so a reset or a timeout is diagnosed and sent
+ * (engine/transport/legacy-request.js takeReading): the words each failure came with, so a reset or a timeout is diagnosed and sent
  * again as before; Date.parse; Buffers; a repeated singleton header read as Node merged it; the answer limits
  * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS - passed in, so this port reaches no socket module);
  * and the transport's own `sleep` for each backoff wait, when it has one, as the old client took it.

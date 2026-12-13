@@ -5,7 +5,7 @@
 // read, and checked (engine/tests/hand-off-path.test.js), apart from the scopes, connections and views the run makes.
 
 const L = require('../context/scope-lineage.js');
-const { READS, sameBody, headersChange, portCallChange } = require('./request-snapshot.js');
+const { READS, sameBody, headersChange, portCallChange, HOST_SIGNED } = require('./request-snapshot.js');
 const { MAX_ROUNDS, NON_CONVERGENT, UNSETTLED, unsettled } = require('./leave-loop.js');
 const { holdThrough } = require('./epoch-hold.js');
 const { attemptReply } = require('./effect-handle.js');
@@ -25,12 +25,14 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   // What of `out` (the request as it will leave, `read` its headers read once, canonical, and `headers` normalized) is not
   // what `admission` was admitted as ("its body changed"), or null: its target, its body, its mode (the port reads the
   // answer by it), and its headers held to the admitted and caller's ones for the ADMITTED mode (request-snapshot.js
-  // headersChange) - never the request's own flag, which a wrapper above the fence may set.
+  // headersChange) - never the request's own flag, which a wrapper above the fence may set. An issuance its host signs
+  // (gate-run.js `decisions` with `signing: 'host'`) holds the Authorization to ABSENT (request-snapshot.js HOST_SIGNED).
   function changedFact(admission, out, read, headers) {
     if (String(out.method || '').toUpperCase() !== admission.method || String(out.url) !== admission.url) return 'its target changed';
     if (!sameBody(admission.body, out.body)) return 'its body changed';
     if ((out.binary === true) !== admission.binary) return 'its mode changed';
-    return headersChange(admission.headers, admission.caller, read, headers, admission.body, admission.binary, admission.issued && admission.issued.token);
+    const issued = admission.issued;
+    return headersChange(admission.headers, admission.caller, read, headers, admission.body, admission.binary, issued && Object.hasOwn(issued, 'host') ? HOST_SIGNED : issued && issued.token);
   }
 
   // The run's last checks before a handoff, reading nothing of anyone else's: the attempt the request was admitted in, its
@@ -197,4 +199,22 @@ function createFinalLeave({ currentAttempt, creates, themes, windows, handoffRef
   return Object.freeze({ changedFact, still, commit, rechecked, handedOff, heldLeave, counts });
 }
 
-module.exports = { createFinalLeave };
+// What a connection's `decisions` takes for `signing` (gate-run.js): own data only, so no getter runs and nothing inherited counts -
+// 'engine' when absent (every client the command line makes), or 'host', a read session its host signs outside JavaScript
+// (transport/host-signed-run.js). Anything else is the wiring's mistake and throws.
+function decisionSigning(asked) {
+  const own = Object.getOwnPropertyDescriptor(asked, 'signing');
+  const signing = own === undefined ? 'engine' : own.value;
+  if (signing !== 'engine' && signing !== 'host') throw new TypeError('decisions: signing is \'engine\' or \'host\'');
+  return signing;
+}
+
+// The issuance an attempt's note records (gate-run.js `noteIssued`): a fresh record each time, even for the same token text. A
+// connection its host signs issues only for a null note - `{ host: true }`, whose Authorization the fence holds ABSENT; a token
+// told to it is no one's credential and leaves the admission with none, so nothing it signed can leave. Engine-signed, a token.
+function issuanceOf(signing, token) {
+  if (signing === 'host') return token === null ? Object.freeze({ host: true }) : null;
+  return typeof token === 'string' ? Object.freeze({ token }) : null;
+}
+
+module.exports = { createFinalLeave, decisionSigning, issuanceOf };

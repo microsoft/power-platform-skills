@@ -396,7 +396,11 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // are held separately, in command-module-count.test.js). Every module it requires was already on the route - no stable-identity module.
 // 762 with engine/build/privilege-map.js, the documented all-tables read of which tables each privilege applies to, which admission and
 // the grant boundary both require - no stable-identity module.
-const TODAYS_ROUTE = { modules: 762, sha256: 'e7fda5fb1dbd47d666b83a9f8b1128d0e6d09a4bfdf1f681374d1fb28c93985a' };
+// 764 with engine/ports/http-signed.js and engine/transport/host-signed-run.js, a host-signed read's bound-read and outcome rules and
+// its run's signing judge. Each is reached only by a lazy edge taken for a port whose HOST signs (ports/http.js, legacy-request.js,
+// run-transport.js), so no command-line run loads either (its runtime counts, command-module-count.test.js and the plain download's,
+// are unchanged) - no stable-identity module.
+const TODAYS_ROUTE = { modules: 764, sha256: '8e8f793307a564a79ac48f44f1022eadd4f0707f478896ef89cbfb0dfacf4a4f' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

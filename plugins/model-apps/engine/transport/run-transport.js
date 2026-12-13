@@ -2,9 +2,9 @@
 // The Dataverse transport of ONE run, composed from the invocation's ports with no host API: what the command line builds from
 // Node (scripts/host/node-transport.js for the socket, scripts/host/sdk-http-client.js for the client), built here from
 //   http      the `http` port (engine/ports/http.js), in the 'engine' credential shape and serving the 'dataverse' audience: the
-//             engine signs each send with the token `getToken` gives it. A port in the 'host' shape is refused by name
-//             (SESSION_HOST_SIGNING_UNSUPPORTED): there the host signs, the authorization header is forbidden to the engine, and a
-//             renewal is a `freshCredential` send, which the HTTP client policy (http-client.js) does not make yet. A port that
+//             engine signs each send with the token `getToken` gives it. A port in the 'host' shape signs each send itself; a READ
+//             transport takes one that carries an issuance (HOST-SIGNED READS, host-signed-run.js), and every other is refused by name
+//             (SESSION_HOST_SIGNING_UNSUPPORTED): a write transport, and a host port with no issuance. A port that
 //             does not serve 'dataverse' is refused by name (SESSION_AUDIENCE_UNSERVED);
 //   clock     `now()` for the policy, `sleep(ms, { cancel })` for its waits;
 //   entropy   `bytes(4)` read as a number in [0, 1) for the backoff's jitter;
@@ -63,7 +63,7 @@
 // composes it (no reading) and the download's older one (nodeTransport under createAzHttpClient), on the same answers from a
 // loopback socket: the throttle budget, the date reader, a repeated singleton header, the hosted answer limits and
 // maxResponseBytes, a reset read not resent (no host words, so a failure the port decided alone), a local failure's words, and a
-// file's bytes as a Uint8Array. A LOCAL host hands in its `reading` (takeReading, below), and then there is none: the same test
+// file's bytes as a Uint8Array. A LOCAL host hands in its `reading` (legacy-request.js takeReading), and then there is none: the same test
 // holds the download's run, as scripts/host/app-read-download.js composes it, to the older transport case for case.
 
 const { takeHttp } = require('../ports/http.js');
@@ -74,7 +74,7 @@ const { scopeOf, transferRequestScope } = require('../context/request-scope.js')
 const { parseHttpDate } = require('../support/time.js');
 const { pathOnly } = require('../support/readonly-operations.js');
 const { scrub, MIN_SCRUBBED_TOKEN_LENGTH } = require('../support/token-scrub.js');
-const { createLegacyRequest } = require('./legacy-request.js');
+const { createLegacyRequest, takeReading, READING_ANSWER } = require('./legacy-request.js');
 const { createWorkflowEffectKit } = require('../context/workflow-effect-gate.js');
 const { sha256Hex } = require('../support/sha256.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
@@ -93,6 +93,8 @@ const DISPATCH_UNOBSERVED = 'SESSION_DISPATCH_UNOBSERVED';
 const SESSION_CLOSED = 'SESSION_CLOSED';
 const CANCEL_LISTENER_FAILED = 'SESSION_CANCEL_LISTENER_FAILED';
 const UNSUBSCRIBE_FAILED = 'SESSION_UNSUBSCRIBE_FAILED';
+const SIGNER_BINDING_MISMATCH = 'SESSION_SIGNER_BINDING_MISMATCH';
+const REAUTH_REQUIRED = 'SESSION_REAUTH_REQUIRED';
 // 2^32: four random bytes read as an unsigned integer, divided by this, is a number in [0, 1).
 const UINT32_RANGE = 0x100000000;
 const THROTTLE_MEMBERS = ['fits', 'spend', 'announce', 'decline', 'note'];
@@ -150,32 +152,6 @@ function authorizationOf(headers) {
   return { count: names.length, value: names.length === 1 ? headers[names[0]] : undefined };
 }
 
-// What a LOCAL host hands the run so that its client reads, waits and resends as the client of the host's older socket did
-// (scripts/host/node-transport.js NODE_SOCKET_READING, scripts/host/request-http.js requestReading): the answer shape's options
-// (legacy-request.js: the words the socket gave a failure, the header view and merge, the singleton reading, the answer limits,
-// the text and the bytes), the client's date reader for a Retry-After, `sleep(ms)`, the backoff wait of a caller's
-// own transport, and `describeTokenFailure(origin, kind)`, the words that client said for a token it could not get, from the kind
-// of failure the run's token source named (a slow Azure CLI, a missing one: host/node/engine-node-tokens.js tokenFailureText), or null
-// for the client's own words. Every member is optional and read once, as own data; an unknown one is refused, so nothing is handed in unread.
-// How a throttle is waited out is not the reading's: it is each session's gated setting (openSession below), chosen per operation
-// and profile by the read policy (read-policy.js SESSION_SETTINGS), so one mechanism decides it.
-const READING_FUNCTIONS = Object.freeze(['describeFailure', 'answerHeaderView', 'mergeAnswerHeaders', 'decodeText', 'encodeText', 'toHostBytes', 'parseDate', 'sleep', 'describeTokenFailure']);
-const READING_ANSWER = Object.freeze(['describeFailure', 'answerHeaderView', 'mergeAnswerHeaders', 'decodeText', 'encodeText', 'toHostBytes', 'singletons', 'answerLimits']);
-const READING_KEYS = Object.freeze([...READING_FUNCTIONS, 'singletons', 'answerLimits']);
-function takeReading(reading) {
-  if (reading === undefined) return null;
-  if (reading === null || typeof reading !== 'object' || Array.isArray(reading)) throw new TypeError('createRunTransport: reading is an object');
-  const taken = {};
-  for (const name of Reflect.ownKeys(reading)) {
-    if (!READING_KEYS.includes(name)) throw new TypeError(`createRunTransport: reading has a member this transport does not know (${String(name)})`);
-    const descriptor = Object.getOwnPropertyDescriptor(reading, name);
-    if (!('value' in descriptor)) throw new TypeError(`createRunTransport: reading.${name} is not plain data`);
-    if (READING_FUNCTIONS.includes(name) && typeof descriptor.value !== 'function') throw new TypeError(`createRunTransport: reading.${name} is a function`);
-    taken[name] = descriptor.value;
-  }
-  return Object.freeze(taken);
-}
-
 // A run host's ONE workflow effect kit (engine/build/run-settlements.js `effectGates`), when it hands it: its store gate maker read
 // once, as own data or not, and called on the holder it was read from. Without one, the transport makes a kit of its own, as before.
 function takeEffectGates(effectGates) {
@@ -205,12 +181,12 @@ function backoffUntilClosed(sleep, ms, signal) {
 
 /**
  * @param {object} parts
- * @param {object} parts.http       the `http` port, 'engine' credentials, serving the 'dataverse' audience
+ * @param {object} parts.http       the `http` port, 'engine' credentials, serving the 'dataverse' audience (or HOST-SIGNED READS)
  * @param {object} parts.clock      the clock port
  * @param {object} parts.entropy    the entropy port
  * @param {object} parts.url        the url port
  * @param {object} parts.cancel     the invocation's cancel signal
- * @param {(origin: string, options?: { fresh?: boolean }) => string | null} parts.getToken
+ * @param {(origin: string, options?: { fresh?: boolean }) => string | null} [parts.getToken] none if the host signs
  * @param {(origin: string) => string | null} [parts.tokenFailure] the kind of the last failure to get a token for the origin, which
  *   a reading's describeTokenFailure words
  * @param {(text: string) => string | null} parts.dataverseOrigin
@@ -239,11 +215,16 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   // is made from these captures. A port a session re-read later could have changed under the run, and a service missing a method
   // would only fail inside openSession - after the root opened storage and the session subscribed to the run's cancel signal.
   const taken = takeHttp(parts && parts.http);
-  if (taken.port && taken.port.credentials === 'host') {
+  // A host port of a READ transport carrying its own issuance is a run its host signs (host-signed-run.js, loaded only for one); every
+  // other host port is refused as it always was, before anything else.
+  const hostSigns = Boolean(taken.port && taken.port.credentials === 'host' && !writes && Object.hasOwn(taken.port, 'issuance'));
+  const signer = hostSigns ? require('./host-signed-run.js') : null;
+  if (taken.port && taken.port.credentials === 'host' && !hostSigns) {
     throw makeError(HOST_SIGNING_UNSUPPORTED, 'This host signs its own requests, which the engine\'s Dataverse transport does not support yet; nothing was sent.');
   }
   if (!taken.port) throw new TypeError(`createRunTransport: http is not an http port (${taken.problems.map((p) => `${p.code} ${p.at}`).join(', ')})`);
   const http = taken.port;
+  const tokenOf = hostSigns ? signer.hostTokenGetter(http.issuance, getToken) : getToken;
   const urlTaken = takeUrl(parts.url);
   if (!urlTaken.port || urlTaken.problems.length) throw new TypeError(`createRunTransport: url is not a url port (${urlTaken.problems.map((p) => `${p.code} ${p.at}`).join(', ')})`);
   const url = urlTaken.port;
@@ -251,7 +232,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   if (!cancelTaken.port || cancelTaken.problems.length) throw new TypeError('createRunTransport: cancel is required');
   const cancel = cancelTaken.port;
   for (const [name, ok] of [['clock', clock && typeof clock.now === 'function' && typeof clock.sleep === 'function'], ['entropy', entropy && typeof entropy.bytes === 'function'],
-    ['getToken', typeof getToken === 'function'], ['dataverseOrigin', typeof dataverseOrigin === 'function']]) {
+    ['getToken', typeof tokenOf === 'function'], ['dataverseOrigin', typeof dataverseOrigin === 'function']]) {
     if (!ok) throw new TypeError(`createRunTransport: ${name} is required`);
   }
   if (!http.audiences.includes('dataverse')) {
@@ -259,13 +240,14 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   }
   const origin = typeof parts.target === 'string' ? dataverseOrigin(parts.target) : null;
   if (typeof origin !== 'string' || !origin) throw makeError(TARGET_UNPINNED, 'The run is not pinned to a Dataverse environment; nothing was opened.');
+  const host = hostSigns ? signer.bindHostSigning(http.issuance, origin, makeError, { foreign: SIGNATURE_FOREIGN, mismatch: SIGNER_BINDING_MISMATCH, reauth: REAUTH_REQUIRED }) : null;
   // Checked now, so a broken port fails the run here and not inside a session.
   const reading = takeReading(parts.reading);
   if (reading && reading.answerLimits !== undefined && answerLimits !== undefined) throw new TypeError('createRunTransport: answerLimits is given once, as a part or in the reading');
   const answerOptions = { ...(answerLimits ? { answerLimits } : {}) };
   for (const name of READING_ANSWER) if (reading && reading[name] !== undefined) answerOptions[name] = reading[name];
   const readings = new WeakMap(); // each attempt's ONE reading, the drain's and its request's alike (legacy-request.js readingOf)
-  const reader = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel, ...answerOptions }, readings);
+  const reader = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel, ...answerOptions, ...(hostSigns ? { signing: host.refusal } : {}) }, readings);
   const throttle = parts.throttle === undefined ? makeThrottleBudget({ warn: parts.warn }) : parts.throttle;
   if (!THROTTLE_MEMBERS.every((name) => throttle && typeof throttle[name] === 'function')) throw new TypeError('createRunTransport: throttle is a throttle budget (throttle-budget.js)');
   const observers = Object.freeze([...(parts.onDispatch || [])]);
@@ -323,10 +305,10 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     }
     : null;
   const clientOver = ({ request, sleep, noteToken, hooks = {}, resendSafeReads = false, throttleBudget = true }, noteParsed = null) => createHttpClient(origin, {
-    request, getToken, now: () => clock.now(), random, sleep, parseDate, dataverseOrigin, url, noteToken,
+    request, getToken: tokenOf, now: () => clock.now(), random, sleep, parseDate, dataverseOrigin, url, noteToken,
     ...(throttleBudget ? { throttle } : {}), ...(reading && reading.toHostBytes ? { toHostBytes: reading.toHostBytes } : {}),
     ...(tokenFailureMessage ? { tokenFailureMessage } : {}), ...hooks,
-  }, ...(resendSafeReads || noteParsed || hosted === true ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}), ...(hosted === true ? { ownKeyCopies: true } : {}) }] : []));
+  }, ...(resendSafeReads || noteParsed || hosted === true || hostSigns ? [{ resendSafeReads, ...(noteParsed ? { noteParsed } : {}), ...(hosted === true ? { ownKeyCopies: true } : {}), ...(hostSigns ? { hostSigned: true } : {}) }] : []));
 
   // A session's gate (a gate run's connection of role 'dataverse', engine/gates/gate-run.js), taken before anything of the session
   // is opened: its two members read once as own data, its decisions made here with the no-effect screen and the session's
@@ -342,7 +324,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     // A connection issued for this run only, taken once for this transport's role (gate-binding.js): its decisions and handoff check are the
     // issuing run's own, never members read off the object handed here.
     const { decisions, handoffCheck, front } = gateBinding.take(gate, role);
-    const asked = { workflowEffectGate: shared !== null ? shared : effectGateOf({ store }), ...(sendOnce ? { sendOnce } : {}), ...(role === 'dataverse' ? { themeReads: { makeError } } : {}) };
+    const asked = { workflowEffectGate: shared !== null ? shared : effectGateOf({ store }), ...(sendOnce ? { sendOnce } : {}), ...(role === 'dataverse' ? { themeReads: { makeError } } : {}), ...(hostSigns ? { signing: 'host' } : {}) };
     const decided = Reflect.apply(decisions, gate, [asked]);
     if (decided === null || typeof decided !== 'object') throw new TypeError('openSession: the gate decided no hooks');
     // Every own key, enumerable or not: a hidden or symbol-keyed extra is a hook this transport does not know.
@@ -399,11 +381,12 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     // A write connection's settings count only as minted by openWriteSession (below): no object a caller hands is one.
     const write = writings.has(writing) ? writing : undefined;
     if (write !== undefined && gate === undefined) throw new TypeError('openWriteSession: a write connection is a gated session; give the gate too');
+    const admitImage = hostSigns ? signer.admitImageOf(settings, gate) : null;
     // The session's own cancel signal: cancelled by the run's, and by close(). The port and every backoff wait listen to it, so a
     // closed session has nothing left waiting to send. Made (with the session's request over the port) before the gate is
     // taken, which captures the request's send of a prepared call; neither sends, subscribes or reads anything until used.
     const life = createCancelController();
-    const legacy = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel: life.signal, ...answerOptions }, readings);
+    const legacy = createLegacyRequest({ http, deadlineMs, maxResponseBytes, cancel: life.signal, ...answerOptions, ...(hostSigns ? { signing: host.refusal } : {}) }, readings);
     const gated = gate === undefined ? null : takeGate(gate, admitCall, sink, legacy.sendPrepared, write);
     // A gated read session's record of what its client's JSON.parse made (support/clone.js, PARSED HERE), for its facade's raw reads
     // (gates/session-root.js); its marker goes to `clientOver` by position, never as a field one could inherit. Writes mark nothing.
@@ -430,14 +413,17 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     };
     const tell = (req, error) => { if (sink) sink(scopeOf(req), error); return Promise.reject(error); };
     const refused = (req, code, message) => tell(req, makeError(code, message));
-    const unsigned = (auth, bearer) => auth.count !== 1 || bearer === null || auth.value !== `Bearer ${bearer}`;
+    // One named arrow, so the path to the port reads it as the session's own pure code (hand-off-path.test.js `holds`).
+    const unsigned = (auth, bearer) => (hostSigns ? auth.count !== 0 : auth.count !== 1 || bearer === null || auth.value !== `Bearer ${bearer}`);
+    const FOREIGN = hostSigns ? signer.FOREIGN_MESSAGE : 'The request did not carry exactly the engine\'s own signature; nothing was sent.';
 
     function request(req) {
       if (closed) return refused(req, SESSION_CLOSED, 'This session was closed; nothing was sent.');
+      if (hostSigns && host.ended) return refused(req, SESSION_CLOSED, signer.ENDED_MESSAGE);
       const snap = snapshotSend(req);
       if (!snap) return refused(req, SIGNATURE_FOREIGN, 'A request header was not plain text; nothing was sent.');
       const auth = authorizationOf(snap.headers);
-      if (unsigned(auth, bearerOf(req))) return refused(req, SIGNATURE_FOREIGN, 'The request did not carry exactly the engine\'s own signature; nothing was sent.');
+      if (unsigned(auth, bearerOf(req))) return refused(req, SIGNATURE_FOREIGN, FOREIGN);
       if (gated) return gatedSend(req, snap);
       try {
         admitSend(scopeOf(req), { method: snap.method, url: snap.url, headers: snap.headers, body: snap.body });
@@ -464,7 +450,8 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
     // changed refuses the write it was told of (a read is not asked again: its order is app.read's). `holds(prepared)`, asked in the gate's block
     // of checks after every callback (the gate's rechecks included), is its pure reads: the session open, and the prepared
     // call signed exactly with the bearer the client was issued for this request's attempt. Each throws its refusal; the gate books nothing.
-    function finalWord(req) {
+    // A run its host signs: `asks` ends by judging the IMAGE its port is handed for `prepared` (host-signed-run.js: why not `holds`).
+    function finalWord(req, prepared) {
       // The bearer issued for this request, read now, before any callback: `holds` reads nothing but owned data.
       const bearer = bearerOf(req);
       const asks = (facts) => {
@@ -475,11 +462,13 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         } catch {
           throw makeError(DISPATCH_UNOBSERVED, 'A dispatch observer failed, so the request was not sent.');
         }
+        if (hostSigns) host.judge(legacy.imageFor(prepared), (image) => admitImage(scopeOf(req), image));
       };
       const decides = (facts) => { admitSend(scopeOf(req), facts); };
       const holds = (prepared) => {
         if (closed || life.signal.isCancelled()) throw makeError(SESSION_CLOSED, 'This session was closed; nothing was sent.');
-        if (unsigned(authorizationOf(prepared.headers), bearer)) throw makeError(SIGNATURE_FOREIGN, 'The request did not carry exactly the engine\'s own signature; nothing was sent.');
+        if (hostSigns && host.ended) throw makeError(SESSION_CLOSED, signer.ENDED_MESSAGE);
+        if (unsigned(authorizationOf(prepared.headers), bearer)) throw makeError(SIGNATURE_FOREIGN, FOREIGN);
       };
       return Object.freeze({ asks, decides, holds });
     }
@@ -506,7 +495,8 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         return Promise.reject(error);
       }
       try {
-        return decided.leave(prepared, finalWord(req));
+        const left = decided.leave(prepared, finalWord(req, prepared));
+        return hostSigns ? host.leave(left, (error) => tell(req, error)) : left;
       } catch (error) {
         return tell(req, error);
       }
@@ -602,7 +592,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
   const tokenCount = () => tokens.size;
   // `settledOf(outcome, call)`: how the attempt `call` settled, by the ONE reading its session's request reads too (legacy-request.js
   // readingOf) - a write root's drain judges a send it found in flight by it, never otherwise than its consumer did.
-  return Object.freeze(writes ? { origin, throttle, claimGateIssuer, redact, tokenCount, openWriteSession: deferGate === undefined ? openWriteSession : openBuildSession, settledOf: reader.settledOf } : { origin, throttle, openSession, claimGateIssuer, redact, tokenCount });
+  return Object.freeze(writes ? { origin, throttle, claimGateIssuer, redact, tokenCount, openWriteSession: deferGate === undefined ? openWriteSession : openBuildSession, settledOf: reader.settledOf } : { origin, throttle, openSession, claimGateIssuer, redact, tokenCount, ...(hostSigns ? { signing: host.signing } : {}) });
 }
 
 // The run transport of a read operation (its sessions are opened by openSession alone), and of a write operation's root
@@ -652,5 +642,5 @@ function createBuildWriteTransport(parts, deferGate) {
 
 module.exports = {
   createRunTransport, createWriteTransport, createTeardownWriteTransport, createBuildWriteTransport, HOST_SIGNING_UNSUPPORTED, AUDIENCE_UNSERVED, TARGET_UNPINNED, SIGNATURE_FOREIGN, DISPATCH_UNOBSERVED, SESSION_CLOSED,
-  CANCEL_LISTENER_FAILED, UNSUBSCRIBE_FAILED,
+  CANCEL_LISTENER_FAILED, UNSUBSCRIBE_FAILED, SIGNER_BINDING_MISMATCH, REAUTH_REQUIRED,
 };

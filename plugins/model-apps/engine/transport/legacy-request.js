@@ -41,7 +41,7 @@
 // its words are the socket's own (answer-evidence.js): the policy's retry loops read it, so a failure the port decided alone is
 // not re-sent as if Node had reported it.
 
-const { takeHttp, takeHttpOutcome, answerLimits, SINGLETON_HEADERS, readSingletonHeader } = require('../ports/http.js');
+const { takeHttp, takeHttpOutcome, answerLimits, SINGLETON_HEADERS, readSingletonHeader, takeBoundRead, takeBoundOutcome } = require('../ports/http.js');
 const { createCancelController } = require('../ports/cancel.js');
 const { isBytes, bytesView } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
@@ -65,6 +65,7 @@ const GENERIC_WORDS = Object.freeze({
   cancelled: Object.freeze({ error: 'The request was cancelled' }),
   'refused-url': Object.freeze({ error: 'The request was refused: its URL is not one this client may send to' }),
   'no-credential': Object.freeze({ error: 'The request was not sent: no credential' }),
+  'binding-mismatch': Object.freeze({ error: 'The request was not sent: the credential is not the one this run was admitted with' }),
   other: Object.freeze({ error: 'The request failed' }),
 });
 // A complete reply that repeats a singleton header with values that differ (see the header).
@@ -127,6 +128,8 @@ function mergedHeaders(headers) {
  *   answered, null for the outcome's own
  * @param {(headers: Record<string, string[]>) => Record<string, string | string[]>} [host.mergeAnswerHeaders] the reply's headers
  *   merged as the host's older socket merged them (see the header); mergedHeaders when absent, or when it gives no object
+ * @param {(kind: 'binding-mismatch' | 'reauth', why: string) => Error} [host.signing] given exactly for a host-signing port that
+ *   carries an issuance (see `signing` below): the maker of a host-signed read's typed refusals
  * @returns {(opts: { url: string, method?: string, headers?: object, body?: string | Uint8Array | null, includeHeaders?: boolean,
  *   timeout?: number, binary?: boolean }) => Promise<object>} with `prepare`, `sendPrepared` and `settledOf(outcome)`: how one
  *   port outcome settled as this request reads it - 'reply', 'not-sent' or 'unknown' (see `settledOf`)
@@ -156,6 +159,17 @@ function createLegacyRequest(host, shared) {
   // its drain reader and its sessions' requests share each attempt's reading), else this request's own.
   const readings = shared instanceof WeakMap ? shared : new WeakMap();
   const governedCalls = new WeakSet(); // the port calls whose headers are marked (portCall)
+  // HOST-SIGNED READS (engine/ports/http.js, the header): a 'host' port that carries an issuance signs every read itself, outside
+  // JavaScript. Such a request is made with `signing(kind, why)`, read once as an own data property, the run transport's maker of
+  // its typed refusals - 'binding-mismatch' (the credential the host signed with, or would have, is not the issuance's) and
+  // 'reauth' (a 401: terminal, never signed again) - and sends only PREPARED calls, each as the BOUND READ the port takes for an
+  // issuance (ports/http-signed.js, loaded only for such a request). A request over any other port takes no `signing`, and is
+  // exactly what it always was.
+  const signingOwn = host !== null && typeof host === 'object' ? Object.getOwnPropertyDescriptor(host, 'signing') : undefined;
+  const signed = port.credentials === 'host' && Object.hasOwn(port, 'issuance');
+  if (signingOwn !== undefined && !('value' in signingOwn && typeof signingOwn.value === 'function')) throw new TypeError('createLegacyRequest: signing is a function');
+  if ((signingOwn !== undefined) !== signed) throw new TypeError('createLegacyRequest: signing is given exactly for a host-signing port that carries an issuance');
+  const refuse = signed ? signingOwn.value : null;
 
   // The reply's headers merged: the host's merge when it gives an object, else mergedHeaders.
   function merged(headers) {
@@ -233,24 +247,39 @@ function createLegacyRequest(host, shared) {
   // reads this one result, kept by the attempt's port call (`readings`, shared by every request of one transport): a host
   // outcome that answers differently each time it is read (a proxy whose keys or descriptors change) cannot tell the request one
   // thing and the drain another. A reading is kept for the very outcome it read; a call is one attempt (portCall makes a fresh
-  // one per send, a prepared one is sent once).
+  // one per send, a prepared one is sent once). A host-signed attempt's reading may be its `refusal` instead (signedReading).
   function readingOf(raw, call) {
     const kept = call !== null && typeof call === 'object' ? readings.get(call) : undefined;
     if (kept !== undefined && kept.raw === raw) return kept.reading;
-    const read = takeHttpOutcome(raw, limits);
+    const reading = signed ? signedReading(raw) : plainReading(raw, takeHttpOutcome(raw, limits));
+    if (call !== null && typeof call === 'object') readings.set(call, { raw, reading });
+    return reading;
+  }
+  function plainReading(raw, read) {
     let reading = { outcome: read.value };
     if (read.value !== null && read.value.kind === 'reply') {
       const headers = headerView(raw) || read.value.headers;
       reading = { outcome: read.value, headers, single: singletons === 'as-node-merged' ? {} : typedSingletons(headers) };
     }
-    if (call !== null && typeof call === 'object') readings.set(call, { raw, reading });
     return reading;
+  }
+  // A host-signed attempt's reading: the host's outcome is read ONCE, by ports/http-signed.js takeBoundOutcome alone - its envelope
+  // captured and judged against the run's issuance before its headers or body are read, then its payload taken into an owned
+  // snapshot the port contract's parser reads. Only that OWNED outcome is read from here on, by this request and by the host's
+  // hooks (answerHeaderView here, describeFailure in answerOf: its `source`); `raw` is never handed to either again. A refusal is
+  // `{ refusal }`: a mismatch, missing evidence or an outcome a bound read's port never answers ends the run
+  // SIGNER_BINDING_MISMATCH, any 401 ends it REAUTH_REQUIRED (answerOf).
+  function signedReading(raw) {
+    const taken = takeBoundOutcome(raw, port.issuance, limits);
+    if (taken.refusal !== undefined) return { refusal: taken.refusal };
+    return { ...plainReading(taken.outcome, { value: taken.outcome }), source: taken.outcome };
   }
 
   // The answer to one port outcome, `flags` the request's `binary` and `includeHeaders` (read once the outcome is in, as
   // makeRequest read them).
   function answerOf(raw, flags, call) {
-    const { outcome, headers, single } = readingOf(raw, call);
+    const { outcome, headers, single, refusal, source = raw } = readingOf(raw, call);
+    if (refusal !== undefined) throw refuse(refusal.kind, refusal.why);
     // An outcome that breaks the port's contract proves nothing about its dispatch: it is read as one decided after it.
     if (outcome === null) return stampAnswerEvidence({ error: GENERIC_WORDS.other.error }, { kind: 'no-answer', cause: 'other', phase: 'before-headers', diagnosed: false });
     if (outcome.kind === 'reply') {
@@ -265,7 +294,7 @@ function createLegacyRequest(host, shared) {
       if (outcome.status === 429 && governedCalls.has(call)) stampRetryAfter(answer, Object.prototype.hasOwnProperty.call(outcome.headers, 'retry-after') ? outcome.headers['retry-after'] : []);
       return answer;
     }
-    const { words, diagnosed } = wordsOf(raw, outcome);
+    const { words, diagnosed } = wordsOf(source, outcome);
     const answer = outcome.phase === 'during-body'
       ? { ...words, incompleteResponse: true, ...(outcome.status !== undefined ? { statusCode: outcome.status } : {}) }
       : words;
@@ -275,6 +304,7 @@ function createLegacyRequest(host, shared) {
   // ONE attempt: the port is entered in the caller's turn (an async function runs to its first await), so nothing runs between
   // the caller's last word and the send.
   async function sendCall(call, flags) {
+    // A host-signed send that REJECTS is ended by its run (host-signed-run.js `leave`), never read here.
     return answerOf(await port.send(call), flags, call);
   }
 
@@ -298,17 +328,47 @@ function createLegacyRequest(host, shared) {
     const view = Object.freeze({
       method: call.method, url: call.url, headers: Object.freeze(headers), ...(call.body !== undefined ? { body: new Uint8Array(call.body) } : {}),
     });
-    prepared.set(view, { call, flags: Object.freeze({ binary: options.binary, includeHeaders: options.includeHeaders }) });
+    prepared.set(view, { call, flags: Object.freeze({ binary: options.binary, includeHeaders: options.includeHeaders }), ...(signed ? { image: boundImage(imageOf(call)) } : {}) });
     return view;
+  }
+  // The BOUND READ a host-signed read hands its port (ports/http-signed.js, the header): the prepared call plus the issuance it is
+  // sent for, its headers as frozen [name, value] pairs in Node's order (a list's values one pair each, in order). Made from the
+  // call alone, never from a caller's object, then taken by the one taker of a bound read (`boundImage`): what is held, judged by
+  // the session's read policy (read-policy.js `admitImage`) and handed to the port is that one owned snapshot. A body or a method
+  // other than GET is carried into the image as it is, so the taker refuses it and the policy refuses the image as it stands,
+  // rather than this file quietly dropping it.
+  function imageOf(call) {
+    const tuples = [];
+    for (const name of Object.keys(call.headers)) {
+      const value = call.headers[name];
+      for (const line of Array.isArray(value) ? value : [value]) tuples.push(Object.freeze([name, line]));
+    }
+    return Object.freeze({
+      issuanceId: port.issuance.issuanceId, method: call.method, url: call.url, headers: Object.freeze(tuples),
+      ...(call.body !== undefined ? { body: new Uint8Array(call.body) } : {}),
+      audience: call.audience, deadlineMs: call.deadlineMs, ...(call.idleMs !== undefined ? { idleMs: call.idleMs } : {}),
+      maxResponseBytes: call.maxResponseBytes, cancel: call.cancel,
+    });
+  }
+  const boundImage = (image) => { const taken = takeBoundRead(image, { issuanceId: port.issuance.issuanceId }); return taken.ok ? taken.read : image; };
+  // The image a view stands for, for the session's judgement of it before the send (run-transport.js `judgeImage`); null for a
+  // view this request did not prepare host-signed, or one already sent.
+  function imageFor(view) {
+    const held = prepared.get(view);
+    return held !== undefined && held.image !== undefined ? held.image : null;
   }
   function sendPrepared(view) {
     const held = prepared.get(view);
     if (!held) return Promise.reject(new TypeError('sendPrepared: not a call this request prepared, or one already sent'));
     prepared.delete(view);
-    return sendCall(held.call, held.flags);
+    // ONE sender for both: a host-signed read hands its port the bound read, every other the call (its outcome's envelope is judged
+    // before anything else of it is read: signedReading).
+    return sendCall(signed ? held.image : held.call, held.flags);
   }
 
   async function request(opts) {
+    // A host-signed request is sent only as a prepared image, held by its session's gate and read policy first.
+    if (signed) throw new TypeError('request: a host-signed read is sent only as a prepared call');
     const options = opts || {};
     const call = portCall(options);
     return answerOf(await port.send(call), options, call);
@@ -318,14 +378,43 @@ function createLegacyRequest(host, shared) {
   // every other - no answer, a reply whose singleton headers it cannot read, an outcome that breaks the port's contract. A write
   // root's drain judges a send it found in flight by this (write-root.js).
   function settledOf(raw, call = null) {
-    const { outcome, single } = readingOf(raw, call);
-    if (outcome === null) return 'unknown';
+    const { outcome, single, refusal } = readingOf(raw, call);
+    if (refusal !== undefined || outcome === null) return 'unknown';
     if (outcome.kind === 'not-sent') return 'not-sent';
     if (outcome.kind !== 'reply') return 'unknown';
     return single !== null ? 'reply' : 'unknown';
   }
-  Object.defineProperties(request, { prepare: { value: prepare }, sendPrepared: { value: sendPrepared }, settledOf: { value: settledOf } });
+  Object.defineProperties(request, { prepare: { value: prepare }, sendPrepared: { value: sendPrepared }, settledOf: { value: settledOf }, imageFor: { value: imageFor } });
   return request;
 }
 
-module.exports = { createLegacyRequest, mergedHeaders, requestHeaders, GENERIC_WORDS, DEFAULT_IDLE_MS, SINGLETON_READINGS };
+// The run transport's `reading` (run-transport.js `parts.reading`): taken once, when the transport is made, and handed to each of
+// its requests as their answer options (READING_ANSWER).
+//
+// What a LOCAL host hands the run so that its client reads, waits and resends as the client of the host's older socket did
+// (scripts/host/node-transport.js NODE_SOCKET_READING, scripts/host/request-http.js requestReading): the answer shape's options
+// (legacy-request.js: the words the socket gave a failure, the header view and merge, the singleton reading, the answer limits,
+// the text and the bytes), the client's date reader for a Retry-After, `sleep(ms)`, the backoff wait of a caller's
+// own transport, and `describeTokenFailure(origin, kind)`, the words that client said for a token it could not get, from the kind
+// of failure the run's token source named (a slow Azure CLI, a missing one: host/node/engine-node-tokens.js tokenFailureText), or null
+// for the client's own words. Every member is optional and read once, as own data; an unknown one is refused, so nothing is handed in unread.
+// How a throttle is waited out is not the reading's: it is each session's gated setting (run-transport.js openSession), chosen per operation
+// and profile by the read policy (read-policy.js SESSION_SETTINGS), so one mechanism decides it.
+const READING_FUNCTIONS = Object.freeze(['describeFailure', 'answerHeaderView', 'mergeAnswerHeaders', 'decodeText', 'encodeText', 'toHostBytes', 'parseDate', 'sleep', 'describeTokenFailure']);
+const READING_ANSWER = Object.freeze(['describeFailure', 'answerHeaderView', 'mergeAnswerHeaders', 'decodeText', 'encodeText', 'toHostBytes', 'singletons', 'answerLimits']);
+const READING_KEYS = Object.freeze([...READING_FUNCTIONS, 'singletons', 'answerLimits']);
+function takeReading(reading) {
+  if (reading === undefined) return null;
+  if (reading === null || typeof reading !== 'object' || Array.isArray(reading)) throw new TypeError('createRunTransport: reading is an object');
+  const taken = {};
+  for (const name of Reflect.ownKeys(reading)) {
+    if (!READING_KEYS.includes(name)) throw new TypeError(`createRunTransport: reading has a member this transport does not know (${String(name)})`);
+    const descriptor = Object.getOwnPropertyDescriptor(reading, name);
+    if (!('value' in descriptor)) throw new TypeError(`createRunTransport: reading.${name} is not plain data`);
+    if (READING_FUNCTIONS.includes(name) && typeof descriptor.value !== 'function') throw new TypeError(`createRunTransport: reading.${name} is a function`);
+    taken[name] = descriptor.value;
+  }
+  return Object.freeze(taken);
+}
+
+module.exports = { createLegacyRequest, mergedHeaders, requestHeaders, takeReading, GENERIC_WORDS, DEFAULT_IDLE_MS, SINGLETON_READINGS, READING_ANSWER };

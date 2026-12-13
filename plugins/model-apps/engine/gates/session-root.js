@@ -73,7 +73,7 @@ const { takeCancel } = require('../ports/cancel.js');
 const { takeClock } = require('../ports/clock.js');
 const { missingAtAdmission } = require('../ports/requirements.js');
 const { guardWorkspaceStorage } = require('../transport/workspace-storage-guard.js');
-const { createReadPolicy } = require('../transport/read-policy.js');
+const { createReadPolicy, signingOf } = require('../transport/read-policy.js');
 const { createCheckedTransport, readOnlyFacade, OPERATION_SURFACES, THEMED_READ_SURFACE, MANAGED_READ_SURFACE, SESSION_CLOSED, recordOf } = require('../transport/read-only-session.js');
 const { admitDeclaration, SESSION_ROOT_CODES: CODES } = require('./session-admission.js');
 const { createGateRun } = require('./gate-run.js');
@@ -175,7 +175,7 @@ function createSessionRoot(parts) {
   const storage = ports.storage.port;
   const cancel = ports.cancel.port;
   const clock = ports.clock.port;
-  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed });
+  const policy = createReadPolicy({ origin: transport.origin, makeError, operation, profile, managed, signing: signingOf(transport) });
   const surface = managed ? MANAGED_READ_SURFACE : OPERATION_SURFACES[operation]; // managed: a local app.read's only (the policy throws else)
   // Kept past `run`: a call after close still faults what is published. Sealed by the cancel (session-fault.js).
   const fault = createSessionFault({ sealed: () => cancel.isCancelled() === true });
@@ -309,7 +309,7 @@ function createSessionRoot(parts) {
         admitCall: policy.admitCall, gate: record.gateRun.connection('dataverse'),
         refused: sink,
         report: (entry) => leak({ family: record.name, step: `transport.${entry.step}`, code: entry.code, because: entry.because }),
-      }, { resendSafeReads: policy.resendSafeReads, throttleBudget: policy.throttleBudget });
+      }, { resendSafeReads: policy.resendSafeReads, throttleBudget: policy.throttleBudget, ...(policy.admitImage ? { admitImage: policy.admitImage } : {}) });
       record.checked = createCheckedTransport(record.session.client, { makeError, policy, refusedRead: record.gateRun.refusedRead, refused: sink, entry: record.gateRun.entryRefusal });
       if (stopIfCancelled()) return;
       // The run's root view, made before the SDK it will see: a read the run makes before there is an SDK (`prepare`) goes out

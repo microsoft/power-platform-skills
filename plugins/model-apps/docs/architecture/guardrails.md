@@ -812,7 +812,10 @@ the baseline all name the bound app. Pinned by `engine/tests/app-read-op.test.js
 
 The second is `app.teardown.plan` (`engine/operations/app-teardown-plan.js`), the preview of what a teardown would remove.
 Each native operation is handed its own row of `NATIVE_RUNS` (`engine/native-views.js`): the views it may be offered, its
-admission fact and its scratch. The preview is offered only `session.read`, `records.list` and `records.read` — never
+admission fact, its scratch and the selection it takes: `'invocation'`, the app the host's invocation selects, or `'none'`, an
+operation that names its app in its own input and refuses, as invalid input, an app handed that names another. Both rows take
+`'invocation'` today: the preview binds its run to the selection, so it cannot take none until that binding comes from its input.
+The preview is offered only `session.read`, `records.list` and `records.read` — never
 the staging, the earlier spec or the page compiler — and its scratch is a private in-memory store made per run, so the
 host's storage port is never called and nothing is written to disk, not even a temporary folder. The records view is
 READ-ONLY over whatever records port the host offers (the Node host's is `scripts/host/node/records-reader.js`, composed in

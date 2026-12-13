@@ -61,6 +61,9 @@ const PINS = Object.freeze({
   'raw request refused path': { first: 75, exit: 75 },
 });
 const SDK_FAMILIES = 'engine/support/sdk-families.js';
+// A host-signed read's own modules: loaded only for a port whose HOST signs, so no command-line run - usage, plan or request - loads
+// either, and no pin above counts them.
+const HOST_SIGNED_ONLY = Object.freeze(['engine/ports/http-signed.js', 'engine/transport/host-signed-run.js']);
 const BUILD_APPLY_TOKEN = 'scripts/host/command-line-build.js';
 const GRANT_KEYS = 'engine/features/security/grant-approval.js';
 // A persona whose job reads a table the sample spec does not create, so its plan shows the grant's exact approval key.
@@ -100,6 +103,7 @@ const DRY_PLAN = (spec, ...more) => ['--env', 'https://contoso.crm.dynamics.com'
 
 function assertWithinPins(name, { loaded, atFirstOutput, children }) {
   assert.deepEqual(children, [], `${name} started a Node process of its own: its modules are a cost these pins do not count`);
+  assert.deepEqual(HOST_SIGNED_ONLY.filter((m) => loaded.includes(m)), [], `${name} loaded a host-signed read's module`);
   assert.ok(atFirstOutput !== null, `${name} wrote something (control)`);
   if (process.env.MODULE_COUNT_PRINT === '1') process.stderr.write(`${name}: ${atFirstOutput.length} at first output, ${loaded.length} at exit\n`);
   const advice = 'Require what the command does not need at start where it is first used (engine/support/lazy-functions.js), or, when the new '

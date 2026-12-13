@@ -93,6 +93,8 @@ test('a plain one-page download succeeds, loads none of the managed restore\'s m
   const loaded = own[0].loaded.map(pluginRelative).filter((m) => m !== null);
   if (process.env.MODULE_COUNT_PRINT) process.stdout.write(`plain one-page download: ${loaded.length} plugin modules at exit\n`);
   assert.deepEqual(MANAGED_MODULES.filter((m) => loaded.includes(m)), [], 'none of the managed restore\'s modules');
+  // A host-signed read's own modules are loaded only for a port whose host signs: a local download's port is engine-signed.
+  assert.deepEqual(['engine/ports/http-signed.js', 'engine/transport/host-signed-run.js'].filter((m) => loaded.includes(m)), [], 'none of a host-signed read\'s modules');
   assert.ok(loaded.length <= PLAIN_DOWNLOAD_MODULES, `${loaded.length} plugin modules loaded, more than the pin of ${PLAIN_DOWNLOAD_MODULES}`);
 });
 

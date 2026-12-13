@@ -487,7 +487,7 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   }
   // One http port per run over a caller's transport: its token reads keep the run's count of what it holds (request-http.js).
   const httpOfRun = () => { openRun(); return socket || requestHttp(transport, tokens ? { tokens } : {}); };
-  // How the older route's client read that socket, so the run reads, waits and resends as it did (run-transport.js takeReading).
+  // How the older route's client read that socket, so the run reads, waits and resends as it did (engine/transport/legacy-request.js takeReading).
   const reading = transport ? requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) : SOCKET_READING;
   const onWarning = warningPrinter({ outDir, capture: prior.capture, seen: prior.seen, write: (text) => stderr.write(text) });
   const includeManaged = options.includeManaged === true;

@@ -62,7 +62,7 @@ const L = require('../context/scope-lineage.js');
 const { createThemeFacets } = require('./theme-facets.js');
 const { createCreateFacets } = require('./create-facets.js');
 const { createDispatchFacets } = require('./dispatch-facets.js');
-const { createFinalLeave } = require('./final-leave.js');
+const { createFinalLeave, decisionSigning, issuanceOf } = require('./final-leave.js');
 const { createCallClaims } = require('./claim.js');
 const { createEffectHandles, attemptReply } = require('./effect-handle.js');
 const { readOnce, canonicalHeaders, normalizedHeaders, admittedHeaders, bodySnapshot, ownedBody, headerCopy, portCallOf } = require('./request-snapshot.js');
@@ -358,8 +358,8 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
        * (true, or `{ makeError(code, message) }` for the failure a read that cannot be placed throws), the client judges
        * theme reads too (the `themeRead` facet; the SDK's Dataverse client, as the ambient guard wraps only that one).
        */
-      decisions({ workflowEffectGate = null, sendOnce = null, themeReads = false } = {}) {
-        const gate = workflowEffectGate;
+      decisions(asked = {}) {
+        const { workflowEffectGate: gate = null, sendOnce = null, themeReads = false } = asked, signing = decisionSigning(asked);
         if (!gate || !['screen', 'recheck', 'effectRecord'].every((f) => typeof gate[f] === 'function')) {
           throw new TypeError('decisions: a workflow effect gate is required (one that screens, screens again at the handoff, and reads an effect record)');
         }
@@ -371,17 +371,17 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
         return {
           ...themes.hooks(conn),
           admitScope: (scope, facts, carrier) => admit(conn, scope, facts, carrier),
-          // The client tells each attempt's bearer here, with the scope of the request it signs, before it signs the attempt
-          // with it (send-hooks.js `noteIssued`, told only beside this admission): it is that admission's credential (`issued`), and the fence holds the
-          // Authorization that leaves EQUAL to it. Per admission, not per connection: a request held by a wrapper while another
-          // of the connection is issued a fresh token keeps its own, and cannot leave with the other's. Each note is an issuance
-          // of its own (a fresh record, even for the same token text: a retry re-signs with the token it holds), which a hand-off
-          // checks it still holds and spends in the step that books (final-leave.js `handedOff`). A note for a scope this
-          // connection did not admit is no one's. The host's own note of the token (the command line's redaction) is a separate
-          // hook the client keeps calling with one argument; a client that never tells this one sends nothing, as no signature is then its own.
+          // The client tells each attempt's bearer here, with the scope of the request it signs, before it signs the attempt with it
+          // (send-hooks.js `noteIssued`, told only beside this admission): it is that admission's credential (`issued`), and the fence holds
+          // the Authorization that leaves EQUAL to it. Per admission, not per connection: a request held by a wrapper while another of the
+          // connection is issued a fresh token keeps its own, and cannot leave with the other's. Each note is an issuance of its own (a fresh
+          // record, even for the same token text: a retry re-signs with the token it holds), which a hand-off checks it still holds and
+          // spends in the step that books (final-leave.js `handedOff`). A note for a scope this connection did not admit is no one's. The
+          // host's own note of the token (the command line's redaction) is a separate one-argument hook; a client that never tells this one
+          // sends nothing. With `signing` 'host' (final-leave.js decisionSigning), only a null note issues (issuanceOf).
           noteIssued: (token, scope) => {
             const admission = admissions.get(scope);
-            if (admission && admission.conn === conn) admission.issued = typeof token === 'string' ? Object.freeze({ token }) : null;
+            if (admission && admission.conn === conn) admission.issued = issuanceOf(signing, token);
           },
           sendOnce: (method, url, scope) => {
             const once = configurationSendOnce(method, url, scope) === true || (!!sendOnce && sendOnce(method, url, scope) === true);
