@@ -13,9 +13,11 @@
 //   plugin    a shipped command or the engine's data.fix operation gets there through its own validation and binding; the case
 //             says which entry point and what is forwarded.
 //   SDK-only  no plugin path does; the case names the binding that excludes it. The command line's SDK is
-//             scripts/host/sdk-bundle.js's, which hands the SDK no host record (so a host member cannot be faulted from the plugin),
-//             and its HTTP client, engine/transport/http-client.js, builds each answer as a plain record of data (so an answer
-//             getter cannot be planted from it).
+//             scripts/host/sdk-bundle.js's, which hands the SDK no host record of its own; the one host record a command line
+//             session is handed is the opt-in digest of an apply's two build bases and its page backend (engine/transport/sdk-facade.js `hostHash`), a
+//             null-prototype record of `sha256` alone over the Node hash port, so no other host member (parseUrl, randomUUID, now,
+//             sleep) can be faulted from the plugin; and its HTTP client, engine/transport/http-client.js, builds each answer as a
+//             plain record of data (so an answer getter cannot be planted from it).
 // These are SDK changes taken with the uptake, not plugin changes: the plugin passes them through as they are.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,6 +31,7 @@ const { fromHistory } = require('./helpers/git-history.js');
 const H = require('./helpers/push-result-bundles.js');
 const S = require('./helpers/push-result-scenarios.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { hashPort } = require('../../../../../plugins/model-apps/scripts/host/node/ports/hash.js');
 const { CORE } = require('./helpers/sdk-host-bootstrap.js');
 const { ORIGIN, createDataFixOrg } = require('./helpers/data-fix-org.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
@@ -510,9 +513,12 @@ test('the two new codes are classified apart: the thrown callback code is in the
   assert.equal(envelope.error.message, `operation 'app.plan' failed: ${SAFE_CODES.DATA_FIX_HOST_CALLBACK_FAILED.message}`);
 });
 
-// The connection binding's host record, on each bare core. SDK-only: the plugin binds no host record on the command line
-// (scripts/host/sdk-bundle.js), and its hosted record (engine/transport/sdk-host.js) has parseUrl, randomUUID, now and sleep - no
-// sha256 - so no plugin path hands the SDK a digest.
+// The connection binding's host record, on each bare core. SDK-only in what it refuses: the plugin's records hold `sha256` alone (an
+// apply's two build bases and its page backend, engine/transport/sdk-facade.js `hostHash`) or parseUrl, randomUUID, now and sleep and a digest only over a hash
+// port (engine/transport/sdk-host.js), each digest made by engine/transport/sdk-host-digest.js over the host's hash port, so no plugin
+// path hands the SDK an unknown member or a digest that is not a function. The SDK checks a digest's four known answers when the
+// connection is bound and afterwards only the form of each answer, so a digest that answers those four and is wrong elsewhere is not
+// refused: `wrongDigest` below is refused because it fails a known answer, and the plugin binds only the Node port's real SHA-256.
 test('host digest [SDK-only]: the record\'s members and sha256 are refused or accepted as pinned, with no request', { skip }, () => {
   const realSha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
   const hosts = {
@@ -548,14 +554,18 @@ test('host digest [SDK-only]: the record\'s members and sha256 are refused or ac
   }
 });
 
-test('host digest [plugin]: with no digest supplied, the stored digests a fetch writes are the same on both sides', { skip }, async () => {
+// The new side is opted in as an apply's two build bases and its page backend opt in (`hostHash` over the Node hash port, engine/transport/sdk-facade.js), so
+// its connections are handed the Node port's digest; the parent SDK, which has no host digest (and refuses a host record that holds
+// one), runs its own. The stored digests must be the same.
+test('host digest [plugin]: the stored digests a fetch writes through the apply\'s opted-in host digest are those the parent SDK writes with its own', { skip }, async () => {
   const stored = {};
   for (const side of P.SIDES) {
     const bundle = P.bundles()[side];
     const org = S.viewOrg({ answer: S.NO_CONTENT });
     const dir = makeTempDir('uptake-digests-');
     const httpClient = createAzHttpClient(H.ORIGIN, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
-    const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.node.createNodeWorkspaceStorage(dir), instanceUrl: H.ORIGIN, httpClient });
+    const opted = side === 'new' ? { hostHash: hashPort() } : {};
+    const sdk = bundle.createMakerSdk({ workspaceStorage: bundle.node.createNodeWorkspaceStorage(dir), instanceUrl: H.ORIGIN, httpClient, ...opted });
     await sdk.initWorkspace();
     await sdk.fetchArtifact('view', S.A);
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));

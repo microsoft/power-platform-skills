@@ -25,10 +25,18 @@
 // ends when the timer fires; a `now` makes the SDK read the clock where it otherwise reads `new Date`; and a `parseUrl` that is not the
 // SDK's own turns off its check that an IPv6 instance host is written canonically. The command line keeps the SDK's own four until
 // that change is made on purpose.
+//
+// Nor is a digest handed over here. The SDK's own SHA-256 is plain JavaScript, and its two digests of every stored workspace baseline
+// were about a quarter of a warm 200-page rebuild, so an apply's two build bases and its page backend's SDKs opt in, per SDK, to the
+// Node hash port's digest (host/build-root-bases.js makeApplyBases and host/engine-build-parts.js `genpage` pass `hostHash`;
+// engine/transport/sdk-facade.js reads it). Every other SDK this factory makes - a dry plan's bases, solution.settings', a download's,
+// a teardown's, a page command's, and any other SDK an apply makes - keeps the SDK's own digest and loads nothing for it
+// (tests/cli-sdk-defaults.test.js holds both). Node's util.types.isProxy is handed with the parser so the facade refuses a live proxy
+// as that opt-in (engine/transport/sdk-host-digest.js says why the engine cannot tell one itself); it is read only when a session opts in.
 const nodeAdapters = require('../vendor/cds-maker-sdk.node.cjs');
 const core = require('../vendor/cds-maker-sdk.core.cjs');
 const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const createMakerSdk = createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) });
+const createMakerSdk = createMakerSdkFactory(core, { parseUrl: (text) => new URL(text), isProxy: (value) => require('node:util').types.isProxy(value) });
 
 module.exports = { ...core, ...nodeAdapters, createMakerSdk };

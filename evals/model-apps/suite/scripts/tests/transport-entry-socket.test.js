@@ -274,6 +274,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'engine/native-views.js': ['host'], // the SDK's host functions handed to the facade (`host: sdkHostFunctions(…)`)
   'engine/gates/final-leave.js': ['host'], // a host-signed admission's credential record (`{ host: true }`, issuanceOf), never a request header
   'engine/transport/read-policy.js': ['host'], // the signing mode in a conditional (`hostSigned ? 'host' : true`), never a request header
+  'engine/transport/sdk-facade.js': ['host'], // a session's host record handed to its checked session (`host: sessionHost(options)`), never a request header
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {

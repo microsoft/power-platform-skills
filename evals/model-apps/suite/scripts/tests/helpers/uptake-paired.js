@@ -23,8 +23,9 @@
 // Two ways to make the SDK a run uses:
 //   bare     the core loaded in a strict realm with no host globals (engine/tests/helpers/strict-realm.js), its connection bound with a
 //            host record the case writes (the SDK's `host` option). The plugin never binds a data fix this way: the command line's
-//            SDK is scripts/host/sdk-bundle.js's, which hands the SDK no host record on purpose (its header says why), so every case
-//            on this path is SDK-only, and that binding is its exclusion witness.
+//            SDK is scripts/host/sdk-bundle.js's, which hands a data fix's session no host record (only an apply's two build bases and
+//            its page backend opt in to a record of the digest alone, engine/transport/sdk-facade.js `hostHash`), so every case on this path is SDK-only,
+//            and that binding is its exclusion witness.
 //   bundle   the whole bundle (adapters, core) behind the plugin's own facade (engine/transport/sdk-facade.js createMakerSdkFactory),
 //            as scripts/host/sdk-bundle.js makes it, over the plugin's HTTP client (host/sdk-http-client.js createAzHttpClient):
 //            the binding a data fix runs on. A fault there is put where a reply enters the plugin: the client's `request`.

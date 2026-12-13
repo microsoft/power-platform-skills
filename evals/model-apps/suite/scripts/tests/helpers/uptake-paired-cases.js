@@ -5,8 +5,9 @@
 // the test and its pins cannot drift apart; the test itself names which places may differ.
 //
 // Where a fault enters:
-//   host      a member of the SDK's host record (bare cores only). SDK-only: the plugin's binding hands the SDK no host record
-//             (scripts/host/sdk-bundle.js).
+//   host      a member of the SDK's host record (bare cores only). SDK-only: the one host record a command line session is handed
+//             holds `sha256` alone (the opt-in of an apply's two build bases and its page backend, engine/transport/sdk-facade.js `hostHash`); a data fix's session
+//             is handed none (scripts/host/sdk-bundle.js), so no other member can be faulted from the plugin.
 //   client    the HttpClient the SDK is given (bare cores only): the answer object the SDK's classifier reads. SDK-only: the plugin's
 //             client (engine/transport/http-client.js) builds every answer as a plain record of data (its `call`), so a getter that
 //             throws or counts cannot reach the SDK from it.

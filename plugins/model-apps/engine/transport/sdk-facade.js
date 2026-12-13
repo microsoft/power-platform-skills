@@ -44,12 +44,14 @@ const { FAMILIES } = require('../support/sdk-families.js');
  * retired name, and the source connection a compat SDK carries for `planPromotion`.
  *
  * @param {object} core   the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
- * @param {object} deps   `{ parseUrl(text), host }` - the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a
- *   next-page link is same-origin; and, optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), which every
- *   connection a session of this factory makes is given
- * @returns {(options: object) => object} the factory of that call shape
+ * @param {object} deps   `{ parseUrl(text), host, isProxy }` - the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides
+ *   whether a next-page link is same-origin; optionally, the SDK's host functions (transport/sdk-host.js sdkHostFunctions), which every
+ *   connection a session of this factory makes is given; and optionally the host's test for a live proxy (Node's util.types.isProxy),
+ *   with which a `hostHash` opt-in that is a proxy is refused (transport/sdk-host-digest.js)
+ * @returns {(options: object) => object} the factory of that call shape; its `options` may carry `hostHash`, a session's opt-in to a host
+ *   digest (sessionHost below)
  */
-function createMakerSdkFactory(core, { parseUrl, host } = {}) {
+function createMakerSdkFactory(core, { parseUrl, host, isProxy } = {}) {
   assertSessionDeps(core, parseUrl);
   // One reader of push results per factory, as there always was; every session this factory opens reads its pushes through it.
   const pushResults = createPushResultAdapter(core);
@@ -75,12 +77,32 @@ function createMakerSdkFactory(core, { parseUrl, host } = {}) {
     // load them earlier than a command always loaded them. By the first SDK the session's module is loaded already.
     // The session is opened without a second check of the bundle and the parser: this factory checked them once, when it was made.
     const { openCheckedSession, CONNECTION } = require('./sdk-session.js');
-    const opened = openCheckedSession(core, { parseUrl, pushResults, host }, options);
+    const opened = openCheckedSession(core, { parseUrl, pushResults, host: sessionHost(options) }, options);
     const root = flat(opened, CONNECTION);
     // The root's `dispose` is the session's, set last as it always was: a view has none, and shares the lifetime of the SDK it came from.
     root.dispose = opened.dispose;
     return root;
   };
+  // `hostHash`: a session's opt-in to a host digest - the engine `hash` port whose sha256Hex every connection of THIS session is handed
+  // as the SDK host's `sha256` (transport/sdk-host-digest.js). Only a caller that asks gets it (the command line's apply, for its two build
+  // bases, build-root-bases.js makeApplyBases, and its page backend, engine-build-parts.js `genpage`), so nothing is decided for the process by whichever session came first, and
+  // a session that does not ask keeps this factory's host (none on the command line) and the SDK's own digest, and loads no maker.
+  // It is read as an own data property of the options, once; an accessor is refused unread. The port itself must hold an own data
+  // sha256Hex function, and neither may be a proxy the host can tell (transport/sdk-host-digest.js); one that is not is refused here,
+  // PORT_MISSING, before the session is opened. These hold at this facade, the raw factory scripts/host/sdk-bundle.js exports. A caller
+  // of the decorated factory (scripts/host/maker-sdk.js, through sdk-session.js `decorate`) has its options copied first by a rest
+  // spread: an enumerable getter `hostHash` is run once there and its value arrives here as data, and an inherited one is dropped (no
+  // opt-in). Every shipped command builds plain options, so nothing it passes is changed by that copy.
+  function sessionHost(given) {
+    const slot = given !== null && typeof given === 'object' ? Object.getOwnPropertyDescriptor(given, 'hostHash') : undefined;
+    if (slot === undefined || ('value' in slot && slot.value === undefined)) return host;
+    const { portMissing } = require('../support/required-ports.js');
+    if (!('value' in slot)) throw portMissing('createMakerSdk: hostHash must be an own data property, the hash port itself', ['hostHash'], { port: 'hostHash', member: null });
+    const digest = require('./sdk-host-digest.js').sdkHostDigest({ hash: slot.value }, { isProxy });
+    if (digest === undefined) throw portMissing('createMakerSdk: hostHash is not a hash port of an own data sha256Hex function', ['hostHash.sha256Hex'], { port: 'hostHash', member: 'sha256Hex' });
+    // A record of its own, on no prototype, so the SDK sees only the members put on it: the factory's host functions, if any, and the digest.
+    return Object.freeze(Object.assign(Object.create(null), host, digest));
+  }
 }
 
 module.exports = { createMakerSdkFactory, PLACEMENT, LABELLED_OPERATIONS, isMetadataPath };

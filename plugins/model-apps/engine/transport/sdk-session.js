@@ -278,8 +278,10 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
   // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
   // `host`: the SDK's host functions (transport/sdk-host.js sdkHostFunctions), so the SDK reads no global for a URL, an id, the time or a
-  // wait. They are an embedding host's (engine/index.js); a session opened without them - the command line's, its build and its native
-  // runs alike (scripts/host/sdk-bundle.js says why), and a test's - leaves the SDK on its own defaults, the globals.
+  // wait. They are an embedding host's (engine/index.js). On the command line a session is handed a host of the digest alone only when
+  // it opts in (transport/sdk-facade.js `hostHash`: an apply's two build bases and its page backend, scripts/host/build-root-bases.js); a
+  // session opened with no host - every other command line session, its native runs, and a test's - leaves the SDK on its own
+  // defaults, the globals and its own digest.
   const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}), ...(host !== undefined ? { host } : {}) });
   const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
   const session = core.createAuthoringSession(connection, defined({

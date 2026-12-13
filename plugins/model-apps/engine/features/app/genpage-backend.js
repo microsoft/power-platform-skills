@@ -729,6 +729,7 @@ function createGenpageBackend(host) {
               // same nesting guard the vendored one is given (host/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
               // RangeError. Given none, host/maker-sdk.js gives the vendored compiler, as before.
               ...(deps.typescript ? { typescript: () => guardPageNesting(resolveTypescriptProvider(deps.typescript), (code, message) => new SdkError(code, message)) } : {}),
+              ...(deps.hostHash !== undefined ? { hostHash: deps.hostHash } : {}), // a caller's opt-in to a host digest for the baselines this SDK stores (transport/sdk-facade.js `hostHash`, which refuses all but the hash port; the same bytes either way): only an apply's page backend opts in (host/engine-build-parts.js `genpage`)
             });
             // Ended when its workspace is retired (retire, below; engine/transport/sdk-lifetime.js).
             record.sdk = sdk;

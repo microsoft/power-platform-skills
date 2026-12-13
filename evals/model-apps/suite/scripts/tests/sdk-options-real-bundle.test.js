@@ -50,6 +50,7 @@ const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const SKILL_FACTORY_OPTIONS = {
   callEntryOf: 'scripts/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-routes.test.js — without it an ungated client is touched as before',
   createRecovery: 'form-create-recovery-real-bundle.test.js — a lost-answer Main form create is adopted with it, and halts without it',
+  hostHash: 'sdk-host-digest.test.js — every connection of an opted-in session is handed the hash port\'s digest, and what it stores is the bytes the SDK\'s own digest stores; cli-sdk-defaults.test.js — only an apply\'s bases and its page backend opt in',
   httpClient: 'every real-bundle test — the transport',
   instanceUrl: 'every real-bundle test — the environment the requests go to',
   languageCode: 'lcid-real-bundle.test.js — FormXML labels stamped at the LCID given, and at 1033 without it',
@@ -129,10 +130,14 @@ function factoryOptionsPassed() {
   return found;
 }
 
-// The keys `create` reads of the options it is given (an options object that records each `get`).
+// The keys `create` reads of the options it is given (an options object that records each `get`, and each own-property descriptor it
+// asks for: the facade reads `hostHash` as a descriptor, so that a getter is refused unread and an inherited one is no opt-in).
 function keysReadBy(create, options) {
   const read = new Set();
-  const recording = new Proxy(options, { get(target, key, receiver) { if (typeof key === 'string') read.add(key); return Reflect.get(target, key, receiver); } });
+  const recording = new Proxy(options, {
+    get(target, key, receiver) { if (typeof key === 'string') read.add(key); return Reflect.get(target, key, receiver); },
+    getOwnPropertyDescriptor(target, key) { if (typeof key === 'string') read.add(key); return Reflect.getOwnPropertyDescriptor(target, key); },
+  });
   create(recording);
   return read;
 }
@@ -143,6 +148,7 @@ function everyFactoryOption(dir) {
   return {
     workspaceStorage: bundle.createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: NOOP_CLIENT,
     solutionUniqueName: 'ContosoCore', languageCode: 1036, createRecovery: 'adoptExact', readConcurrency: 4,
+    hostHash: require('../../../../../plugins/model-apps/scripts/host/node/ports/hash.js').hashPort(),
     typescript: () => null, powerAppsServiceClient: NOOP_CLIENT,
   };
 }

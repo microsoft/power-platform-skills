@@ -380,7 +380,7 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // share, moved out of the operations' own files so that no operation's file requires another's - no stable-identity module.
 // engine/transport/sdk-host.js, the SDK's host functions made from engine ports, and engine/support/url-parse.js, the engine's own
 // URL parser, are NOT on it: only the public entry (engine/index.js, which this route does not load) names them, so the command line
-// can neither load them nor hand the SDK host functions (cli-sdk-defaults.test.js) - the route is the 750 modules it was before
+// can neither load them nor hand the SDK its four host functions (cli-sdk-defaults.test.js) - the route is the 750 modules it was before
 // either module existed.
 // 751 with engine/support/sdk-families.js, through which the route's reads reach each SDK member in the family the SDK places it in
 // rather than by name on the facade - no stable-identity module.
@@ -400,7 +400,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // its run's signing judge. Each is reached only by a lazy edge taken for a port whose HOST signs (ports/http.js, legacy-request.js,
 // run-transport.js), so no command-line run loads either (its runtime counts, command-module-count.test.js and the plain download's,
 // are unchanged) - no stable-identity module.
-const TODAYS_ROUTE = { modules: 764, sha256: '8e8f793307a564a79ac48f44f1022eadd4f0707f478896ef89cbfb0dfacf4a4f' };
+// 765 with engine/transport/sdk-host-digest.js, the one maker of the SDK host's digest, which an apply's build bases and page backend opt in to over the
+// Node hash port (host/build-root-bases.js makeApplyBases; host/node/ports/hash.js, already on the route) - no stable-identity module. engine/transport/sdk-host.js is still not on it.
+const TODAYS_ROUTE = { modules: 765, sha256: '54b899b1a4a5456f8426e247a76cfdc04067c189191825c7ba81496d64525eaa' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

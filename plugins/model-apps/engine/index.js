@@ -62,7 +62,8 @@
 // A native run's SDK connection is handed the SDK's four host functions made from this host's ports (transport/sdk-host.js: the URL
 // parser, randomUUID, now and sleep), so the SDK reads no global for them; they are loaded when a native run opens, through EMBEDDING
 // below. The command line does not come through this entry (scripts/host/engine-node-core.js makes its engine with the internal
-// factory) and keeps the SDK's own functions: its recorded runs hold the GUIDs the SDK's own randomUUID draws.
+// factory) and keeps the SDK's own functions: its recorded runs hold the GUIDs the SDK's own randomUUID draws. Its apply's two build
+// bases and its page backend opt in to the digest alone (transport/sdk-facade.js `hostHash`, over transport/sdk-host-digest.js).
 //
 // `profile` is the NAME of a registered profile (engine/profiles/index.js: `local` or `hosting`), and nothing else: a profile is
 // the policy of an execution and state-trust boundary, so a host chooses which boundary it is, and cannot hand in cells of its

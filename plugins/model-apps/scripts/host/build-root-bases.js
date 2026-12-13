@@ -21,15 +21,17 @@ const workspaceUpgrade = require('./node/workspace-upgrade.js');
 /**
  * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
  * @param {object} client the root's main Dataverse session
+ * @param {{ hostHash?: { sha256Hex: Function } }} [opt] `hostHash`: the hash port both SDKs hand the SDK as its host digest (an apply's
+ *   bases, makeApplyBases below); without it they keep the SDK's own digest
  * @returns {Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} `release` ends both and removes the throwaway folder
  */
-async function makeBuildBases(input, client) {
+async function makeBuildBases(input, client, { hostHash } = {}) {
   assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
   const tempDir = makeTempWorkspace('model-app-');
   const { holdSdk, cleanup } = sdkWorkspace(tempDir);
   const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
   const language = input.authoringLanguageCode ? { languageCode: input.authoringLanguageCode } : {};
-  const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language };
+  const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language, ...(hostHash !== undefined ? { hostHash } : {}) };
   const spec = input.spec || {};
   try {
     const sdk = holdSdk(makerPorts.sdk({ workspaceStorage: makerPorts.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
@@ -50,4 +52,14 @@ async function makeBuildBases(input, client) {
   }
 }
 
-module.exports = { makeBuildBases };
+// An apply's bases: the same two SDKs, each opted in to the Node hash port's native SHA-256 as the SDK host's digest
+// (engine/transport/sdk-facade.js `hostHash`). The SDK's own digest is plain JavaScript, and its two digests of every workspace baseline
+// the provision SDK stores, reads back and compares were about a quarter of a warm 200-page rebuild; the stored files are the same
+// bytes either way (scripts/tests/sdk-host-digest.test.js). Only the apply opts in (host/engine-build-parts.js, here and for its page backend): a dry plan makes its
+// bases with makeBuildBases and no opt-in (host/build-plan-host.js), so it keeps the SDK's digest and loads neither the port nor the
+// maker. The port is made here, at the call, so loading this module loads neither.
+function makeApplyBases(input, client) {
+  return makeBuildBases(input, client, { hostHash: require('./node/ports/hash.js').hashPort() });
+}
+
+module.exports = { makeBuildBases, makeApplyBases };

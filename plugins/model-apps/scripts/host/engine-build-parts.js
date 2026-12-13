@@ -35,7 +35,7 @@ const { captureCreateBody } = require('./create-request-body.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
 const { writeRootOver } = require('./build-write-parts.js');
-const { makeBuildBases } = require('./build-root-bases.js');
+const { makeApplyBases } = require('./build-root-bases.js');
 const { makers } = require('../../engine/build/lease-makers.js');
 const { familiesOf } = require('../../engine/support/sdk-families.js'); // the SDK's members where the SDK places them
 
@@ -190,7 +190,10 @@ async function localDraft(local, kind, id, artifact) {
 
 const READERS = Object.freeze({
   isolatedReader: (dataverseGet, env) => isolatedReaderFor(env, { httpClient: clientOf(dataverseGet, 'isolated reader') }),
-  genpage: async (pageClient, env) => genpage.makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend') }),
+  // The apply's page backend opts in to the Node hash port's digest as the apply's bases do (build-root-bases.js makeApplyBases): its
+  // SDK fetches every page the build reads into a throwaway workspace and digests each baseline it stores, which in the SDK's own
+  // JavaScript SHA-256 was about a quarter of a warm 200-page rebuild. The port is made at the call, so loading this module does not load it.
+  genpage: async (pageClient, env) => genpage.makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend'), hostHash: require('./node/ports/hash.js').hashPort() }),
   dryCreate: dryCreateOver,
   exactRow,
   localDraft,
@@ -233,7 +236,8 @@ const TERMINAL = Object.freeze({
 
 /**
  * The six parts this module makes for one build, keyed as `createBuildHost` reads them: none is a stand-in. The bases are made over
- * the root's one Dataverse session (build-root-bases.js) and the makers are the six production ones (engine/build/lease-makers.js). `deps`
+ * the root's one Dataverse session (build-root-bases.js makeApplyBases, which opts both in to the Node hash port's digest) and the makers
+ * are the six production ones (engine/build/lease-makers.js). `deps`
  * are test seams: `pacRead` (the connections part's pac read) and `host`, the socket a test injects in place of the network
  * (build-write-parts.js; the process socket when absent).
  */
@@ -243,7 +247,7 @@ function engineBuildParts(env, deps = {}) {
     connections: connectionsPart(env, deps),
     readers: READERS,
     writeRoot: writeRootOver(deps.host),
-    bases: makeBuildBases,
+    bases: makeApplyBases,
     terminal: TERMINAL,
   };
 }
