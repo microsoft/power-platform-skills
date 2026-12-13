@@ -5989,6 +5989,53 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   first; `--check` prints each part's predicted minutes. Commit the rewritten file as it comes out.
   Keep `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"` on any new job that could run a
   telemetry-emitting hook or script.
+
+### Before you change engine or host code: write down what must not change
+
+Two defects are easy to miss when a test only confirms the new behaviour:
+
+1. **Work that was moved, shared, cached, made lazy or rewritten became observable somewhere else.**
+   A helper attached to a shared factory also ran on the plan route; a module imported at the top
+   of a file raised the module count of `--help`; one extra clock read moved a timestamp in an existing result.
+2. **A guard rejected the listed bad inputs and accepted an unlisted one.**
+   The validator matched the examples in its tests, not the rule.
+
+So, before editing product code for a change that crosses a boundary (a route, the transport,
+a file the workspace trusts, the SDK seam, a host port):
+
+- **Write the acceptance checklist first** (in your working notes or the pull request plan — not as
+  a committed design for unbuilt work). One page: what the change guarantees and what it does not;
+  the routes that must stay byte-identical, by name; the observations forbidden on those routes
+  (module loads, reads, clock and id calls, request order and bytes, files written); which record
+  each decision may read, and what happens when that record is absent or ambiguous (absence never
+  becomes permission to send); numbered cases. A correction must fail on the base commit; a case
+  for a route that must not change must pass on the base and fail when the forbidden observation
+  is deliberately introduced.
+- **Observe where the claim can be false.** Assert at the real dispatch, the real ingress or the
+  raw bytes — not on a projection that is cleaned afterwards, and not on outgoing calls to prove
+  something about incoming data. Compare raw output; fix ids and clocks with seeded inputs instead
+  of normalizing them away.
+- **Switch the protection off once.** For every new guard, validator, cleaning step or refusal,
+  disable it locally and confirm that its assertion fails. A test that still passes proves nothing:
+  move its observation point until it fails.
+- **A pin is a proof, not a number.** A change to what a pin holds (route counts, module-load
+  ceilings, performance ceilings or port crossings) needs its reason in the commit; a delta you
+  cannot explain is a defect, not a re-pin. Regenerate the test map, the current structure doc and
+  the operation lists when their inputs change (see [Generated files](docs/architecture/guardrails.md#generated-files)).
+- **Run touched and dependent areas while you work** (`node scripts/run-tests.js --area <area>`
+  from `evals/model-apps/suite`). On the exact merge candidate, run the one-command regression gate
+  (`node scripts/run-tests.js`) on Node 20 and 22 and run the
+  [command-line differential](#command-line-differential) from the same directory:
+  `node scripts/tests/helpers/cli-differential.js diff --base <base-commit> --head <candidate-commit>`.
+  If a file pcf copies changes, check **pcf copy sync** (`node scripts/validate-plugin-copies.js`
+  from the repository root) and run the pcf suite (`node scripts/run-tests.js` from `plugins/pcf`).
+  A pass in isolation does not establish load as the cause of an intermittent failure: compare base
+  and candidate under matched conditions before dismissing it.
+- **Say what you did not build.** In the pull request description, name the routes that stay closed;
+  in shipped docs, state the current scope and limits.
+
+### Regression test catalogue
+
 - **A test that waits out a real retry back-off runs it on a virtual clock** (`scripts/tests/helpers/virtual-clock.js`):
   the product's own timers stay real, and when nothing but a timer is pending (no reply, file or process outstanding)
   the clock moves `Date` forward to the earliest one and fires it, so the same requests go out in the same order. It
