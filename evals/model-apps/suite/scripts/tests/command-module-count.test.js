@@ -53,7 +53,7 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // every run of it already loaded: its usage answer loads 37 modules, and a path refused before any send 75.
 const PINS = Object.freeze({
   help: { first: 207, exit: 207 },
-  lint: { first: 109, exit: 109 },
+  lint: { first: 106, exit: 106 },
   'dry plan': { first: 485, exit: 485 },
   verify: { first: 134, exit: 134 },
   download: { first: 137, exit: 137 },

@@ -67,12 +67,14 @@ function filledKeyValue(x) {
 //   3. 'same-text'    - two values of the chosen key that are one key under the fold;
 //   4. 'mixed-types'  - the chosen key holds a number in one row and a string in another (they cannot both be right for one column,
 //                       and a re-run compares them as text);
-//   5. 'key-duplicate'- two values of another TEXT single-column alternate key that are one under the fold.
+//   5. 'key-duplicate'- two values of another TEXT single-column alternate key that are one under the fold;
+//   6. 'key-repeat'   - two rows with the same value, exactly, in every column of a key over several columns or on a lookup
+//                       (wholeKeyRepeat below).
 // Mixed types in ANOTHER key are not a re-run problem: a re-run never looks rows up by it.
 //
 // `rows` are keyed by column as the SDK will read them (a Choice label already its option value: resolveSampleRecords).
 // `facts.columnKind(col)` names a lower-case column's kind: 'text', 'lookup', 'unknown' (the spec does not declare it), or its App
-// Spec type. Answers
+// Spec type; `facts.written` what the loader writes for row i that the row does not show (sampleRowWrites). Answers
 // { column, source: 'alternateKey' | 'primaryName' | null, problem } where problem is null or { kind, column, row, otherRow, value,
 // otherValue, ... }; `sampleRowKeyFinding` words it.
 function sampleRowKeyOf(entity, rows, facts) {
@@ -149,7 +151,166 @@ function sampleRowKeyOf(entity, rows, facts) {
     const other = firstRepeat(col, folded);
     if (other) return { column, source, problem: { ...other, kind: 'key-duplicate', column: col } };
   }
-  return { column, source, problem: null };
+  return { column, source, problem: wholeKeyRepeat(entity, list, facts) };
+}
+
+// 6. 'key-repeat' - two rows with the same value in EVERY column of a declared alternate key that checks 2 and 5 do not cover: a key
+// over several columns, or a key on a lookup column. Dataverse enforces each alternate key unique, so the second row was refused by
+// the service partway through the sample data, after the tables and rows ahead of it were written. Asked last, so it never hides
+// or replaces a finding the checks above already make.
+//
+// The same means EXACTLY the same value the loader writes, nothing looser, because a looser rule would have to guess what the service
+// compares (`facts.written`, sampleRowWrites below, holds what the loader writes that the rows do not show):
+//   * a value column contributes its value as the SDK writes it (`rows` are resolved: a Choice label is its option value), by
+//     sampleKeyIdentity - `1` and '1' differ, and so do 'X', 'x', 'X ' and 'Caf\u00e9' / 'Cafe';
+//   * a lookup column contributes the ONE parent sample row the row's last bind through it selects - the parent table and that row's
+//     index, however the bind's match is written. Two parent rows are two records: a parent table with two rows of one key is refused
+//     by its own checks;
+//   * statuscode and statecode, in a row that declares a status reason, are the reason's: the loader writes them over the row's own.
+//     The state is the one the build gives the reason. The status code is the option the build inserts for the reason, compared by
+//     the reason (one reason is one option, and two are two); its value in the finding is the one the build asks for.
+// A row whose key is not complete is passed over: a value column it leaves empty (filledKeyValue: absent, null, blank), a lookup
+// it binds no single parent through, or a status reason the table does not declare. Such a row keeps exactly the findings it had (a
+// bind that selects none, or several, is refused in its own words). The parts are joined as JSON, so a value that holds a separator
+// cannot join two others.
+function wholeKeyRepeat(entity, list, { columnKind, written = { parentOf: () => null, statusOf: () => undefined } }) {
+  for (const k of (entity && Array.isArray(entity.alternateKeys) ? entity.alternateKeys : [])) {
+    const cols = (k && Array.isArray(k.columns) ? k.columns : []).map((c) => String(c).toLowerCase());
+    if (!cols.length || (cols.length === 1 && columnKind(cols[0]) !== 'lookup')) continue;
+    const seen = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const parts = [];
+      for (const col of cols) {
+        const lookup = columnKind(col) === 'lookup';
+        const status = !lookup && STATUS_COLUMNS.includes(col) ? written.statusOf(i) : undefined;
+        if (status === null) break;
+        const parent = lookup ? written.parentOf(i, col) : null;
+        const value = lookup ? undefined : (status ? status[col] : sampleRecordValue(list[i], col));
+        if (parent) parts.push({ column: col, parent });
+        else if (status) parts.push({ column: col, value, statusReason: status.label });
+        else if (!lookup && filledKeyValue(value)) parts.push({ column: col, value });
+        else break;
+      }
+      if (parts.length < cols.length) continue;
+      const id = JSON.stringify(parts.map((p) => {
+        if (p.parent) return ['parent', p.parent.entity, p.parent.row];
+        return p.statusReason !== undefined && p.column === 'statuscode' ? ['status reason', p.statusReason] : sampleKeyIdentity(p.value);
+      }));
+      if (seen.has(id)) {
+        const other = seen.get(id);
+        return { kind: 'key-repeat', key: String(k.schemaName), column: cols[0], row: i, otherRow: other.row, parts: other.parts, laterParts: parts };
+      }
+      seen.set(id, { row: i, parts });
+    }
+  }
+  return null;
+}
+const STATUS_COLUMNS = ['statuscode', 'statecode'];
+
+// The state and value each declared status reason is built at (engine/features/tables/status-reason-targets.js re-exports it). Here,
+// beside the key decision that compares the status a sample row declares, because the contract may not load a feature.
+const STATE_CODE = { Active: 0, Inactive: 1 };
+
+// The state and the value the build gives each of a table's declared status reasons, in the spec's order: the declared state (Active
+// unless it says Inactive; any other word has always read as Active) and the declared `value`, else 100000000 + the reason's place in the
+// list. The data-model phase inserts each at these, and verify (status-reasons-keys.js) holds a deployed reason to the same two.
+// The state is the spec's own word, read as an own key of STATE_CODE: `constructor` or `toString` is another word, and reads as Active
+// too - never as the inherited function, which no request can carry.
+function statusReasonTargets(entity) {
+  return ((entity && entity.statusReasons) || []).map((statusReason, index) => ({
+    statusReason,
+    stateCode: Object.hasOwn(STATE_CODE, statusReason.state) ? STATE_CODE[statusReason.state] : 0,
+    value: typeof statusReason.value === 'number' ? statusReason.value : 100000000 + index,
+  }));
+}
+
+// What the loader (entity-provision.js buildSeedGroup, and the SDK's seedRecordGraph) writes for each of a table's rows that `rows`
+// do not show, for check 6. `rows` are the rows as written, with their binds and status reasons. Worked out when first asked, once.
+//   parentOf(i, lookup) - { table, entity, row }: the parent sample row row i's lookup is bound to, else null;
+//   statusOf(i)         - undefined when the row declares no status reason, null when the table does not declare it (the loader
+//                         refuses such a row), else { label, statuscode, statecode } for the reason.
+function sampleRowWrites(spec, entity, rows, relationshipOf) {
+  let parents = null;
+  let reasons;
+  const list = Array.isArray(rows) ? rows : [];
+  return {
+    parentOf(i, lookup) {
+      if (!parents) parents = list.map((rec) => rowParents(spec, entity, rec, relationshipOf));
+      return (parents[i] && parents[i][lookup]) || null;
+    },
+    statusOf(i) {
+      const rec = list[i];
+      if (!rec || typeof rec !== 'object' || !rec.statusReason) return undefined;
+      if (reasons === undefined) reasons = declaredStatusReasons(entity);
+      const label = String(rec.statusReason);
+      return reasons && Object.hasOwn(reasons, label) ? { label, ...reasons[label] } : null;
+    },
+  };
+}
+// A table's declared status reasons by label, as the data-model phase records them for the loader (entity-provision.js
+// applyStatusReasons): a null-prototype map, a later reason of one label over an earlier. Null when the declaration cannot be read:
+// the build refuses it in its own words.
+function declaredStatusReasons(entity) {
+  try {
+    const byLabel = Object.create(null);
+    for (const { statusReason, stateCode, value } of statusReasonTargets(entity)) byLabel[statusReason.label] = { statuscode: value, statecode: stateCode };
+    return byLabel;
+  } catch {
+    return null;
+  }
+}
+// The parent sample row each lookup of one row is bound to, as the loader binds it: every bind of `$parent`, then of `$parents` (a list,
+// or one bind that is not in a list), in that order; a bind with no entity or no match is skipped. The loader refuses the whole row when
+// a bind's relationship does not resolve (`relationshipOf`, app-spec.js resolveParentRelationship), its parent table is not declared, or
+// its match - each column found case-insensitively, each value equal with `===` - selects no parent row or several; so does this, and
+// such a row gives no lookup a parent. Each bind sets `<lookup>@odata.bind` on the body, so a later bind through one lookup replaces an
+// earlier one, and only the last counts. A lookup is named in lower case, as a key names it, when exactly one bind name is that name.
+function rowParents(spec, entity, rec, relationshipOf) {
+  // Keyed by lookup name with no prototype, so a column named like an Object member is only a column.
+  const found = Object.create(null);
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return found;
+  try {
+    const bound = Object.create(null);
+    for (const p of [].concat(rec.$parent ? [rec.$parent] : [], rec.$parents || [])) {
+      if (!p || !p.entity || !p.match) continue;
+      const { rel, error } = relationshipOf(spec, p.entity, entity && entity.schemaName, p.lookup);
+      const name = String(p.entity).toLowerCase();
+      const parentEntity = (spec.entities || []).find((e) => e.schemaName.toLowerCase() === name);
+      if (error || !rel || !parentEntity) return found;
+      const data = spec.sampleData || {};
+      const table = Object.keys(data).find((t) => t.toLowerCase() === parentEntity.schemaName.toLowerCase());
+      const hits = [];
+      ((table && Array.isArray(data[table]) && data[table]) || []).forEach((pr, j) => {
+        if (Object.entries(p.match).every(([mk, mv]) => {
+          const rk = Object.keys(pr).find((x) => x.toLowerCase() === mk.toLowerCase());
+          return rk !== undefined && pr[rk] === mv;
+        })) hits.push(j);
+      });
+      if (hits.length !== 1) return found;
+      bound[rel.lookup.schemaName] = { table, entity: p.entity.toLowerCase(), row: hits[0] };
+    }
+    const names = Object.keys(bound);
+    for (const nav of names) {
+      const lookup = nav.toLowerCase();
+      if (names.filter((n) => n.toLowerCase() === lookup).length === 1) found[lookup] = bound[nav];
+    }
+    return found;
+  } catch {
+    // Every input the loader cannot bind throws there (relationships that are not a list, a parent row that is not an object, an
+    // entity that is not text, a table with no name): such a row is refused by the loader, and in its own words by validation.
+    return Object.create(null);
+  }
+}
+
+// Where the gate puts a problem (app-spec.js validateAppSpec): `keyFindings` is the errors list for a build and the warnings list for
+// the structural profile and read-only verification. An exact repeat in a single-column key is an error everywhere, as it always was.
+// A repeated whole key is a finding only where the spec is built: read-only verification and the structural profile (teardown,
+// preview) never write a sample row, and read such a spec as they did. Null: nothing to report.
+function sampleRowKeyRoute(problem, errors, keyFindings) {
+  if (!problem) return null;
+  if (problem.kind === 'duplicate') return errors;
+  if (problem.kind === 'key-repeat') return keyFindings === errors ? errors : null;
+  return keyFindings;
 }
 
 // What the same-text findings say of the fold, in one place.
@@ -161,6 +322,23 @@ const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and
 function sampleRowKeyFinding(table, entity, problem, authored) {
   const at = `sampleData['${table}'][${problem.row}]`;
   const q = (v) => (typeof v === 'string' ? `'${v}'` : String(v));
+  if (problem.kind === 'key-repeat') {
+    const rows = Array.isArray(authored) ? authored : null;
+    // Each column's value in the earlier row as the author wrote it; a Choice label that the later row writes as its option value
+    // (or the other way round) is named in both spellings, so the pair does not read as a false alarm.
+    const shown = problem.parts.map((p) => {
+      if (p.parent) return `${p.column} binds sampleData['${p.parent.table}'][${p.parent.row}]`;
+      if (p.statusReason !== undefined) return `${p.column} ${q(p.value)} (status reason '${p.statusReason}')`;
+      const raw = rows ? sampleRecordValue(rows[problem.otherRow], p.column) : undefined;
+      const later = rows ? sampleRecordValue(rows[problem.row], p.column) : undefined;
+      const first = raw === undefined ? p.value : raw;
+      const alias = later === undefined || sampleKeyIdentity(later) === sampleKeyIdentity(first) ? '' : `, which row ${problem.row} writes as ${q(later)}`;
+      return `${p.column} ${q(first)}${alias}`;
+    }).join(', ');
+    return `sampleData['${table}']: rows ${problem.otherRow} and ${problem.row} have the same value in every column of the alternate key ${problem.key}: ${shown}. `
+      + 'Dataverse refuses a second row with the same alternate key, so the build would stop partway through its sample data, after earlier rows were '
+      + 'written. Change one of the two rows so that the key differs.';
+  }
   if (problem.kind === 'duplicate') {
     const col = problem.column;
     const rows = Array.isArray(authored) ? authored : null;
@@ -201,4 +379,4 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   return `${pair}; ${why}. Make the two values differ by more than case, accents or trailing spaces.`;
 }
 
-module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyFinding, FOLD_WORDS };

@@ -70,7 +70,7 @@ const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyFinding } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowWrites, sampleRowKeyRoute, sampleRowKeyFinding } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -1832,11 +1832,11 @@ const FORM_FIELD_ENTRY_KEYS = new Set(['name', ...FIELD_OPTION_KEYS]);
 // First, each key column's kind: a relationship's lookup or a declared Lookup / Customer column is 'lookup'; a column whose Dataverse
 // type is text (Text, AutoNumber, or the primary name column, declared or not) is 'text'; a column the spec does not declare (e.g. a
 // stock table's `numberofemployees`) is 'unknown', because its type is not known here and taking it for text sent a whole-number
-// key's lookup as quoted text; any other is its App Spec type. Second, Dataverse's collation fold (dashboardNameKey), which decides
-// when two key values are one. This is the ONE sampleRowKey the gate
-// below, the loader (chooseMatchOn and its check before any group is sent, entity-provision.js), the provision-entities input check,
-// the request policy's sampleDataKeyed / sampleDataBounded rules and the auto-number lint all call.
-function sampleRowKey(entity, rows, spec) {
+// key's lookup as quoted text; any other is its App Spec type. Second, Dataverse's collation fold (dashboardNameKey). Third, the parent
+// row and status each row's binds and status reason write (`bindRows` carry them: the loader's bodies are stripped of them). The ONE
+// sampleRowKey the gate below, the loader (chooseMatchOn and its check before any group is sent, entity-provision.js), the
+// provision-entities input check, the request policy's sampleDataKeyed / sampleDataBounded rules and the auto-number lint all call.
+function sampleRowKey(entity, rows, spec, bindRows = rows) {
   const logical = String((entity && entity.schemaName) || '').toLowerCase();
   // The lookups relationships[] places on this table, as lookupColumnsFor finds them, read without their labels: only the names matter.
   const lookups = new Set();
@@ -1857,7 +1857,7 @@ function sampleRowKey(entity, rows, spec) {
     if (c.type === 'Lookup' || c.type === 'Customer') return 'lookup';
     return columnTypeMap(c.type).dv === 'string' ? 'text' : String(c.type);
   };
-  return sampleRowKeyOf(entity, rows, { columnKind, collationKey: dashboardNameKey });
+  return sampleRowKeyOf(entity, rows, { columnKind, collationKey: dashboardNameKey, written: sampleRowWrites(spec, entity, bindRows, resolveParentRelationship) });
 }
 // A table's sample rows as the loader keys them, each record row resolved alone as buildSeedGroup resolves it ('Open' and 100000000 are
 // one key). A row that is not a record, or does not resolve, is kept as written: its failure is reported where it always was.
@@ -1869,7 +1869,7 @@ function sampleRowsResolved(entity, rows, spec) {
 }
 // sampleRowKey over the rows as the author wrote them: the entry point for every caller that holds authored rows (the gate below,
 // the provision-entities input check, the loader's check before any group is sent, data.plan, the request policy, the lint), so
-// they all decide on the same resolved values. The loader's chooseMatchOn holds already-resolved bodies and calls sampleRowKey.
+// they all decide on the same resolved values. The loader's chooseMatchOn holds resolved bodies and calls sampleRowKey with the authored rows.
 function sampleRowKeyResolved(entity, rows, spec) {
   return sampleRowKey(entity, sampleRowsResolved(entity, rows, spec), spec);
 }
@@ -4426,15 +4426,15 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // refuses what the loader would, but before anything is deployed (two tickets both called 'Printer issue' used to stop a build halfway). On
         // RESOLVED values, as buildSeedGroup resolves them first: a label, its other-language alias and the option integer ('Open', 'Ouvert',
         // 100000000) are ONE key (#586 item 2); a row resolved alone, or on the stock plan copy with one resolver per traversal. Not decided while
-        // any row is not a record (refused above): its finding would only name a row the maker must rewrite anyway. A value repeated exactly in the
-        // chosen key or another single-column alternate key is an error in every profile. The rest - no key, a value equal to another only to
-        // Dataverse's collation, a key column of mixed types, another text alternate key's value equal only to the collation - could be added again
-        // on every re-run; a release before built such specs, so the structural profile (teardown, preview) and read-only verification
-        // (`sampleDataKeys: 'warn'`) take them as warnings in the same words.
+        // any row is not a record (refused above): its finding would only name a row the maker must rewrite anyway. Routed by sampleRowKeyRoute: a
+        // value repeated exactly in a single-column alternate key is an error in every profile; a whole key over several columns or on a lookup,
+        // repeated, is an error where the spec is built and nothing where it is only read. The rest - no key, a value equal to another only to the
+        // collation, a key column of mixed types, another text key's value equal only to the collation - could be added again on every re-run; a
+        // release before built such specs, so the structural profile and read-only verification take them as warnings in the same words.
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
-          if (problem) (problem.kind === 'duplicate' ? errors : sampleDataKeyFindings).push(sampleRowKeyFinding(k, ent, problem, v));
+          const into = sampleRowKeyRoute(problem, errors, sampleDataKeyFindings); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

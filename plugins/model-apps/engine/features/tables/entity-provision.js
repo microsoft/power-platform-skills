@@ -3211,10 +3211,10 @@ function matchesRecord(rec, match) {
 //
 // The decision is sampleRowKey's (app-spec.js), the same function validateAppSpec's sampleData gate calls, so this refuses exactly
 // what the gate refuses: a validated spec never reaches a throw here, and a caller that skipped validation is stopped before the
-// group is sent. `body` values are the resolved Web-API values the SDK will filter on; `authored` are the rows as written, which
-// the finding quotes. Every problem is worded as the gate words it (sampleRowKeyFinding), so a maker sees one finding.
+// group is sent. `body` values are the resolved Web-API values the SDK will filter on; `authored` are the rows as written, which the
+// finding quotes and whose binds name a lookup key's parent row. Every problem is worded as the gate words it (sampleRowKeyFinding).
 function chooseMatchOn(e, seedRecords, spec, authored) {
-  const { column, problem } = sampleRowKey(e, seedRecords.map((r) => r.body), spec);
+  const { column, problem } = sampleRowKey(e, seedRecords.map((r) => r.body), spec, authored);
   if (problem) {
     // Named by the sampleData key as the author wrote it (sampleRecordsFor finds it case-insensitively), as the gate names it.
     const table = Object.keys((spec && spec.sampleData) || {}).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName;
