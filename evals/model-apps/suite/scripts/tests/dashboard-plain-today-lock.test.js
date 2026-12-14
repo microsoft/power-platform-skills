@@ -152,7 +152,9 @@ async function todays() {
 // the loaded set); reads, turns and requests are unchanged.
 // The build entry and writer now check whether an apply declares grants. Even without any grants, these checks read inputs.
 // Renaming the SDK core changed only the loaded-module digest; the requests and turn count are unchanged.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '4fe9d0aa2eef41d6' });
+// Modules 3b70334109fd9045 since change-set responses are read by engine/transport/change-set-answer.js, which
+// engine/transport/dataverse-requests.js loads and which joined the loaded set; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '3b70334109fd9045' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

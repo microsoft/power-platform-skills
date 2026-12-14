@@ -33,8 +33,9 @@ const DAMAGED = 'managed-load-probe: declared-form-io.js is damaged';
 // The plugin files (.js and .json) a plain one-page download's process had loaded when it exited, as a ceiling with no head-room
 // (the convention of command-module-count.test.js): measured on Windows with Node 26 when the ten were made to load on demand. It
 // was 422 while app-read-download.js required them at its top. Lower it when a change lowers the count; raise it only with the
-// reason in the change. `MODULE_COUNT_PRINT=1` prints the count.
-const PLAIN_DOWNLOAD_MODULES = 303;
+// reason in the change. `MODULE_COUNT_PRINT=1` prints the count. 304 (from 303) since change-set responses are read by
+// engine/transport/change-set-answer.js, which engine/transport/dataverse-requests.js loads.
+const PLAIN_DOWNLOAD_MODULES = 304;
 
 function probe(scenario, outDir, store, damage) {
   const { NODE_TEST_CONTEXT, ...env } = process.env;

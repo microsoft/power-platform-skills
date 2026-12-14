@@ -2451,10 +2451,12 @@ test('a settlement diagnostic names only its status, the platform code and the G
 // === A change set's failure is decided only by what its own dispatch recorded ==================================================
 // Each rule below has a check of construction, over the product's syntax tree, and one behavioural witness.
 const { loadVendoredTypeScript } = require('../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
+const { countLines } = require('./helpers/architecture.js');
 const SOURCE_OF = {
   lrb: 'engine/features/tables/lost-table-read-back.js',
   ep: 'engine/features/tables/entity-provision.js',
   dvr: 'engine/transport/dataverse-requests.js',
+  changeSet: 'engine/transport/change-set-answer.js',
   session: 'engine/transport/sdk-session.js',
   body: 'engine/build/apply-body.js',
 };
@@ -2543,16 +2545,58 @@ test('a typed unknown outcome around this run\'s abort, after the send was answe
 
 // --- one branded issuer of evidence, one strict reading of a change set's answer ---
 
+test('the change-set grammar fits in one file apart from the request client', () => {
+  const linesOf = (w) => countLines(fs.readFileSync(path.join(PLUGIN_ROOT, SOURCE_OF[w]), 'utf8'));
+  const requestLines = linesOf('dvr');
+  assert.ok(requestLines <= 500, `the request module fits within 500 lines (found ${requestLines})`);
+  assert.ok(fs.existsSync(path.join(PLUGIN_ROOT, SOURCE_OF.changeSet)), 'the change-set answer module exists');
+  const grammarLines = linesOf('changeSet');
+  assert.ok(grammarLines <= 600, `the change-set answer module fits within 600 lines (found ${grammarLines})`);
+  const declarations = (w, name) => {
+    const { ts, sf } = treeOf(w);
+    return nodesUnder(ts, sf).filter((n) => (ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n))
+      && n.name && ts.isIdentifier(n.name) && n.name.text === name);
+  };
+  for (const name of ['HEADER_LINE', 'TOKEN', 'MEDIA', 'PARAM', 'headersOf', 'headerValues', 'boundaryIn', 'identityOnly',
+    'plainPart', 'outerFields', 'utf8Bytes', 'counted', 'framingOf', 'changeSetOf']) {
+    assert.equal(declarations('dvr', name).length, 0, `${name} is no longer defined in the request module`);
+    assert.equal(declarations('changeSet', name).length, 1, `${name} is defined exactly once in the change-set answer module`);
+  }
+});
+
 test('write evidence has one issuer, and one strict reading of a change set feeds both the fallback and the lag', () => {
   const { ts, sf } = treeOf('dvr');
+  const requires = nodesUnder(ts, sf).filter((n) => ts.isCallExpression(n) && n.expression.getText() === 'require');
+  const eager = requires.filter((n) => ownerOf('dvr', n) === '<module>');
+  assert.deepEqual(eager.map((n) => n.arguments[0].text), ['../context/request-scope.js', './change-set-answer.js'],
+    'the request module takes the change-set reader eagerly from its own module');
+  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'evidence'],
+    'the two lazy dependencies are still loaded only where they are used');
+  const bind = eager[1].parent.parent;
+  assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
+    && bind.expression.name.text === 'changeSetAnswerOf', 'the change-set reader comes from the factory');
+  assert.deepEqual(bind.arguments.map((n) => n.getText()), ['errorRecord', 'jsonOf'], 'the factory takes the existing body readers');
+  assert.equal(callsIn('dvr', sf).filter((c) => c === 'changeSetAnswerOf').length, 1, 'one factory call binds the reader');
+  assert.ok(ts.isVariableDeclaration(bind.parent) && ts.isObjectBindingPattern(bind.parent.name), 'the request module binds returned functions directly');
+  assert.deepEqual(bind.parent.name.elements.map((n) => n.getText()), ['framingOf', 'changeSetOf']);
+  const previous = sf.statements[sf.statements.indexOf(bind.parent.parent.parent) - 1];
+  assert.ok(previous && fnOf('dvr', 'jsonOf').parent.parent.parent === previous, 'the reader is bound eagerly just after the body readers');
+  const leaf = treeOf('changeSet').sf;
+  assert.deepEqual(nodesUnder(ts, leaf).filter((n) => (ts.isIdentifier(n) && n.text === 'require')
+    || ts.isImportDeclaration(n) || n.kind === ts.SyntaxKind.ImportKeyword), [], 'the change-set answer module has no imports');
   const classes = nodesUnder(ts, sf).filter((n) => ts.isClassDeclaration(n) && n.name && n.name.text === 'WriteEvidence');
   assert.equal(classes.length, 1, 'one evidence class');
   assert.ok(classes[0].members.some((m) => ts.isPropertyDeclaration(m) && ts.isPrivateIdentifier(m.name)), 'branded by a private field');
-  const issued = nodesUnder(ts, sf).filter((n) => ts.isNewExpression(n) && n.expression.getText() === 'WriteEvidence').map((n) => ownerOf('dvr', n));
-  assert.equal(issued.length, 1, 'one issuing site');
-  assert.ok(fnOf('dvr', 'changeSetOf'), 'the strict reading exists');
+  const issued = Object.keys(SOURCE_OF).flatMap((w) => nodesUnder(ts, treeOf(w).sf)
+    .filter((n) => ts.isNewExpression(n) && n.expression.getText() === 'WriteEvidence').map((n) => `${w}:${ownerOf(w, n)}`));
+  assert.deepEqual(issued, ['dvr:openRecorder'], 'only the request recorder issues write evidence');
+  assert.ok(fnOf('changeSet', 'changeSetOf') && !fnOf('dvr', 'changeSetOf'), 'the strict reading exists only in the change-set answer module');
   const readers = Object.keys(SOURCE_OF).flatMap((w) => referencesOf(w, 'changeSetOf').map((f) => w + ':' + f));
-  assert.equal(readers.length, 1, 'one call site reads a change set: ' + readers.join(', '));
+  assert.deepEqual(readers, ['dvr:answered'], 'one call site reads a change set');
+  const exports = sf.statements.find((n) => ts.isExpressionStatement(n) && ts.isBinaryExpression(n.expression)
+    && n.expression.left.getText() === 'module.exports')?.expression.right;
+  assert.ok(exports && ts.isObjectLiteralExpression(exports) && exports.properties.some((n) => ts.isShorthandPropertyAssignment(n)
+    && n.name.text === 'changeSetOf'), 'the request module exports the same bound reader directly');
   for (const w of ['lrb', 'dvr', 'ep']) {
     for (const old of ['batchResults', 'oneChangeSet', 'partOf', 'changeSetVerdict', 'batchLagCodeOf', 'lagRefusalCode']) assert.deepEqual(referencesOf(w, old), [], w + ' reads no second parse: ' + old);
   }

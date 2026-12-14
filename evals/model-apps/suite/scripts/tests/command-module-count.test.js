@@ -49,14 +49,16 @@ const pluginRelative = runFolderRelative(PLUGIN);
 // never load it (SDK_FAMILIES below). The grant:role: approval keys (GRANT_KEYS below) are not in it: the sample spec declares no
 // grant, and its plan neither shows a key nor checks an --authorize grant:role: token, so it never loads the module that makes them.
 // A plan that does either loads it when it first needs it (a plan with a grant, and a stray token, below).
+// The request module binds its change-set reader as it loads. It adds one file to build help, dry plan, verify help and download help,
+// but adds nothing to lint or the raw request command, which don't load the request module.
 // The raw request command (dataverse-request.js) decides each attempt by the send rule in engine/transport/answer-evidence.js, a module
 // every run of it already loaded: its usage answer loads 37 modules, and a path refused before any send 75.
 const PINS = Object.freeze({
-  help: { first: 207, exit: 207 },
+  help: { first: 208, exit: 208 },
   lint: { first: 106, exit: 106 },
-  'dry plan': { first: 485, exit: 485 },
-  verify: { first: 134, exit: 134 },
-  download: { first: 137, exit: 137 },
+  'dry plan': { first: 486, exit: 486 },
+  verify: { first: 135, exit: 135 },
+  download: { first: 138, exit: 138 },
   'raw request usage': { first: 37, exit: 37 },
   'raw request refused path': { first: 75, exit: 75 },
 });
@@ -105,6 +107,11 @@ function assertWithinPins(name, { loaded, atFirstOutput, children }) {
   assert.deepEqual(children, [], `${name} started a Node process of its own: its modules are a cost these pins do not count`);
   assert.deepEqual(HOST_SIGNED_ONLY.filter((m) => loaded.includes(m)), [], `${name} loaded a host-signed read's module`);
   assert.ok(atFirstOutput !== null, `${name} wrote something (control)`);
+  for (const [when, files] of [['at first output', atFirstOutput], ['at exit', loaded]]) {
+    const request = files.indexOf('engine/transport/dataverse-requests.js');
+    const reader = files.indexOf('engine/transport/change-set-answer.js');
+    assert.equal(reader, request < 0 ? -1 : request - 1, `${name} ${when}: the change-set reader loads only with and just before its request module`);
+  }
   if (process.env.MODULE_COUNT_PRINT === '1') process.stderr.write(`${name}: ${atFirstOutput.length} at first output, ${loaded.length} at exit\n`);
   const advice = 'Require what the command does not need at start where it is first used (engine/support/lazy-functions.js), or, when the new '
     + 'module is needed by every run, raise the pin and say why.';

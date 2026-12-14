@@ -405,7 +405,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 770 with engine/data/fix-batch-log.js, fix-batch-reader.js and fix-batch-settle.js for recording and settling a batch;
 // fix-revert-state.js for the revert state keyed by the submitted plan; and fix-result-lines.js for reading a complete result
 // one line at a time. This walk follows the data.fix operation's lazy requires too; none is a stable-identity module.
-const TODAYS_ROUTE = { modules: 770, sha256: 'c2d11270f6b98b296fa95b7d501e606feeb796e898dfcb38fade4a71d793f586' };
+// 771 with engine/transport/change-set-answer.js, the change-set response reader moved out of engine/transport/dataverse-requests.js
+// (already on the route, which requires it); it requires nothing itself - no stable-identity module.
+const TODAYS_ROUTE = { modules: 771, sha256: '58912f25e83f505d89c63d2e9cf15a4f2b9128755552c6feab9f62e956e77ea1' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
