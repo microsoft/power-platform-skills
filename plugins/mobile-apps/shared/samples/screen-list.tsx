@@ -68,9 +68,15 @@ export default function RecipesListScreen() {
           />
         </XStack>
 
-        {loading ? (
+        {error && items.length > 0 ? (
+          <XStack px="$4" gap="$2" items="center">
+            <Text flex={1} accessibilityRole="alert">{error}</Text>
+            <Button onPress={refetch}>Retry</Button>
+          </XStack>
+        ) : null}
+        {loading && items.length === 0 ? (
           <LoadingState />
-        ) : error ? (
+        ) : error && items.length === 0 ? (
           <ErrorState message={error} onRetry={refetch} />
         ) : (
           <FlatList
@@ -110,7 +116,7 @@ function RecipeRow({ item, onPress }: { item: Recipe; onPress: () => void }) {
       p="$4"
       gap="$2"
       mb="$3"
-      pressStyle={{ scale: 0.98 }}
+      pressStyle={{ bg: '$color3' }}
       onPress={onPress}
       role="button"
       aria-label={`Open ${item.title}`}

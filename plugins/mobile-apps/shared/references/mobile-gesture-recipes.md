@@ -2,7 +2,11 @@
 
 Single source of truth for the gesture patterns the planner can request and the screen-builder must implement. If the spec in `native-app-plan.md` mentions any of these, follow the recipe verbatim — do not reinvent.
 
-All recipes use `react-native-gesture-handler` (already in template, version 2.30.1).
+Match recipes to the installed Host's Gesture Handler/Reanimated versions; never change native dependencies to fit an example.
+
+## Motion and interruption
+
+Approved motion policy and OS reduced motion override examples: remove translation, scale, parallax and overshoot when reduced; retain gentle color/opacity feedback. Use installed Reanimated system-reduction support, and avoid routine entrance choreography. A cancelled animation must not commit an action: check its completion `finished` flag. With React Compiler enabled, prefer supported shared-value `.get()`/`.set()` APIs; use Worklets scheduling only when the installed release supports it. See [Expo animation guidance](https://github.com/expo/skills/tree/main/plugins/expo/skills/expo-animation).
 
 > **Native target:** these recipes are for iOS and Android. Do not add alternate pointer-only patterns; provide accessible visible actions only as secondary fallbacks for users who cannot perform the gesture.
 

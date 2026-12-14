@@ -13,7 +13,7 @@ separately from package compatibility.
 
 This plugin uses scope-aware checks based on the mobile workflow:
 
-- **Deploy** = the app's package-owned web/native bundle commands, staging to the configured upload directory, then `pa app push`. Follow [the deployment workflow](../skills/deploy/SKILL.md); no local Xcode / Android Studio involvement.
+- **Deploy** = the app's installed web/native bundle commands, staging, then `pa app push`. Follow [the deployment workflow](../skills/deploy/SKILL.md), not this file's version checks or release/base matching. Surface actual build/CLI failures; no local Xcode / Android Studio involvement.
 - **Local dev** = the user runs the template-owned `npm run dev` directly. Metro starts and prints a QR for native dev clients.
 - **Local native compile** (platform-specific native run commands) is the user's choice and lives **outside** this plugin's skills. Not a prerequisite, not validated, not driven.
 
@@ -83,7 +83,7 @@ node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working
 Use only its sanitized tuple for the app's template, host, Expo, React Native,
 native inventory, and package-owned runtime requirements. A package version existing
 on npm is not a verified player/base release. There is no bundled release list:
-unknown/missing published contracts block native mutations and deployment. Existing pure
+unknown/missing published contracts block native mutations, not deployment. Existing pure
 source/UI work may continue with installed contracts and an explicit
 `native compatibility unverified` limitation.
 
@@ -95,20 +95,21 @@ the nested inventory when handing context to planners/builders.
 
 `--host-version <version>` selects an exact stable published host; `--release`
 is its backwards-compatible alias, not a catalogue ID. `--default` reads npm's
-default host channel and then verifies that exact package contract. Deployment
-must also check each actual intended base using `--platform android|ios
+default host channel and then verifies that exact package contract. Optional
+native diagnostics can check an actual base using `--platform android|ios
 --base-version <version> --base-fingerprint <fingerprint>
 --base-runtime-version <runtime-counter>`, together with `--project-root`.
-All four base flags are required together for deployment. Obtain the values
+All four base flags are required together for that diagnostic. Obtain the values
 from the selected target's verifiable metadata;
 do not copy the policy's expected values to make a check pass. Missing or
-mismatched fingerprint blocks deployment even when the version label matches.
+mismatched fingerprint fails the diagnostic even when the version label matches.
+These diagnostics are not `/deploy` prerequisites.
 
 ## Standard prereq snippet for skills
 
 Most skills only need the always-required tier. Copy this into Step 1.
 Local installation/startup uses advisory compatibility diagnostics; warnings
-must not prevent trying the app. Strict deployment checks omit this mode.
+must not prevent trying the app. `/deploy` does not run this prereq snippet.
 
 Use shell/project-file checks directly:
 
