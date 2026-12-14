@@ -48,13 +48,13 @@ function git(args) {
   return spawnSync('git', args, { cwd: __dirname, encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 });
 }
 // The earlier build's plugin folder, extracted from `commit` once its tree is checked to be BASE_TREE (cli-differential.js extractTree).
-function baseBuild(commit = BASE_COMMIT) {
+function baseBuild(commit = BASE_COMMIT, cacheRoot) {
   const r = git(['rev-parse', '--verify', '--quiet', `${commit}^{commit}`]);
   if (r.status !== 0) throw new Error(`the earlier build's commit ${commit} is not in this clone; fetch it: git fetch --no-tags --depth=1 origin ${commit}`);
   const full = r.stdout.trim();
   const tree = git(['rev-parse', '--verify', `${full}^{tree}`]).stdout.trim();
   if (tree !== BASE_TREE) throw new Error(`commit ${full} holds tree ${tree}, not the earlier build's tree ${BASE_TREE}`);
-  return require('./cli-differential.js').extractTree(full).plugin;
+  return require('./cli-differential.js').extractTree(full, cacheRoot).plugin;
 }
 
 // The record with `entry` ({ cases, probes }) as the cases of `platform` and the looks at the disk of `node`. A platform the record

@@ -10,7 +10,7 @@
 //   node scripts/tests/data-fix-batch-journal-parity.test.js --write      (from evals/model-apps/suite, in a clone holding that build)
 //
 // which records the cases of the system it runs on (its platform, and its Node major version for the looks at the disk), beside the
-// other systems' records; the record holds win32 on Node 20, 22 and 26. The build before the journal is identified by its TREE
+// other systems' records; the record holds Linux on Node 20 and 22, and Windows on Node 20, 22 and 26. The build before the journal is identified by its TREE
 // (helpers/data-fix-parity-record.js BASE_TREE, the record's `baseTree`); BASE_COMMIT (the record's `base`) is only a published
 // commit to fetch that tree from, and one whose tree is another is refused, never taken. Every run of this file starts this build
 // from each recorded input and compares what it does with the record: on a recorded system nothing depends on the older build being
@@ -45,12 +45,17 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { runFolderNormaliser } = require('./helpers/run-folder.js');
 const { ORIGIN, odataError } = require('./helpers/data-fix-org.js');
 const parityRecord = require('./helpers/data-fix-parity-record.js');
 
 const { BASE_COMMIT, BASE_TREE, FIXTURE, NODE, baseBuild } = parityRecord;
 const WRITE = process.argv.includes('--write');
-const extractTree = (commit) => require('./helpers/cli-differential.js').extractTree(commit).plugin;
+// Keep extracted trees for all cases in this file, but leave nothing in the suite's temp folder when the file ends.
+let builds;
+const buildCache = () => (builds ??= makeTempDir('data-fix-parity-builds-'));
+const earlierBuild = () => baseBuild(BASE_COMMIT, buildCache());
+const extractTree = (commit) => require('./helpers/cli-differential.js').extractTree(commit, buildCache()).plugin;
 const CANDIDATE = PLUGIN_ROOT;
 const CLOCK = '2025-01-02T03:04:05.000Z';
 const ORG_PRELOAD = path.join(__dirname, 'helpers', 'data-fix-org-preload.js');
@@ -99,20 +104,21 @@ const fix = (plugin, w, verb, args = []) => run(plugin, w, 'data-fix.js', [verb,
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const folderOf = (w) => path.join(w.app, '.data-fix', fs.readdirSync(path.join(w.app, '.data-fix')).find((n) => !n.startsWith('.')));
 
-// A text with the case's folder in it, as `<root>` and `/` between the parts of a path under it: the folder spelled as this system
-// spells it, in lower case (a lease's workspace on Windows), with `/`, and each as a JSON string escapes it.
+// The case's folder as `<root>`, even if the build uses its real path rather than the spelling under TEMP or escapes it in JSON.
 function normaliser(w) {
-  const spellings = [w.root, w.root.toLowerCase()].flatMap((p) => [p, p.replace(/\\/g, '/')]);
-  const forms = [...new Set(spellings.flatMap((p) => [p, JSON.stringify(p).slice(1, -1)]))].sort((a, b) => b.length - a.length);
+  const root = runFolderNormaliser(w.root, '<root>');
   // Windows' own folder (the tools a private file is made with are looked for in it) as `<system-root>`, however it is spelled.
   const system = process.platform === 'win32' && process.env.SystemRoot ? new RegExp(process.env.SystemRoot.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null;
   return (text) => {
-    let out = String(text);
-    for (const form of forms) out = out.split(form).join('<root>');
+    let out = root(String(text));
     if (system) out = out.replace(system, '<system-root>');
     return out.replace(/<root>[\\/A-Za-z0-9._-]*/g, (p) => p.replace(/\\\\|\\/g, '/'));
   };
 }
+
+// A hold's name is `.hold-<eight hex of the host name>-<pid>-<six hex>`, from host/temp-workspace.js. Existing Windows records
+// contain the host hash. Compare the same file operations in the same order, but not the machine that named the hold.
+const portableProbe = ([call, p]) => [call, p.replace(/(\/power-platform-skills-model-apps\/\.hold-)[0-9a-f]{8}(?=-<pid>-[0-9a-f]{6}$)/, '$1<machine>')];
 
 // Every folder and file under a folder (its path from that folder, with `/`; a folder's ends in `/`), with its permission bits and,
 // for a file, its text. The bits are what a private folder is checked by on Linux and macOS (scripts/host/private-folder.js), so an
@@ -242,7 +248,7 @@ function observe(plugin, w, step, trace) {
   const files = Object.fromEntries(Object.entries(textsOf(w.app)).filter(([, e]) => e.text !== undefined).map(([name, e]) => [name, digest(norm(e.text))]));
   const requests = fs.existsSync(w.requests) ? fs.readFileSync(w.requests, 'utf8') : '';
   const seen = { status: r.status, stdout: norm(r.stdout), stderr: norm(r.stderr), requests: norm(requests), files, org: digest(norm(fs.readFileSync(w.state, 'utf8'))) };
-  if (trace) seen.trace = { modules: r.trace.modules.map(norm), probes: r.trace.probes.map(([call, p]) => [call, norm(p)]) };
+  if (trace) seen.trace = { modules: r.trace.modules.map(norm), probes: r.trace.probes.map(([call, p]) => portableProbe([call, norm(p)])) };
   return seen;
 }
 // The input a case's measured run starts from: its folder's files, the fake service's state and the command line, with `<root>`.
@@ -320,7 +326,7 @@ function entryOf(made) {
 }
 
 if (WRITE) {
-  const base = baseBuild();
+  const base = earlierBuild();
   const record = fs.existsSync(FIXTURE) ? parityRecord.readRecord() : { platforms: {} };
   const made = Object.fromEntries(Object.entries(CASES).map(([what, c]) => [what, recordCase(base, c)]));
   fs.writeFileSync(FIXTURE, parityRecord.formatRecord(parityRecord.merged(record, process.platform, NODE, entryOf(made))));
@@ -332,7 +338,7 @@ if (WRITE) {
   const LIVE = parityRecord.needsBase(record);
   const recordOf = (what) => {
     const { input, observed: { modules, ...observed } } = here.cases[what];
-    return { input, observed: CASES[what].trace ? { ...observed, trace: { modules, probes: here.probes[NODE][what] } } : observed };
+    return { input, observed: CASES[what].trace ? { ...observed, trace: { modules, probes: here.probes[NODE][what].map(portableProbe) } } : observed };
   };
   const made = {};
   const live = process.env.MODEL_APPS_DATA_FIX_BASE;
@@ -355,6 +361,17 @@ if (WRITE) {
   test('a commit that does not hold the build before the journal\'s tree is refused, and one this clone lacks fails - neither is taken or skipped', () => {
     assert.throws(() => baseBuild('HEAD'), /^Error: commit [0-9a-f]{40} holds tree [0-9a-f]{40}, not the earlier build's tree a3dce305a744aa7211522bab7b460c093fa4bfc0$/);
     assert.throws(() => baseBuild('0'.repeat(40)), /is not in this clone; fetch it: git fetch --no-tags --depth=1 origin 0{40}$/);
+  });
+  test('the parity trace uses the same module and probe names through a linked folder', () => {
+    const w = world();
+    const link = path.join(w.root, 'plugin-link');
+    fs.symlinkSync(CANDIDATE, link, 'junction');
+    const step = { script: 'data-fix.js', args: [] };
+    reset(w);
+    const direct = observe(CANDIDATE, w, step, true);
+    reset(w);
+    const linked = observe(link, w, step, true);
+    sameTrace(linked.trace, direct.trace);
   });
   test('an entry printed for the record reads back as that entry through a log\'s prefixes, and merges into the record as committed', () => {
     // The record's first platform and its last Node major, as a system with no entry of that Node major would print it.
@@ -386,7 +403,7 @@ if (WRITE) {
       // with another tree under it (CI fetches it), never skips. Its run is kept for the entry printed below before it is compared.
       let input;
       let observed;
-      if (LIVE) ({ input, observed } = made[what] = recordCase(baseBuild(), c));
+      if (LIVE) ({ input, observed } = made[what] = recordCase(earlierBuild(), c));
       else ({ input, observed } = recordOf(what));
       const w = world();
       sameRun(what, c, observe(CANDIDATE, w, restore(w, input), !!c.trace), observed);
