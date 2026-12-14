@@ -348,6 +348,7 @@ if (WRITE) {
   };
   const made = {};
   const live = process.env.MODEL_APPS_DATA_FIX_BASE;
+  const printProbes = process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true';
   test('the record is of the build before the journal, by its tree, and holds every case', () => {
     assert.equal(record.base, BASE_COMMIT);
     assert.equal(record.baseTree, BASE_TREE);
@@ -410,7 +411,7 @@ if (WRITE) {
     assert.throws(() => parityRecord.blockOf(platform, node, { cases: { x: facts.folders.home }, probes: {} }), /holds the home folder.* of this machine: not printed/);
   });
   for (const [what, c] of Object.entries(CASES)) {
-    test(`${what} - the same output, exit, requests and bytes as the build before the journal${c.trace ? ', the same modules loaded and looks at the disk' : ''}`, () => {
+    test(`${what} - the same output, exit, requests and bytes as the build before the journal${c.trace ? ', the same modules loaded and looks at the disk' : ''}`, (t) => {
       // A system with no entry compares against the build before the journal, run here: it FAILS in a clone without BASE_COMMIT, or
       // with another tree under it, never skips. Its run is kept for the entry printed below before it is compared.
       let input;
@@ -418,7 +419,17 @@ if (WRITE) {
       if (LIVE) ({ input, observed } = made[what] = recordCase(earlierBuild(), c));
       else ({ input, observed } = recordOf(what));
       const w = world();
-      sameRun(what, c, observe(CANDIDATE, w, restore(w, input), !!c.trace), observed);
+      const seen = observe(CANDIDATE, w, restore(w, input), !!c.trace);
+      if (printProbes && c.trace && !LIVE) {
+        // Emit the probes before the comparison collapses ACL reads, even when the comparison will fail.
+        const block = parityRecord.traceBlockOf(NODE, what, seen.trace.probes, observed.trace.probes);
+        if (block) {
+          for (const line of block.trimEnd().split('\n')) t.diagnostic(line);
+        } else {
+          t.diagnostic('Data-fix parity probes withheld: a trace is not portable or is too large');
+        }
+      }
+      sameRun(what, c, seen, observed);
       if (live) assert.deepEqual(comparableRun(observe(extractTree(live), w, restore(w, input), !!c.trace)), comparableRun(observed), `${what}: the record is what ${live} does`);
     });
   }

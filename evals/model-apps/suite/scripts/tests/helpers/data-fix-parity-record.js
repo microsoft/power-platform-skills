@@ -35,7 +35,9 @@ const FIXTURE = path.join(__dirname, '..', 'fixtures', 'data-fix-parity-base.jso
 const RECORD_COMMAND = 'node scripts/tests/data-fix-batch-journal-parity.test.js --write';
 const NODE = `node${process.versions.node.split('.')[0]}`;
 const CHECKOUT = path.resolve(__dirname, '..', '..', '..', '..', '..', '..');
-const TAG = 'data-fix-parity|';
+const RECORD = { marker: 'data-fix-parity-base entry', tag: 'data-fix-parity|' };
+// Keep CI diagnostics out of --add: only the earlier build's capture can update the record.
+const TRACES = { marker: 'data-fix-parity-traces entry', tag: 'data-fix-parity-traces|' };
 const CHUNK = 1000;
 const LIMIT = 1 << 20;
 
@@ -98,24 +100,42 @@ function machineSpecific(text, facts = machineFacts()) {
   return found;
 }
 
-const begin = (platform, node) => `===== data-fix-parity-base entry ${platform} ${node} begin =====`;
 const digestOf = (text) => crypto.createHash('sha256').update(text).digest('hex');
+function frame({ marker, tag }, platform, node, json) {
+  const lines = [];
+  for (let at = 0; at < json.length; at += CHUNK) lines.push(`${tag}${json.slice(at, at + CHUNK)}|`);
+  const name = `===== ${marker} ${platform} ${node}`;
+  return [`${name} begin =====`, ...lines, `${name} end: ${lines.length} lines, sha256 ${digestOf(json)} =====`, ''].join('\n');
+}
+
 // The block printed for `entry`; throws, printing nothing, when the entry is over LIMIT or holds something of this machine.
 function blockOf(platform, node, entry, facts = machineFacts()) {
   const json = JSON.stringify({ platform, node, cases: entry.cases, probes: entry.probes });
   if (json.length > LIMIT) throw new Error(`the entry of ${platform} ${node} is ${json.length} characters, over ${LIMIT}: not printed`);
   const found = machineSpecific(json, facts);
   if (found.length) throw new Error(`the entry of ${platform} ${node} holds ${found.join(', ')} of this machine: not printed`);
-  const lines = [];
-  for (let at = 0; at < json.length; at += CHUNK) lines.push(`${TAG}${json.slice(at, at + CHUNK)}|`);
-  return [begin(platform, node), ...lines, `===== data-fix-parity-base entry ${platform} ${node} end: ${lines.length} lines, sha256 ${digestOf(json)} =====`, ''].join('\n');
+  return frame(RECORD, platform, node, json);
 }
+
+// Only paths under a root the recorder substituted are safe to print, including the Node 20 Windows long-path form //?/<root>/...
+// A diagnostic that cannot be printed safely must not change the result of the comparison.
+const PORTABLE_PATH = /^(?:\/\/\?\/)?<(?:app|helpers|plugin|root|system-root|tmp)>(?:\/[^:\\]*)?$/;
+function traceBlockOf(node, name, candidate, before) {
+  const portable = (probes) => probes.every(([, target]) =>
+    PORTABLE_PATH.test(target) && !target.split('/').includes('..') && !/\bS-\d+(?:-\d+){2,}\b/i.test(target));
+  if (!portable(candidate) || !portable(before)) return null;
+  const json = JSON.stringify({ platform: 'win32', node, name, candidate, before });
+  if (json.length > LIMIT || machineSpecific(json).length) return null;
+  return frame(TRACES, 'win32', node, json);
+}
+
 // Every entry printed in a log, read back: anything before a marker or the tag on a line (a time stamp, an indent) is not part of it.
-function blocksIn(log) {
+function readFrames(log, { marker: label, tag }) {
+  const markerPattern = new RegExp(`===== ${label} (\\S+) (\\S+) (begin|end: (\\d+) lines, sha256 ([0-9a-f]{64})) =====`);
   const out = [];
   let open = null;
   for (const line of String(log).split(/\r?\n/)) {
-    const marker = /===== data-fix-parity-base entry (\S+) (\S+) (begin|end: (\d+) lines, sha256 ([0-9a-f]{64})) =====/.exec(line);
+    const marker = markerPattern.exec(line);
     if (marker && marker[3] === 'begin') {
       if (open) throw new Error(`the entry of ${open.platform} ${open.node} has no end line`);
       open = { platform: marker[1], node: marker[2], parts: [] };
@@ -128,15 +148,17 @@ function blocksIn(log) {
       out.push(entry);
       open = null;
     } else if (open) {
-      const at = line.indexOf(TAG);
+      const at = line.indexOf(tag);
       const end = line.lastIndexOf('|');
-      if (at < 0 || end < at + TAG.length) throw new Error(`a line of the entry of ${open.platform} ${open.node} is not one of its parts`);
-      open.parts.push(line.slice(at + TAG.length, end));
+      if (at < 0 || end < at + tag.length) throw new Error(`a line of the entry of ${open.platform} ${open.node} is not one of its parts`);
+      open.parts.push(line.slice(at + tag.length, end));
     }
   }
   if (open) throw new Error(`the entry of ${open.platform} ${open.node} has no end line`);
   return out;
 }
+const blocksIn = (log) => readFrames(log, RECORD);
+const traceBlocksIn = (log) => readFrames(log, TRACES);
 
 if (require.main === module) {
   const [flag, ...rest] = process.argv.slice(2);
@@ -156,4 +178,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { BASE_TREE, BASE_COMMIT, FIXTURE, RECORD_COMMAND, NODE, readRecord, needsBase, baseBuild, merged, formatRecord, machineFacts, machineSpecific, blockOf, blocksIn };
+module.exports = { BASE_TREE, BASE_COMMIT, FIXTURE, RECORD_COMMAND, NODE, readRecord, needsBase, baseBuild, merged, formatRecord, machineFacts, machineSpecific, blockOf, blocksIn, traceBlockOf, traceBlocksIn };
