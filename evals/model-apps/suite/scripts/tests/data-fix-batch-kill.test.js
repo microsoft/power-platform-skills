@@ -42,14 +42,108 @@ function dataFixCli(rows) {
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('close', (status, signal) => {
+      const lease = stopAt ? readSoleLease(appDir) : null;
       let out = null;
       try { out = JSON.parse(stdout); } catch { /* a killed run prints nothing */ }
-      resolve({ status, signal, out, text: stdout + stderr, sent: fs.readFileSync(sentFile, 'utf8').split('\n').filter(Boolean) });
+      resolve({ status, signal, pid: child.pid, lease, out, text: stdout + stderr, sent: fs.readFileSync(sentFile, 'utf8').split('\n').filter(Boolean) });
     });
   });
   const rowsNow = () => new Map(JSON.parse(fs.readFileSync(stateFile, 'utf8')).tickets);
   return { appDir, run, rowsNow };
 }
+
+function readSoleLease(appDir) {
+  const dir = path.join(appDir, '.data-fix');
+  try {
+    const locks = fs.readdirSync(dir).filter((name) => /^data-fix\.[0-9a-f]{16}\.lock$/.test(name));
+    if (locks.length !== 1) return null;
+    const file = path.join(dir, locks[0]);
+    return { file, token: fs.readFileSync(file) };
+  } catch {
+    return null;
+  }
+}
+
+async function runAfterKill(cli, killedPid, originalLease, verb, args, { platform = process.platform, probe = process.kill } = {}) {
+  const first = await cli.run(verb, args);
+  if (platform === 'linux' || first.sent.length !== 0 || first.out?.code !== 'DATA_FIX_BUSY') return first;
+  // The refusal can say "... (lease held by pid 1234 (age 17ms)).". On Windows and macOS, process-owner.js
+  // cannot cheaply distinguish a reused PID from the dead owner. Only a live PID after this fixture's child
+  // closed justifies removing its unchanged lease. If the PID is free, the retry must reclaim it itself.
+  // A refusal that clears on retry is not caught here; the lease's own tests pin takeover from a gone holder.
+  const heldPid = /\(lease held by pid (\d+) \(age -?\d+(?:\.\d+)?ms\)/.exec(first.out.error)?.[1];
+  if (heldPid !== String(killedPid)) return first;
+  const lease = readSoleLease(cli.appDir);
+  if (!lease || lease.file !== originalLease?.file) return first;
+  if (!lease.token.equals(originalLease.token)) return first;
+  let owner;
+  try { owner = JSON.parse(lease.token.toString('utf8')); } catch { return first; }
+  if (owner?.pid !== killedPid) return first;
+  let probeCode;
+  try { probe(killedPid, 0); } catch (error) { probeCode = error?.code ?? 'UNKNOWN'; }
+  if (probeCode !== undefined && probeCode !== 'EPERM' && probeCode !== 'ESRCH') return first;
+  if (probeCode !== 'ESRCH') fs.unlinkSync(lease.file);
+  return cli.run(verb, args);
+}
+
+test('only an unsent lease refusal naming the killed child off Linux is retried once', async (t) => {
+  const killedPid = 4242;
+  const refusal = (error, sent = [], code = 'DATA_FIX_BUSY') => ({ status: 1, out: { code, error }, text: error, sent });
+  const busy = (pid) => refusal(`Another data fix of contoso_ticket in this environment is running (lease held by pid ${pid} (age 17ms)).`);
+  const stuck = busy(killedPid);
+  const success = { status: 0, out: { ok: true }, sent: ['row'] };
+  const cases = [
+    ['same PID on Windows', { second: success, remove: true }],
+    ['second BUSY on macOS', { platform: 'darwin', second: busy(killedPid), remove: true }],
+    ['same PID on Linux', { platform: 'linux' }],
+    ['different PID sharing the prefix', { first: busy(42420) }],
+    ['BUSY for a different reason', { first: refusal('lease taken by another writer just now') }],
+    ['BUSY after sending a row', { first: refusal(stuck.out.error, ['row']) }],
+    ['a different failure code', { first: refusal(stuck.out.error, [], 'DATA_FIX_OUTCOME_UNKNOWN') }],
+    ['missing lock', { change: (lock) => fs.unlinkSync(lock) }],
+    ['two locks', { change: (lock, alternate) => fs.copyFileSync(lock, alternate) }],
+    ['lock naming another PID', { ownerPid: 42420 }],
+    ['same PID in a replaced token', { change: (lock) => fs.writeFileSync(lock, JSON.stringify({ pid: killedPid }, null, 2)) }],
+    ['lock moved to another path', { change: (lock, alternate) => fs.renameSync(lock, alternate) }],
+    ['free PID leaves the lock for takeover', { probeCode: 'ESRCH', second: success }],
+    ['free PID still BUSY on retry', { probeCode: 'ESRCH', second: busy(killedPid) }],
+    ['PID in use but permission denied', { probeCode: 'EPERM', second: success, remove: true }],
+    ['unrecognized probe error', { probeCode: 'EINVAL', expectProbe: true }],
+  ];
+  for (const [name, options] of cases) {
+    const { platform = 'win32', first = stuck, second, remove = false, change, ownerPid = killedPid, probeCode, expectProbe = !!second } = options;
+    // eslint-disable-next-line no-await-in-loop
+    await t.test(name, async () => {
+      const appDir = makeTempDir('data-fix-kill-retry-');
+      const leaseDir = path.join(appDir, '.data-fix');
+      const lock = path.join(leaseDir, 'data-fix.0123456789abcdef.lock');
+      fs.mkdirSync(leaseDir);
+      fs.writeFileSync(lock, JSON.stringify({ pid: ownerPid }));
+      const originalLease = readSoleLease(appDir);
+      change?.(lock, path.join(leaseDir, 'data-fix.fedcba9876543210.lock'));
+      const lockState = () => fs.readdirSync(leaseDir).sort().map((file) => [file, fs.readFileSync(path.join(leaseDir, file), 'utf8')]);
+      const before = lockState();
+      const after = remove ? [] : before;
+      const args = ['--batch-size', '1'];
+      const calls = [];
+      const cli = { appDir, run: async (...call) => {
+        assert.deepEqual(lockState(), calls.length === 0 ? before : after, 'the retry must keep or remove the lease according to the probe');
+        calls.push(call);
+        return [first, second][calls.length - 1];
+      } };
+      const probes = [];
+      const probe = (pid, signal) => {
+        probes.push([pid, signal]);
+        if (probeCode) throw Object.assign(new Error(probeCode), { code: probeCode });
+        return true;
+      };
+      assert.equal(await runAfterKill(cli, killedPid, originalLease, 'resume', args, { platform, probe }), second ?? first);
+      assert.deepEqual(calls, second ? [['resume', args], ['resume', args]] : [['resume', args]]);
+      assert.deepEqual(probes, expectProbe ? [[killedPid, 0]] : []);
+      assert.deepEqual(lockState(), after);
+    });
+  }
+});
 
 // What each moment leaves for batch `k` of three (a row each): the rows the resume may send are those after `k`, and those before it
 // are applied; row `k` itself is as the moment left it.
@@ -88,7 +182,7 @@ describe('kill tests, the command line: an apply killed on either side of a batc
           assert.equal(atKill.get(id).contoso_note, written ? 'fixed' : `${SENTINEL}-${[...atKill.keys()].indexOf(id)}`, `row ${i} at the kill`);
         });
 
-        const resumed = await cli.run('resume', [...plan.approve, '--batch-size', '1']);
+        const resumed = await runAfterKill(cli, stopped.pid, stopped.lease, 'resume', [...plan.approve, '--batch-size', '1']);
         const resend = plan.order.slice(expected.resent ? k : k + 1);
         assert.deepEqual(resumed.sent, resend, `the resume sends only the rows no batch was opened for: ${resumed.text.slice(-400)}`);
         assert.equal(resumed.out.operation.status, expected.status === 'unknown' ? 'unknown' : 'repaired', resumed.text);
@@ -120,7 +214,7 @@ describe('kill tests, the command line: an apply killed on either side of a batc
     assert.deepEqual(left.filter((n) => /^(journal|batches)-/.test(n)), ['journal-001-apply-send.json']);
     for (const verb of ['resume', 'apply', 'revert']) {
       // eslint-disable-next-line no-await-in-loop
-      const next = await cli.run(verb, plan.approve);
+      const next = await (verb === 'resume' ? runAfterKill(cli, stopped.pid, stopped.lease, verb, plan.approve) : cli.run(verb, plan.approve));
       assert.equal(next.out.code, 'DATA_FIX_OUTCOME_UNKNOWN', `${verb}: ${next.text}`);
       assert.deepEqual(next.sent, []);
     }
