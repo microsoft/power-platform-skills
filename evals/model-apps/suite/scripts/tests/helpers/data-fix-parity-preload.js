@@ -85,7 +85,9 @@ fs.mkdtemp = (prefix, ...rest) => {
 const traceFile = process.env.PARITY_TRACE;
 if (traceFile) {
   const folderHelper = require.resolve('./run-folder.js');
+  const pidHelper = require.resolve('./trace-pid.js');
   const { runFolderRelative } = require(folderHelper);
+  const { tracePidMasker } = require(pidHelper);
   const slash = (p) => String(p).replace(/\\/g, '/');
   // Node's module cache can name the real path even when the argument names a link (for example
   // /var/... and /private/var/... on macOS). Resolve the roots before tracing any calls.
@@ -95,7 +97,7 @@ if (traceFile) {
     [require('node:os').tmpdir(), '<tmp>'],
     [__dirname, '<helpers>'],
   ].filter(([root]) => root).map(([root, name]) => [runFolderRelative(root), name]);
-  const pid = new RegExp(`(?<![0-9])${process.pid}(?![0-9])`, 'g');
+  const maskPid = tracePidMasker(process.pid);
   const relative = (p) => {
     let text = p instanceof URL ? p.pathname : String(p);
     if (path.isAbsolute(text)) {
@@ -106,8 +108,7 @@ if (traceFile) {
         break;
       }
     }
-    // A name the process makes of its own id (a hold file's, `.hold-<n>-<pid>-<n>`) is the same name in another process.
-    return slash(text).replace(pid, '<pid>');
+    return maskPid(slash(text));
   };
   const probes = [];
   // A descriptor (a number) is not a path: a read through one is the open before it, already traced.
@@ -127,8 +128,8 @@ if (traceFile) {
     // What the preloads themselves looked at is not the build's: the trace starts where the entry script is first looked at.
     const entry = relative(path.resolve(process.argv[1]));
     const start = probes.findIndex(([, p]) => p === entry);
-    // The path normalizer belongs to the recorder, not to either build's module list.
-    const modules = Object.keys(require.cache).filter((file) => file !== folderHelper).map(relative);
+    // Both normalizers load before probes start and belong to the recorder, not either build's module list.
+    const modules = Object.keys(require.cache).filter((file) => file !== folderHelper && file !== pidHelper).map(relative);
     fs.writeFileSync(traceFile, JSON.stringify({ modules, probes: probes.slice(Math.max(0, start)) }));
   });
 }
