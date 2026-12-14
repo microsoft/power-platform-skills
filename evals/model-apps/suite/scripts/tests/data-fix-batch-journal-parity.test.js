@@ -374,17 +374,58 @@ if (WRITE) {
   });
   test('plan ACL read-backs compare across Windows runners without ignoring another file operation', () => {
     const folder = '<app>/.data-fix/00000000-0000-4000-8000-000000000003';
+    const otherFolder = folder.replace(/3$/, '4');
     const look = ['lstatSync', folder];
+    const otherLook = ['lstatSync', otherFolder];
     const acl = ['statSync', '<system-root>/System32/cacls.exe'];
     const user = ['statSync', '<system-root>/System32/whoami.exe'];
-    const open = ['openSync', `${folder}/review.txt`];
-    const trace = (...probes) => ({ modules: [], probes });
-    const recorded = trace(look, acl, look, look, look, acl, look, user, open, look, acl, look);
-    // The same lookup can appear a probe earlier, or another guarded read can occur before the next identity lookup.
-    const runner = trace(look, acl, look, look, acl, look, look, acl, look, user, open, look, acl, look);
-    sameTrace(runner, recorded);
-    assert.throws(() => sameTrace(trace(look, acl, look, user, open, look), recorded), /the probes differ/);
-    assert.throws(() => sameTrace(trace(look, acl, look, user, ['openSync', `${folder}/plan.json`], look, acl, look), recorded), /the probes differ/);
+    const open = ['openSync', `${folder}/plan.json`];
+    const read = [look, acl, look];
+    const existing = [user, ...read, look, ...read, open];
+    const trace = (probes) => ({ modules: [], probes });
+    const differs = (label, candidate, base) =>
+      assert.throws(() => sameTrace(trace(candidate), trace(base)), /the probes differ/, `preserves ${label}`);
+    for (const [label, candidate, base] of [
+      ['a helper replacement and reread', [...read, look, ...read], read],
+      ['two extra reads with shared guards', [...read, acl, look, acl, look], read],
+      ['3,003 probes instead of three', Array.from({ length: 1001 }, () => read).flat(), read],
+      ['a retry outside the two SID contexts', [...read, ...read, look, ...read, open], [...read, look, ...read, open]],
+      ['more than one retry inside a SID context', [user, ...read, ...read, ...read, look, ...read, open], existing],
+      ['a retry on a different plan', [user, ...read, otherLook, acl, otherLook, look, ...read, open], existing],
+      ['a missing guarded read', existing.toSpliced(-4, 3), existing],
+      ['a different opened file', existing.toSpliced(-1, 1, ['openSync', `${folder}/review.txt`]), existing],
+    ]) differs(label, candidate, base);
+
+    // Both Windows Node versions captured the same windows; the committed record supplies the unchanged probes around each.
+    const captured = require('./fixtures/data-fix-parity-acl.json');
+    for (const { name, start, beforeCount, probes } of captured) {
+      for (const node of ['node20', 'node22']) {
+        const recorded = record.platforms.win32.probes[node][name].map(portableProbe);
+        const runner = recorded.toSpliced(start, beforeCount, ...probes);
+        assert.doesNotThrow(() => sameTrace(trace(runner), trace(recorded)), `${node}: ${name} compares equal`);
+      }
+    }
+
+    const newPlan = captured.find(({ name }) => name === 'no batch journal: a plan');
+    const { probes: replaced } = newPlan;
+    const before = record.platforms.win32.probes.node22[newPlan.name].slice(newPlan.start, newPlan.start + newPlan.beforeCount);
+    const replacement = [look, ...read]; // L LCL: the guard for the replacement and its guarded reread.
+    const aliasOnly = replaced.toSpliced(7, replacement.length);
+    assert.doesNotThrow(() => sameTrace(trace(aliasOnly), trace(before)), 'the alias retry without replacement compares equal');
+    differs('a second replacement', replaced.toSpliced(11, 0, ...replacement), before);
+    differs('a replacement reread of another folder', replaced.toSpliced(8, 3, otherLook, acl, otherLook), before);
+    differs('a replacement outside the SID context', replaced.toSpliced(0, 1, user), before.toSpliced(0, 1, user));
+    differs('a replacement sequence on a different plan',
+      replaced.map(([op, target]) => [op, target.replace(folder, otherFolder)]), before);
+    differs('an extra guarded read after open', [...replaced, ...read, ...read], [...before, ...read]);
+
+    for (const os of ['linux', 'darwin']) {
+      for (const [node, cases] of Object.entries(record.platforms[os].probes)) {
+        for (const [name, probes] of Object.entries(cases)) {
+          assert.deepEqual(comparableProbes(probes), probes, `${os} ${node}: ${name}`);
+        }
+      }
+    }
   });
   test('an entry printed for the record reads back as that entry through a log\'s prefixes, and merges into the record as committed', () => {
     // The record's first platform and its last Node major, as a system with no entry of that Node major would print it.
@@ -420,16 +461,20 @@ if (WRITE) {
       else ({ input, observed } = recordOf(what));
       const w = world();
       const seen = observe(CANDIDATE, w, restore(w, input), !!c.trace);
-      if (printProbes && c.trace && !LIVE) {
-        // Emit the probes before the comparison collapses ACL reads, even when the comparison will fail.
-        const block = parityRecord.traceBlockOf(NODE, what, seen.trace.probes, observed.trace.probes);
-        if (block) {
-          for (const line of block.trimEnd().split('\n')) t.diagnostic(line);
-        } else {
-          t.diagnostic('Data-fix parity probes withheld: a trace is not portable or is too large');
+      try {
+        sameRun(what, c, seen, observed);
+      } catch (error) {
+        if (printProbes && c.trace && !LIVE) {
+          // Emit the original arrays, not the comparison view that drops admitted ACL probes.
+          const block = parityRecord.traceBlockOf(NODE, what, seen.trace.probes, observed.trace.probes);
+          if (block) {
+            for (const line of block.trimEnd().split('\n')) t.diagnostic(line);
+          } else {
+            t.diagnostic('Data-fix parity probes withheld: a trace is not portable or is too large');
+          }
         }
+        throw error;
       }
-      sameRun(what, c, seen, observed);
       if (live) assert.deepEqual(comparableRun(observe(extractTree(live), w, restore(w, input), !!c.trace)), comparableRun(observed), `${what}: the record is what ${live} does`);
     });
   }
