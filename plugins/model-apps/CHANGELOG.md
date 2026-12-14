@@ -10,7 +10,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Except for adding a solution component, a raw POST stops when its outcome is uncertain. It names a read to check the result, or says no single read can settle it.
 - **Sample rows need a key:** a unique text alternate key or a unique primary name, or the build refuses the spec before writing anything.
 - **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
-- **Private work folder and stale locks:** securing the private work folder never opens it wider on the way; if it cannot be secured the message says so. A data fix takes over a lock left by a dead run on this machine.
+- **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
 - **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
 - **Long lists:** Verifying app roles and downloading column details use less memory; results are unchanged.
 - **Downloading an app uses less memory.**
@@ -22,6 +22,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Repairs reject invalid batch callbacks instead of ignoring them.
 - If you edit during or after push preparation, prepare again.
 - Internal: the SDK build no longer has a `--v2` switch.
+- Data fixes record each batch, so an interrupted fix resumes without reapplying.
 
 ## [2.30.0]
 

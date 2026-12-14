@@ -1005,6 +1005,10 @@
       "args": 2,
       "lent": {}
     },
+    "journal.appendPrivate": {
+      "args": 2,
+      "lent": {}
+    },
     "journal.applyWorkspaceOf": {
       "args": 1,
       "lent": {}
@@ -1036,6 +1040,12 @@
     "journal.platform": {
       "args": 0,
       "lent": {}
+    },
+    "journal.readLines": {
+      "args": 2,
+      "lent": {
+        "arg1": "lent"
+      }
     },
     "journal.release": {
       "args": 3,

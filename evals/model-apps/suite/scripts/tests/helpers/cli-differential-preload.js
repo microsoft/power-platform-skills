@@ -182,7 +182,11 @@ if (TAPE) {
     put({ e: 'clock', at: clockAt });
   };
   put({ e: 'clock', at: clockAt });
-  installVirtualDate(() => clockAt);
+  // A scenario with `tickingClock` (CLI_DIFFERENTIAL_CLOCK_TICK=1) moves the clock by 1 ms at EVERY read, so how many times a command reads
+  // the clock is in what it writes: a time it stamps a second record with is not the first's. Without it a command could read the clock once
+  // more between two waits, and the frozen clock would hide it.
+  const TICK = process.env.CLI_DIFFERENTIAL_CLOCK_TICK === '1';
+  installVirtualDate(TICK ? () => { advance(clockAt + 1); return clockAt; } : () => clockAt);
   const realAtomicsWait = Atomics.wait;
   Atomics.wait = function wait(array, index, value, timeout) {
     const answer = realAtomicsWait.call(Atomics, array, index, value, timeout);

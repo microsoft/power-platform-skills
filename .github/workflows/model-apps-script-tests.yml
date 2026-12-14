@@ -186,6 +186,24 @@ jobs:
               shell: bash
               run: git fetch --no-tags --depth=1 origin 2c9bff7be357924650a5bd9c4de2ab1631d0b96d
 
+            # The build before the data fix's batch journal, for its parity test (scripts/tests/data-fix-batch-journal-parity.test.js).
+            # It is identified by its tree (helpers/data-fix-parity-record.js BASE_TREE); the commit below is only a published commit
+            # that holds that tree. The step asks the committed record (fixtures/data-fix-parity-base.json) first: a system (OS and Node
+            # major) it has an entry for compares against the record and needs no earlier build, so nothing is fetched and nothing here
+            # can fail it. A system with no entry runs the earlier build live and prints the entry to commit; only there is the commit
+            # fetched, and a fetch that fails, a commit holding another tree, or a missing one FAILS the job rather than skip. The test
+            # checks this step's lines.
+            - name: fetch-data-fix-journal-base
+              shell: bash
+              run: |
+                  need=$(node evals/model-apps/suite/scripts/tests/helpers/data-fix-parity-record.js --needs-base)
+                  echo "data-fix parity record for this system: $need"
+                  case "$need" in
+                      recorded) ;;
+                      needed) git fetch --no-tags --depth=1 origin ae4b8eaa1ef8c5abb5076081621626f7fd67ec7b ;;
+                      *) exit 1 ;;
+                  esac
+
             # The xmldom the vendored SDK bundles, at the version its provenance records, for the strict XML reader's oracle test
             # (scripts/tests/strict-xml-oracle.test.js; helpers/xmldom-oracle.js refuses another package or version). The bundle no
             # longer installs its xmldom as a global the test could take, so it is installed beside the suite: under RUNNER_TEMP and

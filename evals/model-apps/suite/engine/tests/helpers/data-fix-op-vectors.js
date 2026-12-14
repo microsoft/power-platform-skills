@@ -80,6 +80,8 @@ async function allVectors() {
     'no planRequest on the environment port': await missingPort('environment', 'planRequest'),
     'no now on the journal port': await missingPort('journal', 'now'),
     'no createPrivate on the journal port': await missingPort('journal', 'createPrivate'),
+    'no appendPrivate on the journal port': await missingPort('journal', 'appendPrivate'),
+    'no readLines on the journal port': await missingPort('journal', 'readLines'),
     'a null files port': await missingPort('files', null),
   };
   return JSON.parse(JSON.stringify({ steps, refusals }));

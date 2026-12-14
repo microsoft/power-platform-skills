@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1260 stamped files.
+1269 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 54 | 4 | 0 | 60 |
 | build | 286 | 62 | 8 | 37 | 0 | 393 |
-| cli | 40 | 16 | 8 | 8 | 0 | 72 |
+| cli | 42 | 16 | 8 | 8 | 0 | 74 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
-| engine-core | 109 | 11 | 8 | 5 | 0 | 133 |
+| engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
 | features | 114 | 5 | 0 | 10 | 0 | 129 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
@@ -551,6 +551,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/connector.test.js`
     - `scripts/tests/create-connection-reference.test.js`
     - `scripts/tests/dashboard-decision-cli.test.js`
+    - `scripts/tests/data-fix-batch-journal-memory.test.js`
+    - `scripts/tests/data-fix-batch-journal-parity.test.js`
     - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/lint-app-spec.test.js`
@@ -822,6 +824,13 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-navigation.test.js`
     - `scripts/tests/app-spec-doc-access.test.js`
     - `scripts/tests/app-spec-doc.test.js`
+    - `scripts/tests/data-fix-batch-journal-deferred.test.js`
+    - `scripts/tests/data-fix-batch-journal-outcomes.test.js`
+    - `scripts/tests/data-fix-batch-journal-port.test.js`
+    - `scripts/tests/data-fix-batch-journal-settle.test.js`
+    - `scripts/tests/data-fix-batch-journal-strict.test.js`
+    - `scripts/tests/data-fix-batch-journal.test.js`
+    - `scripts/tests/data-fix-batch-kill.test.js`
     - `scripts/tests/data-fix-result-parts.test.js`
     - `scripts/tests/data-fix-runner.test.js`
     - `scripts/tests/preview-app.test.js`

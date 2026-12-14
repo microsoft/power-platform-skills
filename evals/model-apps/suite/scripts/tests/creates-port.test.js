@@ -402,7 +402,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // are unchanged) - no stable-identity module.
 // 765 with engine/transport/sdk-host-digest.js, the one maker of the SDK host's digest, which an apply's build bases and page backend opt in to over the
 // Node hash port (host/build-root-bases.js makeApplyBases; host/node/ports/hash.js, already on the route) - no stable-identity module. engine/transport/sdk-host.js is still not on it.
-const TODAYS_ROUTE = { modules: 765, sha256: '54b899b1a4a5456f8426e247a76cfdc04067c189191825c7ba81496d64525eaa' };
+// 770 with engine/data/fix-batch-log.js, fix-batch-reader.js and fix-batch-settle.js for recording and settling a batch;
+// fix-revert-state.js for the revert state keyed by the submitted plan; and fix-result-lines.js for reading a complete result
+// one line at a time. This walk follows the data.fix operation's lazy requires too; none is a stable-identity module.
+const TODAYS_ROUTE = { modules: 770, sha256: 'c2d11270f6b98b296fa95b7d501e606feeb796e898dfcb38fade4a71d793f586' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

@@ -255,6 +255,16 @@ const DATA_FIX_PLAN = { name: 'data-fix-plan', script: 'data-fix.js', args: data
 // The apply approves the plan the set-up run made: its id and digest are in what that run printed.
 const planned = (handed) => { const plan = JSON.parse(handed); return ['--plan-id', plan.planId, '--approve', plan.planDigest]; };
 const DATA_FIX_APPLY = { name: 'data-fix-apply', script: 'data-fix.js', args: dataFix('apply', planned), setup: DATA_FIX_PLAN };
+// AN APPLY RECORDED BEFORE THE BATCH JOURNAL EXISTED, resumed: the plan and the apply run as the set-up (the apply's set-up is the plan), then the folder is left as a release before the
+// journal would have left a send whose end was not recorded — the send's result file stays, its result entry and the batch journal (which that release never wrote) are taken away — and
+// the resume, which approves the plan the first set-up printed, is measured. The command line refuses it as it always did (DATA_FIX_OUTCOME_UNKNOWN): no journal is not evidence of one.
+const DATA_FIX_RESUME_LEGACY = { name: 'data-fix-resume-legacy', script: 'data-fix.js', args: (run, handed, printed) => dataFix('resume', () => planned(printed[0]))(run), setup: DATA_FIX_APPLY };
+function prepareLegacyResume(run) {
+  const root = path.join(run, 'app', '.data-fix');
+  for (const plan of fs.readdirSync(root)) {
+    for (const name of ['batches-001-apply.jsonl', 'journal-002-apply-result.json']) fs.rmSync(path.join(root, plan, name), { force: true });
+  }
+}
 
 // A SOLUTION IMPORT THAT PAC DOES (scripts/solution-settings.js import): the settings file has a feature the SDK does not apply (a non-empty Workflows list), which the SDK says before it sends
 // anything, so the import is handed to pac — with a PRIVATE COPY of the settings, in a folder of the run's own that is locked down first (host/private-folder.js). No request is sent. `pac` is the
@@ -399,6 +409,9 @@ const SCENARIOS = [
   { id: 'teardown-refused', command: TEARDOWN_REFUSED, input: 'small' },
   { id: 'data-fix-plan', command: DATA_FIX_PLAN, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true },
   { id: 'data-fix-apply', command: DATA_FIX_APPLY, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true },
+  // The same apply on a clock that moves at every read (`tickingClock`): one more read of the clock, anywhere in the run, is a time written differently.
+  { id: 'data-fix-apply-ticking', command: { ...DATA_FIX_APPLY, name: 'data-fix-apply-ticking' }, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true, tickingClock: true },
+  { id: 'data-fix-resume-legacy', command: DATA_FIX_RESUME_LEGACY, input: 'small', faults: [DATA_FIX_ORG], fixedIds: true, privateFolder: true, prepare: prepareLegacyResume },
   { id: 'solution-import', command: SOLUTION_IMPORT, input: 'small', prepare: prepareImport, privateFolder: true },
   ...PRIVATE_FOLDER_FAULTS,
   { id: 'raw-read', command: RAW_READ, input: 'small' },
@@ -446,7 +459,7 @@ const NOT_COVERED = [
   'a connection reset, or an answer whose body is cut off, in the middle of a request',
   'a command line killed in the middle of a write and run again',
   'the genpage page-turn workflow (genpage.js and its workers) end to end',
-  'the data-fix workflow (data-fix.js) beyond a plan and the apply that approves it (data-fix-plan, data-fix-apply): resume, revert, a refused or lost batch',
+  'the data-fix workflow (data-fix.js) beyond a plan, the apply that approves it, the same apply on a ticking clock and the resume of an apply recorded before the batch journal (data-fix-plan, data-fix-apply, data-fix-apply-ticking, data-fix-resume-legacy): a resume after a journal, revert, a refused or lost batch',
   'the solution settings workflow (solution-settings.js) beyond an import that pac does (solution-import): the template, an import the SDK does',
   'the publish workflow beyond one refused PublishXml (publish-busy)',
 ];
@@ -1221,6 +1234,8 @@ async function recordScenario(plugin, scenario, { root, texts = false } = {}) {
   if (scenario.privateFolder && !asciiPath(under)) throw new Unusable(`scenario ${scenario.id} makes a private folder, and is recorded only under a work folder whose path is ASCII: set TEMP to one (this one is ${JSON.stringify(under)})`);
   // `fixedIds`: the ids the command line draws are derived from the scenario's seed (cli-differential-preload.js), for a scenario that prints or stores a value computed from one.
   const fixedIds = scenario.fixedIds ? { CLI_DIFFERENTIAL_FIXED_IDS: '1' } : {};
+  // `tickingClock`: the measured run's clock moves 1 ms at every read (cli-differential-preload.js); the set-up's keeps the frozen clock.
+  const ticking = scenario.tickingClock ? { CLI_DIFFERENTIAL_CLOCK_TICK: '1' } : {};
   const result = await harness().measure({
     command: scenario.command,
     input: scenario.input,
@@ -1238,7 +1253,7 @@ async function recordScenario(plugin, scenario, { root, texts = false } = {}) {
       return { CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: `${scenario.id}:setup`, FS_EFFECTS_LOG: path.join(recorder(run), 'setup-fs.json'), FS_EFFECTS_DETAIL: '1', ...fixedIds };
     },
     // The measured run's clock continues from the set-up's (CLI_DIFFERENTIAL_CLOCK_FROM): a time it reads is after every time the set-up wrote.
-    env: (run) => ({ CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'tape.jsonl'), CLI_DIFFERENTIAL_CLOCK_FROM: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: scenario.id, FS_EFFECTS_LOG: path.join(recorder(run), 'fs-effects.json'), FS_EFFECTS_DETAIL: '1', ...fixedIds, ...(scenario.programFaults ? { PROGRAM_FAULTS: JSON.stringify(scenario.programFaults) } : {}) }),
+    env: (run) => ({ CLI_DIFFERENTIAL_TAPE: path.join(recorder(run), 'tape.jsonl'), CLI_DIFFERENTIAL_CLOCK_FROM: path.join(recorder(run), 'setup-tape.jsonl'), CLI_DIFFERENTIAL_SEED: scenario.id, FS_EFFECTS_LOG: path.join(recorder(run), 'fs-effects.json'), FS_EFFECTS_DETAIL: '1', ...fixedIds, ...ticking, ...(scenario.programFaults ? { PROGRAM_FAULTS: JSON.stringify(scenario.programFaults) } : {}) }),
     prepare: (run) => {
       fs.mkdirSync(recorder(run), { recursive: true });
       // What the scenario's command line needs to find (a package, a settings file, a program on PATH) is there before the run, so it is no effect of the run.

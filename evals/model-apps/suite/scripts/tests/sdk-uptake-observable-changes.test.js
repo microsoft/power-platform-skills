@@ -347,6 +347,25 @@ const PAIRED = {
   },
 };
 
+// The plugin's per-batch journal (a listed change to what the command lines do) rides on the new SDK's beforeBatch /
+// afterBatch seam, which the old SDK does not have: on the new side alone, every fixture whose apply reaches its first
+// batch leaves the journal, and nothing else differs for it. The two fixtures whose callback is not a function are
+// refused before any batch, so neither side has one.
+const BATCH_JOURNAL = '/files/.data-fix~1plan~1batches-001-apply.jsonl';
+const NO_BATCH = new Set(['beforeNotFunction', 'afterNotFunction']);
+for (const [name, entry] of Object.entries(PAIRED)) {
+  if (NO_BATCH.has(name)) continue;
+  const { check } = entry;
+  entry.admits = [...entry.admits, BATCH_JOURNAL];
+  entry.check = (pair) => {
+    check(pair);
+    assert.equal(P.valueAt(pair.old, BATCH_JOURNAL), undefined, `${name}: the old SDK calls no per-batch callback`);
+    const [header, first] = P.valueAt(pair.new, BATCH_JOURNAL).text.split('\n').map((line) => (line ? JSON.parse(line) : null));
+    assert.deepEqual([header.kind, header.version, header.seq, header.phase], ['dataFixBatchLog', 1, 1, 'apply'], name);
+    assert.deepEqual([first.event, first.index], ['intent', 0], `${name}: the first batch's intent is recorded before it is sent`);
+  };
+}
+
 test('every paired data-repair fixture has its admitted places and pins, and no more', () => {
   assert.deepEqual(Object.keys(PAIRED).sort(), Object.keys(CASES).sort());
   assert.deepEqual(Object.keys(PINNED).sort(), Object.keys(CASES).sort());

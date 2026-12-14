@@ -8,6 +8,7 @@
 // not when the port is made.
 
 function operationsPort() {
+  const made = new Map();
   return Object.freeze({
     exists: (file) => require('node:fs').existsSync(file),
     // Not recursive: a plan folder that is there already is an EEXIST, as a plan id must name a fresh folder. It is made by the module that makes it private, and is private before this
@@ -17,6 +18,11 @@ function operationsPort() {
     createPrivate: (dir, name, text) => {
       return typeof text === 'string' ? require('../../private-folder.js').createPrivateFile(dir, name, text) : require('../../private-file-parts.js').createPrivateFileInParts(dir, name, text);
     },
+    // A record added to the end of a private file (a data fix's batch journal), on the disk before this returns. The first record for a file makes it, exclusively and private; each later one
+    // is added only to that same file - `made` holds each made file's identity (host/private-file-parts.js appendPrivateFile).
+    appendPrivate: (file, text) => { require('../../private-file-parts.js').appendPrivateFile(file, text, { made }); },
+    // Each whole line of a file, a chunk at a time (a data fix's batch journal, read back to settle a send its process did not live to finish); true when the file ended with a whole line.
+    readLines: (file, onLine) => require('../../private-file-parts.js').readLinesFile(file, onLine),
     // The lease is the workspace lease's protocol (host/apply-snapshot-store.js acquireLease) with what a data fix needs of it:
     //   stamp, isStale    the lock and its claims hold the owner record of host/process-owner.js, and one is taken over, or gone past, only from a process PROVEN gone: on this machine, in this
     //                     pid space. A record that cannot be judged (another machine's, a damaged one) is kept. A lock or claim in the form an earlier version wrote - { "pid": 4242,

@@ -12,9 +12,15 @@
 //   3. Everything that holds business data (the plan's before/after values, row names, the filter text, the server's
 //      per-row error text) is written ONLY to files nobody but the current user can read (scripts/host/private-folder.js, through the `operations` port). What
 //      this module returns - and so what the CLI prints - is counts, codes, ids and paths.
-//   4. A durable journal: an entry is written BEFORE a write is sent and another AFTER its result. A send with no
-//      result means the process died while rows may have been written, so the operation refuses to continue and the
-//      maker plans afresh (a new plan reads the rows as they now are: rows already written read as unchanged).
+//   4. A durable journal: an entry is written BEFORE a write is sent and another AFTER its result. Between them, a batch
+//      journal (`batches-NNN-<phase>.jsonl`, through the SDK's per-batch seam `beforeBatch` / `afterBatch`) records each
+//      batch's INTENT - its rows and a digest of them - on the disk before the batch is sent, and its OUTCOME after its
+//      answer. A send with no result means the process died while rows may have been written; the next run settles it
+//      from that batch journal by reading only, never by sending again (data/fix-batch-log.js): a row whose batch was opened
+//      and has no outcome is `unknown`, a row no batch was opened for is `notAttempted`. A send with no batch journal (a
+//      journal written before it existed, or a stop before its first byte) cannot be settled, so the operation refuses to
+//      continue and the maker plans afresh (a new plan reads the rows as they now are: rows already written read as
+//      unchanged).
 //   5. `resume` sends only the last result's `remaining` - the SDK's notAttempted rows - and never retries an
 //      `unknown` row. `revert` sends the results' own revert plans (conditional on the tokens OUR writes produced) and
 //      needs its own, fresh consent. A revert the SDK stopped before a row was written (a refusal before its first
@@ -40,8 +46,11 @@ const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { ROW_STATUSES, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText } = require('./fix-outcomes.js');
-
+const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState } = require('./fix-outcomes.js');
+// The batch journal's modules (data/fix-batch-log.js and what it loads, data/fix-revert-state.js) are NOT loaded here: a run that neither
+// writes nor reads a batch journal - a plan, an approval, a revert's review of a folder written before the journal existed, every
+// command that is not a data fix - loads the modules it loaded before the journal existed, and no more (batchModules below loads them on
+// the routes that write or read one).
 
 const MAX_ROWS = 50000;
 const OPERATIONS_DIR = '.data-fix';
@@ -50,33 +59,13 @@ const REVIEW_FILE = 'review.txt';
 const APPROVAL_FILE = 'approval.json';
 const JOURNAL_RE = /^journal-(\d{3})-(apply|resume|revert)-(send|result)\.json$/;
 const RESULT_RE = /^result-(\d{3})-(apply|resume|revert)\.json$/;
+// A send's batch journal (data/fix-batch-log.js batchLogName), told from the folder's listing alone: no file is probed for it.
+const BATCH_LOG_RE = /^batches-(\d{3})-(apply|resume|revert)\.jsonl$/;
+const digestOf = (value) => sha256(canonical(value));
 // The operation statuses that mean every planned change was made (or there was none to make). Anything else -
 // unknown, failed, conflicted, partial, unverified, unrevertible - is a repair (or revert) that did not do what was
 // approved. `nothingToRevert` is a proven no-op only: no forward write may have been made.
 const OPERATION_SUCCESS = Object.freeze(['repaired', 'reverted', 'nothingToWrite', 'nothingToRevert']);
-
-class DataFixRunnerError extends Error {
-  constructor(code, message, details) {
-    super(message);
-    this.name = 'DataFixRunnerError';
-    this.code = code;
-    // Every message here is this module's own words (codes, counts, the maker's own folder) - never a service's text
-    // or a row value - so it may be printed (engine/support/readonly-operations.js findingOf).
-    this.publicMessage = message;
-    if (details !== undefined) this.details = details;
-  }
-}
-
-// A JSON rendering with sorted keys, so the digest depends on the plan's content only - never on the order a reader
-// happened to build an object in.
-function canonical(value) {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().filter((k) => value[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value === undefined ? null : value);
-}
-const digestOf = (value) => sha256(canonical(value));
 
 // The request the SDK takes, checked before anything is read. The SDK's own default for a filter plan is 5000 rows;
 // this wrapper requires the maker to say how many rows the filter may select, so a too-wide filter is refused by a
@@ -165,30 +154,6 @@ function reviewText(plan, title) {
   return `${blocks.join('\n')}\n`;
 }
 
-// A send with no result after it: the process ended while a write was in flight, so its rows may or may not have been
-// written, and nothing recorded here can say which. Nothing more is sent from this plan.
-function refuseUnknownOutcome(journal) {
-  const last = journal.entries[journal.entries.length - 1];
-  if (last && last.event === 'send') {
-    throw new DataFixRunnerError('DATA_FIX_OUTCOME_UNKNOWN', `The ${last.phase} recorded as ${last.name} has no recorded result: its rows may or may not have been written. Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.`);
-  }
-}
-
-const pad = (n) => String(n).padStart(3, '0');
-
-// The SDK documents that applyDataFix throws only BEFORE its first write (invalid options, an invalid or foreign plan,
-// a table that lost optimistic concurrency, or that read failing) - those errors carry a DATA_FIX_* code or are its
-// InvalidArgumentError. Only they are recorded as "nothing written"; any other error leaves the send without a result,
-// so the operation reads as outcome-unknown, which is the safe reading of an error nobody classified.
-const refusedBeforeWrite = (err) => !!err && ((typeof err.code === 'string' && /^DATA_FIX_/.test(err.code)) || err.name === 'InvalidArgumentError');
-
-// What the fold of a recorded plan's outcomes reads of its rows (foldRows reads only `id`): the row's own id string, which the plan in
-// the SDK's hands keeps alive anyway, rather than a copy of the row. A row that is not an object with a string id is kept as it is, so the
-// fold reads it - and fails on it - as it always did.
-function rowIdsOf(record) {
-  return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
-}
-
 // Moves a record's plan into a holder for the send (sendJournaled), so the record no longer reaches it.
 function takePlan(record) {
   const held = { plan: record.plan };
@@ -199,7 +164,9 @@ function takePlan(record) {
 /**
  * The data fix over its ports. `files`: join, resolve, basename, dirname, readText, readdir, mkdirp. `clock`: now (ms). `operations`:
  * exists, mkdirNew (an exclusive, non-recursive make: a plan folder that exists already is an error), createPrivate(dir, name, text - or, for a result, its parts),
- * acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
+ * appendPrivate(file, text) (adds a record to the end of a private file - the batch journal - and resolves once it is on the disk: its first
+ * call for a file makes it, exclusively and private, and each later one adds only to that same file), readLines(file, onLine) (calls
+ * onLine with each whole line of a file, in order, until it answers false; a last line with no line end is not given; it is synchronous: every line is given before it returns; true when the file ended with a whole line), acquireLease(root, { file }) and releaseLease(lease) (the apply-snapshot store's), withAppBuildLease(args, operation) and
  * applyWorkspaceOf(args) (the app's build lease), platform(). A port that is absent is refused (PORT_MISSING) before anything is done.
  * Each port and method is read once, here (takePorts), so the lease released in a `finally` is the one checked.
  */
@@ -207,7 +174,7 @@ function createDataFixRunner(ports) {
   const { files, clock, operations } = takePorts('createDataFixRunner', ports, {
     files: ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp'],
     clock: ['now'],
-    operations: ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform'],
+    operations: ['exists', 'mkdirNew', 'createPrivate', 'appendPrivate', 'readLines', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform'],
   });
   const isoNow = () => new Date(clock.now()).toISOString();
 
@@ -295,14 +262,51 @@ function createDataFixRunner(ports) {
     return { approval, alreadyApproved: false };
   }
 
+  // The operation's journal entries and results, in sequence order, and the names of its batch journals - each told from the folder's
+  // listing, which is read twice, as it always was: no file is probed for. In a folder that holds a batch journal, two files of one
+  // sequence number are refused, whichever the folder lists first: which of them a reader saw last would otherwise decide what the
+  // operation did. A folder with none is read exactly as before the batch journal existed.
   function journalOf(dir) {
-    const entries = files.readdir(dir).map((name) => JOURNAL_RE.exec(name)).filter(Boolean)
-      .map((m) => ({ seq: Number(m[1]), phase: m[2], event: m[3], name: m[0] })).sort((a, b) => a.seq - b.seq);
+    const batches = new Set();
+    const entries = files.readdir(dir).map((name) => {
+      if (BATCH_LOG_RE.test(name)) batches.add(name);
+      return JOURNAL_RE.exec(name);
+    }).filter(Boolean).map((m) => ({ seq: Number(m[1]), phase: m[2], event: m[3], name: m[0] })).sort((a, b) => a.seq - b.seq);
     const results = files.readdir(dir).map((name) => RESULT_RE.exec(name)).filter(Boolean)
       .map((m) => ({ seq: Number(m[1]), phase: m[2], name: m[0] })).sort((a, b) => a.seq - b.seq);
-    return { entries, results, next: entries.length ? entries[entries.length - 1].seq + 1 : 1 };
+    if (batches.size) {
+      for (const list of [entries, results]) {
+        if (list.some((e, i) => i > 0 && list[i - 1].seq === e.seq)) throw new DataFixRunnerError('DATA_FIX_JOURNAL_UNREADABLE', 'The operation\'s journal holds two records of one step; nothing was sent. Plan again.');
+      }
+    }
+    return { entries, results, batches, next: entries.length ? entries[entries.length - 1].seq + 1 : 1 };
+  }
+  const batchLogNameOf = (entry) => `batches-${pad(entry.seq)}-${entry.phase}.jsonl`;
+
+  // The batch journal's modules, loaded on the first route that writes or reads a batch journal (and only then: see the requires above).
+  let loaded = null;
+  function batchModules() {
+    if (!loaded) {
+      const { createBatchLog, writesOf } = require('./fix-batch-log.js');
+      const batchLog = createBatchLog({ files, operations, isoNow, readJson, writePrivateJson, journalOf });
+      const { createRevertState } = require('./fix-revert-state.js');
+      loaded = { batchLog, writesOf, revertState: createRevertState({ files, readJson, batchLog }) };
+    }
+    return loaded;
   }
 
+  // The journal a write continues from: when its last send has no result, settled from what that send left (fix-batch-log.js) -
+  // or refused when the folder's listing holds no batch journal of that send, as a send with no result always was - and then held
+  // to the lease scope of the operation's first write. A send with no batch journal is refused before the lease scope is read, in
+  // the order the build before the batch journal refused it.
+  async function settledJournal(dir, record, scope) {
+    let journal = journalOf(dir);
+    const send = interruptedSend(journal);
+    if (send && !journal.batches.has(batchLogNameOf(send))) refuseUnknownOutcome(journal);
+    checkLeaseScope(dir, journal, scope);
+    if (send) journal = await batchModules().batchLog.settleInterrupted(dir, journal, send, record);
+    return journal;
+  }
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
   // gives - the lease scope included (see withOperationLease) - so every later write of the operation can be held to it.
   //
@@ -312,12 +316,21 @@ function createDataFixRunner(ports) {
   // what decides whether a heap of 80 MB is enough. The text is handed to its private file in PARTS (fix-outcomes.js textInParts:
   // slices of the one text), so it is not encoded into one more buffer of its size, and the host gives the file the result's name
   // once it is whole. What the file holds, and what is read and thrown, and in what order, is what it always was.
-  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding }) {
+  //
+  // The SDK is called ONCE for the whole plan, as it always was; the batch journal rides on its per-batch seam (fix-batch-log.js
+  // batchJournal, made at the SDK's first batch callback: fix-outcomes.js withBatchJournal). `source` names the plan sent (fix-batch-log.js
+  // sourcePlan), and the journal's header carries it and the send entry's own time: the clock is read once for both. What each row writes
+  // is taken from the plan then (writesOf), held for the journal in place of the plan, and let go of once the SDK has answered.
+  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding, source }) {
     const seq = journal.next;
-    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId: held.plan.planId, rows: held.plan.rows.length, at: isoNow() });
+    const at = isoNow();
+    const planId = held.plan.planId;
+    const rows = held.plan.rows.length;
+    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId, rows, at });
+    const seam = withBatchJournal(options, held.plan, (plan) => batchModules().batchLog.batchJournal(dir, { seq, phase, planId, rows, source, at }, batchModules().writesOf(plan)));
     let rendered;
     try {
-      rendered = await applyAndRender(sdk, held, options);
+      rendered = await applyAndRender(sdk, held, seam.options);
     } catch (err) {
       if (!refusedBeforeWrite(err)) throw err;
       // The refusal is printed, so only a real code (findingOf's check) or the SDK's error class name is named in it -
@@ -326,6 +339,8 @@ function createDataFixRunner(ports) {
       const label = code !== 'DATA_FIX_REFUSED' || !/^[A-Za-z]+Error$/.test(String(err.name)) ? code : err.name;
       writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, refusedBeforeWrite: { code: label }, at: isoNow() });
       throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
+    } finally {
+      seam.release();
     }
     if (rendered.unrendered) throw rendered.unrendered.err;
     const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, textInParts(rendered.text));
@@ -408,9 +423,11 @@ function createDataFixRunner(ports) {
     }
   }
 
-  function forwardResults(dir, journal) {
-    return journal.results.filter((r) => r.phase !== 'revert').map((r) => readJson(files.join(dir, r.name), 'DATA_FIX_RESULT_UNREADABLE'));
+  // The forward (apply, resume) results, each with its file's name: a plan a later send carried is named by the result it came from.
+  function forwardNamed(dir, journal) {
+    return journal.results.filter((r) => r.phase !== 'revert').map((r) => ({ name: r.name, result: readJson(files.join(dir, r.name), 'DATA_FIX_RESULT_UNREADABLE') }));
   }
+  const forwardResults = (dir, journal) => forwardNamed(dir, journal).map((r) => r.result);
 
   async function bindAndCheck({ origin, httpClient, dir, approve }) {
     const record = loadPlan(dir);
@@ -436,10 +453,8 @@ function createDataFixRunner(ports) {
     }
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = journalOf(dir);
-      refuseUnknownOutcome(journal);
-      checkLeaseScope(dir, journal, leaseScope);
-      // Every send has its result here (refuseUnknownOutcome); only a result the SDK refused before writing lets the
+      const journal = await settledJournal(dir, record, leaseScope);
+      // Every send has its result here (settledJournal); only a result the SDK refused before writing lets the
       // plan be applied again.
       if (journal.entries.some((e) => e.phase === 'apply' && e.event === 'result' && !isRefusal(dir, e))) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_APPLIED', 'This plan was already applied; use `resume` for its remaining rows or `revert`.');
@@ -448,7 +463,7 @@ function createDataFixRunner(ports) {
       // send's holder, which the send empties (sendJournaled says why). Read through `record`, never into a local of this frame.
       const recordedId = record.plan.planId;
       const planRows = rowIdsOf(record);
-      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), held: takePlan(record), options, binding: { ...binding, leaseScope } });
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'apply', sdk: makeSdk(httpClient), held: takePlan(record), options, binding: { ...binding, leaseScope }, source: PLAN_SOURCE });
       const operation = operationOf('apply', foldRows(planRows, forwardResults(dir, journalOf(dir))));
       return { planId: recordedId, phase: 'apply', summary, operation, resultFile };
     });
@@ -469,65 +484,47 @@ function createDataFixRunner(ports) {
     const { record, binding } = await bindAndCheck({ origin, httpClient, dir, approve });
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = journalOf(dir);
-      refuseUnknownOutcome(journal);
-      checkLeaseScope(dir, journal, leaseScope);
+      const journal = await settledJournal(dir, record, leaseScope);
       // A revert put rows back to their values before the fix; resuming the fix now would write over that restore.
       if (journal.entries.some((e) => e.phase === 'revert' && e.event === 'send')) {
         throw new DataFixRunnerError('DATA_FIX_REVERTED', 'A revert of this plan was sent, so it cannot be resumed. Plan again to repair the rows as they are now.');
       }
-      const results = forwardResults(dir, journal);
-      if (!results.length) throw new DataFixRunnerError('DATA_FIX_NOT_APPLIED', 'This plan has not been applied; apply it first.');
-      const last = results[results.length - 1];
-      if (!last.remaining || !last.remaining.rows.length) {
-        const operation = operationOf('apply', foldRows(record.plan.rows, results));
-        return { planId: record.plan.planId, phase: 'resume', nothingRemaining: true, summary: { nothingRemaining: true, ...resultSummary(last) }, operation };
-      }
-      // `remaining` is the SDK's; this only refuses to trust it past its contract - every row in it must have been
-      // notAttempted in that result.
-      const notAttempted = new Set(last.outcomes.filter((o) => o.status === 'notAttempted').map((o) => o.id.toLowerCase()));
-      if (!last.remaining.rows.every((row) => notAttempted.has(row.id.toLowerCase()))) {
-        throw new DataFixRunnerError('DATA_FIX_REMAINING_INVALID', 'The recorded remaining rows include a row that was attempted; nothing was sent. Plan again.');
-      }
-      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), held: { plan: last.remaining }, options, binding: { ...binding, leaseScope } });
+      const next = remainingOf(dir, journal, record);
+      if (next.nothingRemaining) return next.nothingRemaining;
+      const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), held: next.held, options, binding: { ...binding, leaseScope }, source: next.source });
       const operation = operationOf('apply', foldRows(record.plan.rows, forwardResults(dir, journalOf(dir))));
       return { planId: record.plan.planId, phase: 'resume', summary, operation, resultFile };
     });
   }
 
-  // Where a revert stands, from its journal. The forward results' revert plans start pending. Each revert send entry
-  // names the plan it sent; a result for it (not a refusal) settles that plan - its rows' outcomes are folded in - and
-  // the result's own `remaining` (the rows the SDK stopped before: a 403, a throttle limit) becomes pending in its place.
-  // A refusal before the first write settles nothing, so its plan stays pending. An unknown row is never pending again:
-  // only `remaining`, which holds notAttempted rows alone, is.
-  function revertState(dir, journal, plans) {
-    const pending = new Map(plans.map((p) => [String(p.planId).toLowerCase(), p]));
-    const results = [];
-    let sent = false;
-    let lastSeq = 0;
-    let current = null;
-    for (const entry of journal.entries.filter((e) => e.phase === 'revert')) {
-      const body = readJson(files.join(dir, entry.name), 'DATA_FIX_JOURNAL_UNREADABLE');
-      lastSeq = entry.seq;
-      if (entry.event === 'send') {
-        sent = true;
-        current = String(body.planId).toLowerCase();
-        continue;
-      }
-      if (body.refusedBeforeWrite) continue;
-      const result = readJson(files.join(dir, body.result), 'DATA_FIX_RESULT_UNREADABLE');
-      pending.delete(current);
-      results.push(result);
-      if (result.remaining && result.remaining.rows.length) {
-        const notAttempted = new Set((result.outcomes || []).filter((o) => o.status === 'notAttempted').map((o) => String(o.id).toLowerCase()));
-        if (!result.remaining.rows.every((row) => notAttempted.has(String(row.id).toLowerCase()))) {
-          throw new DataFixRunnerError('DATA_FIX_REMAINING_INVALID', 'A recorded revert result\'s remaining rows include a row that was attempted; nothing was sent.');
-        }
-        pending.set(String(result.remaining.planId).toLowerCase(), result.remaining);
-      }
+  // What a resume sends: the last forward result's `remaining`, in a holder the send empties, and the source it is recorded at - or,
+  // when nothing remains, the resume's answer. The forward results are read in this frame, which ends before the send: a resume
+  // after a stopped 50,000-row apply would otherwise hold every earlier result (tens of MB each) through the send and through the
+  // re-read after it. What is read, checked and thrown, and in what order, is what it always was.
+  function remainingOf(dir, journal, record) {
+    const named = forwardNamed(dir, journal);
+    const results = named.map((r) => r.result);
+    if (!results.length) throw new DataFixRunnerError('DATA_FIX_NOT_APPLIED', 'This plan has not been applied; apply it first.');
+    const last = results[results.length - 1];
+    if (!last.remaining || !last.remaining.rows.length) {
+      const operation = operationOf('apply', foldRows(record.plan.rows, results));
+      return { nothingRemaining: { planId: record.plan.planId, phase: 'resume', nothingRemaining: true, summary: { nothingRemaining: true, ...resultSummary(last) }, operation } };
     }
-    const operation = operationOf('revert', foldRows(plans.flatMap((p) => p.rows), results));
-    return { pending: [...pending.values()], sent, lastSeq, operation };
+    // `remaining` is the SDK's; this only refuses to trust it past its contract - every row in it must have been
+    // notAttempted in that result.
+    const notAttempted = new Set(last.outcomes.filter((o) => o.status === 'notAttempted').map((o) => o.id.toLowerCase()));
+    if (!last.remaining.rows.every((row) => notAttempted.has(row.id.toLowerCase()))) {
+      throw new DataFixRunnerError('DATA_FIX_REMAINING_INVALID', 'The recorded remaining rows include a row that was attempted; nothing was sent. Plan again.');
+    }
+    return { held: { plan: last.remaining }, source: { file: named[named.length - 1].name, member: 'remaining' } };
+  }
+
+  // Where a revert stands, from its journal. In a folder that holds no batch journal this is read exactly as it was before the batch
+  // journal existed (data/fix-outcomes.js unjournaledRevertState); in one that does, by data/fix-revert-state.js, which tells each send's
+  // plan by the source its batch journal names rather than by the plan's id.
+  async function revertStateOf(dir, journal, reverts) {
+    if (journal.batches.size) return batchModules().revertState(dir, journal, reverts);
+    return unjournaledRevertState(journal.entries, reverts, (name, code) => readJson(files.join(dir, name), code));
   }
 
   /**
@@ -545,24 +542,24 @@ function createDataFixRunner(ports) {
     if (field) throw new DataFixRunnerError('DATA_FIX_APPROVAL_MISMATCH', `This plan was applied in another ${field === 'actor' ? 'user\'s session' : 'environment'}.`, { field });
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = journalOf(dir);
-      refuseUnknownOutcome(journal);
-      checkLeaseScope(dir, journal, leaseScope);
-      const forward = forwardResults(dir, journal);
-      const plans = forward.map((r) => r.revert).filter((p) => p && p.rows.length);
-      const { counts: unrevertible, rows: unrevertibleRows } = unrevertibleOf(record.plan.rows, forward, plans);
+      const journal = await settledJournal(dir, record, leaseScope);
+      const forward = forwardNamed(dir, journal);
+      const reverts = forward.filter((r) => r.result.revert && r.result.revert.rows.length).map((r) => ({ source: { file: r.name, member: 'revert' }, plan: r.result.revert }));
+      const plans = reverts.map((e) => e.plan);
+      const { counts: unrevertible, rows: unrevertibleRows } = unrevertibleOf(record.plan.rows, forward.map((r) => r.result), plans);
       if (!plans.length) {
         // Nothing can be sent. Only when no forward write may have been made is that a successful no-op.
         const status = unrevertible.rows ? 'unrevertible' : 'nothingToRevert';
         return { planId: record.plan.planId, phase: 'revert', summary: { [status === 'unrevertible' ? 'nothingRevertible' : 'nothingToRevert']: true }, unrevertible, operation: { status, counts: zeroCounts(), verification: zeroVerification(), rows: 0, unrevertible } };
       }
-      const state = revertState(dir, journal, plans);
+      const state = await revertStateOf(dir, journal, reverts);
       if (state.sent && !state.pending.length) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_REVERTED', 'A revert of this plan was already sent and none of its rows is left to send.', { operation: withUnrevertible(state.operation, unrevertible) });
       }
       // The first revert's digest covers the forward revert plans (as before); a continuation's covers only the plans
       // still pending and the journal position it continues from, so approving an earlier revert never authorizes it.
-      const toSend = state.sent ? state.pending : plans;
+      const sending = state.sent ? state.pending : reverts;
+      const toSend = sending.map((e) => e.plan);
       const revertDigest = digestOf({ ...identity, planDigest: record.planDigest, revert: toSend, ...(state.sent ? { continues: state.lastSeq } : {}) });
       const rows = toSend.reduce((n, p) => n + p.rows.length, 0);
       if (approve === undefined) {
@@ -574,13 +571,13 @@ function createDataFixRunner(ports) {
       if (approve !== revertDigest) throw new DataFixRunnerError('DATA_FIX_APPROVAL_MISMATCH', 'The approved digest is not this revert\'s digest; run revert without --approve to review it.', { field: 'digest' });
       const binding = { planDigest: record.planDigest, revertDigest, ...identity, leaseScope };
       const summaries = [];
-      for (const plan of toSend) {
+      for (const { plan, source } of sending) {
         // eslint-disable-next-line no-await-in-loop
-        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding });
+        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding, source });
         summaries.push(summary);
       }
       const counts = Object.fromEntries(ROW_STATUSES.map((s) => [s, summaries.reduce((n, x) => n + x.counts[s], 0)]));
-      const { operation } = revertState(dir, journalOf(dir), plans);
+      const { operation } = await revertStateOf(dir, journalOf(dir), reverts);
       return { planId: record.plan.planId, phase: 'revert', summary: { complete: summaries.every((x) => x.complete), counts, parts: summaries }, unrevertible, operation: withUnrevertible(operation, unrevertible) };
     });
   }

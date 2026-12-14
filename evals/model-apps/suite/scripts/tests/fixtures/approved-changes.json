@@ -6574,6 +6574,273 @@
       "affected": "makers and agents: an apply of a spec with persona roles makes three more reads before a persona role's privileges are replaced; a table replaced while the build runs is not granted on.",
       "changelog": null,
       "test": "scripts/tests/grant-apply-entry.test.js (a keyed rebuild whose table is replaced after the admission read it withholds the grant unsent)"
+    },
+    {
+      "id": "CLI-331",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\batches-001-apply.jsonl\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\\\\batches-001-apply.jsonl\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-332",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\whoami.exe [\"/user\",\"/fo\",\"csv\",\"/nh\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\whoami.exe [\"/user\",\"/fo\",\"csv\",\"/nh\"] -> exit 0",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-333",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/S\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\cacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 5>\",\"/S\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-334",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "open <RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl wx mode 0o600 flags wx -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "open <RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl wx mode 0o600 flags wx -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-335",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data f0cb734c4f6db571 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data f0cb734c4f6db571 -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-336",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "open <RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl 9 flags 9 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "open <RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl 9 flags 9 -> ok",
+      "count": 2,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-337",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 984295084e50181c -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 984295084e50181c -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-338",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "fsync fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "fsync fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl -> ok",
+      "count": 3,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-339",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply",
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 823f467bbdea6fe7 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 823f467bbdea6fe7 -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-340",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply"
+        ],
+        "part": "files",
+        "change": "added",
+        "subject": "app/.data-fix/<id 5>/batches-001-apply.jsonl",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "created file 666 c2f8259f965801a1",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-341",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data edf4481d6feb5c4c -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data edf4481d6feb5c4c -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-342",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "fileOps",
+        "change": "added",
+        "subject": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 0f78b90d3f86d175 -> ok",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "write fd:<RUN>\\app\\.data-fix\\<id 5>\\batches-001-apply.jsonl data 0f78b90d3f86d175 -> ok",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-343",
+      "unit": "data-fix-journal",
+      "match": {
+        "scenarios": [
+          "data-fix-apply-ticking"
+        ],
+        "part": "files",
+        "change": "added",
+        "subject": "app/.data-fix/<id 5>/batches-001-apply.jsonl",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "created file 666 d43483c89a2c367d",
+      "count": 1,
+      "why": "An apply keeps a batch journal beside its send entry: the file is made private when the first batch is about to be sent (so it is checked like every private file the data fix makes), its header and each batch's intent are written and flushed before that batch is sent, and each batch's outcome after its answer. A run stopped mid-send is then settled from what the journal holds, and a batch that was opened with no recorded outcome is never sent again. The requests, their order, the output and the exit code are unchanged.",
+      "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
+      "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
+      "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
     }
   ]
 }

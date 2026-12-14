@@ -257,9 +257,10 @@ const planArgs = ['--table', 'contoso_ticket', '--filter', "contoso_status eq 'o
 const stoppedBy = (run, how) => (how === 'kill' ? run.status !== 0 && run.out === null : /heap out of memory/.test(run.text));
 
 // Three places an apply can be stopped around its result: while the parts are written, after the last part is on the disk and before the file has its name, and after it has its name and before the
-// journal says so. Before the name is given no file has a result's name; after, the file is the whole result. Either way the journal holds a send with no result, so every later verb refuses to guess.
+// journal says so. Before the name is given no file has a result's name; after, the file is the whole result. Either way the journal holds a send with no result, and the next verb settles it - from
+// the whole result when it has its name, else from the batch journal, whose every batch has its outcome - and sends nothing again.
 for (const [stopAt, where, named] of [['result-part', 'while its result is being written', false], ['result-publish', 'after its result is on the disk and before the file has its name', false], ['result-published', 'after the result file has its name and before the journal records it', true]]) {
-  test(`kill test, the command line: an apply killed ${where} leaves ${named ? 'the whole result' : 'no result under its name'}, and the next run refuses to guess — it is not held up by the dead run's lease`, () => {
+  test(`kill test, the command line: an apply killed ${where} leaves ${named ? 'the whole result' : 'no result under its name'}, and the next run settles it without sending again — it is not held up by the dead run's lease`, () => {
     const cli = dataFixCli(3);
     const planned = cli.run('plan', planArgs);
     assert.equal(planned.status, 0, planned.text);
@@ -274,13 +275,17 @@ for (const [stopAt, where, named] of [['result-part', 'while its result is being
     if (named) assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'result-002-apply.json'), 'utf8')).outcomes.length, 3, 'and then it is the whole result');
     assert.deepEqual(left.filter((name) => name.startsWith('journal-')), ['journal-001-apply-send.json'], 'a send with no result');
     assert.equal(fs.readdirSync(path.join(cli.appDir, '.data-fix')).filter((name) => name.endsWith('.lock')).length, 1, 'fixture: the dead run\'s lease is still there');
-    for (const verb of ['apply', 'resume', 'revert']) {
-      const next = cli.run(verb, approve);
-      assert.equal(next.status, 1, next.text);
-      assert.equal(next.out.code, 'DATA_FIX_OUTCOME_UNKNOWN', `${verb}: ${next.text}`);
-    }
+    const resumed = cli.run('resume', approve);
+    assert.equal(resumed.status, 0, resumed.text);
+    assert.equal(resumed.out.nothingRemaining, true, resumed.text);
+    assert.equal(resumed.out.operation.status, 'repaired', resumed.text);
+    const again = cli.run('apply', approve);
+    assert.equal(again.status, 1, again.text);
+    assert.equal(again.out.code, 'DATA_FIX_ALREADY_APPLIED', again.text);
     assert.deepEqual(fs.readdirSync(path.join(cli.appDir, '.data-fix')).filter((name) => name.endsWith('.lock')), [], 'the dead run\'s lease was taken over and let go');
-    assert.deepEqual(fs.readdirSync(folder).sort(), left, 'and nothing was added to the plan\'s folder');
+    const settled = JSON.parse(fs.readFileSync(path.join(folder, 'journal-002-apply-result.json'), 'utf8'));
+    assert.deepEqual(settled.reconciled, { from: named ? 'result-002-apply.json' : 'batches-001-apply.jsonl' });
+    assert.deepEqual(fs.readdirSync(folder).sort(), [...left, 'journal-002-apply-result.json', ...(named ? [] : ['result-002-apply.json'])].sort(), 'only the settled result was added to the plan\'s folder');
   });
 }
 // (An apply that is KILLED holding its lease is the test above; the lease's own kill tests are in lease-dead-claim.test.js.)

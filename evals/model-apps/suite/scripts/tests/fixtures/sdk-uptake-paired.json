@@ -1,5 +1,11 @@
 {
   "waitRejects": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":1,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"notAttempted\"}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/code": [
       "SDK_OPERATION_STOPPED",
       "DATA_FIX_THROTTLE_WAIT_FAILED"
@@ -25,8 +31,21 @@
       "The wait before retrying the throttled rows failed. The apply issued no further write requests."
     ]
   },
-  "envelope429": {},
+  "envelope429": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":1,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"httpStatus\":429,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\",\"httpStatus\":429}]}\n"
+      }
+    ]
+  },
   "stopNoCode": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":1,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"notAttempted\"}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/complete": [
       true,
       false
@@ -446,6 +465,12 @@
     ]
   },
   "nowFails": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\",\"row1\"],\"bytes\":1256,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\",\"row1\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}},{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       "<absent>",
       {
@@ -732,6 +757,12 @@
     ]
   },
   "uuidFails": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\",\"row1\"],\"bytes\":1256,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\",\"row1\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}},{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       "<absent>",
       {
@@ -1018,6 +1049,12 @@
     ]
   },
   "bodyBatch": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted": [
       2,
       1
@@ -1164,6 +1201,12 @@
     ]
   },
   "bodyDirect": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"httpStatus\":200,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\",\"httpStatus\":200}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       "<absent>",
       {
@@ -1428,12 +1471,24 @@
     ]
   },
   "statusCount": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"httpStatus\":500,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"httpStatus\":500,\"code\":\"0x80040265\",\"message\":\"x\",\"status\":\"unknown\"}]}\n{\"event\":\"intent\",\"index\":1,\"ids\":[\"row1\"],\"bytes\":628,\"digest\":\"<sha256:2>\"}\n{\"event\":\"outcome\",\"index\":1,\"outcome\":\"done\",\"httpStatus\":200,\"ids\":[\"row1\"],\"rows\":[{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/log/3": [
       "status read 4",
       "<absent>"
     ]
   },
   "statusRead3": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       "<absent>",
       {
@@ -1692,6 +1747,12 @@
     ]
   },
   "statusRead4": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"httpStatus\":500,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"httpStatus\":500,\"code\":\"0x80040265\",\"message\":\"x\",\"status\":\"unknown\"}]}\n{\"event\":\"intent\",\"index\":1,\"ids\":[\"row1\"],\"bytes\":628,\"digest\":\"<sha256:2>\"}\n{\"event\":\"outcome\",\"index\":1,\"outcome\":\"done\",\"httpStatus\":200,\"ids\":[\"row1\"],\"rows\":[{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       "<absent>",
       {
@@ -2000,13 +2061,62 @@
       "W/\"104\""
     ]
   },
-  "nullBatch": {},
-  "nullDirect": {},
-  "statusObjectBatch": {},
-  "statusObjectDirect": {},
-  "replyGetterBatch": {},
-  "replyGetterDirect": {},
-  "ordinary": {},
+  "nullBatch": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ]
+  },
+  "nullDirect": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ]
+  },
+  "statusObjectBatch": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n{\"event\":\"intent\",\"index\":1,\"ids\":[\"row1\"],\"bytes\":628,\"digest\":\"<sha256:2>\"}\n{\"event\":\"outcome\",\"index\":1,\"outcome\":\"done\",\"ids\":[\"row1\"],\"rows\":[{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ]
+  },
+  "statusObjectDirect": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n{\"event\":\"intent\",\"index\":1,\"ids\":[\"row1\"],\"bytes\":628,\"digest\":\"<sha256:2>\"}\n{\"event\":\"outcome\",\"index\":1,\"outcome\":\"done\",\"httpStatus\":200,\"ids\":[\"row1\"],\"rows\":[{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ]
+  },
+  "replyGetterBatch": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ]
+  },
+  "replyGetterDirect": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\"}]}\n"
+      }
+    ]
+  },
+  "ordinary": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\",\"row1\"],\"bytes\":1256,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\",\"row1\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}},{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ]
+  },
   "beforeNotFunction": {
     "/files/.data-fix~1plan~1journal-002-apply-result.json": [
       {
@@ -2878,6 +2988,12 @@
     ]
   },
   "bracket": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n{\"event\":\"intent\",\"index\":1,\"ids\":[\"row1\"],\"bytes\":628,\"digest\":\"<sha256:2>\"}\n{\"event\":\"outcome\",\"index\":1,\"outcome\":\"done\",\"ids\":[\"row1\"],\"rows\":[{\"id\":\"row1\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"104\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/log/0/0": [
       "write",
       "before"
@@ -2966,6 +3082,12 @@
     ]
   },
   "beforeThrows": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"refused\",\"sent\":false,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"notAttempted\"}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json/json/refusedBeforeWrite": [
       "<absent>",
       {
@@ -3345,6 +3467,12 @@
     ]
   },
   "afterThrows": {
+    "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
+      "<absent>",
+      {
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":2,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"done\",\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"applied\",\"verification\":\"asPlanned\",\"revertible\":true,\"etag\":\"W/\\\"103\\\"\",\"stored\":{\"contoso_note\":\"fixed\"}}]}\n"
+      }
+    ],
     "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/complete": [
       true,
       false

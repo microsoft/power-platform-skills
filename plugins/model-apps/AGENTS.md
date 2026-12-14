@@ -3140,9 +3140,55 @@ before.
   re-sent. A lease left by a run of this machine that is proven gone (killed, out of memory) is taken over by the next
   run, also when a run that was taking it over is gone too; a lease whose owner cannot be judged (another machine's), or four
   stopped take-overs in a row, still needs a person, and the refusal names the file. A result is written in parts to
-  `result-<n>-<verb>.json.<random>.partial` and linked to its name once it is whole, never over a file that is there. A run
-  stopped mid-write leaves no file with a result's name, or — stopped after the link — the whole result with no journal
-  entry; either way every later verb answers `DATA_FIX_OUTCOME_UNKNOWN`, as before. **Known limit:** when every applied row is one a revert cannot undo, the revert writes no
+  `result-<n>-<verb>.json.<random>.partial` and linked to its name once it is whole, never over a file that is there. Each
+  send also keeps a batch journal, `batches-<n>-<verb>.jsonl` (versioned). Its header names the send's sequence number,
+  direction (`apply`/`resume`/`revert`), plan id, row count, the file and member its plan is read from (`source`), and the
+  send entry's own time (no second clock read). Every batch's intent (index, row ids, bytes, and a digest of the exact writes:
+  each row's id, `If-Match` token, values and precision) is appended and flushed before the SDK sends it, through the SDK's
+  per-batch seam on the one `applyDataFix` call, and its outcome after the answer. The journal's modules load at the SDK's
+  first batch callback, so a send the SDK refuses before its first batch loads and probes nothing more than before the
+  journal. An append the journal port answers with a promise is awaited; one that fails stops the run as a throwing one
+  does. Appends go only to the file the first one made
+  (`appendPrivateFile` keeps its identity; a file put in its place, a second link, or a folder swapped for a link is
+  refused). The caller's options reach the SDK unspread, so the SDK refuses and reads them as it would without the journal.
+  A caller whose own `beforeBatch` throws once the intent is flushed gets that batch's refusal (`refused`, `sent: false`)
+  appended before its error is passed on; its `afterBatch` is not called.
+  A run stopped between its send and its result is settled by the next verb from that journal, by reading only — nothing
+  is sent to settle it. One function decides what happened, what may be sent and what may be reverted:
+  `reconcileSend` (`engine/data/fix-batch-settle.js`), from a closed table of the SDK's batch outcomes (`OUTCOME_TABLE` in
+  `engine/data/fix-batch-reader.js`: transport outcome, HTTP status, each row's disposition and shape). The table is the only
+  source of what may be sent again; every combination it does not list is refused
+  (`data-fix-batch-journal-outcomes.test.js` resumes a product of selected values of those facts, not every combination).
+  Recovery is deferred for two answers the SDK does write: a row answered with a redirect (3xx) inside a `$batch`, and a
+  `$batch` answered with a status above 599. A run stopped before its result was written after either is refused on its next
+  verb (`DATA_FIX_JOURNAL_UNREADABLE`, exit 1): nothing is sent again and nothing in the folder is overwritten; run `plan` again
+  for the same fix and `apply` the new plan, which reads the rows as they now are (`data-fix-batch-journal-deferred.test.js`).
+  A run that wrote its result before it stopped resumes as before. A whole result written before the
+  stop is only a set of claims checked against the journal (plan, outcomes and their order, counts, verification, waits,
+  remaining rows, inverses), read to its end before any of it is taken, its stop one of those the SDK can give after that
+  journal and its times in the form the SDK writes them; one that disagrees answers
+  `DATA_FIX_JOURNAL_UNREADABLE` before anything is sent or written. Then the settled result and its journal entry
+  (`reconciled`) are written: a row whose batch was opened without a recorded outcome, or answered without a status for
+  it (a 502), is `unknown` and never sent again; a row no batch was opened for, or one its batch's outcome names as not
+  attempted, is left to resume. Settling reads the journal in passes and keeps about 48 bytes per plan row and at most
+  one batch's decoded outcome, not the batches or the whole result text (`data-fix-batch-journal-memory.test.js`). The
+  journal is read a line at a time (`readLines`) by one strict reader (`engine/data/fix-batch-reader.js`): exact header
+  fields and types, outcomes paired with their intents in order, every row covered once, each intent's digest checked
+  against the plan its header names — never found by plan id alone, so a resume or revert reusing the applied plan's id
+  is read against its own plan. Anything else, and two entries of one step, answers `DATA_FIX_JOURNAL_UNREADABLE` in
+  fixed words (only a numeric version is printed). A send with no batch
+  journal (a journal from an earlier build, or a stop before its first byte) is read exactly as before the journal existed
+  (same answers, output, exit code, files read and modules loaded; `data-fix-batch-journal-parity.test.js` compares it, in
+  every run, with a committed record of the earlier build, `fixtures/data-fix-parity-base.json`, made by its `--write`; the
+  earlier build is identified by its git tree, and a published commit holding that tree is only where it is fetched from; on a
+  system (OS and Node major) the record has no entry for, it runs the earlier build from git and prints the entry to commit,
+  and `MODEL_APPS_DATA_FIX_BASE` adds that live check anywhere); neither refusal writes anything. A settled result keeps what the journal
+  proves: the inverse of each acknowledged row, built as the SDK builds it (only the columns the write changed, conditional
+  on the token the write answered), the number of throttle waits the journal proves (at most ten, from one set of the
+  counts the stop leaves possible, which a result written before the stop must also fall in; `null` and named in
+  `unavailable` when that set holds more than one; their length is always `null` and named there), and a row the SDK had
+  not yet confirmed gone as `failed` with `diagnostic: 'absenceNotConfirmed'` (confirming it would need a read the
+  settlement does not make). **Known limit:** when every applied row is one a revert cannot undo, the revert writes no
   review file — it exits non-zero with the counts; read the plan's forward journal
   (`<app-dir>/.data-fix/<planId>/journal-*`) to see which rows were written.
 - **`solutions.js inspect`** (`engine/read/solution-inventory.js`): what the SDK can read of a solution, by kind,
@@ -8031,7 +8077,8 @@ recording takes 20-35 s idle and up to about 100 s on a loaded machine (`diff` r
 
 Not covered yet — the unit that changes one of these paths adds its scenario first (`NOT_COVERED` in the helper): a
 connection reset or a cut-off answer body mid-request; a command line killed mid-write and run again; the genpage
-page-turn workflow end to end; the data-fix workflow beyond a plan and its apply (resume, revert, a refused or lost
+page-turn workflow end to end; the data-fix workflow beyond a plan, its apply (also on a clock that moves at every read) and the
+resume of an apply recorded before the batch journal (a resume after a journal, revert, a refused or lost
 batch); the solution settings workflow beyond an import that pac does (the template, an import the SDK does);
 publishing beyond one refused PublishXml.
 
