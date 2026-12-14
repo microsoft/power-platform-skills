@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1274 stamped files.
+1276 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -24,7 +24,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
 | hosts | 127 | 4 | 16 | 8 | 0 | 155 |
-| support | 49 | 4 | 6 | 1 | 0 | 60 |
+| support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
 ## By area
@@ -1350,6 +1350,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/support-base64.test.js`
     - `engine/tests/support-byte-inputs.test.js`
     - `engine/tests/support-bytes.test.js`
+    - `engine/tests/support-clone-observations.test.js`
     - `engine/tests/support-clone.test.js`
     - `engine/tests/support-en-us-number.test.js`
     - `engine/tests/support-errors.test.js`
@@ -1381,6 +1382,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - golden
     - `scripts/tests/promotion-plan-golden.test.js`
   - guard
+    - `engine/tests/support-clone-allocation.test.js`
     - `scripts/tests/ascii-sources-sites.test.js`
     - `scripts/tests/ascii-sources-tool.test.js`
     - `scripts/tests/child-ledger-preload.test.js`

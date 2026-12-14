@@ -102,6 +102,8 @@ const getter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
 const WEAK_SET_HAS = WeakSet.prototype.has;
 const WEAK_SET_ADD = WeakSet.prototype.add;
 const objectToString = Object.prototype.toString;
+// The empty argument list the tag decision is asked with, one for every object: Reflect.apply only reads its length.
+const NO_ARGUMENTS = Object.freeze([]);
 const isPrototypeOf = Object.prototype.isPrototypeOf;
 // Function.prototype.toString, reached as the prototype of Object (a function). The `Function` global is kept out of engine code,
 // statically and in the strict realm, because calling it makes code from text; this method only prints, and for a built-in function
@@ -136,7 +138,7 @@ const TAGGED = Object.freeze({ '[object Date]': 'a Date', '[object Error]': 'an 
 // nothing for an ordinary object, and it also answers what an object's prototype chain says of it (a `Symbol.toStringTag` of
 // 'Date'), which a parsed object can be made to say after the parse - so a parsed object is still asked (PARSED HERE above).
 function taggedAs(value) {
-  return TAGGED[apply(objectToString, value, [])];
+  return TAGGED[apply(objectToString, value, NO_ARGUMENTS)];
 }
 
 function exoticBrand(value) {
@@ -180,17 +182,44 @@ function refuse(code, message, path) {
   return supportError(code, `${message} at ${path.length ? path.join('/') : 'the top'}`, { path: [...path] });
 }
 
-function dataDescriptor(source, key, path, look) {
-  const descriptor = look(() => Object.getOwnPropertyDescriptor(source, key));
+// One observation of the value (its prototype, keys, a descriptor, a brand's tag: what a Proxy's trap can answer): `read(a, b)`,
+// and a throw there is first told to `unread` (an embedding run's reading, engine/redaction.js A FAILURE), then thrown as it was.
+// The readers below are named functions, not a closure made per observation: a copy makes several observations of every value it
+// holds, and those closures were most of what a paged read's copy allocated - hundreds of MiB for one large download. With the
+// runtime's own intrinsics the walk observes what it observed with those closures, in the same order. Code that mutates the
+// intrinsics can tell the difference, and no data can install such a mutation. A setter planted on Array.prototype[0] sees, and
+// can replace, the frame pushed (below). A replaced Object.defineProperty or Array.prototype.some is handed one reused
+// descriptor or callback. A wrapped Object.freeze sees NO_ARGUMENTS frozen at load.
+function look(unread, read, a, b) {
+  if (unread === undefined) return read(a, b);
+  try {
+    return read(a, b);
+  } catch (thrown) {
+    unread();
+    throw thrown;
+  }
+}
+const prototypeOf = (value) => Object.getPrototypeOf(value);
+const isArrayValueOf = (value) => Array.isArray(value);
+const ownKeysOf = (value) => Reflect.ownKeys(value);
+const lengthOf = (value) => value.length;
+const descriptorOf = (source, key) => Object.getOwnPropertyDescriptor(source, key);
+const hasIndex = (source, at) => Object.hasOwn(source, at);
+const brandOf = (value, parsedHere) => (parsedHere ? taggedAs(value) : exoticBrand(value));
+const isSymbolKey = (key) => typeof key === 'symbol';
+
+function dataDescriptor(source, key, path, unread) {
+  const descriptor = look(unread, descriptorOf, source, key);
   if (!('value' in descriptor)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an accessor property is not plain data', path);
   if (!descriptor.enumerable) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a non-enumerable property is not plain data', path);
   return descriptor.value;
 }
 
-// The empty copy of the object or array `value` and the keys to fill it with, once `value` is known to be plain at this level.
+// The frame the walk fills - `value`, its empty copy, the keys to fill it with (an array's length) and the next one to fill - once
+// `value` is known to be plain at this level; the walk pushes it as it is, so no second object is made per object or array copied.
 // Adopted (see `adopt` below), `value` is its own copy: the same checks of its prototype and keys, then `value` itself, unfilled.
-function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, look) {
-  const proto = look(() => Object.getPrototypeOf(value));
+function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, unread) {
+  const proto = look(unread, prototypeOf, value);
   if (proto === null && !nullPrototype) {
     throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object with no prototype cannot be proven to be of this realm, so it is not plain data here', path);
   }
@@ -199,24 +228,24 @@ function shellOf(value, path, ownRealm, nullPrototype, adopt, madeHere, parsedHe
   }
   // An adopted array was filled index by index, 0 to its length, by its maker and has no other key: its keys are not listed, so a
   // list of n entries makes no n key strings beside it, and a hole is still refused, index by index, as it is filled.
-  const isArray = look(() => Array.isArray(value));
-  const keys = adopt && isArray ? null : look(() => Reflect.ownKeys(value));
+  const isArray = look(unread, isArrayValueOf, value);
+  const keys = adopt && isArray ? null : look(unread, ownKeysOf, value);
   if (isArray) {
-    if (proto !== Array.prototype && (ownRealm || !look(() => isArrayPrototype(proto)))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an Array subclass is not plain data', path);
-    const length = look(() => value.length);
+    if (proto !== Array.prototype && (ownRealm || !look(unread, isArrayPrototype, proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an Array subclass is not plain data', path);
+    const length = look(unread, lengthOf, value);
     // An array's own keys are its indices then 'length'; anything more is a property a copy would drop, anything less a hole.
     if (!adopt && keys.length !== length + 1) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array with a hole or an extra property is not plain data', path);
-    return { copy: adopt ? value : new Array(length), keys: length, isArray: true };
+    return { source: value, copy: adopt ? value : new Array(length), keys: length, isArray: true, next: 0 };
   }
-  if (keys.some((key) => typeof key === 'symbol')) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
-  if (proto !== null && !look(() => isObjectPrototype(proto))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
+  if (keys.some(isSymbolKey)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'a symbol key is not plain data', path);
+  if (proto !== null && !look(unread, isObjectPrototype, proto)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an object that is not a plain object is not plain data', path);
   // An adopted object was made by its maker as {} or Object.create(null), and one under a frozen copy made here was made here (MADE
   // HERE above): neither has an internal slot to probe for. A parsed one (PARSED HERE above) was made by JSON.parse, so it has none
   // either; only the thirteen slot probes are skipped for it, and the tag decision is still made, as one `look` (a tag a getter
   // answers can throw). A brand found is a refusal, not a failed observation, so it is thrown outside the `look`.
-  const brand = adopt || madeHere ? undefined : look(() => parsedHere ? taggedAs(value) : exoticBrand(value));
+  const brand = adopt || madeHere ? undefined : look(unread, brandOf, value, parsedHere);
   if (brand !== undefined) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, `${brand} is not plain data, whatever its prototype`, path);
-  return { copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false };
+  return { source: value, copy: adopt ? value : proto === null ? Object.create(null) : {}, keys, isArray: false, next: 0 };
 }
 
 // The caller's `parsed` record (PARSED HERE above), read ONLY as an own data property of `options`: a record an options object
@@ -274,9 +303,7 @@ function clonePlain(value, options) {
   const nullPrototype = given('nullPrototype') !== false;
   const unread = given('unread');
   if (unread !== undefined && typeof unread !== 'function') throw supportError(SUPPORT_CODES.BAD_OPTION, 'unread must be a function');
-  // Each observation of the value (its prototype, keys, a descriptor, a brand's tag: what a Proxy's trap can answer) is one `look`:
-  // a throw there is first told to `unread` (an embedding run's reading, engine/redaction.js A FAILURE), then thrown as it was.
-  const look = unread === undefined ? (observe) => observe() : (observe) => { try { return observe(); } catch (thrown) { unread(); throw thrown; } };
+  // Each observation of the value is one `look` (above), told `unread`.
   const made = given('made');
   const parsed = ownParsed(options);
   for (const [key, set] of [['made', made], ['parsed', parsed]]) {
@@ -293,6 +320,12 @@ function clonePlain(value, options) {
   const path = [];
   const stack = [];
   const ancestors = new Set();
+  // One descriptor for every key the walk defines, its `value` set before each definition, instead of a new one per key. It has
+  // the own fields and the prototype the literal it replaces had, so the intrinsic Object.defineProperty reads it as it read that
+  // literal; and it is made per walk, never shared between two, so a getter that Object.prototype carries - which makes that
+  // definition throw, ending this walk - can keep nothing a later walk uses.
+  const define = { value: undefined, enumerable: true, writable: true, configurable: true };
+  const member = [undefined];
   // The copy of a leaf, or the empty copy of an object or array, whose frame is then pushed to be filled.
   const enter = (item) => {
     nodes += 1;
@@ -307,11 +340,17 @@ function clonePlain(value, options) {
     if (ancestors.has(item)) throw refuse(SUPPORT_CODES.CYCLE, 'the value contains itself', path);
     if (stack.length >= maxDepth) throw refuse(SUPPORT_CODES.TOO_DEEP, `objects and arrays nest more than ${maxDepth} deep`, path);
     // Whether THIS item is in the parse record, asked through the captured intrinsic; a parent's mark is never passed to its children.
-    const parsedHere = parsed !== undefined && apply(WEAK_SET_HAS, parsed, [item]);
-    const shell = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, look);
-    stack.push({ source: item, copy: shell.copy, keys: shell.keys, isArray: shell.isArray, next: 0 });
+    // Its one argument goes in one list kept for the walk, not a new list per object: WeakSet's own `has` reads it and nothing else.
+    let parsedHere = false;
+    if (parsed !== undefined) {
+      member[0] = item;
+      parsedHere = apply(WEAK_SET_HAS, parsed, member);
+      member[0] = undefined;
+    }
+    const frame = shellOf(item, path, ownRealm, nullPrototype, adopt, madeHere, parsedHere, unread);
+    stack.push(frame);
     ancestors.add(item);
-    return shell.copy;
+    return frame.copy;
   };
   const madeHere = made !== undefined && value !== null && typeof value === 'object' && apply(WEAK_SET_HAS, made, [value]);
   const root = enter(value);
@@ -332,14 +371,17 @@ function clonePlain(value, options) {
     let item;
     if (frame.isArray) {
       path.push(at);
-      if (!look(() => Object.hasOwn(frame.source, at))) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array hole is not plain data', path);
-      item = enter(dataDescriptor(frame.source, String(at), path, look));
+      if (!look(unread, hasIndex, frame.source, at)) throw refuse(SUPPORT_CODES.NOT_PLAIN_DATA, 'an array hole is not plain data', path);
+      item = enter(dataDescriptor(frame.source, String(at), path, unread));
       if (!adopt) frame.copy[at] = item;
     } else {
       const key = frame.keys[at];
       path.push(key);
-      item = enter(dataDescriptor(frame.source, key, path, look));
-      if (!adopt) Object.defineProperty(frame.copy, key, { value: item, enumerable: true, writable: true, configurable: true });
+      item = enter(dataDescriptor(frame.source, key, path, unread));
+      if (!adopt) {
+        define.value = item;
+        Object.defineProperty(frame.copy, key, define);
+      }
     }
     // A leaf is done at once; an object or array keeps its key on `path` until its own frame is filled.
     if (stack.length === depth) path.pop();
