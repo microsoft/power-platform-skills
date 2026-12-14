@@ -371,19 +371,56 @@ if (WRITE) {
     const linked = observe(link, w, step, true);
     sameTrace(linked.trace, direct.trace);
   });
-  test('plan ACL read-backs compare across Windows runners without ignoring another file operation', () => {
-    const folder = '<app>/.data-fix/00000000-0000-4000-8000-000000000003';
-    const look = ['lstatSync', folder];
-    const acl = ['statSync', '<system-root>/System32/cacls.exe'];
-    const user = ['statSync', '<system-root>/System32/whoami.exe'];
-    const open = ['openSync', `${folder}/review.txt`];
-    const trace = (...probes) => ({ modules: [], probes });
-    const recorded = trace(look, acl, look, look, look, acl, look, user, open, look, acl, look);
-    // The same lookup can appear a probe earlier, or another guarded read can occur before the next identity lookup.
-    const runner = trace(look, acl, look, look, acl, look, look, acl, look, user, open, look, acl, look);
-    sameTrace(runner, recorded);
-    assert.throws(() => sameTrace(trace(look, acl, look, user, open, look), recorded), /the probes differ/);
-    assert.throws(() => sameTrace(trace(look, acl, look, user, ['openSync', `${folder}/plan.json`], look, acl, look), recorded), /the probes differ/);
+  const planFolder = '<app>/.data-fix/00000000-0000-4000-8000-000000000003';
+  const look = ['lstatSync', planFolder];
+  const acl = ['statSync', '<system-root>/System32/cacls.exe'];
+  const user = ['statSync', '<system-root>/System32/whoami.exe'];
+  const open = ['openSync', `${planFolder}/review.txt`];
+  const read = [look, acl, look];
+  const existing = [user, ...read, look, ...read, open];
+  const traceOf = (probes) => ({ modules: [], probes });
+  for (const [description, actual, expected] of [
+    ['a helper replacement and reread', [...read, look, ...read], read],
+    ['two extra reads with shared guards', [...read, acl, look, acl, look], read],
+    ['3,003 probes instead of three', Array.from({ length: 1001 }, () => read).flat(), read],
+    ['a retry outside the two SID contexts', [...read, ...read, look, ...read, open], [...read, look, ...read, open]],
+    ['more than one retry inside a SID context', [user, ...read, ...read, ...read, look, ...read, open], existing],
+    ['a retry on a different plan', [
+      user, ...read,
+      ['lstatSync', planFolder.replace(/3$/, '4')], acl, ['lstatSync', planFolder.replace(/3$/, '4')],
+      look, ...read, open,
+    ], existing],
+  ]) {
+    test(`plan ACL comparison preserves ${description}`, () => {
+      assert.throws(() => sameTrace(traceOf(actual), traceOf(expected)), /the probes differ/);
+    });
+  }
+  for (const [name, first, start, size, loggedRecord] of [
+    ['a legacy folder: a completed apply, its revert reviewed', 274, 269, 9, [look, look, look, acl, look]],
+    ['no batch journal: a plan', 278, 273, 10, [look, look, user, look, acl]],
+    ['no batch journal: an approved plan applied with a batch size the SDK refuses', 250, 245, 9, [look, look, look, acl, look]],
+  ]) {
+    test(`the CI SID-spelling retry compares equal for ${name}`, () => {
+      // Both Node versions logged five probes around the first difference; the committed record supplies the surrounding context.
+      const loggedActual = [look, look, acl, look, look];
+      for (const node of ['node20', 'node22']) {
+        const recorded = record.platforms.win32.probes[node][name].slice(start, start + size);
+        const nearby = first - start - 2;
+        assert.deepEqual(recorded.slice(nearby, nearby + 5), loggedRecord);
+        const actual = recorded.toSpliced(4, 0, ...loggedActual.slice(1, 4));
+        assert.deepEqual(actual.slice(nearby, nearby + 5), loggedActual);
+        sameTrace(traceOf(actual), traceOf(recorded));
+      }
+    });
+  }
+  test('plan ACL comparison leaves the committed Linux and macOS traces unchanged', () => {
+    for (const os of ['linux', 'darwin']) {
+      for (const [node, cases] of Object.entries(record.platforms[os].probes)) {
+        for (const [name, probes] of Object.entries(cases)) {
+          assert.deepEqual(comparableProbes(probes), probes, `${os} ${node}: ${name}`);
+        }
+      }
+    }
   });
   test('an entry printed for the record reads back as that entry through a log\'s prefixes, and merges into the record as committed', () => {
     // The record's first platform and its last Node major, as a system with no entry of that Node major would print it.
