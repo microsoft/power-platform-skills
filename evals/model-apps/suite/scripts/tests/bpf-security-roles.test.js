@@ -180,7 +180,8 @@ test('a 404 from the narrow probe means "absent", and a 200 means "reuse"', asyn
       created,
       sdk: { createTable: async (o) => { created.push(o); return { logicalName: o.schemaName.toLowerCase(), entitySetName: 'xs' }; }, createColumn: async (e, o) => ({ logicalName: o.schemaName }), updateTable: async () => undefined },
       provision: {
-        dataverse: { get: async () => ({ status, headers: {}, body }) },
+        // The table's columns read as an empty list; the probe of the table is what is under test.
+        dataverse: { get: async (url) => (/\/Attributes\?/.test(url) ? { status: 200, headers: {}, body: { value: [] } } : { status, headers: {}, body }) },
         findColumns: async () => [],
         fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: 'xs', relationships: [] }),
         queryRecords: async () => [],
@@ -222,7 +223,8 @@ test('an INCONCLUSIVE probe falls back to findTables rather than assuming absent
     },
     sdk: { createTable: async (o) => { created.push(o); return { logicalName: 'contoso_probe', entitySetName: 'xs' }; }, createColumn: async () => ({}), updateTable: async () => undefined },
     provision: {
-      dataverse: { get: async () => ({ status: 503, headers: {}, body: {} }) },
+      // The table's columns read as an empty list; the probe of the table is what is under test.
+      dataverse: { get: async (url) => (/\/Attributes\?/.test(url) ? { status: 200, headers: {}, body: { value: [] } } : { status: 503, headers: {}, body: {} }) },
       findTables: async () => { findTablesCalled += 1; return [{ logicalName: 'contoso_probe', entitySetName: 'contoso_probes' }]; },
       findColumns: async () => [],
       fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: 'xs', relationships: [] }),
@@ -295,8 +297,9 @@ test('the COLUMN existence probe is a narrow read too — the reuse path was mis
 test('an unreadable column list does NOT fall back to findColumns — that would re-poison the labels', async () => {
   // The obvious fallback is exactly the bug. `findColumns` is the poisoning read this function
   // exists to avoid, and this branch is the one where `createColumn` is guaranteed to run next, so
-  // falling back would silently restore the defect on the very path it targets. Instead: warn, treat
-  // every column as new, and let the create's already-exists handling de-duplicate.
+  // falling back would silently restore the defect on the very path it targets. Instead the build
+  // stops before any column of the table is sent: a column the table already has would otherwise be
+  // taken for new and sent again.
   const { provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   let findColumnsCalled = 0;
   const createdColumns = [];
@@ -306,7 +309,7 @@ test('an unreadable column list does NOT fall back to findColumns — that would
     skip: () => {},
     mapLimit: async (items, _n, fn) => { const out = []; for (const it of items) out.push(await fn(it)); return out; },
   };
-  await provisionDataModel({
+  await assert.rejects(provisionDataModel({
     spec: {
       solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' },
       languageCode: 1033,
@@ -328,13 +331,10 @@ test('an unreadable column list does NOT fall back to findColumns — that would
     runner,
     warn: (m) => warnings.push(String(m)),
     preResolvedLanguageCode: 1033,
-  });
+  }), /could not read the existing columns of table contoso_probe \(GET .*?: HTTP 503\), so the build stops before creating any of its columns/);
   assert.strictEqual(findColumnsCalled, 0, 'the poisoning fallback must NOT run when a raw client is present');
-  assert.strictEqual(createdColumns.length, 1, 'every column looks new, and create de-duplicates the existing one');
-  assert.ok(
-    warnings.some((w) => /could not read existing columns for contoso_probe/.test(w) && /503/.test(w)),
-    `the degradation must be warned about, not silent — got ${JSON.stringify(warnings)}`,
-  );
+  assert.strictEqual(createdColumns.length, 0, 'no column is taken for new');
+  assert.deepStrictEqual(warnings, [], 'the stop says it, not a warning');
 });
 
 test('a raw read that THROWS is handled too — the client throws only on a persistent transport error', async () => {

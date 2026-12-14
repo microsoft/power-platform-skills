@@ -268,7 +268,19 @@ function markWriteNotSent(error, answer) {
 }
 /** Whether `error` is the transport Error of a write other than a create the port proved was never dispatched (markWriteNotSent). */
 const writeNotDispatched = (error) => WriteNotSentMark.has(error);
-
+// A failed write the transport itself proved never left this process, as the error its caller is handed: the SDK session's error over a transport
+// Error marked by markWriteNotSent (dataverse-shim.js transportFailure), or a build lease's refusal of a call before it reached the transport
+// (gates/build-ports.js), with the lease's write permission (transport/write-outcome.js; none from the session's error). TAKEN once
+// (takeRefusedUnsent: `{ authority }`, else false), by the recorder of the call that made the write: a private field, so taking it runs no getter
+// and no Proxy trap, and the same error handed back by another call later proves nothing.
+class RefusedUnsentMark extends Stamp {
+  #open = true; #authority;
+  constructor(target, authority) { super(target); this.#authority = authority === undefined ? null : authority; }
+  static mark(t, authority) { if (t !== null && typeof t === 'object' && !(#open in t)) new RefusedUnsentMark(t, authority); return t; }
+  static take(t) { if (t === null || typeof t !== 'object' || !(#open in t) || !t.#open) return false; t.#open = false; return Object.freeze({ authority: t.#authority }); }
+}
+const [markRefusedUnsent, takeRefusedUnsent] = [(error, authority) => RefusedUnsentMark.mark(error, authority), (error) => RefusedUnsentMark.take(error)];
+const RAW_ANSWER = Symbol('raw answer'); // the port's answer as received (legacy-request.js), read only by a change set's recorder (dataverse-requests.js toldOf)
 // A failed WRITE (any method but GET) whose answer was LOST: the request may have been applied and no answer says whether. Held in a
 // private field on the transport Error the client throws, so a caller that can read back what the write would have produced
 // (configuration-create-writer.js) decides on this mark, never on the error's words; it carries nothing but the fact, and is never a
@@ -578,12 +590,10 @@ function grantsOnce(options) {
   try {
     const own = Object.getOwnPropertyDescriptor(options, GRANT_ONCE);
     return own !== undefined && own.value === true;
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, stampRetryAfter, answerRetryAfter, markRawPostCapture, rawPostCapture, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, markWriteNotSent, writeNotDispatched, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, stampRetryAfter, answerRetryAfter, markRawPostCapture, rawPostCapture, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, markWriteNotSent, writeNotDispatched, markRefusedUnsent, takeRefusedUnsent, RAW_ANSWER, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted, GRANT_ONCE, grantsOnce, rawRequestRules, RAW_REQUEST,
 };

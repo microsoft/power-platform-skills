@@ -128,23 +128,24 @@ const LEASE_CODES = Object.freeze({
 });
 const KINDS = Object.freeze(['pre', 'attempt', 'post']);
 const { FAMILIES, mapFamilies } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-// `value` behind `check`: each of its methods (and `value` itself, when it is a function) answers check()'s refusal as a
-// rejected promise, unsent and before its arguments are read. A Proxy over an EMPTY target, never over `value`: the views a root
-// hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged.
+// `value` behind `check`: each of its methods (and `value` itself, when it is a function) answers check()'s refusal as a rejected promise, unsent and
+// before its arguments are read, marked with `authority` - the root's write permission (transport/write-outcome.js), so a change set it refused is
+// judged as one its stock composition proved unsent (lost-table-read-back.js decideBatch). A Proxy over an EMPTY target, never over `value`: the
+// views a root hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged.
 // An own-data lookup (support/sdk-families.js) gets fenced families and members, never `value`'s, reported configurable (an empty target's
 // Proxy may). Each member, by name or as own data, is bound by the load-time Function.prototype.bind (no `bind` of it read; no frame of its own: the same stack).
 const bindTo = (() => {}).call.bind((() => {}).bind);
-function fence(value, check) {
-  if (typeof value === 'function') return (...args) => { const why = check(); return why ? Promise.reject(why) : value(...args); };
+function fence(value, check, authority = null) {
+  if (typeof value === 'function') return (...args) => { const why = check(); return why ? Promise.reject(require('../transport/answer-evidence.js').markRefusedUnsent(why, authority)) : value(...args); }; // marked: refused before any transport
   if (value === null || typeof value !== 'object') return value;
-  const families = () => mapFamilies(value, (members) => fence(members, check)); // each family fenced as the SDK is: a read through one is refused as by name
+  const families = () => mapFamilies(value, (members) => fence(members, check, authority)); // each family fenced as the SDK is: a read through one is refused as by name
   return new Proxy(Object.create(null), {
-    get: (_, key) => { if (key === FAMILIES) return families(); const member = value[key]; return typeof member === 'function' ? fence(bindTo(member, value), check) : member; },
+    get: (_, key) => { if (key === FAMILIES) return families(); const member = value[key]; return typeof member === 'function' ? fence(bindTo(member, value), check, authority) : member; },
     has: (_, key) => key in value,
     getOwnPropertyDescriptor: (_, key) => {
       if (key === FAMILIES) { const map = families(); return map && { value: map, writable: false, enumerable: false, configurable: true }; }
       const own = Object.getOwnPropertyDescriptor(value, key);
-      return own && 'value' in own && typeof own.value === 'function' ? { value: fence(bindTo(own.value, value), check), writable: false, enumerable: own.enumerable, configurable: true } : undefined;
+      return own && 'value' in own && typeof own.value === 'function' ? { value: fence(bindTo(own.value, value), check, authority), writable: false, enumerable: own.enumerable, configurable: true } : undefined;
     },
   });
 }
@@ -162,12 +163,12 @@ function fence(value, check) {
  *   A member is fenced by the lease unless the projection returns it boxed by `asIs`.
  * @param {(view: object) => object} [parts.taskClient] - the client a registered task is handed (default: the view's dataverse)
  * @param {object|null} [parts.compat] - the root's compat connection: each lease and each task gets its own revocable GET-only client
- * @param {() => Promise<unknown>} parts.end - ends the root (settle's last step)
+ * @param {() => Promise<unknown>} parts.end - ends the root (settle's last step); [parts.authority] - the root's write permission (fence)
  * @returns {Readonly<{withAttempt: (kind: 'pre'|'attempt'|'post', work: (lease: object) => Promise<unknown>) => Promise<unknown>,
  *   cancel: () => void, settle: () => Promise<unknown>, state: () => string}>}
  */
 function createAttemptLeases(parts) {
-  const { run, top, scope, project, compat = null, end } = parts || {};
+  const { run, top, scope, project, compat = null, end, authority = null } = parts || {};
   const taskClient = (parts && parts.taskClient) || ((view) => view.dataverse);
   if (!run || typeof run.newAttempt !== 'function' || typeof run.seal !== 'function') throw new TypeError('createAttemptLeases: the root\'s run is required');
   if (!top || typeof top.withScope !== 'function') throw new TypeError('createAttemptLeases: the root\'s view is required');
@@ -272,12 +273,12 @@ function createAttemptLeases(parts) {
         const check = () => ingressRefusal(lease);
         // `fence` lets the projection fence a member itself, so the one fenced object can also go where the lease's projection
         // is not yet made (the operations a lease is minted with), and stay the same object there and on the lease.
-        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value) => fence(value, check), asIs: boxAsIs }));
+        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value) => fence(value, check, authority), asIs: boxAsIs }));
         if (lease.cancelled) throw refusal(LEASE_CODES.CANCELLED, 'the lease was cancelled while it was opening');
         // Built inside the open: a member the projection cannot hand over (a getter that throws) fails the open, which frees
         // what it made and closes its scope, rather than leaving the lease opening.
         const built = { kind, cancelled: () => lease.cancelled };
-        for (const key of Object.keys(members || {})) built[key] = asIs.has(members[key]) ? asIs.get(members[key]) : fence(members[key], check);
+        for (const key of Object.keys(members || {})) built[key] = asIs.has(members[key]) ? asIs.get(members[key]) : fence(members[key], check, authority);
         if (lease.getOnly) built.getOnly = lease.getOnly.client;
         built.task = (name, fn) => {
           const why = check();
@@ -577,11 +578,7 @@ function createTerminalAuthority(parts) {
             set.child = child;
             const grant = Object.freeze(Object.create(null));
             grants.set(grant, Object.assign(set, { grant }));
-            try {
-              return await send(grant);
-            } finally {
-              set.live = false;
-            }
+            try { return await send(grant); } finally { set.live = false; }
           });
         };
         const result = await lease.protectedDriver(op, pair('opener', openSet), pair('continuation', (ids, grant) => work(ids, grant, writer)));

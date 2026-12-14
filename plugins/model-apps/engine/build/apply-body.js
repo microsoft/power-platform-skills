@@ -26,7 +26,7 @@ const { PHASES, STAGES } = require('../support/stages.js');
 const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('./build-console.js');
 const { BuildHalt } = require('../transport/halt.js');
 const { offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, isTransientHalt, backoffMs, lockWaitMs } = require('./build-halts.js');
-const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain } = require('../transport/retry-policy.js');
+const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain, runStopped } = require('../transport/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-budget.js');
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { DESTRUCTIVE_APPROVAL_FILE } = require('./apply-approvals.js');
@@ -328,7 +328,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       collectOwedPublishes(owedAcrossAttempts, err && err.owedPublishes);
       if (err && Array.isArray(err.owedLengths)) owedLengths = err.owedLengths;
       let halted = err;
-      const transient = isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a push answered final (push-facts.js, filled by engine/managed/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
+      const transient = !runStopped(createdTables) && isTransientHalt(err, { spec }) && !finalOutcomesOf(publicationBarrier).length; // a stop on an uncertain metadata create registered on this invocation (write-outcome.js runStopped) ends it, whatever error the attempt reports; a push answered final (push-facts.js, filled by engine/managed/final-outcome-veto.js) vetoes every further attempt, whichever error this one reports
       const ask = transient ? throttleAskOf(err) : null;
       // The words of the halt for a wait that does not fit: stop, and say what the service asked. The build is idempotent, so a later run goes on from here.
       const budgetHalt = (askedMs, waitMs) => new BuildHalt(`${err && err.phase ? `${err.phase} stopped` : 'the build stopped'}: ${waitDoesNotFit(throttle, { askedMs, waitMs })}`, {
@@ -398,7 +398,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // which publishes a form or view it finds unchanged too); a name column length it cannot set, because a build never
       // rewrites the column of a table it finds (provisionDataModel), so the warning says the length to set. Every other
       // halt settles as before. Over a root it settles in a post lease of the run's own root (engine-build-deps.js settleHalt), and the root then ends before the journal closes (deps.complete).
-      const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;
+      const writesStopped = runStopped(createdTables) || !!(err && err.stopsServiceWrites === true) || !publicationBarrier; // a stop on an uncertain metadata create registered on this invocation (write-outcome.js runStopped), read first so that its error is not asked, or the halt's own flag
       if (writesStopped) {
         halted = stoppedAfterEarlierAttempts(err, attempt, [...owedAcrossAttempts.values()], owedLengths, deps.warn);
       } else if (rooted) {

@@ -12,6 +12,11 @@
 // sends through, and a wrapper or a copy between them would send outside what the run tracks. `bind` is only ever called inside
 // the derive, never kept: the derive runs as each view is made, so the bases must exist before the first lease's view does.
 //
+// Write permission. A root a stock apply composition made (write-outcome.js) is handed its `authority`: the root installs it on the two
+// bases it made, once they are made, and derives each view's SDKs through the engine's own derivation, which keeps it (sdk-session.js
+// AUTHORIZED_VIEW); each lease's fence marks a refusal with it (build-ports.js fence). Any other root holds none, and derives through
+// `withTransport` as it always did - as does a base that has no installer.
+//
 // Ports. Each lease asks the six family makers (configuration, managed, workflow, publication, theme, plain) once each, in that
 // order, as it is minted. A maker is called unbound, with a frozen input of its own that leads to no other family's port, to the
 // bag, to the lease's task or SDKs, or to the root. The configuration maker's input holds the lease's configuration write scope
@@ -150,7 +155,9 @@ const take = portsOnUse('createApplyRootLeases', host, HOST);
  */
 function createRootLeases(parts) {
   const { createConfigurationInput, selectedViewOf, managedSetOf } = take('createConfigurationInput', 'selectedViewOf', 'managedSetOf');
-  const { root, client, compat, input, roles, makers, makeBases, readers, notComposed, terminals, barrier = null, bindLatched, inventoryFor } = parts;
+  const { root, client, compat, input, roles, makers, makeBases, readers, notComposed, terminals, barrier = null, bindLatched, inventoryFor, authority = null } = parts;
+  const authorized = new WeakSet(); // the bases this root installed its write permission on (basesOnce)
+  const viewOf = (sdk, wrap) => (authorized.has(sdk) ? sdk[require('../transport/write-outcome.js').AUTHORIZED_VIEW](wrap) : sdk.withTransport(wrap));
   let basesMade = null;
   let bases = null;
   const earlier = new WeakSet();
@@ -165,8 +172,8 @@ function createRootLeases(parts) {
   // The root's own view is made before the bases exist, so it has no SDKs; every scope opened beneath it after does (and a `fork`
   // of a registered isolated workspace over that scope, which only the lease's publication asks for: a declared dashboard's facet).
   const derive = (_clients, bind) => (bases === null ? {} : { [SDKS]: {
-    sdk: bases.sdk.withTransport((t) => bind(t, 'dataverse')),
-    provisionSdk: bases.provisionSdk.withTransport((t) => bind(t, 'dataverse')),
+    sdk: viewOf(bases.sdk, (t) => bind(t, 'dataverse')),
+    provisionSdk: viewOf(bases.provisionSdk, (t) => bind(t, 'dataverse')),
     fork: (ws) => ws.withTransport((t) => bind(t, 'dataverse')),
   } });
   const top = root.views(derive);
@@ -432,12 +439,17 @@ function createRootLeases(parts) {
     project,
     compat,
     end,
+    authority,
   });
 
+  const install = (sdk) => {
+    const own = sdk[require('../transport/write-outcome.js').INSTALL_WRITE_PERMISSION];
+    if (typeof own === 'function') { own(authority); authorized.add(sdk); }
+  };
   // The bases are made once over the root's session, by the first lease or by the engine command's make (build-root.js), whichever
   // asks first; a failure is kept, so a later lease meets the same refusal rather than making them again.
   function basesOnce() {
-    if (basesMade === null) basesMade = makeBases(input, client).then((made) => { bases = made; return made; });
+    if (basesMade === null) basesMade = makeBases(input, client).then((made) => { bases = made; if (authority !== null) [made.sdk, made.provisionSdk].forEach(install); return made; });
     return basesMade;
   }
 

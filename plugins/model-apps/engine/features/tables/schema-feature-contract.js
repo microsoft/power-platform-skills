@@ -69,6 +69,22 @@ const DEPLOYED_TYPE_NAME = Object.freeze({
   Choice: 'PicklistType', MultiChoice: 'MultiSelectPicklistType', File: 'FileType', Image: 'ImageType',
   Customer: 'CustomerType', Lookup: 'LookupType',
 });
+// What a column's create sends that sets which kind of column of its type it is (the SDK's createColumn body), as [field, value] pairs its own
+// cast is held to (features/tables/lost-table-read-back.js readVariant): a value, null for none, or LOCAL_SET for an option set of its own (a
+// choice's, a yes / no column's). An auto-number column is held to the exact format it sends - case included, as it is the maker's own text -
+// and a text format name; one declared with no format (the SDK refuses to send it) has nothing a read can prove: null.
+const LOCAL_SET = Symbol('a local option set');
+const CASTS = Object.freeze({ Text: 'String', AutoNumber: 'String', Integer: 'Integer', DateTime: 'DateTime', Choice: 'Picklist', MultiChoice: 'MultiSelectPicklist', Boolean: 'Boolean' });
+function variantOf(c) {
+  const type = c.type || 'Text';
+  if (type === 'Text') return [['AutoNumberFormat', null], ['FormatName', c.format || 'Text']];
+  if (type === 'AutoNumber') return typeof c.autoNumberFormat === 'string' && c.autoNumberFormat.trim() ? [['AutoNumberFormat', c.autoNumberFormat], ['FormatName', 'Text']] : null;
+  if (type === 'Integer') return [['Format', c.integerFormat === undefined ? 'None' : c.integerFormat]];
+  if (CASTS[type] && type !== 'DateTime') return [['OptionSet', LOCAL_SET]];
+  if (type !== 'DateTime') return [];
+  const behavior = c.dateTimeBehavior === undefined ? 'UserLocal' : c.dateTimeBehavior;
+  return [['Format', c.dateFormat || (behavior === 'DateOnly' ? 'DateOnly' : 'DateAndTime')], ['DateTimeBehavior', behavior]];
+}
 const DEPLOYED_TYPE = Object.freeze({
   StringType: 'String', MemoType: 'Memo', IntegerType: 'Integer', BigIntType: 'BigInt', DecimalType: 'Decimal', DoubleType: 'Double',
   MoneyType: 'Money', DateTimeType: 'DateTime', BooleanType: 'Boolean', PicklistType: 'Picklist', CustomerType: 'Customer', LookupType: 'Lookup',
@@ -340,6 +356,10 @@ module.exports = {
   SYSTEM_ADMIN_PROFILE_ID,
   SYSTEM_ADMIN_PROFILE_NAME,
   GUID_RE,
+  DEPLOYED_TYPE_NAME,
+  LOCAL_SET,
+  CASTS,
+  variantOf,
   isChoiceOptionObject,
   normalizeChoiceOptions,
   choiceOptionLabels,

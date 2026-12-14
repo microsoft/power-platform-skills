@@ -287,4 +287,30 @@ function refuseDisagreeingSpellings(headers) {
   }
 }
 
-module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings };
+// The receipt of ONE physical dispatch, for a caller that must know what its own call of the client did (engine/transport/sdk-session.js
+// ownTransport hands one with each change set; dataverse-requests.js reads it). A function under this registered symbol, an own ENUMERABLE data
+// property of the options - as WRITE_ONCE is (answer-evidence.js), so the layers that hand on a spread copy keep it - is told, once, when the
+// call settles, what the client itself saw of it: `{ kind: 'answer', answer, res, history }` (the value the call answered, the port's answer it
+// was made of, and the client's account of its sends), `{ kind: 'unsent' | 'unauthorized', history }` for a call that failed on a send proved
+// never dispatched, or on a 401 whose fresh credential could not be had (refused before it ran, and not sent again), else `{ kind: 'unproved' }`
+// or `{ kind: 'thrown' }`. The session hands a receipt only inside a stock apply composition (write-outcome.js), where every layer between it
+// and this client is the plugin's own: a caller's client could hand the receipt on for one of its sends and not another, or tell it itself.
+// The key is an unregistered symbol the session takes from here, so no caller's code can spell it. Options without a receipt: `send` runs as
+// it always did, with nothing added.
+const DISPATCH_RECEIPT = Symbol('dispatch receipt');
+function told(options, send) {
+  let receipt = null;
+  try {
+    const own = options !== null && typeof options === 'object' ? Object.getOwnPropertyDescriptor(options, DISPATCH_RECEIPT) : undefined;
+    receipt = own && typeof own.value === 'function' ? own.value : null;
+  } catch { receipt = null; }
+  if (receipt === null) return send(null);
+  let fact = null;
+  const out = send((f) => { fact = f; });
+  const say = (said) => { try { receipt(Object.freeze(said)); } catch { /* the receipt is the caller's: its failure changes no send */ } };
+  out.then((answer) => say(fact && fact.res ? { kind: 'answer', answer, res: fact.res, history: fact.history } : { kind: 'unproved' }),
+    () => say(fact && !fact.res ? { kind: fact.kind, history: fact.history } : { kind: 'thrown' }));
+  return out;
+}
+
+module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told };

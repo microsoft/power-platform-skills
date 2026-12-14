@@ -52,7 +52,7 @@ const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
-const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES } = require('./write-outcome.js');
+const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES, runStopped } = require('./write-outcome.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -522,7 +522,7 @@ function lockRefusalText(failure) {
 }
 
 module.exports = {
-  RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain,
+  RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).

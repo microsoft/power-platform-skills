@@ -458,6 +458,17 @@ the Power Apps API client (`host/power-apps-service-client.js`, a different host
 agent, so they share its connections. `check-auth.js`, which PCF also ships byte for byte, stays whole on the
 older helper.
 
+A change set of new columns that is refused is created again one column at a time only on the evidence of the physical
+send that carried it (`docs/architecture.md`, "Metadata creates whose answer is uncertain"). The plugin's own HTTP client (`createAzHttpClient`)
+tells each send's receipt what that one send did: the answer, with its header lines as received before Node merged
+them and its bytes, a send it proved was never dispatched, or a 401 whose fresh credential could not be had. A host
+that embeds the engine with an HTTP client of its own is handed no receipt, and nothing such a client reports is taken
+as the plugin's account of a send. Only a stock apply composition holds the write permission that lets a failed
+change set's columns be created individually (`docs/architecture.md`, "Who may create the columns one by one"); with
+a custom HTTP client, or through a view derived with the public `withTransport`, the engine never resends the members
+of a batch individually: after any batch answer that is not a clean success it reconciles by key and stops, unless
+every member reads back as intended.
+
 #### Adding a Node port key
 
 This is the one description of how a port key is added; `scripts/host/node/ports.js` and `AGENTS.md` point here.

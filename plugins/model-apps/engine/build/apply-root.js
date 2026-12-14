@@ -165,6 +165,9 @@ const RESERVED_ROLES = Object.freeze([['commandState', 'command-state'], ['trans
 // a refused identity leaves nothing to release. `prepared`: the engine command's root also binds its bases here, last.
 async function make(composed, input, prepared, { createProtectedHookup, createRootLeases, inventoryRefusal, isInventoryRefusal }) {
   const roles = admit(input);
+  // The engine command's root only: the write permission a stock apply composition put on its input (transport/write-outcome.js permitWrites),
+  // read once, here, and handed to its leases (apply-root-leases.js); any other root holds none.
+  const authority = prepared ? require('../transport/write-outcome.js').inputPermission(input) : null;
   // Read once: every lease's terminal port is protected or plain by this flag, and a value other than a boolean would be decided
   // by truthiness, so a protected build whose flag was mistyped would create plainly.
   const managed = input.managed;
@@ -249,6 +252,7 @@ async function make(composed, input, prepared, { createProtectedHookup, createRo
         protectedContext: () => (managed ? hookups.hookup().ctx : undefined),
         selectPort: (args, leaseBindings) => hookups.select(args, leaseBindings),
       }),
+      authority,
     });
     // The two bases, over the root's own session, once: every lease reuses them and the root's end releases them. Nothing is
     // leased, sealed or sent for it, and the command is handed neither. A base that cannot be made (a workspace bound to another

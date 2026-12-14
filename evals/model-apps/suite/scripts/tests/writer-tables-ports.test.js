@@ -9,8 +9,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { sampleDataPhase } = require('../../../../../plugins/model-apps/engine/build/writer/sample-data.js');
-const { makeRunner } = require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
-const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
+let { makeRunner } = require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js');
+let { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 
 // One table whose two sample rows are keyed by their primary name; KEYLESS_SPEC's rows have neither a single-column alternate key nor
 // a non-empty primary name, as entity-provision.test.js's keyless case has for the provisioning call itself.
@@ -89,8 +89,32 @@ test('sample data: with no diagnostics port the phase is refused by name, before
 // The data-model phase waits for a table just made with the writer's `lag` port (engine/ports/writer.js): its clock, its plain timer and
 // its jitter reach the table provisioning as `now`, `sleep` and `random`, not Date.now, setTimeout and Math.random read ambiently. A caller
 // that hands the phase no `lag` port is refused by name before the phase sends anything.
-const { dataModelPhase } = require('../../../../../plugins/model-apps/engine/build/writer/data-model.js');
-const { environment, serviceError, ticketSpec } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+let { dataModelPhase } = require('../../../../../plugins/model-apps/engine/build/writer/data-model.js');
+let { environment, serviceError, ticketSpec } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+
+// The phase is driven directly here, so it holds no write permission (engine/transport/write-outcome.js): only a stock apply composition
+// mints one, and without it a refused change set is settled by reading its columns by key, never sent again. The test that pins the waits
+// of a resend is a decision control: its body runs over the authorized graph (helpers/authorized-decision-graph.js), a fresh copy of the
+// plugin in which only that verdict says yes. The other tests run over the plugin as it is.
+const path = require('node:path');
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { authorizedDecisionGraph } = require('./helpers/authorized-decision-graph.js');
+const GRAPH = authorizedDecisionGraph();
+async function authorized(body) {
+  const normal = { makeRunner, createMemoryWriterPorts, dataModelPhase, environment, serviceError, ticketSpec };
+  return GRAPH.run(async (load) => {
+    ({ makeRunner } = load(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'entity-provision.js')));
+    ({ dataModelPhase } = load(path.join(PLUGIN_ROOT, 'engine', 'build', 'writer', 'data-model.js')));
+    ({ createMemoryWriterPorts } = load(path.join(__dirname, 'helpers', 'memory-writer-ports.js')));
+    ({ environment, serviceError, ticketSpec } = load(path.join(__dirname, '..', '..', 'engine', 'tests', 'helpers', 'entity-provision-vectors.js')));
+    try {
+      return await body();
+    } finally {
+      ({ makeRunner, createMemoryWriterPorts, dataModelPhase, environment, serviceError, ticketSpec } = normal);
+    }
+  });
+}
+const decision = (name, ...rest) => { const body = rest.pop(); return test(name, ...rest, (...args) => authorized(() => body(...args))); };
 
 // The columns' change set refused once with the lag of the table just made (as entity-provision-vectors.js's lagBatch, but once): the
 // phase reads the table, waits, and resends. The change set's answer, as the service sends it (the batch response with the one refusal):
@@ -98,7 +122,7 @@ const CHANGE_SET_REFUSED = '--batchresponse_1\r\nContent-Type: multipart/mixed; 
   + 'Content-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n'
   + '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--';
 const lagOnce = () => environment({
-  fail: { createColumns: (args, n) => (n === 1 ? Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { cause: CHANGE_SET_REFUSED }) : undefined) },
+  fail: { createColumns: (args, n) => (n === 1 ? Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { url: 'https://contoso.crm.dynamics.com/api/data/v9.2/$batch', cause: CHANGE_SET_REFUSED }) : undefined) },
 });
 
 function dataModelInputs(ports, env) {
@@ -110,7 +134,7 @@ function dataModelInputs(ports, env) {
   return { callInputs, attemptState };
 }
 
-test('data model: the phase waits and draws its jitter through the lag port, and reads no Date.now or Math.random of its own', async () => {
+decision('data model: the phase waits and draws its jitter through the lag port, and reads no Date.now or Math.random of its own', async () => {
   const memory = createMemoryWriterPorts();
   const reads = { now: 0, sleep: 0, random: 0 };
   const lag = Object.freeze({
@@ -124,16 +148,37 @@ test('data model: the phase waits and draws its jitter through the lag port, and
   const ambient = { now: 0, random: 0 };
   Date.now = () => { ambient.now += 1; return saved.now(); };
   Math.random = () => { ambient.random += 1; return saved.random(); };
+  let stopped = null;
   try {
     await dataModelPhase(callInputs, attemptState);
+  } catch (err) {
+    // The phase stopping instead of sending the change set again is the decision this pins failing: asserted below, not thrown.
+    if (!err || err.name !== 'BuildHalt') throw err;
+    stopped = err;
   } finally {
     Date.now = saved.now;
     Math.random = saved.random;
   }
   assert.deepEqual(env.log.filter((c) => c[0] === 'createColumns').length, 2, 'the refused change set was sent again');
+  assert.equal(stopped && stopped.message, null, 'the phase runs to its end');
   assert.ok(reads.now > 0 && reads.sleep > 0 && reads.random > 0, `the waits for the table just made went through the port: ${JSON.stringify(reads)}`);
   assert.deepEqual(ambient, { now: 0, random: 0 });
   assert.deepEqual(Object.keys(attemptState.result.created.entities), ['contoso_ticket']);
+});
+
+// The same call over the plugin as it is: driven directly, the phase holds no write permission, so the lag's refusal neither sends the change
+// set again nor a column on its own - each column is read by its key, three rounds, none is found, and the phase stops.
+test('data model: driven directly with no write permission, the refused change set is read by key, not sent again, and no column is sent on its own', async () => {
+  const memory = createMemoryWriterPorts();
+  const lag = Object.freeze({ now: () => memory.ports.lag.now(), sleep: async () => {}, random: () => 0.5 });
+  const env = lagOnce();
+  const { callInputs, attemptState } = dataModelInputs(Object.freeze({ ...memory.ports, lag }), env);
+  const err = await dataModelPhase(callInputs, attemptState).then(() => null, (e) => e);
+  assert.ok(err, 'the phase stops');
+  assert.equal(env.log.filter((c) => c[0] === 'createColumns').length, 1, 'the change set is sent once');
+  assert.deepEqual(env.log.filter((c) => c[0] === 'createColumn'), [], 'no column is sent on its own');
+  const keyed = env.log.filter((c) => c[0] === 'raw.get' && /\/Attributes\(LogicalName='[^']+'\)/.test(c[1]));
+  assert.equal(keyed.length, 6, 'each of the two columns is read by its key, three rounds');
 });
 
 test('data model: with no lag port the phase is refused by name, before it sends anything', async () => {

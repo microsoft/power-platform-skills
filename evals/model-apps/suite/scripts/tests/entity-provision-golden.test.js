@@ -9,7 +9,28 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+let { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = require('../../engine/tests/helpers/entity-provision-vectors.js');
+
+// Table provisioning driven directly here holds no write permission (engine/transport/write-outcome.js): only a stock apply
+// composition mints one, and without it a refused change set is settled by reading its columns by key, never sent again or created one by one.
+// The tests that pin what the build decides once it MAY fall back are decision controls: under Node their bodies run over the authorized graph
+// (helpers/authorized-decision-graph.js), a fresh copy of the plugin in which only that verdict says yes, and in a hosted realm over the bundle
+// edited at that verdict alone (authorizedBundle). The other tests run over the plugin as it is.
+const { authorizedDecisionGraph, authorizedBundle } = require('./helpers/authorized-decision-graph.js');
+const GRAPH = authorizedDecisionGraph();
+const VECTORS = require.resolve('../../engine/tests/helpers/entity-provision-vectors.js');
+async function authorized(body) {
+  const normal = { entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables };
+  return GRAPH.run(async (load) => {
+    ({ entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = load(VECTORS));
+    try {
+      return await body();
+    } finally {
+      ({ entityProvisionVectors, optionBagVectors, dataModelRun, seamsFor, environment, ticketSpec, twoTables } = normal);
+    }
+  });
+}
+const decision = (name, ...rest) => { const body = rest.pop(); return test(name, ...rest, (...args) => authorized(() => body(...args))); };
 
 const GOLDEN = path.join(__dirname, 'golden', 'entity-provision-vectors.json');
 const { readGoldenText } = require('./helpers/golden-text.js');
@@ -38,7 +59,7 @@ async function capturingStderr(run, { omit = [] } = {}) {
 const ENGINE = '../../../../../plugins/model-apps/engine/features/tables/entity-provision.js';
 const golden = () => JSON.parse(readGolden());
 
-test('table provisioning sends, says and answers what the golden holds (Node, library module)', async () => {
+decision('table provisioning sends, says and answers what the golden holds (Node, library module)', async () => {
   const ep = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(ep, { seams }));
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
@@ -46,7 +67,7 @@ test('table provisioning sends, says and answers what the golden holds (Node, li
   assert.equal(direct, 0, 'a run handed a stderr writer writes nothing to the process\'s stream');
 });
 
-test('the library module binds what a caller does not hand: Node\'s clock, timer and jitter; and nothing reaches the process\'s stderr', async () => {
+decision('the library module binds what a caller does not hand: Node\'s clock, timer and jitter; and nothing reaches the process\'s stderr', async () => {
   const lib = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(lib, { seams }), { omit: ['writeStderr'] });
   assert.equal(text(vectors), readGolden());
@@ -60,18 +81,39 @@ test('the library module binds what a caller does not hand: Node\'s clock, timer
 
 // The same vectors made and judged INSIDE a hosted realm (the hosting worker's globals only): the engine's half runs from the engine
 // bundle with the helper's own seams, and reaches for nothing the worker does not offer.
-test('table provisioning sends, says and answers what the golden holds (bare V8)', async () => {
+decision('table provisioning sends, says and answers what the golden holds (bare V8)', async () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
   const hosted = createHostedRealm({
     entries: { ep: 'features/tables/entity-provision.js' },
     helpers: { vectors: 'entity-provision-vectors.js' },
+    mutate: authorizedBundle,
   });
   const copy = createRealmCopy({ realm: hosted.realm });
   const run = copy.toHost(hosted.helpers.vectors.entityProvisionVectors);
   const vectors = await run(copy.toHost(hosted.engine.ep));
   assert.equal(text(vectors), readGolden());
   assert.deepEqual(hosted.trespass(), [], 'the module reached for nothing the hosting worker lacks');
+});
+
+// The same vectors over the plugin as it is: driven directly, table provisioning holds no write permission, so the one vector whose change set
+// is refused (`lagBatch`, the lag of a table just made) is settled by key - the change set is not sent again, no column is sent on its own, and
+// the build stops - while every other vector is the golden's.
+test('table provisioning driven directly with no write permission reads a refused change set by key: the golden but for that one vector', async () => {
+  const ep = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+  const { vectors } = await capturingStderr((seams) => entityProvisionVectors(ep, { seams }));
+  const plainVectors = JSON.parse(JSON.stringify(vectors));
+  const expected = golden();
+  for (const [group, runs] of Object.entries(expected)) {
+    for (const [name, run] of Object.entries(runs)) if (!(group === 'dataModel' && name === 'lagBatch')) assert.deepEqual(plainVectors[group][name], run, `${group}.${name}: the golden's`);
+  }
+  const { lagBatch } = plainVectors.dataModel;
+  const names = lagBatch.calls.map((c) => c[0]);
+  assert.equal(names.filter((n) => n === 'createColumns').length, 1, 'the change set is sent once');
+  assert.ok(!names.includes('createColumn'), 'no column is sent on its own');
+  assert.ok(lagBatch.calls.some((c) => c[0] === 'raw.get' && /\/Attributes\(LogicalName='contoso_title'\)/.test(c[1])), 'its columns are read by key');
+  assert.ok(lagBatch.threw, 'the build stops');
+  assert.equal(expected.dataModel.lagBatch.calls.filter((c) => c[0] === 'createColumns').length, 2, 'control: given a permission, the golden sends it again');
 });
 
 // A caller's options are read, never written to or extended, and no option is read twice: a bag that is frozen, sealed, frozen with no

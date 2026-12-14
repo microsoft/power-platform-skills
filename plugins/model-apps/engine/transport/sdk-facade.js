@@ -57,11 +57,13 @@ function createMakerSdkFactory(core, { parseUrl, host, isProxy } = {}) {
   const pushResults = createPushResultAdapter(core);
   // The retired SDK's one object over a view of the session, in the order the retired call shape listed it: the settings (this object's
   // own copy), the `dataverse` client, `withTransport`, the request port, each bound member, the source connection and the guarded-delete mark.
-  const flat = (view, CONNECTION) => {
+  // `keys`: the session module's own keys (CONNECTION, AUTHORIZED_VIEW), read from it at the first SDK made.
+  const flat = (view, keys) => {
+    const { CONNECTION, AUTHORIZED_VIEW } = keys;
     const sdk = {
       ...view.settings,
       dataverse: view.dataverse,
-      withTransport: (wrap) => flat(view.withTransport(wrap), CONNECTION),
+      withTransport: (wrap) => flat(view.withTransport(wrap), keys),
     };
     Object.defineProperty(sdk, REQUEST_PORT, { value: view[REQUEST_PORT] });
     Object.assign(sdk, view.members);
@@ -69,6 +71,9 @@ function createMakerSdkFactory(core, { parseUrl, host, isProxy } = {}) {
     // The view's families (engine/support/sdk-families.js familiesOf): a caller that has left this call shape reads a member where the
     // SDK places it, and finds the very function this object holds under the member's retired name.
     Object.defineProperty(sdk, FAMILIES, { value: view[FAMILIES], configurable: true });
+    // The engine's own derivation of a view that keeps the session's write permission (sdk-session.js AUTHORIZED_VIEW): non-enumerable,
+    // under a key nothing outside the engine can spell. Writable, as `withTransport` is, so a test's recorder can observe the views made.
+    Object.defineProperty(sdk, AUTHORIZED_VIEW, { value: (wrap) => flat(view[AUTHORIZED_VIEW](wrap), keys), writable: true });
     return sdk;
   };
   return function createMakerSdk(options) {
@@ -76,9 +81,11 @@ function createMakerSdkFactory(core, { parseUrl, host, isProxy } = {}) {
     // (scripts/host/sdk-bundle.js, then scripts/host/maker-sdk.js), and the session's module loads its decorations, so loading it here would
     // load them earlier than a command always loaded them. By the first SDK the session's module is loaded already.
     // The session is opened without a second check of the bundle and the parser: this factory checked them once, when it was made.
-    const { openCheckedSession, CONNECTION } = require('./sdk-session.js');
-    const opened = openCheckedSession(core, { parseUrl, pushResults, host: sessionHost(options) }, options);
-    const root = flat(opened, CONNECTION);
+    const keys = require('./sdk-session.js');
+    const opened = keys.openCheckedSession(core, { parseUrl, pushResults, host: sessionHost(options) }, options);
+    const root = flat(opened, keys);
+    // The session's installer of a write permission (write-outcome.js), on the root only: a view never takes one of its own.
+    Object.defineProperty(root, keys.INSTALL_WRITE_PERMISSION, { value: opened[keys.INSTALL_WRITE_PERMISSION] });
     // The root's `dispose` is the session's, set last as it always was: a view has none, and shares the lifetime of the SDK it came from.
     root.dispose = opened.dispose;
     return root;

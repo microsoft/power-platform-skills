@@ -56,11 +56,54 @@ const { keepSensitiveConfigurationInMemory, legacyCopyWarning } = require('./sen
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
 const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
+const { DISPATCH_RECEIPT } = require('./send-hooks.js');
 const {
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
 } = require('./dataverse-shim.js');
+// The write permission's names (write-outcome.js), which dataverse-shim.js has loaded by now.
+const { holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
 
 const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacyCopies', 'warn'];
+
+// The key of a recorder's tap (dataverse-requests.js openRecorder); a registered symbol, so this module imports nothing more for it.
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+// The transport of ONE `createColumns` call (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object
+// of its own, so it holds nothing of `base` and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post,
+// patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it answers the four as forwarders and nothing else, so the
+// check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the SDK makes it,
+// as on the connection's own transport - and called on `base`. Each write takes a slot of the call's recorder when it is dispatched
+// (`dispatch(exact)`, `exact` for a `postRaw` of a `$batch`) and completes it once, with its own response or rejection
+// (dataverse-requests.js openRecorder) and, for an exact one, what the plugin's HTTP client told the receipt it carried in a copy of its options
+// (send-hooks.js told). The receipt is carried only when `granted`: the session holds the write permission of a stock apply composition
+// (write-outcome.js), so every layer between this transport and the plugin's own client is one that composition chose itself. Without it
+// nothing is carried, so nothing a caller's client, wrapper or recorder does or says reaches the recorder as the plugin's account of the send.
+// Only this call's requests go through it, so nothing is matched by contents.
+const WRITE_VERBS = new Set(['post', 'put', 'patch', 'delete', 'postRaw', 'patchRaw']);
+function ownTransport(base, dispatch, granted) {
+  let live = false;
+  const view = new Proxy({}, {
+    get(_, key) {
+      if (!live) return ['get', 'post', 'patch', 'delete'].includes(key) ? (...args) => view[key](...args) : undefined;
+      const value = Reflect.get(base, key, base);
+      if (typeof value !== 'function') return value;
+      if (!WRITE_VERBS.has(key)) return (...args) => Reflect.apply(value, base, args);
+      return (...args) => {
+        const exact = key === 'postRaw' && /\/\$batch$/.test(String(args[0]));
+        const done = dispatch(exact);
+        // This dispatch's own receipt: how many times it was told, and the last thing it was told - kept for this call alone.
+        const heard = { count: 0, last: null };
+        if (exact && granted) args[2] = { ...args[2], [DISPATCH_RECEIPT]: (said) => { heard.count += 1; heard.last = said; } };
+        const told = () => Object.freeze({ ...heard });
+        let out;
+        try { out = Reflect.apply(value, base, args); } catch (e) { done('thrown', e, told()); throw e; }
+        Promise.resolve(out).then((res) => done('res', res, told()), (e) => done('thrown', e, told()));
+        return out;
+      };
+    },
+    has: (_, key) => live && Reflect.has(base, key),
+  });
+  return { view, open: () => { live = true; } };
+}
 
 /**
  * @param {object} host
@@ -138,6 +181,8 @@ function createSessionDecorator(host) {
 // nothing sent) as the retired SDK refused one that was not an SDK. The connection rides on the SDK under a symbol (non-enumerable, so a caller
 // listing the SDK's members does not see it) rather than in a module-level table, as this file holds no module state.
 const CONNECTION = Symbol('compat connection');
+// The write permission of a view of the public `withTransport`: none (transportView).
+const NONE_HELD = () => null;
 const sourceConnection = (args) => [(args[0] && args[0][CONNECTION]) || args[0], ...args.slice(1)];
 
 // The placed member the retired SDK ran synchronously, and still runs so (it validated and threw before any await); every other placed member was async there.
@@ -251,6 +296,28 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
   const setNames = new Map();
   const bare = new WeakMap();
+  // A `createColumns(table, options, tap)` whose third argument is a recorder's tap (dataverse-requests.js openRecorder: a frozen holder of
+  // WRITE_TAP, read once as own data) is made, without that argument, through a schema family of its own over the same connection `over` with
+  // a transport of its own (ownTransport), so the writes the recorder hears are this call's and no other's. It binds the tap once, and uses
+  // only what this view already read where it always read it: `withTransport` as the request port holds it (request-port.js) and
+  // `createSchemaApi` as familiesOver read it - no second read of either export. A call without a tap, an SDK without either, or a tap
+  // already bound is made as it always was, with the table and options alone. `held()` is the write permission the view holds (`view`), read
+  // when the call is made and handed to the recorder when it binds the tap: what may be decided of the call's change set is decided by it.
+  const hearing = (port, kept, adapt, over, args, direct, held) => {
+    let bind;
+    try { const own = Reflect.getOwnPropertyDescriptor(Object(args[2]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
+    if (typeof bind !== 'function') return direct(...args);
+    const stripped = [args[0], args[1]];
+    const authority = held();
+    const dispatch = typeof port.withTransport === 'function' && typeof kept.schema === 'function' ? bind(authority) : null;
+    if (typeof dispatch !== 'function') return direct(...stripped);
+    let tap;
+    const granted = writeAuthorized(authority);
+    const own = port.withTransport(over, (transport) => (tap = ownTransport(transport, dispatch, granted)).view);
+    const api = Reflect.apply(kept.schema, core, [own]);
+    tap.open();
+    return api.createColumns(...(adapt ? adapt(stripped) : stripped));
+  };
   const remembered = (transport) => {
     const view = new Proxy(transport, { get(target, key) {
       const value = Reflect.get(target, key, target);
@@ -298,8 +365,9 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // Each connectivity client as the SDK is given it: worded as the retired SDK worded its transport failures, with only the verbs it has.
   const worded = (clients) => Object.fromEntries(Object.entries(clients)
     .map(([name, client]) => [name, wordedClient(core, client, { fillRequired: false })]));
-  const familiesOver = (over, clients) => ({
-    schema: core.createSchemaApi(over),
+  // `kept.schema`: the createSchemaApi this read, for a call of one view that needs a schema family of its own (hearing).
+  const familiesOver = (over, clients, kept = {}) => ({
+    schema: Reflect.apply(kept.schema = core.createSchemaApi, core, [over]),
     records: core.createRecordsApi(over),
     security: core.createSecurityApi(over),
     webResources: core.createWebResourcesApi(over),
@@ -318,23 +386,29 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
       collectionLimits,
     })),
   });
-  const view = (sessionLike, over, client, clients) => {
-    const families = { session: sessionLike, ...familiesOver(over, clients) };
+  // `held`: the write permission of the view (hearing) - the session's own for the session and every view the engine derives of it
+  // (AUTHORIZED_VIEW), none for a view of the public `withTransport` (transportView).
+  const view = (sessionLike, over, client, clients, held) => {
+    const kept = {};
+    const families = { session: sessionLike, ...familiesOver(over, clients, kept) };
     const dataverse = createDataverseShim(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf });
     const sessionView = {
       settings: { ...settings },
       dataverse,
       members: {},
-      withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
+      withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap, NONE_HELD),
     };
-    Object.defineProperty(sessionView, REQUEST_PORT, { value: createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, host, kept: dataverse, worded: (transport) => wordedClient(core, transport) }) });
+    Object.defineProperty(sessionView, AUTHORIZED_VIEW, { value: (wrap) => transportView(sessionLike, over, client, clients, wrap, held) });
+    const port = createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, host, kept: dataverse, worded: (transport) => wordedClient(core, transport) });
+    Object.defineProperty(sessionView, REQUEST_PORT, { value: port });
     const familyMembers = Object.fromEntries(FAMILY_NAMES.map((family) => [family, {}]));
     for (const [family, members] of Object.entries(PLACEMENT)) {
       const api = families[family];
       for (const member of members) {
         if (typeof api[member] !== 'function') continue;
         const adapt = member === 'planPromotion' ? sourceConnection : labelled[member];
-        const call = adapt ? (...args) => api[member](...adapt(args)) : (...args) => api[member](...args);
+        const direct = adapt ? (...args) => api[member](...adapt(args)) : (...args) => api[member](...args);
+        const call = member === 'createColumns' ? (...args) => hearing(port, kept, adapt, over, args, direct, held) : direct;
         // The retired facade's methods were async functions, so a refused argument arrived as a REJECTED promise; several SDK families
         // check their arguments before they return one, and throw. A caller that chains `.catch` or collects promises would then
         // fail outside its handler, so the call is made inside an async function. The one retired member that threw synchronously
@@ -368,8 +442,10 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // permit, by holding the view rather than by ambient state: a request sent through the view carries it, one sent through the
   // session it came from does not, however the two interleave. `wrap` is called once per piece, so it must build a fresh wrapper each
   // time and keep no state of its own. A view has no `dispose`: it shares the lifetime of the session it came from, and is refused with
-  // it.
-  const transportView = (sessionLike, over, client, clients, wrap) => {
+  // it. A view of `withTransport` holds no write permission, whatever its session holds: its `wrap` is a caller's, so a change set sent
+  // through it passes a layer no stock composition chose (write-outcome.js). The engine derives a view of its own over one of its own
+  // layers through AUTHORIZED_VIEW, which keeps the session's.
+  const transportView = (sessionLike, over, client, clients, wrap, held) => {
     assertLive();
     if (typeof core.withTransport !== 'function' || typeof core.withSessionTransport !== 'function') {
       throw new core.SdkError('SDK_NO_TRANSPORT_VIEW', 'withTransport needs an SDK bundle that exports withTransport and withSessionTransport.');
@@ -392,9 +468,16 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
       if (!own || typeof own.get !== 'function') throw new core.InvalidArgumentError(`withTransport: wrap must return a transport for ${name}.`);
       wrappedClients[name] = own;
     }
-    return view(core.withSessionTransport(sessionLike, liveRemembered), core.withTransport(over, liveRemembered), wrapped, wrappedClients);
+    return view(core.withSessionTransport(sessionLike, liveRemembered), core.withTransport(over, liveRemembered), wrapped, wrappedClients, held);
   };
-  const root = view(session, connection, liveClient, auxiliary);
+  // The session's write permission: none until the stock composition that made the session installs the one it minted, once
+  // (INSTALL_WRITE_PERMISSION, write-outcome.js); a session any other code makes never holds one.
+  let permission = null;
+  const root = view(session, connection, liveClient, auxiliary, () => permission);
+  Object.defineProperty(root, INSTALL_WRITE_PERMISSION, { value: (minted) => {
+    if (permission !== null || !holdsWritePermission(minted)) throw new TypeError('A session holds one write permission, installed by the composition that made it.');
+    permission = minted;
+  } });
   // The retired SDK had no lifecycle; an SDK session holds its storage until disposed (a second session on the same storage object is refused
   // with SESSION_STORAGE_IN_USE). A caller that drops a session without disposing keeps that storage object claimed.
   root.dispose = () => {
@@ -404,4 +487,4 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   return root;
 }
 
-module.exports = { createSessionDecorator, openSdkSession, openCheckedSession, CONNECTION, LABELLED_OPERATIONS, isMetadataPath };
+module.exports = { createSessionDecorator, openSdkSession, openCheckedSession, CONNECTION, LABELLED_OPERATIONS, isMetadataPath, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW };

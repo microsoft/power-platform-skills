@@ -21,19 +21,18 @@ const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, read
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
-//   sdk          - carries solutionUniqueName (metadata + record writes auto-join the
-//                  solution via the MSCRM.SolutionUniqueName header).
-//   provision    - header-less; used for discovery reads (findTables/findColumns/
-//                  fetchEntityMetadata/queryRecords).
-async function makeSdk(env, input) {
+//   sdk          - carries solutionUniqueName (metadata + record writes auto-join the solution via the MSCRM.SolutionUniqueName header).
+//   provision    - header-less; used for discovery reads (findTables/findColumns/fetchEntityMetadata/queryRecords).
+// `apply` (main()'s own --apply): both sessions' write path is this command's stock default, so each holds the write permission minted
+// for this run (engine/transport/write-outcome.js), required once the sessions are made; no other caller's sessions hold one.
+async function makeSdk(env, input, apply = false) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
   // Both instances are ended before their folders go (host/temp-workspace.js sdkWorkspace).
   const { holdSdk, cleanup } = sdkWorkspace([sdkTempDir, provisionTempDir]);
-  let sdk;
-  let provision;
+  let sdk, provision;
   // Everything fallible after the directories exist runs INSIDE this guard, because the caller's
   // `finally { cleanup() }` only becomes reachable once this function RETURNS - so anything that
   // throws before the return strands both temp directories for the life of the machine.
@@ -53,6 +52,7 @@ async function makeSdk(env, input) {
     await sdk.initWorkspace();
     provision = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionTempDir), instanceUrl: env, httpClient }));
     await provision.initWorkspace();
+    if (apply === true) { const w = require('../engine/transport/write-outcome.js'), held = w.mintWritePermission(); for (const made of [sdk, provision]) if (typeof made[w.INSTALL_WRITE_PERMISSION] === 'function') made[w.INSTALL_WRITE_PERMISSION](held); }
   } catch (err) {
     cleanup();
     throw err;
@@ -139,7 +139,7 @@ async function main() {
   };
   
   // Construct SDK clients (offline until first call)
-  const { sdk, provision, cleanup } = await makeSdk(env, input);
+  const { sdk, provision, cleanup } = await makeSdk(env, input, opts.apply);
 
   let r;
   try {

@@ -44,6 +44,7 @@ const { TABLE_NAME } = require('../contract/table-types.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 const { serviceFailure, withCause } = require('../transport/retry-policy.js');
 const { collectionRows } = require('../managed/app-components.js');
+const { ABSENT, UNINSPECTABLE, inspect, isList, isRecord, answerStatus, answerBody, answerFailure, idIn, judgeIds } = require('../transport/dataverse-requests.js');
 
 const READ_ID_MISSING = 'READ_ID_MISSING';
 const READ_ID_MALFORMED = 'READ_ID_MALFORMED';
@@ -140,38 +141,10 @@ function projection(select, idField) {
 
 // --- Reading what a port answers, as own data ---
 
-// What an answer holds at `key`, read ONCE from its own property descriptor (Reflect.getOwnPropertyDescriptor), so a getter is never
-// run and an iterator never called: `{ kind: 'data', value }` for an own data property, else ABSENT (no own property - an inherited one
-// is not the answer's), ACCESSOR (a getter: not run, so no value) or UNINSPECTABLE (the holder throws when asked - a revoked Proxy, a
-// trap that throws). A caller decides what each means for the field it reads; an unreadable required field is never taken for
-// "nothing there".
-const ABSENT = Object.freeze({ kind: 'absent' });
-const ACCESSOR = Object.freeze({ kind: 'accessor' });
-const UNINSPECTABLE = Object.freeze({ kind: 'uninspectable' });
-function inspect(holder, key) {
-  let own;
-  try {
-    own = Reflect.getOwnPropertyDescriptor(holder, key);
-  } catch {
-    return UNINSPECTABLE;
-  }
-  if (own === undefined) return ABSENT;
-  // The descriptor Reflect returns is a plain object it made (FromPropertyDescriptor), even for a Proxy: `in` reads nothing of the answer.
-  return 'value' in own ? { kind: 'data', value: own.value } : ACCESSOR;
-}
+// What an answer holds is read as own data, ONCE, by the strict reading this module shares with the read-back of an uncertain metadata
+// create (transport/dataverse-requests.js inspect and the helpers beside it): a getter is never run and an iterator never called.
 function isHolder(value) {
   return value !== null && (typeof value === 'object' || typeof value === 'function');
-}
-function isList(value) {
-  try {
-    return Array.isArray(value);
-  } catch {
-    return false;
-  }
-}
-// A record an answer can be: an object that is not a list (a function, a string or a number is no envelope and no body).
-function isRecord(value) {
-  return value !== null && typeof value === 'object' && !isList(value);
 }
 const malformed = (message) => readRefusal(READ_ANSWER_MALFORMED, message);
 
@@ -328,31 +301,20 @@ async function readCollection(client, path, what) {
 // fraction, a getter, an inherited one), is malformed before its body, its continuation or its rows are touched.
 function statusOf(answer, what) {
   if (!isRecord(answer)) throw malformed(`${what}: the service gave no answer`);
-  const status = inspect(answer, 'status');
-  if (status.kind !== 'data' || !Number.isInteger(status.value) || status.value < 100 || status.value > 599) throw malformed(`${what}: the answer carries no HTTP status`);
-  return status.value;
+  const status = answerStatus(answer);
+  if (status === undefined) throw malformed(`${what}: the answer carries no HTTP status`);
+  return status;
 }
 // The body of a 2xx answer: an own data record.
 function bodyOf(answer, what) {
-  const body = inspect(answer, 'body');
-  if (body.kind !== 'data' || !isRecord(body.value)) throw malformed(`${what}: the answer carries no body`);
-  return body.value;
+  const body = answerBody(answer);
+  if (body === undefined) throw malformed(`${what}: the answer carries no body`);
+  return body;
 }
 // The platform's OData error of a failed answer, as the retry rule reads it (transport/retry-policy.js serviceFailure `answered`): a
 // record of this module's own holding its `code` and `message` where each is an own data string, else undefined. Nothing else of the
 // answer is read, and no getter is run: a failure keeps its status whatever its body holds.
-function failureOf(answer) {
-  const body = inspect(answer, 'body');
-  if (body.kind !== 'data' || !isRecord(body.value)) return undefined;
-  const error = inspect(body.value, 'error');
-  if (error.kind !== 'data' || !isRecord(error.value)) return undefined;
-  const answered = {};
-  for (const key of ['code', 'message']) {
-    const field = inspect(error.value, key);
-    if (field.kind === 'data' && typeof field.value === 'string') answered[key] = field.value;
-  }
-  return answered;
-}
+const failureOf = answerFailure;
 // One page of a collection, as collectionRows is handed it: a response of this module's own, never the port's.
 //   a failure  { status, body: { error: { code?, message? } } }  (or body null) - collectionRows refuses it with the status;
 //   a success  { status, body: { value: [ ... ], '@odata.nextLink'?: '...' } } - `value` a plain array holding the page's rows read
@@ -445,22 +407,16 @@ function countOf(rows, what) {
 // `count` is the length the caller read; each row is read once, and the first row as judged is handed back - an answer that would
 // say another thing when asked again is never asked again.
 function judgeRows(rows, count, idField, what) {
-  const seen = new Map();
-  let first;
-  for (let i = 0; i < count; i += 1) {
-    const row = inspect(rows, String(i));
-    if (row === UNINSPECTABLE) throw malformed(`${what}: row ${i + 1} of the answer cannot be read`);
-    if (row.kind !== 'data' || row.value === null || typeof row.value !== 'object') throw readRefusal(READ_ID_MISSING, `${what}: row ${i + 1} of the answer is not a row`);
-    const id = inspect(row.value, idField);
-    if (id === UNINSPECTABLE) throw malformed(`${what}: row ${i + 1} of the answer cannot be read`);
-    if (id.kind !== 'data' || typeof id.value !== 'string') throw readRefusal(READ_ID_MISSING, `${what}: row ${i + 1} of the answer carries no ${idField}`);
-    if (!FORM_GUID_RE.test(id.value)) throw readRefusal(READ_ID_MALFORMED, `${what}: row ${i + 1} of the answer has a ${idField} that is not a GUID`);
-    const key = id.value.toLowerCase();
-    if (seen.has(key)) throw readRefusal(READ_ID_REPEATED, `${what}: the answer names ${idField} ${key} twice (rows ${seen.get(key) + 1} and ${i + 1})`);
-    seen.set(key, i);
-    if (i === 0) first = row.value;
+  const judged = judgeIds(rows, count, idField);
+  const at = `${what}: row ${judged.row} of the answer`;
+  switch (judged.fault) {
+    case undefined: return judged.first;
+    case 'unreadable': throw malformed(`${at} cannot be read`);
+    case 'not-row': throw readRefusal(READ_ID_MISSING, `${at} is not a row`);
+    case 'missing': throw readRefusal(READ_ID_MISSING, `${at} carries no ${idField}`);
+    case 'malformed': throw readRefusal(READ_ID_MALFORMED, `${at} has a ${idField} that is not a GUID`);
+    default: throw readRefusal(READ_ID_REPEATED, `${what}: the answer names ${idField} ${judged.id} twice (rows ${judged.earlier} and ${judged.row})`);
   }
-  return first;
 }
 
 function judgePaged(rows, idField, what) {
@@ -493,10 +449,10 @@ async function readMetadata(client, path, what) {
   const status = statusOf(answer, what);
   if (status >= 200 && status < 300) {
     const body = bodyOf(answer, what);
-    const id = inspect(body, 'MetadataId');
-    if (id === UNINSPECTABLE) throw malformed(`${what}: the answer's MetadataId cannot be read`);
-    if (id.kind !== 'data' || typeof id.value !== 'string') throw readRefusal(READ_ID_MISSING, `${what}: the answer carries no MetadataId`);
-    if (!FORM_GUID_RE.test(id.value)) throw readRefusal(READ_ID_MALFORMED, `${what}: the answer has a MetadataId that is not a GUID`);
+    const id = idIn(body, 'MetadataId');
+    if (id.fault === 'unreadable') throw malformed(`${what}: the answer's MetadataId cannot be read`);
+    if (id.fault === 'missing') throw readRefusal(READ_ID_MISSING, `${what}: the answer carries no MetadataId`);
+    if (id.fault === 'malformed') throw readRefusal(READ_ID_MALFORMED, `${what}: the answer has a MetadataId that is not a GUID`);
     return body;
   }
   // No such thing: answered from the status alone, its body (the platform's "does not exist" error) never read.

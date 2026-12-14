@@ -154,8 +154,19 @@ test('a route shared by the product and a fake is refused when it is not establi
   for (const route of ['/appmodules(00000000-0000-4000-8000-000000000001)/appmoduleroles_associations/$ref',
     "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributesMetadata",
     '/roles(00000000-0000-4000-8000-000000000001)/Microsoft.Dynamics.CRM.ReplacePrivilegeRole',
-    '/systemforms/filecontent/$value']) {
+    '/systemforms/filecontent/$value',
+    // A relationship cast only on one row, and only to a type the fixture lists for it.
+    "/RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+    "/RelationshipDefinitions(SchemaName='contoso_project_contoso_task')/Microsoft.Dynamics.CRM.OneToManyRelationshipsMetadata",
+    "/EntityDefinitions(LogicalName='account')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+    // The type name is no call and holds no key, and the row's key is not blank.
+    "/RelationshipDefinitions(SchemaName='contoso_project_contoso_task')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata()",
+    "/RelationshipDefinitions(SchemaName='contoso_project_contoso_task')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata(SchemaName='second')",
+    '/RelationshipDefinitions( )/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata']) {
     assert.ok(routeProblem(route, names), route);
+  }
+  for (const type of ['OneToManyRelationshipMetadata', 'ManyToManyRelationshipMetadata']) {
+    assert.equal(routeProblem(`/RelationshipDefinitions(SchemaName='contoso_project_contoso_task')/Microsoft.Dynamics.CRM.${type}?$select=SchemaName`, names), null, type);
   }
   // An invented subrequest inside a batch body.
   const body = '--batch_1\r\nContent-Type: application/http\r\n\r\nGET https://contoso.crm.dynamics.com/api/data/v9.0/privilegeobjecttypecodeses HTTP/1.1\r\n\r\n--batch_1--';

@@ -42,7 +42,7 @@ const SDK_FAMILIES = 'engine/support/sdk-families.js';
 const SESSION = [
   'engine/transport/sdk-session.js', 'engine/transport/dataverse-shim.js', 'engine/support/page-nesting.js', 'engine/transport/collection-answers.js', 'engine/transport/app-header-writes.js',
   'engine/transport/stored-text-scrub.js', 'engine/transport/sensitive-configuration.js', 'engine/support/errors.js', 'engine/support/bytes.js',
-  'engine/support/utf8.js', 'engine/codec/batch.js',
+  'engine/support/utf8.js', 'engine/codec/batch.js', 'engine/transport/send-hooks.js', 'engine/context/mark-join.js',
 ];
 // What host/sdk-bundle.js does in Node, written for the realm: the retired SDK's call shape over the SDK core, with the realm's URL (handed in
 // below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.

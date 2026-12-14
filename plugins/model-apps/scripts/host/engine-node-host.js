@@ -19,19 +19,20 @@ const { VERIFY_RUN_PORTS } = require('../../engine/contract/app-verify-ports.js'
 // app.build's files (applyForwarders) are beside them. The four members both name are the plan's: three are the same guard functions
 // over the same bindings, and `report` is told apart by its argument - a plan hands the text, an apply a function that makes the line
 // (engine/contract/app-apply-ports.js), each as its command writes it.
-function defaultFiles() {
+function defaultFiles(stock) {
   const { planPortsOver, hostCaptures } = require('./build-plan-ports.js');
   const plan = planPortsOver(hostCaptures, (text) => process.stderr.write(text));
-  const apply = applyForwarders('files');
+  const apply = applyForwarders('files', stock);
   return { ...apply, ...plan, report: (line) => (typeof line === 'function' ? apply.report(line) : plan.report(line)) };
 }
 
 // app.build's ports (host/build-apply-node.js nodeApplyPorts), one forwarder per member the operation calls (its descriptor's `calls`,
 // engine/operations/app-build.js, which the engine's registry loads when the operation is first asked for): the module is loaded and the ports are made only when
-// an apply first calls a member, so a dispatcher that runs no apply neither loads it nor reads anything of it.
-function applyForwarders(port) {
+// an apply first calls a member, so a dispatcher that runs no apply neither loads it nor reads anything of it. `stock`: the caller gave
+// no port of its own (host/engine-node-core.js), so these are the stock composition's ports, whose build root holds a write permission.
+function applyForwarders(port, stock) {
   const { calls } = require('../../engine/operations/app-build.js');
-  return Object.fromEntries(calls[port].map((name) => [name, (...args) => require('./build-apply-node.js').nodeApplyPorts()[port][name](...args)]));
+  return Object.fromEntries(calls[port].map((name) => [name, (...args) => require('./build-apply-node.js').nodeApplyPorts(stock === true)[port][name](...args)]));
 }
 
 // The run's tokens (engine/tokens.js), when the engine hands them over, become the `getToken` the legacy HTTP client takes; without them
@@ -49,9 +50,9 @@ function commandVerifyEnvironment() {
 // app.build's environment (applyForwarders) comes first, so that every member another operation already names stays that
 // operation's: verifySpec is app.verify's (the verify command's own binding of host/verify-spec.js verifySpec), dataverseOrigin and
 // appUniqueName configuration.recover's (the same functions, by that command's bindings), and app.build reaches them there.
-function defaultEnvironment() {
+function defaultEnvironment(stock) {
   return {
-    ...applyForwarders('environment'),
+    ...applyForwarders('environment', stock),
     readAppAccess: (envUrl, spec, options) => require('../write-app-spec-doc.js').discoverAppAccess(envUrl, spec, legacyAuth(options)),
     // app.verify's members (engine/contract/app-verify-ports.js): the command's own environment (host/verify-node.js), which loads the command
     // at the first call, as the dispatcher's verify always did. The run's tokens become the HTTP client's `getToken` here, in the

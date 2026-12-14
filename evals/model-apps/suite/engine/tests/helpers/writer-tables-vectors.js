@@ -183,13 +183,14 @@ function gatedClient(out, env) {
   const gate = (methods) => Object.fromEntries(Object.entries(methods).filter(([, fn]) => typeof fn === 'function').map(([name, fn]) => [name, send(name, fn)]));
   const provision = { ...gate(env.provision), dataverse: { get: send('dataverse.get', env.provision.dataverse.get) } };
   for (const name of ['findArtifact', 'createArtifact', 'pushArtifact', 'addSolutionComponent', 'fetchArtifact', 'getArtifact', 'updateRecord']) provision[name] = send(name, unanswered(name));
-  return { sdk: gate(env.sdk), provision, declare: (name, answer) => { declared.push({ name, answer }); }, left: () => declared.map((d) => d.name) };
+  // A view of the SDK (`withTransport`) is no send: it passes as the environment's own, answering the gated SDK itself.
+  return { sdk: { ...gate(env.sdk), withTransport: env.sdk.withTransport }, provision, declare: (name, answer) => { declared.push({ name, answer }); }, left: () => declared.map((d) => d.name) };
 }
 
 async function dataModelThenChartsRun({ dataModel, charts, makeRunner }, { lagOnce = false } = {}) {
   const out = { ...io(), waits: [] };
   const env = environment(lagOnce
-    ? { fail: { createColumns: (args, n) => (n === 1 ? Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { cause: CHANGE_SET_REFUSED }) : undefined) } }
+    ? { fail: { createColumns: (args, n) => (n === 1 ? Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { url: 'https://contoso.crm.dynamics.com/api/data/v9.2/$batch', cause: CHANGE_SET_REFUSED }) : undefined) } }
     : {});
   const client = gatedClient(out, env);
   for (const name of lagOnce ? LAG_CALLS : TABLE_CALLS) client.declare(name);

@@ -45,7 +45,7 @@ const { takeHttp, takeHttpOutcome, answerLimits, SINGLETON_HEADERS, readSingleto
 const { createCancelController } = require('../ports/cancel.js');
 const { isBytes, bytesView } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
-const { stampAnswerEvidence, stampRetryAfter, rawPostCapture } = require('./answer-evidence.js');
+const { stampAnswerEvidence, stampRetryAfter, rawPostCapture, RAW_ANSWER } = require('./answer-evidence.js');
 const { requestHeaders, requestTarget } = require('./request-form.js');
 
 // makeRequest's default idle limit, when a caller gives no `timeout`.
@@ -292,6 +292,12 @@ function createLegacyRequest(host, shared) {
       // A 429 to a call with marked headers gets the Retry-After values the port's outcome carries, past the view above (answer-evidence.js
       // stampRetryAfter): the raw request's send rule reads them there, and the caller's headers stay the view. One to a call with unmarked headers has none.
       if (outcome.status === 429 && governedCalls.has(call)) stampRetryAfter(answer, Object.prototype.hasOwnProperty.call(outcome.headers, 'retry-after') ? outcome.headers['retry-after'] : []);
+      // A `$batch` POST's answer keeps, privately, its headers as the port received them - every line, a list per lower-cased name, before the
+      // merge above, which keeps one Content-Type of two - and its bytes, for the one reader of a change set's answer (dataverse-requests.js toldOf).
+      if (call && call.method === 'POST' && /\/\$batch(?:\?|$)/.test(call.url)) {
+        const lines = Object.fromEntries(Object.entries(outcome.headers).map(([name, values]) => [name, Object.freeze([...values])]));
+        Object.defineProperty(answer, RAW_ANSWER, { value: Object.freeze({ headers: Object.freeze(lines), bytes: outcome.body }) });
+      }
       return answer;
     }
     const { words, diagnosed } = wordsOf(source, outcome);

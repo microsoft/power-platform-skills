@@ -613,6 +613,8 @@ test('REAL BUNDLE (ADO 6691205): a fresh build\'s auto-layout form labels the lo
     exists('contoso_project'), exists('contoso_task'),
     [/EntityDefinitions\(LogicalName='contoso_task'\)\/Attributes\?/, (u) => {
       const created = writes.find((w) => /\/RelationshipDefinitions$/.test(w.url));
+      // The build's own read of the table's existing columns comes before the relationship is made: the fresh table has none yet.
+      if (!created) return { status: 200, headers: {}, body: { value: [] } };
       const asked = [...u.matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
       const attributes = [
         { LogicalName: 'contoso_name', AttributeType: 'String', DisplayName: label([[1033, 'Name']]) },

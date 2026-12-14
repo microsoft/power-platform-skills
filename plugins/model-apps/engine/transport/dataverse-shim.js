@@ -8,6 +8,7 @@
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 const { sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS, dispatchVerb, verbRefusal } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port; the refusal of a missing verb
 const { bindWriteOutcome, bundleOutcomeReader } = require('./write-outcome.js');
+const { writeNotDispatched, markRefusedUnsent } = require('./answer-evidence.js');
 
 // The `dataverse` field: the retired SDK's private DataverseClient, rebuilt over the host's HttpClient.
 //
@@ -69,6 +70,9 @@ function transportFailure(core, url, err) {
   const text = err instanceof Error ? err.message : String(err);
   const error = new core.ConnectionError(url, 0, text);
   Object.defineProperty(error, 'cause', { value: err, enumerable: false, writable: false, configurable: true });
+  // A write the transport proved never dispatched is marked so, on this error, for the recorder of the call that made it (answer-evidence.js
+  // takeRefusedUnsent): a private-field check of the transport's own Error, which runs nothing of it.
+  if (writeNotDispatched(err)) markRefusedUnsent(error);
   // The SDK attaches its typed outcome of the write to this very error after it is thrown; the engine reads it through the
   // bundle's readers, bound here, where the bundle is in hand (write-outcome.js).
   return bindWriteOutcome(error, bundleOutcomeReader(core));

@@ -272,11 +272,23 @@ async function readExact(client, schemaName) {
   }
   const kind = castKind(base.body);
   if (!kind) return { found: null, status: base.status, error: 'relationship type was not in the base read' };
+  return readRelationshipCast(client, schemaName, kind);
+}
+
+// The path of a relationship's own cast, with its select. Also read by the read-back of a relationship create whose answer was uncertain
+// (lost-table-read-back.js), which makes its own base read and holds the cast's answer to its own stricter reading.
+function castPath(schemaName, kind) {
+  const key = `/RelationshipDefinitions(SchemaName='${odataLit(schemaName)}')`;
   const select = kind === 'ManyToMany'
     ? MANY_TO_MANY_SELECT
     : 'SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute';
   const castName = kind === 'ManyToMany' ? 'ManyToManyRelationshipMetadata' : 'OneToManyRelationshipMetadata';
-  const cast = await get(client, `${key}/Microsoft.Dynamics.CRM.${castName}?$select=${select}`);
+  return `${key}/Microsoft.Dynamics.CRM.${castName}?$select=${select}`;
+}
+
+// The second read of readExact: the relationship's own cast, once a base read has said which kind it is.
+async function readRelationshipCast(client, schemaName, kind) {
+  const cast = await get(client, castPath(schemaName, kind));
   if (!cast.status || cast.status < 200 || cast.status >= 300) {
     // The name exists (the base read succeeded). A failed cast means we could not read the
     // endpoints, not that the name is free - do not report found:false.
@@ -496,6 +508,10 @@ module.exports = {
   readRelationshipsOf,
   findRelationshipHolder,
   readExact,
+  readRelationshipCast,
+  castPath,
+  holderFromCast,
+  castKind,
   pickProjectionRow,
   projectionHolder,
   compareRelationship,

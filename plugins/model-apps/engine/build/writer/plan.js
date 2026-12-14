@@ -366,11 +366,11 @@ async function annotateLivePlan(plan, { spec, provision, warn, grants } = {}) {
   // case-insensitive fallback share it, so a second relationship on the same tables does not re-read.
   const relationshipReads = new Map();
 
-  // `findExistingColumns` is written for the APPLY path, where a failed read is safe to treat as
-  // "assume every column is new" - the create's own already-exists handling absorbs the duplicates.
-  // A dry run has no create to absorb anything, so the same `[]` would print `+ create` for columns
-  // that exist. The helper calls `warn` exactly when it is returning that fallback, so the warning
-  // is the signal that the answer was not conclusive.
+  // `findExistingColumns` answers `[]` and calls `warn` when it could not read the table's columns.
+  // Apply stops on an unusable inventory. Plan retains the warning and treats the inventory as
+  // unknown: a dry run has no create to absorb a duplicate, so the same `[]` would print `+ create`
+  // for columns that exist. The helper calls `warn` exactly when it is returning that fallback, so
+  // the warning is the signal that the answer was not conclusive.
   const columnsOf = async (logical) => {
     if (!columnCache.has(logical)) {
       let readFailed = false;

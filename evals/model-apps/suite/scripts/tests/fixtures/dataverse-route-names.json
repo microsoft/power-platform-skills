@@ -194,9 +194,16 @@
       "StateAttributeMetadata",
       "StatusAttributeMetadata",
       "StringAttributeMetadata"
+    ],
+    "RelationshipDefinitions": [
+      "ManyToManyRelationshipMetadata",
+      "OneToManyRelationshipMetadata"
     ]
   },
-  "castsSource": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata",
+  "castsSource": {
+    "Attributes": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributemetadata",
+    "RelationshipDefinitions": "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/relationshipmetadatabase"
+  },
   "navigations": {
     "appmodules": [
       "appmoduleroles_association"

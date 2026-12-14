@@ -488,8 +488,8 @@ function commandRunnerOf(commandLine) { return async function runBuildCommand(in
       waits: { sleep: NODE_PLAN.sleep, clock: NODE_PLAN.clock, random: NODE_PLAN.random },
     });
   }
-  // The apply (engine/build/apply-run.js), over this machine's ports and the host chosen above, with what this call read of its input.
-  return runApplyCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }, applyPortsOf((made) => host.make(made), commandLine));
+  // The apply (engine/build/apply-run.js), over this machine's ports and the host chosen above, with what this call read of its input; its write path is all this module's stock default, so its root holds a write permission minted for this call alone (engine/transport/write-outcome.js permitWrites).
+  return runApplyCommand({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally }, applyPortsOf((made) => host.make(require('../engine/transport/write-outcome.js').permitWrites(made)), commandLine));
 }; } /* the export: a declaration, hoisted and rebindable as it always was (helpers/op-closure.js rebinds it before this file's body runs), async, so not constructible, as it always was; and a fresh ambient runner on every call, so no build it runs sees main()'s token */ async function runBuildCommand(build) { return commandRunnerOf(null)(build); }
 
 if (require.main === module) {

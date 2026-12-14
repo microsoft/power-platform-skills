@@ -204,7 +204,7 @@ function routeProblem(route, names, { created = new Set(), accepted } = {}) {
   const [first, ...rest] = segs;
   let state;
   if (first.name === '$batch') return rest.length ? 'a path after $batch' : null;
-  if (own(names.metadataSets, first.name)) state = { kind: 'metadata', of: first.name };
+  if (own(names.metadataSets, first.name)) state = { kind: 'metadata', of: first.name, keyed: first.keyed && first.key.trim() !== '' };
   else if (own(names.entitySets, first.name) || created.has(first.name)) state = { kind: 'set', of: first.name, keyed: first.keyed };
   else if (own(names.acceptedExceptions.entitySets, first.name)) {
     const problem = acceptedException(`entity set ${first.name}`, accepted);
@@ -218,6 +218,12 @@ function routeProblem(route, names, { created = new Set(), accepted } = {}) {
       if (seg.name.startsWith(BOUND)) {
         const op = seg.name.slice(BOUND.length);
         if (state.kind === 'metanav') return listed(names.casts, state.of, op) ? { kind: 'end' } : null;
+        // One metadata row cast to its derived type, e.g. RelationshipDefinitions(SchemaName='x')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata
+        // to select the one-to-many columns. The row has a key that is not blank; a type name is no call and holds no key, so
+        // `...Metadata()` and `...Metadata(SchemaName='y')` are refused. Keys and casts as documented:
+        // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/retrieve-metadata-name-metadataid
+        // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
+        if (state.kind === 'metadata') return state.keyed && seg.key === null && listed(names.casts, state.of, op) ? { kind: 'end' } : null;
         const problem = boundOperationProblem(op, state, names, accepted);
         return problem ? { problem } : { kind: 'end' };
       }

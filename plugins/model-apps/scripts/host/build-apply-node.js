@@ -67,8 +67,11 @@ function hostApplyCaptures() {
 }
 
 // An apply always runs on the engine build host (engine/build/host-select.js buildHostOf: an apply without a push preview, which
-// app.build refuses), so its make is the engine build host's, loaded at the first make.
+// app.build refuses), so its make is the engine build host's, loaded at the first make. The stock composition's (a dispatcher whose
+// caller gave no port of its own, host/engine-node-core.js) hands each root a write permission minted for that make alone
+// (engine/transport/write-outcome.js permitWrites); any other composition's root holds none.
 const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.make(made);
+const stockEngineMake = (made) => engineMake(require('../../engine/transport/write-outcome.js').permitWrites(made));
 
 /**
  * The `app.build` ports: `files` (with `appLease`, the app's build lease, host/app-operation-lease.js withAppBuildLease) and
@@ -76,11 +79,12 @@ const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.m
  * process, at the first call: the Node engine host (host/engine-node-host.js) hands the engine forwarders that call this only when an
  * apply first calls a member, so an engine that runs no apply never loads this module.
  */
-let nodePorts = null;
+const nodePorts = new Map(); // by `stock`: the two compositions' ports, each made once per process
 const LEASE_EFFECTS = Object.freeze({ transientBeforeAdmission: true });
-function nodeApplyPorts() {
-  if (nodePorts) return nodePorts;
-  const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
+function nodeApplyPorts(stock = false) {
+  const key = stock === true;
+  if (nodePorts.has(key)) return nodePorts.get(key);
+  const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, key ? stockEngineMake : engineMake);
   const { withAppBuildLease } = require('./app-operation-lease.js');
   const { assertBuildWorkspace } = require('./safe-fs.js');
   // The workspace checks the command line makes before its lease (a link at the workspace's name or at its journal's), made here before
@@ -92,8 +96,9 @@ function nodeApplyPorts() {
     // it, so the operation may answer a refused admission as having changed nothing; it is told so beside the lease.
     return withAppBuildLease(scope, (buildLease) => operation(buildLease, LEASE_EFFECTS));
   };
-  nodePorts = Object.freeze({ files: Object.freeze({ ...made.files, appLease }), environment: made.environment });
-  return nodePorts;
+  const ports = Object.freeze({ files: Object.freeze({ ...made.files, appLease }), environment: made.environment });
+  nodePorts.set(key, ports);
+  return ports;
 }
 
 module.exports = { nodeApplyPorts };

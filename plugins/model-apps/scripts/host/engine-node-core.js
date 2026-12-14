@@ -299,7 +299,9 @@ function encodeRequest(request) {
  * @param {string} [options.pluginVersion] the version the engine's 'facts' service is given in place of this plugin's own
  * @param {boolean} [options.defaults] fill the ports the caller did not give from `fill` (only host/engine-node-host.js passes one)
  * @param {{ legacy: () => object, environment: () => object, tokens: (env: object) => object }} [fill] the default ports, as factories:
- *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read
+ *   each is called only at the point that needs it, so a capability that is not supplied never has its default made or its port read.
+ *   `environment` and `files` are told whether the caller left every port to them (no `legacy`, `environment`, `files` or `journal` of
+ *   its own): only then are app.build's defaults the stock composition (host/build-apply-node.js), whose root may hold a write permission
  */
 function createNodeEngine(options, fill = null) {
   return composeNodeEngine(options, fill, null);
@@ -332,18 +334,21 @@ function createStockBuildCliPlanEngineInternal(options) {
 function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = false) {
   // `options` is read property by property, by name, in this order - never copied or spread - so an inherited profile or capability
   // list counts and an own property this function does not name is never evaluated (a getter included).
-  const { legacy = {}, environment = {}, files = {}, journal = {}, defaults = false, profile = 'local' } = options;
+  const { legacy: ownLegacy, environment: ownEnvironment, files: ownFiles, journal: ownJournal, defaults = false, profile = 'local' } = options;
+  const [legacy, environment, files, journal] = [ownLegacy, ownEnvironment, ownFiles, ownJournal].map((own) => (own === undefined ? {} : own));
   // This host is the command line: its ports are this machine's files, `az` and browser, and its diagnostics are full. A service
   // builds its own host with its own ports under `hosting`; it never borrows this one. The name is checked before any default is
   // made, so a refused profile constructs nothing.
   if (profile !== 'local') throw new TypeError(`createNodeEngine: the Node host is the command line and runs the 'local' profile only (got ${JSON.stringify(profile)})`);
   const filled = defaults && fill ? fill : null;
+  // Whether every port is this host's own default: a caller's port, even an empty one, is not the stock composition.
+  const stock = filled !== null && [ownLegacy, ownEnvironment, ownFiles, ownJournal].every((own) => own === undefined);
   const env = hostEnv(options);
   const supplied = options.capabilities || Object.keys(NODE_CAPABILITIES);
   const ports = { legacy: { ...(filled && filled.legacy ? filled.legacy() : {}), ...legacy } };
   for (const name of supplied) if (Object.prototype.hasOwnProperty.call(NODE_CAPABILITIES, name)) ports[name] = NODE_CAPABILITIES[name];
-  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment() : {}), ...environment };
-  if (ports.files) ports.files = { ...ports.files, ...(filled && filled.files ? filled.files() : {}), ...files };
+  if (ports.environment) ports.environment = { ...ports.environment, ...stockEnvironment, ...(filled ? filled.environment(stock) : {}), ...environment };
+  if (ports.files) ports.files = { ...ports.files, ...(filled && filled.files ? filled.files(stock) : {}), ...files };
   if (ports.journal) ports.journal = { ...ports.journal, ...journal };
   // The dispatcher's engine reads each token once per identity and environment for the whole batch, and scrubs each run's own tokens
   // from that run's envelope (engine/tokens.js, engine/redaction.js). A CLI shim is given neither: it is a process per step, and keeps

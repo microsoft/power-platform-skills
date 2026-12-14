@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1270 stamped files.
+1273 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 2 | 0 | 54 | 4 | 0 | 60 |
-| build | 287 | 62 | 8 | 37 | 0 | 394 |
+| architecture | 2 | 0 | 55 | 4 | 0 | 61 |
+| build | 288 | 62 | 8 | 38 | 0 | 396 |
 | cli | 42 | 16 | 8 | 8 | 0 | 74 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
@@ -63,6 +63,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/test-stamps.test.js`
     - `scripts/tests/unattended-skill-contract.test.js`
     - `scripts/tests/vendor-typescript.test.js`
+    - `scripts/tests/write-authority-graph.test.js`
   - pin
     - `scripts/tests/managed-create-chain-pin.test.js`
     - `scripts/tests/released-paths.test.js`
@@ -365,6 +366,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/lost-create-resend.test.js`
     - `scripts/tests/managed-publish-once.test.js`
     - `scripts/tests/managed-settlement-real-bundle.test.js`
+    - `scripts/tests/metadata-create-settlement.test.js`
     - `scripts/tests/nav-titles-base-language-real-bundle.test.js`
     - `scripts/tests/ordinary-view-proof.test.js`
     - `scripts/tests/primary-attribute-keys.test.js`
@@ -479,6 +481,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/plan-node-captures.test.js`
     - `scripts/tests/request-seam-continuations.test.js`
     - `scripts/tests/request-seam-refused-names.test.js`
+    - `scripts/tests/stock-apply-roots.test.js`
 - recorded
   - behaviour
     - `scripts/tests/route-oracle-reach-frames.test.js`

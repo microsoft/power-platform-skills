@@ -1,6 +1,6 @@
 {
   "why": "scripts/run-tests.js --shard deals the test files into parts by these weights (scripts/tests/helpers/test-shard.js), so the CI parts take about as long. A file not named here weighs the median.",
-  "source": "Seconds per test file: the sum of its top-level tests' durations in the suite's job logs, each system / Node version cell scaled to the cells' common mean and averaged over the cells that ran the file; 57 files timed from 1 cells, 1167 kept from the record before.",
+  "source": "Seconds per test file: the sum of its top-level tests' durations in the suite's job logs, each system / Node version cell scaled to the cells' common mean and averaged over the cells that ran the file; 3 files timed from 1 cells, 1224 kept from the record before.",
   "refresh": "node scripts/tests/helpers/test-durations-refresh.js <job logs> (see its header); run-tests.test.js fails when it is due.",
   "seconds": {
     "engine/tests/admission.test.js": 1,
@@ -734,6 +734,7 @@
     "scripts/tests/managed-standalone-fence-pin.test.js": 1.2,
     "scripts/tests/map-limit.test.js": 0.3,
     "scripts/tests/memory-budget.test.js": 40.7,
+    "scripts/tests/metadata-create-settlement.test.js": 46,
     "scripts/tests/modelapps-hook-utils.test.js": 0,
     "scripts/tests/moved-modules-hosted.test.js": 59.7,
     "scripts/tests/natural-key-overlap-golden.test.js": 0.6,
@@ -1040,6 +1041,7 @@
     "scripts/tests/standalone-read.test.js": 0,
     "scripts/tests/state-bindings.test.js": 0.2,
     "scripts/tests/state-ports-contract.test.js": 0.1,
+    "scripts/tests/stock-apply-roots.test.js": 6.4,
     "scripts/tests/strict-app-read.test.js": 13.9,
     "scripts/tests/strict-read-model-app.test.js": 10.2,
     "scripts/tests/strict-teardown-plan-shapes.test.js": 10.5,
@@ -1191,6 +1193,7 @@
     "scripts/tests/workspace-upgrade-format.test.js": 135.4,
     "scripts/tests/workspace-upgrade-real-bundle.test.js": 25.5,
     "scripts/tests/write-app-spec-doc-env.test.js": 0.3,
+    "scripts/tests/write-authority-graph.test.js": 7.8,
     "scripts/tests/write-faults-apps.test.js": 7.6,
     "scripts/tests/write-faults-create-connection-reference.test.js": 5.2,
     "scripts/tests/write-faults-provision-entities.test.js": 8.9,

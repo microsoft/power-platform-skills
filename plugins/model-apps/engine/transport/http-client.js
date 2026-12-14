@@ -27,7 +27,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
+const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings, told } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, markWriteAnswerLost, markWriteNotSent, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 const [OWN_JSON_PARSE, callWith] = [JSON.parse, Reflect.apply]; // the language's own parser, as this module loaded: see parseBody
 
@@ -888,6 +888,7 @@ function createHttpClient(orgUrl, deps, options) {
     // What the caller is given for an answer that is not sent again - the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
     // scripts print that message), so the token is taken out of it first - the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
     const deliver = (res, history) => {
+      if (ctl.tell) ctl.tell({ res, history });
       if (!(res.statusCode >= 200 && res.statusCode < 300)) {
         const text = (value) => (typeof value === 'string' ? scrubText(value) : value);
         const answer = {
@@ -895,11 +896,10 @@ function createHttpClient(orgUrl, deps, options) {
           headers: scrubValue(res.headers || {}),
           body: ctl.bytes ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
         };
-        // The SDK keeps a failure's body as the `cause` of the error it raises, the same object, so this reaches the caller of the SDK. A body that is not an
-        // object (text, bytes) carries nothing, and a caller that needs the history then has none to read.
-        if (history && answer.body && typeof answer.body === 'object' && !isBytes(answer.body)) {
-          Object.defineProperty(answer.body, HTTP_SEND_HISTORY, { value: history, enumerable: false });
-        }
+        // The SDK keeps a failure's body as the `cause` of the error it raises, the same object, so this reaches the caller of the SDK. A raw answer's text
+        // carries nothing, so its history goes on the answer itself (a raw success's too, below), for a caller that sees it (transport/sdk-session.js hearing).
+        const bodyHolds = answer.body && typeof answer.body === 'object' && !isBytes(answer.body);
+        if (history && (bodyHolds || ctl.rawBody)) Object.defineProperty(bodyHolds ? answer.body : answer, HTTP_SEND_HISTORY, { value: history, enumerable: false });
         // A Retry-After the answer gave, uncapped (the build bounds what it waits by its own budget): only for a body that is an object, the one the SDK keeps.
         const at = now();
         const askedMs = retryAfterMs(res.headers, at, Infinity, parseDate);
@@ -908,7 +908,8 @@ function createHttpClient(orgUrl, deps, options) {
         }
         return answer;
       }
-      return { status: res.statusCode, headers: res.headers || {}, body: ctl.rawBody || ctl.bytes ? res.body : parseBody(res.body, noteParsed) };
+      const ok = { status: res.statusCode, headers: res.headers || {}, body: ctl.rawBody || ctl.bytes ? res.body : parseBody(res.body, noteParsed) };
+      return history && ctl.rawBody ? Object.defineProperty(ok, HTTP_SEND_HISTORY, { value: history, enumerable: false }) : ok;
     };
 
     // Retry: refresh the token once on 401 (no backoff); back off on transient 5xx/429.
@@ -980,18 +981,20 @@ function createHttpClient(orgUrl, deps, options) {
         }
         // A failure the port decided alone once the request may have been dispatched is never re-sent, whatever its words say (answer-evidence.js): the older socket never gave it, so the transient rule was not made for it. Nor a row create (answer-evidence.js isRowCreate, judged once per call, for a POST only, from the path the origin check read and the header names the conditional test above listed, so a failure parses nothing more and no request's headers are read or listed more often than before the rule existed) unless its evidence proves it never left: a reset cannot say the service did not apply it. Such a create whose answer was lost (createAnswerLost) is thrown marked for the SDK, here and above, so it stops with the sent id, and one proved never dispatched is marked for the build; neither mark is a licence to send again.
         const resendable = createOnce || writeOnce ? provedNotDispatched(res) : mayResend(res) || (resendSafeReads && method_ === 'GET' && bodyOut === null && mayResendSafeRead(res));
-        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)}`), res);
+        if (last || noRetry || publishOnce || !resendable || !isTransientTransportFailure(res.error, res.code)) {
+          if (ctl.tell && provedNotDispatched(res)) ctl.tell({ kind: 'unsent', history });
+          throw markCreate(transportError(res, `Request failed: ${scrubText(res.error)}`), res);
+        }
         await sleep(backoffMs(attempt));
         continue;
       }
       if (res.statusCode === 401 && !last && !once && !hostSigned) {
-        // The process-wide token memo is safe for ordinary repeats, but a 401 is the server telling
-        // us this token was rejected. The retry must bypass that memo or it can only resend the same
-        // rejected bearer value and convert a refresh path into a guaranteed second 401.
-        token = getToken(clean, { fresh: true });
-        if (!token) {
-          throw new Error(tokenFailureMessage(clean, `Failed to refresh Azure CLI token for ${clean}. Run 'az login' first.`));
-        }
+        // The process-wide token memo is safe for ordinary repeats, but a 401 is the server telling us this token was rejected. The retry must bypass that
+        // memo or it can only resend the same rejected bearer value and convert a refresh path into a guaranteed second 401. A 401 was refused before it
+        // ran: when no fresh credential comes, that is told to the call's receipt (send-hooks.js told), as the reason it is not sent again.
+        let fresh = null; try { fresh = getToken(clean, { fresh: true }); } finally { if (!fresh && ctl.tell) ctl.tell({ kind: 'unauthorized', history }); }
+        token = fresh;
+        if (!token) throw new Error(tokenFailureMessage(clean, `Failed to refresh Azure CLI token for ${clean}. Run 'az login' first.`));
         continue;
       }
       // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other - a page's,
@@ -1071,16 +1074,12 @@ function createHttpClient(orgUrl, deps, options) {
     patch: (url, body, options) => call('PATCH', url, body, options),
     delete: (url, options) => call('DELETE', url, undefined, options),
     put: (url, body, options) => call('PUT', url, body, options),
-    // The SDK's atomic multi-row writes (OData `$batch` change sets) need a transport that does NOT
-    // touch the payload in either direction: the request body is a multipart/mixed envelope whose
-    // CRLF boundaries are significant, and the response is a multipart envelope the SDK scans for
-    // each operation's `HTTP/1.1 <status>` line. JSON-serializing the request or JSON-parsing the
-    // response breaks that - the SDK rejects a non-string response body with a ConnectionError.
-    // The boundary-bearing Content-Type comes from `options.headers` (call() only defaults a JSON
-    // Content-Type when the caller supplied none), so it passes through untouched.
-    // Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.d.ts. Without this method the SDK refuses
-    // to delete an app that owns a sitemap (APP_DELETE_NOT_ATOMIC) rather than strand a row.
-    postRaw: (url, body, options) => call('POST', url, body, options, { rawBody: true }),
+    // The SDK's atomic multi-row writes (OData `$batch` change sets) need a transport that does NOT touch the payload either way: the request is
+    // a multipart/mixed envelope whose CRLF boundaries are significant, and the SDK scans the answer for each operation's `HTTP/1.1 <status>`
+    // line (it rejects a non-string body with a ConnectionError). The boundary-bearing Content-Type comes from `options.headers` (call() only
+    // defaults a JSON one when the caller supplied none). Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.d.ts; without it the SDK
+    // refuses to delete an app that owns a sitemap (APP_DELETE_NOT_ATOMIC). A receipt in the options is told what this call did (send-hooks.js told).
+    postRaw: (url, body, options) => told(options, (tell) => call('POST', url, body, options, { rawBody: true, tell })),
     // A PATCH whose body is a file's bytes, verbatim (HttpClient.patchRaw, cds-maker-sdk.d.ts): a File column's
     // content is not JSON and never rides in a JSON body. The SDK writes a page's rows in one `$batch` when every body is
     // exactly UTF-8, and through this otherwise (a page that carries an image); without it the SDK refuses such a write
@@ -1092,4 +1091,4 @@ function createHttpClient(orgUrl, deps, options) {
   };
 }
 
-module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, isDeleteDeadlockVictim, isBatchDeadlockVictim, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };
+module.exports = { createHttpClient, REQUIRED_HOST, HTTP_SEND_HISTORY, MAX_AMBIGUOUS_SENDS, SQL_DEADLOCK_VICTIM, DEADLOCK_RESENDS, isSqlDeadlockVictim, isDeleteDeadlockVictim, isBatchDeadlockVictim, batchResults, isBatchThrottled, completeBatchStatus, batchRetryAfterMs, isConditionalDeleteBatch, isColumnCreateBatch, isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, retryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS, scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, HTTP_RETRY_AFTER, isPublishRequest };
