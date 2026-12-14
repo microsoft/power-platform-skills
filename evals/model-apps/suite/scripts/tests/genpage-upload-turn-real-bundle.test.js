@@ -8,6 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { main: upload } = require('../../../../../plugins/model-apps/scripts/genpage-upload.js');
 const genpageBase = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
@@ -230,6 +231,69 @@ test('REAL BUNDLE: under a bound turn, an upload that would do anything else —
   assert.strictEqual(out.ok, false);
   assert.match(out.error, /--turn-id and --app-dir go together/);
   assert.deepStrictEqual(mark(), at);
+});
+
+// The same refusals as the command line prints them, each run a process of its own (helpers/page-upload-pin-child.js: the entry over the fake page tables, every
+// request recorded). A turn is bound by one run; then the same --turn-id with other content, as the update of another page, and against a record bound in another
+// environment. The upload passes --turn-id and never a turn intent, so none of these reaches a refusal after its own run saved the record: each prints the refusal
+// it always printed, exits 1, sends reads only, and leaves the record's bytes as they were.
+test('PROCESS: under a bound turn, other content, another operation or a record bound in another environment prints the refusal it always did — exit 1, reads only, the record\'s bytes kept', () => {
+  const { makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const { runFolderNormaliser, slashRunPaths, withoutUid } = require('./helpers/run-folder.js');
+  const root = tmp();
+  const work = path.join(root, 'work');
+  fs.mkdirSync(path.join(work, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'page.tsx'), SOURCE);
+  const record = path.join(work, 'app', '.maker-workspace', 'turns', `${TURN}.json`);
+  const fixed = new Set([TURN, APP_ID, APP_EXISTING_PAGE_ID]);
+  const names = new Map();
+  const toRun = runFolderNormaliser(work);
+  const norm = (text) => withoutUid(slashRunPaths(toRun(String(text)))).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => {
+    const key = id.toLowerCase();
+    if (fixed.has(key)) return id;
+    if (!names.has(key)) names.set(key, `<id-${names.size + 1}>`);
+    return names.get(key);
+  });
+  const ARGV = ['--env', INSTANCE, '--code-file', 'page.tsx', '--name', 'Turned', '--prompt', 'p', '--agent-message', 'm', '--data-sources', 'account', '--app-id', APP_ID, '--add-to-sitemap', '--app-dir', 'app', '--turn-id', TURN];
+  let runs = 0;
+  const run = (argv) => {
+    runs += 1;
+    const spec = path.join(root, `case-${runs}.json`);
+    const log = path.join(root, `log-${runs}.json`);
+    fs.writeFileSync(spec, JSON.stringify({ argv, world: { pages: [{ id: APP_EXISTING_PAGE_ID, name: 'Existing', config: { dataSources: ['account'], model: '' } }], app: true }, root: work, fixedIds: [...fixed] }));
+    const tmpDir = path.join(root, `tmp-${runs}`);
+    fs.mkdirSync(tmpDir);
+    const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: path.join(root, 'config'), TMP: tmpDir, TEMP: tmpDir, TMPDIR: tmpDir };
+    delete env.NODE_OPTIONS;
+    const child = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'page-upload-pin-child.js'), spec, log], { cwd: work, env, encoding: 'utf8', windowsHide: true, timeout: 120000 });
+    const requests = JSON.parse(fs.readFileSync(log, 'utf8')).trace.filter((e) => e[0] === 'request').map((e) => `${e[1]} ${e[2]}`);
+    return { exit: child.status, stdout: norm(child.stdout), stderr: norm(child.stderr), requests };
+  };
+
+  const made = run(ARGV);
+  assert.strictEqual(made.exit, 0, made.stdout + made.stderr);
+  const bound = fs.readFileSync(record, 'utf8');
+  const reusedBy = (why, extra = {}) => {
+    const message = `turn ${TURN} is bound to another request \u2014 ${why} \u2014 and a turn id names one intended edit only. Nothing was changed. Give the same request again to retry it; a new approved edit gets a new turn id.`;
+    return { stdout: `${JSON.stringify({ error: message, ...extra, outcome: 'nothing', code: 'GENPAGE_TURN_ID_REUSED', turnId: TURN })}\n`, stderr: `${message}\n` };
+  };
+  const expectRefusal = (what, out, expected, text) => {
+    assert.deepStrictEqual({ exit: out.exit, stdout: out.stdout, stderr: out.stderr }, { exit: 1, ...expected }, what);
+    assert.ok(out.requests.every((r) => r.startsWith('GET ')), `${what}: reads only: ${out.requests.join(', ')}`);
+    assert.strictEqual(fs.readFileSync(record, 'utf8'), text, `${what}: the record's bytes`);
+    assert.deepStrictEqual(fs.readdirSync(path.dirname(record)), [`${TURN}.json`], `${what}: no other record`);
+  };
+
+  fs.writeFileSync(path.join(work, 'page.tsx'), SOURCE.replace('Turn', 'Changed'));
+  expectRefusal('other content', run(ARGV), reusedBy('it was bound to other content, binding mode, messages, publication, receipt, compiler or effects'), bound);
+  fs.writeFileSync(path.join(work, 'page.tsx'), SOURCE);
+  expectRefusal('the update of another page', run([...ARGV, '--page-id', APP_EXISTING_PAGE_ID]), reusedBy('it was bound to page <id-1>', { pageId: APP_EXISTING_PAGE_ID, appId: APP_ID }), bound);
+
+  // The fake page tables answer one environment, so the record is bound elsewhere instead: the same record as another environment's run would leave.
+  const held = JSON.parse(bound);
+  const elsewhere = `${JSON.stringify(makeTurnRecord({ ...held, environmentFingerprint: 'e'.repeat(64) }), null, 2)}\n`;
+  fs.writeFileSync(record, elsewhere);
+  expectRefusal('a record bound in another environment', run(ARGV), reusedBy('it was bound in another environment'), elsewhere);
 });
 test('REAL BUNDLE: under a turn, a base language that cannot be read refuses the upload before anything is written — no page and no turn record', async () => {
   const { server, run, mark, record } = world();

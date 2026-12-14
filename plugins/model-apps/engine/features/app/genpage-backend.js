@@ -70,7 +70,7 @@ const { GUID_RE } = require('../../contract/operation-inputs.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-
+const { createdByBind } = require('../pages/page-turn-store.js'); // whether a bind of the turn store this plugin makes wrote the record it answered (said there)
 const PORTS = Object.freeze({
   library: ['makeAppComponentScope', 'makeTempWorkspace', 'withCause', 'mergeBindings', 'normalizeTurnId', 'normalizeTurnRequest', 'hashEffectiveInputs', 'makeTurnRecord', 'validateTurnRecord', 'turnDifference', 'retiredCompilerRecord', 'isDeepStrictEqual'],
   pageView: ['enumerateGenPages', 'readServerPage', 'presentServerPage', 'readGenPage'],
@@ -607,7 +607,7 @@ function createGenpageBackend(host) {
         throw turnUnavailable(turnId, `the record of turn ${turnId} could not be ${what} (${messageOf(error)})`, error);
       }
     }
-    const turnReused = (turnId, why, boundPageId) => genpageError(`turn ${turnId} is bound to another request \u2014 ${why} \u2014 and a turn id names one intended edit only. Nothing was changed. Give the same request again to retry it; a new approved edit gets a new turn id.`, { code: 'GENPAGE_TURN_ID_REUSED', outcome: 'nothing', turnId, ...(boundPageId ? { boundPageId } : {}) });
+    const turnReused = (turnId, why, boundPageId, saved) => genpageError(`turn ${turnId} is bound to another request \u2014 ${why} \u2014 and a turn id names one intended edit only. ${saved ? 'The turn record was saved, but the page was not changed' : 'Nothing was changed'}. Give the same request again to retry it; a new approved edit gets a new turn id.`, { code: 'GENPAGE_TURN_ID_REUSED', outcome: saved ? 'partial' : 'nothing', turnId, ...(boundPageId ? { boundPageId } : {}) });
     // The caller's request under its turn id, normalized once (the write goes on with `args`, the very values that were hashed), and held to the record its id already has -
     // compared here, before anything is read from the service, by what is known before a read: the operation, the environment, the request and the page it names. What is only
     // known once the page is read (an update's default prompt is made from the page's name) is compared by `bind`, which records the id when it has no record yet. `pageId`:
@@ -643,14 +643,14 @@ function createGenpageBackend(host) {
               : wanted !== undefined && held.pageId !== wanted ? `it was bound to page ${held.pageId}` : '';
         if (why) throw turnReused(turnId, why, held.pageId);
       }
-      // Record the id for `boundPageId` (or check the record it has) once the turn's messages are known: `turn` is what the SDK is handed ({ prompt, agentMessage? }).
+      // Record the id for `boundPageId` (or check the record it has) once the turn's messages are known: `turn` is what the SDK is handed ({ prompt, agentMessage? }). `saved`: this call's bind made the record, which only the store this plugin makes can tell (createdByBind; finding one, or calling bind, is no proof - a racing run of the same request writes the same bytes), so a kept intent refused after it is partial: the turn is now bound to this request. A caller's own store is called with the contract's two arguments only and keeps the refusal at nothing.
       const bind = async (boundPageId, turn) => {
         const effectiveInputsSha256 = hashEffectiveInputs({ turn, context: request.context });
         let mine = makeTurnRecord({ turnId, operation: request.operation, environmentFingerprint: request.environmentFingerprint, pageId: boundPageId, requestSha256: request.requestSha256, effectiveInputsSha256 });
-        let final = held;
+        let final = held, saved = false;
         if (!final) {
           const won = await turnStoreCall(turnId, 'written', () => store.bind(turnId, mine));
-          final = validateTurnRecord(won, turnId);
+          final = validateTurnRecord(won, turnId), saved = createdByBind(store, won);
           // Another run won the bind under an earlier build of the SDK core: held to that build's alias as a held record is, before anything is sent.
           const prior = underOtherCompiler(final, mine.requestSha256, null);
           if (prior) mine = makeTurnRecord({ turnId, operation: prior.operation, environmentFingerprint: prior.environmentFingerprint, pageId: boundPageId, requestSha256: prior.requestSha256, effectiveInputsSha256 });
@@ -661,7 +661,7 @@ function createGenpageBackend(host) {
         const samePageless = operation === 'create' && wanted === undefined && final.operation === mine.operation && final.environmentFingerprint === mine.environmentFingerprint
           && final.requestSha256 === mine.requestSha256 && final.effectiveInputsSha256 === mine.effectiveInputsSha256;
         if (why && !samePageless) throw turnReused(turnId, why, final.pageId);
-        if (kept !== undefined && kept !== final.intentSha256) throw turnReused(turnId, 'the turn intent given with it is that of another request', final.pageId);
+        if (kept !== undefined && kept !== final.intentSha256) throw turnReused(turnId, 'the turn intent given with it is that of another request', final.pageId, saved && !why);
         return { pageId: final.pageId, turn: { id: turnId, intent: final.intentSha256, formatVersion: final.formatVersion } };
       };
       return { turnId, held, bind, request, args: thawedTurnArgs(request.args) };

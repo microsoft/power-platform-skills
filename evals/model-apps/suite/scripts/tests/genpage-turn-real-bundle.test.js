@@ -14,6 +14,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -867,6 +868,229 @@ test('readTurnRecord — for a caller that decides what its run is by the turn �
     }
     await assert.rejects(readTurnRecord(store, 'not-a-guid'), (e) => e.code === 'GENPAGE_TURN_ID_INVALID');
   });
+});
+
+// ── A turn intent refused after this run saved the turn's record ──
+// The turn intent a caller keeps is compared by the bind, after the record is written when the turn had none. A refusal there, when THIS run's exclusive write made the
+// record, keeps its code and ids but is `partial` and says the record was saved: the turn is now bound to this request, so a retry of it is held to that record. A refusal
+// where the record was already there - held when read, or written by a racing run between the read and the bind - changed nothing and says so, as it always did.
+const savedThenRefused = (e) => e.code === 'GENPAGE_TURN_ID_REUSED' && e.outcome === 'partial' && e.turnId === TURN
+  && /turn intent given with it is that of another request/.test(e.message) && /The turn record was saved, but the page was not changed\./.test(e.message) && !/Nothing was changed/.test(e.message);
+// A promise's outcome without asserting it first, so a test can check what was sent before it checks how the call ended.
+const settled = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+const getsSince = (server, from) => server.requests.slice(from).map((r) => `${r.method} ${r.path}`);
+const ANOTHER_INTENT = 'f'.repeat(64);
+const FRESH_CREATE = { name: 'Fresh', source: SOURCE, dataSources: ['account'], prompt: 'make it', turnId: TURN };
+const FRESH_UPDATE = { source: SOURCE_2, prompt: 'change', turnId: TURN };
+// The store's exact bytes for a record (engine/features/pages/page-turn-store.js).
+const storeBytes = (record) => `${JSON.stringify(record, null, 2)}\n`;
+
+test('REAL BUNDLE: a create under a new turn whose turn intent is another request\'s saves the turn record, then is refused as partial — no request sent, no page made, the record this run wrote kept', async () => {
+  await inWorld(async ({ server, open, turnsDir }) => {
+    const at = mark(server);
+    const [requests, pages] = [server.requests.length, server.state.projects.size];
+    const { error, value } = await settled(open().create({ ...FRESH_CREATE, turnIntent: ANOTHER_INTENT }));
+    assert.deepStrictEqual([getsSince(server, requests), server.state.projects.size], [[], pages], 'not one request, no page made');
+    assertNothingWritten(server, at);
+    assert.ok(error, `refused, not ${JSON.stringify(value)}`);
+    assert.ok(savedThenRefused(error), `${error.code} ${error.outcome}: ${error.message}`);
+    const text = fs.readFileSync(recordFile(turnsDir), 'utf8');
+    const record = JSON.parse(text);
+    assert.deepStrictEqual([record.turnId, record.operation, record.pageId, error.boundPageId], [TURN, 'create', error.boundPageId, record.pageId], 'the refusal names the page the saved record does');
+    assert.strictEqual(text, storeBytes(record), 'written by the store, whole');
+    assert.notStrictEqual(record.intentSha256, ANOTHER_INTENT);
+    assert.deepStrictEqual(fs.readdirSync(turnsDir), [`${TURN}.json`], 'one record, nothing else left in the folder');
+  });
+});
+
+test('REAL BUNDLE: an update under a new turn whose turn intent is another request\'s reads what it must, saves the turn record, then is refused as partial — reads only, the page and its history as they were', async () => {
+  await inWorld(async ({ server, open, turnsDir }) => {
+    const at = mark(server);
+    const [requests, messages, source] = [server.requests.length, server.messagesOf(OTHER).length, sourceOf(server, OTHER)];
+    const { error, value } = await settled(open().update(OTHER, { ...FRESH_UPDATE, turnIntent: ANOTHER_INTENT }));
+    const sent = getsSince(server, requests);
+    assertNothingWritten(server, at);
+    assert.ok(sent.length > 0 && sent.every((r) => r.startsWith('GET ')), `the page is read before the bind, and nothing else is sent: ${sent.join(', ')}`);
+    assert.deepStrictEqual([sourceOf(server, OTHER), server.messagesOf(OTHER).length], [source, messages], 'the page and its history as they were');
+    assert.ok(error, `refused, not ${JSON.stringify(value)}`);
+    assert.ok(savedThenRefused(error), `${error.code} ${error.outcome}: ${error.message}`);
+    assert.strictEqual(error.boundPageId, OTHER);
+    const record = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
+    assert.deepStrictEqual([record.turnId, record.operation, record.pageId], [TURN, 'update', OTHER]);
+  });
+});
+
+test('REAL BUNDLE: the record a partial refusal saved is read back whole by another process, a repeat of the refused request is refused with nothing changed and no rewrite, and the request the record holds goes on under it', async () => {
+  for (const [what, call, args] of [['create', (b, a) => b.create(a), FRESH_CREATE], ['update', (b, a) => b.update(OTHER, a), FRESH_UPDATE]]) {
+    await inWorld(async ({ server, open, turnsDir }) => {
+      let requests = server.requests.length;
+      const first = await settled(call(open(), { ...args, turnIntent: ANOTHER_INTENT }));
+      const firstSent = getsSince(server, requests);
+      assert.ok(first.error && savedThenRefused(first.error), `${what}: ${first.error ? `${first.error.outcome}: ${first.error.message}` : 'not refused'}`);
+      const text = fs.readFileSync(recordFile(turnsDir), 'utf8');
+      const stat = fs.statSync(recordFile(turnsDir));
+      // A process of its own opens the store on the same folder: the record is on disk, complete, and exactly what the refusal named.
+      const read = spawnSync(process.execPath, ['-e', `process.stdout.write(JSON.stringify(require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-turn-store.js'))}).makeTurnBindingStore(${JSON.stringify(turnsDir)}).get(${JSON.stringify(TURN)})))`], { encoding: 'utf8', windowsHide: true });
+      assert.strictEqual(read.status, 0, read.stderr);
+      const reopened = JSON.parse(read.stdout);
+      assert.strictEqual(storeBytes(reopened), text, `${what}: the record another process reads is the one written`);
+      assert.strictEqual(reopened.pageId, first.error.boundPageId);
+
+      const at = mark(server);
+      requests = server.requests.length;
+      const again = await settled(call(open(), { ...args, turnIntent: ANOTHER_INTENT }));
+      assert.ok(again.error && reused(again.error) && /turn intent given with it is that of another request/.test(again.error.message) && /Nothing was changed\./.test(again.error.message), `${what}: ${again.error && again.error.message}`);
+      assert.deepStrictEqual(Object.keys(again.error).sort(), Object.keys(first.error).sort(), `${what}: the same fields`);
+      assert.deepStrictEqual([again.error.code, again.error.turnId, again.error.boundPageId], [first.error.code, first.error.turnId, first.error.boundPageId]);
+      assert.deepStrictEqual(getsSince(server, requests), firstSent, `${what}: the same reads, and nothing sent after them`);
+      assertNothingWritten(server, at);
+      const after = fs.statSync(recordFile(turnsDir));
+      assert.deepStrictEqual([fs.readFileSync(recordFile(turnsDir), 'utf8'), after.ino, after.mtimeMs, fs.readdirSync(turnsDir)], [text, stat.ino, stat.mtimeMs, [`${TURN}.json`]], `${what}: not written again`);
+
+      // The request the record holds - the same one without another's intent - is this turn, and goes on under the intent the record holds.
+      const done = await call(open(), args);
+      assert.deepStrictEqual([done.pageId, done.turn.id, done.turn.intent], [reopened.pageId, TURN, reopened.intentSha256], what);
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text);
+    });
+  }
+});
+
+test('REAL BUNDLE: a racing run that writes the turn record between this run\'s read and its bind owns it — this run\'s refusal changed nothing, says so, sends nothing, and the winner\'s bytes stay', async () => {
+  const { makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  // The racing run's record: the very record this run would write (the same request, so the same bytes), or another request's under the same id.
+  const sameRequest = (record) => record;
+  const otherRequest = (record) => makeTurnRecord({ ...record, requestSha256: 'a'.repeat(64) });
+  const cases = [
+    ['create, the same request', (b, a) => b.create(a), FRESH_CREATE, sameRequest, ANOTHER_INTENT, /turn intent given with it is that of another request/],
+    ['update, the same request', (b, a) => b.update(OTHER, a), FRESH_UPDATE, sameRequest, ANOTHER_INTENT, /turn intent given with it is that of another request/],
+    ['update, another request', (b, a) => b.update(OTHER, a), FRESH_UPDATE, otherRequest, undefined, /bound to other content/],
+  ];
+  for (const [what, call, args, winnerOf, turnIntent, why] of cases) {
+    await inWorld(async ({ server, open, turnsDir }) => {
+      const store = makeTurnBindingStore(turnsDir);
+      const racer = makeTurnBindingStore(turnsDir);
+      let winner;
+      // The store this run is handed reads the folder before the race and binds after it: every argument reaches the store as it was given.
+      const racing = { get: (id) => store.get(id), bind: (id, record, ...rest) => { racer.bind(id, winnerOf(record)); winner = fs.readFileSync(recordFile(turnsDir), 'utf8'); return store.bind(id, record, ...rest); } };
+      const at = mark(server);
+      const requests = server.requests.length;
+      const { error, value } = await settled(call(open({ turnBindings: racing }), { ...args, ...(turnIntent ? { turnIntent } : {}) }));
+      const sent = getsSince(server, requests);
+      assertNothingWritten(server, at, `${what}: nothing written`);
+      assert.ok(sent.every((r) => r.startsWith('GET ')), `${what}: reads only: ${sent.join(', ')}`);
+      assert.ok(error, `${what}: refused, not ${JSON.stringify(value)}`);
+      assert.ok(reused(error) && why.test(error.message) && /Nothing was changed\./.test(error.message), `${what}: ${error.outcome}: ${error.message}`);
+      assert.ok(winner, `${what}: the racing run wrote first`);
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), winner, `${what}: the winner's bytes`);
+      assert.strictEqual(error.boundPageId, JSON.parse(winner).pageId);
+    });
+  }
+});
+
+test('REAL BUNDLE: a caller\'s own two-method store that hands its arguments across a MessagePort is called with the contract\'s two arguments, keeps the record, and answers as it always did — another request\'s turn intent changed nothing, a turn without one goes on', async () => {
+  const { MessageChannel } = require('node:worker_threads');
+  // The ids a run mints (pages, files) differ from world to world; their order of appearance in the requests does not.
+  const shape = (trace) => {
+    const ids = new Map();
+    return trace.map((r) => r.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (g) => {
+      if (!ids.has(g.toLowerCase())) ids.set(g.toLowerCase(), `<id ${ids.size}>`);
+      return ids.get(g.toLowerCase());
+    }));
+  };
+  const cases = [
+    ['create, another request\'s intent', (b, a) => b.create(a), FRESH_CREATE, ANOTHER_INTENT],
+    ['update, another request\'s intent', (b, a) => b.update(OTHER, a), FRESH_UPDATE, ANOTHER_INTENT],
+    ['create, no intent', (b, a) => b.create(a), FRESH_CREATE, undefined],
+    ['update, no intent', (b, a) => b.update(OTHER, a), FRESH_UPDATE, undefined],
+  ];
+  for (const [what, call, args, turnIntent] of cases) {
+    const given = { ...args, ...(turnIntent ? { turnIntent } : {}) };
+    // The same call with the store this plugin ships: what is sent around the bind, which a caller's adapter must not change.
+    const builtIn = await inWorld(async ({ server, open }) => {
+      const requests = server.requests.length;
+      const out = await settled(call(open(), given));
+      return { trace: shape(getsSince(server, requests)), out };
+    });
+    await inWorld(async ({ server, open, turnsDir }) => {
+      const disk = makeTurnBindingStore(turnsDir);
+      const { port1, port2 } = new MessageChannel();
+      const arities = [];
+      // The adapter's far side keeps the records; what reaches it is a structured clone, as a host that keeps its turns in a worker or another realm hands them on.
+      port2.on('message', ({ method, sent }) => {
+        try {
+          port2.postMessage({ value: disk[method](...sent) });
+        } catch (error) {
+          port2.postMessage({ error: String(error && error.message) });
+        }
+      });
+      const across = (method, sent) => new Promise((resolve, reject) => {
+        port1.once('message', (m) => (m.error ? reject(new Error(m.error)) : resolve(m.value)));
+        port1.postMessage({ method, sent });
+      });
+      const adapter = { get: (...a) => across('get', a), bind: (...a) => { arities.push(a.length); return across('bind', a); } };
+      try {
+        const at = mark(server);
+        const requests = server.requests.length;
+        const out = await settled(call(open({ turnBindings: adapter }), given));
+        assert.deepStrictEqual(arities, [2], `${what}: bound once, with the two arguments of the store contract (${out.error ? out.error.message : 'answered'})`);
+        const text = fs.readFileSync(recordFile(turnsDir), 'utf8');
+        const record = JSON.parse(text);
+        assert.strictEqual(text, storeBytes(record), `${what}: the record kept, whole`);
+        assert.deepStrictEqual(shape(getsSince(server, requests)), builtIn.trace, `${what}: the same requests as with the store this plugin ships`);
+        if (turnIntent) {
+          assertNothingWritten(server, at, `${what}: nothing written`);
+          assert.ok(out.error, `${what}: refused, not ${JSON.stringify(out.value)}`);
+          assert.deepStrictEqual([out.error.code, out.error.outcome, out.error.turnId, out.error.boundPageId], ['GENPAGE_TURN_ID_REUSED', 'nothing', TURN, record.pageId], `${what}: ${out.error.message}`);
+          assert.strictEqual(out.error.message, `turn ${TURN} is bound to another request \u2014 the turn intent given with it is that of another request \u2014 and a turn id names one intended edit only. Nothing was changed. Give the same request again to retry it; a new approved edit gets a new turn id.`);
+          assert.deepStrictEqual(Object.keys(out.error).sort(), Object.keys(builtIn.out.error).sort(), `${what}: the same fields`);
+        } else {
+          assert.ok(out.value, `${what}: ${out.error && out.error.message}`);
+          assert.deepStrictEqual([out.value.pageId, out.value.turn.id, out.value.turn.intent], [record.pageId, TURN, record.intentSha256], what);
+          assert.deepStrictEqual(Object.keys(out.value).sort(), Object.keys(builtIn.out.value).sort(), `${what}: the same answer`);
+        }
+      } finally {
+        port1.close();
+      }
+    });
+  }
+});
+
+test('REAL BUNDLE: a racing run that takes the record\'s name inside the plugin\'s own store\'s write owns it — the store knows its write lost, and this run\'s refusal changed nothing, says so, sends nothing, and the winner\'s bytes stay', async () => {
+  const { makeTurnRecord } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const sameRequest = (record) => record;
+  const otherRequest = (record) => makeTurnRecord({ ...record, requestSha256: 'a'.repeat(64) });
+  const cases = [
+    ['create, the same request', (b, a) => b.create(a), FRESH_CREATE, sameRequest, ANOTHER_INTENT, /turn intent given with it is that of another request/],
+    ['update, the same request', (b, a) => b.update(OTHER, a), FRESH_UPDATE, sameRequest, ANOTHER_INTENT, /turn intent given with it is that of another request/],
+    ['update, another request', (b, a) => b.update(OTHER, a), FRESH_UPDATE, otherRequest, undefined, /bound to other content/],
+  ];
+  for (const [what, call, args, winnerOf, turnIntent, why] of cases) {
+    await inWorld(async ({ server, open, turnsDir }) => {
+      const racer = makeTurnBindingStore(turnsDir);
+      let winner;
+      // The store is the one this plugin makes, handed to the run as it is; the race is inside its exclusive write: the finished sibling is about to be linked to the
+      // record's name when a racing run binds that name first, so the link finds it taken.
+      const linkSync = (from, to) => {
+        if (!winner && path.basename(to) === `${TURN}.json`) {
+          racer.bind(TURN, winnerOf(JSON.parse(fs.readFileSync(from, 'utf8'))));
+          winner = fs.readFileSync(to, 'utf8');
+        }
+        return fs.linkSync(from, to);
+      };
+      const at = mark(server);
+      const requests = server.requests.length;
+      const { error, value } = await settled(call(open({ turnBindings: makeTurnBindingStore(turnsDir, { fs: { ...fs, linkSync } }) }), { ...args, ...(turnIntent ? { turnIntent } : {}) }));
+      const sent = getsSince(server, requests);
+      assertNothingWritten(server, at, `${what}: nothing written`);
+      assert.ok(sent.every((r) => r.startsWith('GET ')), `${what}: reads only: ${sent.join(', ')}`);
+      assert.ok(error, `${what}: refused, not ${JSON.stringify(value)}`);
+      assert.ok(winner, `${what}: the racing run wrote first`);
+      assert.deepStrictEqual([error.code, error.outcome], ['GENPAGE_TURN_ID_REUSED', 'nothing'], `${what}: ${error.message}`);
+      assert.ok(why.test(error.message) && /Nothing was changed\./.test(error.message), `${what}: ${error.message}`);
+      assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), winner, `${what}: the winner's bytes`);
+      assert.strictEqual(error.boundPageId, JSON.parse(winner).pageId);
+    });
+  }
 });
 // ── Without a turn id, nothing changes ──
 
