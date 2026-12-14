@@ -15,13 +15,14 @@ const { withoutCredentials, resultJson, finishedOutput, finishedRecord, installL
 const { guardLoadedBeforeEntry } = require('../lib/pcf-entry.js');
 const { noteToken, composedJson, composedText, guardShapes, guardStream } = require('../host/output-redaction.js');
 const {
-  KINDS, FORMS, ORDINARY, LIMITS, COLLISIONS, WITHHELD_WHOLE, MEMBERS, MEMBERS_REPORTED, CREDENTIAL_NAMES, ORDINARY_NAMES, planted, plantedKindsIn, shownOf,
+  KINDS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, MEMBERS, MEMBERS_REPORTED, CREDENTIAL_NAMES, ORDINARY_NAMES, planted, plantedKindsIn, shownOf,
 } = require('./helpers/planted-credentials.js');
 
 // What pcf-inventory.js and verify-pcf.js print of a text: read when the result is composed (the guard, then B1), then by the last
 // step (B2).
 const printed = (text) => finishedOutput(withoutCredentials(text));
-const ROWS = [...KINDS, ...FORMS, ...LIMITS, ...COLLISIONS];
+const ROWS = [...KINDS, ...FORMS, ...LIMITS_AND_SHARED_KEY, ...COLLISIONS];
+const LIMITS = LIMITS_AND_SHARED_KEY.filter((row) => !row.rule);
 
 // ---- A: structure, by name ---------------------------------------------------------------------------------------------------------------
 
@@ -115,7 +116,8 @@ test('a result the output guard cannot check is not returned: resultJson fails a
 // ---- B1 and B2: text ----------------------------------------------------------------------------------------------------------------------
 
 test('each row of the tables is printed as the table says: a kind and a spelling the rules read is withheld where it stands, by the rule the row names', () => {
-  for (const row of [...KINDS, ...FORMS]) {
+  const rows = [...KINDS, ...FORMS, ...LIMITS_AND_SHARED_KEY.filter((row) => row.rule)];
+  for (const row of rows) {
     assert.equal(printed(row.line), shownOf(row), row.id);
     if (!row.rule) continue;
     assert.deepEqual(plantedKindsIn(printed(row.line), [row]), [], `${row.id}: no part of the value is left`);
@@ -125,7 +127,7 @@ test('each row of the tables is printed as the table says: a kind and a spelling
     if (row.rule === 'B2') assert.equal(byGrammar, row.line, `${row.id}: the grammar reads nothing in it`);
   }
   // The same in a result: each string of it is read when the result is composed.
-  assert.deepEqual(JSON.parse(finishedOutput(`${resultJson({ ok: false, rows: [...KINDS, ...FORMS].map((row) => row.line) })}\n`)).rows, [...KINDS, ...FORMS].map(shownOf));
+  assert.deepEqual(JSON.parse(finishedOutput(`${resultJson({ ok: false, rows: rows.map((row) => row.line) })}\n`)).rows, rows.map(shownOf));
 });
 
 test('each ordinary text is printed byte for byte, each stated limit and each stated collision as the table says, and a text read twice is changed once', () => {

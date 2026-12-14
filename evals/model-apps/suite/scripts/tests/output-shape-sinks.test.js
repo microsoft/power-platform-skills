@@ -13,9 +13,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
+const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS, STORAGE_SIGNATURE } = require('./helpers/synthetic-token.js');
 const redaction = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -23,6 +23,64 @@ const ENV = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT:
 const inChild = (source, encoding = 'utf8') => spawnSync(process.execPath, ['-e', source], { cwd: SCRIPTS, encoding, env: ENV });
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const noSecret = (label, text) => { for (const secret of SHAPED_SECRETS) assert.ok(!text.includes(secret), `${label}: ${text}`); };
+
+const STORAGE_PREFIX = 'Authorization: SharedKey ';
+const STORAGE_VALUE = `samplestore:${STORAGE_SIGNATURE}`;
+const STORAGE_HEADER = `Authorization: SharedKey ${STORAGE_VALUE}`;
+const MASKED_HEADER = 'Authorization: SharedKey <token>';
+const GRAMMAR_FORMS = ['text', 'data', 'stream'];
+for (const plugin of ['model-apps', 'pcf']) {
+  const { redactShapes, shapeSpans } = require(path.join(REPO_ROOT, 'plugins', plugin, 'engine', 'contract', 'token-shapes.js'));
+  test(`${plugin} preserves SharedKey lookalikes and account-only forms`, () => {
+    const cases = [
+      ['SharedKey authorization is required.', 'SharedKey authorization is required.'],
+      [`Authorization: SharedKeyLite ${STORAGE_VALUE}`, `Authorization: SharedKeyLite ${STORAGE_VALUE}`],
+      [`account and signature: ${STORAGE_VALUE}`, `account and signature: ${STORAGE_VALUE}`],
+      ['Authorization: SharedKey <account>:+/8=', 'Authorization: SharedKey <account>:+/8='],
+      ['Authorization: SharedKey ${storageValue}', 'Authorization: SharedKey ${storageValue}'],
+      ['Authorization: SharedKey samplestore:', 'Authorization: SharedKey <token>:'],
+      ['Authorization: SharedKey samplestore: +/8=', 'Authorization: SharedKey <token>: +/8='],
+      [String.raw`Authorization="SharedKey samplestore:\"+/8="`, String.raw`Authorization="SharedKey <token>:\"+/8="`],
+      [`Authorization: Basic ${STORAGE_VALUE}`, `Authorization: Basic <token>:${STORAGE_SIGNATURE}`],
+      [`Authorization: SharedKey samplestore:${SHAPED_JWT}`, 'Authorization: SharedKey <token>:<token>'],
+    ];
+    for (const form of GRAMMAR_FORMS) {
+      for (const [input, expected] of cases) assert.equal(redactShapes(input, form), expected, `${form}: ${input}`);
+    }
+  });
+
+  test(`${plugin} preserves SharedKey continuations that are not storage signatures`, () => {
+    const continuations = [
+      '/* note */', 'hello', '/a/b',
+      STORAGE_SIGNATURE.slice(0, -1), `${STORAGE_SIGNATURE}=`, `${STORAGE_SIGNATURE}A`,
+      `${STORAGE_SIGNATURE.slice(0, -2)}9=`,
+    ];
+    for (const form of GRAMMAR_FORMS) {
+      for (const continuation of continuations) {
+        assert.equal(redactShapes(`${STORAGE_PREFIX}samplestore:${continuation}`, form), `${MASKED_HEADER}:${continuation}`, `${form}: ${continuation}`);
+      }
+    }
+  });
+
+  test(`${plugin} masks the complete SharedKey value without changing its surroundings`, () => {
+    const surrounds = [
+      ['Authorization: SharedKey ', ', next'],
+      ['Authorization = "sHaReDkEy\t ', '".'],
+      ['{"Authorization":"SharedKey ', '","note":"kept"}'],
+      ['(proxy sent Authorization: SharedKey ', ').'],
+      ['Authorization: SharedKey ', '.'],
+    ];
+    for (const form of GRAMMAR_FORMS) {
+      for (const [before, after] of surrounds) {
+        const input = before + STORAGE_VALUE + after;
+        const expected = before + '<token>' + after;
+        assert.deepEqual(shapeSpans(input, form), [[before.length, before.length + STORAGE_VALUE.length]], `${form}: ${input}`);
+        assert.equal(redactShapes(input, form), expected);
+        assert.equal(redactShapes(expected, form), expected);
+      }
+    }
+  });
+}
 
 // ---- artifact bytes: as before ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -151,6 +209,23 @@ test('the offline lint prints its --json envelopes through the composed serialis
   for (const text of [usage.stdout, usage.stderr, report.stdout, report.stderr]) noSecret('lint', text);
 });
 
+function lintUsage(header, expectedHeader) {
+  const run = spawnSync(process.execPath, [path.join(SCRIPTS, 'lint-app-spec.js'), '--json', '--spec', header, 'stray'], { cwd: SCRIPTS, encoding: 'utf8', env: ENV });
+  const usage = `unexpected argument(s): stray --spec was parsed as '${expectedHeader}' — if the path contains spaces, quote it: --spec "@C:\\path with spaces\\app-spec.json"\n`
+    + 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
+  assert.equal(run.status, 1, run.stderr);
+  assert.equal(run.stdout, `${JSON.stringify({ ok: false, profile: null, errors: [`usage: ${usage}`], warnings: [] })}\n`);
+  assert.equal(run.stderr, `${usage}\n`);
+}
+
+test('lint JSON usage diagnostics preserve SharedKeyLite lookalikes and existing markers', () => {
+  for (const header of [`Authorization: SharedKeyLite ${STORAGE_VALUE}`, MASKED_HEADER]) lintUsage(header, header);
+});
+
+test('lint JSON usage diagnostics mask the full SharedKey value', () => {
+  lintUsage(`(${STORAGE_HEADER})`, `(${MASKED_HEADER})`);
+});
+
 // ---- composed text: the streams, write by write ---------------------------------------------------------------------------------------------------------------------
 
 // A process that has started a program: a recorder is put on each stream's own `write` BEFORE the guards, so it sees what the guards pass on, and when.
@@ -227,6 +302,29 @@ test('REAL PROCESS: a prompt with no line break on stdout reaches a file it shar
   assert.equal(fs.readFileSync(file, 'utf8'), 'Password: warning: retry\nok\n');
 });
 
+test('a stream masks a complete SharedKey value in one write without holding split writes', () => {
+  const out = path.join(makeTempDir('shape-storage-order-'), 'passed.json');
+  const start = `${STORAGE_PREFIX}samplestore:`;
+  const writes = [
+    ['stdout', 'text', `${STORAGE_HEADER}\n`],
+    ['stderr', 'bytes', `${STORAGE_HEADER}\n`],
+    ['stdout', 'text', start],
+    ['stderr', 'bytes', start],
+    ['stdout', 'text', `${STORAGE_SIGNATURE}\n`],
+    ['stderr', 'bytes', `${STORAGE_SIGNATURE}\n`],
+  ];
+  const run = inChild(RECORDED(writes, out));
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), [
+    [['stdout', `${MASKED_HEADER}\n`]],
+    [['stderr', `${STORAGE_PREFIX}${'*'.repeat(STORAGE_VALUE.length)}\n`]],
+    [['stdout', `${MASKED_HEADER}:`]],
+    [['stderr', `${STORAGE_PREFIX}${'*'.repeat('samplestore'.length)}:`]],
+    [['stdout', `${STORAGE_SIGNATURE}\n`]],
+    [['stderr', `${STORAGE_SIGNATURE}\n`]],
+  ]);
+});
+
 test('REAL PROCESS: a process that started a program through the runner and then fails prints what Node prints — the same bytes as one that started it directly', () => {
   const dir = makeTempDir('shape-fatal-');
   const script = path.join(dir, 'fails.js');
@@ -292,6 +390,19 @@ function throughShapes(text) {
   const bytes = Buffer.from(asBytes.seen[0]).toString('utf8');
   return { text: asText.seen[0], bytes };
 }
+
+test('composed JSON and guarded string and Buffer writes mask the full SharedKey value', () => {
+  const message = `(é, ${STORAGE_HEADER})`;
+  const masked = `(é, ${MASKED_HEADER})`;
+  const payload = (value) => ({ ok: false, error: value, data: { message: value, ok: true } });
+  const composed = redaction.composedJson(payload(message));
+  assert.equal(composed, JSON.stringify(payload(masked)), 'composed result bytes');
+  assert.deepEqual(throughShapes(composed), { text: composed, bytes: composed }, 'a second pass preserves existing markers');
+  const written = throughShapes(JSON.stringify(payload(message)));
+  assert.equal(written.text, JSON.stringify(payload(masked)), 'guarded string bytes');
+  assert.equal(written.bytes, JSON.stringify(payload(message.replace(STORAGE_VALUE, '*'.repeat(STORAGE_VALUE.length)))), 'guarded Buffer bytes');
+  assert.deepEqual(JSON.parse(written.text), payload(masked), 'adjacent members survive');
+});
 
 // A seeded generator of objects whose keys and string values hold pieces of a credential's grammar, quotes, commas and braces.
 function generatedObjects(count, seed) {

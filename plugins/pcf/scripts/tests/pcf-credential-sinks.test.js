@@ -24,7 +24,7 @@
 // run here or says why it reads nothing a service or a program wrote.
 //
 // NOT part of this: the build log file itself (it is the build's own: the runs below check it is byte for byte what the build left),
-// the other pcf commands, and every value the three rules do not read — the LIMITS table holds those as data.
+// the other pcf commands, and every value the three rules do not read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,7 +34,7 @@ const { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes } = require(
 const { composedJson } = require('../host/output-redaction.js');
 const { scrubSecrets } = require('../lib/pcf-error-text.js');
 const {
-  KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
+  KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
 } = require('./helpers/planted-credentials.js');
 
 const SCRIPTS = path.join(__dirname, '..');
@@ -200,11 +200,11 @@ test('pcf-inventory.js, a refusal that holds every table: a spelling the rules r
   assert.equal(ran.status, 1);
   assert.equal(afterLead(result.error), `${shown(FORMS)}\n${lines(ORDINARY)}`);
   assert.equal(ran.stderr, `${result.error}\n`);
-  // The stated limits (a value no rule reads: printed) and the stated collisions (no credential, and changed all the same).
-  const kept = `${lines(LIMITS)}\n${lines(COLLISIONS)}`;
+  const kept = `${lines(LIMITS_AND_SHARED_KEY)}\n${lines(COLLISIONS)}`;
   const plain = run('pcf-inventory.js', () => ['--env', ORG], { routes: [...META, { match: '/customcontrols\\?', ...refused(kept) }] });
   const plainResult = resultOf(plain);
-  assert.equal(afterLead(plainResult.error), `${shown(LIMITS)}\n${shown(COLLISIONS)}`);
+  assert.equal(afterLead(plainResult.error), `${shown(LIMITS_AND_SHARED_KEY)}\n${shown(COLLISIONS)}`);
+  assertNothingPlanted(plain, 'SharedKey headers');
   assert.equal(plain.stderr, `${plainResult.error}\n`);
 });
 
@@ -269,7 +269,7 @@ const unboundForm = '<form><tabs><tab><columns><column><sections><section><rows>
 // Both sides of the vocabulary as static parameters too (the members of MEMBERS that hold a text), and one, `plain`, holding every
 // spelling, every ordinary text, every stated limit and every stated collision.
 const NAMED = Object.entries(MEMBERS).filter(([, value]) => typeof value === 'string');
-const PLAIN_ROWS = [...FORMS, ...ORDINARY, ...LIMITS, ...COLLISIONS];
+const PLAIN_ROWS = [...FORMS, ...ORDINARY, ...LIMITS_AND_SHARED_KEY, ...COLLISIONS];
 const KEY_IN_NESTED = planted('v8: planted, not a real key', 32);
 const KEY_IN_PARTS = planted('v9: planted, not a real key', 32);
 const staticParameters = `${PARAMETERS.map((p) => `<${p.name} static="true" type="SingleLine.Text">${xmlText(p.value)}</${p.name}>`).join('')}<notes static="true" type="Multiple">${xmlText(ALL_LINES)}</notes>`
@@ -483,8 +483,8 @@ test('pcf-push.js, `pac` failing with every table in its streams and its log: ea
   // spellings, the collisions and the first limits on stderr; and the other limits in the log, after enough lines that only its
   // last 40 are reported.
   const ordinary = linesOf(ORDINARY);
-  const firstLimits = LIMITS.slice(0, 26);
-  const lastLimits = LIMITS.slice(26);
+  const firstLimits = LIMITS_AND_SHARED_KEY.slice(0, 26);
+  const lastLimits = LIMITS_AND_SHARED_KEY.slice(26);
   const earlier = Array.from({ length: 20 }, (_, at) => `build line ${at + 1}`);
   const said = { stdout: ordinary.slice(-60), stderr: [...ordinary.slice(0, -60), ...linesOf(FORMS), ...linesOf(COLLISIONS), ...linesOf(firstLimits)], log: [...earlier, ...linesOf(lastLimits)] };
   assert.ok(said.stdout.length === 60 && said.stderr.length <= 60 && linesOf(lastLimits).length <= 40 && said.log.length > 40, `the tables fit what a push reports of each: ${said.stderr.length} and ${linesOf(lastLimits).length} lines`);
@@ -685,7 +685,7 @@ const WITHHELD_MEMBERS = Object.keys(MEMBERS_REPORTED).filter((name) => MEMBERS_
 test('pcf-push.js, every place it reports words it did not write: with every table there, what is printed and recorded is what it was before, whole', () => {
   // No row of these tables holds a value of rule B2 that a push's own reading leaves standing, so the two runs must be the same
   // text — every member of the result, the error line and the receipt.
-  const texts = [ALL_LINES, lines([...FORMS.filter((row) => row.rule === 'B1'), ...COLLISIONS.slice(3), ...LIMITS.slice(0, 20)]), lines(ORDINARY.slice(0, 40))];
+  const texts = [ALL_LINES, lines([...FORMS.filter((row) => row.rule === 'B1'), ...COLLISIONS.slice(3), ...LIMITS_AND_SHARED_KEY.slice(0, 20)]), lines(ORDINARY.slice(0, 40))];
   for (const place of Object.keys(PLACES)) {
     // The prefix a service answers is one line: the first of each text.
     for (const text of texts) {

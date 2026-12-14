@@ -49,10 +49,12 @@ const SHAPED_JWT_PARTS = [
 const SHAPED_JWT = SHAPED_JWT_PARTS.join('.');
 const SHAPED_OPAQUE = 'syntheticOpaqueBearerValueNotACredential0123';
 const SHAPED_KEY = Buffer.from('synthetic account key, not a credential').toString('base64');
+// Not an HMAC: the last two bytes give the padded Base64 tail `+/8=`.
+const STORAGE_SIGNATURE = Buffer.concat([Buffer.alloc(30), Buffer.from([0xfb, 0xff])]).toString('base64');
 // What must not be readable anywhere once a shaped value was printed: each value, and each part of the JWT but its header (`{"alg":"none","typ":"JWT"}` is no secret).
 const SHAPED_SECRETS = [SHAPED_JWT, ...SHAPED_JWT_PARTS.slice(1), SHAPED_OPAQUE, SHAPED_KEY];
 
 module.exports = {
   PARTS, TOKEN, SECRETS, NL, CODE, FOLDED, ESCAPED_INITIALS, REFUSALS, LEADING_N_PARTS, LEADING_N_TOKEN, LEADING_N_SECRETS,
-  SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS,
+  SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS, STORAGE_SIGNATURE,
 };

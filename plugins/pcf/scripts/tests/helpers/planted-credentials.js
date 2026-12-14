@@ -16,7 +16,7 @@
 //   KINDS       the kinds of credential the unit was written for, a line each. A kind the rules read is withheld (`shown` is not
 //               the line); a kind they do not is printed, and says which reader it would take (`needs`).
 //   FORMS       more spellings that are withheld, each with exactly what is printed in its place.
-//   LIMITS      texts that hold a value and are printed, each with the reader it would take (`needs`). The guidance lists these.
+//   LIMITS_AND_SHARED_KEY  limits and contiguous SharedKey values tested together in their original order.
 //   ORDINARY    texts that hold no credential, many of which only look like one: printed byte for byte.
 //   COLLISIONS  texts that hold no credential and are changed all the same. The guidance lists these too.
 // `shown` is what pcf-inventory.js and verify-pcf.js print of a row (the row itself when it has none). pcf-push.js prints what it
@@ -47,7 +47,7 @@ const NEEDS = {
   name: 'a reader of other names than `AccountKey`, `SharedAccessKey` and `sig`, with the vocabulary of rule A',
   query: 'a reader of a URL\'s query: its parameters, with their names decoded',
   scheme: 'more Authorization schemes in the shared grammar\'s list',
-  sharedKey: 'the shared grammar reading the signature after `SharedKey <account>:`',
+  sharedKey: 'a reader that follows a signature separated from `SharedKey <account>:` by an escape',
   line: 'a reader that follows a value onto the next line',
   argument: 'a reader of a command line\'s arguments',
   opaque: 'nothing can: the name says nothing and the value has no shape of its own',
@@ -192,6 +192,11 @@ const form = (id, code, rule, write, shown) => {
   const line = write(secret);
   return { id, rule, line, secrets: [secret, encoded(secret), urlSafe(secret)].filter((spelling, at, all) => line.includes(spelling) && all.indexOf(spelling) === at), shown };
 };
+const sharedKeyForm = (id, code, before, after) => {
+  const label = Buffer.from(`l${code}: planted, not a real key`.padEnd(30, '.'));
+  const signature = Buffer.concat([label, Buffer.from([0xfb, 0xff])]).toString('base64');
+  return { id, rule: 'B1', line: `${before}contoso:${signature}${after}`, secrets: [signature], shown: `${before}<redacted>${after}` };
+};
 const FORMS = [
   form('a quoted connection-string field', 10, 'B1', (s) => `AccountName=contoso;AccountKey="c2Vj;${s}";EndpointSuffix=core.windows.net`, 'AccountName=contoso;AccountKey="<redacted>";EndpointSuffix=core.windows.net'),
   form('a signature in a list of parameters after a label', 15, 'B1', (s) => `Shared Access Signature: sv=2024-11-04&ss=b&sig=${encoded(s)}`, 'Shared Access Signature: sv=2024-11-04&ss=b&sig=<redacted>'),
@@ -311,7 +316,7 @@ const limit = (code, write, needs, shown) => {
   LIMIT_VALUES.push(value);
   return { line: write(value), needs, ...(shown ? { shown: shown(value) } : {}) };
 };
-const LIMITS = [
+const LIMITS_AND_SHARED_KEY = [
   // A value after a label.
   { line: 'password: tr0ub4dor was rejected', needs: NEEDS.label },
   { line: 'password: hunter', needs: NEEDS.label },
@@ -373,9 +378,9 @@ const LIMITS = [
   limit(14, (s) => `Authorization: SharedKeyLite contoso:${s}`, NEEDS.scheme),
   limit(15, (s) => `Authorization: Digest username="maker", realm="contoso", response="${s}"`, NEEDS.scheme),
   limit(16, (s) => `Authorization: Digest username = "maker", response = "${s}"`, NEEDS.scheme),
-  limit(17, (s) => `Authorization: "SharedKey contoso:${s}"`, NEEDS.sharedKey, (s) => `Authorization: "SharedKey <redacted>:${s}"`),
+  sharedKeyForm('a quoted SharedKey header', 17, 'Authorization: "SharedKey ', '"'),
   limit(18, (s) => `Authorization="SharedKey contoso:\\"${s}"`, NEEDS.sharedKey, (s) => `Authorization="SharedKey <redacted>:\\"${s}"`),
-  limit(19, (s) => `(the proxy sent Authorization: SharedKey contoso:${s})`, NEEDS.sharedKey, (s) => `(the proxy sent Authorization: SharedKey <redacted>:${s})`),
+  sharedKeyForm('a SharedKey header in parentheses', 19, '(the proxy sent Authorization: SharedKey ', ')'),
   // A value on another line than its name, an argument's value, a name that says nothing.
   limit(22, (s) => `AccountKey=\n${s}`, NEEDS.line),
   limit(23, (s) => `Storage Account Key:\n    ${s}`, NEEDS.line),
@@ -470,9 +475,10 @@ const ORDINARY_NAMES = ['display-name-key', 'description-key', 'resource-key', '
 const WINDOW = 16;
 const windowsOf = (secret) => Array.from({ length: Math.max(1, secret.length - WINDOW + 1) }, (_, at) => secret.slice(at, at + WINDOW));
 const MEMBER_ROW = { id: 'a member held under a credential\'s name', secrets: [memberKey] };
+const SHARED_KEY_FORMS = LIMITS_AND_SHARED_KEY.filter((row) => row.rule === 'B1');
 const OWN_WINDOWS = (() => {
-  // (The values of LIMITS are printed, by design: they are counted here only so that a run they share with another value is not that value's.)
-  const every = [...KINDS, ...PARAMETERS, ...FORMS, MEMBER_ROW, { id: 'a stated limit', secrets: LIMIT_VALUES }];
+  // Values outside the grammar are counted here only so that a run they share with another value is not that value's.
+  const every = [...KINDS, ...PARAMETERS, ...FORMS, ...SHARED_KEY_FORMS, MEMBER_ROW, { id: 'a stated limit', secrets: LIMIT_VALUES }];
   const count = new Map();
   for (const kind of every) for (const run of new Set(kind.secrets.flatMap(windowsOf))) count.set(run, (count.get(run) || 0) + 1);
   return new Map(every.map((kind) => [kind.id, [...new Set(kind.secrets.flatMap(windowsOf))].filter((run) => count.get(run) === 1)]));
@@ -485,7 +491,7 @@ const OWN_WINDOWS = (() => {
  *   parameters and the member, unless given
  * @returns {string[]} the ids, empty when the text holds none
  */
-function plantedKindsIn(text, rows = [...WITHHELD_KINDS, ...PARAMETERS, ...FORMS, MEMBER_ROW]) {
+function plantedKindsIn(text, rows = [...WITHHELD_KINDS, ...PARAMETERS, ...FORMS, ...SHARED_KEY_FORMS, MEMBER_ROW]) {
   const read = String(text);
   return rows
     .filter((row) => row.secrets.some((secret) => read.includes(secret)) || OWN_WINDOWS.get(row.id).some((run) => read.includes(run)))
@@ -493,6 +499,6 @@ function plantedKindsIn(text, rows = [...WITHHELD_KINDS, ...PARAMETERS, ...FORMS
 }
 
 module.exports = {
-  KINDS, WITHHELD_KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, CREDENTIAL_NAMES, ORDINARY_NAMES,
+  KINDS, WITHHELD_KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, CREDENTIAL_NAMES, ORDINARY_NAMES,
   ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
 };

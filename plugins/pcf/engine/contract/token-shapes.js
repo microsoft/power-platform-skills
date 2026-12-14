@@ -62,13 +62,20 @@ const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x
 const CS_STREAM_VALUE = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>[^'"\\\s\x00-\x1f](?:[^'"\\\x00-\x1f]|'')*)'|\{(?<${n}br>[^}"\\\s\x00-\x1f][^}"\\\x00-\x1f]*)\}|(?<${n}un>[^;"'\\<>\s\x00-\x1f][^;"'\\<>\x00-\x1f]*))`;
 const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token|id_token|password';
 const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
+const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
+const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
+// Azure Storage puts `SharedKey account:<signature ending in =>` in the header. Its HMAC-SHA256 is 32 bytes, not a short word or the `/` in `account:/* note */`.
+// https://learn.microsoft.com/rest/api/storageservices/authorize-with-shared-key
+// Canonical Base64 uses 43 characters plus one `=` here, with the low two bits of the final character zero (https://www.rfc-editor.org/rfc/rfc4648#section-3.5).
+// Do not take just the first part of a longer or otherwise differently spelled run.
+const SHARED_KEY_SIGNATURE = String.raw`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=_~%-]|\.+[A-Za-z0-9])`;
 
 // The rules, with a connection string's value read by `value`, and the JSON member that NAMES a secret read only with `member`.
 const rules = (value, member) => [
   // A JWE (five parts, the second may be empty), then a JWS (three).
   String.raw`${START}(?<jwt>eyJ${B64U}{8,}\.(?:${B64U}*\.${B64U}{2,}\.${B64U}{2,}\.${B64U}{2,}|${B64U}{2,}\.${B64U}*))`,
-  // The Authorization header, in a header line, a JSON member or a quoted pair.
-  String.raw`${START}${ci('Authorization')}["']?[ \t]*[:=][ \t]*["']?(?:${SCHEMES})[ \t]+["']?(?!\$\{)(?<auth>[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*)`,
+  // The Authorization header, in a header line, a JSON member or a quoted pair. An account with no contiguous signature still takes the usual value rule.
+  String.raw`${START}${ci('Authorization')}["']?[ \t]*[:=][ \t]*["']?(?:${ci('SharedKey')}${AUTH_GAP}(?<sharedKey>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})${AUTH_GAP}(?<auth>${AUTH_VALUE}))`,
   // `Bearer` in prose.
   String.raw`${START}(?:Bearer|bearer|BEARER)[ \t]+(?<bearer>(?=[A-Za-z0-9._~+/-]*[0-9])(?=[A-Za-z0-9._~+/-]*[A-Za-z])[A-Za-z0-9._~+/-]{${MIN_TOKEN_LENGTH},}=*)`,
   // A connection-string field after `;`.
@@ -99,7 +106,7 @@ const FORMS = {
   stream: new RegExp(rules(CS_STREAM_VALUE, false), 'gd'),
 };
 
-const VALUE_GROUPS = ['jwt', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'json'];
+const VALUE_GROUPS = ['jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'json'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
