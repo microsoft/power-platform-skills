@@ -235,6 +235,11 @@ test('quality validator accepts skeleton transient branches but rejects a succes
   assert.strictEqual(check('if (isPending && data.length === 0) { return <View />; } <FlatList />').length, 0);
   assert.strictEqual(check('if (data.length === 0 && !loading) { return <View />; } <FlatList />').length, 1);
   assert.strictEqual(check('if (loading || data.length === 0) { return <View />; } <FlatList />').length, 1);
+  for (const [state, component] of [['loading', 'LoadingState'], ['error', 'ErrorState']]) {
+    const transient = `if (${state} && data.length === 0) return <${component} />;`;
+    assert.strictEqual(check(`${transient}\n${emptyBranch}\n<FlatList />`).length, 1);
+    assert.strictEqual(check(`${transient}\nreturn <View><FlatList /></View>`).length, 0);
+  }
 });
 
 test('SDK 57 route recipes use supported option owners without claiming runtime type filtering', () => {

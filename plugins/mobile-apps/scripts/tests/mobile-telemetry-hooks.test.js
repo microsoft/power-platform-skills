@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
 const { TRACKED_SKILL_NAMES } = require('../lib/mobileapp-hook-utils');
 const { withStableDispatchCwd } = require('../../hooks/run-telemetry');
 const { fireAndForget } = require('../lib/mobile-telemetry-dispatcher');
@@ -33,9 +33,11 @@ function fixture(t) {
     event_stream_name: 'MobileAppsTestEvent',
     disabled: false,
   }));
-  // The detached dispatcher can still be finishing retention after its log
-  // appears; Windows can report ENOTEMPTY while cleanup races that work.
-  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  // A log line appears before the detached dispatcher has finished retention.
+  t.after(() => {
+    waitForTelemetryDispatchers(configDir);
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   return { root, projectRoot, configDir, ikeyPath };
 }
 
@@ -148,6 +150,27 @@ test('detached telemetry dispatch uses a stable cwd without changing the caller'
   assert.equal(spawnOptions.env.POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT, '1');
 });
 
+test('fixture waits for a detached dispatcher to finish before cleanup', (t) => {
+  const context = fixture(t);
+  const dispatcher = path.join(context.root, 'mobile-telemetry-dispatcher.js');
+  const completed = path.join(context.root, 'completed');
+  fs.writeFileSync(dispatcher, "setTimeout(() => require('node:fs').writeFileSync(process.argv[2], 'done'), 350);");
+  const result = spawnSync(process.execPath, [
+    '-e',
+    "require('node:child_process').spawn(process.execPath, [process.argv[1], process.argv[2]], { detached: true, stdio: 'ignore' }).unref()",
+    dispatcher,
+    completed,
+  ], {
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
+  waitForTelemetryDispatchers(context.configDir);
+  assert.equal(fs.readFileSync(completed, 'utf8'), 'done');
+});
+
 test('interactive Copilot invocation creates identity and logs before environment resolution', (t) => {
   const context = fixture(t);
   const appPath = path.join(context.projectRoot, 'app.json');
@@ -159,6 +182,7 @@ test('interactive Copilot invocation creates identity and logs before environmen
       '<skill-context name="create-mobile-app">\nredacted instructions',
   }, context);
   assert.equal(result.status, 0, result.stderr);
+  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
   const telemetry = JSON.parse(fs.readFileSync(appPath, 'utf8')).expo.extra.telemetry;
   assert.match(telemetry.appInstanceId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(telemetry.cluster, null);

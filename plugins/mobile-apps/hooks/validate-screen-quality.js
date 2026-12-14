@@ -263,7 +263,9 @@ function findEmptyStateAntiPattern(content) {
   if (!/<FlatList\b/.test(content)) return violations;
   // Is there a guard like `if (...length === 0)` or `if (... .length < 1)` that
   // returns an EmptyState (or any JSX containing EmptyState/empty state)?
-  const guardRe = /if\s*\(([^)]*\.length\s*(?:===|==|<)\s*[01][^)]*)\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b/g;
+  // Look ahead rather than consume: a transient guard can span the next guard
+  // when its own <LoadingState /> or <ErrorState /> isn't a target tag.
+  const guardRe = /(?=if\s*\(([^)]*\.length\s*(?:===|==|<)\s*[01][^)]*)\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b)/g;
   for (const match of content.matchAll(guardRe)) {
     // `loading && items.length === 0` and `error && ...` are transient
     // states, unlike an unconditional successful-empty branch.
