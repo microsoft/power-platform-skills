@@ -489,6 +489,9 @@ function createDataFixRunner(ports) {
       if (journal.entries.some((e) => e.phase === 'revert' && e.event === 'send')) {
         throw new DataFixRunnerError('DATA_FIX_REVERTED', 'A revert of this plan was sent, so it cannot be resumed. Plan again to repair the rows as they are now.');
       }
+      // Settled: the folds below read only the rows' ids, so this call's own parse of the plan keeps them in place of every row's before and after (tens of MB
+      // at 50,000 rows) before the forward results are read again. A `rows` that is not an array is left for the fold to refuse as it always did.
+      if (Array.isArray(record.plan.rows)) record.plan = { planId: record.plan.planId, rows: rowIdsOf(record) };
       const next = remainingOf(dir, journal, record);
       if (next.nothingRemaining) return next.nothingRemaining;
       const { summary, resultFile } = await sendJournaled({ dir, journal, phase: 'resume', sdk: makeSdk(httpClient), held: next.held, options, binding: { ...binding, leaseScope }, source: next.source });
