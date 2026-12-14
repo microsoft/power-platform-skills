@@ -20,10 +20,17 @@
   --radius:8px; --radius-sm:4px;
   --shadow-4:0 1.6px 3.6px 0 rgba(0,0,0,0.132),0 0.3px 0.9px 0 rgba(0,0,0,0.108);
   --shadow-8:0 3.2px 7.2px 0 rgba(0,0,0,0.132),0 0.6px 1.8px 0 rgba(0,0,0,0.108);
+  /* Text on the tinted chip backgrounds needs 4.5:1 (WCAG 1.4.3) at 9-10px, which the
+     brand hues above miss for warning and info; borders and large numbers keep them. */
+  --critical-text:#a4262c; --warning-text:#8a3707; --info-text:#005a9e; --pass-text:#0b5a0b;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html{scroll-behavior:smooth;}
-body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;padding-bottom:44px;}
+a{color:var(--info-text);}
+a:focus-visible,button:focus-visible,[role="button"]:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:200;background:var(--surface);color:var(--accent);padding:8px 14px;border-radius:var(--radius-sm);box-shadow:var(--shadow-8);font-weight:600;}
+.skip-link:focus{left:12px;}
 
 .topbar{z-index:100;background:var(--surface);box-shadow:var(--shadow-4);padding:14px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
 .topbar-left{display:flex;align-items:center;gap:14px;}
@@ -35,7 +42,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14
 .nav-group-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);font-weight:700;padding:14px 22px 6px;}
 .nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 22px;background:none;border:none;border-left:2px solid transparent;color:var(--text-dim);font-size:13px;font-weight:500;cursor:pointer;font-family:var(--sans);text-align:left;transition:all 0.15s;position:relative;}
 .nav-btn:hover{color:var(--text);background:var(--surface2);}
-.nav-btn.active{color:var(--accent);font-weight:600;border-left-color:var(--accent);background:var(--accent-bg);}
+.nav-btn.active{color:var(--info-text);font-weight:600;border-left-color:var(--accent);background:var(--accent-bg);}
 .nav-btn .nav-icon{font-size:14px;opacity:0.6;width:16px;text-align:center;}
 .nav-btn.active .nav-icon{opacity:0.95;}
 .nav-badge{position:absolute;right:14px;font-size:10px;font-family:var(--mono);padding:1px 6px;border-radius:8px;font-weight:700;}
@@ -58,17 +65,17 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .stat-label{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-top:6px;}
 
 .severity{font-size:9px;font-weight:700;padding:3px 8px;border-radius:3px;font-family:var(--mono);display:inline-block;text-transform:uppercase;letter-spacing:0.5px;}
-.severity-critical,.severity-high{color:var(--critical);background:var(--critical-bg);border:1px solid var(--critical-border);}
-.severity-warning,.severity-medium{color:var(--warning);background:var(--warning-bg);border:1px solid var(--warning-border);}
-.severity-info,.severity-low{color:var(--info);background:var(--info-bg);border:1px solid var(--info-border);}
-.severity-pass{color:var(--pass);background:var(--pass-bg);border:1px solid var(--pass-border);}
+.severity-critical,.severity-high{color:var(--critical-text);background:var(--critical-bg);border:1px solid var(--critical-border);}
+.severity-warning,.severity-medium{color:var(--warning-text);background:var(--warning-bg);border:1px solid var(--warning-border);}
+.severity-info,.severity-low{color:var(--info-text);background:var(--info-bg);border:1px solid var(--info-border);}
+.severity-pass{color:var(--pass-text);background:var(--pass-bg);border:1px solid var(--pass-border);}
 
 .finding-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden;transition:box-shadow 0.2s;}
 .finding-card:hover{box-shadow:var(--shadow-4);}
 .finding-header{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;cursor:pointer;-webkit-user-select:none;user-select:none;}
 .finding-header:hover{background:var(--surface2);}
 .finding-title{font-size:14px;font-weight:600;color:var(--text-bright);flex:1;}
-.finding-tag{font-size:11px;color:var(--accent);background:var(--accent-bg);padding:1px 6px;border-radius:3px;border:1px solid var(--accent-border);font-family:var(--mono);}
+.finding-tag{font-size:11px;color:var(--info-text);background:var(--accent-bg);padding:1px 6px;border-radius:3px;border:1px solid var(--accent-border);font-family:var(--mono);}
 .finding-chevron{color:var(--text-dim);font-size:12px;transition:transform 0.2s;flex-shrink:0;margin-top:3px;}
 .finding-card.expanded .finding-chevron{transform:rotate(90deg);}
 .finding-body{display:none;padding:0 18px 14px;border-top:1px solid var(--border);}
@@ -80,6 +87,14 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .fix-block strong{color:var(--pass);}
 .ai-block{background:rgba(98,100,167,0.08);border-left:2px solid var(--accent);border-radius:var(--radius-sm);padding:10px 14px;margin-top:8px;font-size:12px;line-height:1.7;}
 .mitigation-block{background:var(--surface2);border-left:2px solid var(--warning);border-radius:var(--radius-sm);padding:10px 14px;margin-top:8px;font-size:12px;line-height:1.7;}
+.requirement-block{background:var(--surface2);border-left:2px solid var(--purple);border-radius:var(--radius-sm);padding:10px 14px;margin:8px 0 0;font-size:12px;line-height:1.7;white-space:pre-wrap;}
+.requirement-block footer{margin-top:6px;font-size:11px;color:var(--text-dim);white-space:normal;}
+.ref-list{margin:4px 0 0 18px;font-size:12px;line-height:1.6;}
+/* Each reference is its own target, so it gets the 24px height WCAG 2.5.8 asks for. */
+.ref-list a{display:inline-block;min-height:24px;padding:4px 0;}
+.overview-refs{font-size:13px;color:var(--text-dim);margin:-12px 0 20px;}
+.detail-desc{font-size:13px;color:var(--text-dim);margin:-4px 0 8px;}
+.table-wrap{overflow-x:auto;}
 
 .detail-table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0;}
 .detail-table th{text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-dim);padding:10px 12px;border-bottom:2px solid var(--border);}
@@ -100,27 +115,36 @@ h3{font-size:15px;font-weight:700;color:var(--text-bright);margin-top:24px;margi
 .next-steps strong{color:var(--text-bright);}
 
 @media(max-width:768px){
-  .sidebar{display:none;}
+  /* The section list stays reachable on small screens as a wrapping bar; hiding it
+     left every section after Overview unreachable. */
+  .layout{flex-direction:column;}
+  .sidebar{width:auto;display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-right:none;border-bottom:1px solid var(--border);}
+  .nav-group-label{display:none;}
+  .nav-btn{width:auto;padding:8px 12px;border-left:none;border-bottom:2px solid transparent;}
+  .nav-btn.active{border-bottom-color:var(--accent);}
+  .nav-badge{position:static;margin-left:4px;}
   .content{padding:20px 16px;}
   .stats-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));}
+  .kv-list{grid-template-columns:1fr;}
 }
 </style>
 </head>
 <body>
 
-<div class="topbar">
+<a class="skip-link" href="#contentRoot">Skip to report content</a>
+<header class="topbar">
   <div class="topbar-left">
     <img class="logo" src="./power-pages-icon.png" alt="Power Pages" />
     <div>
-      <div class="topbar-title">__REPORT_NAME__</div>
+      <h1 class="topbar-title">__REPORT_NAME__</h1>
       <div class="topbar-sub">__SITE_NAME__ · Generated __GENERATED_AT__</div>
     </div>
   </div>
-</div>
+</header>
 
 <div class="layout">
-  <div class="sidebar" id="sidebar"></div>
-  <div class="content" id="contentRoot"></div>
+  <nav class="sidebar" id="sidebar" aria-label="Report sections"></nav>
+  <main class="content" id="contentRoot" tabindex="-1"></main>
 </div>
 
 <footer style="position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;font-size:12px;color:#605e5c;border-top:1px solid #c8c6c4;background:#ffffff;z-index:100;">AI-generated content may be incorrect</footer>
@@ -136,12 +160,18 @@ const REVIEW_DATA = __JSON_REVIEW_DATA__;
 //   {
 //     summary: "<plain-language summary>",
 //     totals: { critical, warning, info, pass },
+//     references?: [ { prefix?, label, href } ],        // overview links (https only)
+//     overviewDetails?: details,                        // extra overview tables
 //     sections: [
-//       { id, label, description, findings: [...], details: { kind, ... } }
+//       { id, label, description, link?: { label, href }, findings: [...], details }
 //     ],
 //     nextSteps: [ "string" ],
 //     glossary: [ { term, aka?, definition } ]
 //   }
+// A finding may also carry requirement (+ requirementLabel, requirementSource {label, href})
+// and links: [ { label, href } ] (+ linksLabel). `details` is one { kind: 'table'|'kv' }
+// block or an array of them; a table cell or kv value is a string or { text, href }.
+// Every href is rendered only when it is an absolute https: URL (see safeHref).
 
 function esc(s) { if (!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 // Like esc(), but renders newlines as <br> for multi-line details/fix text.
@@ -153,44 +183,74 @@ const safeCount = (value) => {
   return Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
 };
 
+// Links come from report data, so only absolute https: URLs become anchors; anything else
+// (javascript:, data:, relative paths) renders as plain text. The value is still escaped
+// for the attribute context.
+function safeHref(href) { return typeof href === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(href) ? href : null; }
+function linkHtml(label, href) {
+  const url = safeHref(href);
+  return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>' : esc(label);
+}
+// A table cell or kv value is a string, or { text, href } for a link.
+function cellHtml(cell) {
+  if (cell == null) return '';
+  if (typeof cell === 'object') return linkHtml(cell.text, cell.href);
+  return escMultiline(cell);
+}
+
 function findingHtml(f, idx) {
   const id = escAttr(f.id || ('f' + idx));
   const sev = escAttr(f.severity);
+  const bodyId = 'finding-body-' + id + '-' + idx;
+  const links = Array.isArray(f.links) ? f.links.filter((l) => l && l.label) : [];
   return '<div class="finding-card" id="finding-' + id + '">' +
-    '<div class="finding-header">' +
+    '<div class="finding-header" role="button" tabindex="0" aria-expanded="false" aria-controls="' + bodyId + '">' +
       (f.severity ? '<span class="severity severity-' + sev + '">' + esc(sevLabel(f.severity)) + '</span>' : '') +
       '<span class="finding-title">' + esc(f.title) + '</span>' +
       (f.tag ? '<span class="finding-tag">' + esc(f.tag) + '</span>' : '') +
-      '<span class="finding-chevron">&#9654;</span>' +
+      '<span class="finding-chevron" aria-hidden="true">&#9654;</span>' +
     '</div>' +
-    '<div class="finding-body">' +
+    '<div class="finding-body" id="' + bodyId + '">' +
       (f.location ? '<div style="margin-top:10px;font-size:12px;"><span class="field-label">Location:</span> <code style="background:var(--surface2);padding:1px 5px;border-radius:3px;">' + esc(f.location) + '</code></div>' : '') +
       (f.details ? '<div style="margin-top:10px;font-size:12px;line-height:1.7;">' + escMultiline(f.details) + '</div>' : '') +
+      (f.requirement ? '<div style="margin-top:10px;"><div class="field-label">' + esc(f.requirementLabel || 'Requirement') + '</div><blockquote class="requirement-block">' + esc(f.requirement) + (f.requirementSource ? '<footer>' + linkHtml(f.requirementSource.label, f.requirementSource.href) + '</footer>' : '') + '</blockquote></div>' : '') +
       (f.reasoning ? '<div style="margin-top:10px;"><div class="field-label">Why this matters</div><div class="reasoning-block">' + escMultiline(f.reasoning) + '</div></div>' : '') +
       (f.aiSuggestion ? '<div style="margin-top:8px;"><div class="field-label">AI suggestion</div><div class="ai-block">' + escMultiline(f.aiSuggestion) + '</div></div>' : '') +
       (f.mitigation ? '<div style="margin-top:8px;"><div class="field-label">Mitigation</div><div class="mitigation-block">' + escMultiline(f.mitigation) + '</div></div>' : '') +
       (f.fix ? '<div style="margin-top:8px;"><div class="field-label">Suggested Fix</div><div class="fix-block">' + escMultiline(f.fix) + '</div></div>' : '') +
+      (links.length ? '<div style="margin-top:10px;"><div class="field-label">' + esc(f.linksLabel || 'References') + '</div><ul class="ref-list">' + links.map((l) => '<li>' + linkHtml(l.label, l.href) + '</li>').join('') + '</ul></div>' : '') +
     '</div>' +
   '</div>';
 }
 
-function detailsHtml(d) {
+function oneDetailHtml(d) {
   if (!d) return '';
+  const heading = '<h3>' + esc(d.label || 'Details') + '</h3>' + (d.description ? '<p class="detail-desc">' + esc(d.description) + '</p>' : '');
   if (d.kind === 'table' && Array.isArray(d.columns) && Array.isArray(d.rows)) {
-    let h = '<table class="detail-table"><thead><tr>';
-    d.columns.forEach((c) => h += '<th>' + esc(c) + '</th>');
+    let h = '<div class="table-wrap"><table class="detail-table"><caption class="sr-only" style="position:absolute;left:-9999px">' + esc(d.label || 'Details') + '</caption><thead><tr>';
+    d.columns.forEach((c) => h += '<th scope="col">' + esc(c) + '</th>');
     h += '</tr></thead><tbody>';
-    d.rows.forEach((r) => { h += '<tr>' + r.map((cell) => '<td>' + (cell == null ? '' : esc(cell)) + '</td>').join('') + '</tr>'; });
-    h += '</tbody></table>';
-    return '<h3>' + esc(d.label || 'Details') + '</h3>' + h;
+    d.rows.forEach((r) => { h += '<tr>' + r.map((cell) => '<td>' + cellHtml(cell) + '</td>').join('') + '</tr>'; });
+    h += '</tbody></table></div>';
+    return heading + h;
   }
   if (d.kind === 'kv' && Array.isArray(d.entries)) {
     let h = '<div class="card"><dl class="kv-list">';
-    d.entries.forEach((e) => h += '<dt>' + esc(e.key) + '</dt><dd>' + esc(e.value) + '</dd>');
+    d.entries.forEach((e) => h += '<dt>' + esc(e.key) + '</dt><dd>' + cellHtml(e.value) + '</dd>');
     h += '</dl></div>';
-    return '<h3>' + esc(d.label || 'Details') + '</h3>' + h;
+    return heading + h;
   }
   return '';
+}
+
+// `details` is one { kind, ... } block, or an array of them for sections that need
+// several tables.
+function detailsHtml(d) {
+  return Array.isArray(d) ? d.map(oneDetailHtml).join('') : oneDetailHtml(d);
+}
+// build-review-data.js defaults details to {}, so only a block with a kind counts.
+function hasDetails(d) {
+  return Array.isArray(d) ? d.some((x) => x && x.kind) : Boolean(d && d.kind);
 }
 
 function sectionHtml(s) {
@@ -201,9 +261,9 @@ function sectionHtml(s) {
     : (s.findings || []);
 
   let html = '<div class="section" id="tab-' + escAttr(s.id) + '">' +
-    '<h2>' + esc(s.label) + '</h2>' +
-    (s.description ? '<p class="section-desc">' + esc(s.description) + '</p>' : '') +
-    (findings.length ? findings.map(findingHtml).join('') : '<div class="card" style="color:var(--text-dim)">Nothing to report for this section.</div>') +
+    '<h2 tabindex="-1">' + esc(s.label) + '</h2>' +
+    (s.description ? '<p class="section-desc">' + esc(s.description) + (s.link ? ' ' + linkHtml(s.link.label, s.link.href) : '') + '</p>' : '') +
+    (findings.length ? findings.map(findingHtml).join('') : (hasDetails(s.details) ? '' : '<div class="card" style="color:var(--text-dim)">Nothing to report for this section.</div>')) +
     detailsHtml(s.details) +
     '</div>';
   return html;
@@ -230,24 +290,27 @@ function overviewHtml() {
     .filter(c => safeCount(t[c.key]) > 0)
     .map(c => '<div class="stat-card"><div class="stat-num" style="color:' + c.color + '">' + safeCount(t[c.key]) + '</div><div class="stat-label">' + c.label + '</div></div>')
     .join('');
+  const refs = Array.isArray(REVIEW_DATA.references) ? REVIEW_DATA.references.filter((r) => r && r.label) : [];
   return '<div class="section active" id="tab-overview">' +
-    '<h2>' + esc(REPORT_NAME) + '</h2>' +
+    '<h2 tabindex="-1">' + esc(REPORT_NAME) + '</h2>' +
     '<p class="section-desc">' + esc(GOAL_LABEL || '') + ' — ' + esc(SCOPE_LABEL) + '</p>' +
+    (refs.length ? '<p class="overview-refs">' + refs.map((r) => esc(r.prefix || '') + linkHtml(r.label, r.href)).join(' · ') + '</p>' : '') +
     (cards ? '<div class="stats-grid">' + cards + '</div>' : '') +
     '<h3>Summary</h3><div class="card" style="line-height:1.75;">' + esc(REVIEW_DATA.summary) + '</div>' +
     (REVIEW_DATA.nextSteps && REVIEW_DATA.nextSteps.length ? ('<h3>Recommended next steps</h3><div class="card"><ol class="next-steps">' + REVIEW_DATA.nextSteps.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ol></div>') : '') +
+    detailsHtml(REVIEW_DATA.overviewDetails) +
   '</div>';
 }
 
 // Compose content + sidebar
 const content = [overviewHtml()];
 const navHtml = ['<div class="nav-group-label">Overview</div>'];
-navHtml.push('<button class="nav-btn active" data-tab="overview"><span class="nav-icon">●</span> Overview</button>');
+navHtml.push('<button class="nav-btn active" data-tab="overview" aria-current="true"><span class="nav-icon" aria-hidden="true">●</span> Overview</button>');
 navHtml.push('<div class="nav-group-label">Sections</div>');
 
 (REVIEW_DATA.sections || []).forEach((s) => {
   const issues = (s.findings || []).reduce((acc, f) => acc + (ISSUE_KEYS.has(f.severity) ? 1 : 0), 0);
-  navHtml.push('<button class="nav-btn" data-tab="' + escAttr(s.id) + '"><span class="nav-icon">' + esc(s.icon || '▦') + '</span> ' + esc(s.label) + (issues > 0 ? '<span class="nav-badge" style="background:var(--critical-bg);color:var(--critical);">' + issues + '</span>' : '') + '</button>');
+  navHtml.push('<button class="nav-btn" data-tab="' + escAttr(s.id) + '"><span class="nav-icon" aria-hidden="true">' + esc(s.icon || '▦') + '</span> ' + esc(s.label) + (issues > 0 ? '<span class="nav-badge" style="background:var(--critical-bg);color:var(--critical-text);"><span style="position:absolute;left:-9999px">, issues: </span>' + issues + '</span>' : '') + '</button>');
   content.push(sectionHtml(s));
 });
 
@@ -256,18 +319,40 @@ document.getElementById('contentRoot').innerHTML = content.join('');
 
 document.querySelectorAll('.nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach((b) => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
     btn.classList.add('active');
+    btn.setAttribute('aria-current', 'true');
     document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
     const target = document.getElementById('tab-' + escAttr(btn.dataset.tab));
-    if (target) target.classList.add('active');
+    if (target) {
+      target.classList.add('active');
+      // Move focus to the new section's heading so keyboard and screen reader users
+      // land on the content they just opened instead of staying in the nav.
+      const heading = target.querySelector('h2');
+      if (heading) heading.focus({ preventScroll: true });
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 });
 
+function toggleFinding(header) {
+  const card = header.closest('.finding-card');
+  const expanded = card.classList.toggle('expanded');
+  header.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
 document.addEventListener('click', (e) => {
+  // Only the header toggles a card, so links inside the expanded body keep working.
   const header = e.target.closest('.finding-header');
-  if (header) { header.closest('.finding-card').classList.toggle('expanded'); }
+  if (header) toggleFinding(header);
+});
+
+document.addEventListener('keydown', (e) => {
+  const header = e.target.closest && e.target.closest('.finding-header');
+  if (header && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    toggleFinding(header);
+  }
 });
 </script>
 </body>

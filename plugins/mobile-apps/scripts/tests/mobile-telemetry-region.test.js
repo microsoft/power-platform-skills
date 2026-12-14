@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
 
 const { resolve: resolveDestination } = require('../lib/telemetry/resolver');
 const { deriveRegion, resolve, resolveClusterEnvironment } = require('../lib/telemetry/region/region-resolver');
@@ -224,6 +224,7 @@ test('end to end: a connector start initializes a null cluster before app prereq
   t.after(() => {
     // The hook's detached dispatcher must have exited; a timeout fails the test
     // and leaves the folder in place rather than racing it.
+    waitForTelemetryDispatchers(configDir);
     removeAfterDispatchers(acks, [root], { sessionsDir });
   });
   fs.mkdirSync(projectRoot, { recursive: true });
@@ -284,6 +285,7 @@ test('end to end: an unresolvable cluster transmits nothing', (t) => {
   t.after(() => {
     // The hook's detached dispatcher must have exited; a timeout fails the test
     // and leaves the folder in place rather than racing it.
+    waitForTelemetryDispatchers(configDir);
     removeAfterDispatchers(acks, [root], { sessionsDir });
   });
   fs.mkdirSync(projectRoot, { recursive: true });

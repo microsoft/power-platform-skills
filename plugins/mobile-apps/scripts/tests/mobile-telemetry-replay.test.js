@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
 const { setTimeout: delay } = require('node:timers/promises');
 const { appendLocal } = require('../lib/telemetry/lib/local-log');
 const { readPriorEvents } = require('../lib/mobile-telemetry-dispatcher');
@@ -53,14 +53,15 @@ test('prior event scan reads nested and rotated logs without Dirent path metadat
 
 test('first resolution replays this app across sessions without duplicating logs or replaying twice', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-replay-'));
+  const configDir = path.join(root, 'config');
   const acks = path.join(root, 'dispatcher-acks');
   fs.mkdirSync(acks);
   t.after(() => {
     // The replay dispatcher resolution starts is detached; a timeout fails the test
     // and leaves the folder in place rather than racing it.
+    waitForTelemetryDispatchers(configDir);
     removeAfterDispatchers(acks, [root]);
   });
-  const configDir = path.join(root, 'config');
   const probe = path.join(root, 'probe.json');
   const env = { ...process.env, ...ackEnv(acks), PATH: '', POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
     POWER_PLATFORM_SKILLS_IKEY_JSON: path.resolve(__dirname, '../lib/telemetry/ikey.json'),

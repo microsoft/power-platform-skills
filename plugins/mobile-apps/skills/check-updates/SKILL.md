@@ -204,7 +204,7 @@ On failure restore only touched files from this invocation's snapshot, including
 After successful recovery, diagnose and repair the failure in the test copy,
 rerun validation, and obtain approval for the revised full diff before retrying.
 
-After success re-run the metadata-only plan and the same mandatory checks as the rehearsal against `<working_dir>`, passing `--upgrade-only` to changed-file validation. Fingerprint differences remain warnings; deployment retains its separate strict admission. Only a host-validated migration may advance protected template/runtime state; never set it by hand. Update the relevant existing plan/runtime summary, not unrelated memory-bank content. Release approval is not deployment approval.
+After success re-run the metadata-only plan and the same mandatory checks as the rehearsal against `<working_dir>`, passing `--upgrade-only` to changed-file validation. Fingerprint differences remain warnings; deployment retains its separate build, upload and approval checks, not version matching. Only a host-validated migration may advance protected template/runtime state; never set it by hand. Update the relevant existing plan/runtime summary, not unrelated memory-bank content. Release approval is not deployment approval.
 
 ## Step 3: Update Other Microsoft Packages
 

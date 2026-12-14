@@ -149,3 +149,48 @@ test('renders the shared security-review template when given a full data payload
     assert.ok(!html.includes(placeholder), `${placeholder} must be substituted`);
   }
 });
+
+test('existing review payloads render the same content with accessible structure', () => {
+  const { fillTemplate } = require('../lib/render-template');
+  const { runReviewTemplate } = require('./review-template-dom-helpers');
+  const template = fs.readFileSync(path.join(__dirname, '..', 'lib', 'templates', 'security-review-report.html'), 'utf8');
+  const payload = fullDataPayload();
+  payload.REVIEW_DATA.sections.push(
+    // build-review-data.js defaults details to {}, so an empty section still says so.
+    { id: 'headers', label: 'Browser Headers', findings: [], details: {} },
+    { id: 'firewall', label: 'Firewall', findings: [], details: { kind: 'table', label: 'Rules', columns: ['Rule', 'State'], rows: [['Block bots', 'On\nsince May']] } },
+  );
+  const { sidebar, content } = runReviewTemplate(fillTemplate(template, payload));
+
+  assert.ok(content.includes('Power Pages Web API query is unbounded'));
+  assert.ok(content.includes('Add a page-size limit that matches this list UI'));
+  assert.equal((content.match(/Nothing to report for this section\./g) || []).length, 1, 'only the section with no findings and no tables');
+  assert.match(content, /<th scope="col">Rule<\/th>/);
+  assert.ok(content.includes('<td>On<br>since May</td>'));
+  // Keyboard and screen reader support.
+  assert.match(content, /class="finding-header" role="button" tabindex="0" aria-expanded="false" aria-controls="finding-body-perf-1-0"/);
+  assert.match(content, /<div class="finding-body" id="finding-body-perf-1-0">/);
+  assert.match(content, /<h2 tabindex="-1">Live Site Scan<\/h2>/);
+  assert.match(sidebar, /data-tab="overview" aria-current="true"/);
+});
+
+test('review template links only absolute https URLs', () => {
+  const { fillTemplate } = require('../lib/render-template');
+  const { runReviewTemplate } = require('./review-template-dom-helpers');
+  const template = fs.readFileSync(path.join(__dirname, '..', 'lib', 'templates', 'security-review-report.html'), 'utf8');
+  const payload = fullDataPayload();
+  const finding = payload.REVIEW_DATA.sections[0].findings[0];
+  finding.links = [
+    { label: 'Docs', href: 'https://learn.microsoft.com/power-pages/?a=1&b="2"' },
+    { label: 'Script', href: 'javascript:alert(1)' },
+    { label: 'Data', href: 'data:text/html,<b>x</b>' },
+    { label: 'Relative', href: '/x' },
+  ];
+  payload.REVIEW_DATA.references = [{ prefix: 'Standard: ', label: 'Spec', href: 'https://example.com/spec' }];
+  const { content } = runReviewTemplate(fillTemplate(template, payload));
+  // The quote makes the first URL unsafe for an attribute, so it renders as text too.
+  assert.ok(!content.includes('href="https://learn.microsoft.com'));
+  for (const label of ['Docs', 'Script', 'Data', 'Relative']) assert.ok(content.includes(`<li>${label}</li>`), label);
+  assert.ok(!/href="(javascript|data):/i.test(content));
+  assert.ok(content.includes('<a href="https://example.com/spec" target="_blank" rel="noopener noreferrer">Spec</a>'));
+});
