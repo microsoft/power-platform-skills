@@ -1,7 +1,8 @@
 'use strict'; // @test area=cli layer=entry kind=behaviour
 // A folder written before the batch journal existed, and a run that writes none, behave EXACTLY as the build before the journal did:
 // the same request sent, the same bytes written, the same words printed, the same exit - and the same modules loaded and the same
-// looks at the disk made, in the same order. The batch journal adds code and files only where a send writes or reads a journal.
+// looks at the disk made, in the same order apart from machine-specific ACL read-backs. The batch journal adds code and files
+// only where a send writes or reads a journal.
 //
 // What the build before the journal did is RECORDED, in fixtures/data-fix-parity-base.json: each case's input (the folder and the
 // fake service's state the measured run starts from, and its command line) and what that build's run of it did, made by running that
@@ -10,8 +11,8 @@
 //   node scripts/tests/data-fix-batch-journal-parity.test.js --write      (from evals/model-apps/suite, in a clone holding that build)
 //
 // which records the cases of the system it runs on (its platform, and its Node major version for the looks at the disk), beside the
-// other systems' records; the record holds Linux on Node 20 and 22, and Windows on Node 20, 22 and 26. The build before the journal is identified by its TREE
-// (helpers/data-fix-parity-record.js BASE_TREE, the record's `baseTree`); BASE_COMMIT (the record's `base`) is only a published
+// other systems' records; the record holds Linux and macOS on Node 20 and 22, and Windows on Node 20, 22 and 26. The build before
+// the journal is identified by its TREE (helpers/data-fix-parity-record.js BASE_TREE, the record's `baseTree`); BASE_COMMIT (the record's `base`) is only a published
 // commit to fetch that tree from, and one whose tree is another is refused, never taken. Every run of this file starts this build
 // from each recorded input and compares what it does with the record: on a recorded system nothing depends on the older build being
 // at hand, and CI fetches nothing for it. Paths are recorded under
@@ -20,8 +21,8 @@
 // - the looks at the disk a private file is made with, say - is recorded per system.
 //
 // A system (platform and Node major) with no entry in the record runs every case on the build before the journal, live, in the same
-// test (CI fetches BASE_COMMIT there: fetch-data-fix-journal-base; a clone without it, or with another tree under that id, FAILS,
-// never skips), and then PRINTS the entry it would commit, between two marker lines (raw shape in helpers/data-fix-parity-record.js):
+// test (a clone without BASE_COMMIT, or with another tree under that id, FAILS, never skips), and then PRINTS the entry it would
+// commit, between two marker lines (raw shape in helpers/data-fix-parity-record.js):
 //
 //   ===== data-fix-parity-base entry linux node20 begin =====
 //   data-fix-parity|{"platform":"linux","node":"node20","cases":{...|
@@ -47,6 +48,7 @@ const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runFolderNormaliser } = require('./helpers/run-folder.js');
 const { ORIGIN, odataError } = require('./helpers/data-fix-org.js');
+const { comparableProbes } = require('./helpers/data-fix-parity-probes.js');
 const parityRecord = require('./helpers/data-fix-parity-record.js');
 
 const { BASE_COMMIT, BASE_TREE, FIXTURE, NODE, baseBuild } = parityRecord;
@@ -275,10 +277,15 @@ function restore(w, input) {
 }
 
 // The same modules loaded and the same looks at the disk, in the same order: the first difference is named, with what is around it.
+const comparableTrace = ({ modules, probes }) => ({ modules, probes: comparableProbes(probes) });
+const comparableRun = (run) => run.trace ? { ...run, trace: comparableTrace(run.trace) } : run;
+
 function sameTrace(candidate, base) {
+  const current = comparableTrace(candidate);
+  const earlier = comparableTrace(base);
   for (const part of ['modules', 'probes']) {
-    const a = candidate[part].map((x) => JSON.stringify(x));
-    const b = base[part].map((x) => JSON.stringify(x));
+    const a = current[part].map((x) => JSON.stringify(x));
+    const b = earlier[part].map((x) => JSON.stringify(x));
     let at = 0;
     while (at < a.length && at < b.length && a[at] === b[at]) at += 1;
     if (at === a.length && at === b.length) continue;
@@ -300,7 +307,7 @@ function sameRun(what, c, seen, recorded) {
   } else {
     assert.deepEqual(seen.files, recorded.files);
   }
-  // Loading and looking: no module more, no look at the disk more, in the same order.
+  // Loading and looking: retain the order of file operations outside a runner's ACL read-backs.
   if (c.trace) sameTrace(seen.trace, recorded.trace);
   if (c.code) assert.equal(JSON.parse(recorded.stdout).code, c.code);
 }
@@ -312,7 +319,6 @@ function recordCase(base, c) {
   const input = inputOf(w, c.make(base, w));
   return { input, observed: observe(base, w, restore(w, input), !!c.trace) };
 }
-const WORKFLOW = path.join(__dirname, '..', '..', '..', '..', '..', '.github', 'workflows', 'model-apps-script-tests.yml');
 
 // Node's own fs code makes looks at the disk of its own, which differ between its major versions (Node 20 and 22 on Windows lstat a
 // `\\?\` long form of a temporary file's path that Node 26 does not), so a platform's probes are recorded per Node major version; the
@@ -334,7 +340,7 @@ if (WRITE) {
   const record = parityRecord.readRecord();
   const here = record.platforms[process.platform];
   // A system is taken from the record only whole: one with no cases of its platform, or no looks at the disk of its Node major,
-  // runs every case on the build before the journal - the same decision as CI's fetch step (--needs-base).
+  // runs every case on the build before the journal. All CI cells have records (run-tests.test.js).
   const LIVE = parityRecord.needsBase(record);
   const recordOf = (what) => {
     const { input, observed: { modules, ...observed } } = here.cases[what];
@@ -342,21 +348,13 @@ if (WRITE) {
   };
   const made = {};
   const live = process.env.MODEL_APPS_DATA_FIX_BASE;
-  test('the record is of the build before the journal, by its tree, and holds every case; CI fetches that build only for a system with no entry', () => {
+  test('the record is of the build before the journal, by its tree, and holds every case', () => {
     assert.equal(record.base, BASE_COMMIT);
     assert.equal(record.baseTree, BASE_TREE);
     for (const [platform, { cases, probes: byNode }] of Object.entries(record.platforms)) {
       assert.deepEqual(Object.keys(cases), Object.keys(CASES), `the record of ${platform}`);
       for (const [node, traced] of Object.entries(byNode)) assert.deepEqual(Object.keys(traced), TRACED, `the probes of ${platform} on ${node}`);
     }
-    // The step asks the record first, and fetches BASE_COMMIT only when this system has no entry:
-    //   need=$(node evals/model-apps/suite/scripts/tests/helpers/data-fix-parity-record.js --needs-base)
-    //   case "$need" in recorded) ;; needed) git fetch --no-tags --depth=1 origin <sha> ;; *) exit 1 ;; esac
-    const step = /- name: fetch-data-fix-journal-base\r?\n\s+shell: bash\r?\n\s+run: \|\r?\n((?: {18}.*\r?\n)+)/.exec(fs.readFileSync(WORKFLOW, 'utf8'));
-    assert.ok(step, 'the workflow has the fetch step');
-    const body = step[1].split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    assert.equal(body[0], 'need=$(node evals/model-apps/suite/scripts/tests/helpers/data-fix-parity-record.js --needs-base)');
-    assert.deepEqual(body.slice(-5), ['case "$need" in', 'recorded) ;;', `needed) git fetch --no-tags --depth=1 origin ${BASE_COMMIT} ;;`, '*) exit 1 ;;', 'esac']);
   });
   test('a commit that does not hold the build before the journal\'s tree is refused, and one this clone lacks fails - neither is taken or skipped', () => {
     assert.throws(() => baseBuild('HEAD'), /^Error: commit [0-9a-f]{40} holds tree [0-9a-f]{40}, not the earlier build's tree a3dce305a744aa7211522bab7b460c093fa4bfc0$/);
@@ -372,6 +370,20 @@ if (WRITE) {
     reset(w);
     const linked = observe(link, w, step, true);
     sameTrace(linked.trace, direct.trace);
+  });
+  test('plan ACL read-backs compare across Windows runners without ignoring another file operation', () => {
+    const folder = '<app>/.data-fix/00000000-0000-4000-8000-000000000003';
+    const look = ['lstatSync', folder];
+    const acl = ['statSync', '<system-root>/System32/cacls.exe'];
+    const user = ['statSync', '<system-root>/System32/whoami.exe'];
+    const open = ['openSync', `${folder}/review.txt`];
+    const trace = (...probes) => ({ modules: [], probes });
+    const recorded = trace(look, acl, look, look, look, acl, look, user, open, look, acl, look);
+    // The same lookup can appear a probe earlier, or another guarded read can occur before the next identity lookup.
+    const runner = trace(look, acl, look, look, acl, look, look, acl, look, user, open, look, acl, look);
+    sameTrace(runner, recorded);
+    assert.throws(() => sameTrace(trace(look, acl, look, user, open, look), recorded), /the probes differ/);
+    assert.throws(() => sameTrace(trace(look, acl, look, user, ['openSync', `${folder}/plan.json`], look, acl, look), recorded), /the probes differ/);
   });
   test('an entry printed for the record reads back as that entry through a log\'s prefixes, and merges into the record as committed', () => {
     // The record's first platform and its last Node major, as a system with no entry of that Node major would print it.
@@ -400,14 +412,14 @@ if (WRITE) {
   for (const [what, c] of Object.entries(CASES)) {
     test(`${what} - the same output, exit, requests and bytes as the build before the journal${c.trace ? ', the same modules loaded and looks at the disk' : ''}`, () => {
       // A system with no entry compares against the build before the journal, run here: it FAILS in a clone without BASE_COMMIT, or
-      // with another tree under it (CI fetches it), never skips. Its run is kept for the entry printed below before it is compared.
+      // with another tree under it, never skips. Its run is kept for the entry printed below before it is compared.
       let input;
       let observed;
       if (LIVE) ({ input, observed } = made[what] = recordCase(earlierBuild(), c));
       else ({ input, observed } = recordOf(what));
       const w = world();
       sameRun(what, c, observe(CANDIDATE, w, restore(w, input), !!c.trace), observed);
-      if (live) assert.deepEqual(observe(extractTree(live), w, restore(w, input), !!c.trace), observed, `${what}: the record is what ${live} does`);
+      if (live) assert.deepEqual(comparableRun(observe(extractTree(live), w, restore(w, input), !!c.trace)), comparableRun(observed), `${what}: the record is what ${live} does`);
     });
   }
   if (LIVE) {

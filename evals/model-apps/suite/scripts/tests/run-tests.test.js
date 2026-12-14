@@ -930,6 +930,20 @@ test('the model-apps CI workflow runs the eval job on every system and Node vers
   assert.match(oracles, /^ {18}node-version: \$\{\{ matrix\.node \}\}[ \t]*$/m);
 });
 
+test('every model-apps CI suite cell compares data-fix parity offline', () => {
+  const { readRecord, needsBase } = require('./helpers/data-fix-parity-record.js');
+  const suite = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-scripts');
+  const platforms = { 'ubuntu-latest': 'linux', 'windows-latest': 'win32', 'macos-latest': 'darwin' };
+  const record = readRecord();
+  for (const os of matrixList(suite, 'os')) {
+    assert.ok(platforms[os], `the platform for ${os} is known`);
+    for (const major of matrixList(suite, 'node')) {
+      assert.equal(needsBase(record, platforms[os], `node${major}`), false, `${os} on Node ${major} has a parity record`);
+    }
+  }
+  assert.doesNotMatch(suite, /fetch-data-fix-journal-base/);
+});
+
 // One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
 // (run-tests.js --shard). The parts of a system / Node version cell must be 1 to N of the same N, or a file runs in no job of that cell
 // (or in two), and the POSIX re-run, which is not split, runs once a cell. The lexer-oracle job runs its few files whole, once a Node version.

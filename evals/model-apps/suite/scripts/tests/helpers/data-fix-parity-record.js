@@ -1,7 +1,6 @@
 'use strict';
-// The committed record of what the build before the data fix's batch journal did (../fixtures/data-fix-parity-base.json), read by the
-// parity test (../data-fix-batch-journal-parity.test.js) and by the CI step that fetches that build (fetch-data-fix-journal-base in
-// .github/workflows/model-apps-script-tests.yml).
+// The committed record of what the build before the data fix's batch journal did (../fixtures/data-fix-parity-base.json), read by
+// the parity test (../data-fix-batch-journal-parity.test.js). CI has a record for each cell and does not fetch the earlier build.
 //
 // The earlier build is identified by its TREE (BASE_TREE): that is the fact the record and the test verify. A commit id is only where
 // the tree is fetched from (BASE_COMMIT, a published commit holding it): commit ids are rewritten when a branch is published or a pull
@@ -22,7 +21,7 @@
 // `<system-root>` - and is not printed when it holds this machine's home, working, temporary or checkout folder, its user name or
 // its host name; at most LIMIT characters of JSON are printed.
 //
-//   node scripts/tests/helpers/data-fix-parity-record.js --needs-base   prints `needed` or `recorded` for this system (CI's step)
+//   node scripts/tests/helpers/data-fix-parity-record.js --needs-base   prints `needed` or `recorded` for this system
 //   node scripts/tests/helpers/data-fix-parity-record.js --add <log>... merges every entry printed in the logs into the record
 const crypto = require('node:crypto');
 const fs = require('node:fs');
