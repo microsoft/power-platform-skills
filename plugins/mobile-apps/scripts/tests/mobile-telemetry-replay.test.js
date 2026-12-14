@@ -52,7 +52,8 @@ test('prior event scan reads nested and rotated logs without Dirent path metadat
 
 test('first resolution replays this app across sessions without duplicating logs or replaying twice', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-replay-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  // Resolution starts a detached replay that may still be finishing after the probe is written.
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const configDir = path.join(root, 'config');
   const probe = path.join(root, 'probe.json');
   const env = { ...process.env, PATH: '', POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,

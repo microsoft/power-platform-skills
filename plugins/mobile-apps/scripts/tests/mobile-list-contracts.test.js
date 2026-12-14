@@ -71,7 +71,9 @@ function listHarness(fetchFn, opts) {
     useState(initial) {
       const index = stateIndex++;
       if (!(index in states)) states[index] = initial;
-      return [states[index], value => { states[index] = value; }];
+      return [states[index], value => {
+        states[index] = typeof value === 'function' ? value(states[index]) : value;
+      }];
     },
     useRef(initial) {
       const index = refIndex++;
@@ -137,6 +139,7 @@ test('manual list requests clear busy flags on blur and ignore stale results', a
     let resolve;
     const h = listHarness(() => new Promise(done => { resolve = done; }), { manual: true });
     const blur = h.focus();
+    assert.equal(h.render().loading, false);
     h.render()[action]();
     assert.equal(h.render()[action === 'refetch' ? 'loading' : 'refreshing'], true);
     blur();
@@ -150,6 +153,30 @@ test('manual list requests clear busy flags on blur and ignore stale results', a
     assert.equal(h.render().items.length, 0);
     assert.equal(h.render().loading, false);
     assert.equal(h.render().refreshing, false);
+  }
+});
+
+test('list errors retain loaded rows instead of replacing them with fallback data', async () => {
+  for (const fail of [
+    () => Promise.resolve({ error: { message: 'service error' } }),
+    () => Promise.reject(new Error('service error')),
+  ]) {
+    let fetch = () => Promise.resolve({ data: [{ id: 'loaded' }] });
+    const h = listHarness(() => fetch(), { mockData: [{ id: 'fallback' }] });
+    h.focus();
+    await settle();
+    fetch = fail;
+    h.render().onRefresh();
+    await settle();
+    assert.equal(h.render().items[0].id, 'loaded');
+    assert.equal(h.render().error, 'service error');
+    assert.equal(h.render().refreshing, false);
+
+    const empty = listHarness(fail, { mockData: [{ id: 'fallback' }] });
+    empty.focus();
+    await settle();
+    assert.equal(empty.render().items[0].id, 'fallback');
+    assert.equal(empty.render().error, 'service error');
   }
 });
 

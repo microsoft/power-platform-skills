@@ -20,7 +20,7 @@ interface ServiceResult<T> {
 }
 
 interface UseListDataOptions<T> {
-  /** Fallback data when the service returns an error or empty result */
+  /** Fallback for an empty result or an error before any rows have loaded */
   mockData?: T[];
   /** Skip auto-fetch on focus (useful for dependent queries) */
   manual?: boolean;
@@ -40,7 +40,7 @@ export function useListData<T>(
   opts?: UseListDataOptions<T>,
 ): UseListDataReturn<T> {
   const [items, setItems] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!opts?.manual);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +59,10 @@ export function useListData<T>(
   const load = useCallback(async (isRefresh = false) => {
     if (!focused.current) return;
     const request = ++requestId.current;
+    const useFallbackIfEmpty = () => {
+      const fallback = mockDataRef.current;
+      if (fallback) setItems(current => current.length > 0 ? current : fallback);
+    };
     try {
       if (!isRefresh) setLoading(true);
       setError(null);
@@ -71,7 +75,7 @@ export function useListData<T>(
           ? String((result.error as { message: string }).message)
           : 'Failed to load data';
         setError(msg);
-        if (mockDataRef.current) setItems(mockDataRef.current);
+        useFallbackIfEmpty();
       } else {
         const data = result.data ?? [];
         setItems(data.length > 0 ? data : (mockDataRef.current ?? []));
@@ -79,7 +83,7 @@ export function useListData<T>(
     } catch (e) {
       if (request !== requestId.current || !focused.current) return;
       setError(e instanceof Error ? e.message : 'Unexpected error');
-      if (mockDataRef.current) setItems(mockDataRef.current);
+      useFallbackIfEmpty();
     } finally {
       if (request === requestId.current && focused.current) {
         setLoading(false);

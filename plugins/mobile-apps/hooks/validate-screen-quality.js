@@ -267,7 +267,8 @@ function findEmptyStateAntiPattern(content) {
   for (const match of content.matchAll(guardRe)) {
     // `loading && items.length === 0` and `error && ...` are transient
     // states, unlike an unconditional successful-empty branch.
-    const transient = /^\s*(?:loading|isLoading|error|isError)\s*&&\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*$/.test(match[1]);
+    const transient = /^\s*(?:loading|isLoading|isFetching|isPending|error|isError)\s*&&\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*$/.test(match[1])
+      || /^\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*&&\s*(?:loading|isLoading|isFetching|isPending|error|isError)\s*$/.test(match[1]);
     if (!transient && match.index < content.search(/<FlatList\b/)) {
       violations.push({
         rule: 'empty-state-branched-above-flatlist',

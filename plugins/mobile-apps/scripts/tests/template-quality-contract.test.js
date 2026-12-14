@@ -214,6 +214,7 @@ test('the screen skeleton reuses its data owner without duplicate insets or refr
   assert.doesNotMatch(builder, /Do NOT pair `useQuery` with `useFocusEffect`/);
   assert.match(builder, /`useCursorListData` and `useSourceQuery` do not/);
   assert.match(builder, /invoke its stable `refetch`/);
+  assert.match(builder, /Guard retries and focus refresh with the query's prerequisites/);
   assert.doesNotMatch(builder, /Shared data hooks already manage focus/);
 });
 
@@ -230,6 +231,9 @@ test('quality validator accepts skeleton transient branches but rejects a succes
   const emptyBranch = 'if (data.length === 0) { return <EmptyState />; }';
   assert.strictEqual(check(`${emptyBranch}\n<FlatList />`).length, 1);
   assert.strictEqual(check(skeleton.replace('<FlatList', `${emptyBranch}\n<FlatList`)).length, 1);
+  assert.strictEqual(check('if (data.length === 0 && isFetching) { return <View />; } <FlatList />').length, 0);
+  assert.strictEqual(check('if (isPending && data.length === 0) { return <View />; } <FlatList />').length, 0);
+  assert.strictEqual(check('if (data.length === 0 && !loading) { return <View />; } <FlatList />').length, 1);
   assert.strictEqual(check('if (loading || data.length === 0) { return <View />; } <FlatList />').length, 1);
 });
 
