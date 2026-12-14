@@ -52,7 +52,7 @@ const { loadMore } = useItems(); <FlatList onEndReached={loadMore} />`;
   assert.equal(result.status, 0, result.stderr);
 });
 
-function listHarness(fetchFn) {
+function listHarness(fetchFn, opts) {
   const source = read('shared/samples/src/hooks/useListData.ts');
   // Execute the actual hook body with only its TS annotations removed, using
   // a small hook scheduler so this regression runs on Node 20 without React.
@@ -83,7 +83,7 @@ function listHarness(fetchFn) {
   });
   const render = () => {
     stateIndex = refIndex = 0;
-    return useListData(fetchFn);
+    return useListData(fetchFn, opts);
   };
   render();
   return { render, focus: () => focus() };
@@ -130,6 +130,33 @@ test('blur invalidates pending list work and a current refresh failure preserves
   assert.equal(h.render().items[0].id, 'kept');
   assert.equal(h.render().error, 'refresh failed');
   assert.equal(h.render().refreshing, false);
+});
+
+test('manual list requests clear busy flags on blur and ignore stale results', async () => {
+  for (const action of ['refetch', 'onRefresh']) {
+    let resolve;
+    const h = listHarness(() => new Promise(done => { resolve = done; }), { manual: true });
+    const blur = h.focus();
+    h.render()[action]();
+    assert.equal(h.render()[action === 'refetch' ? 'loading' : 'refreshing'], true);
+    blur();
+    assert.equal(h.render().loading, false);
+    assert.equal(h.render().refreshing, false);
+    h.render().onRefresh();
+    assert.equal(h.render().refreshing, false);
+    h.focus();
+    resolve({ data: [{ id: 'stale' }] });
+    await settle();
+    assert.equal(h.render().items.length, 0);
+    assert.equal(h.render().loading, false);
+    assert.equal(h.render().refreshing, false);
+  }
+});
+
+test('cursor refetch remains stable across query result changes', () => {
+  const source = read('shared/samples/src/hooks/useCursorListData.ts');
+  assert.match(source, /const \{ refetch: refetchQuery \} = cursorQuery/);
+  assert.match(source, /void refetchQuery\(\);\s*\}, \[refetchQuery\]\)/);
 });
 
 test('list examples retain loaded rows on refresh failure', () => {

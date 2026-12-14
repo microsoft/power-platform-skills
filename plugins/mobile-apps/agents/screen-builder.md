@@ -233,7 +233,7 @@ The skeleton already imports and calls the `@/hooks/data` hooks your spec's **Da
 
 - **Lists.** `use<Entity>List()` returns `items`, `loading`, `refreshing`, `error`, `onRefresh`, and `refetch`. For `Pagination: cursor` it also returns `query`, `setQuery`, `loadMore`, `hasNextPage`, and `loadingMore`: bind search to `setQuery` (the source searches, so never wrap a cursor list in `useSearchFilter`), set `onEndReached={hasNextPage ? loadMore : undefined}`, and show a `loadingMore` footer. A bounded list may filter its loaded rows with `useSearchFilter`.
 - **Records and queries.** `use<Entity>(id)` returns `{ item, loading, error, refetch }`, and `item` is `null` when the record does not exist, so give that case its own not-found state. Named reads such as dashboard counts are `use<Entity><Query>(...)` hooks returning `{ data, loading, error, refetch }`.
-- **Freshness.** The hooks own fetching, caching, and invalidation, and every mutation refreshes its entity's queries, so a screen the user returns to already shows the change. Use the hooks as they are: no `useFocusEffect` loaders, no `useQuery`, `useMutation`, `useInfiniteQuery`, or `useQueryClient` for entity data, and no manual invalidation. Wire `refetch` to the error state's retry and `refreshing`/`onRefresh` to pull-to-refresh. Refetch on focus only when the spec's **Refresh trigger** asks for it.
+- **Freshness.** Hooks own fetching, caching, and mutation invalidation. Wire `refetch` to retry and `refreshing`/`onRefresh` to pull-to-refresh. If the spec requires refresh on return, inspect the assigned hook: when it lacks route-focus refresh, use memoized `useFocusEffect` to call its `refetch` once per focus. Do not add a separate loader, query client, or duplicate focus policy.
 - **Mutations.** `use<Entity>Mutations()` returns `saving` plus functions such as `create`, `update`, and `remove`. Each resolves to a `MutationResult` (`{ ok: true, value } | { ok: false, message }`), so branch on it instead of wrapping the call in try/catch:
   ```tsx
   const result = await create(draft);
@@ -388,7 +388,7 @@ Compact specs are expected. Before reporting `NEEDS_CONTEXT`, first check `### S
 - **Surface style** (if present) — `flat` / `subtle-depth` / `strong-cards` / `editorial`. If absent, use the app-level surface treatment from `## Design`.
 - **Restrained or expressive** (if present) — default is `restrained`; only ~1–2 screens per app are tagged `expressive`. If absent, treat as `restrained`.
 - **A11y notes** (if present) — screen-specific a11y on top of the universal checklist. If absent, the universal `accessibility-checklist.md` is sufficient — do not invent extra a11y.
-- **Refresh trigger** (if present) — overrides the default refresh for List screens. If absent, rely on the data hook's own refresh (legacy mode: `useFocusEffect`).
+- **Refresh trigger** (if present) — follow the spec and check whether the assigned hook already owns route-focus refresh; add one focus policy only when needed. If absent, retain the hook's existing refresh behavior.
 
 **Design fields (app-level — read from `## Design` section):**
 - Hero visual principle — the dominant visual treatment across the whole app
@@ -720,7 +720,7 @@ Before writing the TSX, print a brief summary of what you're about to write. Thi
 **Print before starting** (this is the longest step):
 > "→ [<screen_name>] Writing TSX (layout + states + actions). ~10–30 seconds."
 
-Fill `<target_file>` from your spec, preserving the orchestrator's imports and hook calls. This illustrative list uses a data-layer hook beneath native chrome. Legacy mode replaces that hook with the existing bounded `useListData` or cursor hook according to the spec, never a handwritten loader. Other archetypes retain their assigned hook shapes. Hooks own request invalidation/cleanup and focus refresh; keep cached content visible during refresh errors.
+Fill `<target_file>` from your spec, preserving the orchestrator's imports and hook calls. This illustrative list uses a data-layer hook beneath native chrome. Legacy mode replaces that hook with the existing bounded `useListData` or cursor hook according to the spec, never a handwritten loader. Other archetypes retain their assigned hook shapes. Check whether the hook owns route-focus refresh; keep cached content visible during refresh errors.
 
 ```tsx
 import React from 'react';
@@ -1411,7 +1411,7 @@ Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an 
       queryClient.invalidateQueries({ queryKey: ['myData'] });
     }, [queryClient]));
     ```
-- **Focus lifecycle has one owner.** Shared data hooks already manage focus; screens must not duplicate it. For a required manual detail/read path without a shared/query owner, use memoized `useFocusEffect` from `expo-router` and cancel or invalidate pending work in cleanup on blur, dependency change, or unmount ([Expo guidance](https://docs.expo.dev/router/reference/focus-handling/)). An obsolete response must never update current screen state. One-shot subscriptions/timers may still use `useEffect` with cleanup.
+- **Focus lifecycle has one owner.** Check the assigned hook rather than assuming it refreshes on route focus: `useListData` does, while `useCursorListData` and `useSourceQuery` do not. If the spec requires refresh on return and the hook lacks it, use a memoized `useFocusEffect` to invoke its stable `refetch`, not a second loader; do not duplicate an existing focus policy. For a manual read without a shared/query owner, cancel or invalidate pending work in cleanup on blur, dependency change, or unmount ([Expo guidance](https://docs.expo.dev/router/reference/focus-handling/)). An obsolete response must never update current screen state.
 
 - **Create-then-navigate flows pre-generate the Dataverse primary ID — narrow exception only.** Dataverse system-generated IDs are preferred for normal creates. Use a client-generated ID only when the next step needs the new record immediately (detail route, walkaround/stepper, child rows, file/photo upload, or any `router.replace/push` to the created record). NEVER depend on `result.data?.<primaryid>` and NEVER do a post-create `getAll` lookup to rediscover the record — the SDK returns 204 No Content with no record ID. Use `newId()` from `@/utils` and send the value as the primary ID field in the create payload so the app knows the ID before the POST leaves.
   ```tsx

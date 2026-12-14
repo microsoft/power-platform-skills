@@ -202,6 +202,47 @@ test('scanner permission is user-triggered with recovery, and blur unmounts the 
   assert.match(scanner, /\{isFocused \? <CameraView[\s\S]*?\/> : null\}/);
 });
 
+test('scanner rechecks permission on app resume, reports failures and removes its listener', async () => {
+  const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
+  assert.ok(scanner);
+  assert.match(scanner, /\[permission, requestPermission, getPermission\] = useCameraPermissions\(\)/);
+  const body = /React\.useEffect\(\(\) => \{\n(    let active = true;[\s\S]*?)\n  \}, \[getPermission\]\);/.exec(scanner)?.[1];
+  assert.ok(body);
+  let listener;
+  let removed = false;
+  let permission = 'denied';
+  let fail = false;
+  const errors = [];
+  const cleanup = vm.runInNewContext(`(function() {${body}\n})()`, {
+    AppState: { addEventListener: (event, fn) => {
+      assert.equal(event, 'change');
+      listener = fn;
+      return { remove: () => { removed = true; } };
+    } },
+    getPermission: async () => {
+      if (fail) throw new Error('unavailable');
+      permission = 'granted';
+    },
+    setPermissionError: error => errors.push(error),
+  });
+  listener('background');
+  assert.equal(permission, 'denied');
+  listener('active');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(permission, 'granted');
+  assert.equal(errors.at(-1), null);
+  fail = true;
+  listener('active');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(errors.at(-1), /Unable to access camera permissions/);
+  cleanup();
+  assert.equal(removed, true);
+  const count = errors.length;
+  listener('active');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(errors.length, count);
+});
+
 test('image bytes use the modern File API and propagate read errors', async () => {
   const body = /async function readUriAsBase64\(uri: string\): Promise<string> \{([\s\S]*?)\n\}/.exec(camera)?.[1];
   assert.ok(body);

@@ -99,11 +99,14 @@ export function useListData<T>(
       return () => {
         focused.current = false;
         requestId.current += 1;
+        setLoading(false);
+        setRefreshing(false);
       };
     }, [load]),
   );
 
   const onRefresh = useCallback(() => {
+    if (!focused.current) return;
     setRefreshing(true);
     void load(true);
   }, [load]);

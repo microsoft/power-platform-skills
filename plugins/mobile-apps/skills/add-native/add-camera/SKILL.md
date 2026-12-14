@@ -314,7 +314,7 @@ The scanner example uses [SDK 57's `useIsFocused` export](https://docs.expo.dev/
 // Uses expo-camera CameraView. Never throws; permission state is rendered inline.
 
 import React from 'react';
-import { Button, Linking, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { AppState, Button, Linking, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { BarcodeScanningResult, BarcodeType } from 'expo-camera';
@@ -361,7 +361,7 @@ export function BarcodeScannerView({
   overlay,
   children,
 }: BarcodeScannerViewProps) {
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
   const isFocused = useIsFocused();
   const [permissionError, setPermissionError] = React.useState<string | null>(null);
   const scanLockedRef = React.useRef(false);
@@ -380,6 +380,22 @@ export function BarcodeScannerView({
   }
 
   React.useEffect(() => {
+    let active = true;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void getPermission().then(() => {
+        if (active) setPermissionError(null);
+      }).catch(() => {
+        if (active) setPermissionError('Unable to access camera permissions. Retry or check device settings.');
+      });
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [getPermission]);
+
+  React.useEffect(() => {
     if (!paused) {
       scanLockedRef.current = false;
     }
@@ -392,7 +408,7 @@ export function BarcodeScannerView({
   }, [onScanned, paused]);
 
   if (!permission) {
-    return <View style={[styles.fallback, style]}><Text>Checking camera permission...</Text></View>;
+    return <View style={[styles.fallback, style]}><Text accessibilityRole={permissionError ? 'alert' : undefined}>{permissionError ?? 'Checking camera permission...'}</Text></View>;
   }
 
   if (!permission.granted) {
@@ -417,6 +433,7 @@ export function BarcodeScannerView({
         barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handleBarcodeScanned}
       /> : null}
+      {permissionError ? <Text accessibilityRole="alert">{permissionError}</Text> : null}
       {overlay || children ? <View pointerEvents="box-none" style={styles.overlay}>{overlay ?? children}</View> : null}
     </View>
   );

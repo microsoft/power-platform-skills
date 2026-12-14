@@ -33,7 +33,9 @@ function fixture(t) {
     event_stream_name: 'MobileAppsTestEvent',
     disabled: false,
   }));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  // The detached dispatcher can still be finishing retention after its log
+  // appears; Windows can report ENOTEMPTY while cleanup races that work.
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return { root, projectRoot, configDir, ikeyPath };
 }
 

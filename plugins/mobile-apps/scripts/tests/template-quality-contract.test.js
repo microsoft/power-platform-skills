@@ -14,7 +14,7 @@ const {
 const pluginRoot = path.resolve(__dirname, '../..');
 
 function read(relativePath) {
-  return fs.readFileSync(path.join(pluginRoot, relativePath), 'utf8');
+  return fs.readFileSync(path.join(pluginRoot, relativePath), 'utf8').replace(/\r\n?/g, '\n');
 }
 
 test('inset checks allow navigator-owned edges without forcing duplicate screen padding', () => {
@@ -212,6 +212,25 @@ test('the screen skeleton reuses its data owner without duplicate insets or refr
   assert.match(builder, /Do not assume `refetchOnMount` or Query's app-focus defaults/);
   assert.match(builder, /cancel or invalidate pending work in cleanup/);
   assert.doesNotMatch(builder, /Do NOT pair `useQuery` with `useFocusEffect`/);
+  assert.match(builder, /`useCursorListData` and `useSourceQuery` do not/);
+  assert.match(builder, /invoke its stable `refetch`/);
+  assert.doesNotMatch(builder, /Shared data hooks already manage focus/);
+});
+
+test('quality validator accepts skeleton transient branches but rejects a successful empty branch', () => {
+  const source = read('hooks/validate-screen-quality.js');
+  const body = /function findEmptyStateAntiPattern\(content\) \{[\s\S]*?\n\}/.exec(source)?.[0];
+  assert.ok(body);
+  const check = vm.runInNewContext(`(${body})`);
+  const builder = read('agents/screen-builder.md');
+  const start = builder.indexOf('Fill `<target_file>`');
+  const skeleton = builder.slice(start, builder.indexOf('### Adapt the skeleton', start));
+  assert.ok(skeleton.includes('<FlatList'));
+  assert.strictEqual(check(skeleton).length, 0);
+  const emptyBranch = 'if (data.length === 0) { return <EmptyState />; }';
+  assert.strictEqual(check(`${emptyBranch}\n<FlatList />`).length, 1);
+  assert.strictEqual(check(skeleton.replace('<FlatList', `${emptyBranch}\n<FlatList`)).length, 1);
+  assert.strictEqual(check('if (loading || data.length === 0) { return <View />; } <FlatList />').length, 1);
 });
 
 test('SDK 57 route recipes use supported option owners without claiming runtime type filtering', () => {

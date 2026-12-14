@@ -263,17 +263,18 @@ function findEmptyStateAntiPattern(content) {
   if (!/<FlatList\b/.test(content)) return violations;
   // Is there a guard like `if (...length === 0)` or `if (... .length < 1)` that
   // returns an EmptyState (or any JSX containing EmptyState/empty state)?
-  const guardRe = /if\s*\([^)]*\.length\s*(===|==|<)\s*[01]\s*\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b/g;
-  if (guardRe.test(content)) {
-    // Confirm the FlatList appears AFTER the guard (i.e. unreachable when empty).
-    const flatIdx = content.search(/<FlatList\b/);
-    const guardIdx = content.search(/if\s*\([^)]*\.length\s*(===|==|<)\s*[01]\s*\)/);
-    if (guardIdx >= 0 && flatIdx >= 0 && guardIdx < flatIdx) {
+  const guardRe = /if\s*\(([^)]*\.length\s*(?:===|==|<)\s*[01][^)]*)\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b/g;
+  for (const match of content.matchAll(guardRe)) {
+    // `loading && items.length === 0` and `error && ...` are transient
+    // states, unlike an unconditional successful-empty branch.
+    const transient = /^\s*(?:loading|isLoading|error|isError)\s*&&\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*$/.test(match[1]);
+    if (!transient && match.index < content.search(/<FlatList\b/)) {
       violations.push({
         rule: 'empty-state-branched-above-flatlist',
         match: `if (...length === 0) return <Empty/> ... <FlatList/>`,
         fix: `Move the empty state INTO FlatList's \`ListEmptyComponent\` prop. Branching above the FlatList kills pull-to-refresh on empty lists — users can't reload after a failed first fetch. Pattern: <FlatList ... ListEmptyComponent={<EmptyState .../>} />`,
       });
+      break;
     }
   }
   return violations;
