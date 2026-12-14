@@ -231,6 +231,33 @@ test('human-review items: content overload is major, monotony and mobile navigat
   assert.match(item('J-05').trigger, /form controls/);
 });
 
+test('site-wide: spacing and font-size sprawl count as major on 60% of pages (at least 3); DS-01 is not added on top', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const cat = loadCatalog();
+  for (const id of ['TYP-08', 'LAY-01']) assert.deepEqual(cat.issues.find((i) => i.id === id).siteWide, { minShare: 0.6, minPages: 3, severity: 'major' });
+  const sprawl = (p) => { p.viewports.desktop.spacing = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [String(i * 4 + 6), 1])); p.viewports.desktop.textBlocks = Array.from({ length: 12 }, (_, i) => ({ ...p.viewports.desktop.textBlocks[0], fontSize: 14 + i })); };
+  const pages = (n, bad) => Array.from({ length: n }, (_, i) => page((p) => { p.route = i ? `/p${i}` : '/'; if (i < bad) sprawl(p); }));
+  const grade = (n, bad, extra = {}) => {
+    const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: pages(n, bad) };
+    const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+    const judged = { candidates: {}, pages: Object.fromEntries(evidence.pages.map((p) => [p.route, { ...pass, ...extra }])) };
+    return buildGrade(evidence, judged, {});
+  };
+  const wide = grade(5, 3);
+  for (const k of ['LAY-01', 'TYP-08']) {
+    const i = wide.issues.find((x) => x.key === k);
+    assert.equal(i.severity, 'major', `${k} on 3 of 5 pages`);
+    assert.deepEqual(i.siteWide, { found: 3, total: 5 });
+    assert.match(i.summaries[0].text, /Found on 3 of 5 pages/);
+  }
+  assert.equal(grade(5, 2).issues.find((x) => x.key === 'LAY-01').severity, 'minor', '2 of 5 pages is not site-wide');
+  assert.equal(grade(2, 2).issues.find((x) => x.key === 'LAY-01').severity, 'minor', 'fewer than 3 pages is never site-wide');
+  const fail = { result: 'fail', evidence: 'Two button styles.', screenshot: 'shots/home-desktop-full.jpg' };
+  assert.ok(!grade(5, 3, { 'J-05': fail }).issues.some((i) => i.key === 'DS-01'), 'two site-wide majors already count the missing system');
+  assert.ok(grade(5, 2, { 'J-05': fail }).issues.some((i) => i.key === 'DS-01'), 'scattered consistency problems still add DS-01');
+});
+
 test('DS-01 is derived from three or more confirmed consistency issues and adds one major on top of them', () => {
   const { page } = require('./design-grade-synthetic');
   const { buildGrade, derivedIssues } = require('../lib/design-grade/grade');
@@ -247,11 +274,20 @@ test('DS-01 is derived from three or more confirmed consistency issues and adds 
   assert.deepEqual(three[0].derivedFrom, ['LAY-01', 'TYP-08', 'J-04']);
   assert.equal(three[0].severity, 'major');
   assert.deepEqual(derivedIssues([mk('LAY-01'), mk('TYP-08'), mk('J-04')], 'first-impression'), [], 'profiles without scores skip derived items');
+  // A judged item counts only when it recurs on 2 or more pages: one odd component is not a missing design system.
+  const judgedOn = (key, routes) => ({ ...mk(key), detection: 'judgment', routes });
+  assert.equal(ds.judgedMinPages, 2);
+  assert.deepEqual(derivedIssues([mk('LAY-01'), mk('TYP-08'), judgedOn('J-05', ['/officer (Officer)'])]), [], 'J-05 on one page does not make DS-01');
+  assert.deepEqual(derivedIssues([mk('LAY-01'), mk('TYP-08'), judgedOn('J-05', ['/ (Visitor)', '/ (Reviewer)'])]), [], 'one page seen by two users is still one page');
+  assert.equal(derivedIssues([mk('LAY-01'), mk('TYP-08'), judgedOn('J-05', ['/', '/cases'])]).length, 1, 'J-05 on two pages counts');
 
-  const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [page()] };
+  const evidence = { baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [page(), page((p) => { p.route = '/about'; })] };
   const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
   const fail = (t) => ({ result: 'fail', evidence: t, screenshot: 'shots/home-desktop-full.jpg' });
-  const judged = { candidates: {}, pages: { '/': { ...pass, 'J-04': fail('Uneven gaps.'), 'J-05': fail('Two button styles.'), 'J-10': fail('Mixed icon styles.') } } };
+  const fails = { 'J-04': fail('Uneven gaps.'), 'J-05': fail('Two button styles.'), 'J-10': fail('Mixed icon styles.') };
+  const onePage = buildGrade(evidence, { candidates: {}, pages: { '/': { ...pass, ...fails }, '/about': pass } }, {});
+  assert.ok(!onePage.issues.some((i) => i.key === 'DS-01'), 'judged fails on a single page do not make DS-01');
+  const judged = { candidates: {}, pages: { '/': { ...pass, ...fails }, '/about': { ...pass, ...fails } } };
   const g = buildGrade(evidence, judged, {});
   const d = g.issues.find((i) => i.key === 'DS-01');
   assert.ok(d, 'derived issue is reported');

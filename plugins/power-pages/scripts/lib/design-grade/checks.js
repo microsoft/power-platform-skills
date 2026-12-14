@@ -293,6 +293,18 @@ function checkPage(page, ctx) {
     });
   }
 
+  // INT-05 abrupt state changes
+  const hv = page.hover;
+  // A page with no transition or animation at all is AES-04; INT-05 is for pages that have motion but not on their controls.
+  const anyMotion = (d.motion.transitionEls || 0) > 0 || (d.motion.animationEls || 0) > 0;
+  if (anyMotion && hv && !hv.error && (hv.changed || 0) >= 2 && (hv.abrupt || []).length >= hv.changed / 2) {
+    add('INT-05', {
+      viewports: ['desktop'],
+      summary: `${hv.abrupt.length} of ${hv.changed} sampled buttons change on hover with no transition.`,
+      instances: hv.abrupt.map((s) => ({ selector: s, detail: 'hover change is instant (no CSS transition)' })),
+    });
+  }
+
   // INT-02 dead links
   // Evidence may carry a precomputed `dead` flag (for example when hrefs are redacted); otherwise it is derived from href.
   const dead = (d.links || []).filter((l) => (typeof l.dead === 'boolean' ? l.dead : l.href !== null && (l.href.trim() === '' || l.href.trim() === '#' || /^javascript:/i.test(l.href.trim()))));
@@ -389,6 +401,15 @@ function checkPage(page, ctx) {
   // TYP-08 font-size sprawl
   const sizes = [...new Set(d.textBlocks.map((b) => Math.round(b.fontSize * 2) / 2))].sort((a, b) => a - b);
   if (sizes.length > 10) add('TYP-08', { viewports: ['desktop'], summary: `${sizes.length} distinct font sizes: ${sizes.join(', ')}px.`, metrics: { sizes } });
+
+  // TYP-10 in-between font sizes in the body range (fluid heading sizes are not counted)
+  const inBetween = {};
+  for (const b of d.textBlocks) if (b.fontSize <= 16 && Math.abs(b.fontSize - Math.round(b.fontSize)) >= 0.1) inBetween[b.fontSize] = (inBetween[b.fontSize] || 0) + 1;
+  const odd = Object.keys(inBetween).map(Number).sort((a, b) => a - b);
+  if (odd.length >= 2) {
+    add('TYP-10', { viewports: ['desktop'], summary: `${odd.length} text sizes of 16px or less are not whole pixels: ${odd.join(', ')}px.`, metrics: { sizes: odd },
+      instances: d.textBlocks.filter((b) => inBetween[b.fontSize]).slice(0, 6).map((b) => ({ selector: b.selector, detail: `${b.fontSize}px "${b.text.slice(0, 40)}"` })) });
+  }
 
   // CLR-01 palette sprawl
   const entries = Object.entries(d.colors || {}).map(([k, count]) => ({ key: k, count, color: parseColor(k) })).filter((e) => e.color && isChromatic(e.color));
@@ -547,16 +568,35 @@ function siteChecks(evidence) {
     const known = new Set([...Object.keys(crawled), ...listed.map((p) => p.path || p.route)]);
     const inbound = {};
     for (const rec of Object.values(crawled)) for (const l of rec.links || []) (inbound[l] = inbound[l] || []).push(rec.path);
-    // Main navigation used on most pages, to compare each page against.
-    const navSets = Object.values(crawled).filter((r) => !r.error && !r.redirectedTo && (r.nav || []).length).map((r) => r.nav);
+    // Main navigation used on most pages, to compare each page against. A page leaves its own link out of the crawl,
+    // so a page that is a menu item elsewhere is added back to its own menu before comparing.
+    const menuItems = new Set(Object.values(crawled).flatMap((r) => r.nav || []));
+    const menuOf = (r) => [...new Set([...(r.nav || []), ...(menuItems.has(r.path) ? [r.path] : [])])].sort();
+    const navSets = Object.values(crawled).filter((r) => !r.error && !r.redirectedTo && (r.nav || []).length).map(menuOf);
     const counts = {};
     for (const set of navSets) counts[set.join('|')] = (counts[set.join('|')] || 0) + 1;
     const usual = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     const usualNav = usual && usual[1] >= 2 ? usual[0].split('|') : null;
+    const navDiff = (path, rec, route) => {
+      if (!usualNav || rec.error || rec.redirectedTo) return;
+      const mine = new Set(menuOf(rec));
+      const missing = usualNav.filter((l) => !mine.has(l));
+      const extra = [...mine].filter((l) => !usualNav.includes(l));
+      if (!missing.length && !extra.length) return;
+      const name = (l) => (l.startsWith('#') ? `the link to the "${l}" section` : `the link to ${l}`);
+      add('NAV-04', route, {
+        summary: `The navigation on ${path} differs from the other pages${missing.length ? `: it is missing ${missing.map(name).join(', ')}` : ''}${extra.length ? `${missing.length ? ', and' : ':'} only this page has ${extra.map(name).join(', ')}` : ''}.`,
+        instances: [...missing.map((l) => ({ selector: l, detail: 'missing from this page\'s navigation' })), ...extra.map((l) => ({ selector: l, detail: 'only on this page\'s navigation' }))],
+      });
+    };
     for (const p of listed) {
       const path = p.path || p.route;
-      if (path === '/' || path === nav.start) continue;
       const rec = crawled[path];
+      // The home page is compared with the other pages' menu, so an item that only home shows is found.
+      if (path === '/' || path === nav.start) {
+        if (rec) navDiff(path, rec, p.route);
+        continue;
+      }
       if (!rec) {
         if (!nav.truncated && !(inbound[path] || []).length) {
           add('NAV-01', p.route, { summary: `No link on the ${Object.keys(crawled).length} pages reachable from the home page leads to ${path}.`, instances: [{ selector: path, detail: 'not linked from any page reachable from home' }] });
@@ -570,17 +610,7 @@ function siteChecks(evidence) {
       if (parents.length && !parents.some((a) => (rec.links || []).includes(a))) {
         add('NAV-03', p.route, { summary: `${path} has no link back to ${parents[parents.length - 1]}.`, instances: [{ selector: path, detail: `no link to ${parents.join(' or ')}` }] });
       }
-      if (usualNav && !rec.error && !rec.redirectedTo) {
-        const mine = new Set(rec.nav || []);
-        const missing = usualNav.filter((l) => l !== path && !mine.has(l));
-        const extra = [...mine].filter((l) => !usualNav.includes(l));
-        if (missing.length || extra.length) {
-          add('NAV-04', p.route, {
-            summary: `The navigation on ${path} differs from the other pages${missing.length ? `: missing ${missing.join(', ')}` : ''}${extra.length ? `${missing.length ? ';' : ':'} extra ${extra.join(', ')}` : ''}.`,
-            instances: [...missing.map((l) => ({ selector: l, detail: 'missing from this page\'s navigation' })), ...extra.map((l) => ({ selector: l, detail: 'only on this page\'s navigation' }))],
-          });
-        }
-      }
+      navDiff(path, rec, p.route);
     }
   }
 

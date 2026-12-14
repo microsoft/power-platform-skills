@@ -9,7 +9,11 @@ const MAX_PAGES = 30;
 const LINK_SCRIPT = `(() => {
   const nav = 'header, nav, [role="navigation"], [role="banner"]';
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  return [...document.querySelectorAll('a[href]')].filter(visible).map((a) => ({ href: a.href, inNav: !!a.closest(nav), text: (a.innerText || a.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 60) }));
+  return [...document.querySelectorAll('a[href]')].filter(visible).map((a) => {
+    const raw = a.getAttribute('href') || '';
+    const section = /^#[^/]/.test(raw) ? raw : null;
+    return { href: a.href, section, inNav: !!a.closest(nav), text: (a.innerText || a.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().slice(0, 60) };
+  });
 })()`;
 
 // Same-site path of a link, or null for other sites, downloads, mail, and in-page anchors.
@@ -62,6 +66,12 @@ async function crawlSite({ openPage, baseUrl, setup = [], start = '/', max = MAX
         if (landed && !samePath(landed, path)) record.redirectedTo = landed;
         const links = await stableLinks(page);
         for (const l of links) {
+          // A menu link to a section of the same page (for example "How it works" -> #how-it-works) is a menu item too:
+          // it is keyed by the section alone, so the same link on every page compares equal. It is not a page to crawl.
+          if (l.section) {
+            if (l.inNav && !record.nav.includes(l.section)) record.nav.push(l.section);
+            continue;
+          }
           const p = sitePath(l.href, origin);
           if (!p || p === path) continue;
           if (!record.links.includes(p)) record.links.push(p);

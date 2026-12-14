@@ -100,19 +100,20 @@ Three scored categories cover the ten design areas the plugin's critique rubric 
 
 | Category | The visitor's question | Sub-dimensions (checklist items) |
 |---|---|---|
-| **Message & Persuasion** | Do I understand it, believe it, and want to act? | First impression & clarity (3) · Attention & hierarchy (3) · Narrative & page flow (2) · Copy & value communication (5) · Trust & proof (3) |
-| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (19) · Responsive & accessible design (23) · Interaction & motion craft (4) |
-| **Visual Craft & Brand** | Does it look deliberate, polished, and like *this* organization? | Brand & visual coherence (17) · Detail & memorable finish (13) |
+| **Message & Persuasion** | Do I understand it, believe it, and want to act? | First impression & clarity (3) · Attention & hierarchy (3) · Narrative & page flow (2) · Copy & value communication (6) · Trust & proof (3) |
+| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (20) · Responsive & accessible design (23) · Interaction & motion craft (5) |
+| **Visual Craft & Brand** | Does it look deliberate, polished, and like *this* organization? | Brand & visual coherence (18) · Detail & memorable finish (13) |
 
-The catalog (v2.5.0) has **92 items**: 60 **measured** items with fixed thresholds, 31 **judgment** items
-(`J-01`…`J-31`; J-30 and J-31 are answered once per task), each with a trigger, a PASS example, and a FAIL example, and 1 **derived** item (`DS-01`) that the
+The catalog (v2.7.0) has **96 items**: 62 **measured** items with fixed thresholds, 33 **judgment** items
+(`J-01`…`J-33`; J-30 to J-32 are answered once per task), each with a trigger, a PASS example, and a FAIL example, and 1 **derived** item (`DS-01`) that the
 grader counts from other findings. Every item also has an `impact` line: what a visitor experiences, in plain words.
 The report and the chat summary lead with it, so people who are not designers or accessibility specialists can judge
 the issue.
 
 Form pages are judged on their own terms: the first-screen call-to-action items (J-02, J-15) apply to landing, home,
 and marketing pages, while J-25 checks that a form's submit button is the single primary action, placed directly after
-the fields it submits. A submit button below the first screen is not a failure.
+the fields it submits. A submit button below the first screen is not a failure. J-25 also covers forms inside workspace
+and dashboard pages, and fails when two or more buttons on the same screen get the primary, filled treatment.
 
 Mobile layout is split by severity so a borderline call cannot flip the verdict: J-06 (major, gate G5) fails only on
 concrete breakage, meaning content cut off, overlapping or unreadable, the headline pushed off the first mobile screen, or
@@ -126,13 +127,27 @@ Two designers reviewed the issues raised on two generated sites. Their feedback 
 | Feedback | Change |
 |---|---|
 | 14px body text is fine; 12px is the minimum for small text | TYP-03 now flags desktop body text below **14px** (was 16px). RES-05 is **minor** for mobile paragraphs of 12-14px and **major** below 12px. |
-| Color, spacing, and type-size inconsistency matters more than single minor issues suggest | **DS-01 "No consistent design system"** (major, derived): counted when 3 or more of TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10 are found. The individual items stay minor. |
+| Color, spacing, and type-size inconsistency matters more than single minor issues suggest | **DS-01 "No consistent design system"** (major, derived): counted when 3 or more of TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10 are found; a judgment item counts only when it fails on at least 2 different pages, because one off-style component is J-05 on its own. The individual items stay minor. |
 | Too much text: eyebrow labels, badges, repeated notices and descriptions | **J-27 "Content overload"** (major). |
 | Pages are monotonous; all information looks the same | **J-28 "Visually monotonous pages"** (minor). |
 | Mobile navigation should collapse into a menu | **J-29 "Mobile navigation is not compact"** (minor). |
 | Form controls must follow the design language | J-05 now covers inputs, selects, and dropdowns left in default browser styling. |
 | Some issues were too technical to judge (landmarks, layout shift) | Every item has a plain `impact` line; PRF-01's evidence says that content moves while the page loads. |
 | The preview toolbar distorted the evaluation and the review | `exclude` selectors hide development tooling before anything is measured. |
+
+### Changes from the second round of review (v2.6.0, v2.7.0)
+
+| Feedback | Change |
+|---|---|
+| A task that finishes can still be broken: a wizard that leaves its steps, a job split across paths | **J-32 "Task flow is broken or split up"** (major), judged per task. |
+| Two primary-styled buttons on a workspace page | J-25 also covers forms in workspace and dashboard pages, and two or more primary buttons on one screen. |
+| A menu item that disappears on other pages | The navigation map records menu links to sections of a page; NAV-04 compares the home page too. |
+| "No consistent design system" fired on one off-style component | DS-01 counts a judgment item only when it fails on 2 or more pages. |
+| Spacing and font-size sprawl should be major | TYP-08 and LAY-01 count as **major** when found on at least 60% of the evaluated pages (and at least 3); DS-01 is then not added on top, so the same cause is not counted twice. |
+| Round off font sizes; stay away from half-pixel sizes | **TYP-10 "Font sizes that are not whole pixels"** (minor): two or more in-between sizes of 16px or less. |
+| Add meaningful, subtle micro-interactions | **INT-05 "Controls change state abruptly"** (minor): most buttons that change on hover do so with no transition. AES-04 still covers a site with no motion at all. |
+| Do a copy audit; task pages should not read like a story | **J-33 "Copy in the wrong voice, or internal wording shown"** (minor), and J-11's fix suggests a full copy audit. |
+| Mobile form actions, cramped layouts, and the mobile menu should be major | Not changed yet: reviewers disagree (one rated the mobile menu minor). |
 
 ### Severity and critical gates
 
@@ -208,10 +223,11 @@ Beyond single pages, a run can cover how different users move through the site.
 | FLOW-03 | After a task, the browser's Back button stays put, shows a blank page, or errors | minor |
 | J-30 | Judged per task: the next step is hard to find on some screen | minor |
 | J-31 | Judged per task: no clear confirmation (or a useless error) when the task ends | major |
+| J-32 | Judged per task: the flow breaks or is split up even though the task finished: a wizard step leaves for an unrelated page, a step is never reached, no Back on a multi-step form, or one job split across separate buttons and pages | major |
 | NAV-01 | An evaluated page is not linked from any page reachable from home | major |
 | NAV-02 | A page is more than 3 clicks from home | minor |
 | NAV-03 | A detail page (for example `/cases/123`) has no link back to its parent (`/cases`) | minor |
-| NAV-04 | A page's navigation links differ from the navigation most pages share | minor |
+| NAV-04 | A page's navigation links differ from the navigation most pages share, including the home page and menu links to a section of the page (for example a "How it works" item only the home page shows) | minor |
 | LAY-04 | The page heading or main navigation sits in a different place than on most pages (desktop) | minor |
 
 The navigation checks run per user, so a staff page is not "unreachable" because visitors cannot see it. A task whose

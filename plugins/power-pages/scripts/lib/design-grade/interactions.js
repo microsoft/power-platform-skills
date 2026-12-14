@@ -133,11 +133,14 @@ async function hoverCheck(page) {
       await page.waitForTimeout(260);
       const after = await snap(HOVER_PROPS);
       const desc = await loc.evaluate((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + [...el.classList].slice(0, 2).map((c) => '.' + c).join('') + ` "${(el.innerText || '').trim().slice(0, 30)}"`);
-      results.push({ selector: desc, changed: before !== after });
+      // Whether the hover change is animated: a non-zero transition on the element itself.
+      const animated = await loc.evaluate((el) => { const s = getComputedStyle(el); return s.transitionProperty !== 'none' && s.transitionDuration.split(',').some((d) => parseFloat(d) > 0); });
+      results.push({ selector: desc, changed: before !== after, animated });
     } catch (_) { /* element detached or covered — skip */ }
   }
   await page.mouse.move(1, 1);
-  return { sampled: results.length, noFeedback: results.filter((r) => !r.changed).map((r) => r.selector) };
+  const changed = results.filter((r) => r.changed);
+  return { sampled: results.length, noFeedback: results.filter((r) => !r.changed).map((r) => r.selector), changed: changed.length, abrupt: changed.filter((r) => !r.animated).map((r) => r.selector) };
 }
 
 // Run on a page loaded in a context with reducedMotion: 'reduce'.

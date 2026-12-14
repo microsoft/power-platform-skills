@@ -2,7 +2,7 @@
 
 // Builds grade.json from evidence.json (+ judgments.json). Pure apart from file I/O in the CLI wrapper.
 
-const { loadCatalog, judgmentIds, flowJudgmentIds, measuredAllowed, profileOf, maxSeverity } = require('./catalog');
+const { loadCatalog, judgmentIds, flowJudgmentIds, measuredAllowed, profileOf, maxSeverity, severityRank } = require('./catalog');
 const { runChecks } = require('./checks');
 const { scoreAll, rankIssues } = require('./scoring');
 const { buildAccessibility } = require('./accessibility');
@@ -163,6 +163,23 @@ function mergeAcrossPages(issues) {
   return [...map.values()];
 }
 
+// A measured item with `siteWide` in the catalog (for example LAY-01) counts at a higher severity when it is found on
+// most of the evaluated pages: then it is a site-wide problem, not a local one. Pages are counted by path, so a page
+// evaluated as several users counts once.
+function siteWide(issues, pages) {
+  const cat = loadCatalog();
+  const pathOf = (r) => r.replace(/ \([^)]*\)$/, '');
+  const total = new Set(pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error).map((p) => pathOf(p.route))).size;
+  return issues.map((i) => {
+    const rule = (cat.byId.get(i.id) || {}).siteWide;
+    if (!rule || !total) return i;
+    const found = new Set(i.routes.map(pathOf)).size;
+    if (found < rule.minPages || found / total < rule.minShare || severityRank(i.severity) <= severityRank(rule.severity)) return i;
+    return { ...i, severity: rule.severity, siteWide: { found, total },
+      summaries: [{ route: 'Site-wide', text: `Found on ${found} of ${total} pages, so it is a site-wide problem and counts as ${rule.severity}.` }, ...i.summaries] };
+  });
+}
+
 // Derived items (for example DS-01) summarize a pattern across other confirmed issues on the site. They are added
 // on top of the issues they are derived from, and only in profiles that produce scores.
 function derivedIssues(issues, profile = 'full') {
@@ -170,8 +187,14 @@ function derivedIssues(issues, profile = 'full') {
   if (!profileOf(profile).scores) return [];
   const out = [];
   for (const d of cat.issues.filter((x) => x.detection === 'derived')) {
-    const hits = issues.filter((i) => !i.uncatalogued && d.derivedFrom.includes(i.id));
+    // A judged item counts only when it recurs on several pages: one off-style component is not a missing system.
+    const pagesOf = (i) => new Set((i.routes || []).map((r) => r.replace(/ \([^)]*\)$/, ''))).size;
+    const hits = issues.filter((i) => !i.uncatalogued && d.derivedFrom.includes(i.id)
+      && !(i.detection === 'judgment' && d.judgedMinPages && pagesOf(i) < d.judgedMinPages));
     if (hits.length < d.minCount) continue;
+    // When 2 or more of these checks already count as major because they are site-wide, the missing design system is
+    // already counted; adding DS-01 on top would count the same cause again.
+    if (hits.filter((h) => h.siteWide).length >= 2) continue;
     const routes = [...new Set(hits.flatMap((h) => h.routes))].sort();
     out.push({
       key: d.id, id: d.id, variant: null, dimension: d.dimension, category: cat.dimToCategory[d.dimension], detection: 'derived',
@@ -211,7 +234,7 @@ function buildGrade(evidence, judgments, opts = {}) {
   const isDismissed = (i) => i.detection === 'auto' && decisions[i.key] && decisions[i.key].decision === 'dismiss';
   const dismissed = mergedAll.filter(isDismissed).sort((a, b) => a.key.localeCompare(b.key))
     .map((i) => ({ key: i.key, title: i.title, severity: i.severity, gate: i.gate, routes: i.routes, reason: decisions[i.key].reason }));
-  const kept = mergedAll.filter((i) => !isDismissed(i));
+  const kept = siteWide(mergedAll.filter((i) => !isDismissed(i)), scoped.pages);
   const platform = profileOf(profile).scores ? platformIssues(opts.platformFit).map((i) => ({ ...i, category: cat.dimToCategory[i.dimension] })) : [];
   const ranked = rankIssues(kept.concat(derivedIssues(kept, profile), platform));
   const graded = scoped.pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error);

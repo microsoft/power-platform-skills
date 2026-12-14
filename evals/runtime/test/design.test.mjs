@@ -66,7 +66,7 @@ test('judge prompts carry the closed checklist, measured candidates, and screens
   const evidence = { pages: [{ route: '/', screenshots: { desktop: { fold: 'design/home-desktop-fold.jpg', full: 'design/home-desktop-full.jpg' } } }] };
   const { systemMessage, userMessage } = judgeMessages({ evidence, candidates: [] });
   const body = JSON.parse(userMessage);
-  assert.equal(body.judgmentItems.length, 29);
+  assert.equal(body.judgmentItems.length, 30);
   assert.ok(body.judgmentItems.every(i => i.failOnlyIf && i.passExample && i.failExample));
   assert.deepEqual(body.screenshots.map(s => s.file), ['design/home-desktop-fold.jpg', 'design/home-desktop-full.jpg']);
   assert.match(systemMessage, /never assign scores or severities/);
@@ -159,6 +159,26 @@ test('the keyboard, reflow, text-spacing, and field-contrast probes catch what a
   assert.match(result.evidence, /accessibility: no critical or serious WCAG 2\.2 AA finding: .*2\.1\.2 keyboard-trap \(critical\)/);
 });
 
+test('the hover probe records which buttons change state instantly and which animate the change', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const { hoverCheck } = createRequire(import.meta.url)('../../../plugins/power-pages/scripts/lib/design-grade/interactions.js');
+  const style = '.b{padding:10px 16px;background:#0a5;color:#fff;border:0}.b:hover{background:#063}.smooth{transition:background-color .15s ease}';
+  const workDir = await reactSite(t, `<main><style>{${JSON.stringify(style)}}</style><h1>Contoso Repairs</h1><button className="b smooth">Book a repair</button> <button className="b">Track a repair</button> <button className="b">Call us</button></main>`);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.goto('https://eval.invalid/');
+  const hover = await hoverCheck(page);
+  assert.equal(hover.changed, 3, JSON.stringify(hover));
+  assert.equal(hover.abrupt.length, 2, JSON.stringify(hover));
+  assert.ok(hover.abrupt.every(s => !/Book a repair/.test(s)), 'the button with a transition is not abrupt');
+});
+
 const fitContract = (platformFit) => ({ site: { root: 'site', routes: [{ path: '/', requiredText: ['Contoso Repairs'] }], platformFit } });
 const caseSlot = `<main><h1>Contoso Repairs</h1>{/* POWERPAGES:AI-SLOT kind=data-summarization */}<p>Track your repair.</p></main>`;
 const planWithPick = '<!doctype html><html lang="en"><head><title>Plan</title></head><body><h1>Plan</h1><p>Repair detail page. Reserved slot for an AI summary card; populated later by /add-ai-webapi.</p></body></html>';
@@ -196,9 +216,9 @@ async function supportSite(t) {
   await writeFile(path.join(site, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contoso Support</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>');
   await writeFile(path.join(site, 'src/main.jsx'), `import { createContext, useContext, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 const User = createContext(null);
-const Nav = () => { const [user] = useContext(User); return <nav aria-label="Main"><Link to="/">Home</Link> <Link to="/cases">Cases</Link>{user === 'staff' && <> <Link to="/queue">Staff queue</Link></>}</nav>; };
+const Nav = () => { const [user] = useContext(User); const { pathname } = useLocation(); return <nav aria-label="Main"><Link to="/">Home</Link> <Link to="/cases">Cases</Link>{pathname === '/' && <> <a href="#how">How it works</a></>}{user === 'staff' && <> <Link to="/queue">Staff queue</Link></>}</nav>; };
 const PreviewBar = () => { const [user, setUser] = useContext(User); const go = useNavigate(); return <div className="preview-bar"><label>Preview user <select value={user} onChange={e => { setUser(e.target.value); go('/'); }}><option value="visitor">Visitor</option><option value="staff">Staff</option></select></label></div>; };
 const Shell = ({ children }) => <><PreviewBar /><header><Nav /></header><main>{children}</main></>;
 const Home = () => <Shell><h1>Contoso Support</h1><Link to="/cases/new">Submit a case</Link></Shell>;
@@ -252,6 +272,8 @@ test('tasks are walked step by step in a real browser: a working task completes,
   const map = await crawlSite({ openPage: () => ctx.newPage(), baseUrl: 'https://eval.invalid' });
   assert.deepEqual(Object.keys(map.pages).sort(), ['/', '/cases', '/cases/CS-1', '/cases/new']);
   assert.deepEqual(map.pages['/cases'].nav, ['/']);
+  assert.deepEqual(map.pages['/'].nav, ['#how', '/cases'], 'a menu link to a section of the page is a menu item, not a page');
+  assert.ok(!map.pages['/#how'], 'section links are not crawled');
   assert.equal(map.pages['/cases/CS-1'].depth, 2);
   assert.deepEqual(map.pages['/cases/CS-1'].links, [], 'the late case list was read once it loaded');
 
@@ -277,7 +299,7 @@ test('tasks are walked step by step in a real browser: a working task completes,
   assert.equal(await hidden.locator('.preview-bar').isVisible(), false, 'the preview bar stays hidden outside setup');
 });
 
-test('the design grade maps navigation: an unlinked page and a detail page without a way back are found', { timeout: 300_000 }, async t => {
+test('the design grade maps navigation: an unlinked page, a detail page without a way back, and a home-only menu item are found', { timeout: 300_000 }, async t => {
   const workDir = await supportSite(t);
   const evidenceDir = path.join(workDir, 'evidence');
   const routes = ['/', '/cases', '/cases/CS-1', '/orphan'].map(p => ({ path: p, requiredText: [] }));
@@ -288,4 +310,7 @@ test('the design grade maps navigation: an unlinked page and a detail page witho
   const found = grade.issues.map(i => `${i.key} ${i.routes.join(',')}`);
   assert.ok(found.includes('NAV-01 /orphan'), found.join('\n'));
   assert.ok(found.includes('NAV-03 /cases/CS-1'), found.join('\n'));
+  const menu = grade.issues.find(i => i.key === 'NAV-04');
+  assert.ok(menu && menu.routes.includes('/'), found.join('\n'));
+  assert.match(menu.summaries.map(x => x.text).join(' '), /the link to the "#how" section/, 'a menu item only the home page shows is found');
 });

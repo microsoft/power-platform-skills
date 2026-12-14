@@ -17,14 +17,16 @@ const NAV = ['/', '/cases', '/help'];
 
 test('catalog: the new items exist with plain impact lines, and task items are answered per task, not per page', () => {
   const cat = loadCatalog();
-  for (const id of ['NAV-01', 'NAV-02', 'NAV-03', 'NAV-04', 'LAY-04', 'FLOW-01', 'FLOW-02', 'FLOW-03', 'J-30', 'J-31']) {
+  for (const id of ['NAV-01', 'NAV-02', 'NAV-03', 'NAV-04', 'LAY-04', 'FLOW-01', 'FLOW-02', 'FLOW-03', 'J-30', 'J-31', 'J-32']) {
     const i = cat.byId.get(id);
     assert.ok(i && i.impact && i.fix.length, id);
   }
   assert.equal(cat.byId.get('FLOW-01').severity, 'major');
   assert.equal(cat.byId.get('NAV-01').severity, 'major');
-  assert.deepEqual(flowJudgmentIds(), ['J-30', 'J-31']);
-  assert.ok(!judgmentIds().includes('J-30') && !judgmentIds().includes('J-31'), 'not page items');
+  assert.deepEqual(flowJudgmentIds(), ['J-30', 'J-31', 'J-32']);
+  const copy = loadCatalog().issues.find((i) => i.id === 'J-33');
+  assert.ok(copy && !copy.scope && copy.severity === 'minor' && judgmentIds().includes('J-33'), 'J-33 copy voice is a page item');
+  assert.ok(!['J-30', 'J-31', 'J-32'].some((id) => judgmentIds().includes(id)), 'not page items');
   assert.deepEqual(flowJudgmentIds('first-impression'), []);
   assert.doesNotMatch(cat.byId.get('J-13').trigger, /order differ/, 'navigation differences moved to NAV-04');
 });
@@ -59,6 +61,25 @@ test('navigation: unreachable, deep, no way back, and navigation that changes be
   assert.ok(!found.some((x) => x.endsWith(' /')), 'the home page is the start');
   const truncated = siteChecks({ pages, navigation: [{ ...navigation[0], truncated: true }], flows: [] });
   assert.ok(!truncated.some((i) => i.id === 'NAV-01'), 'no unreachable finding when the crawl stopped early');
+});
+
+test('navigation: a menu link to a section of the home page that other pages drop is found; one on every page is not', () => {
+  const pages = ['/', '/reviewer', '/programs'].map((p) => ({ route: `${p} (Reviewer)`, path: p, role: 'Reviewer', viewports: {} }));
+  const crawl = (homeNav) => [{
+    role: 'Reviewer', start: '/', truncated: false, pages: {
+      '/': rec('/', 0, ['/reviewer', '/programs'], homeNav),
+      '/reviewer': rec('/reviewer', 1, ['/', '/programs'], ['#main', '/', '/programs']),
+      '/programs': rec('/programs', 1, ['/', '/reviewer'], ['#main', '/', '/reviewer']),
+      '/programs/a': rec('/programs/a', 2, ['/', '/programs'], ['#main', '/', '/programs', '/reviewer']),
+      '/programs/b': rec('/programs/b', 2, ['/', '/programs'], ['#main', '/', '/programs', '/reviewer']),
+    },
+  }];
+  const issues = siteChecks({ pages, navigation: crawl(['#how-it-works', '#main', '/programs', '/reviewer']), flows: [] });
+  const home = issues.find((i) => i.id === 'NAV-04' && i.route === '/ (Reviewer)');
+  assert.ok(home, ids(issues).join('\n'));
+  assert.match(home.summary, /only this page has the link to the "#how-it-works" section/);
+  assert.ok(!issues.some((i) => i.id === 'NAV-04' && i.route !== '/ (Reviewer)'), 'the skip link "#main" on every page is not a difference');
+  assert.ok(!siteChecks({ pages, navigation: crawl(['#main', '/programs', '/reviewer']), flows: [] }).some((i) => i.id === 'NAV-04'), 'the same menu on home is fine');
 });
 
 test('navigation is checked per user: a staff page is not unreachable for staff because visitors cannot see it', () => {
@@ -99,7 +120,7 @@ test('tasks: a stuck task is major, a long one and a broken Back are minor, and 
   const errs = validateJudgments(evidence, base);
   assert.ok(errs.some((e) => /Missing judgments for task "Submit a case \(Customer\)"/.test(e)), errs.join('\n'));
   assert.ok(!errs.some((e) => /Book \(Agent\)/.test(e)), 'a task that could not switch user is not judged');
-  const flowAnswers = { 'Submit a case (Customer)': { 'J-30': { result: 'pass' }, 'J-31': { result: 'fail', evidence: 'The form stays on screen with no message.', screenshot: 'shots/task-x-2.jpg' } }, 'Find a clinic': { 'J-30': { result: 'pass' }, 'J-31': { result: 'pass' } } };
+  const flowAnswers = { 'Submit a case (Customer)': { 'J-30': { result: 'pass' }, 'J-31': { result: 'fail', evidence: 'The form stays on screen with no message.', screenshot: 'shots/task-x-2.jpg' }, 'J-32': { result: 'pass' } }, 'Find a clinic': { 'J-30': { result: 'pass' }, 'J-31': { result: 'pass' }, 'J-32': { result: 'fail', evidence: 'Step 2 of the booking wizard opens a separate clinic page and never returns to step 3.', screenshot: 'shots/task-y-2.jpg' } } };
   const cands = {};
   for (const key of ['FLOW-01', 'FLOW-02', 'FLOW-03']) cands[key] = { decision: 'confirm' };
   const all = { candidates: { ...cands, ...Object.fromEntries(validateJudgments(evidence, { ...base, candidates: {} }).map((e) => (e.match(/measured issue (\S+)\./) || [])[1]).filter(Boolean).map((k) => [k, { decision: 'confirm' }])) }, pages: { '/': pass }, flows: flowAnswers };
@@ -107,6 +128,9 @@ test('tasks: a stuck task is major, a long one and a broken Back are minor, and 
   assert.ok(validateJudgments(evidence, { ...all, flows: { ...flowAnswers, Nope: {} } }).some((e) => /"Nope" is not a task/.test(e)));
   const g = buildGrade(evidence, all, {});
   assert.ok(g.issues.some((i) => i.key === 'J-31' && i.routes.includes('Task: Submit a case (Customer)')), 'a judged task fail is an issue on the task');
+  const broken = g.issues.find((i) => i.key === 'J-32');
+  assert.ok(broken && broken.severity === 'major' && broken.routes.includes('Task: Find a clinic'), 'a task that finished can still be a broken flow');
+  assert.ok(validateJudgments(evidence, { ...all, flows: { ...flowAnswers, 'Find a clinic': { 'J-30': { result: 'pass' }, 'J-31': { result: 'pass' } } } }).some((e) => /J-32/.test(e)), 'every task item must be answered');
   assert.equal(g.verdict.verdict, 'Not ready');
   assert.ok(g.coverage.gaps.some((x) => x.route === 'Task: Book (Agent)' && /switch/.test(x.error)));
   assert.deepEqual(g.tasks.map((x) => [x.key, x.completed]), [['Submit a case (Customer)', false], ['Find a clinic', true], ['Book (Agent)', false]]);

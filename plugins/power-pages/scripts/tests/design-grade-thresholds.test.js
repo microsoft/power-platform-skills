@@ -199,6 +199,26 @@ test('ACC-09 reduced motion: infinite animation escalates to major', () => {
   assert.equal(find(rm(true), 'ACC-09').severity, 'major');
 });
 
+test('TYP-10 two or more in-between sizes of 16px or less; whole pixels and large fluid headings are fine', () => {
+  const sizes = (...fs) => page((p) => { D(p).textBlocks = fs.map((f) => para({ fontSize: f })); });
+  const hit = find(sizes(12.5, 13.6, 18), 'TYP-10');
+  assert.ok(hit);
+  assert.equal(hit.severity, 'minor');
+  assert.match(hit.summary, /12\.5, 13\.6px/);
+  assert.equal(find(sizes(12.5, 14, 16), 'TYP-10'), undefined, 'one in-between size is not enough');
+  assert.equal(find(sizes(12, 14, 17.6, 22.4), 'TYP-10'), undefined, 'heading sizes above 16px are not counted');
+});
+
+test('INT-05 abrupt hover: at least half of ≥2 controls that change on hover have no transition', () => {
+  const hov = (changed, abrupt) => page((p) => { p.hover = { sampled: changed, noFeedback: [], changed, abrupt: Array.from({ length: abrupt }, (_, i) => `button${i}`) }; });
+  assert.ok(find(hov(4, 2), 'INT-05'));
+  assert.equal(find(hov(4, 1), 'INT-05'), undefined);
+  assert.equal(find(hov(1, 1), 'INT-05'), undefined, 'needs at least 2 controls that change');
+  assert.equal(find(page((p) => { p.hover = { sampled: 4, noFeedback: [] }; }), 'INT-05'), undefined, 'older evidence without the transition data');
+  const still = page((p) => { p.hover = { sampled: 4, noFeedback: [], changed: 4, abrupt: ['a', 'b', 'c', 'd'] }; D(p).motion = { transitionEls: 0, animationEls: 0 }; });
+  assert.ok(find(still, 'AES-04') && !find(still, 'INT-05'), 'a page with no motion at all is AES-04 only');
+});
+
 test('INT-01 hover sampling skips the current-page link and off-screen skip links', () => {
   const { hoverExempt } = require('../lib/design-grade/interactions');
   const c = (o) => ({ ariaCurrent: null, classes: [], text: 'Apply now', href: '/apply', offscreen: false, ...o });

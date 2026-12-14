@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.7.0",
   "severities": {
     "major": {
       "load": 1.0,
@@ -549,6 +549,20 @@
       ]
     },
     {
+      "id": "INT-05",
+      "dimension": "IM",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Controls change state abruptly",
+      "impact": "Buttons and links snap from one state to another with no transition, so the site feels static and gives little sense of response.",
+      "trigger": "At the desktop viewport, of the sampled buttons and button-styled links that visibly change on hover (at least 2), at least half change instantly, with no CSS transition on the element. A page with no transition or animation at all is AES-04 instead.",
+      "fix": [
+        "Add a short transition (about 120–200ms) to the color, background, border, shadow, or transform of buttons, links, cards, and inputs, defined once in the shared component styles.",
+        "Use subtle, purposeful motion for state changes (hover, press, open and close), and respect prefers-reduced-motion."
+      ]
+    },
+    {
       "id": "NAV-01",
       "dimension": "UX",
       "detection": "auto",
@@ -752,13 +766,32 @@
       "dimension": "BC",
       "detection": "auto",
       "severity": "minor",
+      "siteWide": {
+        "minShare": 0.6,
+        "minPages": 3,
+        "severity": "major"
+      },
       "effort": "M",
       "title": "Font-size sprawl",
       "impact": "Text comes in many slightly different sizes, so the page looks inconsistent and the hierarchy is unclear.",
-      "trigger": "At the desktop viewport, more than 10 distinct font sizes render visible text.",
+      "trigger": "At the desktop viewport, more than 10 distinct font sizes render visible text. When it is found on at least 60% of the evaluated pages (and at least 3), it is a site-wide problem and counts as major.",
       "fix": [
         "Define a type scale of 6–8 sizes as tokens and map every text style onto it.",
         "Replace one-off pixel sizes with the nearest scale step."
+      ]
+    },
+    {
+      "id": "TYP-10",
+      "dimension": "BC",
+      "detection": "auto",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Font sizes that are not whole pixels",
+      "impact": "Small text comes in in-between sizes such as 12.5px or 13.6px, a sign the type scale was not defined, and it can render slightly blurry.",
+      "trigger": "At the desktop viewport, 2 or more distinct font sizes of 16px or less that are not whole pixels (for example 12.5px or 13.6px) render visible text. Larger heading sizes from a fluid or rem-based scale are not counted.",
+      "fix": [
+        "Round the type scale to whole pixels (for example 12, 14, 16px), or define rem sizes that resolve to whole pixels (0.75rem, 0.875rem, 1rem).",
+        "Replace in-between sizes such as 0.8rem (12.8px) or 0.85rem (13.6px) with the nearest scale step."
       ]
     },
     {
@@ -794,10 +827,15 @@
       "dimension": "DF",
       "detection": "auto",
       "severity": "minor",
+      "siteWide": {
+        "minShare": 0.6,
+        "minPages": 3,
+        "severity": "major"
+      },
       "effort": "M",
       "title": "Spacing does not follow a scale",
       "impact": "Gaps between elements follow no consistent scale, so spacing looks uneven and slightly random.",
-      "trigger": "At the desktop viewport, more than 30% of distinct margin/padding/gap values up to 160px are not multiples of 4px, or more than 24 distinct values are used. Larger values are treated as layout, not spacing.",
+      "trigger": "At the desktop viewport, more than 30% of distinct margin/padding/gap values up to 160px are not multiples of 4px, or more than 24 distinct values are used. Larger values are treated as layout, not spacing. When it is found on at least 60% of the evaluated pages (and at least 3), it is a site-wide problem and counts as major.",
       "fix": [
         "Adopt a spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96) as --space-* tokens.",
         "Replace arbitrary values with the nearest step."
@@ -1260,7 +1298,8 @@
       "pass_anchor": "Copy is specific to the site's purpose, varied, and error-free.",
       "fix": [
         "Rewrite the card and feature copy so it is specific and distinct.",
-        "Proofread headings and buttons."
+        "Proofread headings and buttons.",
+        "Do a copy audit of every page: remove repeated notices, filler, and text that restates its heading, and check each label and message reads correctly."
       ],
       "fail_example": "All three feature cards say 'We deliver high-quality solutions tailored to your needs.'"
     },
@@ -1510,8 +1549,8 @@
       "effort": "S",
       "title": "Form's main action is unclear or misplaced",
       "impact": "On a form page it is unclear which button submits the form, or it is not where visitors expect it.",
-      "applies": "Pages whose main content is a form (submit a case, contact, apply, sign up). Mark n/a otherwise.",
-      "trigger": "FAIL only if, in the full-page screenshots, the page heading does not say what the form is for; or the submit button is not styled as the single primary action (a filled, high-contrast button); or it is not placed directly after the fields it submits; or several buttons at the end of the form look equally important. A submit button below the first screen is not a failure.",
+      "applies": "Pages whose main content is a form (submit a case, contact, apply, sign up), and workspace or dashboard pages that contain forms or task panels. Mark n/a otherwise.",
+      "trigger": "FAIL only if, in the full-page screenshots, the page heading does not say what the form is for; or the submit button is not styled as the single primary action (a filled, high-contrast button); or it is not placed directly after the fields it submits; or several buttons at the end of the form look equally important; or two or more buttons on the same screen (for example in different panels of a workspace) get the primary, filled treatment, so the main action is unclear. A submit button below the first screen is not a failure.",
       "pass_anchor": "The heading names the task, the fields follow in order, and one filled accent button directly after the last field submits the form, with any cancel or back action visibly quieter.",
       "fail_example": "A 'Submit' outline button and a 'Cancel' filled button sit side by side under the form, so the destructive action looks primary.",
       "fix": [
@@ -1623,6 +1662,41 @@
       ]
     },
     {
+      "id": "J-32",
+      "dimension": "UX",
+      "detection": "judgment",
+      "scope": "flow",
+      "severity": "major",
+      "effort": "M",
+      "title": "Task flow is broken or split up",
+      "impact": "Partway through the task the flow falls apart: a step sends visitors out of it, a step cannot be reached, or one job is split into separate paths, so visitors get lost or give up.",
+      "trigger": "FAIL only if a task's step screenshots show the flow breaking, even when the task technically finished: a multi-step form or wizard (numbered steps or a step indicator) where a step leaves for an unrelated page instead of the next step; a step in the indicator that the screens never reach; a multi-step wizard with no visible way back to the previous step (only the browser's Back button); or one job split across separate entry points, so the visitor must go back to a list or dashboard and start a different path to finish it (for example reading an application, adding notes, and scoring it each behind its own button).",
+      "pass_anchor": "The task moves forward on one path: each screen leads to the next, a wizard shows which step the visitor is on with Back and Next, and the visitor never has to leave and come back to finish.",
+      "fail_example": "Step 2 of a 3-step application wizard opens a separate documents page, the step indicator never reaches step 3, and the only way back is the browser's Back button.",
+      "fix": [
+        "Keep every step of a task inside one flow: show the steps in order with a step indicator, and Back and Next on every step.",
+        "Bring the parts of one job (for example reading, notes, and scoring) together on one screen or one wizard instead of separate buttons and pages.",
+        "Open supporting pages (documents, details) inside the step, for example in a panel, and return to the same step afterwards."
+      ]
+    },
+    {
+      "id": "J-33",
+      "dimension": "CV",
+      "detection": "judgment",
+      "severity": "minor",
+      "effort": "S",
+      "title": "Copy in the wrong voice, or internal wording shown",
+      "impact": "The words do not suit the page's job: task pages read like marketing or a story, or visitors see wording meant for the team that built the site.",
+      "applies": "Every page.",
+      "trigger": "FAIL only if visible copy on this page (a) uses dramatic, story-like, or marketing phrasing where the page is a task, list, form, or workspace and plain instructions are expected; or (b) shows wording meant for the builders rather than visitors, such as fixture or seed names, 'mock', test-setup notes, or role and permission jargon. Notices the requirements ask for (for example that the data is fictional) are not internal wording; repeated notices are J-27.",
+      "pass_anchor": "Task and workspace pages use plain, direct headings and instructions that say what the page is for; nothing on the page reads like a developer note.",
+      "fail_example": "A reviewer's assignment list is headed 'A thoughtful review starts here.', and an agent workspace notice says 'Queue for the verified-agent fixture. Registration never grants this role.'",
+      "fix": [
+        "Use plain headings on task and workspace pages that name the job (for example 'Your review assignments').",
+        "Remove or rewrite developer and test wording; keep only notices the requirements ask for, said once in plain words."
+      ]
+    },
+    {
       "id": "DS-01",
       "dimension": "BC",
       "detection": "derived",
@@ -1630,7 +1704,7 @@
       "effort": "L",
       "title": "No consistent design system",
       "impact": "Colors, spacing, type sizes and components do not follow one consistent system, so the site looks assembled rather than designed.",
-      "trigger": "Counted when at least 3 of these consistency checks are found on the site (confirmed measured issues or failed judgment items): TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10. The individual checks are still reported as well.",
+      "trigger": "Counted when at least 3 of these consistency checks are found on the site (confirmed measured issues or failed judgment items): TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10. A judgment item counts only when it fails on at least 2 different pages: one off-style component is J-05 on its own, not a missing design system. It is not added when 2 or more of these checks already count as major because they are site-wide (see TYP-08 and LAY-01), so the same cause is not counted twice. The individual checks are still reported as well.",
       "derivedFrom": [
         "TYP-06",
         "TYP-08",
@@ -1644,6 +1718,7 @@
         "J-10"
       ],
       "minCount": 3,
+      "judgedMinPages": 2,
       "fix": [
         "Define the design tokens once in the theme: a color palette, a type scale (about 5 to 7 sizes with line heights), a spacing scale (multiples of 4px), and one corner radius and shadow family.",
         "Replace one-off values in components with those tokens.",
