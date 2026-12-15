@@ -1,0 +1,81 @@
+{
+  "recordedFrom": "merge-base b7347072b, scripts/tests/helpers/dashboard-body-refusal-child.js",
+  "vectors": {
+    "undefined": {
+      "error": [
+        {
+          "name": "Error",
+          "code": "create-local-draft-changed",
+          "message": "declared dashboard \"ops\": create-local-draft-changed",
+          "text": "Error: declared dashboard \"ops\": create-local-draft-changed"
+        },
+        {
+          "name": "Error",
+          "code": "create-local-draft-changed",
+          "message": "the local copy of dashboard \"ops\" is not the draft this build assembled (the create the push sent was not the one recorded); nothing was sent",
+          "text": "Error: the local copy of dashboard \"ops\" is not the draft this build assembled (the create the push sent was not the one recorded); nothing was sent"
+        }
+      ],
+      "receipt": true,
+      "pendingPhase": "sending",
+      "writes": []
+    },
+    "symbol": {
+      "error": [
+        {
+          "name": "Error",
+          "code": "ERR_INVALID_ARG_TYPE",
+          "message": "declared dashboard \"ops\": ERR_INVALID_ARG_TYPE",
+          "text": "Error: declared dashboard \"ops\": ERR_INVALID_ARG_TYPE"
+        },
+        {
+          "name": "TypeError",
+          "code": "ERR_INVALID_ARG_TYPE",
+          "message": "The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined",
+          "text": "TypeError [ERR_INVALID_ARG_TYPE]: The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined"
+        }
+      ],
+      "receipt": false,
+      "pendingPhase": "sending",
+      "writes": []
+    },
+    "function": {
+      "error": [
+        {
+          "name": "Error",
+          "code": "ERR_INVALID_ARG_TYPE",
+          "message": "declared dashboard \"ops\": ERR_INVALID_ARG_TYPE",
+          "text": "Error: declared dashboard \"ops\": ERR_INVALID_ARG_TYPE"
+        },
+        {
+          "name": "TypeError",
+          "code": "ERR_INVALID_ARG_TYPE",
+          "message": "The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined",
+          "text": "TypeError [ERR_INVALID_ARG_TYPE]: The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined"
+        }
+      ],
+      "receipt": false,
+      "pendingPhase": "sending",
+      "writes": []
+    },
+    "throwing-toJSON": {
+      "error": [
+        {
+          "name": "Error",
+          "code": "create-local-draft-changed",
+          "message": "declared dashboard \"ops\": create-local-draft-changed",
+          "text": "Error: declared dashboard \"ops\": create-local-draft-changed"
+        },
+        {
+          "name": "Error",
+          "code": "create-local-draft-changed",
+          "message": "the local copy of dashboard \"ops\" is not the draft this build assembled (the create the push sent was not the one recorded); nothing was sent",
+          "text": "Error: the local copy of dashboard \"ops\" is not the draft this build assembled (the create the push sent was not the one recorded); nothing was sent"
+        }
+      ],
+      "receipt": true,
+      "pendingPhase": "sending",
+      "writes": []
+    }
+  }
+}

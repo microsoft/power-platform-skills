@@ -1,0 +1,23 @@
+{
+  "id": "spec.render",
+  "order": 30,
+  "module": "spec-render.js",
+  "policyOnly": false,
+  "variants": [
+    "spec.render.envUrl"
+  ],
+  "local": {
+    "spec.render": "on",
+    "spec.render.envUrl": "on"
+  },
+  "hosting": {
+    "spec.render": "on",
+    "spec.render.envUrl": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "spec.render.envUrl": "the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses"
+    }
+  }
+}

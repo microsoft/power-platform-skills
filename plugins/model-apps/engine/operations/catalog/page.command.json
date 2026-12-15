@@ -1,0 +1,19 @@
+{
+  "id": "page.command",
+  "order": 380,
+  "module": "page-command.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "page.command": "on"
+  },
+  "hosting": {
+    "page.command": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "page.command": "its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's disk, which no host binds; offering page commands to a hosted author is its own reviewed change"
+    }
+  }
+}

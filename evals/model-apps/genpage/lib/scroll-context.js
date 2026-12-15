@@ -2,7 +2,7 @@
 // inside a host container of fixed height that never scrolls, so a page whose top element is not bounded
 // by that container and made to scroll clips everything below the fold, with no error anywhere.
 //
-// It grades with the plugin's own rule (plugins/model-apps/scripts/lib/page-scroll.js), the one the
+// It grades with the plugin's own rule (plugins/model-apps/scripts/host/page-scroll.js), the one the
 // /genpage gate runs through check-griffel-styles.js, so the eval and the gate cannot drift apart.
 //
 // The pages captured before the rule existed are real outputs and are not rewritten, so they are listed
@@ -14,7 +14,7 @@
 'use strict';
 
 const path = require('node:path');
-const { analyzePageScroll } = require('../../../../plugins/model-apps/scripts/lib/page-scroll.js');
+const { analyzePageScroll } = require('../../../../plugins/model-apps/scripts/host/page-scroll.js');
 
 const SCROLL_CONTEXT_ASSERTION = 'Generated .tsx establishes a scroll context: its top element is bounded by the host (height 100%) and scrolls, or holds a bounded scrolling body, so content below the fold is reachable';
 

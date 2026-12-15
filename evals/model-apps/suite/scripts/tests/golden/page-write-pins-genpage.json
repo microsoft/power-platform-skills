@@ -1,0 +1,3159 @@
+{
+  "contract/add-to-app-draft-with-value": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--draft",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --draft takes no value (got 'yes')\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/add-to-app-without-app-id": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id is required\nUsage: node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/delete-without-page-id": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id is required\nUsage: node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/download-bad-page-id": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "nope",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-id 'nope' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/download-without-output-directory": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --output-directory is required\nUsage: node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-bad-app-id": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app-id 'not-a-guid' is not an id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-bad-env": {
+    "argv": [
+      "list",
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-env-without-value": {
+    "argv": [
+      "list",
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-no-az": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "contract/list-unknown-flag": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/list-without-env": {
+    "argv": [
+      "list"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/prepare-without-file": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --file is required\nUsage: node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/types-bad-detail": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "account",
+      "--output-file",
+      "out/t.ts",
+      "--detail",
+      "all"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --detail must be one of: none, colors, descriptions (got 'all')\nUsage: node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/types-without-data-sources": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--output-file",
+      "out/t.ts"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --data-sources is required\nUsage: node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "publish",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'publish': list, download, types, add-to-app, remove-from-app, delete or prepare-compiler-refresh\nUsage: node scripts/genpage.js <command> --env <envUrl> [flags]\n  node scripts/genpage.js list --env <envUrl> [--app-id <guid>] [--include-unpublished]\n  node scripts/genpage.js download --env <envUrl> --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]\n  node scripts/genpage.js types --env <envUrl> --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]\n  node scripts/genpage.js add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js remove-from-app --env <envUrl> --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]\n  node scripts/genpage.js delete --env <envUrl> --page-id <guid> [--allow-destructive]\n  node scripts/genpage.js prepare-compiler-refresh --env <envUrl> --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/add-to-app": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"added\":true,\"alreadyPlaced\":false,\"title\":\"alpha\",\"appEdited\":true,\"published\":true,\"pinnedViews\":[\"66666666-6666-4666-8666-666666666666\"],\"dataSources\":[\"account\"],\"languageCode\":1033}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-2>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-2>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveProvisionedLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveAvailableLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%20<guid-9>%20or%20uxagentprojectid%20eq%20<guid-2>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {
+          "if-match": "W/\"1\"",
+          "prefer": "return=representation"
+        },
+        "body": "{\"sitemapxml\":\"<SiteMap IntroducedVersion=\\\"7.0.0.0\\\"><Area Id=\\\"a\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Main\\\" /></Titles><Group Id=\\\"g\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Pages\\\" /></Titles><SubArea Id=\\\"old\\\" GenPageId=\\\"<guid-9>\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Existing\\\" /></Titles></SubArea><SubArea Id=\\\"genpage_bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb\\\" GenPageId=\\\"<guid-2>\\\" ResourceId=\\\"SitemapDesigner.NewSubArea\\\" Client=\\\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\\\" Sku=\\\"All,OnPremise,Live,SPLA\\\" AvailableOffline=\\\"true\\\" PassParams=\\\"false\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"alpha\\\" /></Titles></SubArea></Group></Area></SiteMap>\",\"sitemapname\":\"Review\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+        "headers": {},
+        "body": "{\"AppId\":\"<guid-1>\",\"Components\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.savedquery\",\"savedqueryid\":\"<guid-10>\"}]}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {},
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule><guid-1></appmodule></appmodules></importexportxml>\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/add-to-app-draft": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--draft"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"added\":true,\"alreadyPlaced\":false,\"title\":\"alpha\",\"appEdited\":true,\"published\":false,\"pendingPublish\":true,\"placementState\":\"saved\",\"pinnedViews\":[\"66666666-6666-4666-8666-666666666666\"],\"dataSources\":[\"account\"],\"languageCode\":1033,\"warnings\":[\"app 22222222-2222-4222-8222-222222222222 was saved and not published, as asked: the pages show in the app once it is published\"]}\n",
+    "stderr": "⚠ app 22222222-2222-4222-8222-222222222222 was saved and not published, as asked: the pages show in the app once it is published\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-2>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-2>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveProvisionedLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveAvailableLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%20<guid-9>%20or%20uxagentprojectid%20eq%20<guid-2>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {
+          "if-match": "W/\"1\"",
+          "prefer": "return=representation"
+        },
+        "body": "{\"sitemapxml\":\"<SiteMap IntroducedVersion=\\\"7.0.0.0\\\"><Area Id=\\\"a\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Main\\\" /></Titles><Group Id=\\\"g\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Pages\\\" /></Titles><SubArea Id=\\\"old\\\" GenPageId=\\\"<guid-9>\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Existing\\\" /></Titles></SubArea><SubArea Id=\\\"genpage_bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb\\\" GenPageId=\\\"<guid-2>\\\" ResourceId=\\\"SitemapDesigner.NewSubArea\\\" Client=\\\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\\\" Sku=\\\"All,OnPremise,Live,SPLA\\\" AvailableOffline=\\\"true\\\" PassParams=\\\"false\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"alpha\\\" /></Titles></SubArea></Group></Area></SiteMap>\",\"sitemapname\":\"Review\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+        "headers": {},
+        "body": "{\"AppId\":\"<guid-1>\",\"Components\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.savedquery\",\"savedqueryid\":\"<guid-10>\"}]}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/add-to-app-publish-fails": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) \\u2014 the pages are in the app's saved navigation and show once it is published\",\"code\":\"GENPAGE_APP_PUBLISH_FAILED\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"saved\":true}\n",
+    "stderr": "the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) — the pages are in the app's saved navigation and show once it is published\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-2>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-2>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveProvisionedLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveAvailableLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%20<guid-9>%20or%20uxagentprojectid%20eq%20<guid-2>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {
+          "if-match": "W/\"1\"",
+          "prefer": "return=representation"
+        },
+        "body": "{\"sitemapxml\":\"<SiteMap IntroducedVersion=\\\"7.0.0.0\\\"><Area Id=\\\"a\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Main\\\" /></Titles><Group Id=\\\"g\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Pages\\\" /></Titles><SubArea Id=\\\"old\\\" GenPageId=\\\"<guid-9>\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Existing\\\" /></Titles></SubArea><SubArea Id=\\\"genpage_bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb\\\" GenPageId=\\\"<guid-2>\\\" ResourceId=\\\"SitemapDesigner.NewSubArea\\\" Client=\\\"All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web\\\" Sku=\\\"All,OnPremise,Live,SPLA\\\" AvailableOffline=\\\"true\\\" PassParams=\\\"false\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"alpha\\\" /></Titles></SubArea></Group></Area></SiteMap>\",\"sitemapname\":\"Review\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+        "headers": {},
+        "body": "{\"AppId\":\"<guid-1>\",\"Components\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.savedquery\",\"savedqueryid\":\"<guid-10>\"}]}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {},
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule><guid-1></appmodule></appmodules></importexportxml>\"}"
+      }
+    ]
+  },
+  "fake/add-to-app-retitle": {
+    "argv": [
+      "add-to-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555",
+      "--title",
+      "New title"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"added\":false,\"alreadyPlaced\":true,\"appEdited\":false,\"published\":false,\"pinnedViews\":[],\"dataSources\":[\"account\"],\"languageCode\":1033,\"warnings\":[\"the page was already in the app's navigation, so --title was not applied: an entry that is there is left as it is\"]}\n",
+    "stderr": "⚠ the page was already in the app's navigation, so --title was not applied: an entry that is there is left as it is\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-2>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-2>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-6>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-2>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveProvisionedLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveAvailableLanguages()",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-8>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-8>&$top=1",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/delete": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--allow-destructive"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"deleted\":{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"fileRows\":4,\"conversationMessages\":2},\"historyRemoved\":true,\"verified\":true}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-7>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,objecttypecode,name,type,formxml",
+        "headers": {
+          "prefer": "odata.maxpagesize=100"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml",
+        "headers": {
+          "prefer": "odata.maxpagesize=100"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)",
+        "headers": {
+          "if-match": "*",
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages(<guid-8>)",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "DELETE",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages(<guid-9>)",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/delete-in-app": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"page \\\"Existing\\\" (55555555-5555-4555-8555-555555555555) was not deleted: the navigation of this app names it \\u2014 \\\"Review\\\" (contoso_review, id 22222222-2222-4222-8222-222222222222). Dataverse refuses to delete a page an app still names, and an app left pointing at a deleted page shows an error where the page was. Take the page out of that app first (genpage.js remove-from-app), then delete it.\",\"code\":\"GENPAGE_IN_APP\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"outcome\":\"nothing\",\"apps\":[{\"uniqueName\":\"contoso_review\",\"savedOnly\":false,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"name\":\"Review\"}]}\n",
+    "stderr": "page \"Existing\" (55555555-5555-4555-8555-555555555555) was not deleted: the navigation of this app names it — \"Review\" (contoso_review, id 22222222-2222-4222-8222-222222222222). Dataverse refuses to delete a page an app still names, and an app left pointing at a deleted page shows an error where the page was. Take the page out of that app first (genpage.js remove-from-app), then delete it.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-7>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=uniquename eq 'contoso_review'",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/delete-unconfirmed": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"page \\\"alpha\\\" (bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) was not deleted: deleting it removes the page, its 4 file rows and its 2 conversation messages. Nothing was changed; run the same command with --allow-destructive to delete them\",\"code\":\"GENPAGE_DELETE_NOT_CONFIRMED\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"outcome\":\"nothing\",\"fileRows\":4,\"conversationMessages\":2}\n",
+    "stderr": "page \"alpha\" (bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) was not deleted: deleting it removes the page, its 4 file rows and its 2 conversation messages. Nothing was changed; run the same command with --allow-destructive to delete them\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,uniquename,componentstate",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-7>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapxml,componentstate,sitemapnameunique",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid,objecttypecode,name,type,formxml",
+        "headers": {
+          "prefer": "odata.maxpagesize=100"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml",
+        "headers": {
+          "prefer": "odata.maxpagesize=100"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/download": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"outputDirectory\":\"<RUN>/out\",\"pages\":[{\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"name\":\"\\u00dcberblick \\u2014 \\u00dcbersicht\",\"directory\":\"<RUN>/out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"files\":[\"page.tsx\",\"config.json\",\"prompt.txt\"]},{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"directory\":\"<RUN>/out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"files\":[\"page.tsx\",\"config.json\",\"prompt.txt\"]}]}\n",
+    "stderr": "",
+    "files": {
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/config.json": "cd219b9221c668f6dcffb57fbf82690d4435c01f89957e8fa1da43e03b750fca",
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/page.tsx": "b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369",
+      "out/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/prompt.txt": "cdd0be98a55f39a0440ade2bdf01415d99a1ebc357809c343fc5cc05be2ef293",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/config.json": "cd219b9221c668f6dcffb57fbf82690d4435c01f89957e8fa1da43e03b750fca",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/page.tsx": "0ff32b8a64b37143162074511b4a488ab7caa54732adf5760d9f025b5625f2a7",
+      "out/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/prompt.txt": "94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-6>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-6>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-7>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-8>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-9>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-10>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/download-missing-page": {
+    "argv": [
+      "download",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "--output-directory",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"nothing was downloaded: page cccccccc-cccc-4ccc-8ccc-cccccccccccc: page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\",\"code\":\"GENPAGE_NOT_FOUND\",\"failed\":[{\"pageId\":\"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\"code\":\"GENPAGE_NOT_FOUND\",\"error\":\"page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\"}]}\n",
+    "stderr": "nothing was downloaded: page cccccccc-cccc-4ccc-8ccc-cccccccccccc: page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-6>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"environment\",\"count\":3,\"pages\":[{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\"},{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\"},{\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"name\":\"\\u00dcberblick \\u2014 \\u00dcbersicht\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-in-app": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"app\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"layer\":\"published\",\"count\":1,\"pages\":[{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-in-app-unpublished": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--include-unpublished"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"scope\":\"app\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"layer\":\"saved\",\"count\":2,\"pages\":[{\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"name\":\"Existing\",\"title\":\"Existing\"},{\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"name\":\"alpha\",\"title\":\"Page bbbb\"}]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-3>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-401": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-403": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-404": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-429": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/list-refused-500": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/prepare-compiler-refresh": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "local/page.tsx",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"action\":\"refresh\",\"marker\":\"// model-apps compiler refresh: iterator-v1\",\"baseSha256\":\"b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369\",\"proposedSource\":\"export default function Page() { return <div>Gr\\u00fc\\u00dfe</div>; }\\r\\n// model-apps compiler refresh: iterator-v1\\r\\n\",\"proposedSha256\":\"4ff9c16589960818e21fc52dcb1e7d9b81838b5220a53519e352aace01a0132a\",\"diff\":\"--- page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (deployed, sha256 b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369)\\n+++ page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (compiler refresh proposal)\\n@@ appended at the end of the source @@\\n export default function Page() { return <div>Gr\\u00fc\\u00dfe</div>; }\\n+// model-apps compiler refresh: iterator-v1\",\"writes\":0,\"outputFile\":\"<RUN>/out/base.tsx\"}\n",
+    "stderr": "",
+    "files": {
+      "out/base.tsx": "4ff9c16589960818e21fc52dcb1e7d9b81838b5220a53519e352aace01a0132a"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/prepare-compiler-refresh-differs": {
+    "argv": [
+      "prepare-compiler-refresh",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "local/page.tsx",
+      "--output-file",
+      "out/base.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"the local source is not the source page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa holds (local d4c246d522ab4d978ecdb2dc5b0c767da04f86ad24b6ae36c98c56e367534a0e, deployed b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369). Nothing was changed; download the page, or upload the local change first, then prepare the refresh.\",\"code\":\"COMPILER_REFRESH_BASE_MISMATCH\",\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"outcome\":\"nothing\",\"baseSha256\":\"b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369\"}\n",
+    "stderr": "the local source is not the source page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa holds (local d4c246d522ab4d978ecdb2dc5b0c767da04f86ad24b6ae36c98c56e367534a0e, deployed b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369). Nothing was changed; download the page, or upload the local change first, then prepare the refresh.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(<guid-1>)?$select=uxagentprojectid%2Cname",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<guid-1>",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-2>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-3>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-4>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojectfiles(<guid-5>)/filecontent/$value",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<guid-1>&$orderby=createdon%20asc%2Cversionnumber%20asc",
+        "headers": {
+          "mscrm.includeunpublished": "true"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/remove-from-app": {
+    "argv": [
+      "remove-from-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"removed\":[{\"area\":\"Main\",\"group\":\"Pages\",\"count\":1}],\"wasInNavigation\":true,\"appEdited\":true,\"published\":true,\"entriesLeft\":1,\"provedPublished\":true}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-3>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%20<guid-4>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "PATCH",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-3>)?$select=sitemapid",
+        "headers": {
+          "if-match": "W/\"1\"",
+          "prefer": "return=representation"
+        },
+        "body": "{\"sitemapxml\":\"<SiteMap IntroducedVersion=\\\"7.0.0.0\\\"><Area Id=\\\"a\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Main\\\" /></Titles><Group Id=\\\"g\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Pages\\\" /></Titles><SubArea Id=\\\"old\\\" GenPageId=\\\"<guid-4>\\\" VectorIcon=\\\"/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg\\\"><Titles><Title LCID=\\\"1033\\\" Title=\\\"Existing\\\" /></Titles></SubArea></Group></Area></SiteMap>\",\"sitemapname\":\"Review\"}"
+      },
+      {
+        "via": "http",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+        "headers": {},
+        "body": "{\"ParameterXml\":\"<importexportxml><appmodules><appmodule><guid-1></appmodule></appmodules></importexportxml>\"}"
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_review'&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/remove-from-app-last-page": {
+    "argv": [
+      "remove-from-app",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "55555555-5555-4555-8555-555555555555"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"taking page 55555555-5555-4555-8555-555555555555 out of app 22222222-2222-4222-8222-222222222222 would leave its navigation with no entry: the platform accepts that on an app that exists, but the app would open on nothing. Nothing was changed. Add the entry that should replace it first, or \\u2014 if an app with an empty navigation is what is meant \\u2014 ask for it explicitly (genpage.js remove-from-app --allow-empty-navigation)\",\"code\":\"GENPAGE_NAVIGATION_WOULD_BE_EMPTY\",\"pageId\":\"55555555-5555-4555-8555-555555555555\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"outcome\":\"nothing\"}\n",
+    "stderr": "taking page 55555555-5555-4555-8555-555555555555 out of app 22222222-2222-4222-8222-222222222222 would leave its navigation with no entry: the platform accepts that on an app that exists, but the app would open on nothing. Nothing was changed. Add the entry that should replace it first, or — if an app with an empty navigation is what is meant — ask for it explicitly (genpage.js remove-from-app --allow-empty-navigation)\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<guid-1>)?$select=appmoduleid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(<guid-3>)?$select=sitemapid",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<guid-3>&$top=1",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<guid-1>",
+        "headers": {},
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062",
+        "headers": {},
+        "body": null
+      }
+    ]
+  },
+  "fake/types": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "Account",
+      "--output-file",
+      "out/RuntimeTypes.ts"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"outputFile\":\"<RUN>/out/RuntimeTypes.ts\",\"dataSources\":[\"account\"],\"detail\":\"none\",\"bytes\":9786}\n",
+    "stderr": "",
+    "files": {
+      "out/RuntimeTypes.ts": "1b1afcb7cfb704587a0f0f159cabd8b3ca85ce64f8985f4944b908774be5a5ab"
+    },
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/types-unknown-table": {
+    "argv": [
+      "types",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--data-sources",
+      "account,NoSuchTable",
+      "--output-file",
+      "out/RuntimeTypes.ts"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"table 'nosuchtable' does not exist in this environment, so no types were generated \\u2014 a table is named by its logical name (e.g. 'account', or 'contoso_project' for a custom table with its publisher prefix), not by its display name\",\"code\":\"GENPAGE_TABLE_NOT_FOUND\",\"table\":\"nosuchtable\"}\n",
+    "stderr": "table 'nosuchtable' does not exist in this environment, so no types were generated — a table is named by its logical name (e.g. 'account', or 'contoso_project' for a custom table with its publisher prefix), not by its display name\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      },
+      {
+        "via": "http",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='nosuchtable')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+        "headers": {
+          "consistency": "Strong"
+        },
+        "body": null
+      }
+    ]
+  }
+}

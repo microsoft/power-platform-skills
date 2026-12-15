@@ -1,0 +1,452 @@
+{
+  "load": {
+    "calls": [
+      "engine/contract/app-unique-name.appUniqueName on none args 1",
+      "engine/managed/system-solutions.isRestrictedSolution on none args 1",
+      "engine/support/readonly-operations.readOnlyHttpClient on none args 1",
+      "engine/transport/sdk-lifetime.disposeSdk on none args 1",
+      "process.stderr.write on stderr args 1",
+      "scripts/host/app-spec.migrateAppSpec on none args 1",
+      "scripts/host/node-transport.nodeTransport on module args 1",
+      "scripts/host/workspace-configuration-memory.legacyConfigurationArtifacts on none args 1",
+      "scripts/host/workspace-configuration-memory.legacyCopyFolders on none args 1",
+      "scripts/lib/app-operation-lease.withAppBuildLease on none args 2",
+      "scripts/lib/configuration-artifacts.buildArtifact on module args 5",
+      "scripts/lib/configuration-artifacts.configurationAcceptsPort on module args 1",
+      "scripts/lib/configuration-artifacts.configurationContext on module args 1",
+      "scripts/lib/configuration-artifacts.configurationCreateIntents on module args 2",
+      "scripts/lib/configuration-artifacts.configurationIntentOf on module args 3",
+      "scripts/lib/configuration-artifacts.hasConfigurationDefinitions on module args 1",
+      "scripts/lib/configuration-artifacts.normalCondition on module args 1",
+      "scripts/lib/configuration-artifacts.portKeyOf on module args 2",
+      "scripts/lib/configuration-artifacts.readDeploymentBindings on module args 2",
+      "scripts/lib/configuration-artifacts.runConfigurationStep on module args 3",
+      "scripts/lib/configuration-create-bindings.decodeConfigurationRow on module args 3",
+      "scripts/lib/configuration-create-bindings.decodeSelectedRow on module args 3",
+      "scripts/lib/configuration-create-bindings.pinApiLabels on module args 4",
+      "scripts/lib/configuration-create-bindings.readAllPages on module args 2",
+      "scripts/lib/configuration-create-bindings.readAllPages on none args 2",
+      "scripts/lib/configuration-create-bindings.readComponentTypes on module args 1",
+      "scripts/lib/configuration-create-bindings.readDefaultConfigurationRow on module args 3",
+      "scripts/lib/configuration-create-bindings.readDefaultConfigurationRow on none args 3",
+      "scripts/lib/configuration-create-bindings.readMembers on module args 2",
+      "scripts/lib/configuration-create-bindings.ruleStateOf on module args 2",
+      "scripts/lib/configuration-create-bindings.semanticOf on module args 3",
+      "scripts/lib/configuration-create-guard.acknowledgeQuarantines on module args 2",
+      "scripts/lib/configuration-create-guard.assertConfigurationCreatesClear on module args 2",
+      "scripts/lib/configuration-create-guard.assertTeardownClear on module args 1",
+      "scripts/lib/configuration-create-guard.createDeclarationsOf on none args 1",
+      "scripts/lib/configuration-create-plan.captureConfigurationBaseline on module args 2",
+      "scripts/lib/configuration-create-plan.classifyConfigurationMutation on module args 1",
+      "scripts/lib/configuration-create-plan.compileConfigurationCreateUnit on module args 2",
+      "scripts/lib/configuration-create-plan.compiledPublicationRequest on module args 1",
+      "scripts/lib/configuration-create-plan.compiledRowRequest on module args 2",
+      "scripts/lib/configuration-create-plan.compiledUnitOf on module args 1",
+      "scripts/lib/configuration-create-plan.publicProjectionFromObserved on module args 2",
+      "scripts/lib/configuration-create-plan.publicProjectionFromPost on module args 2",
+      "scripts/lib/configuration-create-recovery.createReadOnlyRecoveryContext on module args 1",
+      "scripts/lib/configuration-create-recovery.inspectCreateUnit on module args 3",
+      "scripts/lib/configuration-create-recovery.preflightConfigurationCreates on module args 1",
+      "scripts/lib/configuration-create-recovery.prepareConfigurationResolution on module args 2",
+      "scripts/lib/configuration-create-recovery.resolveConfigurationResolution on module args 2",
+      "scripts/lib/configuration-create-recovery.validateQuarantineAcknowledgment on module args 2",
+      "scripts/lib/configuration-create-state.assertConfigurationCreateWorkspaceClearable on module args 2",
+      "scripts/lib/configuration-create-state.completeCreateUnit on module args 1",
+      "scripts/lib/configuration-create-state.configurationCreateHalt on module args 2",
+      "scripts/lib/configuration-create-state.copyPublicProjection on module args 4",
+      "scripts/lib/configuration-create-state.createStateContext on module args 1",
+      "scripts/lib/configuration-create-state.discoverConfigurationCreateState on module args 2",
+      "scripts/lib/configuration-create-state.discoverConfigurationQuarantines on module args 1",
+      "scripts/lib/configuration-create-state.isCanonicalGuid on module args 1",
+      "scripts/lib/configuration-create-state.markCreateRowVerified on module args 2",
+      "scripts/lib/configuration-create-state.markNewRulePublicationAcknowledged on module args 1",
+      "scripts/lib/configuration-create-state.offerTokenMatches on module args 3",
+      "scripts/lib/configuration-create-state.prepareCreateUnit on module args 2",
+      "scripts/lib/configuration-create-state.prepareResolutionOffer on module args 2",
+      "scripts/lib/configuration-create-state.readConfigurationCreateState on module args 2",
+      "scripts/lib/configuration-create-state.resolveResolutionOffer on module args 2",
+      "scripts/lib/configuration-create-state.sameCreateStateContext on module args 2",
+      "scripts/lib/configuration-create-state.sealCreateRow on module args 2",
+      "scripts/lib/configuration-create-state.sealNewRulePublication on module args 1",
+      "scripts/lib/configuration-create-state.validateKindTable on module args 1",
+      "scripts/lib/dataverse-auth.dataverseOrigin on none args 1",
+      "scripts/lib/dataverse-auth.parseArgs on none args 1",
+      "scripts/lib/dataverse-auth.readJsonArg on none args 1",
+      "scripts/lib/dataverse-auth.validateFlags on none args 2",
+      "scripts/lib/maker-sdk.createMakerSdk on none args 1",
+      "scripts/lib/maker-sdk.createNodeWorkspaceStorage on none args 1",
+      "scripts/lib/sdk-http-client.createAzHttpClient on module args 2",
+      "scripts/lib/sdk-http-client.createAzHttpClient on none args 2"
+    ],
+    "locked": [],
+    "outcomes": {
+      "lost@2:accept-current": "8152f1503eb0853d",
+      "lost@4:defer": "d7210ff24346a951",
+      "500@3:accept-current": "7562e49fbcb07cfa",
+      "inspectNoSeams": "08cf22660e266811",
+      "leaseGone": "9d4610b2148a8672",
+      "warned": [
+        "⚠ released the build lock for 'contoso_configured': the build that held it (pid <pid> on <host>, since <time>) is no longer running\n"
+      ]
+    }
+  },
+  "run": {
+    "reads": [
+      "engine/managed/system-solutions.isRestrictedSolution",
+      "engine/support/unsynced-edits.hasUnsyncedEdits",
+      "process.stderr.write",
+      "scripts/host/node-transport.nodeTransport",
+      "scripts/lib/configuration-artifacts.CHILD_MEMBERSHIP_TABLES",
+      "scripts/lib/configuration-artifacts.CLASSIC_MEMBERSHIP_TYPES",
+      "scripts/lib/configuration-artifacts.MEMBERSHIP_TABLES",
+      "scripts/lib/configuration-artifacts.buildArtifact",
+      "scripts/lib/configuration-artifacts.configurationAcceptsPort",
+      "scripts/lib/configuration-artifacts.configurationContext",
+      "scripts/lib/configuration-artifacts.configurationCreateIntents",
+      "scripts/lib/configuration-artifacts.configurationIntentOf",
+      "scripts/lib/configuration-artifacts.hasConfigurationDefinitions",
+      "scripts/lib/configuration-artifacts.normalCondition",
+      "scripts/lib/configuration-artifacts.portKeyOf",
+      "scripts/lib/configuration-artifacts.readDeploymentBindings",
+      "scripts/lib/configuration-artifacts.runConfigurationStep",
+      "scripts/lib/configuration-create-bindings.API_BINDINGS",
+      "scripts/lib/configuration-create-bindings.API_STEPS",
+      "scripts/lib/configuration-create-bindings.DEFAULT_READ_COLUMNS",
+      "scripts/lib/configuration-create-bindings.EV_TYPES",
+      "scripts/lib/configuration-create-bindings.KINDS",
+      "scripts/lib/configuration-create-bindings.MATCH_CODES",
+      "scripts/lib/configuration-create-bindings.NOT_FOUND_CODE",
+      "scripts/lib/configuration-create-bindings.PARAM_TYPES",
+      "scripts/lib/configuration-create-bindings.decodeConfigurationRow",
+      "scripts/lib/configuration-create-bindings.decodeSelectedRow",
+      "scripts/lib/configuration-create-bindings.pinApiLabels",
+      "scripts/lib/configuration-create-bindings.readAllPages",
+      "scripts/lib/configuration-create-bindings.readComponentTypes",
+      "scripts/lib/configuration-create-bindings.readDefaultConfigurationRow",
+      "scripts/lib/configuration-create-bindings.readMembers",
+      "scripts/lib/configuration-create-bindings.ruleStateOf",
+      "scripts/lib/configuration-create-bindings.semanticOf",
+      "scripts/lib/configuration-create-guard.acknowledgeQuarantines",
+      "scripts/lib/configuration-create-guard.assertConfigurationCreatesClear",
+      "scripts/lib/configuration-create-guard.assertTeardownClear",
+      "scripts/lib/configuration-create-plan.CONFIGURATION_CREATE_KIND_TABLE",
+      "scripts/lib/configuration-create-plan.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE",
+      "scripts/lib/configuration-create-plan.captureConfigurationBaseline",
+      "scripts/lib/configuration-create-plan.classifyConfigurationMutation",
+      "scripts/lib/configuration-create-plan.compileConfigurationCreateUnit",
+      "scripts/lib/configuration-create-plan.compiledPublicationRequest",
+      "scripts/lib/configuration-create-plan.compiledRowRequest",
+      "scripts/lib/configuration-create-plan.compiledUnitOf",
+      "scripts/lib/configuration-create-plan.publicProjectionFromObserved",
+      "scripts/lib/configuration-create-plan.publicProjectionFromPost",
+      "scripts/lib/configuration-create-recovery.createReadOnlyRecoveryContext",
+      "scripts/lib/configuration-create-recovery.inspectCreateUnit",
+      "scripts/lib/configuration-create-recovery.preflightConfigurationCreates",
+      "scripts/lib/configuration-create-recovery.prepareConfigurationResolution",
+      "scripts/lib/configuration-create-recovery.resolveConfigurationResolution",
+      "scripts/lib/configuration-create-recovery.validateQuarantineAcknowledgment",
+      "scripts/lib/configuration-create-state.assertConfigurationCreateWorkspaceClearable",
+      "scripts/lib/configuration-create-state.completeCreateUnit",
+      "scripts/lib/configuration-create-state.configurationCreateHalt",
+      "scripts/lib/configuration-create-state.createStateContext",
+      "scripts/lib/configuration-create-state.discoverConfigurationCreateState",
+      "scripts/lib/configuration-create-state.isCanonicalGuid",
+      "scripts/lib/configuration-create-state.markCreateRowVerified",
+      "scripts/lib/configuration-create-state.markNewRulePublicationAcknowledged",
+      "scripts/lib/configuration-create-state.prepareCreateUnit",
+      "scripts/lib/configuration-create-state.readConfigurationCreateState",
+      "scripts/lib/configuration-create-state.sameCreateStateContext",
+      "scripts/lib/configuration-create-state.sealCreateRow",
+      "scripts/lib/configuration-create-state.sealNewRulePublication",
+      "scripts/lib/maker-sdk.createNodeWorkspaceStorage",
+      "scripts/lib/sdk-http-client.createAzHttpClient"
+    ],
+    "calls": [
+      "engine/managed/system-solutions.isRestrictedSolution on none args 1",
+      "process.stderr.write on stderr args 1",
+      "scripts/host/node-transport.nodeTransport on module args 1",
+      "scripts/lib/configuration-artifacts.buildArtifact on module args 5",
+      "scripts/lib/configuration-artifacts.configurationAcceptsPort on module args 1",
+      "scripts/lib/configuration-artifacts.configurationContext on module args 1",
+      "scripts/lib/configuration-artifacts.configurationCreateIntents on module args 2",
+      "scripts/lib/configuration-artifacts.configurationIntentOf on module args 3",
+      "scripts/lib/configuration-artifacts.hasConfigurationDefinitions on module args 1",
+      "scripts/lib/configuration-artifacts.normalCondition on module args 1",
+      "scripts/lib/configuration-artifacts.portKeyOf on module args 2",
+      "scripts/lib/configuration-artifacts.readDeploymentBindings on module args 2",
+      "scripts/lib/configuration-artifacts.runConfigurationStep on module args 3",
+      "scripts/lib/configuration-create-bindings.decodeConfigurationRow on module args 3",
+      "scripts/lib/configuration-create-bindings.decodeSelectedRow on module args 3",
+      "scripts/lib/configuration-create-bindings.pinApiLabels on module args 4",
+      "scripts/lib/configuration-create-bindings.readAllPages on module args 2",
+      "scripts/lib/configuration-create-bindings.readAllPages on none args 2",
+      "scripts/lib/configuration-create-bindings.readComponentTypes on module args 1",
+      "scripts/lib/configuration-create-bindings.readDefaultConfigurationRow on module args 3",
+      "scripts/lib/configuration-create-bindings.readDefaultConfigurationRow on none args 3",
+      "scripts/lib/configuration-create-bindings.readMembers on module args 2",
+      "scripts/lib/configuration-create-bindings.ruleStateOf on module args 2",
+      "scripts/lib/configuration-create-bindings.semanticOf on module args 3",
+      "scripts/lib/configuration-create-guard.acknowledgeQuarantines on module args 2",
+      "scripts/lib/configuration-create-guard.assertConfigurationCreatesClear on module args 2",
+      "scripts/lib/configuration-create-guard.assertTeardownClear on module args 1",
+      "scripts/lib/configuration-create-plan.captureConfigurationBaseline on module args 2",
+      "scripts/lib/configuration-create-plan.classifyConfigurationMutation on module args 1",
+      "scripts/lib/configuration-create-plan.compileConfigurationCreateUnit on module args 2",
+      "scripts/lib/configuration-create-plan.compiledPublicationRequest on module args 1",
+      "scripts/lib/configuration-create-plan.compiledRowRequest on module args 2",
+      "scripts/lib/configuration-create-plan.compiledUnitOf on module args 1",
+      "scripts/lib/configuration-create-plan.publicProjectionFromObserved on module args 2",
+      "scripts/lib/configuration-create-plan.publicProjectionFromPost on module args 2",
+      "scripts/lib/configuration-create-recovery.createReadOnlyRecoveryContext on module args 1",
+      "scripts/lib/configuration-create-recovery.inspectCreateUnit on module args 3",
+      "scripts/lib/configuration-create-recovery.preflightConfigurationCreates on module args 1",
+      "scripts/lib/configuration-create-recovery.prepareConfigurationResolution on module args 2",
+      "scripts/lib/configuration-create-recovery.resolveConfigurationResolution on module args 2",
+      "scripts/lib/configuration-create-recovery.validateQuarantineAcknowledgment on module args 2",
+      "scripts/lib/configuration-create-state.assertConfigurationCreateWorkspaceClearable on module args 2",
+      "scripts/lib/configuration-create-state.completeCreateUnit on module args 1",
+      "scripts/lib/configuration-create-state.configurationCreateHalt on module args 2",
+      "scripts/lib/configuration-create-state.createStateContext on module args 1",
+      "scripts/lib/configuration-create-state.discoverConfigurationCreateState on module args 2",
+      "scripts/lib/configuration-create-state.isCanonicalGuid on module args 1",
+      "scripts/lib/configuration-create-state.markCreateRowVerified on module args 2",
+      "scripts/lib/configuration-create-state.markNewRulePublicationAcknowledged on module args 1",
+      "scripts/lib/configuration-create-state.prepareCreateUnit on module args 2",
+      "scripts/lib/configuration-create-state.readConfigurationCreateState on module args 2",
+      "scripts/lib/configuration-create-state.sameCreateStateContext on module args 2",
+      "scripts/lib/configuration-create-state.sealCreateRow on module args 2",
+      "scripts/lib/configuration-create-state.sealNewRulePublication on module args 1",
+      "scripts/lib/maker-sdk.createNodeWorkspaceStorage on none args 1",
+      "scripts/lib/sdk-http-client.createAzHttpClient on module args 2"
+    ],
+    "locked": [],
+    "outcomes": {
+      "lost@2:accept-current": "8152f1503eb0853d",
+      "lost@4:defer": "d7210ff24346a951",
+      "500@3:accept-current": "7562e49fbcb07cfa",
+      "inspectNoSeams": "08cf22660e266811",
+      "leaseGone": "9d4610b2148a8672",
+      "warned": [
+        "⚠ released the build lock for 'contoso_configured': the build that held it (pid <pid> on <host>, since <time>) is no longer running\n"
+      ]
+    }
+  },
+  "restores": {
+    "validator": {
+      "declarations": [
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        }
+      ],
+      "usage": [
+        "usage",
+        "usage"
+      ],
+      "coded": {
+        "value": {
+          "ok": false,
+          "payload": {
+            "ok": false,
+            "command": null,
+            "code": "ETEST",
+            "retry": "never",
+            "error": "fixture refusal"
+          }
+        }
+      }
+    },
+    "pathTakes": {
+      "resolveSwapsJoin": {
+        "answered": [
+          ".maker-workspace"
+        ],
+        "code": "usage"
+      },
+      "dirnameSwapsResolve": {
+        "answered": [],
+        "code": "usage"
+      },
+      "lockNameSwapsJoin": {
+        "answered": [],
+        "code": "configuration-create-state-busy"
+      },
+      "entryToStringSwapsBasename": {
+        "triggered": true,
+        "replacementSawTrigger": false,
+        "code": "create-completion-required"
+      }
+    },
+    "draftKind": {
+      "handed": [
+        "as loaded"
+      ],
+      "code": "create-completion-required"
+    },
+    "loads": {
+      "specifiers": [
+        "./host/node-transport.js",
+        "./host/node/workspace-upgrade.js",
+        "./lib/maker-sdk.js",
+        "./lib/sdk-http-client.js"
+      ],
+      "unseamed": "ok"
+    },
+    "reloaded": {
+      "secondRunsReplaced": true,
+      "firstRunsReplaced": false,
+      "secondCode": "ok",
+      "firstCode": "ok"
+    }
+  }
+}

@@ -44,7 +44,7 @@ Some capabilities ship **OFF by default** while their cross-repo dependencies ro
 out to production: built-in Dataverse operation authoring remains OFF. Custom telemetry
 is ON by default, but pages are instrumented only when the maker explicitly asks to
 measure or track something. Set `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` to disable it for a run.
-Flags are catalogued (with lifecycle status) in `scripts/lib/feature-flags.js`; their on/off
+Flags are catalogued (with lifecycle status) in `engine/contract/feature-flags.js`; their on/off
 value lives in `feature-flags.json` at the plugin root.
 
 | Flag | Status | Default | Enables | Depends on |
@@ -64,7 +64,7 @@ still apply.
 **See the current state** (status, whether each flag is on, and why):
 
 ```bash
-node scripts/lib/feature-flags.js --list
+node scripts/feature-flags.js --list
 ```
 
 **Turn a flag on for a single run** via an environment variable (highest precedence):

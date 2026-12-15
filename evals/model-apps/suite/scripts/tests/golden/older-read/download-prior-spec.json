@@ -1,0 +1,55 @@
+{
+  "source": {
+    "route": "older",
+    "commit": "ae8294e6d",
+    "note": "download-prior-spec.test.js cases run through main({ legacyRead: true }) over the lifecycle fake (kitchenSinkSpec); the outcome the older read gave for each earlier-spec case"
+  },
+  "cases": {
+    "a folder named app-spec.json": {
+      "signedIn": 1,
+      "sentRequests": true,
+      "thrownCode": "UNSAFE_OUTPUT",
+      "results": []
+    },
+    "an output folder that cannot be listed": {
+      "signedIn": 1,
+      "sentRequests": true,
+      "thrownCode": null,
+      "results": [
+        true
+      ]
+    },
+    "an earlier spec edited while the download signs in": {
+      "thrownCode": null,
+      "results": [
+        true
+      ],
+      "publishedMinimumPluginVersion": "2.28.0"
+    },
+    "an earlier spec put there while the download signs in": {
+      "thrownCode": null,
+      "results": [
+        true
+      ],
+      "publishedMinimumPluginVersion": "2.28.0"
+    },
+    "an earlier spec removed while the download signs in": {
+      "thrownCode": null,
+      "results": [
+        true
+      ],
+      "publishedMinimumPluginVersion": "2.13.0"
+    },
+    "an earlier spec that is not JSON": {
+      "results": [
+        true
+      ],
+      "warnings": [
+        "WARNING: the app-spec.json in <out> could not be read (it is not valid JSON), so the page keys of an earlier download were not kept: a page that the page manifest does not bind is given a fresh key, which can differ from the one a copy of that spec already deployed to another environment was built with.",
+        "WARNING: previous app-spec.json options could not be read (Expected property name or '}' in JSON at position 1 (line 1 column 2)); a higher authored minimumPluginVersion could not be preserved",
+        "WARNING: previous app-spec.json options could not be read (Expected property name or '}' in JSON at position 1 (line 1 column 2)); a higher authored minimumPluginVersion could not be preserved"
+      ],
+      "specAsWithNoEarlierSpec": true
+    }
+  }
+}

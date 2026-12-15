@@ -1,0 +1,140 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "ftp://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'ftp://contoso.crm.dynamics.com' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/list-languages.js --env <envUrl>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-typo": {
+    "argv": [
+      "--envv",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --envv (did you mean --env?)\nUsage: node scripts/list-languages.js --env <envUrl>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/list-languages.js --env <envUrl>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/list-languages.js --env <envUrl>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/list-languages.js --env <envUrl>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/one-language": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"baseLanguage\":{\"lcid\":1033,\"code\":\"en-US\",\"name\":\"English (United States)\",\"rtl\":false},\"languages\":[{\"lcid\":1033,\"code\":\"en-US\",\"name\":\"English (United States)\",\"rtl\":false}],\"unmapped\":[],\"summary\":[\"1033 en-US \\u2014 RTL: No\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "fake/refused-401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: The user is not a member of the organization.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: The user is not a member of the organization.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/refused-404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Resource not found.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Resource not found.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/refused-429": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Number of requests exceeded the limit.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Number of requests exceeded the limit.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/refused-500": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Internal error.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: Internal error.\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/several": {
+    "argv": [
+      "--env",
+      "https://Contoso.CRM.dynamics.com/"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"baseLanguage\":{\"lcid\":1033,\"code\":\"en-US\",\"name\":\"English (United States)\",\"rtl\":false},\"languages\":[{\"lcid\":1033,\"code\":\"en-US\",\"name\":\"English (United States)\",\"rtl\":false},{\"lcid\":1025,\"code\":\"ar-SA\",\"name\":\"Arabic (Saudi Arabia)\",\"rtl\":true},{\"lcid\":1036,\"code\":\"fr-FR\",\"name\":\"French (France)\",\"rtl\":false}],\"unmapped\":[],\"summary\":[\"1033 en-US \\u2014 RTL: No\",\"1025 ar-SA \\u2014 RTL: Yes\",\"1036 fr-FR \\u2014 RTL: No\"]}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "fake/unknown-base": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"baseLanguage\":{\"lcid\":4096,\"code\":null,\"name\":null,\"rtl\":null},\"languages\":[{\"lcid\":1033,\"code\":\"en-US\",\"name\":\"English (United States)\",\"rtl\":false}],\"unmapped\":[4096],\"summary\":[\"1033 en-US \\u2014 RTL: No\"]}\n",
+    "stderr": "⚠ LCID 4096 has no culture code in this plugin's table, so its code and text direction are unknown (reported as null, not guessed).\n",
+    "files": {},
+    "requests": []
+  }
+}

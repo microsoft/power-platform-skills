@@ -10,7 +10,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { blankNonCodePreservingTemplateExpressions, commentRanges } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankNonCodePreservingTemplateExpressions, commentRanges } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const RULES_PATH = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'references', 'rules.md');
 const REPORTER = 'reportPageError';

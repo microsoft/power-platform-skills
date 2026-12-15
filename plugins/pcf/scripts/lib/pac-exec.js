@@ -1,7 +1,7 @@
 'use strict';
 // Shared PCF PAC adapter. `process-runner.js` owns executable resolution, shell:false, and the
 // Windows `pac.cmd` cmd.exe wrapper/argument checks; this file keeps the PCF result shape stable.
-const processRunner = require('./process-runner.js');
+const processRunner = require('../host/process-runner.js');
 
 const cleanPacArgs = (args) => args.map((a) => String(a).replace(/\r\n|[\r\n]/g, ' '));
 

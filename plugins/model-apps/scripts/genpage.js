@@ -4,7 +4,7 @@
 // page — through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
 // a whole app into an editable spec is download-model-app.js's; this is for one page, or the pages of one app, at a time.
 //
-// WHY. The SDK reads, writes and deletes a page itself, and lib/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
+// WHY. The SDK reads, writes and deletes a page itself, and host/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
 // through pac were the listing, the download, the type generator and the placement of a page in an app. Doing them here means no page operation needs the
 // Power Platform CLI — its sign-in, its time limits, an output to parse — and that the bytes of a page are the ones the environment stores.
 //
@@ -73,13 +73,13 @@
 // existence list, which is what the "look for the page before creating it again" step of an unknown create needs), so `--include-unpublished` changes nothing there and is accepted for the
 // commands that still carry it. With --app-id it is the app's navigation, in the layer above.
 //
-// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (lib/genpage-sdk.js
+// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (host/genpage-sdk.js
 // `pageFolderFiles`; prompt.txt is left out for a page with no prompt, which a rebuild reads as "no prompt supplied"). The BYTES differ from pac's: pac wrote every file with a UTF-8 byte order
 // mark and appended a final CRLF; the SDK keeps the stored text exactly (a BOM or a final CRLF in the page, if it has one, is the page's), and the base marker hashes a page with those
-// stripped (lib/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
+// stripped (host/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
 // a page itself on every push. pac REQUIRED --app-id; here it is optional, and when it is given the pages are refused unless that app's SAVED navigation names every one (what the designer holds,
 // and what genpage-upload.js proves membership against), before anything is read or written. Every page is read before any file is written, so a page that cannot be read leaves the folder as it was.
-// Files are written by lib/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
+// Files are written by host/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
 // written — and a file is replaced by a temp file and a rename, never written through.
 // An existing file is overwritten — as pac did — and `replaced` says which.
 //
@@ -92,10 +92,10 @@
 //   - the TableRegistrations and EnumRegistrations entries, the row types and the `const enum`s are those of pac's file for the columns both type;
 //   - it is LF with no byte order mark (pac wrote a BOM and CRLF) and starts with a blank line.
 // `--detail colors|descriptions` adds the SDK's comments (option colours and maximum lengths, then table and column descriptions); the default `none` is the text a compiled page is made from.
-// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (lib/genpage-sdk.js
+// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (host/genpage-sdk.js
 // `missingTableOf`) — and no file is made. The output name is checked before the environment is asked: a link at it, or a linked folder (a dangling one too), is refused.
 //
-// add-to-app. lib/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
+// add-to-app. host/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
 // page reads joins the app's components, so the maker's "/" picker lists the table (pac's upload pinned those views; the SDK's page write does not). The app is then published and the page proven to show in
 // the published navigation. A page the navigation already names is left alone — its entry is not touched — with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the
@@ -120,7 +120,7 @@
 // publish), and it publishes nothing before its write. While the published navigation still shows a page whose removal is a draft, the platform keeps the app's reference to it, so the
 // page cannot be deleted until the app is published.
 //
-// The lease. add-to-app and remove-from-app write an app's navigation as a build's pages phase does, so they take the same pages lease for the app (lib/standalone-page-lease.js)
+// The lease. add-to-app and remove-from-app write an app's navigation as a build's pages phase does, so they take the same pages lease for the app (host/standalone-page-lease.js)
 // for the whole edit, in the app folder's .maker-workspace — `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses. A build of the app, or another
 // edit of it from that folder, then refuses with `pages-locked` (exit 1, `outcome: "nothing"`) instead of interleaving its writes. It costs one read, the app's unique name, which the lock
 // is named by; an app whose name cannot be read is `GENPAGE_APP_LEASE_UNRESOLVED`, nothing written. It is a single-machine advisory lock in that folder, not a compare-and-swap on the
@@ -133,12 +133,12 @@
 // `GENPAGE_DELETE_NOT_CONFIRMED` (exit 1, one line, `fileRows` and `conversationMessages` in it) that says what a confirmed run would remove: the page's name, its file rows, its conversation messages. A
 // refusal, not a usage error: the command line was a good one. The skill that runs this asks the user between the two runs, and suppressing that question never authorizes a delete.
 //
-// prepare-compiler-refresh. lib/compiler-refresh.js `prepareCompilerRefresh`: the EXPLICIT refresh of one page the maker named, for a page compiled by an older SDK whose loops over
+// prepare-compiler-refresh. host/compiler-refresh.js `prepareCompilerRefresh`: the EXPLICIT refresh of one page the maker named, for a page compiled by an older SDK whose loops over
 // a Map, a Set or a string misbehave. The SDK keeps a page's compiled output while its source is unchanged, so an ordinary update of the same source compiles nothing; the refresh is a
 // source change a person reviews — one comment line, `// model-apps compiler refresh: iterator-v1`, appended to the local source — which the ordinary upload then writes, so the SDK
 // compiles the page again with its current settings. This command PREPARES it and writes nothing to the environment: it reads the page once, checks that --file holds the source the page
 // holds (and, with --expected-base-sha256, that the page still holds the source the review was made against), checks that the source parses before and after the line, and prints the
-// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (lib/safe-fs.js, its name checked before the environment is asked), never to the page
+// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (host/safe-fs.js, its name checked before the environment is asked), never to the page
 // and never over --file. Nothing picks pages for a refresh: no output proves which compiler made it, so it is run only for a page the maker names, never in bulk. Its refusals, each with
 // `outcome: "nothing"` (exit 1, one line): `COMPILER_REFRESH_SOURCE_UNREADABLE` (--file or the page cannot be read, or the page is held as raw files), `COMPILER_REFRESH_BASE_MISMATCH`
 // (download the page and review again), `COMPILER_REFRESH_PARSE_FAILED` and `COMPILER_REFRESH_MARKER_UNPROVEN` (the source already carries the line and nothing here proves its output
@@ -148,14 +148,15 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { makeGenpageSdk, pageFolderFiles, dataSourcesOf, GUID_RE, unescapePacName } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./lib/safe-fs.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
-const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
-const { prepareCompilerRefresh } = require('./lib/compiler-refresh.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./host/genpage-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./host/safe-fs.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
+const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
+const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.
 const DISPOSE_WAIT_MS = 10000;
@@ -228,9 +229,6 @@ class UsageError extends Error {
     this.verb = verb;
   }
 }
-
-// A failure of this script's own, in the shape of the backend's: a `code` the caller can branch on, and whatever else is known.
-const scriptError = (code, message, extra = {}) => Object.assign(new Error(message), { code }, extra);
 
 function exitWithUsage(message, verb) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -330,238 +328,24 @@ function parseCommand(argv) {
 
 // --- the verbs. Each answers what the CLI prints, or throws: an Error with a `code` (the SDK's, the backend's or this script's) is printed as a failure. ------------------------
 
-const byName = (a, b) => {
-  const [x, y] = [String(a.name).toLowerCase(), String(b.name).toLowerCase()];
-  return x < y ? -1 : x > y ? 1 : a.pageId < b.pageId ? -1 : a.pageId > b.pageId ? 1 : 0;
+
+// The commands are the engine's rules (engine/features/pages/page-commands.js) over this machine's ports (host/page-command-node.js),
+// loaded once a command line has been read, so a usage refusal loads neither. The `fs` and `path` modules, the safe writes and the
+// compiler refresh are captured here, when this script is loaded, as they always were, and handed on to be called bare.
+const pageCommands = () => require('../engine/features/pages/page-commands.js');
+const CAPTURED = {
+  fs,
+  path,
+  assertSafeOutputDir: (...args) => assertSafeOutputDir(...args),
+  assertPlainFileTarget: (...args) => assertPlainFileTarget(...args),
+  writeFileSafe: (...args) => writeFileSafe(...args),
+  removeFileSafe: (...args) => removeFileSafe(...args),
+  sameFile: (...args) => sameFile(...args),
+  prepareCompilerRefresh: (...args) => prepareCompilerRefresh(...args),
 };
-
-// A page name as the page was GIVEN it. pac stored every `"` of a name as `\"` (in the page's row and in a navigation title it wrote), the pages it created exist on every environment that used an earlier release,
-// and every other reader of a stored name — the build, teardown, the download of an app — reads it back, so a name shown as stored would not be the name those use for the same page (the "look for the page
-// before creating it again" step compares names), and an entry titled with it would show the backslashes to the app's users. A name that is not text (a page with none) is left as it is. Only what a page's
-// ROW holds goes through this: a title the user typed is theirs, and a navigation entry's title is shown as the navigation holds it.
-const shownName = (name) => (typeof name === 'string' ? unescapePacName(name) : name);
-
-async function list(genpage, { appId, includeUnpublished }) {
-  if (!appId) {
-    const environment = await genpage.enumerateEnv();
-    if (!environment.ok) throw scriptError(environment.code || 'GENPAGE_LIST_FAILED', environment.error);
-    const pages = environment.pages.map(({ pageId, name }) => ({ pageId, name: shownName(name) })).sort(byName);
-    return { ok: true, scope: 'environment', count: pages.length, pages };
-  }
-  const navigation = await genpage.enumeratePages(appId, { includeUnpublished });
-  if (!navigation.ok) {
-    throw scriptError(navigation.code || 'GENPAGE_APP_UNREADABLE', `${navigation.error}${includeUnpublished ? '' : " (--include-unpublished reads the app's saved navigation instead)"}`, { appId });
-  }
-  // A navigation entry says the TITLE the maker gave it, which is not what the page is called, so the pages' own names come from the environment's list.
-  const environment = await genpage.enumerateEnv();
-  if (!environment.ok) throw scriptError(environment.code || 'GENPAGE_LIST_FAILED', environment.error, { appId });
-  const names = new Map(environment.pages.map(({ pageId, name }) => [pageId.toLowerCase(), shownName(name)]));
-  const pages = navigation.pages.map(({ pageId, name: title }) => {
-    const known = names.has(pageId.toLowerCase());
-    return {
-      pageId,
-      name: known ? names.get(pageId.toLowerCase()) : null,
-      ...(typeof title === 'string' && title ? { title } : {}),
-      ...(known ? {} : { exists: false }),
-    };
-  });
-  return { ok: true, scope: 'app', appId, layer: includeUnpublished ? 'saved' : 'published', count: pages.length, pages };
-}
-
-// The bytes a file holds now, or null when there is no such file. (Only called for a name `assertPlainFileTarget` has passed: a regular file with one name, or none.)
-function bytesOf(file) {
-  try {
-    return fs.readFileSync(file);
-  } catch (error) {
-    if (error && error.code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
-// Whether ANYTHING is at `target` — lstat, not `fs.existsSync`: existsSync follows a link and answers "no" for a DANGLING one (a link whose target is missing), which would let the pre-flight below skip
-// the very entry it exists to refuse, and the write would then refuse it after the pages before it had been written. Any answer but "nothing there" — an unreadable entry, a file where a folder
-// should be — counts as present, so it reaches `assertSafeOutputDir`, which refuses it in its own words.
-function isThere(target) {
-  try {
-    fs.lstatSync(target);
-    return true;
-  } catch (error) {
-    return !(error && error.code === 'ENOENT');
-  }
-}
-
-async function download(genpage, { pageIds, outputDirectory, appId }) {
-  if (appId) {
-    const navigation = await genpage.enumeratePages(appId, { includeUnpublished: true });
-    if (!navigation.ok) throw scriptError(navigation.code || 'GENPAGE_APP_UNREADABLE', navigation.error, { appId });
-    const named = new Set(navigation.pages.map((p) => String(p.pageId).toLowerCase()));
-    const outside = pageIds.filter((id) => !named.has(id));
-    if (outside.length) {
-      throw scriptError('GENPAGE_NOT_IN_APP', `${outside.length === 1 ? 'page' : 'pages'} ${outside.join(', ')} ${outside.length === 1 ? 'is' : 'are'} not in the navigation of app ${appId}, so nothing was downloaded. Use the id of the app the page belongs to, or leave --app-id out to download a page by its id alone.`, { appId, pageIds: outside });
-    }
-  }
-  // Every page is read before a file is written: a page that cannot be read — not there, held as raw files — leaves the folder as it was.
-  const read = [];
-  const failed = [];
-  for (const id of pageIds) {
-    try {
-      read.push({ id, page: await genpage.read(id) });
-    } catch (error) {
-      failed.push({ pageId: id, code: error && typeof error.code === 'string' ? error.code : undefined, error: String((error && error.message) || error) });
-    }
-  }
-  if (failed.length) {
-    const codes = [...new Set(failed.map((f) => f.code).filter(Boolean))];
-    throw scriptError(codes.length === 1 ? codes[0] : 'GENPAGE_READ_FAILED', `nothing was downloaded: ${failed.map((f) => `page ${f.pageId}: ${f.error}`).join('; ')}`, { failed });
-  }
-
-  const root = assertSafeOutputDir(outputDirectory, { create: true });
-  const plans = read.map(({ id, page }) => ({ id, page, directory: path.join(root, id), files: pageFolderFiles(page) }));
-  // A link planted in the output folder is refused for every page before the first file is written, so a refusal on the last page does not leave the others half done. (writeFileSafe
-  // refuses one at write time too, which is what holds against a link that appears meanwhile.) `prompt.txt` is the one file a page may not have: it is checked all the same, since an earlier
-  // download's copy of it is removed when this page has none.
-  for (const { directory, files } of plans) {
-    if (isThere(directory)) assertSafeOutputDir(directory);
-    for (const name of new Set([...Object.keys(files), 'prompt.txt'])) assertPlainFileTarget(path.join(directory, name));
-  }
-  const pages = plans.map(({ id, page, directory, files }) => {
-    const real = assertSafeOutputDir(directory, { create: true });
-    const replaced = [];
-    for (const [name, text] of Object.entries(files)) {
-      const target = path.join(real, name);
-      const before = bytesOf(target);
-      if (before !== null && !before.equals(Buffer.from(text, 'utf8'))) replaced.push(name);
-      writeFileSafe(target, text, { encoding: 'utf8' });
-    }
-    // A page with no prompt has no prompt.txt, which a rebuild reads as "no prompt supplied": one an earlier download left would be read as this page's.
-    const removedPrompt = !('prompt.txt' in files) && removeFileSafe(path.join(real, 'prompt.txt'));
-    return { pageId: id, name: shownName(page.name), directory: real, files: Object.keys(files), ...(replaced.length ? { replaced } : {}), ...(removedPrompt ? { removed: ['prompt.txt'] } : {}) };
-  });
-  return { ok: true, outputDirectory: root, pages };
-}
-
-async function types(genpage, { dataSources, outputFile, detail }) {
-  const target = path.resolve(outputFile);
-  const parent = path.dirname(target);
-  // The name is checked before the environment is asked for anything: a link or a directory at it, or a linked folder, is refused whatever the types would have been.
-  assertPlainFileTarget(target);
-  if (isThere(parent)) assertSafeOutputDir(parent);
-  const text = await genpage.runtimeTypes(dataSources, { detail: DETAILS[detail] });
-  assertSafeOutputDir(parent, { create: true });
-  const written = writeFileSafe(target, text, { encoding: 'utf8' });
-  return { ok: true, outputFile: written, dataSources, detail, bytes: Buffer.byteLength(text, 'utf8') };
-}
-
-async function addToApp(genpage, { appId, pageId, title, publish }) {
-  const draft = publish === false;
-  // The page first: one that is not there is refused before anything about the app is read.
-  const page = await genpage.describe(pageId);
-  const languageCode = await genpage.baseLanguage();
-  // The entry is titled with the name the page was given unless the caller typed a title, which is used exactly as typed.
-  const entryTitle = title !== undefined ? title : shownName(page.name);
-  const placed = await genpage.placeInApp(appId, {
-    pages: [{ pageId, title: entryTitle }],
-    dataSources: page.dataSources || [],
-    languageCode,
-    // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
-    // refuses the two together, and a draft asks only for the save.
-    ...(draft ? { publish: false } : { finishIfUnpublished: true }),
-  });
-  const warnings = [...(placed.warnings || [])];
-  // A page the SDK holds as raw files has no configuration to read its tables from: nothing is said to be pinned for it, and the gap is said.
-  if (page.dataSources === null) warnings.push(`page ${pageId} is held as raw files, so the tables it reads are not known and no view was pinned for it`);
-  if (title !== undefined && placed.alreadyPlaced.length) warnings.push("the page was already in the app's navigation, so --title was not applied: an entry that is there is left as it is");
-  const added = placed.added.length > 0;
-  return {
-    ok: true,
-    appId,
-    pageId,
-    added,
-    alreadyPlaced: placed.alreadyPlaced.length > 0,
-    ...(added ? { title: entryTitle } : {}),
-    appEdited: placed.appEdited === true,
-    // A published placement is proven or it fails (a publish that failed is a failure, above), so an edit or a proof means published. A draft published
-    // nothing: what it saved and what runs are said apart, as the backend observed them — never inferred from `appEdited`. (`published` is the negated switch, not a
-    // literal: a literal false there is how a script that creates a draft APP reads to sdk-opt-ins.test.js, and this creates none.)
-    ...(draft
-      ? { published: !draft, pendingPublish: placed.pendingPublish === undefined ? null : placed.pendingPublish, placementState: placed.placementState }
-      : { published: placed.appEdited === true || placed.provedPublished !== undefined }),
-    pinnedViews: placed.pinnedViews,
-    dataSources: page.dataSources || [],
-    languageCode,
-    ...(warnings.length ? { warnings } : {}),
-  };
-}
-
-async function removeFromApp(genpage, { appId, pageId, allowEmpty, publish }) {
-  // A draft's answer carries `published` (false), `pendingPublish`, `placementState` and `liveState` (what the published navigation was read to say), and goes out as it is.
-  const removal = await genpage.removeFromApp(appId, pageId, { allowEmpty, ...(publish === false ? { publish: false } : {}) });
-  const { warnings, ...rest } = removal;
-  return { ok: true, appId, pageId, ...rest, ...(warnings && warnings.length ? { warnings } : {}) };
-}
-
-async function deletePage(genpage, { pageId, allowDestructive }) {
-  // The backend deletes only when told `allowDestructive: true`, and otherwise refuses — after the reads that decide the delete — saying what it would remove.
-  const { warnings, pageId: id, name, fileRows, conversationMessages, historyRemoved, verified } = await genpage.delete(pageId, { allowDestructive });
-  return { ok: true, deleted: { pageId: id, name: shownName(name), fileRows, conversationMessages }, historyRemoved, verified, ...(warnings && warnings.length ? { warnings } : {}) };
-}
-
-async function prepareRefresh(genpage, { pageId, file, expectedBaseSha256, outputFile }) {
-  let target = null;
-  const source = path.resolve(file);
-  // The reviewed source is the base of the change, so the proposal is never written over it — under ANY of its names (lib/safe-fs.js sameFile: a case alias, a short name,
-  // a linked folder, a hard link, or a --file that links to the output). parseCommand already refused the same spelling; this asks the file system. Asked before the
-  // environment is, and again just before the write, when the output may have been made since.
-  const refuseIfSource = () => {
-    let same;
-    try {
-      same = sameFile(target, source);
-    } catch (error) {
-      throw Object.assign(error, { pageId, outcome: 'nothing' });
-    }
-    if (same) {
-      throw scriptError('UNSAFE_OUTPUT', `--output-file ${target} is the same file as --file ${source} (another name of it: a different case, a short name, a link or a linked folder): write the proposal beside the reviewed source, never over it. Nothing was changed.`, { pageId, outcome: 'nothing' });
-    }
-  };
-  // The output name is checked before the environment is asked, as `types` checks its own: a link, a folder or a linked folder is refused whatever the proposal would have been.
-  if (outputFile !== undefined) {
-    target = path.resolve(outputFile);
-    refuseIfSource();
-    assertPlainFileTarget(target);
-    if (isThere(path.dirname(target))) assertSafeOutputDir(path.dirname(target));
-  }
-  let localSource;
-  try {
-    // utf8 keeps a byte order mark as U+FEFF: the page holds its text exactly (download writes it so), so a BOM the page has is compared, not dropped.
-    localSource = fs.readFileSync(source, 'utf8');
-  } catch (error) {
-    throw scriptError('COMPILER_REFRESH_SOURCE_UNREADABLE', `--file ${source} could not be read (${error.code || error.message}): download the page first. Nothing was changed.`, { pageId, outcome: 'nothing' });
-  }
-  // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (lib/compiler-refresh.js).
-  const prepared = await prepareCompilerRefresh({ pageId, localSource, ...(expectedBaseSha256 !== undefined ? { expectedBaseSha256 } : {}) }, { genpage });
-  const answer = { ok: true, ...prepared };
-  if (prepared.action === 'refresh' && target) {
-    assertSafeOutputDir(path.dirname(target), { create: true });
-    refuseIfSource();
-    answer.outputFile = writeFileSafe(target, prepared.proposedSource, { encoding: 'utf8' });
-  }
-  return answer;
-}
-
-const RUN = { list, download, types, 'add-to-app': addToApp, 'remove-from-app': removeFromApp, delete: deletePage, 'prepare-compiler-refresh': prepareRefresh };
 // The verbs that write an app's navigation: each runs under the app's pages lease (see "The lease" above).
 const LEASED = new Set(['add-to-app', 'remove-from-app']);
-
-// What a failure prints besides its message and code: whatever the backend or the verb knows about what it did, so a caller can go on from it (the page's id to look for, whether anything was
-// written, the apps a delete was refused for, what a delete that was not confirmed would have removed).
-const FAILURE_FIELDS = ['pageId', 'appId', 'outcome', 'apps', 'unreadableApps', 'saved', 'pageIds', 'failed', 'fileRows', 'conversationMessages', 'table', 'baseSha256', 'parseErrors'];
-
-function failureOf(error) {
-  const code = error && typeof error.code === 'string' && error.code ? error.code : undefined;
-  const known = {};
-  for (const key of FAILURE_FIELDS) if (error && error[key] !== undefined) known[key] = error[key];
-  return { ok: false, error: String((error && error.message) || error), ...(code ? { code } : {}), ...known };
-}
+const failureOf = (error) => pageCommands().failureOf(error);
 
 /**
  * Runs one command line and reports its outcome. `deps` is a test seam: `makeGenpageSdk(env)` (the page backend), `emit(ok, payload)`, `usageError(message, verb)`, `stderr(text)`
@@ -576,7 +360,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     if (!(error instanceof UsageError)) throw error;
     return (deps.usageError || exitWithUsage)(error.message, error.verb);
   }
-  // The managed debt of the app's workspace (lib/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
+  // The managed debt of the app's workspace (host/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
   // saved forms the app holds, so while a build's managed change is unproved or may have been sent unconfirmed, the edit is refused before anything
   // is written. It is read twice: now, so an edit that cannot run builds no backend, and again under the app's leases before the edit's first read
   // or write (`underLease`) — that second read is the one that decides, and it fills the barrier the backend's transport is gated by. No store in
@@ -589,7 +373,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
       return emit(false, failureOf(error));
     }
   }
-  const genpage = fence && fence.barrier ? (deps.makeGenpageSdk || makeGenpageSdk)(command.env, { publicationBarrier: fence.barrier }) : (deps.makeGenpageSdk || makeGenpageSdk)(command.env);
+  const genpage = (deps.makeGenpageSdk || makeGenpageSdk)(command.env, { ...nodeTransport(command.env), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
   // The backend's workspace is removed BEFORE anything is reported: emitResult ends the process, so a cleanup placed after it never runs, and that workspace holds the page's source. The
   // outcome is settled first and emitted outside the try, for the same reason: an exit inside it would be caught as a failure of the verb. dispose() says, in `{ left }`, which folder it
   // could not remove (a handle a scanner holds); that goes out with the result, as a warning, so a success that left a page's source in the temp directory says so.
@@ -597,7 +381,9 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   let leftOnDisk = null;
   const leaseWarnings = [];
   try {
-    const run = () => RUN[command.verb](genpage, command.args);
+    const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED);
+    const args = command.verb === 'types' ? { ...command.args, detailLevel: DETAILS[command.args.detail] } : command.args;
+    const run = () => pageCommands().runPageCommand(command.verb, args, ports);
     const leased = ({ appUniqueName } = {}) => {
       fence.underLease({ appUniqueName });
       return run();

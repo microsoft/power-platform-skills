@@ -3,17 +3,19 @@
 // solutions: read-only questions about a solution.
 //
 //   inspect   the solution's unique name, display name, version, managed state and publisher. With --include-artifacts,
-//             also the artifacts the SDK can read of it, by kind, and what it could not read (lib/solution-inventory.js
+//             also the artifacts the SDK can read of it, by kind, and what it could not read (engine/read/solution-inventory.js
 //             says what the inventory leaves out: it is a diagnosis, not everything the solution owns).
 //
 // Every request is a GET; the result counts them (`cost.gets`). Nothing is written to the environment.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { findingOf } = require('./lib/readonly-operations.js');
-const { inspectSolution, INVENTORY_READ_CONCURRENCY } = require('./lib/solution-inventory.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { findingOf } = require('../engine/support/readonly-operations.js');
+const { INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
+const { runReadOperation } = require('./host/read-operation.js');
 
 const USAGE = 'Usage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]';
 const VALUED = ['env', 'solution'];
@@ -25,16 +27,15 @@ function usageExit(message) {
   process.exit(1);
 }
 
-/** Runs `inspect` with the environment's az-token client (a test seam: `httpClient`). */
+/** Runs `inspect` (engine/operations/solution-inspect.js) with the environment's az-token client (a test seam: `httpClient`). */
 async function inspectFromFlags(flags, httpClient) {
   const env = requireDataverseOrigin(flags.env);
-  const client = httpClient || createAzHttpClient(env);
-  return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, (make) => inspectSolution({
-    httpClient: client,
-    makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }),
-    solution: flags.solution,
-    includeArtifacts: flags['include-artifacts'] === true,
-  }));
+  const client = httpClient || createAzHttpClient(env, nodeTransport(env));
+  return withThrowawaySdk({ env, httpClient: client, prefix: 'solution-inspect-' }, async (make) => {
+    // A non-string solution has always been answered as a missing one (SOLUTION_INSPECT_INPUT_INVALID); each flag is read once, in order.
+    const input = ((solution) => ({ ...(typeof solution === 'string' ? { solution } : {}), includeArtifacts: flags['include-artifacts'] === true }))(flags.solution);
+    return runReadOperation('solution.inspect', input, { capabilities: ['environment'], environment: { sdkHttpClient: () => client, makeSdk: (readOnly) => make({ httpClient: readOnly, readConcurrency: INVENTORY_READ_CONCURRENCY }) } });
+  });
 }
 
 async function main() {

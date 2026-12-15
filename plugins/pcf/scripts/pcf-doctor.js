@@ -2,8 +2,8 @@
 'use strict';
 
 const path = require('node:path');
-const { spawnResultSync } = require('./lib/process-runner.js');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { spawnResultSync } = require('./host/process-runner.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { loadMatrix } = require('./lib/pcf-matrix.js');
 const { runNpm } = require('./lib/node-tool.js');
 const { runPac } = require('./lib/pac-exec.js');
@@ -14,7 +14,7 @@ const {
   collectToolchain,
   hasErrors,
 } = require('./lib/pcf-doctor.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-doctor.js [--project <dir>] [--hosts model,pages] [--needs build,push] [--npm-cli <path>]`;

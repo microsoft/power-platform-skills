@@ -699,7 +699,8 @@ resource at a time, at the maker's request, never an `external` one, and never e
 downloaded or older spec. A declared web resource sets `minimumPluginVersion` to `"2.21.0"` or newer
 (validation warns otherwise). When a rebuild would change one that already exists, the build stops
 before writing and names `--authorize adopt:webresource:<web resource name>` with the components that depend on
-it: show them and get a yes. Declared form layouts, Global Standard dashboards, business rules and business
+it: show them and get a yes. The command line keeps no binding for a web resource, so this approval is asked for
+again on every rebuild that changes it, also for a row this spec's build created. Declared form layouts, Global Standard dashboards, business rules and business
 process flows are opt-in the same way (`minimumPluginVersion: "2.21.0"`): write `reconcile: "declared"` on one
 only when the maker asks for it — a form's layout or a dashboard's tiles to follow the spec on every rebuild, or
 a rule or flow the build manages whole (created and adopted, never edited in place). The app-builder skill's
@@ -1010,7 +1011,7 @@ Mark the "Write app-spec.json and model-app-plan.md" task complete.
   record insertion happen in **Phase 2 (Build)**, driven by the `cds-maker-sdk` build engine —
   not here. Authoring only reads (`pac auth` / `pac org who` for the environment, `list-tables.js` and `apps.js list` for what exists) and writes local files.
 - **Do NOT hand-write metadata XML or solution ZIP files.** The build engine
-  (`build-model-app.js` → `lib/sdk-build.js`) produces all FormXml/FetchXml/sitemap and Web API
+  (`build-model-app.js` → `host/sdk-build.js`) produces all FormXml/FetchXml/sitemap and Web API
   writes via the SDK.
 - **The author is design-only** — generative pages for overview/dashboard surfaces are authored as
   **intents** (`source: { kind: "intent" }`, `schemaVersion: 2`); **`.tsx` is never written here**.

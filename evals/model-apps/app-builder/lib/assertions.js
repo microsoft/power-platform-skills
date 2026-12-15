@@ -4,7 +4,7 @@
 // Register every text in common_stage_assertions here; any unregistered text gets a SKIP.
 const path = require('node:path');
 // Same reach as facts.js: 4 levels up to the repo root. Pure, offline plugin primitives only.
-const { declaredColumnLogicals } = require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', 'app-spec.js'));
+const { declaredColumnLogicals } = require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', 'app-spec.js'));
 const PASS = { status: 'pass' };
 const fail = (reason) => ({ status: 'fail', reason });
 const skip = (reason) => ({ status: 'skip', reason });

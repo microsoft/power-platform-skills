@@ -1,0 +1,323 @@
+{
+  "contract/apply-flag": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --apply\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/apply-verb": {
+    "argv": [
+      "apply",
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unexpected argument 'apply': this command only plans\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-mode": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--mode",
+      "both"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"The mode must be managed or unmanaged.\",\"code\":\"PROMOTION_PLAN_INPUT_INVALID\"}\n",
+    "stderr": "The mode must be managed or unmanaged.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-source-env": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com/x",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --source-env: 'https://contoso.crm.dynamics.com/x' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bom-settings": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"applied\":false,\"applyAvailable\":false,\"fallbackImport\":false,\"error\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"problem\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"phase\":\"preflight\",\"blocking\":true,\"message\":\"The package is not a solution package this SDK reads safely (no end-of-central-directory record).\"}},\"gets\":0,\"writeAttempts\":0}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/missing-package": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "nowhere.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--package must name a readable file.\",\"code\":\"PROMOTION_PLAN_INPUT_INVALID\"}\n",
+    "stderr": "--package must name a readable file.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/missing-settings": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--settings",
+      "nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--settings must name a readable JSON file.\",\"code\":\"PROMOTION_PLAN_INPUT_INVALID\"}\n",
+    "stderr": "--settings must name a readable JSON file.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --source-env is required\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/not-a-zip": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"applied\":false,\"applyAvailable\":false,\"fallbackImport\":false,\"error\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"problem\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"phase\":\"preflight\",\"blocking\":true,\"message\":\"The package is not a solution package this SDK reads safely (no end-of-central-directory record).\"}},\"gets\":0,\"writeAttempts\":0}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/same-env": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"applied\":false,\"applyAvailable\":false,\"fallbackImport\":false,\"error\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"problem\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"phase\":\"preflight\",\"blocking\":true,\"message\":\"The package is not a solution package this SDK reads safely (no end-of-central-directory record).\"}},\"gets\":0,\"writeAttempts\":0}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/switch-with-value": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--acknowledge-non-atomic-import",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --acknowledge-non-atomic-import takes no value\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unparseable-settings": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support",
+      "--settings",
+      "settings.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--settings must name a readable JSON file.\",\"code\":\"PROMOTION_PLAN_INPUT_INVALID\"}\n",
+    "stderr": "--settings must name a readable JSON file.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-app": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app is required\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-package": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --package is required\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-target-env": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --target-env is required\nUsage: node scripts/plan-app-promotion.js --source-env <envUrl> --target-env <envUrl> --package <solution.zip> --app <appUniqueName>\n         [--settings <deployment-settings.json>] [--requirements <requirements.json>] [--mode managed|unmanaged]\n         [--acknowledge-non-atomic-import] [--overwrite-unmanaged-customizations] [--publish-workflows] [--publish-app]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/not-a-zip": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"applied\":false,\"applyAvailable\":false,\"fallbackImport\":false,\"error\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"problem\":{\"code\":\"PROMOTION_PACKAGE_UNREADABLE\",\"phase\":\"preflight\",\"blocking\":true,\"message\":\"The package is not a solution package this SDK reads safely (no end-of-central-directory record).\"}},\"gets\":0,\"writeAttempts\":0}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/package-unanswered": {
+    "argv": [
+      "--source-env",
+      "https://contoso.crm.dynamics.com",
+      "--target-env",
+      "https://fabrikam.crm.dynamics.com",
+      "--package",
+      "solution.zip",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"applied\":false,\"applyAvailable\":false,\"fallbackImport\":false,\"error\":{\"code\":\"PROMOTION_VERIFICATION_UNAVAILABLE\",\"problem\":{\"code\":\"PROMOTION_VERIFICATION_UNAVAILABLE\",\"phase\":\"preflight\",\"blocking\":true,\"message\":\"A required reader, condition or certified protocol is unavailable (the environment identity could not be read).\"}},\"gets\":2,\"writeAttempts\":0}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

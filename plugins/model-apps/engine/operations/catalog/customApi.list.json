@@ -1,0 +1,17 @@
+{
+  "id": "customApi.list",
+  "order": 210,
+  "module": "custom-api-list.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "customApi.list": "on"
+  },
+  "hosting": {
+    "customApi.list": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

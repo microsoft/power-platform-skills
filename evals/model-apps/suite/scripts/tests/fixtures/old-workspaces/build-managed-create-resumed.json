@@ -1,0 +1,43 @@
+{
+  "description": "The folder build managed-create-resumed starts in, from its route-oracle recording; helpers/old-workspaces.js.",
+  "source": {
+    "recording": "evals/model-apps/engine/recordings/route-oracle/build/managed-create-resumed.jsonl",
+    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
+    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+  },
+  "cwd": "<run>/app",
+  "files": [
+    {
+      "path": "<run>/app/.maker-workspace/app-build.8a2738d9f6bcaf109433fa6541caa7b92671754697edfce9d13122fb099b52d1.lock",
+      "goneHolder": {
+        "at": 1735689600000,
+        "rnd": "tvfby7bag2"
+      }
+    },
+    {
+      "path": "<run>/app/.maker-workspace/build-log.jsonl",
+      "text": "{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"run-start\",\"app\":\"Oracle Build\",\"solution\":\"ContosoOracleBuild\",\"apply\":true,\"phases\":[\"solution\",\"data-model\",\"sample-data\",\"web-resources\",\"views\",\"charts\",\"forms\",\"business-rules\",\"business-process-flows\",\"commands\",\"dashboards\",\"app-shell\",\"pages\",\"ai-features\",\"security\",\"publish\"]}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"solution\",\"status\":\"start\",\"label\":\"solution ContosoOracleBuild\",\"n\":1,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"solution\",\"status\":\"ok\",\"label\":\"solution ContosoOracleBuild\",\"n\":1,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"start\",\"label\":\"table contoso_item\",\"n\":2,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"ok\",\"label\":\"table contoso_item\",\"n\":2,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"start\",\"label\":\"column contoso_item.contoso_kind (Choice)\",\"n\":3,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"ok\",\"label\":\"column contoso_item.contoso_kind (Choice)\",\"n\":3,\"total\":9}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"views\",\"status\":\"start\",\"label\":\"view \\\"Items\\\"\",\"n\":4,\"total\":9}\n",
+      "sha256": "6efe403d85444834253bc78ad7dbe9029d6ce93fbdcee90bc9512425f75d09b4"
+    },
+    {
+      "path": "<run>/app/.maker-workspace/build-status.json",
+      "text": "{\n  \"startedAt\": \"2025-01-01T00:00:00.000Z\",\n  \"app\": \"Oracle Build\",\n  \"solution\": \"ContosoOracleBuild\",\n  \"apply\": true,\n  \"phases\": [\n    \"solution\",\n    \"data-model\",\n    \"sample-data\",\n    \"web-resources\",\n    \"views\",\n    \"charts\",\n    \"forms\",\n    \"business-rules\",\n    \"business-process-flows\",\n    \"commands\",\n    \"dashboards\",\n    \"app-shell\",\n    \"pages\",\n    \"ai-features\",\n    \"security\",\n    \"publish\"\n  ],\n  \"state\": \"running\",\n  \"steps\": 7,\n  \"lastPhase\": \"views\",\n  \"lastLabel\": \"view \\\"Items\\\"\",\n  \"lastStatus\": \"start\",\n  \"updatedAt\": \"2025-01-01T00:00:00.000Z\"\n}\n",
+      "sha256": "69591ebc5a8b60d4c0fa16ecb7c54b24f283f284310ccfd666447ee0d0dd6dbd"
+    },
+    {
+      "path": "<run>/app/.maker-workspace/managed-bindings.5946ff05b21249d90393890d9379a94f6091cc097ba9be8725e328efa5e1c4be.json",
+      "text": "{\n  \"schemaVersion\": 1,\n  \"environmentFingerprint\": \"e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15\",\n  \"appUniqueName\": \"contoso_oraclebuild\",\n  \"solutionUniqueName\": \"ContosoOracleBuild\",\n  \"revision\": 3,\n  \"groups\": [],\n  \"attempts\": [\n    {\n      \"family\": \"view\",\n      \"key\": \"contoso_item/Items\",\n      \"token\": \"dec0de00-0000-4000-8000-000000000004\",\n      \"baseGeneration\": null,\n      \"phase\": \"sending\",\n      \"root\": {\n        \"kind\": \"view\",\n        \"key\": \"contoso_item/Items\",\n        \"id\": \"4de629f9-5b22-58a6-9cd4-0c0285f31fc4\"\n      },\n      \"knownScopes\": [\n        {\n          \"type\": \"table\",\n          \"table\": \"contoso_item\"\n        }\n      ],\n      \"declarationSha256\": \"71517807b011ec6f8db73ff6cb173596838080ce43cf0371bbb64cb7b6dd5323\",\n      \"expected\": {\n        \"proofVersion\": 1,\n        \"proofSchema\": \"view-v1\",\n        \"rootId\": \"4de629f9-5b22-58a6-9cd4-0c0285f31fc4\",\n        \"baseProofSha256\": null,\n        \"sentProjectionSha256\": \"c578790ea5564b506a62341031e88a9e3a07accb80124a8602106e094fa7919f\",\n        \"preservationSha256\": \"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\n        \"baseObservation\": null,\n        \"children\": []\n      },\n      \"acknowledgedRoot\": false,\n      \"savedObservation\": null,\n      \"publication\": {\n        \"scope\": {\n          \"type\": \"table\",\n          \"table\": \"contoso_item\"\n        },\n        \"state\": \"owed\"\n      },\n      \"completionReserve\": {\n        \"bytes\": 267968,\n        \"used\": 510\n      },\n      \"sendWindow\": {\n        \"possible\": 1,\n        \"notStarted\": 0,\n        \"epoch\": 1\n      }\n    }\n  ],\n  \"workflowEffects\": []\n}\n",
+      "sha256": "216fe34b207d023ab470fa0f23774bf74171d3845d682143ccc84fd3eaf2d825"
+    },
+    {
+      "path": "<run>/app/.maker-workspace/manifest.json",
+      "text": "{\n  \"instanceUrl\": \"https://contoso.crm.dynamics.com\",\n  \"createdAt\": \"2025-01-01T00:00:00.000Z\",\n  \"artifacts\": [\n    {\n      \"type\": \"view\",\n      \"id\": \"4de629f9-5b22-58a6-9cd4-0c0285f31fc4\",\n      \"name\": \"Items\",\n      \"entityLogicalName\": \"contoso_item\",\n      \"isDirty\": false\n    }\n  ],\n  \"schemaVersion\": 1\n}\n",
+      "sha256": "f580e02807bf6692c5f1ce181fd048e349a7dd7005f28d5d2ea9f19f6b022f07"
+    },
+    {
+      "path": "<run>/app/app-spec.json",
+      "text": "{\n  \"schemaVersion\": 2,\n  \"solution\": {\n    \"uniqueName\": \"ContosoOracleBuild\",\n    \"displayName\": \"Contoso Oracle Build\",\n    \"publisherPrefix\": \"contoso\"\n  },\n  \"app\": {\n    \"name\": \"Oracle Build\",\n    \"uniqueName\": \"contoso_oraclebuild\",\n    \"description\": \"Projects\"\n  },\n  \"entities\": [\n    {\n      \"schemaName\": \"contoso_item\",\n      \"displayName\": \"Item\",\n      \"pluralName\": \"Items\",\n      \"primaryAttribute\": {\n        \"schemaName\": \"contoso_name\",\n        \"displayName\": \"Name\"\n      },\n      \"columns\": [\n        {\n          \"schemaName\": \"contoso_kind\",\n          \"displayName\": \"Kind\",\n          \"type\": \"Choice\",\n          \"options\": [\n            \"A\",\n            \"B\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"appShell\": {\n    \"areas\": [\n      {\n        \"label\": \"Work\",\n        \"groups\": [\n          {\n            \"label\": \"Records\",\n            \"subAreas\": [\n              {\n                \"entity\": \"contoso_item\",\n                \"title\": \"Items\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"minimumPluginVersion\": \"2.21.0\",\n  \"createIdentity\": \"stable-v1\",\n  \"views\": [\n    {\n      \"entity\": \"contoso_item\",\n      \"name\": \"Items\",\n      \"reconcile\": \"declared\",\n      \"activeOnly\": false,\n      \"columns\": [\n        \"contoso_name\",\n        \"contoso_kind\"\n      ]\n    }\n  ],\n  \"charts\": [\n    {\n      \"entity\": \"contoso_item\",\n      \"name\": \"By Kind\",\n      \"chartType\": \"Pie\",\n      \"groupBy\": \"contoso_kind\",\n      \"reconcile\": \"declared\"\n    }\n  ]\n}\n",
+      "sha256": "c3603e4d10e5373068acb220379401670405ccc72865103ad480de840ac8a60b"
+    }
+  ]
+}

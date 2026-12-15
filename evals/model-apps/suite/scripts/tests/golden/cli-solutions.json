@@ -1,0 +1,173 @@
+{
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/inspect-bad-env": {
+    "argv": [
+      "inspect",
+      "--env",
+      "contoso",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env: 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/inspect-no-az": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"message\":\"The operation failed; its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "contract/inspect-unknown-flag": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/inspect-without-env": {
+    "argv": [
+      "inspect",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/inspect-without-solution": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --solution is required\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "delete",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'delete'\nUsage: node scripts/solutions.js inspect --env <envUrl> --solution <uniqueName|id> [--include-artifacts]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"statusCode\":401,\"message\":\"The service answered HTTP 401 (not signed in, or the sign-in expired); its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"statusCode\":404,\"message\":\"The service answered HTTP 404 (not found: it does not exist, or this user cannot see it); its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "fake/429": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"statusCode\":429,\"message\":\"The service answered HTTP 429 (throttled: too many requests); its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "fake/no-answer": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"message\":\"The operation failed; its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "fake/unanswered": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"statusCode\":404,\"message\":\"The service answered HTTP 404 (not found: it does not exist, or this user cannot see it); its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  },
+  "fake/unanswered-artifacts": {
+    "argv": [
+      "inspect",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--include-artifacts"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":{\"code\":\"CONNECTION_ERROR\",\"statusCode\":404,\"message\":\"The service answered HTTP 404 (not found: it does not exist, or this user cannot see it); its own error text is not shown, because it can quote a record value.\"},\"cost\":{\"gets\":1,\"refusedWrites\":0}}\n",
+    "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
+    "files": {}
+  }
+}

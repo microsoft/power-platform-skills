@@ -94,19 +94,60 @@ function isCursorSpec(spec) {
   return /\bPagination\b[\s\S]{0,140}\bcursor\b/i.test(spec);
 }
 
-function findCursorViolations(content) {
-  const violations = [];
+const cursorCall = /\b(?:useCursorListData|useInfiniteQuery)\s*(?:<[^;]+>\s*)?\(/;
 
-  if (/\buseListData\s*\(/.test(content) || /import\s*\{[^}]*\buseListData\b[^}]*\}\s*from\s*['"]@\/hooks['"]/.test(content)) {
+function entityListSources(content, projectRoot) {
+  if (!projectRoot) return '';
+  const dataRoot = path.join(projectRoot, 'src', 'hooks', 'data');
+  if (!fs.existsSync(dataRoot)) return '';
+  const realRoot = fs.realpathSync(dataRoot);
+
+  function resolveHook(modulePath, name, seen = new Set()) {
+    const file = [modulePath + '.ts', modulePath + '.tsx', path.join(modulePath, 'index.ts')]
+      .find(candidate => fs.existsSync(candidate));
+    if (!file) return '';
+    const realFile = fs.realpathSync(file);
+    const relative = path.relative(realRoot, realFile);
+    if (relative.startsWith('..') || path.isAbsolute(relative) || seen.has(realFile)) return '';
+    seen.add(realFile);
+    const source = fs.readFileSync(realFile, 'utf8');
+    // The data-layer contract uses exported use<Entity>List functions and
+    // an `export * from './entities'` barrel. Inspect the called hook, not
+    // an unrelated cursor hook in the same module.
+    const declaration = new RegExp(`\\bexport\\s+function\\s+${name}\\s*\\(`).exec(source);
+    if (declaration) return source.slice(declaration.index).split(/\nexport\s/)[0];
+    for (const match of source.matchAll(/export\s+\*\s+from\s+['"](\.[^'"]+)['"]/g)) {
+      const hook = resolveHook(path.resolve(path.dirname(realFile), match[1]), name, seen);
+      if (hook) return hook;
+    }
+    return '';
+  }
+
+  const sources = [];
+  for (const match of content.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]@\/hooks\/data(?:\/([^'"]+))?['"]/g)) {
+    for (const binding of match[1].split(',')) {
+      const names = /^\s*(use\w*List)(?:\s+as\s+(\w+))?\s*$/.exec(binding);
+      if (!names || !new RegExp(`\\b${names[2] || names[1]}\\s*(?:<[^;]+>\\s*)?\\(`).test(content)) continue;
+      sources.push(resolveHook(path.resolve(dataRoot, match[2] || 'index'), names[1]));
+    }
+  }
+  return sources.join('\n');
+}
+
+function findCursorViolations(content, { projectRoot } = {}) {
+  const violations = [];
+  const dataContent = content + '\n' + entityListSources(content, projectRoot);
+
+  if (/\buseListData\s*(?:<[^;]+>\s*)?\(/.test(dataContent) || /import\s*\{[^}]*\buseListData\b[^}]*\}\s*from\s*['"]@\/hooks['"]/.test(content)) {
     violations.push('Cursor-paginated screens must not use `useListData`; it loads one bounded page. Use `useCursorListData`, `useInfiniteQuery`, or an app-specific cursor hook.');
   }
 
-  if (/\buseSearchFilter\s*\(/.test(content) || /import\s*\{[^}]*\buseSearchFilter\b[^}]*\}\s*from\s*['"]@\/hooks['"]/.test(content)) {
+  if (/\buseSearchFilter\s*(?:<[^;]+>\s*)?\(/.test(dataContent) || /import\s*\{[^}]*\buseSearchFilter\b[^}]*\}\s*from\s*['"]@\/hooks['"]/.test(content)) {
     violations.push('Cursor-paginated screens must not use `useSearchFilter`; it filters only loaded rows. Push search into the service `filter` option.');
   }
 
-  if (!/\b(useCursorListData|useInfiniteQuery)\s*\(/.test(content)) {
-    violations.push('Cursor-paginated screens must use `useCursorListData` or React Query `useInfiniteQuery`.');
+  if (!cursorCall.test(dataContent)) {
+    violations.push('Cursor-paginated screens must use `useCursorListData` or `useInfiniteQuery`, directly or through the called `use<Entity>List` data-layer hook.');
   }
 
   if (/<FlatList\b/.test(content) && !/\bonEndReached\s*=/.test(content)) {
@@ -185,7 +226,7 @@ if (require.main === module) {
     const content = getContent(toolName, toolInput);
     if (!content) process.exit(0);
 
-    const violations = findCursorViolations(content);
+    const violations = findCursorViolations(content, { projectRoot });
     if (violations.length === 0) process.exit(0);
 
     process.stderr.write(buildBlockMessage(filePath, violations) + '\n');

@@ -1,0 +1,1764 @@
+{
+  "add-page-to-solution.js": {
+    "exports": {
+      "APPMODULE_COMPONENT_TYPE": {
+        "type": "number"
+      },
+      "CONNECTION_REFERENCE_LOGICAL_NAME": {
+        "type": "string"
+      },
+      "UXAGENTPROJECT_LOGICAL_NAME": {
+        "type": "string"
+      },
+      "resolveConnectionReferences": {
+        "type": "function",
+        "name": "resolveConnectionReferences",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "resolveEntityComponentType": {
+        "type": "function",
+        "name": "resolveEntityComponentType",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "ai-preflight.js": {
+    "exports": {
+      "featureLine": {
+        "type": "function",
+        "name": "featureLine",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "runPreflight": {
+        "type": "function",
+        "name": "runPreflight",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "apps.js": {
+    "exports": {
+      "COMMANDS": {
+        "type": "object"
+      },
+      "createApp": {
+        "type": "function",
+        "name": "createApp",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "deriveUniqueName": {
+        "type": "function",
+        "name": "deriveUniqueName",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "listApps": {
+        "type": "function",
+        "name": "listApps",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "pageIdArguments": {
+        "type": "function",
+        "name": "pageIdArguments",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "build-model-app.js": {
+    "exports": {
+      "assertSnapshotInvalidated": {
+        "type": "function",
+        "name": "assertSnapshotInvalidated",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "authorizationKeys": {
+        "type": "function",
+        "name": "authorizationKeys",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "buildModelApp": {
+        "type": "function",
+        "name": "buildModelApp",
+        "length": 3,
+        "constructible": false,
+        "reexported": false
+      },
+      "buildSendOnce": {
+        "type": "function",
+        "name": "buildSendOnce",
+        "length": 3,
+        "constructible": false,
+        "reexported": false
+      },
+      "checkCollisions": {
+        "type": "function",
+        "name": "checkCollisions",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "completionFor": {
+        "type": "function",
+        "name": "completionFor",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "discoverOpDiffState": {
+        "type": "function",
+        "name": "discoverOpDiffState",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "envTruthy": {
+        "type": "function",
+        "name": "envTruthy",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "haltDisplay": {
+        "type": "function",
+        "name": "haltDisplay",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "inlineVerifyReader": {
+        "type": "function",
+        "name": "inlineVerifyReader",
+        "length": 3,
+        "constructible": true,
+        "reexported": false
+      },
+      "isTransientHalt": {
+        "type": "function",
+        "name": "isTransientHalt",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "parseLanguageCode": {
+        "type": "function",
+        "name": "parseLanguageCode",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "persistAppliedBaseline": {
+        "type": "function",
+        "name": "persistAppliedBaseline",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "planFor": {
+        "type": "function",
+        "name": "planFor",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "reportCompletion": {
+        "type": "function",
+        "name": "reportCompletion",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "reportMainFailure": {
+        "type": "function",
+        "name": "reportMainFailure",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "runBuildCommand": {
+        "type": "function",
+        "name": "runBuildCommand",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
+  },
+  "capture-fixture.js": {
+    "exports": {
+      "COPY_ALLOWLIST": {
+        "type": "object"
+      },
+      "DENYLIST_DIRS": {
+        "type": "object"
+      },
+      "DENYLIST_FILES": {
+        "type": "object"
+      },
+      "copyAllowedFiles": {
+        "type": "function",
+        "name": "copyAllowedFiles",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "extractFailures": {
+        "type": "function",
+        "name": "extractFailures",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parseArgs": {
+        "type": "function",
+        "name": "parseArgs",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parseTapSummary": {
+        "type": "function",
+        "name": "parseTapSummary",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "shouldCopyFile": {
+        "type": "function",
+        "name": "shouldCopyFile",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "check-auth.js": {
+    "exports": {
+      "parseEnvUrl": {
+        "type": "function",
+        "name": "parseEnvUrl",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "check-griffel-styles.js": {
+    "exports": {
+      "checkGriffelStyles": {
+        "type": "function",
+        "name": "checkGriffelStyles",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "check-page-files.js": {
+    "exports": {
+      "checkPageFiles": {
+        "type": "function",
+        "name": "checkPageFiles",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "check-version.js": {
+    "exports": {
+      "compareSemver": {
+        "type": "function",
+        "name": "compareSemver",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "detectHost": {
+        "type": "function",
+        "name": "detectHost",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      },
+      "formatUpdateMessage": {
+        "type": "function",
+        "name": "formatUpdateMessage",
+        "length": 4,
+        "constructible": true,
+        "reexported": false
+      },
+      "readMarketplaceName": {
+        "type": "function",
+        "name": "readMarketplaceName",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "configuration-recovery.js": {
+    "exports": {
+      "currentIntentOf": {
+        "type": "function",
+        "name": "currentIntentOf",
+        "length": 3,
+        "constructible": true,
+        "reexported": false
+      },
+      "readPortsOver": {
+        "type": "function",
+        "name": "readPortsOver",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "runRecoveryCommand": {
+        "type": "function",
+        "name": "runRecoveryCommand",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "connector.js": {
+    "exports": {
+      "answer": {
+        "type": "function",
+        "name": "answer",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "answerLine": {
+        "type": "function",
+        "name": "answerLine",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "connectorShortName": {
+        "type": "function",
+        "name": "connectorShortName",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "describe": {
+        "type": "function",
+        "name": "describe",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "describeFailure": {
+        "type": "function",
+        "name": "describeFailure",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "pacArgs": {
+        "type": "function",
+        "name": "pacArgs",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "readRequest": {
+        "type": "function",
+        "name": "readRequest",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "create-connection-reference.js": {
+    "exports": {
+      "createConnectionReference": {
+        "type": "function",
+        "name": "createConnectionReference",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "data-fix.js": {
+    "exports": {
+      "requestOf": {
+        "type": "function",
+        "name": "requestOf",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "download-model-app.js": {
+    "exports": {
+      "appComponentEntities": {
+        "type": "function",
+        "name": "appComponentEntities",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "assignPageKeys": {
+        "type": "function",
+        "name": "assignPageKeys",
+        "length": 4,
+        "constructible": true,
+        "reexported": true
+      },
+      "collectGlobalChoices": {
+        "type": "function",
+        "name": "collectGlobalChoices",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "collectSitemap": {
+        "type": "function",
+        "name": "collectSitemap",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "columnDisplayName": {
+        "type": "function",
+        "name": "columnDisplayName",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "compareText": {
+        "type": "function",
+        "name": "compareText",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "droppedSubareaCount": {
+        "type": "function",
+        "name": "droppedSubareaCount",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "entityFromMetadata": {
+        "type": "function",
+        "name": "entityFromMetadata",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "fieldSecurityProfileOmissions": {
+        "type": "function",
+        "name": "fieldSecurityProfileOmissions",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "fieldSecurityProfilesNote": {
+        "type": "function",
+        "name": "fieldSecurityProfilesNote",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "finalizeGlobalChoices": {
+        "type": "function",
+        "name": "finalizeGlobalChoices",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "generatedFolders": {
+        "type": "function",
+        "name": "generatedFolders",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "iconWebResources": {
+        "type": "function",
+        "name": "iconWebResources",
+        "length": 8,
+        "constructible": false,
+        "reexported": true
+      },
+      "isRoleRestrictedFormXml": {
+        "type": "function",
+        "name": "isRoleRestrictedFormXml",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "labelFromDataverse": {
+        "type": "function",
+        "name": "labelFromDataverse",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "loadPageParser": {
+        "type": "function",
+        "name": "loadPageParser",
+        "length": 0,
+        "constructible": true,
+        "reexported": true
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      },
+      "memoryPageSink": {
+        "type": "function",
+        "name": "memoryPageSink",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "missingDownloads": {
+        "type": "function",
+        "name": "missingDownloads",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "nodeReadServices": {
+        "type": "function",
+        "name": "nodeReadServices",
+        "length": 0,
+        "constructible": true,
+        "reexported": true
+      },
+      "notRoundTrippedReport": {
+        "type": "function",
+        "name": "notRoundTrippedReport",
+        "length": 3,
+        "constructible": true,
+        "reexported": true
+      },
+      "notRoundTrippedSummary": {
+        "type": "function",
+        "name": "notRoundTrippedSummary",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "notRoundTrippedWarning": {
+        "type": "function",
+        "name": "notRoundTrippedWarning",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "pageBindingsNote": {
+        "type": "function",
+        "name": "pageBindingsNote",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "pageBindingsReport": {
+        "type": "function",
+        "name": "pageBindingsReport",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "parseDownloadedPages": {
+        "type": "function",
+        "name": "parseDownloadedPages",
+        "length": 6,
+        "constructible": true,
+        "reexported": false
+      },
+      "preserveAuthoredLanguageCode": {
+        "type": "function",
+        "name": "preserveAuthoredLanguageCode",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "priorSpecReaders": {
+        "type": "function",
+        "name": "priorSpecReaders",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "readAppShellSettings": {
+        "type": "function",
+        "name": "readAppShellSettings",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "readDashboards": {
+        "type": "function",
+        "name": "readDashboards",
+        "length": 3,
+        "constructible": false,
+        "reexported": true
+      },
+      "readDescriptionInventory": {
+        "type": "function",
+        "name": "readDescriptionInventory",
+        "length": 5,
+        "constructible": false,
+        "reexported": true
+      },
+      "readEntityWithDescriptions": {
+        "type": "function",
+        "name": "readEntityWithDescriptions",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "readModelApp": {
+        "type": "function",
+        "name": "readModelApp",
+        "length": 1,
+        "constructible": false,
+        "reexported": true
+      },
+      "readPreviousPageKeys": {
+        "type": "function",
+        "name": "readPreviousPageKeys",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "readRelationships": {
+        "type": "function",
+        "name": "readRelationships",
+        "length": 4,
+        "constructible": false,
+        "reexported": true
+      },
+      "recoverAppSolution": {
+        "type": "function",
+        "name": "recoverAppSolution",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "relationshipsSkippedWarning": {
+        "type": "function",
+        "name": "relationshipsSkippedWarning",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "resolveAppId": {
+        "type": "function",
+        "name": "resolveAppId",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "roundTrippedAware": {
+        "type": "function",
+        "name": "roundTrippedAware",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "specFileReaders": {
+        "type": "function",
+        "name": "specFileReaders",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "untypedColumnNames": {
+        "type": "function",
+        "name": "untypedColumnNames",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "untypedColumnWarnings": {
+        "type": "function",
+        "name": "untypedColumnWarnings",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
+  },
+  "generate-page-manifest.js": {
+    "exports": {
+      "DEV_DEPENDENCIES": {
+        "type": "object"
+      },
+      "RUNTIME_DEPENDENCIES": {
+        "type": "object"
+      },
+      "buildAmbientDeclarations": {
+        "type": "function",
+        "name": "buildAmbientDeclarations",
+        "length": 0,
+        "constructible": true,
+        "reexported": true
+      },
+      "buildPackageJson": {
+        "type": "function",
+        "name": "buildPackageJson",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "comparePackageDependencies": {
+        "type": "function",
+        "name": "comparePackageDependencies",
+        "length": 3,
+        "constructible": true,
+        "reexported": true
+      },
+      "parseArgs": {
+        "type": "function",
+        "name": "parseArgs",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "validateExistingPackageJson": {
+        "type": "function",
+        "name": "validateExistingPackageJson",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "writeIfAllowed": {
+        "type": "function",
+        "name": "writeIfAllowed",
+        "length": 4,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "genpage-base.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "genpage-plan-provenance.js": {
+    "exports": {
+      "planTargets": {
+        "type": "function",
+        "name": "planTargets",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "preparePlanProvenance": {
+        "type": "function",
+        "name": "preparePlanProvenance",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "sha256": {
+        "type": "function",
+        "name": "sha256",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "verifyPlanProvenance": {
+        "type": "function",
+        "name": "verifyPlanProvenance",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "genpage-shared-check.js": {
+    "exports": {
+      "UNCONFIRMED_EXIT": {
+        "type": "number"
+      },
+      "UsageError": {
+        "type": "function",
+        "name": "UsageError",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      },
+      "decide": {
+        "type": "function",
+        "name": "decide",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      },
+      "parseCommand": {
+        "type": "function",
+        "name": "parseCommand",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "unconfirmedMessage": {
+        "type": "function",
+        "name": "unconfirmedMessage",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "genpage-upload.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      },
+      "notPlainFile": {
+        "type": "function",
+        "name": "notPlainFile",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "resolveText": {
+        "type": "function",
+        "name": "resolveText",
+        "length": 4,
+        "constructible": true,
+        "reexported": false
+      },
+      "uploadCompletion": {
+        "type": "function",
+        "name": "uploadCompletion",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "genpage-worker-output.js": {
+    "exports": {
+      "STAMP_SUFFIX": {
+        "type": "string"
+      },
+      "stampPageTarget": {
+        "type": "function",
+        "name": "stampPageTarget",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "structuralProblems": {
+        "type": "function",
+        "name": "pageStructureProblems",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "validatePageOutput": {
+        "type": "function",
+        "name": "validatePageOutput",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
+  },
+  "genpage.js": {
+    "exports": {
+      "UsageError": {
+        "type": "function",
+        "name": "UsageError",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "VERBS": {
+        "type": "object"
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      },
+      "parseCommand": {
+        "type": "function",
+        "name": "parseCommand",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "get-lookup-metadata.js": {
+    "exports": {
+      "readLookups": {
+        "type": "function",
+        "name": "readLookups",
+        "length": 3,
+        "constructible": false,
+        "reexported": false
+      },
+      "tableNames": {
+        "type": "function",
+        "name": "tableNames",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "launch-playwright-mcp.js": {
+    "exports": {
+      "buildMcpArgs": {
+        "type": "function",
+        "name": "buildMcpArgs",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "launch": {
+        "type": "function",
+        "name": "launch",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "lint-app-spec.js": {
+    "exports": {
+      "lintSpec": {
+        "type": "function",
+        "name": "lintSpec",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-command-states.js": {
+    "exports": {
+      "listCommandStates": {
+        "type": "function",
+        "name": "listCommandStates",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-connections.js": {
+    "exports": {
+      "connectionRowFromSdk": {
+        "type": "function",
+        "name": "connectionRowFromSdk",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "extractConnectorId": {
+        "type": "function",
+        "name": "extractConnectorId",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "failureLine": {
+        "type": "function",
+        "name": "failureLine",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "listConnections": {
+        "type": "function",
+        "name": "listConnections",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "listConnectionsWithPac": {
+        "type": "function",
+        "name": "listConnectionsWithPac",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "mapConnectionRow": {
+        "type": "function",
+        "name": "mapConnectionRow",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "pacFailureMessage": {
+        "type": "function",
+        "name": "pacFailureMessage",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parseFixedWidthTable": {
+        "type": "function",
+        "name": "parseFixedWidthTable",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parseJsonConnections": {
+        "type": "function",
+        "name": "parseJsonConnections",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parsePacConnectionList": {
+        "type": "function",
+        "name": "parsePacConnectionList",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "parseWhitespaceTable": {
+        "type": "function",
+        "name": "parseWhitespaceTable",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "readConnections": {
+        "type": "function",
+        "name": "readConnections",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "refsForConnection": {
+        "type": "function",
+        "name": "refsForConnection",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "sameConnectionId": {
+        "type": "function",
+        "name": "sameConnectionId",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "sortReadyToBindFirst": {
+        "type": "function",
+        "name": "sortReadyToBindFirst",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-custom-apis.js": {
+    "exports": {
+      "BINDING_TYPE": {
+        "type": "object"
+      },
+      "PARAMETER_KIND_BY_TYPE": {
+        "type": "object"
+      },
+      "bindingTypeLabel": {
+        "type": "function",
+        "name": "bindingTypeLabel",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "buildCustomApiFilter": {
+        "type": "function",
+        "name": "buildCustomApiFilter",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "mapParameterKind": {
+        "type": "function",
+        "name": "mapParameterKind",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "parameterKindsFromRows": {
+        "type": "function",
+        "name": "parameterKindsFromRows",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "toCustomApiEntry": {
+        "type": "function",
+        "name": "toCustomApiEntry",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-dataverse-operations.js": {
+    "exports": {
+      "CATALOGUE_UNAVAILABLE": {
+        "type": "string"
+      },
+      "REVIEWED_PAIR": {
+        "type": "object"
+      },
+      "USAGE": {
+        "type": "string"
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-languages.js": {
+    "exports": {
+      "readLanguages": {
+        "type": "function",
+        "name": "readLanguages",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "list-tables.js": {
+    "exports": {
+      "readTables": {
+        "type": "function",
+        "name": "readTables",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "searchTerms": {
+        "type": "function",
+        "name": "searchTerms",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "modelapps.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      },
+      "requestFor": {
+        "type": "function",
+        "name": "requestFor",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "runLines": {
+        "type": "function",
+        "name": "runLines",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "plan-app-promotion.js": {
+    "exports": {
+      "planFromFlags": {
+        "type": "function",
+        "name": "planFromFlags",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "preview-app.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "preview-form.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "promote-intent-pages.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      },
+      "structuralProblems": {
+        "type": "function",
+        "name": "pageStructureProblems",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "validatePage": {
+        "type": "function",
+        "name": "validatePage",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
+  },
+  "provision-entities.js": {
+    "exports": {
+      "provisionEntities": {
+        "type": "function",
+        "name": "provisionEntities",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "provision-solution.js": {
+    "exports": {
+      "findPublisher": {
+        "type": "function",
+        "name": "findPublisher",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      },
+      "odataEscape": {
+        "type": "function",
+        "name": "odataLit",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "runProvisionSolution": {
+        "type": "function",
+        "name": "runProvisionSolution",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "resolve-interaction-mode.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "smoke-eval.js": {
+    "exports": {
+      "buildSmokeSpec": {
+        "type": "function",
+        "name": "buildSmokeSpec",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      },
+      "hasSitemapAttr": {
+        "type": "function",
+        "name": "hasSitemapAttr",
+        "length": 3,
+        "constructible": true,
+        "reexported": false
+      },
+      "runSmokeAssertions": {
+        "type": "function",
+        "name": "runSmokeAssertions",
+        "length": 3,
+        "constructible": false,
+        "reexported": false
+      },
+      "subAreaTag": {
+        "type": "function",
+        "name": "subAreaTag",
+        "length": 2,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "solution-settings.js": {
+    "exports": {
+      "IMPORT_MAX_SENDS": {
+        "type": "number"
+      },
+      "IMPORT_RESEND_WAITS_MS": {
+        "type": "object"
+      },
+      "IMPORT_RETRY_BUDGET_MS": {
+        "type": "number"
+      },
+      "LOCK_REFUSAL_CODES": {
+        "type": "object"
+      },
+      "MAX_PACKAGE_BYTES": {
+        "type": "number"
+      },
+      "MAX_SANITIZED_CHARS": {
+        "type": "number"
+      },
+      "MAX_SETTINGS_BYTES": {
+        "type": "number"
+      },
+      "MIN_HIDDEN_LENGTH": {
+        "type": "number"
+      },
+      "SECRET_TYPE_ID": {
+        "type": "number"
+      },
+      "concurrencyRefusalOf": {
+        "type": "function",
+        "name": "concurrencyRefusalOf",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "decodedViews": {
+        "type": "function",
+        "name": "decodedViews",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "describeFailure": {
+        "type": "function",
+        "name": "describeFailure",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "filledNames": {
+        "type": "function",
+        "name": "filledNames",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "guardOutput": {
+        "type": "function",
+        "name": "guardOutput",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "importRefusal": {
+        "type": "function",
+        "name": "importRefusal",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "inspectPackage": {
+        "type": "function",
+        "name": "inspectPackage",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "jobLogFailure": {
+        "type": "function",
+        "name": "jobLogFailure",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "lockRefusalOf": {
+        "type": "function",
+        "name": "lockRefusalOf",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "lookUpJob": {
+        "type": "function",
+        "name": "lookUpJob",
+        "length": 1,
+        "constructible": false,
+        "reexported": true
+      },
+      "oneLine": {
+        "type": "function",
+        "name": "oneLine",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "pacOnlyFeatureMessages": {
+        "type": "function",
+        "name": "pacOnlyFeatureMessages",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "parseSettings": {
+        "type": "function",
+        "name": "parseSettings",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "readImportJobFailure": {
+        "type": "function",
+        "name": "readImportJobFailure",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "readRequest": {
+        "type": "function",
+        "name": "readRequest",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "recordStagedTypes": {
+        "type": "function",
+        "name": "recordStagedTypes",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "runImport": {
+        "type": "function",
+        "name": "runImport",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "runTemplate": {
+        "type": "function",
+        "name": "runTemplate",
+        "length": 1,
+        "constructible": false,
+        "reexported": false
+      },
+      "sanitizer": {
+        "type": "function",
+        "name": "sanitizer",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "sdkLead": {
+        "type": "function",
+        "name": "sdkLead",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "secrecyOf": {
+        "type": "function",
+        "name": "secrecyOf",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      },
+      "settingsProblem": {
+        "type": "function",
+        "name": "settingsProblem",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "solutionHttpClient": {
+        "type": "function",
+        "name": "solutionHttpClient",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "templateRefusal": {
+        "type": "function",
+        "name": "templateRefusal",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "writeNote": {
+        "type": "function",
+        "name": "writeNote",
+        "length": 2,
+        "constructible": true,
+        "reexported": true
+      }
+    },
+    "envAtLoad": []
+  },
+  "solutions.js": {
+    "exports": {
+      "inspectFromFlags": {
+        "type": "function",
+        "name": "inspectFromFlags",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "teardown-model-app.js": {
+    "exports": {
+      "cliEmit": {
+        "type": "function",
+        "name": "cliEmit",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      },
+      "runOnEngine": {
+        "type": "function",
+        "name": "runOnEngine",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "teardownModelApp": {
+        "type": "function",
+        "name": "teardownModelApp",
+        "length": 3,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "verify-model-app.js": {
+    "exports": {
+      "appIdFor": {
+        "type": "function",
+        "name": "appIdFor",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "appRoleIdsFor": {
+        "type": "function",
+        "name": "appRoleIdsFor",
+        "length": 2,
+        "constructible": false,
+        "reexported": true
+      },
+      "componentTargetsFor": {
+        "type": "function",
+        "name": "componentTargetsFor",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "inspectComponents": {
+        "type": "function",
+        "name": "inspectComponents",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "isolatedReaderFor": {
+        "type": "function",
+        "name": "isolatedReaderFor",
+        "length": 1,
+        "constructible": true,
+        "reexported": false
+      },
+      "readerFor": {
+        "type": "function",
+        "name": "readerFor",
+        "length": 3,
+        "constructible": true,
+        "reexported": false
+      },
+      "sitemapXmlFor": {
+        "type": "function",
+        "name": "sitemapXmlFor",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "verifyDeployment": {
+        "type": "function",
+        "name": "verifyDeployment",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": [
+      "MODEL_APPS_LEXER_ALONE"
+    ]
+  },
+  "write-app-spec-doc.js": {
+    "exports": {
+      "designGaps": {
+        "type": "function",
+        "name": "designGaps",
+        "length": 1,
+        "constructible": true,
+        "reexported": true
+      },
+      "discoverAppAccess": {
+        "type": "function",
+        "name": "discoverAppAccess",
+        "length": 2,
+        "constructible": false,
+        "reexported": false
+      },
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": false,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  },
+  "write-page-plan.js": {
+    "exports": {
+      "main": {
+        "type": "function",
+        "name": "main",
+        "length": 0,
+        "constructible": true,
+        "reexported": false
+      }
+    },
+    "envAtLoad": []
+  }
+}

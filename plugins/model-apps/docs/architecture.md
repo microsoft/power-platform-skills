@@ -7,7 +7,8 @@ stage of the other; document order is not a pipeline. For **per-component behavi
 build/test, see [`../AGENTS.md`](../AGENTS.md). The App Spec contract is
 [`../references/app-spec-schema.md`](../references/app-spec-schema.md); the app-builder skill is
 [`../skills/app-builder/SKILL.md`](../skills/app-builder/SKILL.md); the capabilities doc/TODO is
-[`app-builder-capabilities.md`](app-builder-capabilities.md).
+[`app-builder-capabilities.md`](app-builder-capabilities.md). The measured map of today's code layers and
+the architecture ratchet tests are in [`architecture/`](architecture/README.md).
 
 ## /genpage — high-level flow
 
@@ -36,13 +37,13 @@ build/test, see [`../AGENTS.md`](../AGENTS.md). The App Spec contract is
             │      │  provision-entities.js │                 │
             │      │ provision-solution.js  │                 │
             │      │  dataverse-request.js  │                 │
-            │      │  lib/entity-provision  │                 │
-            │      │  lib/provision-input   │                 │
+            │      │  host/entity-provision │                 │
+            │      │  engine provision-input│                 │
             │      └─────────────┬──────────┘                 │
             │                    │                            │
             │                    v                            │
             │      ┌────────────────────────┐                 │
-            │      │  lib/dataverse-auth.js │                 │
+            │      │  host/dataverse-auth.js │                 │
             │      │  (az + Web API HTTP)   │                 │
             │      └────────────────────────┘                 │
             │                                                 │
@@ -190,7 +191,7 @@ deterministic, idempotent, narrated SDK build. Create and **edit share one path*
    │  --verify: auto-reconciles spec vs deployed after apply           │
    └──────────────┬────────────────────────────────────────────────────┘
                   │  ALL Dataverse access via the vendored headless SDK
-                  v          scripts/vendor/cds-maker-sdk.cjs
+                  v          scripts/vendor/cds-maker-sdk.v2.core.cjs (through scripts/host/sdk-bundle.js)
    ┌────────────────────────┐   (metadata cached under <app-folder>/.maker-workspace/)
    │ Verify & iterate       │   STAGE: verify — verify-model-app.js re-checks
    │                        │   (read-only; non-zero on anything missing)
@@ -228,14 +229,14 @@ The durable `<app>_pagemanifest` web resource carries page semantics across down
 **Existing button state (`commandStates[]`, run 2 only):** a full build with `--publish` reads every
 declared command row and checks its exact approvals in the earliest preflight, before the first write;
 the `commands` phase re-reads each row and sends one conditional flag-only update per changed row
-(`lib/command-state-run.js`); the existing before-app table publication (`publishTablesBeforeApp`)
+(`host/command-state-run.js`); the existing before-app table publication (`publishTablesBeforeApp`)
 also names each declared table, and the run succeeds only when that publication is seen to cover the
 latest row write. No SDK push and no publish request of its own is added. Exactly `--stage data` leaves
 command states alone; any other partial apply is refused before it reads.
 
 **One apply at a time (build lease):** each `--apply` run — the data pre-build (run 1), the full build
 (run 2) and a `--changed-only` apply — holds the app's build lease in its workspace
-(`<workspace>/app-build.<hash>.lock`, `lib/app-operation-lease.js`) from before its auth check to its
+(`<workspace>/app-build.<hash>.lock`, `host/app-operation-lease.js`) from before its auth check to its
 result: a second apply of the same app in that workspace stops at once with `build-locked`, before it
 reads or writes anything. Page generation between run 1 and run 2 holds no lease; run 2 takes a new one
 and rediscovers state. Inside run 2 the pages phase also holds the two pages locks
@@ -249,7 +250,7 @@ authorities — all matching by id, never by display name:
 (1) **IDENTITY** — the `<app>_pagemanifest` (`key → pageId`); a downloaded spec's own
 `pages[].pageId` outranks it. (2) **EXISTENCE** — the environment's page list through the SDK (every page, drafts included; no `--app-id`): decides create-vs-reuse; enables crash-safe convergence (a page present in the env
 after a crash is reused, never re-created). (3) **MEMBERSHIP** — the app's sitemap `GenPageId`
-set, read via `fetchSitemap` (`scripts/lib/sitemap-pages.js`, fail-closed and discriminated: a
+set, read via `fetchSitemap` (`engine/features/app/sitemap-pages.js`, fail-closed and discriminated: a
 valid-but-page-less sitemap is `{ ok:true, ids:[] }`; a missing component or unreadable XML is
 `{ ok:false, reason }` — never collapsed to empty). Membership alone drives placement, download
 enumeration, and verify. The build halts on safety violations (`pages-removed`,

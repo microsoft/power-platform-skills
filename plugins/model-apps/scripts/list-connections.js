@@ -6,11 +6,11 @@
 // Business Application Platform, with an Azure CLI token for the Power Apps service)
 // for an environment in the Public cloud. Where the SDK has no route — an environment in
 // the Test cloud or any other (the plugin decides this from the host before asking the SDK,
-// and asks PAC at once: lib/sdk-first.js says why the SDK is given no client for the
+// and asks PAC at once: host/sdk-first.js says why the SDK is given no client for the
 // Test cloud), a service that has been switched off (HTTP 410), a token the service
 // refused (401 or 403), no Power Apps token to be had — the connections come from PAC
 // instead (`pac connection list --environment <envUrl>`, parsed below) and the output
-// says so; lib/sdk-first.js holds the rule and its codes. Any other
+// says so; host/sdk-first.js holds the rule and its codes. Any other
 // failure of the SDK's read is a failure of this script, never answered by PAC.
 // connectionreferences come from Dataverse because the GenPage runtime binds
 // config.json connectorBindings[].logicalName to those rows.
@@ -30,7 +30,7 @@
 // itself — the same "connectionsFallback" a PAC listing that worked has, so a failure of PAC is never read without the reason PAC was asked at all. A usage error — an unknown flag, no
 // environment URL — is the exception: the problem and the usage on stderr alone, stdout empty, exit 1, before anything is read.
 
-const { spawnResultTree } = require('./lib/process-runner.js');
+const { spawnResultTree } = require('./host/process-runner.js');
 const {
   dataverseRequest,
   ensureOk,
@@ -38,49 +38,20 @@ const {
   validateFlags,
   emitResult,
   requireDataverseOrigin,
-} = require('./lib/dataverse-auth');
-const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
-const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./lib/pac-fallback.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+} = require('./host/dataverse-auth');
+const { sdkFirst, connectivity } = require('./host/sdk-first.js');
+const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./host/pac-fallback.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const {
+  normalizeHeader, mapConnectionRow, extractConnectorId, connectionRowFromSdk, sameConnectionId, refsForConnection, sortReadyToBindFirst: sortRows,
+} = require('../engine/features/app/connection-list.js');
 
-function normalizeHeader(header) {
-  return String(header).toLowerCase().replace(/[^a-z0-9]/g, '');
-}
+// The order this script has always given names: the host's locale. It is the collation it hands connection.list (compareNames).
+const byLocale = (a, b) => a.localeCompare(b);
+const sortReadyToBindFirst = (connections, connectionReferences) => sortRows(connections, connectionReferences, byLocale);
+const { createNodeEngine } = require('./host/engine-node-core.js');
 
-function mapConnectionRow(row) {
-  const normalized = {};
-  for (const [key, value] of Object.entries(row)) {
-    normalized[normalizeHeader(key)] = value;
-  }
-  // An identifier is a non-empty STRING, trimmed. A number, an object, an array or whitespace in an id
-  // column is not one: kept, it made a row with "both ids" that no connection reference could ever bind.
-  const text = (value) => (typeof value === 'string' ? value.trim() : '');
-
-  const connectionId =
-    text(normalized.connectionid) ||
-    text(normalized.id) ||
-    text(normalized.connection) ||
-    '';
-  const connectorId =
-    text(normalized.connectorid) ||
-    text(normalized.apiid) ||
-    text(normalized.connector) ||
-    extractConnectorId(connectionId) ||
-    '';
-  const displayName =
-    text(normalized.connectionname) ||
-    text(normalized.displayname) ||
-    text(normalized.name) ||
-    connectorId ||
-    connectionId;
-
-  return { connectorId, connectionId, displayName };
-}
-
-function extractConnectorId(connectionId) {
-  const match = String(connectionId).match(/(\/providers\/Microsoft\.PowerApps\/apis\/[^/]+)\/connections/i);
-  return match ? match[1] : '';
-}
 
 // `pac connection list` prints a GRID: after PAC's auth banner, a header row and one row per connection, every column as wide as its widest cell — the header
 // name included — plus one space (live capture, PAC CLI 2.12.2; every value here is synthetic):
@@ -141,7 +112,7 @@ function parseJsonConnections(raw) {
 }
 
 // PAC's auth banner (`Connected as maker@contoso.onmicrosoft.com`, `Connected as [maker001]`) is recognised by the one definition every pac fallback shares —
-// PAC_BANNER, with the line splitting that goes with it, in lib/pac-fallback.js: the exact shape of a WHOLE line, so that a diagnostic joined to it is not swallowed.
+// PAC_BANNER, with the line splitting that goes with it, in host/pac-fallback.js: the exact shape of a WHOLE line, so that a diagnostic joined to it is not swallowed.
 //
 // There is NO "nothing to list" sentence in this parser, on purpose. `pac connection list` says an environment has no connections by printing the grid's header with
 // no rows under it (see PAC_GRID_HEADER), never a sentence. PAC's resources do hold one — `ConnectionNotFound`, "No connections were found in the passed
@@ -334,46 +305,6 @@ function parsePacConnectionList(raw) {
   throw new Error(unreadableListing(text, hasText ? 'no connection table or JSON list' : 'it printed no listing at all'));
 }
 
-function sameConnectionId(a, b) {
-  const left = String(a || '').toLowerCase();
-  const right = String(b || '').toLowerCase();
-  return Boolean(left && right && (left === right || left.endsWith(`/${right}`) || right.endsWith(`/${left}`)));
-}
-
-function refsForConnection(connection, connectionReferences) {
-  return connectionReferences.filter((ref) => {
-    const sameConnection = sameConnectionId(connection.connectionId, ref.connectionId);
-    const sameConnector =
-      connection.connectorId &&
-      ref.connectorId &&
-      String(connection.connectorId).toLowerCase() === String(ref.connectorId).toLowerCase();
-    return sameConnection || sameConnector;
-  });
-}
-
-function sortReadyToBindFirst(connections, connectionReferences) {
-  return connections
-    .map((connection) => {
-      const refs = refsForConnection(connection, connectionReferences);
-      // "Ready to bind" means a connectionreference is actually bound to THIS
-      // connection (its connectionId matches). Matching only by connectorId is
-      // not enough — that reference may be bound to a different connection (or
-      // none), so binding a page to it here would not resolve at runtime. The
-      // broader `connectionReferences` list still includes connector-id matches
-      // for operator convenience.
-      const boundRefs = refs.filter((ref) => sameConnectionId(connection.connectionId, ref.connectionId));
-      return {
-        ...connection,
-        readyToBind: boundRefs.length > 0,
-        connectionReferences: refs.map((ref) => ref.logicalName),
-      };
-    })
-    .sort((a, b) => {
-      if (a.readyToBind !== b.readyToBind) return a.readyToBind ? -1 : 1;
-      return String(a.displayName).localeCompare(String(b.displayName));
-    });
-}
-
 function pacFailureMessage(pac) {
   // spawnSync signals a failure to LAUNCH the process (e.g. `pac` not on PATH →
   // ENOENT) or to finish in time (ETIMEDOUT) via `pac.error`, leaving `status` null. A process that ran but exited
@@ -381,7 +312,7 @@ function pacFailureMessage(pac) {
   // a missing PAC install produces an actionable message instead of "exit null", and a
   // slow or stalled pac is never reported as a missing one.
   if (pac.error && pac.error.code === 'ETIMEDOUT') {
-    // What the call may claim about pac is what the runner confirmed (lib/pac-fallback.js stopClaim): a process pac started that still holds its output is not "stopped".
+    // What the call may claim about pac is what the runner confirmed (host/pac-fallback.js stopClaim): a process pac started that still holds its output is not "stopped".
     const { stopped, claim } = stopClaim(pac.error);
     return `pac connection list did not finish within ${PAC_READ_TIMEOUT_MS / 1000} s; ${claim}.${stopped ? '' : LEFTOVER_ADVICE} A stalled call is usually transient, or pac is waiting for a sign-in (\`pac auth list\` shows the profile it uses): run it again.`;
   }
@@ -394,13 +325,13 @@ function pacFailureMessage(pac) {
 }
 
 // The connections as `pac connection list` shows them: the path this script has always had — run PAC, refuse output it cannot read, parse what
-// it can. It is the FALLBACK now, reached only when the SDK's read is refused in a way lib/sdk-first.js names (see main).
+// it can. It is the FALLBACK now, reached only when the SDK's read is refused in a way host/sdk-first.js names (see main).
 //
 // `--environment` pins the listing to the environment this script was asked about. Without it pac answers for the ACTIVE organization of its auth profile, which is
 // not necessarily that one: measured, a pac whose active organization was another environment listed that environment's connections, and the script printed them as
 // the connections of `env` (an import that bound one of them then failed in the platform, which could not find the connection in the environment it was imported into).
 //
-// `refusal` is why PAC is asked at all — the SDK's `{ code, message }` (lib/sdk-first.js). A failure of PAC keeps it on the error, as connector.js and solution-settings.js keep theirs, and
+// `refusal` is why PAC is asked at all — the SDK's `{ code, message }` (host/sdk-first.js). A failure of PAC keeps it on the error, as connector.js and solution-settings.js keep theirs, and
 // `failureLine` prints it: PAC read alone would send a maker to repair a PAC they never chose to depend on, for a route (a Test-cloud environment, a token the service refused) that is the
 // real reason.
 async function listConnectionsWithPac(env, refusal = null) {
@@ -408,7 +339,7 @@ async function listConnectionsWithPac(env, refusal = null) {
     const pac = await spawnResultTree('pac', ['connection', 'list', '--environment', env], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      // Bounded like every other pac fallback (lib/pac-fallback.js): a pac that is stalled, or waiting for a sign-in, would otherwise hold discovery
+      // Bounded like every other pac fallback (host/pac-fallback.js): a pac that is stalled, or waiting for a sign-in, would otherwise hold discovery
       // for ever — and one that runs out of time has its whole process tree ended (on Windows `pac.cmd` can be cmd.exe running pac).
       timeout: PAC_READ_TIMEOUT_MS,
     });
@@ -424,21 +355,8 @@ async function listConnectionsWithPac(env, refusal = null) {
   }
 }
 
-// A connection of the SDK as a row of this script's output: the three fields PAC's row has (its Id, API Id and Name columns, which the
-// parsers above read into connectionId, connectorId and displayName). The row goes through the same mapper as a PAC row, so a name is
-// trimmed and an empty one falls back to the connector's id exactly as it does there — the two sources give the same row for the same
-// connection (measured on a Public environment: the same ids, API ids and names). The SDK's `statuses` and `connectorName` are not
-// part of the row PAC gives, so they are not part of this one.
-function connectionRowFromSdk(connection) {
-  return mapConnectionRow({
-    connectionId: connection.connectionId,
-    connectorId: connection.connectorId,
-    displayName: connection.displayName,
-  });
-}
-
 // What a failure prints: one `ok: false` line — `error`, and the error's `code` when it has one — and `emitResult` writes the message on stderr as well. An SDK error always has a code
-// (CONNECTION_ERROR for an HTTP status, CONNECTIVITY_RESPONSE_UNREADABLE for an answer it cannot read, …), and lib/sdk-first.js throws it unchanged; a `pac` failure, an origin that is not a
+// (CONNECTION_ERROR for an HTTP status, CONNECTIVITY_RESPONSE_UNREADABLE for an answer it cannot read, …), and host/sdk-first.js throws it unchanged; a `pac` failure, an origin that is not a
 // Dataverse one and a refused read of the connection references are plain errors, which say what failed in their message and have none. The code is the error's own property, never
 // read out of a message. A failure of `pac` carries, as `connectionsFallback` — the key a listing `pac` gave uses — the SDK's reason for asking `pac` (listConnectionsWithPac), when it has one.
 function failureLine(error) {
@@ -453,15 +371,49 @@ function failureLine(error) {
 }
 
 // The environment's connections as rows (connectionRowFromSdk's shape): the SDK's read, or `pac connection list` when the SDK refuses
-// (lib/sdk-first.js), answered as sdkFirst answers ({ source, value[, fallback, warnings] }). One definition for every reader of them:
+// (host/sdk-first.js), answered as sdkFirst answers ({ source, value[, fallback, warnings] }). One definition for every reader of them:
 // this script, a build's proof of a connection reference's binding (build-model-app.js) and a managed download's (download-model-app.js),
-// so a download cannot call a reference bound on connections a rebuild would not see. `env` is a validated Dataverse origin.
-async function readConnections(env) {
+// so a download cannot call a reference bound on connections a rebuild would not see. `env` is a validated Dataverse origin; `deps` goes to sdkFirst (a download hands its process end in).
+async function readConnections(env, deps = {}) {
   return sdkFirst(env, {
     ...connectivity,
+    clientDeps: nodeTransport,
     fromSdk: async (sdk) => (await sdk.listConnections()).map(connectionRowFromSdk),
     fromPac: async (refusal) => listConnectionsWithPac(env, refusal),
+  }, deps);
+}
+
+// The environment's connection references, as Dataverse answers them: the raw `connectionreferences` rows, or the read's failure
+// (ensureOk's words). NB: on `connectionreference`, `connectionid` is a plain String attribute (not a Dataverse lookup), so it's
+// selected as `connectionid` — `_connectionid_value` does not exist and 400s.
+async function readConnectionReferences(env) {
+  const refsRes = await dataverseRequest(
+    env,
+    'GET',
+    'connectionreferences?$select=connectionreferencelogicalname,connectorid,connectionid',
+    null,
+    nodeTransport(env)
+  );
+  ensureOk(refsRes, 'List connection references');
+  return refsRes.data?.value;
+}
+
+// connection.list over this process's two readers (engine/operations/connection-list.js): the connections as readConnections reads
+// them, then the connection references. `env` is a validated Dataverse origin. A failed read is thrown as the reader threw it, so
+// failureLine prints what it always printed.
+async function listConnections(env, deps = {}) {
+  const engine = createNodeEngine({
+    env: process.env,
+    capabilities: ['environment'],
+    environment: {
+      compareNames: byLocale,
+      connections: () => readConnections(env, deps),
+      connectionReferences: () => readConnectionReferences(env),
+    },
   });
+  const ran = await engine.run({ op: 'connection.list', input: {} });
+  if (!ran.ok) throw 'cause' in ran.error ? ran.error.cause : Object.assign(new Error(ran.error.message), { code: ran.error.code });
+  return ran.result;
 }
 
 async function main() {
@@ -488,34 +440,7 @@ async function main() {
     // The validated origin, not the caller's text, is what every read below is made for. A URL that is not a Dataverse origin is refused
     // here, before the Azure CLI or PAC is started (PAC used to run first, and the text was refused only by the query after it).
     const env = requireDataverseOrigin(envUrl);
-    const listed = await readConnections(env);
-    const connections = listed.value;
-
-    // NB: on `connectionreference`, `connectionid` is a plain String attribute (not a Dataverse
-    // lookup), so it's selected as `connectionid` — `_connectionid_value` does not exist and 400s.
-    const refsRes = await dataverseRequest(
-      env,
-      'GET',
-      'connectionreferences?$select=connectionreferencelogicalname,connectorid,connectionid'
-    );
-    ensureOk(refsRes, 'List connection references');
-    const connectionReferences = (refsRes.data?.value || [])
-      .map((row) => ({
-        logicalName: row.connectionreferencelogicalname,
-        connectorId: row.connectorid,
-        connectionId: row.connectionid || null,
-      }))
-      .filter((row) => row.logicalName)
-      .sort((a, b) => String(a.logicalName).localeCompare(String(b.logicalName)));
-
-    emitResult(true, {
-      ok: true,
-      connections: sortReadyToBindFirst(connections, connectionReferences),
-      connectionReferences,
-      // Which source answered, so a reader who sees the PAC grid's quirks (or none) knows where the list came from, and why PAC was asked.
-      connectionsSource: listed.source,
-      ...(listed.fallback ? { connectionsFallback: listed.fallback } : {}),
-    });
+    emitResult(true, { ok: true, ...(await listConnections(env)) });
   } catch (e) {
     // Every failure past the argument checks prints the same: one pure-ASCII `ok: false` line (a raw non-ASCII character is garbled by the code page of the console that
     // captures stdout) and the message on stderr — the way connector.js and solution-settings.js print theirs — whether the SDK's read failed, `pac` did, the origin is not a
@@ -540,6 +465,7 @@ module.exports = {
   connectionRowFromSdk,
   listConnectionsWithPac,
   readConnections,
+  listConnections,
   // The `pac connection list` parsers are exported for unit tests. They consume loosely
   // structured CLI output whose shape varies across PAC builds (JSON, fixed-width table,
   // whitespace table), which is exactly the code most likely to break silently on a CLI

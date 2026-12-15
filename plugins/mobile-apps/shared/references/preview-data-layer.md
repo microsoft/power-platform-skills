@@ -150,6 +150,7 @@ export function useInspectionMutations() {
 ```
 
 Hook names follow the contract: `use<Entity>List` (wrapping `useCursorListData` for `cursor` lists or `useListData` for `bounded` ones), `use<Entity>(id)`, `use<Entity><Query>`, and `use<Entity>Mutations`.
+Cursor validation follows the called exported list function through this barrel; keep that function's cursor call explicit and retain screen `onEndReached` wiring.
 Every mutation returns a `MutationResult`, so a screen branches on `result.ok` and renders `result.message` inline.
 Mutations invalidate the entity's query key, so a list the user returns to already shows the new record.
 A reference field is stored as `<name>Id` beside its `(from <Entity>)` display value, as `siteId` and `siteName` are above.

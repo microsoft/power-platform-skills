@@ -9,7 +9,7 @@ const path = require('node:path');
 /**
  * @param {string} scriptPath  absolute path to the CLI under test
  * @param {object} [opts]
- * @param {object} [opts.requires]  map of require-id → stub module (e.g. './lib/dataverse-auth')
+ * @param {object} [opts.requires]  map of require-id → stub module (e.g. './host/dataverse-auth')
  * @param {string[]} [opts.argv]    args after `node script.js`
  * @param {object} [opts.env]       process.env for the run
  * @returns {{ main: Function, stdout: string[], stderr: string[], exitCode: number|null }}
@@ -25,7 +25,7 @@ function loadCli(scriptPath, { requires = {}, argv = [], env = {} } = {}) {
 
   const customRequire = (id) => {
     // Match on the id as written in the script, tolerating the optional .js suffix so a stub
-    // registered as './lib/dataverse-auth' also satisfies `require('./lib/dataverse-auth.js')`.
+    // registered as './host/dataverse-auth' also satisfies `require('./host/dataverse-auth.js')`.
     if (Object.prototype.hasOwnProperty.call(requires, id)) return requires[id];
     const noExt = id.replace(/\.js$/, '');
     if (Object.prototype.hasOwnProperty.call(requires, noExt)) return requires[noExt];

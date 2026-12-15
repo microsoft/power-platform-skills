@@ -1,0 +1,17 @@
+{
+  "id": "solution.inspect",
+  "order": 240,
+  "module": "solution-inspect.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "solution.inspect": "on"
+  },
+  "hosting": {
+    "solution.inspect": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

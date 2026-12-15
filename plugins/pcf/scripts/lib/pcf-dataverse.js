@@ -1,10 +1,8 @@
 'use strict';
 
-const fs = require('node:fs');
-
-const { createAzHttpClient } = require('./sdk-http-client.js');
-const { guardWorkspaceStorage } = require('./output-redaction.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { odataLit } = require('./odata.js');
+const { rawErrorText, reasonWindow } = require('./pcf-error-text.js');
 
 const CUSTOM_CONTROL_SELECT = ['customcontrolid', 'name', 'version', 'componentstate', 'ismanaged'];
 const FORM_SELECT = ['formid', 'name', 'type'];
@@ -16,13 +14,23 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // references, so an empty result is never a "safe to delete" verdict for a PCF control.
 const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof of Liquid or text references; an empty result is not 'safe to delete'";
 
+// PCF only reads: a handful of row queries and two governed reads (a form's FormXML and a control's registered dependents). It
+// edits no artifact, so it uses the SDK's native families on one connection — Records for the queries, Discovery for the reads —
+// and no authoring session: no workspace is opened or written. `workspaceDir` is unused and kept only so that a caller passing
+// the HTTP client third (the tests) keeps working; `--workspace` on pcf-inventory.js and verify-pcf.js is accepted and ignored.
+// One connection per call of this factory: the SDK keeps no lookup between family calls (a query reads the table's
+// EntitySetName each time), and a connection needs no disposal: only an authoring session is disposed of, and PCF opens none.
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-  fs.mkdirSync(workspaceDir, { recursive: true });
-  // Every file the SDK writes into its workspace goes through the storage's `writeTextAtomic`; guarded, none of them can carry an access token this process obtained (lib/output-redaction.js) — as in model-apps' factory.
-  const sdk = createMakerSdk({ workspaceStorage: guardWorkspaceStorage(createNodeWorkspaceStorage(workspaceDir)), instanceUrl: env, httpClient });
-  await sdk.initWorkspace();
-  return sdk;
+  const { createDataverseConnection, createRecordsApi, createDiscoveryApi } = require('./sdk-core.js');
+  // `deadlockResend: false`: the HTTP client (host/sdk-http-client.js) already re-sends a read answered 5xx, a deadlock victim
+  // included, so the SDK sends each read once and the two layers never multiply.
+  const connection = createDataverseConnection({ instanceUrl: env, httpClient, deadlockResend: false });
+  const records = createRecordsApi(connection);
+  const discovery = createDiscoveryApi(connection);
+  return {
+    queryRecords: (table, options) => records.queryRecords(table, options),
+    readResource: (request) => discovery.readResource(request),
+  };
 }
 
 async function findCustomControl(sdk, name) {
@@ -95,16 +103,24 @@ function formTypePredicate(typeList) {
 async function readFormXml(sdk, formId, opts = {}) {
   const layer = opts.layer || 'published';
   if (layer !== 'draft' && layer !== 'published') throw new Error(`Unsupported FormXML layer '${layer}'`);
-  // The SDK has no layer-selecting RetrieveUnpublished form read: a plain systemform GET returns
-  // the published layer, while draft reads need the RetrieveUnpublished bound function. Retire this
-  // raw read when the SDK adds a form-layer reader that models both draft and published FormXML.
+  // A plain systemform GET returns the published layer; the draft needs the RetrieveUnpublished bound function, which the
+  // SDK's governed read takes only on its `unpublished` plane. Both are catalogued routes of Discovery readResource.
   const path = layer === 'draft'
     ? `/systemforms(${formId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`
     : `/systemforms(${formId})?$select=formxml`;
-  const res = await sdk.dataverse.get(path);
-  if (!isSuccess(res)) throw new Error(`FormXML for ${formId} (${layer}) could not be read (HTTP ${res && res.status})`);
-  // sdk.dataverse.get for both form reads returns:
-  // { status: 200, body: { formxml: '<form>...</form>', '@odata.etag'?: 'W/"..."' } }.
+  let res;
+  try {
+    res = await sdk.readResource({ path, response: 'json', plane: layer === 'draft' ? 'unpublished' : 'published' });
+  } catch (err) {
+    // An answer that is not a success names its status and nothing the service wrote: the earlier raw read printed
+    // "FormXML for <id> (draft) could not be read (HTTP 404)" and withheld the body, which can quote the form or the request.
+    // Any other failure (the SDK's transport failure, say) is thrown as it is, as the earlier raw read let it through.
+    const status = httpStatusOf(err);
+    if (status) throw new Error(`FormXML for ${formId} (${layer}) could not be read (HTTP ${status})`, { cause: err });
+    throw err;
+  }
+  // readResource answers both form reads as:
+  // { kind: 'json', status: 200, body: { formxml: '<form>...</form>' }, paging: { complete: true, pagesRead: 1 } }.
   const xml = res && res.body && res.body.formxml;
   if (typeof xml !== 'string') throw new Error(`FormXML for ${formId} (${layer}) was missing from the response`);
   return xml;
@@ -113,10 +129,8 @@ async function readFormXml(sdk, formId, opts = {}) {
 async function dependentsOf(sdk, customControlId) {
   const path = `/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t)?@o=${customControlId}&@t=66`;
   try {
-    // The SDK has no RetrieveDependentComponents method for solution dependency reads. Retire this
-    // raw read when the SDK adds one so PCF where-used can use the modeled surface.
-    const res = await sdk.dataverse.get(path);
-    if (!isSuccess(res)) return { ok: false, reason: responseReason(res) };
+    // RetrieveDependentComponents is a catalogued read function of Discovery readResource, aliases included.
+    const res = await sdk.readResource({ path, response: 'json' });
     // RetrieveDependentComponents returns `dependency` entities, for example:
     // { value: [{ dependentcomponenttype: 60, dependentcomponentobjectid: '<systemformid>',
     //             requiredcomponenttype: 66, requiredcomponentobjectid: '<customcontrolid>' }] }.
@@ -188,21 +202,62 @@ function isGuid(value) {
   return GUID_RE.test(String(value || ''));
 }
 
-function isSuccess(res) {
-  return !!res && res.status >= 200 && res.status < 300;
-}
+const HTTP_FAILURE = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/;
+// The earlier pcf cut a where-used reason to its first 200 characters; the cut is kept, so a reason reads as it did.
+const REASON_CUT = 200;
 
-function responseReason(res) {
-  const status = res && res.status;
-  const body = res && res.body;
-  // Dataverse errors usually arrive as { error: { message } }; some surfaces preserve the
-  // capitalized envelope { Error: { message } }, and local fakes may return { message } directly.
-  const message = body && (body.error && body.error.message || body.Error && body.Error.message || body.message);
-  return message ? `HTTP ${status}: ${String(message).slice(0, 200)}` : `HTTP ${status}`;
-}
-
+// The where-used reason, as the earlier pcf printed it.
+//
+// A failed SDK read throws a ConnectionError whose message names the status, the URL and the SDK's own pick of the server's message,
+// and whose non-enumerable `cause` is the answer's body as the service sent it (parsed JSON, or the text of a text answer):
+//   message  "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveDependentComponents(...)?@o=<id>&@t=66: Access is denied."
+//   cause    { error: { code: '0x80040220', message: 'Access is denied.' } }
+// The earlier pcf read the raw answer itself and printed `HTTP <status>: <message>` with the message taken from the body's
+// `error.message`, `Error.message` or `message` — in that order, and nothing else — or `HTTP <status>` alone. So the body is read
+// here the same way, and the SDK's pick is not used: it also prints the body of a text answer (an HTML or plain-text error page from a
+// gateway, which the earlier pcf withheld) and reads `Message`, and it does not read `Error.message`. The URL is left out, as before.
+// Any other error (the SDK's failure to reach Dataverse at all, say) is the text errorText prints for it (pcf-error-text.js), the
+// reason included — "Run 'az login' first.", a network error.
+//
+// Either text is cut to its first 200 characters as before, with every token this process obtained that the cut text reaches taken
+// out first (reasonWindow): cutting first could leave the first characters of a token, which no guard can tell from ordinary text.
 function errorReason(err) {
-  return (err && err.message) ? String(err.message).slice(0, 200) : 'read failed';
+  let message;
+  try {
+    message = err && err.message ? String(err.message) : '';
+  } catch {
+    message = '';
+  }
+  if (!message) return 'read failed';
+  const http = HTTP_FAILURE.exec(message);
+  if (http) {
+    const said = serviceMessage(err);
+    const shown = said ? reasonWindow(said, REASON_CUT) : null;
+    return shown ? `HTTP ${http[1]}: ${shown}` : `HTTP ${http[1]}`;
+  }
+  return reasonWindow(rawErrorText(err), REASON_CUT) || reasonWindow(message, REASON_CUT) || 'read failed';
+}
+
+// The message of an HTTP failure's body, chosen as the earlier pcf chose it (above); '' when there is none. The body is the error's
+// `cause`, read from its descriptor so that no getter is run, and a body whose fields cannot be read counts as none.
+function serviceMessage(err) {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(err, 'cause');
+    const body = descriptor && descriptor.value;
+    if (!body || typeof body !== 'object') return '';
+    const said = (body.error && body.error.message) || (body.Error && body.Error.message) || body.message;
+    return said ? String(said) : '';
+  } catch {
+    return '';
+  }
+}
+function httpStatusOf(err) {
+  try {
+    const http = HTTP_FAILURE.exec(err && err.message ? String(err.message) : '');
+    return http ? http[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 module.exports = {

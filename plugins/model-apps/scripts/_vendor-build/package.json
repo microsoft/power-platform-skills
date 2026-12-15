@@ -2,6 +2,12 @@
   "name": "cds-maker-sdk-vendor-build",
   "private": true,
   "version": "0.0.0",
-  "description": "Dev-only: bundles @maker-studio/cds-maker-sdk into a self-contained CJS vendored by the plugin. Not shipped.",
-  "devDependencies": { "esbuild": "0.28.1" }
+  "description": "Dev-only: bundles the Maker SDK into a self-contained CJS vendored by the plugin. Not shipped.",
+  "devDependencies": {
+    "@types/node": "12.12.31",
+    "esbuild": "0.28.1",
+    "rollup": "4.24.0",
+    "rollup-plugin-dts": "6.1.1",
+    "typescript": "5.8.3"
+  }
 }

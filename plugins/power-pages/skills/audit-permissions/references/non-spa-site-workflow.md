@@ -238,7 +238,8 @@ After per-table checks, run the main cross-table validations plus:
 
 ## Phase 5: Generate the Report
 
-Use the same `FINDINGS_DATA` and `INVENTORY_DATA` schema and the same mechanical renderer:
+Use the same data keys as the SPA workflow (`FINDINGS_DATA`, `INVENTORY_DATA`, `SCORECARD_DATA`, and
+`AUDIT_RUN_ID`, the run id or `null`) and the same mechanical renderer:
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/render-audit-report.js" \

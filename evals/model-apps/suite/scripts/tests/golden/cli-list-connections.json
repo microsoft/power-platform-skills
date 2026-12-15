@@ -1,0 +1,101 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\"}\n",
+    "stderr": "'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node list-connections.js <envUrl>\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node list-connections.js <envUrl>\n",
+    "files": {}
+  },
+  "contract/no-az-no-pac": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"connectionsFallback\":{\"code\":\"POWER_APPS_TOKEN_UNAVAILABLE\",\"message\":\"Could not get an Azure CLI token for the Power Apps service: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}}\n",
+    "stderr": "pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node list-connections.js <envUrl>\n",
+    "files": {}
+  },
+  "fake/bap-401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"connectionsFallback\":{\"code\":\"CONNECTIVITY_UNAUTHORIZED\",\"message\":\"A connectivity request was refused with HTTP 401 (AuthorizationFailed): the token's audience, scopes, expiry, or access was rejected. Supply a valid token for this route, or fall back to pac.\"}}\n",
+    "stderr": "pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {}
+  },
+  "fake/bap-404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"HTTP 404 from https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: The environment could not be found.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "HTTP 404 from https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: The environment could not be found.\n",
+    "files": {}
+  },
+  "fake/bap-no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Transport failure reaching https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: socket hang up\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "Transport failure reaching https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01: socket hang up\n",
+    "files": {}
+  },
+  "fake/connections": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connections\":[{\"connectorId\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionId\":\"00000000000000000000000000000003\",\"displayName\":\"weather\",\"readyToBind\":true,\"connectionReferences\":[\"new_weather\"]},{\"connectorId\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionId\":\"00000000000000000000000000000004\",\"displayName\":\"broken weather\",\"readyToBind\":false,\"connectionReferences\":[\"new_weather\"]},{\"connectorId\":\"/providers/Microsoft.PowerApps/apis/shared_sql\",\"connectionId\":\"00000000000000000000000000000001\",\"displayName\":\"Contoso SQL\",\"readyToBind\":false,\"connectionReferences\":[]}],\"connectionReferences\":[{\"logicalName\":\"new_weather\",\"connectorId\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionId\":\"00000000000000000000000000000003\"}],\"connectionsSource\":\"sdk\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/empty": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connections\":[],\"connectionReferences\":[],\"connectionsSource\":\"sdk\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/no-power-apps-token": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\",\"connectionsFallback\":{\"code\":\"POWER_APPS_TOKEN_UNAVAILABLE\",\"message\":\"Could not get an Azure CLI token for the Power Apps service (https://service.powerapps.com/). Run `az login` first.\"}}\n",
+    "stderr": "pac connection list could not run: spawn pac ENOENT: not found on PATH. Ensure the PAC CLI is installed and on PATH (dotnet tool install -g Microsoft.PowerApps.CLI.Tool).\n",
+    "files": {}
+  }
+}

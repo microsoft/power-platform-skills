@@ -1,0 +1,38 @@
+{
+  "a link whose nlink throws": {
+    "outcome": "threw",
+    "code": "managed-binding-store-unreadable",
+    "message": "the managed binding store <file> is not a plain file",
+    "reads": [
+      "isSymbolicLink()"
+    ]
+  },
+  "a non-file whose nlink throws": {
+    "outcome": "threw",
+    "code": "managed-binding-store-unreadable",
+    "message": "the managed binding store <file> is not a plain file",
+    "reads": [
+      "isSymbolicLink()",
+      "isFile()"
+    ]
+  },
+  "a hard link (nlink 2) whose size throws": {
+    "outcome": "threw",
+    "code": "managed-binding-store-unreadable",
+    "message": "the managed binding store <file> is not a plain file",
+    "reads": [
+      "isSymbolicLink()",
+      "isFile()",
+      "nlink"
+    ]
+  },
+  "a non-link whose isFile throws": {
+    "outcome": "threw",
+    "code": null,
+    "message": "the double's isFile was read",
+    "reads": [
+      "isSymbolicLink()",
+      "isFile()"
+    ]
+  }
+}

@@ -14,7 +14,7 @@
 |----------|---------|
 | What is the App ID from the Facebook Developer Console? (e.g., `1234567890123456`) | *(free text)* |
 
-> Docs: https://learn.microsoft.com/en-us/power-pages/security/authentication/facebook-settings
+> Docs: https://learn.microsoft.com/en-us/power-pages/security/authentication/oauth2-facebook
 
 **For "Google"**:
 

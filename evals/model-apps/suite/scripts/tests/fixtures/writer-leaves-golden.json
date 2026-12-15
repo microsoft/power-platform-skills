@@ -1,0 +1,3014 @@
+{
+ "recordedFrom": "Buffer.from(content, 'base64').toString('utf8') and the parts before they moved",
+ "decode": [
+  {
+   "name": "a valid manifest",
+   "text": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home Ünï\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "a valid manifest split by line breaks and spaces",
+   "text": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home Ünï\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    }\n  ]\n}"
+  },
+  {
+   "name": "a valid manifest whose page name is not UTF-8",
+   "text": "{\"schemaVersion\":1,\"pages\":[{\"key\":\"k\",\"name\":\"�\"}]}"
+  },
+  {
+   "name": "the URL-safe alphabet",
+   "text": "😀"
+  },
+  {
+   "name": "both alphabets mixed",
+   "text": "���"
+  },
+  {
+   "name": "an equals sign in the middle ends the text",
+   "text": "A"
+  },
+  {
+   "name": "a lone trailing character gives no byte",
+   "text": "ABC"
+  },
+  {
+   "name": "two trailing characters give one byte",
+   "text": "ABCE"
+  },
+  {
+   "name": "spare bits that are not zero",
+   "text": "A"
+  },
+  {
+   "name": "characters outside the alphabet are skipped",
+   "text": "ABC"
+  },
+  {
+   "name": "nothing but characters outside the alphabet",
+   "text": ""
+  },
+  {
+   "name": "only padding",
+   "text": ""
+  },
+  {
+   "name": "code units above 0xFF read by their low byte",
+   "text": "ABC"
+  },
+  {
+   "name": "an astral character",
+   "text": ""
+  },
+  {
+   "name": "a lone surrogate code unit",
+   "text": "ABC"
+  },
+  {
+   "name": "a NUL code unit",
+   "text": "ABC"
+  },
+  {
+   "name": "bytes 0xFF 0xFE then A",
+   "text": "��A"
+  },
+  {
+   "name": "an overlong NUL then A",
+   "text": "��A"
+  },
+  {
+   "name": "an encoded surrogate",
+   "text": "���"
+  },
+  {
+   "name": "a sequence cut short at the end",
+   "text": "�"
+  },
+  {
+   "name": "a sequence cut short before A",
+   "text": "�A"
+  },
+  {
+   "name": "a code point past U+10FFFF",
+   "text": "����"
+  },
+  {
+   "name": "a leading byte-order mark",
+   "text": "﻿{}"
+  },
+  {
+   "name": "a four-byte character",
+   "text": "😀"
+  },
+  {
+   "name": "a five-byte form",
+   "text": "�����"
+  },
+  {
+   "name": "lone continuation bytes",
+   "text": "��"
+  },
+  {
+   "name": "a four-byte character cut short",
+   "text": "�"
+  },
+  {
+   "name": "a single space",
+   "text": ""
+  },
+  {
+   "name": "an empty text",
+   "text": ""
+  }
+ ],
+ "leaves": {
+  "readPageManifest": [
+   {
+    "name": "a valid manifest",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": {
+       "pages": [
+        {
+         "key": "home",
+         "name": "Home Ünï",
+         "pageId": "11111111-1111-4111-8111-111111111111"
+        }
+       ],
+       "schemaVersion": 1
+      },
+      "present": true,
+      "text": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home Ünï\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    }\n  ]\n}"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a valid manifest split by line breaks and spaces",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": {
+       "pages": [
+        {
+         "key": "home",
+         "name": "Home Ünï",
+         "pageId": "11111111-1111-4111-8111-111111111111"
+        }
+       ],
+       "schemaVersion": 1
+      },
+      "present": true,
+      "text": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home Ünï\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    }\n  ]\n}"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a valid manifest whose page name is not UTF-8",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": {
+       "pages": [
+        {
+         "key": "k",
+         "name": "�"
+        }
+       ],
+       "schemaVersion": 1
+      },
+      "present": true,
+      "text": "{\"schemaVersion\":1,\"pages\":[{\"key\":\"k\",\"name\":\"�\"}]}"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "the URL-safe alphabet",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "😀"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "both alphabets mixed",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "���"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "an equals sign in the middle ends the text",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "A"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a lone trailing character gives no byte",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABC"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "two trailing characters give one byte",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABCE"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "spare bits that are not zero",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "A"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "characters outside the alphabet are skipped",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABC"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "nothing but characters outside the alphabet",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": ""
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "only padding",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": ""
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "code units above 0xFF read by their low byte",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABC"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "an astral character",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": ""
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a lone surrogate code unit",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABC"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a NUL code unit",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "ABC"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "bytes 0xFF 0xFE then A",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "��A"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "an overlong NUL then A",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "��A"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "an encoded surrogate",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "���"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a sequence cut short at the end",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "�"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a sequence cut short before A",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "�A"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a code point past U+10FFFF",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "����"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a leading byte-order mark",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "﻿{}"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a four-byte character",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "😀"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a five-byte form",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "�����"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "lone continuation bytes",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "��"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a four-byte character cut short",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": "�"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a single space",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": true,
+      "text": ""
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "an empty text",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": false,
+      "text": {
+       "undefined": true
+      }
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "no content",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": false,
+      "text": {
+       "undefined": true
+      }
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a number",
+    "answer": {
+     "value": {
+      "id": "m-1",
+      "manifest": null,
+      "present": false,
+      "text": {
+       "undefined": true
+      }
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "no row",
+    "answer": {
+     "value": {
+      "id": {
+       "undefined": true
+      },
+      "manifest": null,
+      "present": false,
+      "text": {
+       "undefined": true
+      }
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "no rows at all",
+    "answer": {
+     "value": {
+      "id": {
+       "undefined": true
+      },
+      "manifest": null,
+      "present": false,
+      "text": {
+       "undefined": true
+      }
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "the read fails",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "read failed"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_desk_pagemanifest'\",\"select\":[\"webresourceid\",\"content\"],\"top\":1}"
+     ]
+    ]
+   }
+  ],
+  "persistPageManifest": [
+   {
+    "name": "a first build creates the manifest",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-new"
+     }
+    },
+    "log": [
+     [
+      "createWebResource",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\",\"displayName\":\"Contoso Desk Page Manifest\",\"name\":\"contoso_desk_pagemanifest\",\"type\":\"js\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-new\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "an unchanged manifest is not written, its membership already held",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-1"
+     }
+    },
+    "log": [
+     [
+      "members.has",
+      "m-1",
+      61
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "an unchanged manifest is not written, and added to the solution",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-1"
+     }
+    },
+    "log": [
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-1\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "a changed manifest is updated",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-1"
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-1\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-1\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "a create whose publication is unconfirmed",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource 'contoso_desk_pagemanifest' (m-9): Web resource was written, but publishing it failed (m-9) — this build recorded the row as its own and added it to the solution. Its publication is UNCONFIRMED, not lost: run the build again — it reads the published copy and keeps it if it already holds the content that build would write; otherwise it writes the content again by that id, publishes it and reads it back (the call the message names is made for you).",
+      "code": "WEB_RESOURCE_UNVERIFIED",
+      "id": "m-9",
+      "cause": {
+       "message": "Web resource was written, but publishing it failed (m-9)",
+       "code": "WEB_RESOURCE_UNVERIFIED"
+      }
+     }
+    },
+    "log": [
+     [
+      "createWebResource",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\",\"displayName\":\"Contoso Desk Page Manifest\",\"name\":\"contoso_desk_pagemanifest\",\"type\":\"js\"}"
+     ],
+     [
+      "unconfirmed.note",
+      "contoso_desk_pagemanifest",
+      "m-9"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-9\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ]
+    ]
+   },
+   {
+    "name": "an unconfirmed create whose record cannot be saved",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource was written, but publishing it failed (m-9) — this build added it to the solution, but could not save its local recovery record. Its publication is UNCONFIRMED, not lost: this build will not automatically retry it without that record. Write its content again by the id above in Power Apps once the cause is resolved; keep the same writable build workspace for automatic recovery.",
+      "code": "WEB_RESOURCE_UNVERIFIED",
+      "id": "m-9",
+      "transient": false,
+      "cause": {
+       "message": "Web resource was written, but publishing it failed (m-9)",
+       "code": "WEB_RESOURCE_UNVERIFIED"
+      }
+     }
+    },
+    "log": [
+     [
+      "createWebResource",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\",\"displayName\":\"Contoso Desk Page Manifest\",\"name\":\"contoso_desk_pagemanifest\",\"type\":\"js\"}"
+     ],
+     [
+      "unconfirmed.note",
+      "contoso_desk_pagemanifest",
+      "m-9"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-9\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ]
+    ]
+   },
+   {
+    "name": "an unconfirmed create whose solution add fails",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource 'contoso_desk_pagemanifest' (m-9): Web resource was written, but publishing it failed (m-9) — this build recorded the row as its own and could not add it to the solution (forbidden; a run again adds it). Its publication is UNCONFIRMED, not lost: run the build again — it reads the published copy and keeps it if it already holds the content that build would write; otherwise it writes the content again by that id, publishes it and reads it back (the call the message names is made for you).",
+      "code": "WEB_RESOURCE_UNVERIFIED",
+      "id": "m-9",
+      "transient": false,
+      "cause": {
+       "message": "Web resource was written, but publishing it failed (m-9)",
+       "code": "WEB_RESOURCE_UNVERIFIED"
+      }
+     }
+    },
+    "log": [
+     [
+      "createWebResource",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\",\"displayName\":\"Contoso Desk Page Manifest\",\"name\":\"contoso_desk_pagemanifest\",\"type\":\"js\"}"
+     ],
+     [
+      "unconfirmed.note",
+      "contoso_desk_pagemanifest",
+      "m-9"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-9\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ]
+    ]
+   },
+   {
+    "name": "the recorded row is written again by id",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-rec"
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-rec\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-rec\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "the recorded row is gone, so it is created again",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-new"
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-rec\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ],
+     [
+      "createWebResource",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\",\"displayName\":\"Contoso Desk Page Manifest\",\"name\":\"contoso_desk_pagemanifest\",\"type\":\"js\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-new\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "the recorded row and the row found by name differ",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource 'contoso_desk_pagemanifest' was recorded as m-rec, but its name now belongs to m-other. Refusing to overwrite or adopt that replacement; inspect both ids and resolve the local recovery record before rebuilding.",
+      "code": "WEB_RESOURCE_IDENTITY_CONFLICT",
+      "transient": false
+     }
+    },
+    "log": []
+   },
+   {
+    "name": "the recorded and found ids differ only in case",
+    "answer": {
+     "value": {
+      "content": "{\n  \"schemaVersion\": 1,\n  \"pages\": [\n    {\n      \"key\": \"home\",\n      \"name\": \"Home\",\n      \"pageId\": \"11111111-1111-4111-8111-111111111111\"\n    },\n    {\n      \"key\": \"list\",\n      \"name\": \"List\",\n      \"pageId\": \"22222222-2222-4222-8222-222222222222\",\n      \"purpose\": \"the list\"\n    }\n  ]\n}",
+      "id": "m-rec"
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-rec\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"m-rec\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_desk_pagemanifest"
+     ]
+    ]
+   },
+   {
+    "name": "an update that fails otherwise",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "service unavailable"
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-1\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ]
+    ]
+   },
+   {
+    "name": "a gone row with no record is not created again",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Not Found",
+      "code": "CONNECTION_ERROR",
+      "statusCode": 404
+     }
+    },
+    "log": [
+     [
+      "updateWebResource",
+      "\"m-1\"",
+      "{\"content\":\"{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"pages\\\": [\\n    {\\n      \\\"key\\\": \\\"home\\\",\\n      \\\"name\\\": \\\"Home\\\",\\n      \\\"pageId\\\": \\\"11111111-1111-4111-8111-111111111111\\\"\\n    },\\n    {\\n      \\\"key\\\": \\\"list\\\",\\n      \\\"name\\\": \\\"List\\\",\\n      \\\"pageId\\\": \\\"22222222-2222-4222-8222-222222222222\\\",\\n      \\\"purpose\\\": \\\"the list\\\"\\n    }\\n  ]\\n}\"}"
+     ]
+    ]
+   }
+  ],
+  "ensureAppIcon": [
+   {
+    "name": "a declared icon this run created",
+    "answer": {
+     "value": "w-1"
+    },
+    "created": {
+     "webResources": {
+      "contoso_icon.svg": "w-1"
+     }
+    },
+    "log": []
+   },
+   {
+    "name": "a declared icon found by name",
+    "answer": {
+     "value": "w-2"
+    },
+    "created": {
+     "webResources": {}
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_icon.svg'\",\"select\":[\"webresourceid\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a declared icon not found",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "created": {
+     "webResources": {}
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_icon.svg'\",\"select\":[\"webresourceid\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "a generated icon that exists",
+    "answer": {
+     "value": "w-3"
+    },
+    "created": {
+     "webResources": {
+      "contoso_contosodesk_icon": "w-3"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_contosodesk_icon'\",\"select\":[\"webresourceid\"],\"top\":1}"
+     ],
+     [
+      "runner.skip",
+      "app-shell",
+      "app icon (generated) contoso_contosodesk_icon (exists — reuse)"
+     ]
+    ]
+   },
+   {
+    "name": "a generated icon created",
+    "answer": {
+     "value": "w-4"
+    },
+    "created": {
+     "webResources": {
+      "contoso_contosodesk_icon": "w-4"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_contosodesk_icon'\",\"select\":[\"webresourceid\"],\"top\":1}"
+     ],
+     [
+      "runner.run",
+      "app-shell",
+      "app icon (generated) contoso_contosodesk_icon"
+     ],
+     [
+      "createWebResource",
+      "{\"content\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" width=\\\"44\\\" height=\\\"44\\\" viewBox=\\\"0 0 44 44\\\"><rect width=\\\"44\\\" height=\\\"44\\\" rx=\\\"8\\\" fill=\\\"#0F6CBD\\\"/><text x=\\\"22\\\" y=\\\"30\\\" font-family=\\\"Segoe UI, Arial, sans-serif\\\" font-size=\\\"22\\\" font-weight=\\\"600\\\" text-anchor=\\\"middle\\\" fill=\\\"#ffffff\\\">C</text></svg>\",\"displayName\":\"contoso desk Icon\",\"name\":\"contoso_contosodesk_icon\",\"type\":\"svg\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"w-4\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "runner.done",
+      "\"contoso_contosodesk_icon\""
+     ]
+    ]
+   },
+   {
+    "name": "a generated icon whose create is unconfirmed",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource 'contoso_contosodesk_icon' (w-5): Web resource was written, but publishing it failed (w-5) — this build recorded the row as its own and added it to the solution. Its publication is UNCONFIRMED, not lost: run the build again — it writes the content again by that id, publishes it and reads it back (the call the message names is made for you).",
+      "code": "WEB_RESOURCE_UNVERIFIED",
+      "id": "w-5",
+      "cause": {
+       "message": "Web resource was written, but publishing it failed (w-5)",
+       "code": "WEB_RESOURCE_UNVERIFIED"
+      }
+     }
+    },
+    "created": {
+     "webResources": {
+      "contoso_contosodesk_icon": "w-5"
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"webresource\"",
+      "{\"filter\":\"name eq 'contoso_contosodesk_icon'\",\"select\":[\"webresourceid\"],\"top\":1}"
+     ],
+     [
+      "runner.run",
+      "app-shell",
+      "app icon (generated) contoso_contosodesk_icon"
+     ],
+     [
+      "createWebResource",
+      "{\"content\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" width=\\\"44\\\" height=\\\"44\\\" viewBox=\\\"0 0 44 44\\\"><rect width=\\\"44\\\" height=\\\"44\\\" rx=\\\"8\\\" fill=\\\"#0F6CBD\\\"/><text x=\\\"22\\\" y=\\\"30\\\" font-family=\\\"Segoe UI, Arial, sans-serif\\\" font-size=\\\"22\\\" font-weight=\\\"600\\\" text-anchor=\\\"middle\\\" fill=\\\"#ffffff\\\">C</text></svg>\",\"displayName\":\"contoso desk Icon\",\"name\":\"contoso_contosodesk_icon\",\"type\":\"svg\"}"
+     ],
+     [
+      "unconfirmed.note",
+      "contoso_contosodesk_icon",
+      "w-5"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"w-5\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "runner.failed",
+      "{\"name\":\"Error\",\"message\":\"Web resource 'contoso_contosodesk_icon' (w-5): Web resource was written, but publishing it failed (w-5) — this build recorded the row as its own and added it to the solution. Its publication is UNCONFIRMED, not lost: run the build again — it writes the content again by that id, publishes it and reads it back (the call the message names is made for you).\",\"code\":\"WEB_RESOURCE_UNVERIFIED\",\"id\":\"w-5\",\"cause\":{\"message\":\"Web resource was written, but publishing it failed (w-5)\",\"code\":\"WEB_RESOURCE_UNVERIFIED\"}}"
+     ]
+    ]
+   },
+   {
+    "name": "a generated icon recorded unconfirmed, written again",
+    "answer": {
+     "value": "w-6"
+    },
+    "created": {
+     "webResources": {
+      "contoso_contosodesk_icon": "w-6"
+     }
+    },
+    "log": [
+     [
+      "runner.run",
+      "app-shell",
+      "app icon (generated) contoso_contosodesk_icon (written again: its publication was not confirmed)"
+     ],
+     [
+      "getWebResource",
+      "\"w-6\""
+     ],
+     [
+      "updateWebResource",
+      "\"w-6\"",
+      "{\"content\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" width=\\\"44\\\" height=\\\"44\\\" viewBox=\\\"0 0 44 44\\\"><rect width=\\\"44\\\" height=\\\"44\\\" rx=\\\"8\\\" fill=\\\"#0F6CBD\\\"/><text x=\\\"22\\\" y=\\\"30\\\" font-family=\\\"Segoe UI, Arial, sans-serif\\\" font-size=\\\"22\\\" font-weight=\\\"600\\\" text-anchor=\\\"middle\\\" fill=\\\"#ffffff\\\">C</text></svg>\"}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"w-6\",\"componentType\":61,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "unconfirmed.clear",
+      "contoso_contosodesk_icon"
+     ],
+     [
+      "runner.done",
+      "\"contoso_contosodesk_icon\""
+     ]
+    ]
+   },
+   {
+    "name": "a recorded icon whose name now reads otherwise",
+    "answer": {
+     "error": {
+      "name": "Error",
+      "message": "Web resource 'contoso_contosodesk_icon' was recorded as w-6, but that id now reads as 'contoso_other'. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.",
+      "code": "WEB_RESOURCE_IDENTITY_CONFLICT",
+      "transient": false
+     }
+    },
+    "created": {
+     "webResources": {}
+    },
+    "log": [
+     [
+      "runner.run",
+      "app-shell",
+      "app icon (generated) contoso_contosodesk_icon (written again: its publication was not confirmed)"
+     ],
+     [
+      "getWebResource",
+      "\"w-6\""
+     ],
+     [
+      "runner.failed",
+      "{\"name\":\"Error\",\"message\":\"Web resource 'contoso_contosodesk_icon' was recorded as w-6, but that id now reads as 'contoso_other'. Refusing to overwrite it; inspect the row and resolve the local recovery record before rebuilding.\",\"code\":\"WEB_RESOURCE_IDENTITY_CONFLICT\",\"transient\":false}"
+     ]
+    ]
+   }
+  ],
+  "ensureSitemapInSolution": [
+   {
+    "name": "the sitemap is added",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"sitemap\"",
+      "{\"filter\":\"sitemapnameunique eq 'contoso_desk'\",\"select\":[\"sitemapid\"],\"top\":1}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"s-1\",\"componentType\":62,\"solutionUniqueName\":\"contoso_solution\"}"
+     ]
+    ]
+   },
+   {
+    "name": "the sitemap is already held",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"sitemap\"",
+      "{\"filter\":\"sitemapnameunique eq 'contoso_desk'\",\"select\":[\"sitemapid\"],\"top\":1}"
+     ],
+     [
+      "members.has",
+      "s-1",
+      62
+     ]
+    ]
+   },
+   {
+    "name": "no sitemap of that name",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"sitemap\"",
+      "{\"filter\":\"sitemapnameunique eq 'contoso_desk'\",\"select\":[\"sitemapid\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "the read fails, and nothing is said",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"sitemap\"",
+      "{\"filter\":\"sitemapnameunique eq 'contoso_desk'\",\"select\":[\"sitemapid\"],\"top\":1}"
+     ]
+    ]
+   },
+   {
+    "name": "the add fails, and nothing is said",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "\"sitemap\"",
+      "{\"filter\":\"sitemapnameunique eq 'contoso_desk'\",\"select\":[\"sitemapid\"],\"top\":1}"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"componentId\":\"s-1\",\"componentType\":62,\"solutionUniqueName\":\"contoso_solution\"}"
+     ]
+    ]
+   }
+  ],
+  "setupPageIdentity": [
+   {
+    "name": "the records are read",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "adoptedPending": [],
+     "appUnique": "contoso_desk",
+     "declaredKeys": {
+      "set": [
+       "home",
+       "List"
+      ]
+     },
+     "lastManifestContent": "{\"schemaVersion\":1}",
+     "listedNames": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ],
+       [
+        "22222222-2222-4222-8222-222222222222",
+        "List"
+       ]
+      ]
+     },
+     "live": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "manifestId": "m-1",
+     "ownership": {
+      "map": [
+       [
+        "home",
+        "11111111-1111-4111-8111-111111111111"
+       ]
+      ]
+     },
+     "pendingByKey": {
+      "map": [
+       [
+        "list",
+        {
+         "name": "List",
+         "pageId": "33333333-3333-4333-8333-333333333333"
+        }
+       ]
+      ]
+     },
+     "pendingConflicts": [],
+     "placed": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     "readId": "m-1",
+     "resumeIds": {
+      "map": []
+     },
+     "resumeSent": {
+      "map": []
+     },
+     "text": "{\"schemaVersion\":1}"
+    },
+    "log": [
+     [
+      "pageOwnership.readPageOwnership",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "pageOwnership.readPendingCreations",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "no records",
+    "answer": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "adoptedPending": [],
+     "appUnique": "contoso_desk",
+     "declaredKeys": {
+      "set": [
+       "home",
+       "List"
+      ]
+     },
+     "lastManifestContent": "{\"schemaVersion\":1}",
+     "listedNames": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ],
+       [
+        "22222222-2222-4222-8222-222222222222",
+        "List"
+       ]
+      ]
+     },
+     "live": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "manifestId": "m-1",
+     "ownership": {
+      "map": []
+     },
+     "pendingByKey": {
+      "map": []
+     },
+     "pendingConflicts": [],
+     "placed": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     "readId": "m-1",
+     "resumeIds": {
+      "map": []
+     },
+     "resumeSent": {
+      "map": []
+     },
+     "text": "{\"schemaVersion\":1}"
+    },
+    "log": [
+     [
+      "pageOwnership.readPageOwnership",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "pageOwnership.readPendingCreations",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "the creation receipts cannot be read",
+    "answer": {
+     "error": {
+      "name": "BuildHalt",
+      "message": "could not read local page creation receipts (EACCES: <workspace>/pages.json); refusing to bind off-sitemap ids",
+      "code": "pages-identity-conflict",
+      "phase": "pages",
+      "recoverable": false,
+      "retry": "never",
+      "transient": false
+     }
+    },
+    "state": {
+     "appUnique": "contoso_desk",
+     "declaredKeys": {
+      "set": [
+       "home",
+       "List"
+      ]
+     },
+     "lastManifestContent": "{\"schemaVersion\":1}",
+     "live": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "manifestId": "m-1",
+     "ownership": {
+      "undefined": true
+     },
+     "placed": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     "readId": "m-1",
+     "text": "{\"schemaVersion\":1}"
+    },
+    "log": [
+     [
+      "pageOwnership.readPageOwnership",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "the pending creations cannot be read",
+    "answer": {
+     "error": {
+      "name": "BuildHalt",
+      "message": "could not read local records of page creations that were started (unexpected end of JSON input); refusing to create pages past a record this build cannot read",
+      "code": "pages-identity-conflict",
+      "phase": "pages",
+      "recoverable": false,
+      "retry": "never",
+      "transient": false
+     }
+    },
+    "state": {
+     "adoptedPending": [],
+     "appUnique": "contoso_desk",
+     "declaredKeys": {
+      "set": [
+       "home",
+       "List"
+      ]
+     },
+     "lastManifestContent": "{\"schemaVersion\":1}",
+     "listedNames": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ],
+       [
+        "22222222-2222-4222-8222-222222222222",
+        "List"
+       ]
+      ]
+     },
+     "live": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "manifestId": "m-1",
+     "ownership": {
+      "map": [
+       [
+        "home",
+        "11111111-1111-4111-8111-111111111111"
+       ]
+      ]
+     },
+     "pendingByKey": {
+      "undefined": true
+     },
+     "pendingConflicts": [],
+     "placed": {
+      "set": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     "readId": "m-1",
+     "resumeIds": {
+      "map": []
+     },
+     "resumeSent": {
+      "map": []
+     },
+     "text": "{\"schemaVersion\":1}"
+    },
+    "log": [
+     [
+      "pageOwnership.readPageOwnership",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "pageOwnership.readPendingCreations",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   }
+  ],
+  "setupPageDeployment": [
+   {
+    "name": "a verified publish is proved and recorded; a page with no record is published again",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "into",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "into",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "into",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "standing",
+      {
+       "value": {
+        "map": [
+         [
+          "11111111-1111-4111-8111-111111111111",
+          "fp-1"
+         ]
+        ]
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333",
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [
+     "page \"Home\": slow"
+    ],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "addSolutionComponent",
+      "{\"addRequiredComponents\":true,\"componentId\":\"11111111-1111-4111-8111-111111111111\",\"componentType\":10036,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "members.note",
+      "11111111-1111-4111-8111-111111111111",
+      10036
+     ],
+     [
+      "members.has",
+      "22222222-2222-4222-8222-222222222222",
+      10036
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "11111111-1111-4111-8111-111111111111",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":{\"map\":[[\"11111111-1111-4111-8111-111111111111-file\",\"f1\"],[\"11111111-1111-4111-8111-111111111111\",\"r1\"]]},\"fingerprint\":\"fp-1\"}]]}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "the recorded versions still stand",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "standing",
+      {
+       "value": {
+        "map": [
+         [
+          "11111111-1111-4111-8111-111111111111",
+          "fp-0"
+         ]
+        ]
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\",\"22222222-2222-4222-8222-222222222222\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\",\"22222222-2222-4222-8222-222222222222\"]"
+     ]
+    ]
+   },
+   {
+    "name": "the versions cannot be read",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "standing",
+      {
+       "value": {
+        "map": []
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [
+     "could not read the versions of the pages' files and rows (versions unreadable), so the pages are published again, as they are when nothing is recorded"
+    ],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "a backend that cannot read versions",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "standing",
+      {
+       "value": {
+        "map": []
+       }
+      }
+     ],
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [
+     "could not read the versions of the pages' files and rows (the page backend cannot read them), so the pages are published again, as they are when nothing is recorded"
+    ],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":null,\"fingerprint\":\"fp-1\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "a published copy that differs is said so and not recorded",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [
+     "page \"Home\": its published copy, read back right after the publish, differs from what this build sent in its code — it was published again from elsewhere — so it is not recorded as published, and the next build publishes it again"
+    ],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "11111111-1111-4111-8111-111111111111",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":null,\"fingerprint\":\"fp-1\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "versions that moved during the read-back are not recorded",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "11111111-1111-4111-8111-111111111111",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":null,\"fingerprint\":\"fp-1\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "a read-back that names other content is not recorded",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "11111111-1111-4111-8111-111111111111",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":null,\"fingerprint\":\"fp-1\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "a publish that failed with a throttled cause halts",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "error": {
+        "name": "BuildHalt",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (Too Many Requests) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
+        "code": "pages-publish-failed",
+        "phase": "pages",
+        "recoverable": true,
+        "retry": "service",
+        "cause": {
+         "message": "Too Many Requests",
+         "code": null
+        }
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "a publish that failed with words only halts",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "error": {
+        "name": "BuildHalt",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (SQL Timeout Report) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
+        "code": "pages-publish-failed",
+        "phase": "pages",
+        "recoverable": true,
+        "retry": "service",
+        "retryText": "SQL Timeout Report"
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "a publish that failed with nothing to say halts",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "error": {
+        "name": "BuildHalt",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (undefined) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
+        "code": "pages-publish-failed",
+        "phase": "pages",
+        "recoverable": true,
+        "retry": "never",
+        "transient": false
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "a renewed receipt keeps the versions it holds",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":{\"map\":[[\"11111111-1111-4111-8111-111111111111\",\"r1\"]]},\"fingerprint\":\"fp-2\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "a record that cannot be written is said once",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ],
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [
+     "could not save which pages this build published (EPERM: the record is read-only), so the next build publishes them again"
+    ],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "11111111-1111-4111-8111-111111111111",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":{\"map\":[[\"11111111-1111-4111-8111-111111111111-file\",\"f1\"],[\"11111111-1111-4111-8111-111111111111\",\"r1\"]]},\"fingerprint\":\"fp-1\"}]]}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"22222222-2222-4222-8222-222222222222\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"22222222-2222-4222-8222-222222222222\"]"
+     ],
+     [
+      "genpage.publishedDiffers",
+      "22222222-2222-4222-8222-222222222222",
+      "{\"code\":\"export default 1\",\"name\":\"Home\",\"specBindings\":true}",
+      "{\"runtimeSha256\":\"rt-1\"}"
+     ],
+     [
+      "genpage.fileVersions",
+      "[\"22222222-2222-4222-8222-222222222222\"]"
+     ],
+     [
+      "genpage.projectVersions",
+      "[\"22222222-2222-4222-8222-222222222222\"]"
+     ],
+     [
+      "pagePublish.writePublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com",
+      "{\"map\":[[\"11111111-1111-4111-8111-111111111111\",{\"files\":{\"map\":[[\"11111111-1111-4111-8111-111111111111-file\",\"f1\"],[\"11111111-1111-4111-8111-111111111111\",\"r1\"]]},\"fingerprint\":\"fp-1\"}],[\"22222222-2222-4222-8222-222222222222\",{\"files\":{\"map\":[[\"22222222-2222-4222-8222-222222222222-file\",\"f1\"],[\"22222222-2222-4222-8222-222222222222\",\"r1\"]]},\"fingerprint\":\"fp-1\"}]]}"
+     ]
+    ]
+   },
+   {
+    "name": "no workspace: nothing is recorded",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "after",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      null,
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "pages that do not join the solution",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "into",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333"
+      ]
+     },
+     "pagesJoinSolution": false,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ]
+    ]
+   },
+   {
+    "name": "a membership read that fails",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "steps": [
+     [
+      "into",
+      {
+       "error": {
+        "name": "Error",
+        "message": "membership unreadable"
+       }
+      }
+     ],
+     [
+      "into",
+      {
+       "value": {
+        "undefined": true
+       }
+      }
+     ]
+    ],
+    "state": {
+     "afterWrite": "[function]",
+     "appUnique": "contoso_desk",
+     "deployment": {
+      "map": []
+     },
+     "mintedKeys": {
+      "set": []
+     },
+     "pageComponentType": 10036,
+     "pageIntoSolution": "[function]",
+     "pagesInSolution": {
+      "set": [
+       "33333333-3333-4333-8333-333333333333",
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     },
+     "pagesJoinSolution": true,
+     "publishesStillStanding": "[function]"
+    },
+    "warnings": [],
+    "log": [
+     [
+      "pagePublish.readPublishedPages",
+      "<workspace>",
+      "contoso_desk",
+      "https://contoso.crm.dynamics.com"
+     ],
+     [
+      "members.has",
+      "11111111-1111-4111-8111-111111111111",
+      10036
+     ],
+     [
+      "addSolutionComponent",
+      "{\"addRequiredComponents\":true,\"componentId\":\"22222222-2222-4222-8222-222222222222\",\"componentType\":10036,\"solutionUniqueName\":\"contoso_solution\"}"
+     ],
+     [
+      "members.note",
+      "22222222-2222-4222-8222-222222222222",
+      10036
+     ]
+    ]
+   }
+  ],
+  "setupWritesInPlace": [
+   {
+    "name": "nothing written in place: no scan",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": []
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [],
+    "log": []
+   },
+   {
+    "name": "the scan fails",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [
+     "could not check again, once they were written, that the 1 page(s) this build updated in place are not shared with another app: scan failed"
+    ],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "the scan throws a non-error",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [
+     "could not check again, once they were written, that the 1 page(s) this build updated in place are not shared with another app: raw"
+    ],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "the scan answers not ok",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [
+     "could not check again, once they were written, that the 1 page(s) this build updated in place are not shared with another app: the app list could not be read"
+    ],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "an app is unreadable",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [
+     "could not check again, once they were written, that the 1 page(s) this build updated in place are not shared with another app: 2 app(s) had an unreadable sitemap (contoso_other, contoso_third)"
+    ],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "pages taken into another app",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ],
+       [
+        "22222222-2222-4222-8222-222222222222",
+        "List"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [
+     "generative page \"Home\" 11111111-1111-4111-8111-111111111111 (also in contoso_other) was taken into another app's navigation while this build was updating it, so its new content shows there too. Detach it from the other app — ask the user first, since this changes another app: node scripts/genpage.js remove-from-app --env https://contoso.crm.dynamics.com --app-id 44444444-4444-4444-8444-444444444444 --page-id 11111111-1111-4111-8111-111111111111 (each takes the page out of that app's navigation and publishes that app, which publishes everything that app has saved; the page itself stays) — or detach it in Maker, or give this app its own page.",
+     "generative page \"33333333-3333-4333-8333-333333333333\" 33333333-3333-4333-8333-333333333333 (also in contoso_third [saved, not published]) was taken into another app's navigation while this build was updating it, so its new content will show there once that app is published. Detach it from the other app — ask the user first, since this changes another app: a; b (each takes the page out of that app's navigation and publishes that app, which publishes everything that app has saved; the page itself stays) — or detach it in Maker, or give this app its own page."
+    ],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\",\"22222222-2222-4222-8222-222222222222\"]"
+     ]
+    ]
+   },
+   {
+    "name": "no warn given",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": [
+       [
+        "11111111-1111-4111-8111-111111111111",
+        "Home"
+       ]
+      ]
+     },
+     "writesInPlace": {
+      "set": [
+       "home",
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [],
+    "log": [
+     [
+      "scanShared",
+      "[\"11111111-1111-4111-8111-111111111111\"]"
+     ]
+    ]
+   },
+   {
+    "name": "only the selected keys",
+    "setup": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "report": {
+     "value": {
+      "undefined": true
+     }
+    },
+    "state": {
+     "checkedBeforeWritingInPlace": false,
+     "reportSharedAfterWrites": "[function]",
+     "updatedInPlace": {
+      "map": []
+     },
+     "writesInPlace": {
+      "set": [
+       "list",
+       "About"
+      ]
+     }
+    },
+    "warnings": [],
+    "log": []
+   }
+  ]
+ }
+}

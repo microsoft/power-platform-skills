@@ -58,7 +58,7 @@ imports.
 
 ## Brand Import
 
-When `brand/tokens.ts` exists, update `tamagui.config.ts` to this shape:
+When `brand/tokens.ts` exists, merge the approved brand keys into the current configuration. Preserve existing fonts, animations, media settings, named themes and unrelated tokens. The fresh-app shape below is not a replacement template for an existing customized app.
 
 ```ts
 import { createTokens } from '@tamagui/core';

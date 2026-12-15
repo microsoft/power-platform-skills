@@ -35,74 +35,25 @@
 //                         [--profile design|plan|deploy|structural] [--strict] [--json]
 
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
-const { validateAppSpec, migrateAppSpec, VALIDATION_PROFILES } = require('./lib/app-spec.js');
-const { lintAppSpec } = require('./lib/spec-lint.js');
-const { appSourceFileErrors } = require('./lib/content-hash.js');
+const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./host/dataverse-auth.js');
+const { VALIDATION_PROFILES, facts } = require('./host/app-spec.js');
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
+const { appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
+// The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
+const { createNodeEngine, heldRequest, rethrow } = require('./host/engine-node-core.js');
 
 const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]';
 
-// Pure core: spec in, report out. Exported so tests can assert the contract without spawning a
-// process or writing fixture files to disk.
+// Pure core: spec in, report out. Exported so tests can assert the contract without spawning a process or writing fixture files
+// to disk. The report itself is the engine's (engine/features/app/lint-report.js, the `spec.lint` operation); this binds it to
+// what Node knows — this plugin's version and Node's URL parser (host/app-spec.js facts) and the app folder on disk
+// (host/content-hash.js) — synchronously, as callers of this function have always had it.
 //
-// `profile` selects how strict `validateAppSpec` is. It matters more than it looks: the DEPLOY
-// profile requires every generative page to be implemented (`source.kind: 'tsx'` with a codeFile),
-// which is deliberately not true while pages are still intents. Defaulting to deploy made this CLI
-// reject a perfectly normal work-in-progress spec at the two gates the authoring flow actually runs
-// it at, so the default is `plan`, the same profile the builder's own dry run uses. `plan` relaxes
-// ONLY that rule — a persona job still requires `privileges[]` under every profile. A caller
-// checking a FINAL, deployable spec
-// (a CI gate before `--apply`) should pass `--profile deploy` explicitly.
+// `profile` defaults to `plan`, not `deploy`; see the report module for why, and for why an empty value is refused.
 function lintSpec(rawSpec, opts) {
-  // `undefined` means "not supplied" and takes the default. Anything else — including the EMPTY
-  // STRING — is a supplied value and must face the allow-list. `|| 'plan'` folded `''` into the
-  // default, so a CI wrapper whose `--profile=$PROFILE` expanded to empty silently ran the weaker
-  // plan gate while believing it had requested `deploy`.
-  const profile = opts && opts.profile !== undefined ? opts.profile : 'plan';
-  if (!VALIDATION_PROFILES.includes(profile)) {
-    const named = typeof profile === 'string' && profile.trim() ? `unknown profile '${profile}'` : `empty profile value`;
-    // Tagged `schema:` like every other error from this function. authoring-flow.md tells the agent
-    // to triage on that prefix ("fix the `schema:` ones first"), so an untagged error has no bucket.
-    // A bad profile IS a rejection of the validate gate's own argument, so `schema:` is its home.
-    return { ok: false, profile, errors: [`schema: ${named} (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings: [] };
-  }
-  const spec = migrateAppSpec(rawSpec);
-
-  // validateAppSpec is the gate `--apply` enforces, so its findings are reported FIRST and tagged
-  // as such: an author who fixes lint advice while a schema error stands has fixed nothing.
-  const validation = validateAppSpec(spec, { profile });
-  const validationErrors = (validation && validation.errors) || [];
-  // validateAppSpec also emits non-blocking advisories the build narrates (e.g. a Customer-column
-  // description Dataverse will not store). Dropping them here would make this CLI quieter than the
-  // build it stands in for, and would let `--strict` pass on a spec the build warns about.
-  const validationWarnings = (validation && validation.warnings) || [];
-
-  // A spec that fails the schema gate can put lintAppSpec in front of shapes it never expects
-  // (a null entity, a string where a list belongs). The lint already guards its own collections,
-  // but it is downstream advice either way — keep a crash from masking the real, already-known
-  // schema errors. The crash is REPORTED, not swallowed, so a genuine lint defect still surfaces.
-  let lint = { ok: true, errors: [], warnings: [] };
-  try {
-    lint = lintAppSpec(spec) || lint;
-  } catch (err) {
-    lint = { ok: false, errors: [`lint could not run on this spec: ${err.message}`], warnings: [] };
-  }
-
-  const fileErrors = opts && opts.appDir ? appSourceFileErrors(spec, opts.appDir) : [];
-  const errors = [
-    ...validationErrors.map((e) => `schema: ${e}`),
-    ...fileErrors.map((e) => `schema: ${e}`),
-    ...((lint.errors || []).map((e) => `lint: ${e}`)),
-  ];
-  const warnings = [
-    ...validationWarnings.map((w) => `schema: ${w}`),
-    ...((lint.warnings || []).map((w) => `lint: ${w}`)),
-  ];
-
-  return { ok: errors.length === 0, profile, errors, warnings, schemaVersion: spec && spec.schemaVersion };
+  return lintReport(rawSpec, opts, { facts, appSourceFileErrors });
 }
-
-function main() {
+async function main() {
   const { positional, flags } = parseArgs(process.argv.slice(2));
 
   // Every usage error below must still be readable by the DOCUMENTED caller, which invokes this
@@ -168,9 +119,11 @@ function main() {
   const specArg = flags.spec;
   if (specArg === undefined) return usageError(USAGE);
 
-  let rawSpec;
+  // Parsed into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds a copy beside the engine's.
+  let request;
   try {
-    rawSpec = readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg);
+    request = heldRequest({ op: 'spec.lint', input: { spec: readJsonArg(specArg.startsWith('@') ? specArg : '@' + specArg),
+      profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) } });
   } catch (err) {
     // A spec that is not readable/parseable is the single most common "why did nothing happen"
     // failure, so name the file and the parser's own message rather than a generic gate error.
@@ -179,7 +132,9 @@ function main() {
     return usageError(`could not read spec ${specArg}: ${err.message}`);
   }
 
-  const report = lintSpec(rawSpec, { profile: flags.profile, appDir: path.dirname(path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg)) });
+  const envelope = await createNodeEngine({ env: process.env }).run(request);
+  if (!envelope.ok) rethrow(envelope);
+  const report = envelope.result;
   const strict = isOn(flags.strict);
   const failed = !report.ok || (strict && report.warnings.length > 0);
 
@@ -201,7 +156,7 @@ function main() {
     // it — so a `--json | jq` consumer there could lose the tail of a large report. MEASURED: a 5 MB
     // write over a PIPE survives process.exit() intact on Windows, where a pipe on stdout is
     // synchronous — which is why a Windows run never showed it. The non-JSON usage-error paths exit
-    // through emitResult, which makes its writes blocking before it exits (lib/output-redaction.js
+    // through emitResult, which makes its writes blocking before it exits (host/output-redaction.js
     // makeWritesBlocking), so they are whole too.
     // https://nodejs.org/api/process.html#a-note-on-process-io
     process.exitCode = failed ? 1 : 0;

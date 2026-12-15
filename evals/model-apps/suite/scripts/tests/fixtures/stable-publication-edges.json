@@ -1,0 +1,340 @@
+{
+  "source": "1eba915aef24da1fe68c0225601676de893e67e8",
+  "shapes": {
+    "scripts/lib/managed-scope-publisher.js": {
+      "createManagedTablePublisher": {
+        "typeof": "function",
+        "length": 0,
+        "name": "createManagedTablePublisher",
+        "tag": "[object Function]",
+        "prototype": true,
+        "constructible": true
+      }
+    },
+    "scripts/lib/view-publication-recovery.js": {
+      "visit": {
+        "typeof": "function",
+        "length": 1,
+        "name": "visit",
+        "tag": "[object AsyncFunction]",
+        "prototype": false,
+        "constructible": false
+      }
+    },
+    "scripts/lib/creates-stable-build.js": {
+      "PROOF_SCHEMA": {
+        "typeof": "object"
+      },
+      "SHIPPED_KINDS": {
+        "typeof": "object"
+      },
+      "createStableCreates": {
+        "typeof": "function",
+        "length": 0,
+        "name": "createStableCreates",
+        "tag": "[object Function]",
+        "prototype": true,
+        "constructible": true
+      },
+      "stableIntents": {
+        "typeof": "function",
+        "length": 1,
+        "name": "stableIntents",
+        "tag": "[object Function]",
+        "prototype": true,
+        "constructible": true
+      },
+      "stableViewIdentityFor": {
+        "typeof": "function",
+        "length": 2,
+        "name": "stableViewIdentityFor",
+        "tag": "[object Function]",
+        "prototype": true,
+        "constructible": true
+      }
+    }
+  },
+  "publisher": {
+    "publishLost": {
+      "first": {
+        "threw": "managed-publication-unconfirmed",
+        "message": "publish: the publish of table account: managed-publication-unconfirmed",
+        "findings": [
+          {
+            "key": "account",
+            "code": "managed-publication-unconfirmed",
+            "message": "the publish of managed view \"contoso_item/Active Items\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <uuid> with the approval \"publication-risk:table:account/<uuid>\" (acceptUncertainPublication)"
+          }
+        ],
+        "cause": {
+          "code": "managed-publication-unconfirmed",
+          "message": "the publish of managed view \"contoso_item/Active Items\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <uuid> with the approval \"publication-risk:table:account/<uuid>\" (acceptUncertainPublication)",
+          "dispatchToken": "<uuid>",
+          "approval": "publication-risk:table:account/<uuid>",
+          "sent": true
+        },
+        "dispatchToken": null,
+        "approval": null,
+        "remedy": null,
+        "sent": null
+      },
+      "told": [
+        {
+          "published": [],
+          "withheld": [],
+          "failed": [
+            "account"
+          ]
+        }
+      ],
+      "again": {
+        "threw": "managed-publication-unconfirmed",
+        "message": "publish: the publish of table account: managed-publication-unconfirmed",
+        "findings": [
+          {
+            "key": "account",
+            "code": "managed-publication-unconfirmed",
+            "message": "managed view \"contoso_item/Active Items\" shares the publish of this scope and an earlier publish of it may still complete; this publish was not sent"
+          }
+        ],
+        "cause": {
+          "code": "managed-publication-unconfirmed",
+          "message": "managed view \"contoso_item/Active Items\" shares the publish of this scope and an earlier publish of it may still complete; this publish was not sent",
+          "dispatchToken": "<uuid>",
+          "approval": "publication-risk:table:account/<uuid>",
+          "sent": true
+        },
+        "dispatchToken": null,
+        "approval": null,
+        "remedy": null,
+        "sent": null
+      },
+      "after": {
+        "owed": [],
+        "wanted": [
+          "account"
+        ]
+      },
+      "sent": [
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+      ],
+      "store": [
+        "store.snapshot",
+        "barrier.route account managed view \"contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.snapshot",
+        "store.readGroup \"view/contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish is being sent)\"}",
+        "store.withSendPermit {\"token\":\"<uuid>\"}",
+        "store.markPublishDispatch {\"covered\":[\"contoso_item/Active Items\"],\"carried\":[],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish may have been sent and is not confirmed)\"}",
+        "store.notePublishOutcome {\"token\":\"<uuid>\",\"outcome\":\"unconfirmed\"}",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish was sent and its outcome is not recorded)\"}",
+        "store.release {\"token\":\"<uuid>\"}",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish may have been sent and a fresh read did not prove it ended: its saved layer is still the one the publish shipped, yet the published layer reads differently: either the publish did not put it live, or the platform reads this artifact's saved and published layers apart (seen on an adopted form whose sub-grid caption in the base language reads one way saved and another published), and no read can tell which. In the maker, compare what is published with the spec: if it matches, accept the risk with the publication-risk approval this build prints; a later publish of it can stop the same way while its two layers read apart; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <uuid> with the approval \\\"publication-risk:table:account/<uuid>\\\" (acceptUncertainPublication))\"}",
+        "store.snapshot",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish or workflow effect may have been sent and is not confirmed)\"}",
+        "store.readGroup \"view/contoso_item/Active Items\"",
+        "store.snapshot"
+      ]
+    },
+    "sayRefusal": {
+      "res": {
+        "threw": "managed-publication-unconfirmed",
+        "message": "views: the publish of table account: managed-publication-unconfirmed",
+        "findings": [
+          {
+            "key": "account",
+            "code": "managed-publication-unconfirmed",
+            "message": "the publish of managed view \"contoso_item/Active Items\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <uuid> with the approval \"publication-risk:table:account/<uuid>\" (acceptUncertainPublication)"
+          }
+        ],
+        "cause": {
+          "code": "managed-publication-unconfirmed",
+          "message": "the publish of managed view \"contoso_item/Active Items\" failed and may still complete; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch <uuid> with the approval \"publication-risk:table:account/<uuid>\" (acceptUncertainPublication)",
+          "dispatchToken": "<uuid>",
+          "approval": "publication-risk:table:account/<uuid>",
+          "sent": true
+        },
+        "dispatchToken": null,
+        "approval": null,
+        "remedy": null,
+        "sent": null
+      },
+      "seen": [
+        [
+          "facts",
+          "ok",
+          "reason"
+        ]
+      ],
+      "sent": [
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>"
+      ],
+      "store": [
+        "store.snapshot",
+        "barrier.route account managed view \"contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.snapshot",
+        "store.readGroup \"view/contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish is being sent)\"}",
+        "store.withSendPermit {\"token\":\"<uuid>\"}",
+        "store.markPublishDispatch {\"covered\":[\"contoso_item/Active Items\"],\"carried\":[],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish may have been sent and is not confirmed)\"}",
+        "store.notePublishOutcome {\"token\":\"<uuid>\",\"outcome\":\"unconfirmed\"}",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish was sent and its outcome is not recorded)\"}",
+        "store.release {\"token\":\"<uuid>\"}"
+      ]
+    },
+    "carriedNotOwed": {
+      "res": {
+        "value": {
+          "published": [
+            "account"
+          ],
+          "withheld": []
+        }
+      },
+      "after": {
+        "owed": [],
+        "wanted": []
+      },
+      "sent": [
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+      ],
+      "store": [
+        "store.snapshot",
+        "barrier.route account managed view \"contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"the saved changes on table account (its publish is being sent)\"}",
+        "store.withSendPermit {\"token\":\"<uuid>\"}",
+        "store.markPublishDispatch {\"covered\":[],\"carried\":[[\"contoso_item/Active Items\",\"555145df6437084a15f0cd1ae1b99ed3aa42c91d36762d1479600bbb53936818\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\"]],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.confirmPublished {\"groups\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",null]],\"token\":\"<uuid>\",\"answered\":true}",
+        "store.release {\"token\":\"<uuid>\"}",
+        "barrier.routePaid account",
+        "store.snapshot"
+      ]
+    },
+    "wired": {
+      "res": {
+        "value": {
+          "published": [
+            "account"
+          ],
+          "withheld": []
+        }
+      },
+      "log": [
+        "workspaces managed-table/build/provision",
+        "register true",
+        "publication true",
+        "permit table account",
+        "facet POST /PublishXml <importexportxml><entities><entity>account</entity></entities></importexportxml>",
+        "close"
+      ],
+      "sent": [
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+      ],
+      "store": [
+        "store.snapshot",
+        "barrier.route account managed view \"contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.snapshot",
+        "store.readGroup \"view/contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.allowScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"path\":\"managed publication\"}",
+        "store.hold {\"token\":\"<uuid>\",\"ids\":[\"11111111-1111-1111-1111-111111111111\"],\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish is being sent)\"}",
+        "store.markPublishDispatch {\"covered\":[\"contoso_item/Active Items\"],\"carried\":[],\"scope\":\"account\",\"token\":\"<uuid>\"}",
+        "store.confirmPublished {\"groups\":[[\"contoso_item/Active Items\",\"70559e2baa5bc10af8b9715d31efde16d2fdc01b1619477f7cd33d2cc688e7b8\",null]],\"token\":\"<uuid>\",\"answered\":true}",
+        "store.release {\"token\":\"<uuid>\"}",
+        "barrier.routePaid account"
+      ]
+    }
+  },
+  "recovery": {
+    "dispatchingUnsent": {
+      "units": [
+        "view/contoso_item/Active Items"
+      ],
+      "said": "words",
+      "words": {
+        "says": "table account: an earlier publish may still complete (dispatch dispatch-2); no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-2 with the approval \"publication-risk:table:account/dispatch-2\" (acceptUncertainPublication)",
+        "cause": {
+          "threw": "managed-publication-unconfirmed",
+          "message": "an earlier publish may still complete; no publish was sent by this attempt",
+          "findings": null,
+          "cause": null,
+          "dispatchToken": "dispatch-2",
+          "approval": "publication-risk:table:account/dispatch-2",
+          "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-2 with the approval \"publication-risk:table:account/dispatch-2\" (acceptUncertainPublication)",
+          "sent": false
+        }
+      },
+      "flushed": {
+        "threw": "managed-publication-unconfirmed",
+        "message": "publish: the publish of table account: managed-publication-unconfirmed",
+        "findings": [
+          {
+            "key": "account",
+            "code": "managed-publication-unconfirmed",
+            "message": "an earlier publish of table account may still complete; no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-2 with the approval \"publication-risk:table:account/dispatch-2\" (acceptUncertainPublication)"
+          }
+        ],
+        "cause": {
+          "code": "managed-publication-unconfirmed",
+          "message": "an earlier publish of table account may still complete; no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-2 with the approval \"publication-risk:table:account/dispatch-2\" (acceptUncertainPublication)",
+          "dispatchToken": "dispatch-2",
+          "approval": "publication-risk:table:account/dispatch-2",
+          "sent": false
+        },
+        "dispatchToken": null,
+        "approval": null,
+        "remedy": null,
+        "sent": null
+      },
+      "sent": [
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml",
+        "GET /savedqueries(11111111-1111-1111-1111-111111111111)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+      ],
+      "store": [
+        "store.snapshot",
+        "barrier.route account managed view \"contoso_item/Active Items\"",
+        "store.snapshot",
+        "store.snapshot",
+        "store.snapshot",
+        "store.blockScope {\"scope\":{\"type\":\"table\",\"table\":\"account\"},\"why\":\"managed view \\\"contoso_item/Active Items\\\" (its publish may have been sent and a fresh read did not prove it ended: its saved layer is still the one the publish shipped, yet the published layer reads differently: either the publish did not put it live, or the platform reads this artifact's saved and published layers apart (seen on an adopted form whose sub-grid caption in the base language reads one way saved and another published), and no read can tell which. In the maker, compare what is published with the spec: if it matches, accept the risk with the publication-risk approval this build prints; a later publish of it can stop the same way while its two layers read apart; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-2 with the approval \\\"publication-risk:table:account/dispatch-2\\\" (acceptUncertainPublication))\"}",
+        "store.snapshot",
+        "store.snapshot"
+      ]
+    },
+    "withheldPending": {
+      "live": "table account was not published: an earlier publish may still complete (dispatch dispatch-1); no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-1 with the approval \"publication-risk:table:account/dispatch-1\" (acceptUncertainPublication); also table account was not published because managed form 'account/main' still has an unfinished change; keep your saved work, finish or recover that change and run the build again",
+      "notLive": "table account was not published: an earlier publish may still complete (dispatch dispatch-1); no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-1 with the approval \"publication-risk:table:account/dispatch-1\" (acceptUncertainPublication)",
+      "others": "table account was not published: an earlier publish may still complete (dispatch dispatch-1); no publish was sent by this attempt; it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:account and accept the risk of dispatch dispatch-1 with the approval \"publication-risk:table:account/dispatch-1\" (acceptUncertainPublication); also table account was not published because managed form 'account/main' still has an unfinished change; keep your saved work, finish or recover that change and run the build again"
+    }
+  }
+}

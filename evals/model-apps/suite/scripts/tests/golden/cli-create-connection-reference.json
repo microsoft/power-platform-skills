@@ -1,0 +1,158 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "contoso_weather",
+      "shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/connection-id-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--connection-id"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --connection-id requires a value\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: it could not be read (CONNECTION_ERROR), so this run sent nothing. A write an earlier run made may still have been saved: check the environment for connection reference contoso_weather before running this again.\n",
+    "files": {}
+  },
+  "contract/short-connector-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ connectorId must look like /providers/Microsoft.PowerApps/apis/<connector>\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/two-positionals": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {}
+  },
+  "fake/create": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/create-with-connection": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003",
+      "--display-name",
+      "Weather",
+      "--solution",
+      "ContosoSol"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/exists": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/refused-403": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: HTTP 403 — Principal user is missing prvCreateConnectionReference privilege.\n",
+    "files": {}
+  },
+  "fake/refused-404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: HTTP 404 — Resource not found.\n",
+    "files": {}
+  },
+  "fake/refused-429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (create-outcome-unknown, PUSH_OUTCOME_UNKNOWN). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
+    "files": {}
+  }
+}

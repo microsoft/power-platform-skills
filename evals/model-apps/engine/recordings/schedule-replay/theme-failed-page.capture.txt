@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "code": "APP_THEME_READ_INCOMPLETE",
+  "theme": "(absent)",
+  "minimumPluginVersion": null,
+  "themeWebResources": null,
+  "themeLines": [],
+  "specSha256": null
+}

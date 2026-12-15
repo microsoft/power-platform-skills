@@ -10,7 +10,7 @@
  */
 
 // git is resolved to an absolute path on PATH: this runs from the user's project directory.
-const { runSync } = require('./lib/process-runner.js');
+const { runSync } = require('./host/process-runner.js');
 const path = require('path');
 const fs = require('fs');
 

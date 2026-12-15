@@ -4,13 +4,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { redactOutput, makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { redactOutput, makeWritesBlocking } = require('./host/output-redaction.js');
 const { runPac } = require('./lib/pac-exec.js');
 const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, validateControlName, orgControlName } = require('./lib/pcf-names.js');
 const { findControlProject } = require('./lib/pcf-build.js');
 const { pcfprojBuildMode } = require('./lib/pcf-doctor.js');
 const { makePcfSdk, findCustomControl, solutionPrefix } = require('./lib/pcf-dataverse.js');
+const { errorText, scrubSecrets } = require('./lib/pcf-error-text.js');
 const { parseManifest } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { isPublishStepDeadlock, publishOnceClient, retryPublishAll } = require('./lib/pcf-publish-retry.js');
@@ -162,7 +163,7 @@ async function main(argv = process.argv.slice(2)) {
   // publish is sent again (lib/pcf-publish-retry.js). Every other failure, and a publish that still fails, is reported as before, with
   // the number of publish attempts added when a re-send was tried.
   let publishRetry = null;
-  if (isPublishStepDeadlock(push)) publishRetry = await resendDeadlockedPublish(envOrigin, projectDir);
+  if (isPublishStepDeadlock(push)) publishRetry = await resendDeadlockedPublish(envOrigin);
 
   if ((push.status || 0) !== 0 && !(publishRetry && publishRetry.published)) {
     return finish(false, {
@@ -182,7 +183,7 @@ async function main(argv = process.argv.slice(2)) {
   const expectedVersion = manifest.model.control.version || null;
   let registered = { ok: false, reason: 'not verified' };
   if (!flags['no-verify']) {
-    registered = await readRegistration({ envOrigin, projectDir, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
+    registered = await readRegistration({ envOrigin, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
   }
 
   const knownPrefix = flags['publisher-prefix'] ? String(flags['publisher-prefix']) : registered.prefix;
@@ -221,20 +222,24 @@ async function main(argv = process.argv.slice(2)) {
   }, { stage: 'done', ok, registered: !!registered.ok });
 }
 
-// Re-sends the publish pac lost to a deadlock through the same SDK workspace the registration read-back uses. A client that cannot be
-// made (no token, for example) sent nothing, so it reports the reason with no re-send rather than throwing out of the push.
+// Re-sends the publish pac lost to a deadlock. A client that cannot be made (no token, for example) sent nothing, so it reports the
+// reason with no re-send rather than throwing out of the push.
 // The client sends each PublishAllXml exactly once and counts the sends (publishOnceClient), so `retries` — and the publishAttempts
 // reported from it — is the number of publishes that reached the wire, never more re-sends hidden behind one loop turn.
-async function resendDeadlockedPublish(envOrigin, projectDir) {
-  let sdk;
+// The maker SDK has no member for PublishAllXml (its publishing family sends only scoped PublishXml envelopes, and re-sends a deadlock
+// victim itself, which would multiply the attempts here), so the publish goes through this client directly, to the URL and with the
+// body the SDK's raw `dataverse.post` sent before, and its answer is read the same way ({ status, headers, body }, thrown only when the
+// transport fails):
+//   POST <envOrigin>/api/data/v9.0/PublishAllXml  {}
+async function resendDeadlockedPublish(envOrigin) {
   let wire;
   try {
     wire = publishOnceClient(envOrigin);
-    sdk = await makePcfSdk(envOrigin, path.join(projectDir, '.maker-workspace', 'pcf-push'), wire.httpClient);
   } catch (err) {
     return { published: false, retries: 0, outcome: 'error', reason: errorReason(err) };
   }
-  return retryPublishAll(sdk.dataverse, { sends: wire.sends });
+  const dataverse = { post: (relativePath, body) => wire.httpClient.post(`${envOrigin}/api/data/v9.0${relativePath}`, body) };
+  return retryPublishAll(dataverse, { sends: wire.sends });
 }
 
 // What a push's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never a control, solution or environment name.
@@ -340,39 +345,15 @@ function scrubbedTail(text, maxLines) {
     .slice(-maxLines);
 }
 
-function scrubSecrets(line) {
-  const key = '(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization|authorization_code|device_code)';
-  const keyValue = new RegExp(`(\\b${key}\\b\\s*=\\s*)[^\\s&;,]+`, 'gi');
-  const keyColon = new RegExp('(\\b(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization_code|device_code)\\b\\s*:\\s*)[^\\s,;]+', 'gi');
-  const quotedJson = new RegExp(`(["'])(${key})(\\1\\s*:\\s*)(["'])[^"']*\\4`, 'gi');
-  const authValue = /\bauthorization\b(\s*[:=]\s*)(?!Bearer\b)[^\s&;,]+/gi;
-  return String(line || '')
-    .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '<redacted-jwt>')
-    .replace(/\bhttps?:\/\/[^\s"'<>),;]+/gi, redactUrl)
-    .replace(/\b(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(/\b(Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(quotedJson, '$1$2$3$4<redacted>$4')
-    .replace(keyValue, '$1<redacted>')
-    .replace(keyColon, '$1<redacted>')
-    .replace(authValue, 'authorization$1<redacted>');
-}
-
-function redactUrl(raw) {
-  try {
-    const url = new URL(raw);
-    return `${url.protocol}//${url.host}/…`;
-  } catch {
-    return 'https://<redacted>/…';
-  }
-}
-
+// An error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (errorText, lib/pcf-error-text.js).
+// The reason goes through scrubSecrets as well as the output guard, as every reason this script reports does.
 function errorReason(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err, { scrub: scrubSecrets });
 }
 
-async function readRegistration({ envOrigin, projectDir, solution, publisherPrefix, manifest }) {
+async function readRegistration({ envOrigin, solution, publisherPrefix, manifest }) {
   try {
-    const sdk = await makePcfSdk(envOrigin, path.join(projectDir, '.maker-workspace', 'pcf-push'));
+    const sdk = await makePcfSdk(envOrigin);
     const prefix = publisherPrefix ? String(publisherPrefix) : await solutionPrefix(sdk, String(solution));
     const expectedName = orgControlName(prefix, manifest.model.control.namespace, manifest.model.control.constructor);
     const expectedVersion = manifest.model.control.version || null;
@@ -387,7 +368,7 @@ async function readRegistration({ envOrigin, projectDir, solution, publisherPref
       prefix,
     };
   } catch (err) {
-    return { ok: false, reason: scrubSecrets(err && err.message ? String(err.message) : String(err)) };
+    return { ok: false, reason: scrubSecrets(errorReason(err)) };
   }
 }
 
@@ -428,7 +409,7 @@ function writeReceipt(projectDir, data) {
   try {
     fd = fs.openSync(tempPath, 'wx');
     // The receipt carries the service's own words (`registered.reason` is the text of a refused read), and a service may repeat the access token it was sent in them — folded onto several lines or with a JSON escape,
-    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (lib/output-redaction.js), as model-apps' file writers do.
+    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (host/output-redaction.js), as model-apps' file writers do.
     fs.writeFileSync(fd, redactOutput(`${JSON.stringify(receipt, null, 2)}\n`), 'utf8');
     fs.closeSync(fd);
     fd = null;

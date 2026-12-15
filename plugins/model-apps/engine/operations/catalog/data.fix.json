@@ -1,0 +1,19 @@
+{
+  "id": "data.fix",
+  "order": 115,
+  "module": "data-fix.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "data.fix": "on"
+  },
+  "hosting": {
+    "data.fix": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "data.fix": "a data fix writes existing rows and keeps its plan, approval and results as private files in the app folder, under the app's build lease; a hosted engine has no such folder, and the writes have not been verified against a live environment through a hosted transport"
+    }
+  }
+}

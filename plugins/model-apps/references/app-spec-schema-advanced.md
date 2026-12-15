@@ -53,10 +53,14 @@ Reference from a column via `"globalChoice": "new_priority"` (built before the c
   names the approval `--authorize adopt:webresource:<web resource name>`, with the row's id and the components the
   platform reports as depending on it (a script loaded by a computed or relative path is not listed);
   run the build again with that key to write it. The key is typed: a view's or chart's
-  `adopt:<table>/<name>` never approves a web resource, even one whose name is the same text. A spec that
+  `adopt:<table>/<name>` never approves a web resource, even one whose name is the same text. The command
+  line keeps no binding for a web resource, so this approval is asked for again on every rebuild that
+  changes it, also for a row this spec's build created. A spec that
   empties the content of a web resource that has content also needs `--allow-destructive`, which the
   adoption approval does not imply; the halt names it. A row whose content already matches needs no
-  approval. A declared web resource that is refused, whose write is not confirmed, or that cannot join
+  approval. A row holding a saved change that is not published stops the build before its content is read or
+  written, even with the approval or after an interrupted build: publish that web resource in Power Apps to keep
+  the change, or discard it, then rebuild. A declared web resource that is refused, whose write is not confirmed, or that cannot join
   the app's solution stops the build at once; it is not retried automatically. Its name must be its own:
   validation refuses a declared web resource when another entry's name differs from it only in letter case
   (Dataverse matches web resource names without regard to case, so both would be one row). Not allowed with
@@ -431,6 +435,23 @@ works through.
 - Built after views/charts (it references their ids). The dashboard is **global** (not entity-scoped)
   and added to the solution. To surface it in the app nav, add a `dashboard` sitemap subarea (below) —
   that also auto-pins it as an app component.
+- **Publishing a new dashboard.** A create publishes the new dashboard, but on some Dataverse versions
+  its published captions read blank for a while afterwards. So, straight after creating a dashboard and
+  before adding it to the solution, the build reads its saved and published content and, when they
+  differ, publishes that one dashboard. It does this only for a dashboard this build created — it
+  writes a receipt in its workspace before the create is sent — and only while the saved dashboard is
+  still exactly what the create sent. The build sends no publish of its own for a dashboard it did not
+  create, even when its saved content is ahead of its published content (an app's publish can still
+  release some of a saved change; caption text it does not). A publish that cannot be confirmed may have been
+  applied and may still take effect; the app is then not written in that run, and the next build reads
+  the dashboard again and publishes it only if it still owes one. A publish the build could not send
+  in that run (for example its own record of the dashboard could not be read or kept) is reported as
+  "not sent", and the message says whether running the build again publishes it or it should be
+  published in Maker. The build never deletes a dashboard: one it created that cannot be added to the
+  solution stays as it is, with its record in the build's workspace, and the next build reads the
+  solution and adds it when it is not there. A save made in Maker in the instant
+  between the build's read and its publish is published with it: do not edit a new dashboard while its
+  build runs.
 - **`dashboardId` (optional — what a download writes).** A downloaded spec carries each dashboard's
   deployed id (bare GUID, environment-specific, like `pages[].pageId`); leave it out of an authored
   spec. A rebuild binds to that dashboard **before** trying the name, so one renamed in the designer
@@ -1091,7 +1112,8 @@ existing one is reused and its tiles are never edited.
   acknowledgement there when the service answers that the dashboard was created, before anything else
   runs. When the build stops after that (a crash, a lost connection, a failed later step), the next build
   recovers it by itself: it does not send the create again, needs no `adopt:` approval, reads the
-  dashboard fresh to prove what it holds, binds it as created and publishes it. It does this only when the
+  dashboard fresh to prove what it holds, binds it as created and publishes it if it still differs from its
+  published layer. It does this only when the
   local copy the SDK kept is still exactly the draft the receipt names. It does not refresh or delete that
   copy: it works in a separate throwaway folder, and leaves the copy as it was. These cases still stop and
   need you:
@@ -1111,13 +1133,15 @@ existing one is reused and its tiles are never edited.
   from the server's stops the build (`workspace-copy-unsent-edits`), except the exact copy of an
   acknowledged create (see **A create whose answer was lost**), which needs no approval.
 - **Publishing.** The dashboards step publishes the dashboard by itself, once, after its write, and only
-  when the write is proved, with or without `--publish` (with it, the app's publish later in the build can
-  publish it again). A dashboard this build cannot finish is not published, not even by the app's publish: an
-  app that would hold it is not written in that run. A recovered create is published by the build that
-  recovers it.
-- **Concurrent edits.** Dataverse does not version a dashboard's saved layer: a dashboard is a form row,
-  and a plain read answers the published row's version, so a conditional write cannot reject a stale
-  edit of it. The build re-reads the saved dashboard just before it writes and stops when it changed
+  when the write is proved and its saved layer differs from the published one, with or without
+  `--publish`. A create publishes the new dashboard, but some Dataverse versions leave its captions blank
+  for a while after it, so a new dashboard is checked like any other write. An app's
+  publish never publishes a dashboard's caption text (it can publish some other saved changes of a dashboard
+  it holds, and it aligns the two layers' versions), so a dashboard edit this build cannot finish is not
+  fully published, and an app that would hold it is not written in that run. A recovered write is published by the build that recovers it, if it still owes a publish.
+- **Concurrent edits.** A dashboard's saved layer gets a new version with each write, but the build does
+  not rely on a conditional write to reject a stale edit of it: a dashboard is a form row, and a write is
+  checked against the published row's version, which a saved-only edit does not change. The build re-reads the saved dashboard just before it writes and stops when it changed
   since the build read it. An edit made in Maker in the instant between that check and the write cannot
   be detected: do not edit a declared dashboard while a build runs. Do not edit the local copy of a new
   dashboard while its build runs, or before the next build after a stop: a changed copy is never recovered
@@ -1128,6 +1152,11 @@ existing one is reused and its tiles are never edited.
   settings). It also fails when the spec now declares the dashboard differently from the declaration the
   last build settled (build again to apply it). A dashboard changed in Maker since that build fails until a
   build settles it. A dashboard whose last publish is not confirmed is listed as unverified, not passed.
+  Verify passes a dashboard's tiles only when its saved layer is the published one. After an app's
+  publish the two layers have the same version even when an edit was not published, so the same version
+  excuses only captions in a language other than the organization's base language (read from the
+  organization): a base-language caption, a tile or anything else that differs fails. A changed caption in
+  another language (a translation) is therefore not caught in that equal-version comparison.
 - **Download.** A plain download writes each dashboard of the site map as an undeclared entry pinned by its
   id. With both `--include-managed` and `--managed-manifest <store file>`, each declared dashboard the store
   proves (a fresh read still shows what its last build proved) comes back as the declaration it was built
@@ -1208,6 +1237,13 @@ Requires `minimumPluginVersion: "2.21.0"`. A rule without `reconcile` builds exa
   read, and Dataverse enforces it: if the rule was changed in Maker after the build read it, the build
   does not activate it and stops. A repeated create of the same rule is answered by Dataverse without a
   duplicate, so a create whose answer was lost is proved by reading it, never sent twice.
+- **A lost state change.** An activation, or a change to the Draft the spec declares, whose answer was
+  lost is never sent again either: while the rule is not in that state, every rerun stops
+  `managed-settlement-pending`. Set the rule to that state in Maker yourself (activate it, or set it
+  Draft) if it is as declared, then rerun: the build proves it by reading and does not send the state
+  change again (it may still add the rule to the solution). The Draft that starts an opt-in edit of an
+  active rule is not such a state: setting it Draft yourself does not finish the edit, and a rerun still
+  stops while the rule does not carry the edited body.
 - **Editing.** A rule that already exists is never edited: a change of its body or its status is
   refused before any write (`workflow-edit-refused`). Change it in Maker, then re-adopt it.
 - **Approvals.** The key is `rule:<table>/<name>` (lower-case table). A rule that already exists and
@@ -1284,7 +1320,10 @@ Requires `minimumPluginVersion: "2.21.0"`. A flow without `reconcile` builds exa
   (when its `status` is `Active`). The activation carries the version of that read, and Dataverse
   enforces it: if the flow was changed in Maker after the build read it, the build does not activate it
   and stops. A repeated create of the same flow is answered by Dataverse without a duplicate, so a
-  create whose answer was lost is proved by reading it, never sent twice.
+  create whose answer was lost is proved by reading it, never sent twice. A lost state change is recovered
+  as for a rule (above): set the flow to that state in Maker if it is as declared, then rerun; the state
+  change is not sent again, though the flow may still be added to the solution. As for a rule, this does
+  not apply to the Draft that starts an opt-in edit.
 - **Editing.** A flow that already exists is never edited: a change of its body or its status is
   refused before any write (`workflow-edit-refused`); change it in Maker, then re-adopt it. Removing or
   reordering a stage or a step is refused in every case (`bpf-structure-refused`), before anything is
@@ -1519,7 +1558,10 @@ the field builds exactly as before.
   The refusal reads: "This protected Custom API change is not a supported single request or create-only
   changeset. No service changes were sent by this build. Separate supported non-removing single-request
   edits across builds, or make the change outside the plugin. Removals require maintenance outside the
-  plugin." Every write names the row's exact id and its current version (`If-Match`). A change of
+  plugin." On an environment with more than one language, a label edit (a display name or description)
+  is written as the row's update plus one `SetLocLabels` call per label, in one change set, and is made
+  as on a one-language environment; a label cleared to nothing there stops with
+  `CUSTOM_API_LABELS_UNSUPPORTED` before anything is sent. Every write names the row's exact id and its current version (`If-Match`). A change of
   `isPrivate` still needs `--authorize`. An implementation registered outside the plugin (the API's
   plug-in type) is kept: no write sends it, and an edit is complete only while the row still holds the
   implementation it was planned over. One replaced or removed while the edit is written leaves the edit
@@ -1620,7 +1662,7 @@ the field builds exactly as before.
   membership was removed stops, and is never reported unchanged.
   If its rows changed since then, it is dropped while nothing was sent; otherwise the build stops until
   you restore them. Anything else keeps its stop.
-  An edit or create the SDK refuses before its first request (for example a Custom API label edit on an
+  An edit or create the SDK refuses before its first request (for example a Custom API label cleared to empty on an
   environment with more than one language, `CUSTOM_API_LABELS_UNSUPPORTED`) stops that build and leaves
   nothing unfinished: the next build is judged on what the App Spec then declares, the earlier
   declaration, another edit or the same one.

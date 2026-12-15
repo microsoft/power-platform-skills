@@ -1,0 +1,654 @@
+{
+ "screen": {
+  "pinPathOf": [
+   [
+    "savedqueries",
+    "/api/data/v9.2/savedqueries"
+   ],
+   [
+    "/api/data/v9.2/savedqueries",
+    "/api/data/v9.2/savedqueries"
+   ],
+   [
+    "https://contoso.crm.dynamics.com/api/data/v9.2/SavedQueries",
+    "/api/data/v9.2/savedqueries"
+   ],
+   [
+    "https://contoso.crm.dynamics.com/api/data/v9.2/savedquer%69es(0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D)",
+    "/api/data/v9.2/savedqueries(0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d)"
+   ],
+   [
+    "https://contoso.crm.dynamics.com/api/data/v9.2/x/../savedqueries",
+    "/api/data/v9.2/savedqueries"
+   ],
+   [
+    "savedqueries%2525",
+    "<undefined>"
+   ],
+   [
+    "savedqueries%zz",
+    "<undefined>"
+   ],
+   [
+    "http://[bad",
+    "<undefined>"
+   ],
+   [
+    "",
+    "/api/data/v9.2/"
+   ],
+   [
+    "42",
+    "/api/data/v9.2/42"
+   ],
+   [
+    "null",
+    "/api/data/v9.2/null"
+   ],
+   [
+    "undefined",
+    "/api/data/v9.2/undefined"
+   ],
+   [
+    "$batch",
+    "/api/data/v9.2/$batch"
+   ],
+   [
+    "/api/data/v9.2/$batch/",
+    "/api/data/v9.2/$batch/"
+   ]
+  ],
+  "pathnameOf": [
+   [
+    "https://contoso.crm.dynamics.com/api/data/v9.2/x?y=1#z",
+    "/api/data/v9.2/x"
+   ],
+   [
+    "relative/path",
+    "relative/path"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "null",
+    ""
+   ],
+   [
+    "undefined",
+    ""
+   ],
+   [
+    "0",
+    ""
+   ],
+   [
+    "http://[bad",
+    "http://[bad"
+   ],
+   [
+    "https://contoso.crm.dynamics.com",
+    "/"
+   ]
+  ],
+  "headerValue": [
+   "application/json",
+   "7",
+   "<undefined>",
+   "<undefined>",
+   "<undefined>"
+  ],
+  "isReadMethod": [
+   true,
+   true,
+   false,
+   false,
+   false
+  ],
+  "isBatchPath": [
+   true,
+   true,
+   false,
+   false
+  ],
+  "writes": [
+   [
+    "create of the pinned row",
+    null,
+    true
+   ],
+   [
+    "create of the pinned row, braces and case",
+    null,
+    true
+   ],
+   [
+    "create of the pinned row, other content",
+    "a create whose content is not the draft this build made",
+    false
+   ],
+   [
+    "create of the pinned row in a change set",
+    "a create of the row inside a change set",
+    false
+   ],
+   [
+    "create of another row",
+    null,
+    false
+   ],
+   [
+    "create of another row naming the pinned one",
+    "a create of another row that names this one",
+    false
+   ],
+   [
+    "create naming no id",
+    "a create that names no id",
+    false
+   ],
+   [
+    "create with an unreadable body",
+    "a create whose body could not be read",
+    false
+   ],
+   [
+    "create with an array body",
+    "a create whose body could not be read",
+    false
+   ],
+   [
+    "PATCH of the collection",
+    "a PATCH of the savedqueries collection",
+    false
+   ],
+   [
+    "PATCH of the row",
+    "a PATCH of the row",
+    false
+   ],
+   [
+    "PATCH of the row by its id field",
+    "a PATCH of the row",
+    false
+   ],
+   [
+    "PATCH of another row",
+    null,
+    false
+   ],
+   [
+    "PATCH by an alternate key",
+    "a PATCH of a savedqueries row named by a key that is not a plain id",
+    false
+   ],
+   [
+    "DELETE below the row",
+    "a DELETE of the row",
+    false
+   ],
+   [
+    "write of another table naming the row",
+    "a POST addressed to the row",
+    false
+   ],
+   [
+    "write whose JSON body names the row by an escape",
+    "a POST whose body names the row",
+    false
+   ],
+   [
+    "write whose text body names the row",
+    "a POST whose body names the row",
+    false
+   ],
+   [
+    "write of another table",
+    null,
+    false
+   ],
+   [
+    "write with an empty body",
+    null,
+    false
+   ],
+   [
+    "address that could not be read",
+    "a POST whose address could not be read",
+    false
+   ],
+   [
+    "body that could not be read",
+    "a POST whose body could not be read",
+    false
+   ]
+  ],
+  "batches": [
+   [
+    "reads only",
+    null
+   ],
+   [
+    "a create of another row",
+    null
+   ],
+   [
+    "a create of the pinned row",
+    "a create of the row inside a change set, in a change set"
+   ],
+   [
+    "a nested batch",
+    "a change set that holds another batch"
+   ],
+   [
+    "a PATCH of the row",
+    "a PATCH of the row, in a change set"
+   ],
+   [
+    "an unreadable batch",
+    "a change set that could not be read (it has no delimiter line --batch_1), which may carry it"
+   ],
+   [
+    "a body that could not be read",
+    "a change set whose body could not be read"
+   ]
+  ],
+  "batchPinChecked": false,
+  "perAttempt": [
+   [
+    "no teller before a pass",
+    null
+   ],
+   [
+    "first pass",
+    null
+   ],
+   [
+    "same token again",
+    null
+   ],
+   [
+    "same token, other address",
+    "a create whose content is not the draft this build made"
+   ],
+   [
+    "another token",
+    "a create whose content is not the draft this build made"
+   ],
+   [
+    "no token",
+    "a create whose content is not the draft this build made"
+   ],
+   [
+    "teller is a function",
+    "function"
+   ],
+   [
+    "teller taken once",
+    null
+   ],
+   [
+    "no teller for an unknown token",
+    null
+   ],
+   [
+    "no teller for a non-object",
+    null
+   ],
+   [
+    "answers told",
+    [
+     "ok",
+     "throw"
+    ]
+   ],
+   [
+    "quiet pin first pass",
+    null
+   ],
+   [
+    "quiet pin has no teller",
+    null
+   ],
+   [
+    "plain pin with a token",
+    null
+   ],
+   [
+    "plain pin again",
+    null
+   ],
+   [
+    "matches throws",
+    "a create whose content is not the draft this build made"
+   ]
+  ],
+  "more": {
+   "pinPathOf": [
+    [
+     "upper-case scheme and host",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "another host, absolute",
+     "/api/data/v9.2/savedqueries(0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d)"
+    ],
+    [
+     "another host, scheme-relative",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "a query and a fragment",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "backslashes",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "escaped dot segments",
+     "/api/savedqueries"
+    ],
+    [
+     "escaped braces around the id",
+     "/api/data/v9.2/savedqueries({0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d})"
+    ],
+    [
+     "an escaped NUL",
+     "/api/data/v9.2/savedqueries\u0000"
+    ],
+    [
+     "surrounding spaces and a tab",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "another scheme",
+     "maker@contoso.com"
+    ],
+    [
+     "a data URL",
+     ",savedqueries"
+    ],
+    [
+     "an object that converts",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "an object whose conversion throws",
+     "<undefined>"
+    ],
+    [
+     "false",
+     "/api/data/v9.2/false"
+    ],
+    [
+     "NaN",
+     "/api/data/v9.2/nan"
+    ]
+   ],
+   "pathnameOf": [
+    [
+     "absolute path, no host",
+     "/api/data/v9.2/savedqueries"
+    ],
+    [
+     "scheme-relative",
+     "//fabrikam.example.org/api/data/v9.2/x"
+    ],
+    [
+     "upper-case scheme, dot segments",
+     "/A/c"
+    ],
+    [
+     "escapes are kept",
+     "/savedquer%69es"
+    ],
+    [
+     "false",
+     ""
+    ],
+    [
+     "NaN",
+     ""
+    ],
+    [
+     "an object that converts",
+     "/p"
+    ],
+    [
+     "an object whose conversion throws",
+     [
+      "threw",
+      "no text"
+     ]
+    ]
+   ],
+   "headerValue": [
+    [
+     "first of two spellings",
+     "a"
+    ],
+    [
+     "a name asked in upper case",
+     "<undefined>"
+    ],
+    [
+     "an array of pairs",
+     "<undefined>"
+    ],
+    [
+     "a number value",
+     "0"
+    ],
+    [
+     "an undefined value",
+     "<undefined>"
+    ]
+   ],
+   "writes": [
+    [
+     "lower-case POST of the collection",
+     "a post of the savedqueries collection",
+     false
+    ],
+    [
+     "create of the pinned row, id in upper case without braces",
+     null,
+     true
+    ],
+    [
+     "create whose id is a number",
+     "a create that names no id",
+     false
+    ],
+    [
+     "create of another row naming the pinned one in a nested key",
+     "a create of another row that names this one",
+     false
+    ],
+    [
+     "create of another row naming two targets",
+     null,
+     false
+    ],
+    [
+     "PATCH of the row by an upper-case id",
+     "a PATCH of the row",
+     false
+    ],
+    [
+     "PATCH of an unclosed key",
+     "a PATCH of a savedqueries row named by a key that is not a plain id",
+     false
+    ],
+    [
+     "POST to the row's collection with a trailing slash",
+     null,
+     false
+    ],
+    [
+     "write whose body is a JSON string naming the row",
+     "a PUT whose body names the row",
+     false
+    ]
+   ],
+   "batches": [
+    [
+     "several targets, the last of them the row on another host",
+     "a DELETE of the row, in a change set"
+    ],
+    [
+     "several targets, none the row",
+     null
+    ],
+    [
+     "no content type",
+     null
+    ],
+    [
+     "another boundary declared",
+     "a change set that could not be read (it has no delimiter line --batch_2), which may carry it"
+    ],
+    [
+     "a part whose address could not be read",
+     "a PATCH whose address could not be read, in a change set"
+    ]
+   ],
+   "batchPinChecked": false,
+   "record": [
+    [
+     "one passes",
+     null
+    ],
+    [
+     "two passes under the same token",
+     null
+    ],
+    [
+     "teller taken",
+     "function"
+    ],
+    [
+     "told",
+     [
+      [
+       "two",
+       "answered"
+      ]
+     ]
+    ],
+    [
+     "one passes the token again after its teller was taken",
+     null
+    ],
+    [
+     "no teller again",
+     null
+    ],
+    [
+     "answerTo null",
+     null
+    ],
+    [
+     "answerTo undefined",
+     null
+    ],
+    [
+     "answerTo a function",
+     null
+    ]
+   ]
+  }
+ },
+ "bodyText": [
+  [
+   "string",
+   "{\"a\":1}"
+  ],
+  [
+   "Buffer",
+   "{\"a\":\"é\"}"
+  ],
+  [
+   "Buffer, invalid UTF-8",
+   "{�}"
+  ],
+  [
+   "Uint8Array",
+   null
+  ],
+  [
+   "null",
+   ""
+  ],
+  [
+   "undefined",
+   ""
+  ],
+  [
+   "number",
+   null
+  ],
+  [
+   "Buffer with a byte order mark",
+   "﻿{}"
+  ],
+  [
+   "empty Buffer",
+   ""
+  ],
+  [
+   "Buffer, a lone continuation byte and a truncated sequence",
+   "�a�"
+  ],
+  [
+   "Buffer, an overlong encoding",
+   "��a"
+  ],
+  [
+   "Buffer, an encoded surrogate",
+   "���a"
+  ],
+  [
+   "Buffer, past U+10FFFF",
+   "����"
+  ],
+  [
+   "Buffer, a four-byte character",
+   "😀"
+  ],
+  [
+   "Buffer over part of a larger one",
+   "{\"a\":1}"
+  ],
+  [
+   "ArrayBuffer",
+   null
+  ],
+  [
+   "DataView",
+   null
+  ],
+  [
+   "Uint16Array",
+   null
+  ],
+  [
+   "object",
+   null
+  ],
+  [
+   "array",
+   null
+  ],
+  [
+   "false",
+   null
+  ],
+  [
+   "empty string",
+   ""
+  ]
+ ]
+}

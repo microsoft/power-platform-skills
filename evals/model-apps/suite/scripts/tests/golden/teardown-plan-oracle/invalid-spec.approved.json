@@ -1,0 +1,7 @@
+{
+  "case": "invalid-spec",
+  "differences": [
+    "scratch"
+  ],
+  "recordSha256": "843ee3f57be4ada3cff11c6c0a29fe9a8785becfabc239a512553785d7b45814"
+}

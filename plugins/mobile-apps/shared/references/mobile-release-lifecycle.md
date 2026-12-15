@@ -1,7 +1,8 @@
 # Mobile release compatibility
 
-Use package-owned compatibility for creation, native changes, upgrades, previews,
-and deployment. npm identifies published versions; the selected host supplies its
+Use package-owned compatibility for creation, native changes, upgrades and previews.
+Deployment uses installed build scripts and CLI without release/base matching.
+npm identifies published versions; the selected host supplies its
 template/native requirements and migrations. The matching immutable template
 supplies dependency declarations and locked native versions. A newer npm package,
 matching Hermes header, or successful TypeScript build does not prove that a
@@ -43,9 +44,9 @@ It retains forbidden-package, vendor-source and file-safety policies, plus exact
 JS-plan approval and scoped installed-closure checks for added/changed libraries, without
 requiring native admission. npm installation and TypeScript/bundle checks still
 apply; this mode grants no dependency/behavior-change approval.
-Deployment still requires
-strict project/base validation; local mode cannot select a release or deployment
-target. Omit the flag for strict diagnostics and existing debug/update repairs.
+Deployment does not require strict project/base validation; local mode still
+cannot certify a release or native binary. Omit the flag for strict diagnostics
+and existing debug/update repairs.
 
 The protected source is `app.json` → `expo.extra.powerappsNative`:
 `schemaVersion`, `templateVersion`, and per-platform `nativeRuntimeVersions`.
@@ -143,8 +144,8 @@ Package compatibility and binary availability are separate. A same-runtime
 patch/minor host update needs no new Player/base record. Native changes need a
 template migration and matching native binaries before those
 features can run. Compare actual Player metadata when available; do not invent
-store availability or a future release date. Wrap must supply and verify its
-selected base's version, native runtime and fingerprint before deployment.
+store availability or a future release date. Wrap owns native base selection
+and verification; `/deploy` does not collect or match base metadata.
 The resolver reports binary availability as **not checked**, not success.
 
 Do not invent missing package metadata or CLI flags. The template CLI's
@@ -228,7 +229,7 @@ Pass `--upgrade-only` to changed-file validation to retain file/package policies
 without duplicating npm's dependency checks. Expo compatibility, Expo Doctor,
 TypeScript and platform bundles are mandatory, blocking checks. Fingerprint
 differences are warnings only; Player/Wrap compatibility remains unverified.
-Strict creation, native feature and deployment admission are unchanged.
+Strict creation and native feature admission are unchanged.
 
 Ordinary JavaScript-only updates in Steps 3 and 4 have a separate boundary:
 run `mobile-template-lifecycle.js snapshot-native --project-root '<working_dir>' --baseline '<saved-native-before.json>'`
@@ -363,8 +364,11 @@ is not part of this workflow.
 
 ## Deployment and diagnostics
 
-For each target platform, verify the **actual intended base** before packaging,
-again before push if anything changed:
+`/deploy` runs installed package commands and uploads their verified outputs.
+It does not run this resolver or ask for base metadata. Preserve deployment
+approval, first-app-ID regeneration, and offline reconciliation gates.
+
+For a separate native compatibility diagnostic with available target metadata:
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" \
@@ -376,11 +380,10 @@ node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" \
 Use `ios` independently for iOS. Obtain all three values (base version, native
 fingerprint and native runtime counter) from the selected deployment target,
 not by copying expected policy values just to pass. If the target cannot expose
-a verifiable version, fingerprint and runtime counter, block native deployment rather
-than infer it from Hermes bytecode or the npm host. Preserve deployment approval,
-first-app-ID regeneration, and offline reconciliation gates.
+a verifiable version, fingerprint and runtime counter, report native
+compatibility as unverified rather than infer it from Hermes bytecode or npm.
 `--platform` always requires `--project-root`: inspecting a catalogue default
-or named release alone is not deployment admission.
+or named release alone does not verify the app against a native base.
 
 When debugging or reporting, include only the helper's sanitized tuple and
 whether resolution succeeded. Do not attach full manifests, auth/config files,

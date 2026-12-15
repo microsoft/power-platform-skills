@@ -14,7 +14,7 @@
 //   {"ok":true,"interactive":false,"reason":"POWER_PLATFORM_SKILLS_NONINTERACTIVE is set"}
 // Always exits 0: "there is no user" is a fact about the run, not a failure of it.
 
-const { resolveInteractionMode } = require('./lib/interaction-mode.js');
+const { resolveInteractionMode } = require('./host/interaction-mode.js');
 
 function main(argv = process.argv.slice(2)) {
   const mode = resolveInteractionMode({ argv, env: process.env });

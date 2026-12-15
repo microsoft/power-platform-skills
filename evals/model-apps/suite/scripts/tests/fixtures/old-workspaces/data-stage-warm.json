@@ -1,0 +1,31 @@
+{
+  "description": "The folder data stage-warm starts in, from its route-oracle recording; helpers/old-workspaces.js.",
+  "source": {
+    "recording": "evals/model-apps/engine/recordings/route-oracle/data/stage-warm.jsonl",
+    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
+    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+  },
+  "cwd": "<run>/app",
+  "files": [
+    {
+      "path": "<run>/app/.maker-workspace/build-log.jsonl",
+      "text": "{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"run-start\",\"app\":\"Oracle Build\",\"solution\":\"ContosoOracleBuild\",\"apply\":true,\"phases\":[\"solution\",\"data-model\",\"sample-data\"]}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"solution\",\"status\":\"start\",\"label\":\"solution ContosoOracleBuild\",\"n\":1,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"solution\",\"status\":\"ok\",\"label\":\"solution ContosoOracleBuild\",\"n\":1,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"start\",\"label\":\"table contoso_project\",\"n\":2,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"ok\",\"label\":\"table contoso_project\",\"n\":2,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"start\",\"label\":\"column contoso_project.contoso_budget (Integer)\",\"n\":3,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"ok\",\"label\":\"column contoso_project.contoso_budget (Integer)\",\"n\":3,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"start\",\"label\":\"column contoso_project.contoso_due (DateTime)\",\"n\":4,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"data-model\",\"status\":\"ok\",\"label\":\"column contoso_project.contoso_due (DateTime)\",\"n\":4,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"sample-data\",\"status\":\"start\",\"label\":\"2 record(s) -> contoso_project\",\"n\":5,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"step\",\"phase\":\"sample-data\",\"status\":\"ok\",\"label\":\"2 record(s) -> contoso_project\",\"n\":5,\"total\":5}\n{\"ts\":\"2025-01-01T00:00:00.000Z\",\"event\":\"run-end\",\"status\":\"complete\",\"ok\":5,\"skip\":0,\"error\":0,\"appId\":null}\n",
+      "sha256": "97c4d837f4b0e75c67ab9ed70011a06bf92c71372b7bb31993279b2d4da9f92e"
+    },
+    {
+      "path": "<run>/app/.maker-workspace/build-status.json",
+      "text": "{\n  \"startedAt\": \"2025-01-01T00:00:00.000Z\",\n  \"app\": \"Oracle Build\",\n  \"solution\": \"ContosoOracleBuild\",\n  \"apply\": true,\n  \"phases\": [\n    \"solution\",\n    \"data-model\",\n    \"sample-data\"\n  ],\n  \"state\": \"done\",\n  \"steps\": 10,\n  \"endedAt\": \"2025-01-01T00:00:00.000Z\",\n  \"status\": \"complete\",\n  \"ok\": 5,\n  \"skip\": 0,\n  \"error\": 0,\n  \"appId\": null\n}\n",
+      "sha256": "d968d9d1e072c821fa042d026d8e4b2925878dd273db3da1f3e5206e7d6d71a7"
+    },
+    {
+      "path": "<run>/app/.maker-workspace/manifest.json",
+      "text": "{\n  \"instanceUrl\": \"https://contoso.crm.dynamics.com\",\n  \"createdAt\": \"2025-01-01T00:00:00.000Z\",\n  \"artifacts\": [],\n  \"schemaVersion\": 1\n}\n",
+      "sha256": "bf3c0b554734839480059c76511166b61bdae10846a242a1d4e699dcf21c58a2"
+    },
+    {
+      "path": "<run>/app/app-spec.json",
+      "text": "{\n  \"schemaVersion\": 2,\n  \"solution\": {\n    \"uniqueName\": \"ContosoOracleBuild\",\n    \"displayName\": \"Contoso Oracle Build\",\n    \"publisherPrefix\": \"contoso\"\n  },\n  \"app\": {\n    \"name\": \"Oracle Build\",\n    \"uniqueName\": \"contoso_oraclebuild\",\n    \"description\": \"Projects\"\n  },\n  \"entities\": [\n    {\n      \"schemaName\": \"contoso_project\",\n      \"displayName\": \"Project\",\n      \"pluralName\": \"Projects\",\n      \"primaryAttribute\": {\n        \"schemaName\": \"contoso_name\",\n        \"displayName\": \"Name\"\n      },\n      \"columns\": [\n        {\n          \"schemaName\": \"contoso_budget\",\n          \"displayName\": \"Budget\",\n          \"type\": \"Integer\"\n        },\n        {\n          \"schemaName\": \"contoso_due\",\n          \"displayName\": \"Due\",\n          \"type\": \"DateTime\"\n        }\n      ]\n    }\n  ],\n  \"appShell\": {\n    \"areas\": [\n      {\n        \"label\": \"Work\",\n        \"groups\": [\n          {\n            \"label\": \"Plan\",\n            \"subAreas\": [\n              {\n                \"entity\": \"contoso_project\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"sampleData\": {\n    \"contoso_project\": [\n      {\n        \"contoso_name\": \"Bridge\",\n        \"contoso_budget\": 1200,\n        \"contoso_due\": \"2025-03-01\"\n      },\n      {\n        \"contoso_name\": \"Tunnel\",\n        \"contoso_budget\": 800\n      }\n    ]\n  }\n}\n",
+      "sha256": "12e97a958380064e316d5e93e9f61b0b33efa97b52dc2babe909d4d81fc3d8e8"
+    }
+  ]
+}

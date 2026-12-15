@@ -11,7 +11,7 @@
 //   - A RUN of a script is a word that is the script's path, in any letter case: `apps.js`, `scripts/apps.js`, `'D:/repo/…/apps.js'`, `.\scripts\apps.js`, also inside a Markdown code span. The words after
 //     it are its arguments.
 //   - The verb is the script's first positional argument, after its flags: `apps.js --env <url> create …` is `create`, as `apps.js create --env <url> …` is. A flag takes the next word unless that
-//     starts with `--`, as lib/dataverse-auth.js parseArgs, which both scripts call, reads it — except a SWITCH (`--publish`, `--allow-destructive`: a flag the script's own flag list gives no value),
+//     starts with `--`, as host/dataverse-auth.js parseArgs, which both scripts call, reads it — except a SWITCH (`--publish`, `--allow-destructive`: a flag the script's own flag list gives no value),
 //     which takes none, so a switch in front of the verb does not hide it. That last is an INFERENCE, made on purpose and fail-closed, not the scripts' own parse: parseArgs gives a switch the next
 //     word too, so `genpage.js --include-unpublished list …` has no command to the script, and is read here as `list` (see readVerb below). solution-settings.js reads its verb as its first
 //     argument, and so is it read.
@@ -96,7 +96,7 @@ function commandInfo(call) {
 
 // A word without the Markdown backticks a log puts around a command (`node scripts/apps.js list`).
 const unticked = (word) => String(word).replace(/^`+|`+$/g, '');
-// A flag as lib/dataverse-auth.js parseArgs reads it: `--name`, or `--name=value` (the value may hold `=`).
+// A flag as host/dataverse-auth.js parseArgs reads it: `--name`, or `--name=value` (the value may hold `=`).
 const FLAG = /^--([\w-]+)(?:=(.*))?$/;
 // The scripts that read their verb as their first argument — solution-settings.js is `const [command, ...rest] = argv` — and not as the first positional one after flags.
 const FIRST_ARGUMENT = new Set(['solution-settings.js']);

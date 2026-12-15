@@ -49,6 +49,7 @@ Read each applicable resource directly, including its listed templates, without 
 | Detect framework or locate routes | [Shared framework conventions](../../references/framework-conventions.md) |
 | Every run, including first invocation | [Existing-provider discovery](references/discovery-workflow.md) |
 | Gather requirements | [Planning](references/planning-workflow.md) |
+| Governed providers selected or retained, including mixed selections | [Governance preflight](references/governance-preflight.md) |
 | Workforce Entra ID selected or retained | [Entra ID](references/provider-entra-id.md) |
 | Entra External ID selected or retained | [External ID](references/provider-entra-external-id.md) |
 | Generic OIDC, Okta or Auth0 selected or retained | [OIDC](references/provider-oidc.md) |
@@ -112,9 +113,17 @@ Only `replace-all` permits replacement of existing auth settings.
 
 ## Phase 2: Plan
 
-Follow planning and load only the chosen provider references.
+Follow planning to select providers, including existing providers being surfaced or regenerated in `keep-only` and `keep-and-add` runs.
 Infer a recommendation from site audience, then have the user confirm it; do not silently apply it.
-Honor providers explicitly named in the request and collect required values for each.
+Honor providers explicitly named in the request.
+Before provider-specific follow-ups, walkthroughs, provisioning or auth changes, follow the governance preflight for the complete selection.
+This includes smart inference and `keep-only`; reuse one initial result for unchanged context.
+Workforce Entra-only setup is exempt from all governance checks and their target, tenant and Azure CLI prerequisites.
+In mixed selections, check governed providers while retaining workforce Entra; External ID is governed as OIDC.
+Follow the preflight's target resolver, batch decision, warning and blocked-message instructions.
+Unavailable target discovery permits warned local preparation only, not remote IdP changes or upload; conflicts and non-continuable checker results stop.
+Reuse the initial result and warning during provisioning, service/UI generation and settings, and recheck when the context changes or cannot be reliably retained.
+Then load only the chosen provider references and collect required values for each.
 Retain custom-domain settings and choose distinct provider slugs and callback paths.
 Collect feature scope, roles, login layout and applicable registration choices.
 Profile defaults off; local auth remains explicit opt-in.
@@ -235,8 +244,11 @@ If new Dataverse environment-variable records may be outside the solution, promp
 > 🚦 **Gate (plan · setup-auth:8.4.deploy):** Deploy only after explicit approval; declining leaves local artifacts intact and makes no deployment.
 
 Ask the user: Deploy now (recommended), or deploy later?
-Invoke `deploy-site` only after approval.
-Otherwise explain that real authentication remains unverified until deployed and tested with the configured provider.
+After approval, invoke `deploy-site` with the complete provider selection and retained activation/target context.
+Request its setup-auth governance handoff after final environment confirmation and before upload; it must resolve the destination and run a fresh preflight rather than reuse the initial result.
+Workforce Entra-only deployment remains exempt.
+On a stop, preserve local artifacts and disclose earlier changes.
+If deployment is declined, explain that real authentication remains unverified until deployed and tested with the configured provider.
 
 **Complete when:** settings and report are independently checked, the validator passes, usage is recorded, deployment choice is honored and remaining manual/live checks are explicit.
 

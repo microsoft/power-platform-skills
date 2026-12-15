@@ -1,0 +1,293 @@
+{
+  "contract/create-bad-page-id": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "S",
+      "--page-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_ID_INVALID\",\"error\":\"--page-id 'not-a-guid' is not a page id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e.\",\"written\":false}\n",
+    "stderr": "--page-id 'not-a-guid' is not a page id: expected a GUID such as 0f8fad5b-d9cb-469f-a165-70867728950e.\n",
+    "files": {}
+  },
+  "contract/create-publish-with-value": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "S",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --publish takes no value (got 'yes')\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/create-without-name": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --name is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/create-without-solution": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --solution is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/list-bad-env": {
+    "argv": [
+      "list",
+      "--env",
+      "not a url"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'not a url' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/list-env-without-value": {
+    "argv": [
+      "list",
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/list-http-env": {
+    "argv": [
+      "list",
+      "--env",
+      "http://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'http://contoso.crm.dynamics.com' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/list-no-az": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/list-unknown-flag": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/list-without-env": {
+    "argv": [
+      "list"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ a command is required: list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "remove",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown command 'remove': list or create\nUsage:\n  node scripts/apps.js list --env <envUrl> [--search <text>]\n  node scripts/apps.js create --env <envUrl> --name <display name> --solution <solution unique name>\n       --page-id <guid> [--page-id <guid> ...] [--unique-name <name>] [--description <text>] [--publish]\n",
+    "files": {}
+  },
+  "fake/create": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "Account Metrics",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "--page-id",
+      "1f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"name\":\"Account Metrics\",\"published\":true,\"unpublishedChanges\":false,\"solution\":\"ContosoCore\",\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"],\"sitemapId\":\"<new id>\",\"languageCode\":1033,\"navigation\":{\"area\":\"Main\",\"group\":\"Pages\",\"pages\":[{\"pageId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"title\":\"Overview\"},{\"pageId\":\"1f8fad5b-d9cb-469f-a165-70867728950e\",\"title\":\"Details\"}]},\"dataSources\":[],\"pinnedViews\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/create-missing-page": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "ContosoCore",
+      "--page-id",
+      "3f8fad5b-d9cb-469f-a165-70867728950e",
+      "--publish"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_NOT_FOUND\",\"error\":\"Not a generative page in this environment: 3f8fad5b-d9cb-469f-a165-70867728950e. --page-id takes the id of a page that exists (the page's id, not the app's).\",\"written\":false}\n",
+    "stderr": "Not a generative page in this environment: 3f8fad5b-d9cb-469f-a165-70867728950e. --page-id takes the id of a page that exists (the page's id, not the app's).\n",
+    "files": {}
+  },
+  "fake/create-no-pages": {
+    "argv": [
+      "create",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--name",
+      "A",
+      "--solution",
+      "ContosoCore",
+      "--publish"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"PAGE_ID_REQUIRED\",\"error\":\"An app needs a page in its navigation, so create needs at least one --page-id: Dataverse refuses an app whose navigation group is empty (\\\"SiteMap needs to have a non-empty Area with a non-empty Group\\\"). Create the first page without an app, then create the app with its id.\",\"written\":false}\n",
+    "stderr": "An app needs a page in its navigation, so create needs at least one --page-id: Dataverse refuses an app whose navigation group is empty (\"SiteMap needs to have a non-empty Area with a non-empty Group\"). Create the first page without an app, then create the app with its id.\n",
+    "files": {}
+  },
+  "fake/list": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"count\":2,\"apps\":[{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Caf\\u00e9\",\"uniqueName\":\"cafe\",\"description\":\"A draft\",\"published\":false,\"unpublishedChanges\":true},{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"PCF Showcase \\u2013 Org Explorer\",\"uniqueName\":\"pcfdemo_showcase\",\"description\":\"\",\"published\":true,\"unpublishedChanges\":false}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/list-empty": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"count\":0,\"apps\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/list-refused-401": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\"}\n",
+    "stderr": "the model-driven apps: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: The user is not a member of the organization.\n",
+    "files": {}
+  },
+  "fake/list-refused-404": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\"}\n",
+    "stderr": "the model-driven apps: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Resource not found.\n",
+    "files": {}
+  },
+  "fake/list-refused-429": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\"}\n",
+    "stderr": "the model-driven apps: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Number of requests exceeded the limit.\n",
+    "files": {}
+  },
+  "fake/list-refused-500": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\"}\n",
+    "stderr": "the model-driven apps: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: Internal error.\n",
+    "files": {}
+  },
+  "fake/list-search": {
+    "argv": [
+      "list",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--search",
+      "caf"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"search\":\"caf\",\"count\":1,\"apps\":[{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Caf\\u00e9\",\"uniqueName\":\"cafe\",\"description\":\"A draft\",\"published\":false,\"unpublishedChanges\":true}]}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

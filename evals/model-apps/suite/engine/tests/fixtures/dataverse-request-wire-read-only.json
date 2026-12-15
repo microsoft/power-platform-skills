@@ -1,0 +1,1280 @@
+{
+ "plain": {
+  "get, plain": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, metadata": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get with Prefer": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.include-annotations=\"*\""
+      ],
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, page size": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=name",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.maxpagesize=50"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, scoped": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+     "optionKeys": [],
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, a \"#\" in the path": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_sales#east.js%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, the caller's Consistency": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Eventual"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, next page": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, an explicit default port": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com:443/api/data/v9.0/webresourceset?$select=name&$filter=name%20eq%20%27contoso_project.js%27&rv2=2",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, another origin (refused)": {
+   "trail": [],
+   "events": [],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a cross-origin link ('https://fabrikam.example.org' is not the configured instance 'https://contoso.crm.dynamics.com'); server-driven pagination must stay on-instance."
+   },
+   "synchronous": false
+  },
+  "getAbsolute, malformed (refused)": {
+   "trail": [],
+   "events": [],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a malformed absolute URL: 'not a url'"
+   },
+   "synchronous": false
+  },
+  "apiUrl": {
+   "trail": [],
+   "events": [],
+   "answer": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+   "error": null,
+   "synchronous": false
+  },
+  "a write is no member": {
+   "trail": [],
+   "events": [],
+   "answer": "undefined",
+   "error": null,
+   "synchronous": false
+  },
+  "chain: two pages": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    },
+    "https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+   ],
+   "error": null,
+   "synchronous": false
+  },
+  "two pages, not chained": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    }
+   ],
+   "error": null,
+   "synchronous": false
+  }
+ },
+ "logical calls": {
+  "get, plain": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, metadata": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get with Prefer": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.include-annotations=\"*\""
+      ],
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, page size": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=name",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.maxpagesize=50"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, scoped": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+     "optionKeys": [],
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, a \"#\" in the path": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_sales#east.js%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, the caller's Consistency": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Eventual"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, next page": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, an explicit default port": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com:443/api/data/v9.0/webresourceset?$select=name&$filter=name%20eq%20%27contoso_project.js%27&rv2=2",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, another origin (refused)": {
+   "trail": [],
+   "events": [
+    "call 1",
+    "end 1 release"
+   ],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a cross-origin link ('https://fabrikam.example.org' is not the configured instance 'https://contoso.crm.dynamics.com'); server-driven pagination must stay on-instance."
+   },
+   "synchronous": false
+  },
+  "getAbsolute, malformed (refused)": {
+   "trail": [],
+   "events": [
+    "call 1",
+    "end 1 release"
+   ],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a malformed absolute URL: 'not a url'"
+   },
+   "synchronous": false
+  },
+  "apiUrl": {
+   "trail": [],
+   "events": [],
+   "answer": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+   "error": null,
+   "synchronous": false
+  },
+  "a write is no member": {
+   "trail": [],
+   "events": [],
+   "answer": "undefined",
+   "error": null,
+   "synchronous": false
+  },
+  "chain: two pages": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 open",
+    "view get",
+    "end 1 complete"
+   ],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    },
+    "https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+   ],
+   "error": null,
+   "synchronous": false
+  },
+  "two pages, not chained": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "view get",
+    "end 1 release",
+    "call 2",
+    "view get",
+    "end 2 release"
+   ],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    }
+   ],
+   "error": null,
+   "synchronous": false
+  }
+ },
+ "logical calls, gated": {
+  "get, plain": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, metadata": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get with Prefer": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.include-annotations=\"*\""
+      ],
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, page size": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=name",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Prefer",
+       "odata.maxpagesize=50"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, scoped": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+     "optionKeys": [],
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, a \"#\" in the path": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_sales#east.js%27",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "get, the caller's Consistency": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Eventual"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, next page": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, an explicit default port": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com:443/api/data/v9.0/webresourceset?$select=name&$filter=name%20eq%20%27contoso_project.js%27&rv2=2",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": {
+    "status": 200,
+    "headers": {},
+    "body": {
+     "value": []
+    }
+   },
+   "error": null,
+   "synchronous": false
+  },
+  "getAbsolute, another origin (refused)": {
+   "trail": [],
+   "events": [
+    "call 1",
+    "open get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a cross-origin link ('https://fabrikam.example.org' is not the configured instance 'https://contoso.crm.dynamics.com'); server-driven pagination must stay on-instance."
+   },
+   "synchronous": false
+  },
+  "getAbsolute, malformed (refused)": {
+   "trail": [],
+   "events": [
+    "call 1",
+    "open get",
+    "close",
+    "end 1 release"
+   ],
+   "answer": null,
+   "error": {
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a malformed absolute URL: 'not a url'"
+   },
+   "synchronous": false
+  },
+  "apiUrl": {
+   "trail": [],
+   "events": [],
+   "answer": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+   "error": null,
+   "synchronous": false
+  },
+  "a write is no member": {
+   "trail": [],
+   "events": [],
+   "answer": "undefined",
+   "error": null,
+   "synchronous": false
+  },
+  "chain: two pages": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 open",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 complete"
+   ],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    },
+    "https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+   ],
+   "error": null,
+   "synchronous": false
+  },
+  "two pages, not chained": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "call 1",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 1 release",
+    "call 2",
+    "open get",
+    "send",
+    "view get",
+    "close",
+    "end 2 release"
+   ],
+   "answer": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "a"
+       }
+      ],
+      "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "name": "b"
+       }
+      ]
+     }
+    }
+   ],
+   "error": null,
+   "synchronous": false
+  }
+ }
+}

@@ -6,7 +6,7 @@
 // string or template keeps them as written (`{'&amp;'}` shows "&amp;"), so its text is never passed here.
 //
 // THE COMPILER DECIDES. The bundled SDK compiles a page with TypeScript's `transpileModule` and { target: ES5, module: ES2020,
-// jsx: React }, with the compiler the plugin vendors (plugins/model-apps/scripts/lib/typescript-compiler.js: 5.8, the version
+// jsx: React }, with the compiler the plugin vendors (plugins/model-apps/scripts/host/typescript-compiler.js: 5.8, the version
 // the maker portal compiles with). Its JSX emit decodes, in JSX text and in a JSX attribute's string alike:
 //   &#<decimal>;  &#x<hex>;   the code point: `&#72;` and `&#x48;` are "H". `&#X48;` (a capital X) is not decoded. Past
 //                             U+10FFFF the compile itself fails ("Invalid code point"), so such a page never renders.
@@ -29,7 +29,7 @@
 // The compiler is loaded lazily, once per process (~200 ms, ~20 MB): only a page whose JSX holds a reference pays for it.
 // It fails closed — a vendored compiler that does not match its provenance throws (typescript-compiler.js), and an emit
 // of an unexpected shape throws here, rather than reading a reference as some guessed text.
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const REFERENCE = /&[#\w]+;/g;
 const decoded = new Map();

@@ -1,0 +1,725 @@
+{
+  "contract/app-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app requires a value\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): The user is not a member of the organization.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Resource not found for the segment.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/429": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/no-answer": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Request failed: socket hang up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/settings": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"features\":[{\"feature\":\"formFill\",\"enabled\":false,\"setting\":\"FormFillBarUXEnabled\"},{\"feature\":\"formFillSuggestions\",\"enabled\":false,\"setting\":\"FormPredictEnabled\"},{\"feature\":\"formFillSmartPaste\",\"enabled\":false,\"setting\":\"FormPredictSmartPasteEnabled\"},{\"feature\":\"formFillFiles\",\"enabled\":false,\"setting\":\"FormFillFileUploadEnabled\"},{\"feature\":\"nlSearch\",\"enabled\":true,\"setting\":\"EnableNLGridSearch\"},{\"feature\":\"nlChart\",\"enabled\":true,\"setting\":\"NLChartVisualizationSetting\"},{\"feature\":\"summaries\",\"enabled\":true,\"setting\":\"EnableFormInsights\"},{\"feature\":\"m365\",\"enabled\":false,\"setting\":\"m365copilotmodelappenabled\"}],\"adminActions\":[\"Enable \\\"Form fill assist toolbar\\\" (setting: FormFillBarUXEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"AI form fill predictions\\\" (setting: FormPredictEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"Smart paste\\\" (setting: FormPredictSmartPasteEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"Form fill from files\\\" (setting: FormFillFileUploadEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"M365 Copilot integration\\\" (setting: m365copilotmodelappenabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\"]}\n",
+    "stderr": "\nAI Feature Readiness\n====================\n  ✗ Form fill assist toolbar (FormFillBarUXEnabled)\n  ✗ Form fill predictions (edit forms) (FormPredictEnabled)\n  ✗ Form fill smart paste (FormPredictSmartPasteEnabled)\n  ✗ Form fill from files (FormFillFileUploadEnabled)\n  ✓ Natural language search (EnableNLGridSearch)\n  ✓ Natural language charts (NLChartVisualizationSetting)\n  ✓ AI row summaries (EnableFormInsights)\n  ✗ M365 Copilot integration (m365copilotmodelappenabled)\n\nAdmin actions required:\n  • Enable \"Form fill assist toolbar\" (setting: FormFillBarUXEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"AI form fill predictions\" (setting: FormPredictEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"Smart paste\" (setting: FormPredictSmartPasteEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"Form fill from files\" (setting: FormFillFileUploadEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"M365 Copilot integration\" (setting: m365copilotmodelappenabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormPredictEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormPredictSmartPasteEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillFileUploadEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='EnableNLGridSearch')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='NLChartVisualizationSetting')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='EnableFormInsights')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='m365copilotmodelappenabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/settings-unknown-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"features\":[{\"feature\":\"formFill\",\"enabled\":false,\"setting\":\"FormFillBarUXEnabled\"},{\"feature\":\"formFillSuggestions\",\"enabled\":false,\"setting\":\"FormPredictEnabled\"},{\"feature\":\"formFillSmartPaste\",\"enabled\":false,\"setting\":\"FormPredictSmartPasteEnabled\"},{\"feature\":\"formFillFiles\",\"enabled\":false,\"setting\":\"FormFillFileUploadEnabled\"},{\"feature\":\"nlSearch\",\"enabled\":true,\"setting\":\"EnableNLGridSearch\"},{\"feature\":\"nlChart\",\"enabled\":true,\"setting\":\"NLChartVisualizationSetting\"},{\"feature\":\"summaries\",\"enabled\":true,\"setting\":\"EnableFormInsights\"},{\"feature\":\"m365\",\"enabled\":false,\"setting\":\"m365copilotmodelappenabled\"}],\"adminActions\":[\"Enable \\\"Form fill assist toolbar\\\" (setting: FormFillBarUXEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"AI form fill predictions\\\" (setting: FormPredictEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"Smart paste\\\" (setting: FormPredictSmartPasteEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"Form fill from files\\\" (setting: FormFillFileUploadEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\",\"Enable \\\"M365 Copilot integration\\\" (setting: m365copilotmodelappenabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\"]}\n",
+    "stderr": "\nWarning: could not resolve app 'contoso_app' (the app module could not be read: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName: Resource not found for the segment 'EntityDefinitions(LogicalName='appmodule')'.); reporting readiness gates only.\n\nAI Feature Readiness\n====================\n  ✗ Form fill assist toolbar (FormFillBarUXEnabled)\n  ✗ Form fill predictions (edit forms) (FormPredictEnabled)\n  ✗ Form fill smart paste (FormPredictSmartPasteEnabled)\n  ✗ Form fill from files (FormFillFileUploadEnabled)\n  ✓ Natural language search (EnableNLGridSearch)\n  ✓ Natural language charts (NLChartVisualizationSetting)\n  ✓ AI row summaries (EnableFormInsights)\n  ✗ M365 Copilot integration (m365copilotmodelappenabled)\n\nAdmin actions required:\n  • Enable \"Form fill assist toolbar\" (setting: FormFillBarUXEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"AI form fill predictions\" (setting: FormPredictEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"Smart paste\" (setting: FormPredictSmartPasteEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"Form fill from files\" (setting: FormFillFileUploadEnabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n  • Enable \"M365 Copilot integration\" (setting: m365copilotmodelappenabled) in Power Platform Admin Center → Environments → Settings → Product → Features.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormPredictEnabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormPredictSmartPasteEnabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillFileUploadEnabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='EnableNLGridSearch',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='NLChartVisualizationSetting',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='EnableFormInsights',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='m365copilotmodelappenabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/unanswered": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Resource not found for the segment 'RetrieveSetting(SettingName='FormFillBarUXEnabled')'.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/unanswered-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app'): Resource not found for the segment 'RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app')'.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app')",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

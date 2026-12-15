@@ -1,0 +1,64 @@
+{
+  "etag": null,
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:06.981Z",
+  "snapshot": {
+    "id": "contoso_project",
+    "entityLogicalName": "contoso_project",
+    "commandBars": [
+      {
+        "location": "MainTab",
+        "groups": [
+          {
+            "id": "e05fb8ea-8ed6-4e55-b592-2e0a71ac1341",
+            "title": "",
+            "controls": [
+              {
+                "id": "c8f012a9-37bf-4983-aa14-145d9400e666",
+                "type": "Button",
+                "label": "Escalate",
+                "command": "c8f012a9-37bf-4983-aa14-145d9400e666",
+                "action": {
+                  "type": "javascript",
+                  "webResourceId": "f0e00000-0000-4000-8000-000000000ab3",
+                  "functionName": "Project.escalate",
+                  "parameters": "[{\"type\":5,\"value\":null}]",
+                  "id": "4c5e091a-549e-4ef3-b410-f4c499e54019"
+                }
+              },
+              {
+                "id": "78180e9a-7a5c-47fe-9499-15a20f0cd471",
+                "type": "FlyoutAnchor",
+                "label": "More",
+                "command": "78180e9a-7a5c-47fe-9499-15a20f0cd471",
+                "children": [
+                  {
+                    "id": "c5cf848a-1d22-494c-b85b-690388230510",
+                    "type": "Button",
+                    "label": "Approve",
+                    "command": "c5cf848a-1d22-494c-b85b-690388230510",
+                    "action": {
+                      "type": "javascript",
+                      "webResourceId": "f0e00000-0000-4000-8000-000000000ab3",
+                      "functionName": "Project.escalate",
+                      "parameters": "[{\"type\":5,\"value\":null}]",
+                      "id": "06ee0ccd-2209-453b-949f-17b69c890b88"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "id": "e8e0d2f2-357d-49f9-ace4-5105bb36b84e"
+      }
+    ]
+  },
+  "memberEtags": {
+    "c8f012a9-37bf-4983-aa14-145d9400e666": "W/\"5344\"",
+    "78180e9a-7a5c-47fe-9499-15a20f0cd471": "W/\"5345\"",
+    "8ee21d7c-7ffd-9b87-ded2-cd6a242d4b2d": "W/\"5346\"",
+    "c5cf848a-1d22-494c-b85b-690388230510": "W/\"5347\""
+  }
+}

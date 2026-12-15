@@ -1,0 +1,440 @@
+{
+  "contract/apply-bad-plan-id": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "p1",
+      "--approve",
+      "d"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"The plan id must be the GUID `plan` printed.\",\"code\":\"DATA_FIX_PLAN_ID_INVALID\"}\n",
+    "stderr": "The plan id must be the GUID `plan` printed.\n",
+    "files": {}
+  },
+  "contract/apply-batch-size-not-a-number": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa",
+      "--approve",
+      "d",
+      "--batch-size",
+      "many"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {}
+  },
+  "contract/apply-unknown-plan": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa",
+      "--approve",
+      "d"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"apply\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {}
+  },
+  "contract/apply-without-approve": {
+    "argv": [
+      "apply",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "p1"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --approve <planDigest> is required: the digest `plan` printed, after reviewing its review file\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown verb '--help'\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-bad-env": {
+    "argv": [
+      "plan",
+      "--env",
+      "contoso",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-max-rows-not-a-number": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "ten"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\",\"code\":\"DATA_FIX_MAX_ROWS_REQUIRED\"}\n",
+    "stderr": "A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\n",
+    "files": {}
+  },
+  "contract/plan-no-az": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"Reading who is signed in (WhoAmI) failed in transport.\",\"code\":\"DATA_FIX_IDENTITY_UNREADABLE\"}\n",
+    "stderr": "Reading who is signed in (WhoAmI) failed in transport.\n",
+    "files": {}
+  },
+  "contract/plan-request-and-table": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "request.json",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--request replaces --table, --filter, --set and --max-rows.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--request replaces --table, --filter, --set and --max-rows.\n",
+    "files": {}
+  },
+  "contract/plan-request-missing": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--request must name a readable JSON file.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--request must name a readable JSON file.\n",
+    "files": {}
+  },
+  "contract/plan-set-unparseable": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{contoso_note:",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"--set must be a JSON object of column logical name to value.\",\"code\":\"DATA_FIX_REQUEST_INVALID\"}\n",
+    "stderr": "--set must be a JSON object of column logical name to value.\n",
+    "files": {}
+  },
+  "contract/plan-set-without-value": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --set requires a value\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-unknown-flag": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-without-app-dir": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env and --app-dir are required\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-without-env": {
+    "argv": [
+      "plan",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env and --app-dir are required\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "contract/plan-without-max-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\",\"code\":\"DATA_FIX_MAX_ROWS_REQUIRED\"}\n",
+    "stderr": "A filter plan needs an explicit `maxRows`, an integer 1..50000: the most rows the filter may select.\n",
+    "files": {}
+  },
+  "contract/revert-unknown-plan": {
+    "argv": [
+      "revert",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--plan-id",
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"revert\",\"error\":\"plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\",\"code\":\"DATA_FIX_PLAN_NOT_FOUND\"}\n",
+    "stderr": "plan.json is missing or unreadable in <RUN>/app/.data-fix/00000000-0000-4000-8000-0000000000aa.\n",
+    "files": {}
+  },
+  "contract/unknown-verb": {
+    "argv": [
+      "upsert",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown verb 'upsert'\nUsage:\n  node scripts/data-fix.js plan    --env <envUrl> --app-dir <dir> (--request <file.json> | --table <name> --filter <odata> --set <json> --max-rows <n>)\n  node scripts/data-fix.js apply   --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js resume  --env <envUrl> --app-dir <dir> --plan-id <id> --approve <planDigest> [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n  node scripts/data-fix.js revert  --env <envUrl> --app-dir <dir> --plan-id <id> [--approve <revertDigest>] [--app <uniqueName> [--workspace <dir>]] [--batch-size <n>] [--max-throttle-wait-ms <ms>]\n\n--app binds the repair to that app's build lease: no row is written while a build of the app is applying. --workspace\nnames the build's workspace when the build was given one (default: <app-dir>/.maker-workspace, as the build's own).\nEvery write of a plan (apply, resume, revert) must name the same --app and --workspace.\n",
+    "files": {}
+  },
+  "fake/plan": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":2},\"columns\":[\"contoso_note\"],\"counts\":{\"write\":2,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "38f3b6f9a089596ce6e5ea5d771e84c2597f7b960f52fa75a25238f8c03243ca",
+      "app/.data-fix/<plan id>/review.txt": "d74ce20d6a5f25e86281da85f1ad8ef06f388310685e5c920321c365348bf580"
+    }
+  },
+  "fake/plan-no-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'pending'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":0},\"columns\":[],\"counts\":{\"write\":0,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "e02084367034e4b47339606410f42d47b2c7c1da1c02784beb7acdedcf7aef3b",
+      "app/.data-fix/<plan id>/review.txt": "a54ed74094014f3e9132aa84add25f598c2c31a18478ffe81e860e4d915c0d66"
+    }
+  },
+  "fake/plan-request-file": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--request",
+      "request.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"verb\":\"plan\",\"planId\":\"<plan id>\",\"planDigest\":\"<plan digest>\",\"folder\":\"<RUN>/app/.data-fix/<plan id>\",\"review\":\"<RUN>/app/.data-fix/<plan id>/review.txt\",\"summary\":{\"table\":\"contoso_ticket\",\"selection\":{\"by\":\"filter\",\"maxRows\":10,\"matched\":2},\"columns\":[\"contoso_note\"],\"counts\":{\"write\":2,\"unchanged\":0,\"excluded\":0,\"missing\":0,\"staleSinceRead\":0}},\"gets\":5}\n",
+    "stderr": "",
+    "files": {
+      "app/.data-fix/<plan id>/plan.json": "38f3b6f9a089596ce6e5ea5d771e84c2597f7b960f52fa75a25238f8c03243ca",
+      "app/.data-fix/<plan id>/review.txt": "d74ce20d6a5f25e86281da85f1ad8ef06f388310685e5c920321c365348bf580"
+    }
+  },
+  "fake/plan-too-many-rows": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_note\":\"fixed\"}",
+      "--max-rows",
+      "1"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"The operation failed; its own error text is not shown, because it can quote a record value.\",\"code\":\"DATA_FIX_TOO_MANY_ROWS\"}\n",
+    "stderr": "The operation failed; its own error text is not shown, because it can quote a record value.\n",
+    "files": {}
+  },
+  "fake/plan-unknown-column": {
+    "argv": [
+      "plan",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-dir",
+      "app",
+      "--table",
+      "contoso_ticket",
+      "--filter",
+      "contoso_status eq 'open'",
+      "--set",
+      "{\"contoso_nope\":\"x\"}",
+      "--max-rows",
+      "10"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"verb\":\"plan\",\"error\":\"The operation failed; its own error text is not shown, because it can quote a record value.\",\"code\":\"DATA_FIX_COLUMNS_INVALID\",\"issues\":[{\"column\":\"contoso_nope\",\"reason\":\"notFound\"}]}\n",
+    "stderr": "The operation failed; its own error text is not shown, because it can quote a record value.\n",
+    "files": {}
+  }
+}

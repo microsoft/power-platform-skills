@@ -6,9 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
-const { spawnResultSync } = require('./lib/process-runner.js');
+const { spawnResultSync } = require('./host/process-runner.js');
 const { listTemplates, listRecipes, planScaffold, writeScaffold } = require('./lib/pcf-scaffold.js');
 const { loadMatrix, dependencySet } = require('./lib/pcf-matrix.js');
 const { buildControl } = require('./lib/pcf-build.js');
@@ -16,7 +16,7 @@ const { runNodeScript, runNpm } = require('./lib/node-tool.js');
 const { runPac } = require('./lib/pac-exec.js');
 const { validateControlName, validatePublisherPrefix } = require('./lib/pcf-names.js');
 const { parseXml, findAll, attr } = require('./lib/xml-lite.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-ci-build.js [--all | --templates | --template <id> | --recipe <id>] [--latest] [--keep] [--package] [--npm-cli <path>]

@@ -1,0 +1,529 @@
+{
+  "membership": [
+    {
+      "name": "a view held by its own row",
+      "answers": [
+        {
+          "value": null
+        },
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "a view held through its table held whole",
+      "answers": [
+        {
+          "value": null
+        },
+        {
+          "value": null
+        },
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the whole table answered as a string behaviour and a braced id",
+      "answers": [
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the table held as a shell does not vouch",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        },
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "a null behaviour is not a whole table",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "another table held whole",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        },
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the table cannot be resolved (404)",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        },
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the table answers no MetadataId",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the table answers no entity set",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "the table read rejects",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ],
+        [
+          "get",
+          "/EntityDefinitions(LogicalName='account')?$select=MetadataId,EntitySetName"
+        ]
+      ]
+    },
+    {
+      "name": "no table given",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        },
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "a kind no table vouches for",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        },
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "nothing in the solution",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "rows without a type or id are skipped",
+      "answers": [
+        {
+          "value": "not-in-solution"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "the solution is not found",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ]
+      ]
+    },
+    {
+      "name": "the solution id is no GUID",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ]
+      ]
+    },
+    {
+      "name": "the solution read rejects",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        },
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ]
+      ]
+    },
+    {
+      "name": "the components read rejects",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "the components answer no list",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "a restricted solution is never read",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": []
+    },
+    {
+      "name": "no solution name",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": []
+    },
+    {
+      "name": "a quoted solution name",
+      "answers": [
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso''s'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 26 or componenttype eq 59 or componenttype eq 60 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "no component types",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": []
+    },
+    {
+      "name": "component types as strings, repeated, one not a number",
+      "answers": [
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 59 or componenttype eq 26 or componenttype eq 1)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "types without a table subcomponent",
+      "answers": [
+        {
+          "value": null
+        }
+      ],
+      "reads": [
+        [
+          "query",
+          "solution",
+          "{\"select\":[\"solutionid\"],\"filter\":\"uniquename eq 'contoso_app'\",\"top\":1}"
+        ],
+        [
+          "query",
+          "solutioncomponent",
+          "{\"select\":[\"objectid\",\"componenttype\",\"rootcomponentbehavior\"],\"filter\":\"_solutionid_value eq 0c5b1e7a-2d4f-4a6b-9c1d-3e5f7a9b1c2d and (componenttype eq 29)\",\"paginate\":true}"
+        ]
+      ]
+    },
+    {
+      "name": "an SDK with no reader",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": []
+    },
+    {
+      "name": "no SDK",
+      "answers": [
+        {
+          "value": "membership-unknown"
+        }
+      ],
+      "reads": []
+    }
+  ]
+}

@@ -1,0 +1,1575 @@
+{
+ "untypedSdk": {
+  "same": true,
+  "membersUntouched": true,
+  "symbols": 0,
+  "events": []
+ },
+ "noBarrier": {
+  "same": true,
+  "membersUntouched": true,
+  "events": []
+ },
+ "nullBarrier": {
+  "same": true,
+  "membersUntouched": true,
+  "events": []
+ },
+ "falseBarrier": {
+  "same": true,
+  "membersUntouched": true,
+  "events": []
+ },
+ "typedNotExtensible": {
+  "threw": {
+   "<error>": "TypeError",
+   "message": "final-outcome-veto: the provisioning SDK cannot be marked, so its final push outcomes would go unread"
+  },
+  "events": []
+ },
+ "memberDescriptors": {
+  "same": true,
+  "pushArtifact": {
+   "own": true,
+   "writable": false,
+   "enumerable": false,
+   "configurable": true,
+   "kind": "function"
+  },
+  "pushPrepared": {
+   "own": true,
+   "writable": true,
+   "enumerable": true,
+   "configurable": true,
+   "kind": "function"
+  },
+  "pushAll": {
+   "own": true,
+   "writable": true,
+   "enumerable": true,
+   "configurable": true,
+   "kind": "string"
+  },
+  "protoUntouched": true,
+  "prepared": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": true,
+    "type": "form"
+   },
+   "turns": 2
+  },
+  "events": [
+   [
+    "pushPrepared(inherited)",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ]
+ },
+ "cleanValue": {
+  "answer": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": true,
+    "type": "form"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "cleanSyncValue": {
+  "answer": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": true,
+    "type": "form"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "refusedNotFinal": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "refused",
+    "code": "ARTIFACT_PUSH_REFUSED"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "plainErrorNoFacts": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "socket hang up",
+    "code": "ECONNRESET"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "syncThrowFinal": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalTableNamed": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 5,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "contoso_ticket",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "contoso_ticket",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalDashboardNamed": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 5,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "type": "dashboard"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "id": "00000000-0000-4000-8000-000000000009",
+     "type": "dashboard"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalDashboardOwn": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 5,
+  "events": [
+   [
+    "pushArtifact",
+    "dashboard",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   [
+    "blockScope",
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "type": "dashboard"
+    },
+    "dashboard 00000000-0000-4000-8000-000000000002 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "scope": {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "type": "dashboard"
+    },
+    "type": "dashboard"
+   }
+  ]
+ },
+ "thrownFinalScopeMalformed": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalReadAfter": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "contoso_after",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "contoso_after",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalAfterFailsBeforeKept": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 7,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "contoso_before",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "contoso_before",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalAfterEmptyBeforeKept": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 7,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "contoso_before",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "contoso_before",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalBothReadsFail": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 7,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": null,
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalOtherIdBefore": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000003"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "scope": null,
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalNoCode": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalNumericCode": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": 412
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownNotRecorded": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "saved, but the workspace did not record it",
+    "code": "WORKSPACE_MANIFEST_NOT_RECORDED"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (WORKSPACE_MANIFEST_NOT_RECORDED: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "WORKSPACE_MANIFEST_NOT_RECORDED",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownFinalInCause": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "wrapped",
+    "cause": {
+     "<error>": "Error",
+     "message": "the answer was lost",
+     "code": "PUSH_OUTCOME_UNKNOWN"
+    },
+    "code": "WRAPPED"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (WRAPPED: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "WRAPPED",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "thrownRateLimitedRefused": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the create was refused",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 4,
+  "events": [
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   [
+    "pushArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000004"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "scope": null,
+    "type": "view"
+   }
+  ]
+ },
+ "thrownRateLimitedInDoubt": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the create was refused",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   [
+    "pushArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000004"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000004 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "valueFinalRow": {
+  "answer": {
+   "value": {
+    "error": {
+     "<error>": "Error",
+     "message": "later step failed",
+     "code": "PARTIAL"
+    },
+    "id": "00000000-0000-4000-8000-000000000005",
+    "saved": false,
+    "type": "view"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "pushArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000005 (PARTIAL: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PARTIAL",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "valueFinalItself": {
+  "answer": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "saved": true,
+    "type": "view"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "pushArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000005 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "valueErrorNotFinal": {
+  "answer": {
+   "value": {
+    "error": {
+     "<error>": "Error",
+     "message": "refused",
+     "code": "REFUSED"
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": false,
+    "type": "form"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "valueResultsRows": {
+  "answer": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": true,
+    "type": "form"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000006"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000006 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000006",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "thrownResultsRows": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the batch failed",
+    "code": "BATCH",
+    "results": [
+     {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "saved": true,
+      "type": "form"
+     },
+     {
+      "error": {
+       "<error>": "Error",
+       "message": "the answer was lost",
+       "code": "PUSH_OUTCOME_UNKNOWN"
+      },
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "view"
+     }
+    ]
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000008"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000008 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000008",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "thrownFinalAndResultsRows": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "results": [
+     {
+      "error": {
+       "<error>": "Error",
+       "message": "the answer was lost",
+       "code": "PUSH_OUTCOME_UNKNOWN"
+      },
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "view"
+     }
+    ]
+   },
+   "same": true
+  },
+  "turns": 8,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000008"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000008 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   },
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000008",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "resultsAccessorNotRead": {
+  "answer": {
+   "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "saved": true,
+    "type": "form"
+   },
+   "same": true
+  },
+  "turns": 2,
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": []
+ },
+ "pushAllMixed": {
+  "answer": {
+   "value": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "saved": true,
+     "type": "form"
+    },
+    {
+     "error": {
+      "<error>": "Error",
+      "message": "the answer was lost",
+      "code": "PUSH_OUTCOME_UNKNOWN"
+     },
+     "id": "00000000-0000-4000-8000-000000000002",
+     "saved": false,
+     "type": "dashboard"
+    },
+    {
+     "error": {
+      "<error>": "Error",
+      "message": "the answer was lost",
+      "code": "PUSH_OUTCOME_UNKNOWN"
+     },
+     "id": "00000000-0000-4000-8000-000000000005",
+     "saved": false,
+     "type": "view"
+    },
+    null,
+    "text"
+   ],
+   "same": true
+  },
+  "turns": 7,
+  "events": [
+   [
+    "pushAll",
+    [
+     {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "form"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "dashboard"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "view"
+     }
+    ]
+   ],
+   [
+    "blockScope",
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "type": "dashboard"
+    },
+    "dashboard 00000000-0000-4000-8000-000000000002 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000005 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "scope": {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "type": "dashboard"
+    },
+    "type": "dashboard"
+   },
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "pushPreparedFinal": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "pushPrepared",
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "type": "form"
+    }
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "pushArtifactNoTypeArgs": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "pushArtifact",
+    {
+     "type": "form"
+    }
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "form"
+   }
+  ]
+ },
+ "pushArtifactDashboardNoBefore": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "pushArtifact",
+    "dashboard",
+    "00000000-0000-4000-8000-000000000002"
+   ],
+   [
+    "getArtifact",
+    "view",
+    "00000000-0000-4000-8000-000000000005"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "view 00000000-0000-4000-8000-000000000005 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "scope": {
+     "table": "account",
+     "type": "table"
+    },
+    "type": "view"
+   }
+  ]
+ },
+ "getArtifactThrowsAtOnce": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 6,
+  "events": [
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": null,
+    "type": "form"
+   }
+  ]
+ },
+ "noGetArtifact": {
+  "answer": {
+   "threw": {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   "same": true
+  },
+  "turns": 5,
+  "events": [
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ]
+  ],
+  "noted": [
+   {
+    "code": "PUSH_OUTCOME_UNKNOWN",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": null,
+    "type": "form"
+   }
+  ]
+ },
+ "secondInvocation": {
+  "same": true,
+  "oneWrapper": true,
+  "answers": [
+   {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   },
+   {
+    "<error>": "Error",
+    "message": "the answer was lost",
+    "code": "PUSH_OUTCOME_UNKNOWN"
+   }
+  ],
+  "noted": [
+   [
+    {
+     "code": "PUSH_OUTCOME_UNKNOWN",
+     "id": "00000000-0000-4000-8000-000000000001",
+     "scope": {
+      "table": "account",
+      "type": "table"
+     },
+     "type": "form"
+    }
+   ],
+   [
+    {
+     "code": "PUSH_OUTCOME_UNKNOWN",
+     "id": "00000000-0000-4000-8000-000000000003",
+     "scope": {
+      "table": "account",
+      "type": "table"
+     },
+     "type": "form"
+    }
+   ]
+  ],
+  "symbols": [
+   "Symbol(compat guarded deletes)",
+   "Symbol(power-platform-skills.model-apps.final-outcome-veto)"
+  ],
+  "events": [
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000001"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000001 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   [
+    "pushArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   [
+    "getArtifact",
+    "form",
+    "00000000-0000-4000-8000-000000000003"
+   ],
+   [
+    "blockScope",
+    {
+     "table": "account",
+     "type": "table"
+    },
+    "form 00000000-0000-4000-8000-000000000003 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published)"
+   ]
+  ]
+ }
+}

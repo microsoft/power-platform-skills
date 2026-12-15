@@ -111,7 +111,7 @@ Layers 1 and 2 are automated. Layer 3 is human judgment by design — visual qua
 - `<DataGrid>` usage imports `createTableColumn` + configures `columnSizingOptions` or `resizableColumns`
 - Every effective navigation target is checked with the production resolver; current before/after snapshots must differ by exact substitutions only, and only affected pages reupload
 - The production `pageStructureProblems` gate rejects truncated modules, including unfinished statements after valid exports
-- A scroll context, with the plugin's own rule (`scripts/lib/page-scroll.js`, the one `check-griffel-styles.js` runs at the /genpage gate): the page's top element is bounded by the host's fixed-height container and scrolls, or holds a bounded scrolling body, with no padded content-box box overhanging the host. The pages captured before the rule (`lib/scroll-context.js`) report a skip that names the verdict the rule gives them, so the report still shows which captures clip (AB#6793599)
+- A scroll context, with the plugin's own rule (`scripts/host/page-scroll.js`, the one `check-griffel-styles.js` runs at the /genpage gate): the page's top element is bounded by the host's fixed-height container and scrolls, or holds a bounded scrolling body, with no padded content-box box overhanging the host. The pages captured before the rule (`lib/scroll-context.js`) report a skip that names the verdict the rule gives them, so the report still shows which captures clip (AB#6793599)
 - The Custom API lifecycle grades actual saved TSX, method/parameter/bound-record parity, sanitized result handling and preservation versus explicit clear. For a clear of a page that binds `WhoAmI` or `RetrieveVersion`, the grader reads the maker's `Clear choice:` line recorded right before each upload the clear covers; it does not check that the choice was made before the edit plan was approved, which the skill requires (`edit-flow.md`, Edit Phase 3).
 
 Whether a page applies a style the maker asked for (a plan whose `Styling:` line starts with `Maker-requested:`) is not graded yet.
@@ -654,7 +654,7 @@ When a new rule is added to `rules.md` or a new phase requirement lands in `SKIL
 6. **Run the full test + runner sweep:**
 
    ```bash
-   node --test plugins/model-apps/scripts/tests/*.test.js evals/model-apps/genpage/tests/*.test.js
+   node --test evals/model-apps/suite/scripts/tests/*.test.js evals/model-apps/genpage/tests/*.test.js
    node evals/model-apps/genpage/run-layer-1.js
    node evals/model-apps/genpage/run-layer-2.js
    ```

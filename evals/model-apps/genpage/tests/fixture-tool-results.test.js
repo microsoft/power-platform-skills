@@ -2,7 +2,8 @@
 // Corpus consistency for recorded feature-flag probes.
 //
 // Contract-2 fixtures record each command a run made in tool-results.json, including the
-// feature-gate probes `node .../scripts/lib/feature-flags.js <flag>`, which print `enabled` /
+// feature-gate probes `node .../scripts/feature-flags.js <flag>` (runs recorded before that entry existed hold the older
+// `.../scripts/lib/feature-flags.js`, which still answers the same way), which print `enabled` /
 // `disabled`. A synthetic trace once recorded `disabled` with exit code 0, contradicting the
 // script — and nothing noticed, because no check compares the two. Recorded evidence that the real
 // tool could never produce teaches the graders the wrong contract, so pin every recorded probe to
@@ -14,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
-const FLAGS_SCRIPT = path.join(REPO, 'plugins', 'model-apps', 'scripts', 'lib', 'feature-flags.js');
+const FLAGS_SCRIPT = path.join(REPO, 'plugins', 'model-apps', 'scripts', 'feature-flags.js');
 const FIXTURES = path.join(__dirname, '..', 'fixtures');
 
 /** Exit code the real script returns for a flag forced on/off through its env override. */

@@ -1,0 +1,23 @@
+{
+  "id": "spec.lint",
+  "order": 20,
+  "module": "spec-lint.js",
+  "policyOnly": false,
+  "variants": [
+    "spec.lint.appDir"
+  ],
+  "local": {
+    "spec.lint": "on",
+    "spec.lint.appDir": "on"
+  },
+  "hosting": {
+    "spec.lint": "on",
+    "spec.lint.appDir": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "spec.lint.appDir": "checking page source files reads a folder the caller names; a sandboxed engine has no app folder and must not read one a caller chooses"
+    }
+  }
+}

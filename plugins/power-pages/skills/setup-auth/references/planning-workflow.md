@@ -29,7 +29,7 @@ Before asking the user which providers they want, analyze the site context from 
 |----------|---------|
 | Would you like to proceed with this recommended configuration? | Yes, proceed with recommendation, No, let me choose providers |
 
-**If "Yes"**: Skip Phase 2.1 provider selection and proceed directly to collecting provider-specific details (ClientId, tenant name, etc.) for the recommended provider(s).
+**If "Yes"**: Skip Phase 2.1 provider selection and follow the entry's governance preflight before collecting provider-specific details.
 
 **If "No"** or **if you cannot infer with confidence**: Fall back to Phase 2.1 below.
 
@@ -51,7 +51,10 @@ Stop without writing auth files if the user cancels.
 
 The behavior depends on the `MERGE_MODE` chosen in Phase 1.5:
 
-- **`keep-only`** (user chose "keep all existing, no new provider this run") → Skip the new-provider selection question entirely. Proceed to the "Local Authentication" follow-ups only if local was detected. Phase 3.2 will generate `AUTH_PROVIDERS` from `EXISTING_PROVIDERS` only.
+- **`keep-only`** (user chose "keep all existing, no new provider this run") → Skip the new-provider selection question entirely.
+  Follow the entry's governance preflight for existing providers being surfaced or regenerated before follow-ups.
+  Proceed to the "Local Authentication" follow-ups only if local was detected.
+  Phase 3.2 will generate `AUTH_PROVIDERS` from `EXISTING_PROVIDERS` only.
 - **`keep-and-add`** (default - user wants to add one more) → Ask the user what to add. The provider selection question below should still be multi-select (the user could be adding multiple new providers in one go), but the existing providers are NOT in the list (they're already configured - the question is asking what's *new*). Common patterns:
   - User has Entra External ID and explicitly requests local auth → ask local follow-ups → Phase 3.2 merges
   - User has Entra External ID + Local, wants to add a *second* Entra External ID tenant → user selects "Entra External ID" → after collecting Authority/ClientId, ask: `"You already have an Entra External ID provider configured for tenant {existing-tenant}. This new one is a separate instance - give it a distinct ProviderName slug (used in site setting keys like Authentication/OpenIdConnect/{ProviderName}/* and in code as the provider id)."` Let the user pick a slug (default to the next incrementing number, e.g., `OpenIdConnect_2`) or pick a custom name (e.g., `EntraExternalId_Employee`).
@@ -59,7 +62,8 @@ The behavior depends on the `MERGE_MODE` chosen in Phase 1.5:
 
 **Do NOT proactively ask "do you want to configure multiple instances?"** at the start. Walk the user through configuring ONE provider at a time. When they finish configuring one and want another, they can re-run setup-auth → Phase 1.5 detects what's there → Phase 2.1 in `keep-and-add` mode asks "what do you want to add now?". This keeps the question count low for the common case (configure one provider) while still supporting the advanced case (multiple tenants).
 
-**IMPORTANT: Multiple providers are supported.** The user may want more than one identity provider (e.g., Entra External ID + Google). If the user's initial prompt mentions specific providers, skip the provider selection question and proceed directly to collecting details for each mentioned provider.
+**IMPORTANT: Multiple providers are supported.** The user may want more than one identity provider (e.g., Entra External ID + Google).
+If the user's initial prompt mentions specific providers, skip provider selection and follow the entry's governance preflight before collecting details.
 
 > **IMPORTANT - Local Authentication:** NEVER set up local authentication by default. Do NOT include it in the provider selection list, do NOT recommend it in smart inference, and do NOT configure it unless the user explicitly and specifically asks for it (e.g., "I want username/password login", "set up local login", "add local auth"). External identity providers (Entra External ID, Entra ID, OIDC, etc.) are always preferred. If the user says something ambiguous like "add login", default to an external provider - never to local auth.
 
@@ -69,6 +73,7 @@ If the user has NOT specified which provider(s) they want, ask the user to deter
 |----------|---------|
 | Which identity provider(s) do you want to use? (select all that apply) | Entra External ID (Recommended) - Customer identity with self-service sign-up (CIAM), Microsoft Entra ID - Azure AD / Entra ID for internal/employee sites, OpenID Connect - Okta, Auth0, or any OIDC-compliant provider, SAML2 - SAML 2.0 identity provider (ADFS, Shibboleth, Login.gov, etc.), WS-Federation - WS-Federation identity provider, Microsoft Account - Sign in with Microsoft personal/work account, Facebook - Sign in with Facebook, Google - Sign in with Google |
 
+Follow the entry's governance preflight for the selected providers before provider-specific follow-ups.
 For each selected provider, use its entry-linked reference to collect mandatory values and share its official documentation.
 Use the entry-linked site-settings contract for external-only Open/Controlled settings; this does not select a local registration mode.
 The four local-account questions apply only when local authentication is explicitly in scope.

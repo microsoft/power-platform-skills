@@ -4,13 +4,13 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const {
   setTelemetryChoice, effectiveTelemetryChoice, readTelemetryEnvOptOut,
 } = require('./lib/telemetry/lib/user-config.js');
 const { pluginLogDir, latestSessionLog } = require('./lib/telemetry/lib/local-log.js');
 const { isProvisioned } = require('./lib/telemetry/resolver.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = 'USAGE: node scripts/telemetry-config.js [--action <on|off|status>]';
 

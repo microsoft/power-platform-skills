@@ -1,0 +1,1249 @@
+{
+  "scan": {
+    "two pages, one navigating to the other, pass the scan": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          142
+        ],
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          50
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "scannedSha": [
+        [
+          "overview",
+          "61fa8f727bc418dd455e53e7cc7838db5c051c96f2a4019e893ac8da5d9a53ee"
+        ],
+        [
+          "detail",
+          "6847a429e5270b4465cac986a98ba44754622a7dca66149986ae99fca3181935"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); return null; }"
+        ],
+        [
+          "detail",
+          "export default function Detail() {  return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": []
+    },
+    "a page with no tsx source is skipped": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          50
+        ]
+      ],
+      "warnings": [],
+      "skips": [
+        [
+          "pages",
+          "page \"Plain\" (no tsx source)"
+        ]
+      ],
+      "scannedSha": [
+        [
+          "detail",
+          "6847a429e5270b4465cac986a98ba44754622a7dca66149986ae99fca3181935"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "export default function Detail() {  return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": []
+    },
+    "a BOM, CRLF and wide characters are hashed raw and kept as text": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          74
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "scannedSha": [
+        [
+          "detail",
+          "c8e02836165ea4f57f48ea37c7231b5a8a9beac400689783b6da9d7ac42da487"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "export default function Detail() {  return null; }\r\n// é ✓ 𝄞 end\r"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": []
+    },
+    "a supplied but blank prompt halts before the scan reads anything": {
+      "calls": [],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Detail\": prompt is present but blank — refusing to deploy generated text in its place. Give it real content or remove the key.",
+        "code": "pages-blank-provenance",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": null,
+      "sourceByKey": null,
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": null,
+      "griffelWarnings": null,
+      "madeUnchecked": null
+    },
+    "a blank agent message on an unnamed page halts by its key": {
+      "calls": [],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"detail\": agentMessage is present but blank — refusing to deploy generated text in its place. Give it real content or remove the key.",
+        "code": "pages-blank-provenance",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": null,
+      "sourceByKey": null,
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": null,
+      "griffelWarnings": null,
+      "madeUnchecked": null
+    },
+    "a source that is not UTF-8 halts": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          4
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Detail\" cannot be deployed: the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again.",
+        "code": "pages-source-not-utf8",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "detail",
+          "3bdd02d9a4cac3a36fed820ff1ee03f955881286ab4487024a32cc3154613aca"
+        ]
+      ],
+      "sourceByKey": [],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a missing source file propagates the read failure": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "Error",
+        "message": "ENOENT: no such file or directory, open '/app/detail.tsx'",
+        "code": "ENOENT"
+      },
+      "scannedSha": [],
+      "sourceByKey": [],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a single-quoted navigation reference halts as malformed": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          223
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" has malformed navigation reference(s): PAGEREF_detail — a cross-page link must be a double-quoted \"PAGEREF_<key>\" pageId literal, alone or followed only by casts such as `as const`; a PAGEREF_<key> token is allowed only as the double-quoted pageId literal of a pageType:\"generative\" navigateTo call (the options object written inline in the call — an object built in a variable is not recognised), and nowhere else — not in a comment",
+        "code": "pages-malformed-navref",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "5df3b9b21c89ddb3555ae927dfb72ce318caff7899097c846f85b1c9feddde8f"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); Xrm.Navigation.navigateTo({ pageType: 'generative', pageId: 'PAGEREF_detail' }); return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a declared target the source never navigates to halts on parity": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          52
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" navigation parity mismatch — declared-but-absent: [detail], referenced-but-undeclared: []",
+        "code": "pages-nav-parity",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "c6db6070c485cb6696b75a69df22c8ee3696da0be1401119423cf578ea5c22e6"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() {  return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a navigated target the spec never declared halts on parity": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          142
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" navigation parity mismatch — declared-but-absent: [], referenced-but-undeclared: [detail]",
+        "code": "pages-nav-parity",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "61fa8f727bc418dd455e53e7cc7838db5c051c96f2a4019e893ac8da5d9a53ee"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a dynamic navigation target halts": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          225
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" has 1 undeclared/non-symbolic navigation target(s) (dynamic expression or hardcoded page GUID) — cross-page navigation must use a double-quoted \"PAGEREF_<key>\" pageId declared via navigatesTo",
+        "code": "pages-nav-parity",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "a51ed518937fb21ef28f4ec827830a875b764e8c9b818810b98bf666f35ef859"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); const id = \"x\"; Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: id }); return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a hardcoded page id halts": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          245
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" has 1 undeclared/non-symbolic navigation target(s) (dynamic expression or hardcoded page GUID) — cross-page navigation must use a double-quoted \"PAGEREF_<key>\" pageId declared via navigatesTo",
+        "code": "pages-nav-parity",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "0b3c47cf8f46d4c0be1205fc98b03bca0eb0bfb863a3d1ffebca751907e395d1"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"00000000-0000-4000-8000-0000000000b2\" }); return null; }"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a PAGEREF token in a comment halts as stray": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "overview.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/overview.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          165
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Overview\" has PAGEREF_ token(s) that no navigation rewrite will resolve, so they would ship as literal text: PAGEREF_detail (line 2, column 8) — a PAGEREF_<key> token is allowed only as the double-quoted pageId literal of a pageType:\"generative\" navigateTo call (the options object written inline in the call — an object built in a variable is not recognised), and nowhere else — not in a comment; remove it or move it there",
+        "code": "pages-stray-pageref",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "overview",
+          "75e10030f6e55ee33c990c4db83982818922f4576d3b85273674ae2f0d102bba"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "overview",
+          "export default function Overview() { Xrm.Navigation.navigateTo({ pageType: \"generative\", pageId: \"PAGEREF_detail\", data: {} }); return null; }\n// see PAGEREF_detail\n"
+        ]
+      ],
+      "implemented": [
+        "overview",
+        "detail"
+      ],
+      "navTargets": [
+        "detail"
+      ],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a new page with a shorthand Griffel drops halts": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          183
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Detail\" writes CSS that Griffel drops at runtime, so the page would deploy without it — detail.tsx:2:40: `borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor. Deleting a key changes nothing on screen, because Griffel never applied it; writing the longhands (for `all`, the properties you want) makes the style start to render, which changes how the page looks. Fix it in the page's source (`node scripts/check-griffel-styles.js --file <page.tsx>` lists every one), then re-run.",
+        "code": "pages-griffel-shorthand",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "detail",
+          "3b8cfe385a1c1b2c409a689209f0321090eeeafc2c21fc781d16d340cb67af84"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "import { makeStyles } from '@fluentui/react-components';\nconst useStyles = makeStyles({ root: { borderColor: 'red' } });\nexport default function Detail() { useStyles(); return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a deployed page with no record is warned about": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          183
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "scannedSha": [
+        [
+          "detail",
+          "3b8cfe385a1c1b2c409a689209f0321090eeeafc2c21fc781d16d340cb67af84"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "import { makeStyles } from '@fluentui/react-components';\nconst useStyles = makeStyles({ root: { borderColor: 'red' } });\nexport default function Detail() { useStyles(); return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [
+        "page \"Detail\" is already deployed, and this workspace holds no record of what the last build sent for it, so the build cannot tell whether this send changes it; it goes on, as builds did before this check. It writes CSS that Griffel drops at runtime, so the page renders without it as it does today: detail.tsx:2:40: `borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor. Deleting a key changes nothing on screen, because Griffel never applied it; writing the longhands (for `all`, the properties you want) makes the style start to render, which changes how the page looks. Edit the page's source to do either (`node scripts/check-griffel-styles.js --file <page.tsx> --existing` lists every one); once a build has recorded this page, a change to its source is held to the check, and the build stops on anything the check still reports."
+      ],
+      "madeUnchecked": []
+    },
+    "a deployed page sent unchanged is warned about": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          183
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "scannedSha": [
+        [
+          "detail",
+          "3b8cfe385a1c1b2c409a689209f0321090eeeafc2c21fc781d16d340cb67af84"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "import { makeStyles } from '@fluentui/react-components';\nconst useStyles = makeStyles({ root: { borderColor: 'red' } });\nexport default function Detail() { useStyles(); return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [
+        "page \"Detail\" is already deployed, and its source is the one the last build recorded for it, so this build sends it again as it is and goes on. It writes CSS that Griffel drops at runtime, so the page renders without it as it does today: detail.tsx:2:40: `borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor. Deleting a key changes nothing on screen, because Griffel never applied it; writing the longhands (for `all`, the properties you want) makes the style start to render, which changes how the page looks. Edit the page's source to do either (`node scripts/check-griffel-styles.js --file <page.tsx> --existing` lists every one); once the page's source changes, the build holds it to the check and stops on anything the check still reports."
+      ],
+      "madeUnchecked": []
+    },
+    "a deployed page whose source changed halts": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          183
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Detail\" writes CSS that Griffel drops at runtime, so the page would deploy without it — detail.tsx:2:40: `borderColor` is not supported by Griffel: makeStyles drops it at runtime and the page renders without it. Write the longhands instead: borderTopColor, borderRightColor, borderBottomColor, borderLeftColor. Deleting a key changes nothing on screen, because Griffel never applied it; writing the longhands (for `all`, the properties you want) makes the style start to render, which changes how the page looks. Its source changed since the last build recorded for it, so it is held to the check as a new page is; left as it was, it would only be warned about. Fix it in the page's source (`node scripts/check-griffel-styles.js --file <page.tsx> --existing` lists every one), then re-run.",
+        "code": "pages-griffel-shorthand",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      },
+      "scannedSha": [
+        [
+          "detail",
+          "3b8cfe385a1c1b2c409a689209f0321090eeeafc2c21fc781d16d340cb67af84"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "import { makeStyles } from '@fluentui/react-components';\nconst useStyles = makeStyles({ root: { borderColor: 'red' } });\nexport default function Detail() { useStyles(); return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": null
+    },
+    "a changed-only run holds only the pages it uploads": {
+      "calls": [
+        [
+          "files.appSource",
+          "/app",
+          "detail.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/detail.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          50
+        ],
+        [
+          "files.appSource",
+          "/app",
+          "other.tsx"
+        ],
+        [
+          "files.readBytes",
+          "/app/other.tsx"
+        ],
+        [
+          "hash.sha256Hex",
+          182
+        ]
+      ],
+      "warnings": [],
+      "skips": [],
+      "scannedSha": [
+        [
+          "detail",
+          "6847a429e5270b4465cac986a98ba44754622a7dca66149986ae99fca3181935"
+        ],
+        [
+          "other",
+          "c98dd095f261df93420b7d219ede0f28b70c9aef9939b5480fc47b4d94a2af21"
+        ]
+      ],
+      "sourceByKey": [
+        [
+          "detail",
+          "export default function Detail() {  return null; }"
+        ],
+        [
+          "other",
+          "import { makeStyles } from '@fluentui/react-components';\nconst useStyles = makeStyles({ root: { borderColor: 'red' } });\nexport default function Other() { useStyles(); return null; }"
+        ]
+      ],
+      "implemented": [
+        "detail",
+        "other"
+      ],
+      "navTargets": [],
+      "griffelWarnings": [],
+      "madeUnchecked": []
+    }
+  },
+  "create": {
+    "acknowledged: pending record, send, answer": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ]
+      ],
+      "warnings": [],
+      "result": {
+        "pageId": "00000000-0000-4000-8000-0000000000a1",
+        "created": true
+      }
+    },
+    "acknowledged with no workspace: no record": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ]
+      ],
+      "warnings": [],
+      "result": {
+        "pageId": "00000000-0000-4000-8000-0000000000a1",
+        "created": true
+      }
+    },
+    "a create that wrote nothing: record, send, consumed, verdict": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ],
+        [
+          "pageOwnership.completePendingCreations",
+          "/workspace",
+          "contoso_app",
+          [
+            "00000000-0000-4000-8000-0000000000a1"
+          ],
+          "https://contoso.crm.dynamics.com"
+        ],
+        [
+          "pageOwnership.recordPageVerdict",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          {
+            "name": "Detail",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "https://contoso.crm.dynamics.com",
+          {
+            "message": "The page name is taken.",
+            "code": "GENPAGE_NAME_TAKEN",
+            "outcome": "nothing"
+          }
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "The page name is taken.",
+        "code": "GENPAGE_NAME_TAKEN",
+        "outcome": "nothing"
+      }
+    },
+    "a lost answer: record, send, verdict kept": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ],
+        [
+          "pageOwnership.recordPageVerdict",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          {
+            "name": "Detail",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "https://contoso.crm.dynamics.com",
+          {
+            "message": "socket hang up",
+            "code": "CONNECTION_ERROR",
+            "outcome": "unknown"
+          }
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "socket hang up",
+        "code": "CONNECTION_ERROR",
+        "outcome": "unknown"
+      }
+    },
+    "a resumed create that wrote nothing is not consumed": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true,
+            "pageId": "00000000-0000-4000-8000-0000000000b2",
+            "sentBefore": [
+              {
+                "name": "Detail",
+                "sourceSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              }
+            ]
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000b2",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000b2"
+        ],
+        [
+          "pageOwnership.recordPageVerdict",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000b2",
+          {
+            "name": "Detail",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "https://contoso.crm.dynamics.com",
+          {
+            "message": "The page name is taken.",
+            "code": "GENPAGE_NAME_TAKEN",
+            "outcome": "nothing"
+          }
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "The page name is taken.",
+        "code": "GENPAGE_NAME_TAKEN",
+        "outcome": "nothing"
+      }
+    },
+    "a page under the id that no create sent halts as an identity conflict": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page 00000000-0000-4000-8000-0000000000a1 holds what no create under it sent",
+        "code": "pages-identity-conflict",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false,
+        "cause": {
+          "message": "page 00000000-0000-4000-8000-0000000000a1 holds what no create under it sent",
+          "code": "GENPAGE_CREATE_DIVERGED"
+        }
+      }
+    },
+    "a refusal before any send writes no record": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "the page could not be prepared",
+        "outcome": "nothing"
+      }
+    },
+    "a verdict that cannot be recorded is warned about": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "genpage.sent",
+          "00000000-0000-4000-8000-0000000000a1"
+        ],
+        [
+          "pageOwnership.recordPageVerdict",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          {
+            "name": "Detail",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "https://contoso.crm.dynamics.com",
+          {
+            "message": "socket hang up",
+            "code": "CONNECTION_ERROR",
+            "outcome": "unknown"
+          }
+        ]
+      ],
+      "warnings": [
+        "page \"detail\": its create (00000000-0000-4000-8000-0000000000a1) must not be sent again, but its pending record could not say so (disk full); review page 00000000-0000-4000-8000-0000000000a1 before building again"
+      ],
+      "failure": {
+        "name": "Error",
+        "message": "socket hang up",
+        "code": "CONNECTION_ERROR",
+        "outcome": "unknown"
+      }
+    },
+    "a pending record that cannot be written stops the send": {
+      "calls": [
+        [
+          "genpage.create",
+          {
+            "name": "Detail",
+            "content": "export default function Detail() {  return null; }",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "caller": "build",
+            "runtimeEvidence": true
+          }
+        ],
+        [
+          "pageOwnership.recordPagePending",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com",
+          "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        ],
+        [
+          "pageOwnership.recordPageVerdict",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          {
+            "name": "Detail",
+            "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "https://contoso.crm.dynamics.com",
+          {
+            "message": "disk full",
+            "code": null,
+            "outcome": null
+          }
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "Error",
+        "message": "disk full"
+      }
+    }
+  },
+  "receipt": {
+    "written, then the pending record consumed": {
+      "calls": [
+        [
+          "pageOwnership.recordPageCreation",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com"
+        ],
+        [
+          "pageOwnership.completePendingCreations",
+          "/workspace",
+          "contoso_app",
+          [
+            "00000000-0000-4000-8000-0000000000a1"
+          ],
+          "https://contoso.crm.dynamics.com"
+        ]
+      ],
+      "warnings": []
+    },
+    "no workspace: a warning and no receipt": {
+      "calls": [],
+      "warnings": [
+        "page \"Detail\" created as 00000000-0000-4000-8000-0000000000a1, but no workspace was supplied; an off-sitemap retry will require explicit resolution."
+      ]
+    },
+    "a receipt that cannot be saved halts": {
+      "calls": [
+        [
+          "pageOwnership.recordPageCreation",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com"
+        ]
+      ],
+      "warnings": [],
+      "failure": {
+        "name": "BuildHalt",
+        "message": "page \"Detail\" was created as 00000000-0000-4000-8000-0000000000a1, but its local receipt could not be saved (disk full); stopping before manifest or sitemap changes",
+        "code": "pages-creation-receipt-failed",
+        "phase": "pages",
+        "recoverable": false,
+        "retry": "never",
+        "transient": false
+      }
+    },
+    "a pending record that cannot be consumed is warned about": {
+      "calls": [
+        [
+          "pageOwnership.recordPageCreation",
+          "/workspace",
+          "contoso_app",
+          "detail",
+          "00000000-0000-4000-8000-0000000000a1",
+          "Detail",
+          "https://contoso.crm.dynamics.com"
+        ],
+        [
+          "pageOwnership.completePendingCreations",
+          "/workspace",
+          "contoso_app",
+          [
+            "00000000-0000-4000-8000-0000000000a1"
+          ],
+          "https://contoso.crm.dynamics.com"
+        ]
+      ],
+      "warnings": [
+        "page \"Detail\": the record of its create (00000000-0000-4000-8000-0000000000a1) could not be removed after the page was recorded (locked); a later build removes it"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "connector.describe",
+  "order": 190,
+  "module": "connector-describe.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "connector.describe": "on"
+  },
+  "hosting": {
+    "connector.describe": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

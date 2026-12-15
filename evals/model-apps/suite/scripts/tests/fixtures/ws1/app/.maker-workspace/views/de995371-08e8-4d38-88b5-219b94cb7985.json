@@ -1,0 +1,52 @@
+{
+  "id": "de995371-08e8-4d38-88b5-219b94cb7985",
+  "name": "Open Projects",
+  "description": "Projects still running.",
+  "entityLogicalName": "contoso_project",
+  "queryType": 0,
+  "isDefault": false,
+  "columns": [
+    {
+      "name": "contoso_name",
+      "width": 100,
+      "order": 0
+    },
+    {
+      "name": "contoso_priority",
+      "width": 100,
+      "order": 1
+    },
+    {
+      "name": "contoso_stage",
+      "width": 100,
+      "order": 2
+    },
+    {
+      "name": "contoso_due",
+      "width": 100,
+      "order": 3
+    }
+  ],
+  "filters": {
+    "type": "and",
+    "conditions": [
+      {
+        "attribute": "statecode",
+        "operator": "eq",
+        "value": "0"
+      },
+      {
+        "attribute": "contoso_priority",
+        "operator": "eq",
+        "value": "100000002"
+      }
+    ],
+    "groups": []
+  },
+  "sort": [
+    {
+      "attribute": "contoso_name",
+      "descending": false
+    }
+  ]
+}

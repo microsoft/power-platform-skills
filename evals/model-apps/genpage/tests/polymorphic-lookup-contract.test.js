@@ -147,7 +147,7 @@ test('with lookup context a typed path is checked whole; without it the column c
 // foreign evidence, a plural entity set, equal labels, one GUID in two tables), each with the state the normalizer must give it.
 // The trusted helper is the rules.md block itself, transpiled with the TypeScript the plugin vendors and called directly — the
 // fixture's page module is never executed to find out what it means.
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 const FIXTURE_26 = path.join(__dirname, '..', 'fixtures', '26-customer-lookup');
 
 function publishedNormalizer() {

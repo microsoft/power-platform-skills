@@ -15,7 +15,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFileProblems } = require('../../../../plugins/model-apps/scripts/lib/page-file-targets.js');
+const { pageFileProblems } = require('../../../../plugins/model-apps/scripts/host/page-file-targets.js');
 const { currentContract, workflowCalls, isAuth, isDiscovery, authGateProblems, discoveryProblems, refusalProblems, emptyPageListingProblems, isEmptyPageListing, resultObject, isGeneration, isUpload, isMutation } = require('./workflow-evidence.js');
 const { gradeEvidence, isGuid, fileName, artifactText, commandInfo } = require('./evidence-utils.js');
 const { navigationProblems, navTargets } = require('./navigation-contract.js');
@@ -29,16 +29,16 @@ const { preservationProblems } = require('./preservation-contract.js');
 const { columnProblems } = require('./column-contract.js');
 const { escapeRe } = require('./source-evidence.js');
 const evidence = require('./expectation-evidence.js');
-const { blankLiterals } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankLiterals } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { planTargets, sha256 } = require('../../../../plugins/model-apps/scripts/genpage-plan-provenance.js');
 // The gate provision-entities.js puts its input through, so an input the plugin would refuse is never graded as written right.
-const { validateProvisionInput } = require('../../../../plugins/model-apps/scripts/lib/provision-input.js');
+const { validateProvisionInput } = require('../../../../plugins/model-apps/engine/features/tables/provision-input.js');
 // How the plugin reads a choice option: a label (a string or a language map) numbered by its place, or an explicit `{ value, label }`.
-const { normalizeChoiceOptions, CHOICE_VALUE_BASE } = require('../../../../plugins/model-apps/scripts/lib/schema-feature-contract.js');
+const { normalizeChoiceOptions, CHOICE_VALUE_BASE } = require('../../../../plugins/model-apps/engine/features/tables/schema-feature-contract.js');
 const {
   writtenSemanticsProblems, readWrittenSemantics, readPreviewSemantics, requiredContractProblems, compareSemantics, semanticRecord,
   lookupEvidenceProblems, normalizeValue,
-} = require('../../../../plugins/model-apps/scripts/lib/genpage-plan-semantics.js');
+} = require('../../../../plugins/model-apps/scripts/host/genpage-plan-semantics.js');
 
 function fail(reason) { return { status: 'fail', reason }; }
 function pass() { return { status: 'pass', reason: '' }; }
@@ -196,7 +196,7 @@ const REQUIRED_PLAN_SECTIONS = [
 
 const OPTIONAL_PLAN_SECTIONS = new Set(['Assumptions', 'Dataverse Operations', 'Solution Packaging']);
 
-// The codes of the plan's semantic records (plugins/model-apps/scripts/lib/genpage-plan-semantics.js): a present Assumptions
+// The codes of the plan's semantic records (plugins/model-apps/scripts/host/genpage-plan-semantics.js): a present Assumptions
 // section or per-page Data semantics / Lookup metadata block that the reader refuses. Phase 5a routes them like the page rules —
 // a plan that fails one must not reach the builders.
 const SEMANTIC_CODES = ['invalid-assumptions', 'unknown-assumption', 'missing-semantic-source', 'unmatched-requirement-quote', 'invalid-data-semantics', 'invalid-lookup-metadata'];

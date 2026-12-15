@@ -9,37 +9,43 @@ function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..',
 // Same, for a top-level script rather than a lib module. download-model-app.js exports its pure
 // helpers and performs no I/O at require time, so it is safe to load from the offline harness.
 function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', name)); }
+// Same, for a module of the plugin's engine folder, given by its path inside that folder.
+function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
+// Same, for a Node host module (scripts/host), which hands an engine module this process's pieces.
+function pluginHost(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', name)); }
 
-const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
-const { lintAppSpec } = pluginLib('spec-lint.js');
-const { isDeclaredView, compileViewIntent } = pluginLib('view-reconcile.js');
-const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
-const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
-const { subgridSectionIntent, isNonFieldControl } = pluginLib('artifact-intent.js');
-const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginLib('form-subgrid-placement.js');
-const { TIMELINE_CLASS_ID, wantsTimeline } = pluginLib('form-timeline.js');
-const { decodeXmlEntities } = pluginLib('sitemap-pages.js');
-const { schemaFacts } = pluginLib('schema-facts.js');
-const { verifySpec } = pluginLib('verify-spec.js');
-const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginLib('form-order.js');
+const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginHost('app-spec.js');
+const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
+const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
+const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginHost('sdk-build.js');
+const { compileRuleIntent, isDeclaredRule } = pluginHost('rule-settlement.js');
+const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
+const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/form-subgrid-placement.js');
+const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');
+const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
+const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
+const { verifySpec } = pluginHost('verify-spec.js');
+const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('contract/form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.
-const { planTeardown } = pluginLib('sdk-teardown.js');
-const { hydrateSpec } = pluginLib('hydrate-spec.js');
+const { planTeardown } = pluginHost('sdk-teardown.js');
+const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js');
 // entityFromMetadata is the PURE metadata->spec projection the downloader uses for a table's
 // `columns[]`. Grading it here (rather than only in the plugin's unit tests) puts the download
 // side of the round-trip under the same fixture corpus as the build side.
-const { entityFromMetadata, parseDownloadedPages, assignPageKeys } = pluginLib2('download-model-app.js');
-const { unescapePacName } = pluginLib('genpage-sdk.js');
-const { classifyChanges } = pluginLib('classify-changes.js');
-const { annotateContentHashes, pageSourceFileErrors } = pluginLib('content-hash.js');
-const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
+const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServices } = pluginLib2('download-model-app.js');
+// hydrateSpec takes the URL parser a read is handed and has no default: this grades it handed the one a command-line download is.
+const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
+const { unescapePacName } = pluginHost('genpage-sdk.js');
+const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
+const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
+const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginHost('apply-snapshot.js');
 
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also
 // requires this module, so its absence is already a required-plugin load error on current versions.
 let pagerefResolver = null;
-try { pagerefResolver = pluginLib('pageref-resolver.js'); } catch { pagerefResolver = null; }
+try { pagerefResolver = pluginHost('pageref-resolver.js'); } catch { pagerefResolver = null; }
 
 const lc = (s) => String(s || '').toLowerCase();
 
@@ -583,7 +589,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
   // A table's Main form order is part of the spec too (AB#6736948), so each Main form resolves to its
   // OWN id (`form:<name>`) and its formxml carries the <DisplayConditions Order> the build writes, in
-  // the build's order (lib/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
+  // the build's order (engine/contract/form-order.js). Every other lookup keeps the shared 'x' — dashboards resolve
   // through it in the sitemap above. A Main form is named as verify names it: its `name`, else
   // "<entity> form".
   const mainFormName = (f) => f.name || `${f.entity} form`;
@@ -667,7 +673,7 @@ function makeAllPresentReader(spec, formEvidence = null) {
 
 function requiredVerifyChecks(spec, reader) {
   // Verify expects a form order only of the Main forms the build orders, which leaves out a declared form (the shared rule,
-  // formOrderSpecOf in lib/form-order.js), so a table whose only Main form is declared owes no form-order check.
+  // formOrderSpecOf in engine/contract/form-order.js), so a table whose only Main form is declared owes no form-order check.
   const orderSpec = formOrderSpecOf(spec);
   const mains = [...new Set((orderSpec.forms || []).filter(isMainForm).map((f) => lc(f.entity)))];
   const ordered = mains.filter((entity) => plannedMainFormSequence(orderSpec, entity));

@@ -1,0 +1,173 @@
+{
+  "recordedFrom": "f08d1ea16",
+  "rows": [
+    {
+      "from": "scripts/lib/build-writer/entry.js",
+      "module": "scripts/lib/configuration-create-guard.js",
+      "name": "assertConfigurationCreatesClear",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/entry.js",
+      "module": "scripts/lib/command-state-run.js",
+      "name": "commandStateSpecHalt",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "makeRunner",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "reportPartialPush",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "checkLocalizedLabelLanguages",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/ai-app-settings.js",
+      "name": "resolveAppModuleId",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/ai-app-settings.js",
+      "name": "proveAppOverride",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/publication-barrier.js",
+      "name": "describeWithheld",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/command-state-run.js",
+      "name": "createCommandStateRun",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/configuration-build.js",
+      "name": "createConfigurationRuntime",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/configuration-build.js",
+      "name": "sweepPendingConfiguration",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/dashboard-reconcile.js",
+      "name": "dashboardKey",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/push-preview.js",
+      "name": "runPushPreview",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/push-preview.js",
+      "name": "previewItemsFromPlan",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/view-publication-recovery.js",
+      "name": "visit",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/build-writer/run.js",
+      "module": "scripts/lib/configuration-build.js",
+      "name": "carriedConfiguration",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/steps.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "makeEntitySetResolver",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/steps.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "provisionSolution",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/entity-provision.js",
+      "name": "RESET_WORKSPACE",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/creates-passthrough.js",
+      "name": "createPassthroughCreates",
+      "moment": "load",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/workflow-drive.js",
+      "name": "bindWorkflowPort",
+      "moment": "call",
+      "receiver": "module"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/configuration-create-bindings.js",
+      "name": "NOT_FOUND_CODE",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/configuration-protected.js",
+      "name": "createProtectedConfiguration",
+      "moment": "call",
+      "receiver": "bare"
+    },
+    {
+      "from": "scripts/lib/build-writer/run-feature-state.js",
+      "module": "scripts/lib/managed-create-context.js",
+      "name": "protectedConfigurationFor",
+      "moment": "call",
+      "receiver": "module"
+    }
+  ]
+}

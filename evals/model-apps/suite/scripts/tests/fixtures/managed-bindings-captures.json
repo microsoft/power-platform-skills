@@ -1,0 +1,68 @@
+{
+  "table": {
+    "Date.now": {
+      "taken": "open",
+      "receiver": "undefined"
+    },
+    "URL": {
+      "taken": "call",
+      "receiver": "constructed"
+    },
+    "apply-snapshot-store.writeFileAtomic": {
+      "taken": "load",
+      "receiver": "undefined"
+    },
+    "crypto.createHash": {
+      "taken": "call",
+      "receiver": "its module"
+    },
+    "crypto.randomUUID": {
+      "taken": "call",
+      "receiver": "its module"
+    },
+    "fs.lstatSync": {
+      "taken": "call",
+      "receiver": "its module"
+    },
+    "fs.readFileSync": {
+      "taken": "call",
+      "receiver": "its module"
+    },
+    "output-redaction.redactOutput": {
+      "taken": "load",
+      "receiver": "undefined"
+    },
+    "page-ownership-records.environmentFingerprint": {
+      "taken": "load",
+      "receiver": "undefined"
+    },
+    "page-ownership-records.workspaceRoot": {
+      "taken": "load",
+      "receiver": "undefined"
+    },
+    "path.join": {
+      "taken": "call",
+      "receiver": "its module"
+    },
+    "record-lease.withRecordLease": {
+      "taken": "load",
+      "receiver": "undefined"
+    }
+  },
+  "probe": {
+    "withheldRetirement": "refused by the wrapper",
+    "retirementsAfterWithheld": 0,
+    "retiredAt": [
+      "2020-01-01T00:00:00.000Z"
+    ],
+    "receivers": {
+      "environmentFingerprint": [
+        "undefined"
+      ],
+      "workspaceRoot": [
+        "undefined"
+      ]
+    },
+    "replacedReleaseCalls": 0
+  }
+}

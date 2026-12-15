@@ -1,0 +1,434 @@
+{
+ "scenario": "batch-deadlock",
+ "source": {
+  "sha": "334495654e784db6556f45fc1705c2b2632a8e0d",
+  "route": "engine",
+  "note": "the engine route's run on the newer SDK bundle, whose guarded deletes plan the page manifest after the last step (engine/teardown/run-guard.js); earlier runs were the engine route beside the older apply route; each settled call's asRecorded digest dropped, the platform's parts set aside as teardown-socket-scenarios.test.js says"
+ },
+ "run": {
+  "requests": [
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Consistency: Strong",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=content&$filter=name%20eq%20%27contoso_oracleprojects_pagemanifest%27&$top=1",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20%27contoso_oracleprojects%27&$top=1",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(0a7c1e00-0000-4000-8000-000000000001)?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%200a7c1e00-0000-4000-8000-000000000001",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%200a7c1e00-0000-4000-8000-000000000002%20and%20componenttype%20eq%2062",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(0a7c1e00-0000-4000-8000-000000000003)?$select=sitemapid",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%200a7c1e00-0000-4000-8000-000000000003&$top=1",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%200a7c1e00-0000-4000-8000-000000000001",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%200a7c1e00-0000-4000-8000-000000000002%20and%20componenttype%20eq%2062",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype%20eq%2062%20and%20objectid%20eq%200a7c1e00-0000-4000-8000-000000000003",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique%20eq%200a7c1e00-0000-4000-8000-000000000002",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "POST",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+    "body": "--batch_dec0de00-0000-4000-8000-000000000004\r\nContent-Type: multipart/mixed;boundary=changeset_dec0de00-0000-4000-8000-000000000005\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nDELETE https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(0a7c1e00-0000-4000-8000-000000000001) HTTP/1.1\r\nIf-Match: W/\"5001\"\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nDELETE https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(0a7c1e00-0000-4000-8000-000000000003) HTTP/1.1\r\nIf-Match: W/\"6001\"\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005--\r\n--batch_dec0de00-0000-4000-8000-000000000004--\r\n",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Content-Type: multipart/mixed;boundary=batch_dec0de00-0000-4000-8000-000000000004",
+     "Content-Length: 771",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   },
+   {
+    "method": "GET",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20%27contoso_oracleprojects%27&$top=1",
+    "rawHeaders": [
+     "Authorization: Bearer oracle-fake-token-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+     "Accept: application/json",
+     "OData-MaxVersion: 4.0",
+     "OData-Version: 4.0",
+     "Host: contoso.crm.dynamics.com",
+     "Connection: close"
+    ]
+   }
+  ],
+  "calls": [
+   {
+    "ev": "offer",
+    "o": 1,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
+    "headers": [
+     [
+      "Consistency",
+      "string",
+      "Strong"
+     ]
+    ],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 1,
+    "value": {
+     "sha256": "add645300cef9349c02b3fb34a69711cb89631ed08035aaca7010c875ac3f358",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 2,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=content&$filter=name%20eq%20'contoso_oracleprojects_pagemanifest'&$top=1",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 2,
+    "value": {
+     "sha256": "063135dbbe50ad16b1cebc2f4e7f8baf05b5b9ecedfc838b08960783404fbd7d",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 3,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_oracleprojects'&$top=1",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 3,
+    "value": {
+     "sha256": "b7501a9bc98e586bd20ff818997c84bf60f8f4a9a6ba2257a5c4200e5c2be89d",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 4,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(0a7c1e00-0000-4000-8000-000000000001)?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 4,
+    "value": {
+     "sha256": "9b36fd1ac135207c4e41dca4f82c0a5abad80ae50264087641673b31f0885837",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 5,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%200a7c1e00-0000-4000-8000-000000000001",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 5,
+    "value": {
+     "sha256": "badf6005197646d31cc979f7528c43b9cd28ca5e527908da6e991e09bb0a5081",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 6,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%200a7c1e00-0000-4000-8000-000000000002%20and%20componenttype%20eq%2062",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 6,
+    "value": {
+     "sha256": "ef06eb241a89ec62c326050c4d1e4de18c80300060c207d898ff7b3926006203",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 7,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(0a7c1e00-0000-4000-8000-000000000003)?$select=sitemapid",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 7,
+    "value": {
+     "sha256": "b56bc7eb0c245f1b184a9e62b4adbc02d10c563804f31d1403e18fc3719319c2",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 8,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%200a7c1e00-0000-4000-8000-000000000003&$top=1",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 8,
+    "value": {
+     "sha256": "52c8c4c05b46ef220472050a24dd60d0bd0be5c98c2e786f13136e9872f966b4",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 9,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%200a7c1e00-0000-4000-8000-000000000001",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 9,
+    "value": {
+     "sha256": "badf6005197646d31cc979f7528c43b9cd28ca5e527908da6e991e09bb0a5081",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 10,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%200a7c1e00-0000-4000-8000-000000000002%20and%20componenttype%20eq%2062",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 10,
+    "value": {
+     "sha256": "ef06eb241a89ec62c326050c4d1e4de18c80300060c207d898ff7b3926006203",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 11,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype%20eq%2062%20and%20objectid%20eq%200a7c1e00-0000-4000-8000-000000000003",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 11,
+    "value": {
+     "sha256": "6788b8e486de7fbe70505410ef5e44af8ced771af0b2c135b77f0d90c383b61b",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 12,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique%20eq%200a7c1e00-0000-4000-8000-000000000002",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 12,
+    "value": {
+     "sha256": "dcce405c7c2bcb957c3a46809d51e213c1adf12a15105a378a1c28e5b2a6c16a",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 13,
+    "call": "postRaw",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+    "headers": [
+     [
+      "Content-Type",
+      "string",
+      "multipart/mixed;boundary=batch_dec0de00-0000-4000-8000-000000000004"
+     ]
+    ],
+    "body": {
+     "text": "--batch_dec0de00-0000-4000-8000-000000000004\r\nContent-Type: multipart/mixed;boundary=changeset_dec0de00-0000-4000-8000-000000000005\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nDELETE https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(0a7c1e00-0000-4000-8000-000000000001) HTTP/1.1\r\nIf-Match: W/\"5001\"\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nDELETE https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(0a7c1e00-0000-4000-8000-000000000003) HTTP/1.1\r\nIf-Match: W/\"6001\"\r\n\r\n--changeset_dec0de00-0000-4000-8000-000000000005--\r\n--batch_dec0de00-0000-4000-8000-000000000004--\r\n"
+    }
+   },
+   {
+    "ev": "settle",
+    "o": 13,
+    "value": {
+     "sha256": "84a925fff0df9215446ef99ad150b1dfb4f18ee303f28092ec83678152e1df25",
+     "status": 200
+    }
+   },
+   {
+    "ev": "offer",
+    "o": 14,
+    "call": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20'contoso_oracleprojects'&$top=1",
+    "headers": [],
+    "body": null
+   },
+   {
+    "ev": "settle",
+    "o": 14,
+    "value": {
+     "sha256": "b7501a9bc98e586bd20ff818997c84bf60f8f4a9a6ba2257a5c4200e5c2be89d",
+     "status": 200
+    }
+   }
+  ],
+  "stdout": "{\"ok\":false,\"dryRun\":false,\"deleted\":{},\"skipped\":[\"generative pages proven for this app (not attempted — the app was not deleted)\",\"reset default views for contoso_task (drop parent lookups) (not attempted — the app was not deleted)\",\"reset default views for contoso_milestone (drop parent lookups) (not attempted — the app was not deleted)\",\"relationship contoso_project_contoso_task (not attempted — the app was not deleted)\",\"relationship contoso_project_contoso_milestone (not attempted — the app was not deleted)\",\"table contoso_milestone (not attempted — the app was not deleted)\",\"table contoso_task (not attempted — the app was not deleted)\",\"table contoso_project (not attempted — the app was not deleted)\",\"web resource contoso_oracleprojects_icon (generated app icon) (not attempted — the app was not deleted)\",\"solution ContosoOracle (not attempted — the app was not deleted)\",\"web resource contoso_oracleprojects_pagemanifest (page manifest) (not attempted — the app was not deleted)\"],\"errors\":[{\"step\":\"app module \\\"Oracle Projects\\\"\",\"message\":\"HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic delete of app '/appmodules(0a7c1e00-0000-4000-8000-000000000001)' was rolled back: the change set reported HTTP 500\"}]}\n",
+  "stderr": "\n▶ app\n  [1/12] ✗ app module \"Oracle Projects\" — HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic delete of app '/appmodules(0a7c1e00-0000-4000-8000-000000000001)' was rolled back: the change set reported HTTP 500\n\n▶ pages\n  [2/12] ⊘ generative pages proven for this app (not attempted — the app was not deleted)\n\n▶ views\n  [3/12] ⊘ reset default views for contoso_task (drop parent lookups) (not attempted — the app was not deleted)\n  [4/12] ⊘ reset default views for contoso_milestone (drop parent lookups) (not attempted — the app was not deleted)\n\n▶ relationships\n  [5/12] ⊘ relationship contoso_project_contoso_task (not attempted — the app was not deleted)\n  [6/12] ⊘ relationship contoso_project_contoso_milestone (not attempted — the app was not deleted)\n\n▶ tables\n  [7/12] ⊘ table contoso_milestone (not attempted — the app was not deleted)\n  [8/12] ⊘ table contoso_task (not attempted — the app was not deleted)\n  [9/12] ⊘ table contoso_project (not attempted — the app was not deleted)\n\n▶ web-resources\n  [10/12] ⊘ web resource contoso_oracleprojects_icon (generated app icon) (not attempted — the app was not deleted)\n\n▶ solution\n  [11/12] ⊘ solution ContosoOracle (not attempted — the app was not deleted)\n\n▶ web-resources\n  [12/12] ⊘ web resource contoso_oracleprojects_pagemanifest (page manifest) (not attempted — the app was not deleted)\n\n✗ teardown finished with errors — 0 deleted, 0 not found, 1 failed, 11 not attempted (12 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\nOperation completed with 1 error(s); see stdout JSON\n",
+  "status": 1,
+  "signal": null,
+  "workspace": {
+   "apply-snapshot.json": "{\"schema\":3,\"orgId\":null,\"envUrl\":null,\"appUniqueName\":null,\"appId\":null,\"solutionUniqueName\":null,\"generation\":\"dec0de00-0000-4000-8000-000000000006\",\"eligible\":false,\"debt\":[{\"artifactType\":\"app\",\"identity\":\"\",\"reason\":\"teardown-in-progress\"}],\"priorSpec\":null,\"expectedSitemap\":null,\"artifacts\":{},\"teardowns\":[]}"
+  },
+  "temp": {},
+  "home": {},
+  "cancel": []
+ }
+}

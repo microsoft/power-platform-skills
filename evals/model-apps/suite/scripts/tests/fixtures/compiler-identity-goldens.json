@@ -1,0 +1,79 @@
+[
+ {
+  "label": "bundled",
+  "answer": [
+   {
+    "kind": "bundled",
+    "sdkRuntime": "v2",
+    "sdkCoreSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "sdkNodeSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "typescriptVersion": "5.8.3",
+    "typescriptSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   true
+  ],
+  "reads": [
+   "PROVENANCE.v2.json",
+   "typescript/PROVENANCE.json"
+  ]
+ },
+ {
+  "label": "bundled, no adapter hash",
+  "answer": {
+   "threw": "the vendored provenance records no SDK core or adapter hash"
+  },
+  "reads": [
+   "PROVENANCE.v2.json"
+  ]
+ },
+ {
+  "label": "bundled, no compiler hash",
+  "answer": {
+   "threw": "the vendored provenance records no compiler hash"
+  },
+  "reads": [
+   "PROVENANCE.v2.json",
+   "typescript/PROVENANCE.json"
+  ]
+ },
+ {
+  "label": "retired, other request",
+  "answer": [
+   false,
+   false
+  ],
+  "reads": [
+   "PROVENANCE.json",
+   "typescript/PROVENANCE.json"
+  ]
+ },
+ {
+  "label": "retired, no v1 provenance",
+  "answer": false,
+  "reads": [
+   "PROVENANCE.json"
+  ]
+ },
+ {
+  "label": "retired, bad request",
+  "answer": false,
+  "reads": [
+   "PROVENANCE.json",
+   "typescript/PROVENANCE.json"
+  ]
+ },
+ {
+  "label": "retired record",
+  "answer": {
+   "name": "Error",
+   "message": "the record of turn 6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63 is not a complete turn record (it was bound when the retired v1 SDK compiled pages, and that compiler no longer compiles them). This turn record cannot establish the complete original request. Nothing was changed by this attempt. Keep the record and inspect the page and any unfinished create before starting a new approved edit with a new turn ID. Do not use a new ID merely to retry an unresolved create.",
+   "code": "GENPAGE_TURN_STATE_INCOMPLETE",
+   "keys": [
+    "code",
+    "outcome",
+    "transient",
+    "turnId"
+   ]
+  }
+ }
+]

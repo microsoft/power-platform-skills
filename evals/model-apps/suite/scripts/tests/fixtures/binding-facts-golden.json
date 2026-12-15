@@ -1,0 +1,1881 @@
+{
+  "facts": {
+    "classifyPersisted": [
+      {
+        "name": "no unit",
+        "value": {
+          "kind": "settled",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "an empty unit",
+        "value": {
+          "kind": "settled",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "a corrupt group",
+        "value": {
+          "kind": "corrupt",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": [
+              "a0000000-0000-4000-8000-0000000000aa"
+            ]
+          }
+        }
+      },
+      {
+        "name": "a corrupt group with an uncertain effect",
+        "value": {
+          "kind": "corrupt",
+          "targets": {
+            "scopes": [],
+            "ids": [
+              "b1"
+            ]
+          }
+        }
+      },
+      {
+        "name": "an effect dispatching",
+        "value": {
+          "kind": "uncertain",
+          "targets": {
+            "scopes": [],
+            "ids": [
+              "b0",
+              "b1"
+            ]
+          },
+          "token": "t-1"
+        }
+      },
+      {
+        "name": "an effect unconfirmed",
+        "value": {
+          "kind": "uncertain",
+          "targets": {
+            "scopes": [],
+            "ids": [
+              "b2"
+            ]
+          },
+          "token": "t-2"
+        }
+      },
+      {
+        "name": "an effect unconfirmed with no dispatch token",
+        "value": {
+          "kind": "uncertain",
+          "targets": {
+            "scopes": [],
+            "ids": [
+              "b2"
+            ]
+          }
+        }
+      },
+      {
+        "name": "a group publication dispatching",
+        "value": {
+          "kind": "uncertain",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": []
+          },
+          "token": "p-1"
+        }
+      },
+      {
+        "name": "a group publication unconfirmed under an attempt",
+        "value": {
+          "kind": "uncertain",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": []
+          },
+          "token": "p-2"
+        }
+      },
+      {
+        "name": "an attempt pending",
+        "value": {
+          "kind": "hold",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              },
+              {
+                "type": "table",
+                "table": "account"
+              },
+              {
+                "type": "dashboard",
+                "id": "D0000000-0000-4000-8000-00000000000D"
+              }
+            ],
+            "ids": [
+              "c0000000-0000-4000-8000-0000000000cc"
+            ]
+          },
+          "token": "A-3"
+        }
+      },
+      {
+        "name": "an attempt pending over an owed group",
+        "value": {
+          "kind": "hold",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": []
+          },
+          "token": "A-4"
+        }
+      },
+      {
+        "name": "an attempt whose known scopes are no list",
+        "value": {
+          "kind": "hold",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          },
+          "token": "A-5"
+        }
+      },
+      {
+        "name": "an owed group",
+        "value": {
+          "kind": "eligible",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": [
+              "e0000000-0000-4000-8000-0000000000ee"
+            ]
+          }
+        }
+      },
+      {
+        "name": "a confirmed group",
+        "value": {
+          "kind": "settled",
+          "targets": {
+            "scopes": [
+              {
+                "type": "table",
+                "table": "contoso_item"
+              }
+            ],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "a group that owes nothing",
+        "value": {
+          "kind": "settled",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "a group with no publication",
+        "value": {
+          "kind": "settled",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "a dashboard: its ids are its scopes",
+        "value": {
+          "kind": "hold",
+          "targets": {
+            "scopes": [
+              {
+                "type": "dashboard",
+                "id": "D0000000-0000-4000-8000-00000000000D"
+              },
+              {
+                "type": "dashboard",
+                "id": "d0000000-0000-4000-8000-00000000000d"
+              },
+              {
+                "type": "dashboard",
+                "id": "f0000000-0000-4000-8000-0000000000ff"
+              }
+            ],
+            "ids": [
+              "d0000000-0000-4000-8000-00000000000d",
+              "f0000000-0000-4000-8000-0000000000ff"
+            ]
+          },
+          "token": "A-6"
+        }
+      },
+      {
+        "name": "a dashboard with no rows",
+        "value": {
+          "kind": "eligible",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "pieces that are no objects",
+        "value": {
+          "kind": "hold",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "a group publication with a scope that is no object",
+        "value": {
+          "kind": "eligible",
+          "targets": {
+            "scopes": [],
+            "ids": []
+          }
+        }
+      },
+      {
+        "name": "an effect that is null",
+        "threw": {
+          "name": "TypeError",
+          "code": null,
+          "message": null
+        }
+      },
+      {
+        "name": "effects that are no list",
+        "threw": {
+          "name": "TypeError",
+          "code": null,
+          "message": null
+        }
+      }
+    ],
+    "attemptProvenUnsent": [
+      {
+        "name": "no attempt",
+        "value": false
+      },
+      {
+        "name": "a sending attempt, nothing counted",
+        "value": true
+      },
+      {
+        "name": "no effects list",
+        "value": true
+      },
+      {
+        "name": "prepared, not sending",
+        "value": false
+      },
+      {
+        "name": "saved",
+        "value": false
+      },
+      {
+        "name": "no expected proof",
+        "value": false
+      },
+      {
+        "name": "a root acknowledged",
+        "value": false
+      },
+      {
+        "name": "a save observed",
+        "value": false
+      },
+      {
+        "name": "a dashboard create acknowledged",
+        "value": false
+      },
+      {
+        "name": "a dashboard create dispatched, not acknowledged",
+        "value": true
+      },
+      {
+        "name": "no send window",
+        "value": false
+      },
+      {
+        "name": "a mutation possibly applied",
+        "value": false
+      },
+      {
+        "name": "a window whose count is no number",
+        "value": false
+      },
+      {
+        "name": "a row dispatched",
+        "value": false
+      },
+      {
+        "name": "a row effect dispatched",
+        "value": false
+      },
+      {
+        "name": "a row protocol, nothing dispatched",
+        "value": true
+      },
+      {
+        "name": "an owned effect unsent",
+        "value": true
+      },
+      {
+        "name": "an owned effect fulfilled",
+        "value": true
+      },
+      {
+        "name": "an owned effect unsent with a dispatch token",
+        "value": false
+      },
+      {
+        "name": "an owned effect dispatching",
+        "value": false
+      },
+      {
+        "name": "an owned effect confirmed",
+        "value": false
+      },
+      {
+        "name": "another attempt's effect dispatching",
+        "value": true
+      }
+    ],
+    "resumableCreate": [
+      {
+        "name": "a committed group",
+        "value": false
+      },
+      {
+        "name": "no attempt",
+        "value": false
+      },
+      {
+        "name": "a base generation",
+        "value": false
+      },
+      {
+        "name": "no expected proof",
+        "value": false
+      },
+      {
+        "name": "a base proof",
+        "value": false
+      },
+      {
+        "name": "a base observation",
+        "value": false
+      },
+      {
+        "name": "an undefined base proof",
+        "value": false
+      },
+      {
+        "name": "not sending",
+        "value": false
+      },
+      {
+        "name": "a root acknowledged",
+        "value": false
+      },
+      {
+        "name": "a save observed",
+        "value": false
+      },
+      {
+        "name": "a create, nothing else",
+        "value": true
+      },
+      {
+        "name": "an owned create unsent",
+        "value": true
+      },
+      {
+        "name": "an owned body effect",
+        "value": false
+      },
+      {
+        "name": "an owned create dispatched",
+        "value": false
+      },
+      {
+        "name": "an owned create fulfilled",
+        "value": false
+      },
+      {
+        "name": "another attempt's body effect",
+        "value": true
+      }
+    ],
+    "rootCreateAcknowledged": [
+      {
+        "name": "no attempt",
+        "value": false
+      },
+      {
+        "name": "no expected proof",
+        "value": false
+      },
+      {
+        "name": "an edit of an existing row",
+        "value": false
+      },
+      {
+        "name": "a create acknowledged",
+        "value": true
+      },
+      {
+        "name": "a create acknowledged on its save",
+        "value": true
+      },
+      {
+        "name": "a save with no acknowledgement",
+        "value": false
+      },
+      {
+        "name": "a receipted dashboard create",
+        "value": true
+      },
+      {
+        "name": "a receipt on a form",
+        "value": false
+      },
+      {
+        "name": "a receipt not acknowledged",
+        "value": false
+      },
+      {
+        "name": "a receipt with no dispatch",
+        "value": false
+      },
+      {
+        "name": "a receipt that is no object",
+        "value": false
+      },
+      {
+        "name": "a receipt over a committed base",
+        "value": false
+      },
+      {
+        "name": "a receipt with a base proof",
+        "value": false
+      },
+      {
+        "name": "a receipt of another root",
+        "value": false
+      },
+      {
+        "name": "a receipt of an earlier send epoch",
+        "value": false
+      },
+      {
+        "name": "a receipt with no send window",
+        "value": false
+      }
+    ],
+    "dashboardCreateAcknowledged": [
+      {
+        "name": "no attempt",
+        "value": false
+      },
+      {
+        "name": "no expected proof",
+        "value": false
+      },
+      {
+        "name": "an edit of an existing row",
+        "value": false
+      },
+      {
+        "name": "a create acknowledged",
+        "value": false
+      },
+      {
+        "name": "a create acknowledged on its save",
+        "value": false
+      },
+      {
+        "name": "a save with no acknowledgement",
+        "value": false
+      },
+      {
+        "name": "a receipted dashboard create",
+        "value": true
+      },
+      {
+        "name": "a receipt on a form",
+        "value": false
+      },
+      {
+        "name": "a receipt not acknowledged",
+        "value": false
+      },
+      {
+        "name": "a receipt with no dispatch",
+        "value": false
+      },
+      {
+        "name": "a receipt that is no object",
+        "value": false
+      },
+      {
+        "name": "a receipt over a committed base",
+        "value": false
+      },
+      {
+        "name": "a receipt with a base proof",
+        "value": false
+      },
+      {
+        "name": "a receipt of another root",
+        "value": false
+      },
+      {
+        "name": "a receipt of an earlier send epoch",
+        "value": false
+      },
+      {
+        "name": "a receipt with no send window",
+        "value": false
+      }
+    ],
+    "dashboardCreateResumable": [
+      {
+        "name": "a receipted create, nothing open",
+        "value": true
+      },
+      {
+        "name": "a committed group",
+        "value": false
+      },
+      {
+        "name": "no attempt",
+        "value": false
+      },
+      {
+        "name": "not sending",
+        "value": false
+      },
+      {
+        "name": "a save observed",
+        "value": false
+      },
+      {
+        "name": "a root acknowledged",
+        "value": false
+      },
+      {
+        "name": "no receipt",
+        "value": false
+      },
+      {
+        "name": "the create's own effect confirmed",
+        "value": true
+      },
+      {
+        "name": "an owned effect fulfilled",
+        "value": true
+      },
+      {
+        "name": "an owned effect still unsent",
+        "value": false
+      },
+      {
+        "name": "another attempt's effect unsent",
+        "value": true
+      }
+    ],
+    "publication": [
+      {
+        "name": "a table",
+        "approval": {
+          "value": "publication-risk:table:contoso_item/0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "remedy": {
+          "value": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:contoso_item and accept the risk of dispatch 0f8fad5b-d9cb-469f-a165-70867728950e with the approval \"publication-risk:table:contoso_item/0f8fad5b-d9cb-469f-a165-70867728950e\" (acceptUncertainPublication)"
+        },
+        "blocked": {
+          "value": {
+            "dispatchToken": "0f8fad5b-d9cb-469f-a165-70867728950e",
+            "approval": "publication-risk:table:contoso_item/0f8fad5b-d9cb-469f-a165-70867728950e",
+            "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:contoso_item and accept the risk of dispatch 0f8fad5b-d9cb-469f-a165-70867728950e with the approval \"publication-risk:table:contoso_item/0f8fad5b-d9cb-469f-a165-70867728950e\" (acceptUncertainPublication)"
+          }
+        }
+      },
+      {
+        "name": "a dashboard",
+        "approval": {
+          "value": "publication-risk:dashboard:D0000000-0000-4000-8000-00000000000D/0f8fad5b-d9cb-469f-a165-70867728950e"
+        },
+        "remedy": {
+          "value": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:D0000000-0000-4000-8000-00000000000D and accept the risk of dispatch 0f8fad5b-d9cb-469f-a165-70867728950e with the approval \"publication-risk:dashboard:D0000000-0000-4000-8000-00000000000D/0f8fad5b-d9cb-469f-a165-70867728950e\" (acceptUncertainPublication)"
+        },
+        "blocked": {
+          "value": {
+            "dispatchToken": "0f8fad5b-d9cb-469f-a165-70867728950e",
+            "approval": "publication-risk:dashboard:D0000000-0000-4000-8000-00000000000D/0f8fad5b-d9cb-469f-a165-70867728950e",
+            "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:D0000000-0000-4000-8000-00000000000D and accept the risk of dispatch 0f8fad5b-d9cb-469f-a165-70867728950e with the approval \"publication-risk:dashboard:D0000000-0000-4000-8000-00000000000D/0f8fad5b-d9cb-469f-a165-70867728950e\" (acceptUncertainPublication)"
+          }
+        }
+      },
+      {
+        "name": "a table with no dispatch token",
+        "approval": {
+          "value": "publication-risk:table:contoso_item/undefined"
+        },
+        "remedy": {
+          "value": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:contoso_item and accept the risk of dispatch undefined with the approval \"publication-risk:table:contoso_item/undefined\" (acceptUncertainPublication)"
+        },
+        "blocked": {
+          "value": {
+            "approval": "publication-risk:table:contoso_item/undefined",
+            "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on table:contoso_item and accept the risk of dispatch undefined with the approval \"publication-risk:table:contoso_item/undefined\" (acceptUncertainPublication)"
+          }
+        }
+      },
+      {
+        "name": "a scope with no type",
+        "approval": {
+          "value": "publication-risk:dashboard:x/d"
+        },
+        "remedy": {
+          "value": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:x and accept the risk of dispatch d with the approval \"publication-risk:dashboard:x/d\" (acceptUncertainPublication)"
+        },
+        "blocked": {
+          "value": {
+            "dispatchToken": "d",
+            "approval": "publication-risk:dashboard:x/d",
+            "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:x and accept the risk of dispatch d with the approval \"publication-risk:dashboard:x/d\" (acceptUncertainPublication)"
+          }
+        }
+      },
+      {
+        "name": "a scope of another type",
+        "approval": {
+          "value": "publication-risk:dashboard:v/d"
+        },
+        "remedy": {
+          "value": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:v and accept the risk of dispatch d with the approval \"publication-risk:dashboard:v/d\" (acceptUncertainPublication)"
+        },
+        "blocked": {
+          "value": {
+            "dispatchToken": "d",
+            "approval": "publication-risk:dashboard:v/d",
+            "remedy": "it settles when a fresh read shows a layer that publish changed; if none can, check what is live on dashboard:v and accept the risk of dispatch d with the approval \"publication-risk:dashboard:v/d\" (acceptUncertainPublication)"
+          }
+        }
+      },
+      {
+        "name": "no scope",
+        "approval": {
+          "threw": {
+            "name": "TypeError",
+            "code": null,
+            "message": null
+          }
+        },
+        "remedy": {
+          "threw": {
+            "name": "TypeError",
+            "code": null,
+            "message": null
+          }
+        },
+        "blocked": {
+          "threw": {
+            "name": "TypeError",
+            "code": null,
+            "message": null
+          }
+        }
+      }
+    ],
+    "checkDeclaration": [
+      {
+        "name": "a form declaration",
+        "value": {
+          "name": "Main",
+          "tabs": [
+            {
+              "label": "Général 日本 😀",
+              "columns": [
+                1,
+                2.5,
+                true,
+                null
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "a dashboard declaration",
+        "value": {
+          "tiles": [
+            {
+              "url": "https://contoso.com/a?b=1#c"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a rule declaration",
+        "value": {
+          "conditions": []
+        }
+      },
+      {
+        "name": "a process flow declaration",
+        "value": {
+          "stages": []
+        }
+      },
+      {
+        "name": "a view keeps no declaration",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed view \"k\" is refused: the declaration: has no place in a view group",
+          "cause": "the declaration: has no place in a view group"
+        }
+      },
+      {
+        "name": "a chart keeps no declaration",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed chart \"k\" is refused: the declaration: has no place in a chart group",
+          "cause": "the declaration: has no place in a chart group"
+        }
+      },
+      {
+        "name": "a row family keeps no declaration",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed environmentVariable \"k\" is refused: the declaration: has no place in a environmentVariable group",
+          "cause": "the declaration: has no place in a environmentVariable group"
+        }
+      },
+      {
+        "name": "an unknown family",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed bogus \"k\" is refused: the declaration: has no place in a bogus group",
+          "cause": "the declaration: has no place in a bogus group"
+        }
+      },
+      {
+        "name": "a list",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is not a plain object",
+          "cause": "the declaration: is not a plain object"
+        }
+      },
+      {
+        "name": "null",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is not a plain object",
+          "cause": "the declaration: is not a plain object"
+        }
+      },
+      {
+        "name": "a string",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is not a plain object",
+          "cause": "the declaration: is not a plain object"
+        }
+      },
+      {
+        "name": "a class instance",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is not a plain object",
+          "cause": "the declaration: is not a plain object"
+        }
+      },
+      {
+        "name": "a nested class instance",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a value JSON cannot keep",
+          "cause": "the declaration.a: holds a value JSON cannot keep"
+        }
+      },
+      {
+        "name": "a null-prototype object",
+        "value": {
+          "a": 1
+        }
+      },
+      {
+        "name": "nested 33 deep",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n: is nested deeper than 32",
+          "cause": "the declaration.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n: is nested deeper than 32"
+        }
+      },
+      {
+        "name": "nested 32 deep",
+        "value": {
+          "n": {
+            "n": {
+              "n": {
+                "n": {
+                  "n": {
+                    "n": {
+                      "n": {
+                        "n": {
+                          "n": {
+                            "n": {
+                              "n": {
+                                "n": {
+                                  "n": {
+                                    "n": {
+                                      "n": {
+                                        "n": {
+                                          "n": {
+                                            "n": {
+                                              "n": {
+                                                "n": {
+                                                  "n": {
+                                                    "n": {
+                                                      "n": {
+                                                        "n": {
+                                                          "n": {
+                                                            "n": {
+                                                              "n": {
+                                                                "n": {
+                                                                  "n": {
+                                                                    "n": {
+                                                                      "n": {
+                                                                        "leaf": "x"
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "an accessor",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: has \"name\", which is not plain data",
+          "cause": "the declaration: has \"name\", which is not plain data"
+        }
+      },
+      {
+        "name": "a hidden property",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: has \"name\", which is not plain data",
+          "cause": "the declaration: has \"name\", which is not plain data"
+        }
+      },
+      {
+        "name": "a symbol key",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: has a symbol key",
+          "cause": "the declaration: has a symbol key"
+        }
+      },
+      {
+        "name": "a hole",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: has \"1\", which is not plain data",
+          "cause": "the declaration.a: has \"1\", which is not plain data"
+        }
+      },
+      {
+        "name": "an extra list property",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: has a property that is not an item",
+          "cause": "the declaration.a: has a property that is not an item"
+        }
+      },
+      {
+        "name": "a __proto__ key",
+        "value": {
+          "__proto__": {
+            "polluted": true
+          },
+          "name": "x"
+        }
+      },
+      {
+        "name": "an infinite number",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a value JSON cannot keep",
+          "cause": "the declaration.a: holds a value JSON cannot keep"
+        }
+      },
+      {
+        "name": "NaN",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a value JSON cannot keep",
+          "cause": "the declaration.a: holds a value JSON cannot keep"
+        }
+      },
+      {
+        "name": "undefined",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a value JSON cannot keep",
+          "cause": "the declaration.a: holds a value JSON cannot keep"
+        }
+      },
+      {
+        "name": "a function",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a value JSON cannot keep",
+          "cause": "the declaration.a: holds a value JSON cannot keep"
+        }
+      },
+      {
+        "name": "a JWT",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a token",
+          "cause": "the declaration.a: holds a token"
+        }
+      },
+      {
+        "name": "a JWT as a key",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration (a key): holds a token",
+          "cause": "the declaration (a key): holds a token"
+        }
+      },
+      {
+        "name": "a URL with credentials",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous",
+          "cause": "the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous"
+        }
+      },
+      {
+        "name": "a URL with credentials split by a newline",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous",
+          "cause": "the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous"
+        }
+      },
+      {
+        "name": "a bare link before an address",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous",
+          "cause": "the declaration.a: holds a URL with credentials, or a URL whose end is ambiguous"
+        }
+      },
+      {
+        "name": "a bare link ended by a slash",
+        "value": {
+          "a": "Visit https://contoso.com/ or write to sales@contoso.com"
+        }
+      },
+      {
+        "name": "a bracketed link before an address",
+        "value": {
+          "a": "[help](https://contoso.com) sales@contoso.com"
+        }
+      },
+      {
+        "name": "an @ with nothing after it",
+        "value": {
+          "a": "https://contoso.com @ x"
+        }
+      },
+      {
+        "name": "a secret parameter",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a secret",
+          "cause": "the declaration.a: holds a secret"
+        }
+      },
+      {
+        "name": "an encoded secret parameter",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a secret",
+          "cause": "the declaration.a: holds a secret"
+        }
+      },
+      {
+        "name": "a parameter encoded twice",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a parameter whose name is encoded more than once",
+          "cause": "the declaration.a: holds a parameter whose name is encoded more than once"
+        }
+      },
+      {
+        "name": "a parameter that does not decode",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a parameter whose name does not decode",
+          "cause": "the declaration.a: holds a parameter whose name does not decode"
+        }
+      },
+      {
+        "name": "a connection secret",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a secret",
+          "cause": "the declaration.a: holds a secret"
+        }
+      },
+      {
+        "name": "a private key",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a private key",
+          "cause": "the declaration.a: holds a private key"
+        }
+      },
+      {
+        "name": "a service document",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration.a: holds a service document",
+          "cause": "the declaration.a: holds a service document"
+        }
+      },
+      {
+        "name": "a token this process obtained",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: holds an access token this process obtained",
+          "cause": "the declaration: holds an access token this process obtained"
+        }
+      },
+      {
+        "name": "three-byte text under the limit",
+        "value": {
+          "jsonLength": 349530
+        }
+      },
+      {
+        "name": "three-byte text at the limit",
+        "value": {
+          "jsonLength": 349532
+        }
+      },
+      {
+        "name": "three-byte text one byte past the limit",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is 1048577 bytes, more than 1048576",
+          "cause": "the declaration: is 1048577 bytes, more than 1048576"
+        }
+      },
+      {
+        "name": "four-byte text past the limit",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is 1048581 bytes, more than 1048576",
+          "cause": "the declaration: is 1048581 bytes, more than 1048576"
+        }
+      },
+      {
+        "name": "four-byte text at the limit",
+        "value": {
+          "jsonLength": 524292
+        }
+      },
+      {
+        "name": "lone surrogates near the limit",
+        "value": {
+          "jsonLength": 1048576
+        }
+      },
+      {
+        "name": "lone surrogates past the limit",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is 1048580 bytes, more than 1048576",
+          "cause": "the declaration: is 1048580 bytes, more than 1048576"
+        }
+      },
+      {
+        "name": "lone surrogate keys",
+        "value": {
+          "\ud800k": "a\udc00"
+        }
+      },
+      {
+        "name": "two-byte text past the limit",
+        "threw": {
+          "name": "Error",
+          "code": "managed-declaration-refused",
+          "message": "the declaration of the managed form \"k\" is refused: the declaration: is 1048577 bytes, more than 1048576",
+          "cause": "the declaration: is 1048577 bytes, more than 1048576"
+        }
+      }
+    ],
+    "checkCompletionBytes": [
+      {
+        "args": [
+          null
+        ],
+        "value": null
+      },
+      {
+        "args": [
+          0
+        ],
+        "value": 0
+      },
+      {
+        "args": [
+          1
+        ],
+        "value": 1
+      },
+      {
+        "args": [
+          262144
+        ],
+        "value": 262144
+      },
+      {
+        "args": [
+          8388608
+        ],
+        "value": 8388608
+      },
+      {
+        "args": [
+          8388609
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          -1
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          1.5
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          "5"
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          "NaN"
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          null
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          9007199254740992
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      },
+      {
+        "args": [
+          8388609,
+          "the plan's completionBytes"
+        ],
+        "threw": {
+          "name": "Error",
+          "code": "managed-not-settled",
+          "message": "the plan's completionBytes is the bytes the attempt's completion may add, a whole number up to 8388608"
+        }
+      }
+    ]
+  },
+  "publish": [
+    {
+      "name": "no answer",
+      "value": false
+    },
+    {
+      "name": "null",
+      "value": false
+    },
+    {
+      "name": "an empty answer",
+      "value": false
+    },
+    {
+      "name": "shipped, with no publish",
+      "value": false
+    },
+    {
+      "name": "a publish that is null",
+      "value": false
+    },
+    {
+      "name": "a publish that is a string",
+      "value": false
+    },
+    {
+      "name": "a publish that is a list",
+      "value": false
+    },
+    {
+      "name": "a string answer",
+      "value": false
+    },
+    {
+      "name": "kind submitted",
+      "value": true
+    },
+    {
+      "name": "kind submitted, shipped",
+      "value": true
+    },
+    {
+      "name": "kind submitted, not shipped",
+      "value": true
+    },
+    {
+      "name": "kind verified",
+      "value": true
+    },
+    {
+      "name": "kind verified, shipped",
+      "value": true
+    },
+    {
+      "name": "kind verified, not shipped",
+      "value": true
+    },
+    {
+      "name": "kind unverifiable",
+      "value": true
+    },
+    {
+      "name": "kind unverifiable, shipped",
+      "value": true
+    },
+    {
+      "name": "kind unverifiable, not shipped",
+      "value": true
+    },
+    {
+      "name": "kind failed",
+      "value": false
+    },
+    {
+      "name": "kind failed, shipped",
+      "value": false
+    },
+    {
+      "name": "kind failed, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind notApplicable",
+      "value": false
+    },
+    {
+      "name": "kind notApplicable, shipped",
+      "value": false
+    },
+    {
+      "name": "kind notApplicable, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind none",
+      "value": false
+    },
+    {
+      "name": "kind none, shipped",
+      "value": false
+    },
+    {
+      "name": "kind none, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind notRequested",
+      "value": false
+    },
+    {
+      "name": "kind notRequested, shipped",
+      "value": false
+    },
+    {
+      "name": "kind notRequested, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind Verified",
+      "value": false
+    },
+    {
+      "name": "kind Verified, shipped",
+      "value": false
+    },
+    {
+      "name": "kind Verified, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind other",
+      "value": false
+    },
+    {
+      "name": "kind other, shipped",
+      "value": false
+    },
+    {
+      "name": "kind other, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind undefined",
+      "value": false
+    },
+    {
+      "name": "kind undefined, shipped",
+      "value": false
+    },
+    {
+      "name": "kind undefined, not shipped",
+      "value": false
+    },
+    {
+      "name": "kind null",
+      "value": false
+    },
+    {
+      "name": "kind null, shipped",
+      "value": false
+    },
+    {
+      "name": "kind null, not shipped",
+      "value": false
+    }
+  ],
+  "boundRunner": {
+    "carriers": [
+      {
+        "name": "no runners",
+        "same": false,
+        "frozen": true,
+        "withHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "typed-stop",
+            "message": "form main stopped",
+            "halted": "forms"
+          }
+        },
+        "haltReturnsNothing": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        },
+        "noHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        },
+        "noArgs": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        }
+      },
+      {
+        "name": "runners that are no function",
+        "same": false,
+        "frozen": true,
+        "withHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "typed-stop",
+            "message": "form main stopped",
+            "halted": "forms"
+          }
+        },
+        "haltReturnsNothing": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        },
+        "noHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        },
+        "noArgs": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it hands no managed runners"
+          }
+        }
+      },
+      {
+        "name": "runners that throw",
+        "same": false,
+        "frozen": true,
+        "withHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "typed-stop",
+            "message": "form main stopped",
+            "halted": "forms"
+          }
+        },
+        "haltReturnsNothing": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+            "cause": "lease ended"
+          }
+        },
+        "noHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+            "cause": "lease ended"
+          }
+        },
+        "noArgs": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+            "cause": "lease ended"
+          }
+        }
+      },
+      {
+        "name": "runners that answer nothing",
+        "same": false,
+        "frozen": true,
+        "withHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "typed-stop",
+            "message": "form main stopped",
+            "halted": "forms"
+          }
+        },
+        "haltReturnsNothing": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        },
+        "noHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        },
+        "noArgs": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        }
+      },
+      {
+        "name": "runners that answer no function",
+        "same": false,
+        "frozen": true,
+        "withHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "typed-stop",
+            "message": "form main stopped",
+            "halted": "forms"
+          }
+        },
+        "haltReturnsNothing": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        },
+        "noHalt": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        },
+        "noArgs": {
+          "threw": {
+            "name": "Error",
+            "code": "not-composed",
+            "message": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base"
+          }
+        }
+      },
+      {
+        "name": "runners that answer a runner",
+        "same": true,
+        "frozen": false,
+        "withHalt": {
+          "value": "ran"
+        },
+        "haltReturnsNothing": {
+          "value": "ran"
+        },
+        "noHalt": {
+          "value": "ran"
+        },
+        "noArgs": {
+          "value": "ran"
+        }
+      }
+    ],
+    "halts": [
+      {
+        "phase": "forms",
+        "label": "form main",
+        "code": "not-composed",
+        "cause": "the build's managed lifecycle is incomplete: it hands no managed runners",
+        "causeCode": "not-composed",
+        "causeOf": null
+      },
+      {
+        "phase": "forms",
+        "label": "form main",
+        "code": "not-composed",
+        "cause": "the build's managed lifecycle is incomplete: it hands no managed runners",
+        "causeCode": "not-composed",
+        "causeOf": null
+      },
+      {
+        "phase": "forms",
+        "label": "form main",
+        "code": "not-composed",
+        "cause": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+        "causeCode": "not-composed",
+        "causeOf": "lease ended"
+      },
+      {
+        "phase": "forms",
+        "label": "form main",
+        "code": "not-composed",
+        "cause": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+        "causeCode": "not-composed",
+        "causeOf": null
+      },
+      {
+        "phase": "forms",
+        "label": "form main",
+        "code": "not-composed",
+        "cause": "the build's managed lifecycle is incomplete: it answers no managed runner for the 'form' base",
+        "causeCode": "not-composed",
+        "causeOf": null
+      }
+    ]
+  },
+  "workflowPort": [
+    {
+      "name": "bound",
+      "bind": {
+        "value": true
+      },
+      "bound": {
+        "value": true
+      }
+    },
+    {
+      "name": "the family off",
+      "bind": {
+        "value": false
+      },
+      "bound": {
+        "value": false
+      }
+    },
+    {
+      "name": "an answer that is no boolean",
+      "bind": {
+        "value": "yes"
+      },
+      "bound": {
+        "value": false
+      }
+    },
+    {
+      "name": "a bind that throws",
+      "bind": {
+        "threw": {
+          "name": "BuildHalt",
+          "message": "the build's workflow port cannot bind the managed binding store its owner latched (nothing latched), so a workflow write that store holds or a declared rule or flow would make cannot be screened; nothing was sent",
+          "phase": "preflight",
+          "code": "workflow-state-path-unavailable",
+          "recoverable": false,
+          "retry": "never",
+          "transient": false,
+          "cause": "Error"
+        }
+      },
+      "bound": {
+        "value": false
+      }
+    },
+    {
+      "name": "a bind that throws no error",
+      "bind": {
+        "threw": {
+          "name": "BuildHalt",
+          "message": "the build's workflow port cannot bind the managed binding store its owner latched (undefined), so a workflow write that store holds or a declared rule or flow would make cannot be screened; nothing was sent",
+          "phase": "preflight",
+          "code": "workflow-state-path-unavailable",
+          "recoverable": false,
+          "retry": "never",
+          "transient": false,
+          "cause": "lease over"
+        }
+      },
+      "bound": {
+        "value": false
+      }
+    },
+    {
+      "name": "no bind",
+      "bind": {
+        "threw": {
+          "name": "BuildHalt",
+          "message": "the build's workflow port cannot bind the managed binding store its owner latched (port.bindStore is not a function), so a workflow write that store holds or a declared rule or flow would make cannot be screened; nothing was sent",
+          "phase": "preflight",
+          "code": "workflow-state-path-unavailable",
+          "recoverable": false,
+          "retry": "never",
+          "transient": false,
+          "cause": "TypeError"
+        }
+      },
+      "bound": {
+        "value": false
+      }
+    },
+    {
+      "name": "no port",
+      "bind": {
+        "threw": {
+          "name": "BuildHalt",
+          "message": "the build's workflow port cannot bind the managed binding store its owner latched (Cannot read properties of null (reading 'bindStore')), so a workflow write that store holds or a declared rule or flow would make cannot be screened; nothing was sent",
+          "phase": "preflight",
+          "code": "workflow-state-path-unavailable",
+          "recoverable": false,
+          "retry": "never",
+          "transient": false,
+          "cause": "TypeError"
+        }
+      },
+      "bound": {
+        "value": false
+      }
+    }
+  ],
+  "captionSharing": [
+    {
+      "name": "ASCII",
+      "smallestWhole": 2989,
+      "belowOmits": 1,
+      "belowLength": 2559
+    },
+    {
+      "name": "three-byte table and cell",
+      "smallestWhole": 3017,
+      "belowOmits": 1,
+      "belowLength": 2529
+    },
+    {
+      "name": "four-byte captions",
+      "smallestWhole": 3037,
+      "belowOmits": 1,
+      "belowLength": 2559
+    },
+    {
+      "name": "lone surrogates in the table and cell",
+      "smallestWhole": 3059,
+      "belowOmits": 1,
+      "belowLength": 2597
+    }
+  ]
+}

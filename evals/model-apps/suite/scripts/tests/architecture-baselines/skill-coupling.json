@@ -1,0 +1,37 @@
+{
+  "description": "Distinct scripts/*.js entry scripts named by each skill, reference and agent document. May only go down; a new document that names entry scripts is a hand edit.",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "groups": {
+    "scriptsNamed": {
+      "agents/genpage-connector-builder.md": 4,
+      "agents/genpage-customapi-builder.md": 4,
+      "agents/genpage-edit-planner.md": 1,
+      "agents/genpage-entity-builder.md": 3,
+      "agents/genpage-page-builder.md": 1,
+      "agents/genpage-planner.md": 9,
+      "references/agent-interaction-contract.md": 0,
+      "references/app-spec-schema-advanced.md": 6,
+      "references/app-spec-schema.md": 16,
+      "references/authoring-flow.md": 8,
+      "references/connectors.md": 5,
+      "references/custom-api.md": 2,
+      "references/data-caching.md": 0,
+      "references/dataverse-operations.md": 3,
+      "references/localization.md": 1,
+      "references/page-telemetry.md": 0,
+      "references/plan-schema.md": 10,
+      "references/promotion.md": 6,
+      "references/rules.md": 4,
+      "references/supported-dependencies.md": 2,
+      "references/troubleshooting.md": 5,
+      "skills/app-builder/SKILL.md": 24,
+      "skills/genpage/SKILL.md": 20,
+      "skills/genpage/edit-flow.md": 9,
+      "skills/genpage/verify-flow.md": 4,
+      "skills/report-issue/SKILL.md": 1,
+      "skills/report-issue/report-issue-workflow.md": 0,
+      "skills/telemetry/SKILL.md": 1,
+      "skills/telemetry/telemetry-workflow.md": 0
+    }
+  }
+}

@@ -1,0 +1,437 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-location": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app",
+      "--location",
+      "Ribbon"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --location must be one of MainTab, HomeTab, ContextualTab (got 'Ribbon')\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/entity-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app",
+      "--entity"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --entity requires a value\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env is required\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': no usable answer; check the connection and run it again\"}\n",
+    "stderr": "app 'contoso_app': no usable answer; check the connection and run it again\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app is required: the app's unique name\nUsage: node scripts/list-command-states.js --env <envUrl> --app <uniqueName> [--entity <logical>] [--location MainTab|HomeTab|ContextualTab]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': HTTP 401, Dataverse error 0x80072560; check that the signed-in account can read it, and look the error code up\"}\n",
+    "stderr": "app 'contoso_app': HTTP 401, Dataverse error 0x80072560; check that the signed-in account can read it, and look the error code up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': HTTP 404, Dataverse error 0x80060888; check that the signed-in account can read it, and look the error code up\"}\n",
+    "stderr": "app 'contoso_app': HTTP 404, Dataverse error 0x80060888; check that the signed-in account can read it, and look the error code up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/429": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': HTTP 429, Dataverse error 0x80072322; check that the signed-in account can read it, and look the error code up\"}\n",
+    "stderr": "app 'contoso_app': HTTP 429, Dataverse error 0x80072322; check that the signed-in account can read it, and look the error code up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/no-answer": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': no usable answer; check the connection and run it again\"}\n",
+    "stderr": "app 'contoso_app': no usable answer; check the connection and run it again\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/no-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': no published app has this unique name\"}\n",
+    "stderr": "app 'contoso_app': no published app has this unique name\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/unanswered": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"command-state-context-unverified\",\"error\":\"app 'contoso_app': HTTP 404, Dataverse error 0x80060888; check that the signed-in account can read it, and look the error code up\"}\n",
+    "stderr": "app 'contoso_app': HTTP 404, Dataverse error 0x80060888; check that the signed-in account can read it, and look the error code up\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq 'contoso_app'",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

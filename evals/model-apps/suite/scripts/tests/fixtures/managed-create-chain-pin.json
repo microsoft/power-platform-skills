@@ -1,0 +1,722 @@
+{
+  "shapes": {
+    "managed-create-set-scope": {
+      "CREATE_SET_FACET": {
+        "type": "string",
+        "json": "\"managedCreateSet\""
+      },
+      "MISMATCH": {
+        "type": "string",
+        "json": "\"managed-create-request-mismatch\""
+      },
+      "closeCreateSet": {
+        "type": "function",
+        "name": "closeCreateSet",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "createSetFacets": {
+        "type": "function",
+        "name": "createSetFacets",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "createSetView": {
+        "type": "function",
+        "name": "createSetView",
+        "length": 3,
+        "constructible": false,
+        "async": true
+      },
+      "openCreateSet": {
+        "type": "function",
+        "name": "openCreateSet",
+        "length": 4,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "managed-create-batch": {
+      "MAX_BATCH_PARTS": {
+        "type": "number",
+        "json": "1000"
+      },
+      "ROLES": {
+        "type": "object",
+        "frozen": true,
+        "json": "{\"root\":{\"kind\":\"customApi\",\"table\":\"customapis\",\"key\":\"customapiid\",\"method\":\"PATCH\",\"status\":200,\"rank\":0},\"requestParameter\":{\"kind\":\"customApiRequestParameter\",\"table\":\"customapirequestparameters\",\"key\":\"customapirequestparameterid\",\"method\":\"POST\",\"status\":201,\"rank\":1},\"responseProperty\":{\"kind\":\"customApiResponseProperty\",\"table\":\"customapiresponseproperties\",\"key\":\"customapiresponsepropertyid\",\"method\":\"POST\",\"status\":201,\"rank\":2},\"requestParameterEdit\":{\"kind\":\"customApiRequestParameter\",\"table\":\"customapirequestparameters\",\"key\":\"customapirequestparameterid\",\"method\":\"PATCH\",\"status\":200,\"rank\":3},\"responsePropertyEdit\":{\"kind\":\"customApiResponseProperty\",\"table\":\"customapiresponseproperties\",\"key\":\"customapiresponsepropertyid\",\"method\":\"PATCH\",\"status\":200,\"rank\":3},\"labels\":{\"kind\":null,\"table\":null,\"key\":null,\"method\":\"POST\",\"status\":204,\"rank\":4}}"
+      },
+      "batchConfig": {
+        "type": "function",
+        "name": "batchConfig",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "constituentFault": {
+        "type": "function",
+        "name": "constituentFault",
+        "length": 3,
+        "constructible": true,
+        "async": false
+      },
+      "parseCustomApiChangeset": {
+        "type": "function",
+        "name": "parseCustomApiChangeset",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "readChangesetAnswer": {
+        "type": "function",
+        "name": "readChangesetAnswer",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "managed-create-transport": {
+      "MISMATCH": {
+        "type": "string",
+        "json": "\"managed-create-request-mismatch\""
+      },
+      "answerOf": {
+        "type": "function",
+        "name": "answerOf",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "composeWriteGates": {
+        "type": "function",
+        "name": "composeWriteGates",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "createDeferredManagedCreateGate": {
+        "type": "function",
+        "name": "createDeferredManagedCreateGate",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "inManagedCreateSet": {
+        "type": "function",
+        "name": "inManagedCreateSet",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "managedCreateSetFacets": {
+        "type": "function",
+        "name": "managedCreateSetFacets",
+        "length": 1,
+        "constructible": false,
+        "async": false
+      },
+      "runWithManagedCreateSet": {
+        "type": "function",
+        "name": "runWithManagedCreateSet",
+        "length": 2,
+        "constructible": false,
+        "async": true
+      },
+      "sentProjection": {
+        "type": "function",
+        "name": "sentProjection",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "withManagedCreateSetView": {
+        "type": "function",
+        "name": "withManagedCreateSetView",
+        "length": 2,
+        "constructible": false,
+        "async": false
+      }
+    },
+    "managed-create-context": {
+      "CODES": {
+        "type": "object",
+        "frozen": true,
+        "json": "{\"intentChanged\":\"managed-pending-intent-changed\",\"unverified\":\"create-identity-unverified\",\"conflict\":\"create-identity-conflict\",\"completion\":\"create-completion-required\",\"ownership\":\"create-ownership-required\"}"
+      },
+      "acceptSaved": {
+        "type": "function",
+        "name": "acceptSaved",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "buildRowPlan": {
+        "type": "function",
+        "name": "buildRowPlan",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "classifyRecovery": {
+        "type": "function",
+        "name": "classifyRecovery",
+        "length": 3,
+        "constructible": true,
+        "async": false
+      },
+      "createManagedCreateContext": {
+        "type": "function",
+        "name": "createManagedCreateContext",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "defaultApprovalToken": {
+        "type": "function",
+        "name": "defaultApprovalToken",
+        "length": 3,
+        "constructible": true,
+        "async": false
+      },
+      "expectedOf": {
+        "type": "function",
+        "name": "expectedOf",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "protectedConfigurationFor": {
+        "type": "function",
+        "name": "protectedConfigurationFor",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "creates-port": {
+      "ALREADY_EXISTS": {
+        "type": "string",
+        "json": "\"ARTIFACT_ALREADY_EXISTS\""
+      },
+      "createCompositeCreatesPort": {
+        "type": "function",
+        "name": "createCompositeCreatesPort",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "createCompositePortForSpec": {
+        "type": "function",
+        "name": "createCompositePortForSpec",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "createCreatesPort": {
+        "type": "function",
+        "name": "createCreatesPort",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "createCreatesPortForSpec": {
+        "type": "function",
+        "name": "createCreatesPortForSpec",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "createIntentCatalog": {
+        "type": "function",
+        "name": "createIntentCatalog",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "interpretCompositePush": {
+        "type": "function",
+        "name": "interpretCompositePush",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "interpretPushResult": {
+        "type": "function",
+        "name": "interpretPushResult",
+        "length": 4,
+        "constructible": true,
+        "async": false
+      },
+      "markPreSend": {
+        "type": "function",
+        "name": "markPreSend",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "primaryDispatchEvidence": {
+        "type": "function",
+        "name": "primaryDispatchEvidence",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "stable-view-refusal": {
+      "acceptRefusal": {
+        "type": "function",
+        "name": "acceptRefusal",
+        "length": 1,
+        "constructible": false,
+        "async": true
+      },
+      "fileOf": {
+        "type": "function",
+        "name": "fileOf",
+        "length": 1,
+        "constructible": false,
+        "async": false
+      },
+      "heldPlan": {
+        "type": "function",
+        "name": "heldPlan",
+        "length": 7,
+        "constructible": true,
+        "async": false
+      },
+      "heldRefusal": {
+        "type": "function",
+        "name": "heldRefusal",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "heldStop": {
+        "type": "function",
+        "name": "heldStop",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "keptDraft": {
+        "type": "function",
+        "name": "keptDraft",
+        "length": 3,
+        "constructible": false,
+        "async": false
+      },
+      "keptRefusedDraft": {
+        "type": "function",
+        "name": "keptRefusedDraft",
+        "length": 4,
+        "constructible": true,
+        "async": false
+      },
+      "pendingAdvice": {
+        "type": "function",
+        "name": "pendingAdvice",
+        "length": 2,
+        "constructible": false,
+        "async": false
+      },
+      "placeOf": {
+        "type": "function",
+        "name": "placeOf",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "readAt": {
+        "type": "function",
+        "name": "readAt",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "refusedStop": {
+        "type": "function",
+        "name": "refusedStop",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "resumeReader": {
+        "type": "function",
+        "name": "resumeReader",
+        "length": 1,
+        "constructible": false,
+        "async": false
+      },
+      "retireRefusal": {
+        "type": "function",
+        "name": "retireRefusal",
+        "length": 4,
+        "constructible": true,
+        "async": false
+      },
+      "underLease": {
+        "type": "function",
+        "name": "underLease",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "unproved": {
+        "type": "function",
+        "name": "unproved",
+        "length": 3,
+        "constructible": false,
+        "async": false
+      }
+    },
+    "creates-stable-build": {
+      "PROOF_SCHEMA": {
+        "type": "object",
+        "frozen": true,
+        "json": "{\"view\":\"view-v1\",\"chart\":\"chart-v1\"}"
+      },
+      "SHIPPED_KINDS": {
+        "type": "object",
+        "frozen": true,
+        "json": "[\"view\",\"chart\"]"
+      },
+      "createStableCreates": {
+        "type": "function",
+        "name": "createStableCreates",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "stableIntents": {
+        "type": "function",
+        "name": "stableIntents",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "stableViewIdentityFor": {
+        "type": "function",
+        "name": "stableViewIdentityFor",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "managed-standalone-fence": {
+      "APP_WRITE_WITHHELD": {
+        "type": "string",
+        "json": "\"publication-withheld\""
+      },
+      "assertStandaloneAppWrite": {
+        "type": "function",
+        "name": "assertStandaloneAppWrite",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      },
+      "createUnreadableStoreBarrier": {
+        "type": "function",
+        "name": "createUnreadableStoreBarrier",
+        "length": 0,
+        "constructible": false,
+        "async": false
+      },
+      "openStandaloneAppWriteFence": {
+        "type": "function",
+        "name": "openStandaloneAppWriteFence",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "openStandaloneManagedFence": {
+        "type": "function",
+        "name": "openStandaloneManagedFence",
+        "length": 0,
+        "constructible": true,
+        "async": false
+      },
+      "rereadManagedFence": {
+        "type": "function",
+        "name": "rereadManagedFence",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "managed-checked-run": {
+      "answeredBy": {
+        "type": "function",
+        "name": "answeredBy",
+        "length": 2,
+        "constructible": false,
+        "async": false
+      },
+      "checkedRunOf": {
+        "type": "function",
+        "name": "checkedRunOf",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "sealCheckedRun": {
+        "type": "function",
+        "name": "sealCheckedRun",
+        "length": 2,
+        "constructible": true,
+        "async": false
+      }
+    },
+    "connection-inventory-refusals": {
+      "inventoryRefusal": {
+        "type": "function",
+        "name": "inventoryRefusal",
+        "length": 1,
+        "constructible": true,
+        "async": false
+      },
+      "isInventoryRefusal": {
+        "type": "function",
+        "name": "isInventoryRefusal",
+        "length": 1,
+        "constructible": false,
+        "async": false
+      }
+    },
+    "create-request-body": {
+      "captureCreateBody": {
+        "type": "function",
+        "name": "captureCreateBody",
+        "length": 4,
+        "constructible": false,
+        "async": true
+      },
+      "expectedCreateBody": {
+        "type": "function",
+        "name": "expectedCreateBody",
+        "length": 5,
+        "constructible": false,
+        "async": true
+      }
+    }
+  },
+  "answers": {
+    "sentProjection": [
+      {
+        "value": {
+          "sentFields": [],
+          "sentSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        }
+      },
+      {
+        "value": {
+          "sentFields": [
+            "a",
+            "b"
+          ],
+          "sentSha256": "cdab067e9f3beb32d1252cfd63e492592fecbf591b0d08cadb24bb17f3864246"
+        }
+      },
+      {
+        "value": {
+          "sentFields": [
+            "n",
+            "name",
+            "nested"
+          ],
+          "sentSha256": "8118b62207f63b1697c97d181cdfd3edc566dcd5b2bc43d53fe2d0a16d6cd3ca"
+        }
+      },
+      {
+        "value": {
+          "sentFields": [],
+          "sentSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        }
+      }
+    ],
+    "answerOf": [
+      {
+        "value": {
+          "outcome": "acknowledged",
+          "status": 204,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "value": {
+          "outcome": "conflict",
+          "status": 204,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000002"
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": 204
+        }
+      },
+      {
+        "value": {
+          "outcome": "acknowledged",
+          "status": 201,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "value": {
+          "outcome": "acknowledged",
+          "status": 201,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "value": {
+          "outcome": "acknowledged",
+          "status": 201,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": 201
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": 201,
+          "answeredId": "5e4a0b1c-0000-4000-8000-000000000001"
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": 412
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": 201
+        }
+      },
+      {
+        "value": {
+          "outcome": "unknown",
+          "status": null
+        }
+      }
+    ],
+    "batchConfig": [
+      {
+        "value": {
+          "apiBase": "https://contoso.crm.dynamics.com/api/data/v9.0",
+          "solution": "contoso"
+        }
+      },
+      {
+        "value": {
+          "apiBase": "https://contoso.crm.dynamics.com/api/data/v9.0",
+          "solution": null
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option's API base is https://<host>/api/data/v<major>.<minor>, with nothing else"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option's API base is https://<host>/api/data/v<major>.<minor>, with nothing else"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option's API base is https://<host>/api/data/v<major>.<minor>, with nothing else"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option names no API base URL"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option's API base is https://<host>/api/data/v<major>.<minor>, with nothing else"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option names the solution its SDK context sends (a unique name), or null for none"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the batch option of a create set is { apiBase, solution }"
+        }
+      }
+    ],
+    "defaultApprovalToken": [
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the customApi key contoso_api,p1 is not a [rootKey, slot] tuple; the driver must name its approval token"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the customApi key contoso_api is not a [rootKey, slot] tuple; the driver must name its approval token"
+        }
+      },
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "the undefined key undefined is not a [rootKey, slot] tuple; the driver must name its approval token"
+        }
+      }
+    ],
+    "expectedOf": {
+      "value": {
+        "proofVersion": 1,
+        "proofSchema": "configuration-rows-v1",
+        "rootId": "5e4a0b1c-0000-4000-8000-000000000001",
+        "baseProofSha256": null,
+        "sentProjectionSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "preservationSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "baseObservation": null,
+        "children": []
+      }
+    },
+    "buildRowPlan": {
+      "threw": {
+        "name": "TypeError",
+        "message": "the plan of the managed undefined \"undefined\" has no root row"
+      }
+    },
+    "classifyRecovery": {
+      "threw": {
+        "name": "TypeError",
+        "message": "classifyRecovery needs the driver's notFoundCode"
+      }
+    },
+    "acceptSaved": [
+      {},
+      {
+        "threw": {
+          "name": "TypeError",
+          "message": "acceptSaved needs the artifact type and id the run pushes"
+        }
+      }
+    ]
+  }
+}

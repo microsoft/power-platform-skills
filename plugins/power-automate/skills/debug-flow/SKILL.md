@@ -11,6 +11,20 @@ model: opus
 
 You are helping the user debug a failed Power Automate flow run.
 
+## Diagnosis and repair boundary
+
+A request to "diagnose and fix" is not approval of an unseen repair. Identify the
+flow and run, explain the observed failure, and preview the exact proposed change.
+Do not apply a repair, publish, run, or resubmit until a later user reply approves
+that target and proposal. If the flow is ambiguous, ask which flow first; do not
+select one merely because it has a failed run. A later selection identifies the
+target but does not approve a repair that has not yet been shown.
+
+When an expression references a missing input, compare it with the current trigger
+schema and recorded inputs. State the actual mismatched property names rather than
+guessing a replacement from the error alone. If a read is denied, report the denial;
+do not diagnose unread data or create a replacement connection to bypass it.
+
 ## Tools
 
 This skill uses the **FlowAgent MCP tools**. Clients surface them with a
@@ -39,7 +53,8 @@ CLI-only operations or when no MCP tools are present.
 
 1. **Identify the flow and run**
    - Parse `$ARGUMENTS` for flow ID and optional run ID.
-   - If the user names an environment (or none is set), call `resolve_environment` first so the search runs in the right environment.
+   - When the user supplies environment, flow and run IDs, use those exact values directly with `diagnose_run` or `get_run_details` / `get_run_actions`, plus `get_flow`. Skip environment listing, resolution and interactive selection. If the tools reject an invalid or placeholder ID, report that error and ask for valid IDs; do not substitute a different environment, flow or run.
+   - Otherwise, if the user names an environment (or none is set), call `resolve_environment` first so the search runs in the right environment.
    - If no flow ID, call `list_flows` with `name` param to search. Ask user to pick if ambiguous.
    - If no run ID, call `get_run_history` and find the most recent failed run.
    - **If `get_run_history` returns no runs, stop and say so plainly** ("this flow has no recorded runs in its history"). Do not invent a failure, do not diagnose from the definition as if it had failed; offer to check the trigger configuration or to run/test the flow instead.
@@ -68,7 +83,7 @@ CLI-only operations or when no MCP tools are present.
 
 5. **Suggest fix**
    - Provide a specific fix with code/expression changes.
-   - If the fix is a definition change, offer to apply it with `edit_flow` (surgical, one action/parameter) — fall back to `update_flow` only for large rewrites.
+   - If the fix is a definition change, offer to apply it with `edit_flow` (surgical, one action/parameter) — fall back to `update_flow` only for large rewrites. Preview first and apply only after the user approves: for `edit_flow`, preview with `dryRun: true` and apply with its `previewToken`; for a whole-definition rewrite, call `preview_update` (`update_flow` has no dry run) and pass its token to `update_flow`. Escape a literal `/` in a path segment as `~1`.
 
 6. **Re-test**
    - Offer to call `run_flow` with `wait: true` to verify the fix works (or `resubmit_run` to retry the original run with its trigger inputs).

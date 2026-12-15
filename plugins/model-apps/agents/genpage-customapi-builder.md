@@ -129,7 +129,7 @@ Probe it before ANY discovery or offer, for both create and edit. It decides the
 writes `[]` over bindings a page keeps.
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" dataverse-operations
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" dataverse-operations
 ```
 
 Record the result in `workflow-log.md` (e.g. `feature-flags.js dataverse-operations → disabled`).

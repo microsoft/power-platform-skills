@@ -59,7 +59,7 @@ const {
 });
 ```
 
-Wire the returned state into `FlatList`:
+Wire the returned state into `FlatList`. Initial loading/error is not successful-empty; keep existing rows visible during refresh or page failure with inline retry feedback. Use the existing host offline UX, not a second sync/status layer. See [Expo data states](https://github.com/expo/skills/tree/main/plugins/expo/skills/expo-data-fetching).
 
 ```tsx
 <FlatList
@@ -70,11 +70,15 @@ Wire the returned state into `FlatList`:
   onEndReached={hasNextPage ? loadMore : undefined}
   onEndReachedThreshold={0.3}
   ListFooterComponent={loadingMore ? <Spinner size="small" /> : null}
-  ListEmptyComponent={<EmptyState title={query ? 'No matching visits' : 'No visits scheduled'} />}
+  ListEmptyComponent={loading ? <LoadingState /> : error
+    ? <ErrorState message={error} onRetry={refetch} />
+    : <EmptyState title={query ? 'No matching visits' : 'No visits scheduled'} />}
 />
 ```
 
 `useCursorListData` accepts page results shaped as an SDK `IOperationResult<T[]>` (`{ data, skipToken }`) and also tolerates `{ value }`, `{ items }`, `nextLink`, `nextSkipToken`, `skiptoken`, or `@odata.nextLink` for compatibility. An array result is treated as a single bounded page, so it is not enough for an unbounded production list unless the service also returns a cursor.
+
+For bounded lists, `useListData` ignores superseded responses and invalidates pending work on blur/unmount. Forward cancellation only when the generated service supports it; never replace connectors with raw HTTP to add cancellation.
 
 ---
 

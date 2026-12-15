@@ -10,7 +10,7 @@ const { PHASE_EXPECTATIONS, WORKFLOW_ASSERTIONS } = require('../lib/assertions-l
 const { PHASE5_EXPECTATIONS } = require('../lib/assertions-layer-2.js');
 const union = require('../lib/action-binding-union.js');
 const { customApiProblems } = require('../lib/custom-api-contract.js');
-const { getDataverseOperationCatalogue } = require('../../../../plugins/model-apps/scripts/lib/dataverse-operations.js');
+const { getDataverseOperationCatalogue } = require('../../../../plugins/model-apps/engine/contract/dataverse-operations.js');
 
 const RULE = 'Phase 5: Custom API discovery, gate, bare bindings, runtime calls and update preservation or explicit clear agree';
 const PAGE = '99999999-9999-4999-8999-999999999999';

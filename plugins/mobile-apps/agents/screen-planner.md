@@ -221,10 +221,10 @@ Make the dashboard generic in structure but domain-specific in content: an inspe
 **iOS large-title + search-bar rule (Tab-root Lists):** Every Tab-root screen that wraps a List MUST use native iOS navigation chrome instead of a custom header. In the per-screen spec, write:
 
 ```
-Screen options: { headerLargeTitle: true, headerSearchBarOptions: { placeholder: 'Search <entities>…' } }
+Screen options (SDK 57): { headerLargeTitleEnabled: true, headerSearchBarOptions: { placeholder: 'Search <entities>…' } }
 ```
 
-The large title collapses on scroll (iOS Settings / Mail / App Store convention). On Android it degrades to a standard toolbar — no harm. Never build a custom Tamagui header with a manual `Input` search bar for Tab-root Lists — the native chrome handles blur, cancel button, VoiceOver, and scroll-collapse for free. Detail and Form screens pushed onto the stack do NOT use large title.
+Match options to the installed SDK; older hosts may require `headerLargeTitle`. The large title collapses on scroll (iOS Settings / Mail / App Store convention). Android uses a standard toolbar; web needs a visible search input bound to the same query. Do not replace supported native chrome with a custom header. Detail and Form screens pushed onto the stack do NOT use large title.
 | **Modal/Sheet** | Short focused interactions | If it could be a Sheet, it should be a Sheet — full-screen modals only for multi-step flows |
 | **Empty/onboarding** | First-run state | Illustration, value prop, primary CTA |
 
@@ -390,7 +390,7 @@ Pick a layout strategy per screen based on target platform:
 |---|---|
 | Layout containers: `YStack`, `XStack`, `ZStack` | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
 | Visual primitives: `Text`, `Button`, `Input`, `Form`, `Card`, `Separator`, `Spinner`, `Switch` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
-| Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, `headerLargeTitle` |
+| Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, SDK-matched large titles |
 | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
 |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
 |  | Capabilities: only packages/versions in the app's resolved native inventory; use release-conditional controls wrappers. In data-layer apps screens reach them only through `@/hooks/data` device actions. |
@@ -572,7 +572,7 @@ For each screen the user adds, provide this compact shape. Data-related fields g
   - For PDF viewer screens, never plan `content://`, `blob:`, or `http://` input.
 - **Input ergonomics override** (Form screens only, omit if Shared Conventions field controls cover it) — list only fields that differ from the entity default or require special native input behavior.
 - **Key user actions** — buttons / forms / gestures
-- **Idempotency guards** — primary navigation action uses `isNavigating`; async submit uses `isSubmitting`/`isPending` (the data layer's `saving` in data-layer apps); failed submits stay on-screen with values preserved
+- **Idempotency guards** — primary navigation uses a synchronous ref lock with focus/failure reset; async submit uses `isSubmitting`/`isPending` (the data layer's `saving` in data-layer apps); failed submits stay on-screen with values preserved
 - **Animations** — specify per-interaction using the vocabulary below ONLY if the screen needs animations beyond the app-level motion policy in `## Design Direction`. **Otherwise omit entirely** — builder reads the policy and applies the default vocabulary. Never write "spring" or "fade" without context.
 
 **Hard omissions:** Do NOT repeat `SafeAreaView`, `StatusBar`, `KeyboardAvoidingView`, 44pt touch targets, contrast rules, accessibility labels, skeleton wrapper matching, default `useFocusEffect`, default button hierarchy, default empty/error/loading structure, or inherited density/surface/motion. Those are builder rules and shared conventions, not per-screen spec content.
@@ -639,8 +639,8 @@ In the legacy form (data-model-first create and legacy `/edit-app` apps), the sa
 | Screen enter | `FadeInUp` / `SlideInRight` / `FadeIn` (Reanimated entering prop) | Detail screen: `FadeInUp.duration(300)` |
 | List items stagger | `FadeInDown.delay(index * 50)` on each row | List screen: items fly in sequentially |
 | Scroll-driven header | `interpolate(scrollY, [0, 60], [...])` | Shrinking header, shadow fade-in |
-| Press feedback | `pressStyle={{ scale: 0.97, opacity: 0.85 }}` (Tamagui) | All tappable cards |
-| Swipe gesture | `useAnimatedGestureHandler` + `withSpring` snap | Swipe-to-delete row |
+| Press feedback | Row background highlight; restrained scale/dim for buttons or standalone cards | Match the control's role and motion policy |
+| Swipe gesture | Installed Gesture Handler `Gesture` API + `GestureDetector`; approved shared recipe | Swipe-to-delete row; never use the removed Reanimated 4 `useAnimatedGestureHandler` |
 | State transition | `FadeIn` / `FadeOut` between loading skeleton and data | All data-driven screens |
 | Celebration | `BounceIn` or `ZoomIn` on milestone element | Form submit success, streak |
 | Floating element | `withSpring` position interpolation | FAB, floating toolbar |
@@ -650,7 +650,7 @@ Only include animations that serve a UX purpose — don't animate for decoration
 
 In the legacy form (including data-model-first create), reference data-model entities by name as the data architect proposed them — do not invent your own entity names. In data-layer apps, reference entities by their Data Contract names and do not invent others.
 
-**Native picker rule for Form specs:** When a form field is a `date` or `datetime` contract field (data-layer form) or maps to a `datetime` or `DateOnly` column (legacy form), write `Native DateTimePicker` in the field list — never "date picker Sheet", "calendar picker", or just "date picker". The screen-builder interprets "Native DateTimePicker" as `@react-native-community/datetimepicker` (already in template). Any other wording risks the builder inventing a custom Sheet-based calendar, which is the most jarring non-native element in a form screen.
+**Native picker rule for Form specs:** For `date`/`datetime` fields (legacy: `datetime`/`DateOnly` columns), specify `Native DateTimePicker` on iOS/Android, not a custom Sheet calendar. Use the installed `@react-native-community/datetimepicker` behind a shared platform field with editable web date entry. Have the orchestrator provide a missing wrapper before dispatching builders; builders do not edit shared files.
 
 ## Step 5 — Produce the `## Screens` Section
 

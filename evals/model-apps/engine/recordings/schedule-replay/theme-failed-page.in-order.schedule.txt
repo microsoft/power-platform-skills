@@ -1,0 +1,33 @@
+0 a1 GET /organizations?$select=languagecode&$top=1 #- o1
+1 a1 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #- o1
+2 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
+3 a1 GET /appmodules?$select=uniquename&$filter=appmoduleid eq <id>&$top=1 #- o1
+4 a1 GET /appmodules(<id>)?$select=appmoduleid #- o1
+5 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1 #- o1
+6 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o1
+7 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o1
+8 a1 GET /sitemaps(<id>)?$select=sitemapid #- o1
+9 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapname,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1 #- o1
+10 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o2
+11 a1 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 #- o2
+12 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> #- o3
+13 a1 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #- o1
+14 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 #- o1
+15 a1 GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity #- o1
+16 a1 GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity #- o2
+17 a1 GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity #- o3
+18 a1 GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity #- o4
+19 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 26 #- o1
+20 a1 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #- o1
+21 a1 GET /savedqueries?$select=savedqueryid,returnedtypecode&$filter=savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> or savedqueryid eq <id> #- o1
+22 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 59 #- o1
+23 a1 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #- o1
+24 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,primaryentitytypecode&$filter=savedqueryvisualizationid eq <id> #- o1
+25 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 60 #- o1
+26 a1 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #- o1
+27 a1 GET /systemforms?$select=formid,objecttypecode&$filter=formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> or formid eq <id> #- o1
+28 a1 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62&$top=1 #- o1
+29 a1 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq <id> #- o1
+30 a1 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,name&$filter=appmoduleid eq <id> #- o1
+31 a1 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor' #- o1
+32 a1 GET /settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor'&$skiptoken=page2-2 #- o1

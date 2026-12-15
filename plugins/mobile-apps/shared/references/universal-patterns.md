@@ -5,6 +5,8 @@
 
 Image examples in this reference use `Image` from `expo-image`, so `source` and `contentFit` are intentional Expo APIs rather than Tamagui Image props.
 
+All motion examples follow [installed-version, reduced-motion and interruption rules](mobile-gesture-recipes.md#motion-and-interruption); app policy overrides decorative effects.
+
 ---
 
 ## 1. Horizontal Scroll Carousel
@@ -1206,26 +1208,37 @@ Used for: ride-hailing, food delivery, field service dispatch — any real-time 
 
 Used for: any list where quick actions (delete, archive, snooze) need to be fast.
 
+This dismiss-on-swipe variant needs explicit approval for that action; the default delete recipe reveals a button instead.
+
 ```tsx
 import { GestureDetector, Gesture } from 'react-native-gesture-handler'
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS } from 'react-native-reanimated'
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, cancelAnimation } from 'react-native-reanimated'
 
 function SwipeRow({ item, onDelete, onArchive }) {
   const translateX = useSharedValue(0)
+  const startX = useSharedValue(0)
   const ROW_HEIGHT = 72
   const DELETE_THRESHOLD = -120
   const ARCHIVE_THRESHOLD = 80
 
   const panGesture = Gesture.Pan()
     .activeOffsetX([-10, 10])
+    .onStart(() => {
+      cancelAnimation(translateX)
+      startX.value = translateX.value
+    })
     .onUpdate((e) => {
-      translateX.value = Math.max(-160, Math.min(80, e.translationX))
+      translateX.value = Math.max(-160, Math.min(80, startX.value + e.translationX))
     })
     .onEnd(() => {
       if (translateX.value < DELETE_THRESHOLD) {
-        translateX.value = withSpring(-500, { damping: 20 }, () => runOnJS(onDelete)(item.id))
-      } else if (translateX.value > ARCHIVE_THRESHOLD) {
-        translateX.value = withSpring(500, { damping: 20 }, () => runOnJS(onArchive)(item.id))
+        translateX.value = withSpring(-500, { damping: 20 }, (finished) => {
+          if (finished) runOnJS(onDelete)(item.id)
+        })
+      } else if (translateX.value >= ARCHIVE_THRESHOLD) {
+        translateX.value = withSpring(500, { damping: 20 }, (finished) => {
+          if (finished) runOnJS(onArchive)(item.id)
+        })
       } else {
         translateX.value = withSpring(0, { damping: 20 })
       }

@@ -1,0 +1,132 @@
+{
+  "contract/app-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app requires a value\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {}
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --env requires a value\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/ai-preflight.js --env <orgUrl> [--app <uniqueName>]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): The user is not a member of the organization.\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Resource not found for the segment.\n",
+    "files": {}
+  },
+  "fake/429": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "files": {}
+  },
+  "fake/no-answer": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Request failed: socket hang up\n",
+    "files": {}
+  },
+  "fake/unanswered": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): Resource not found for the segment 'RetrieveSetting(SettingName='FormFillBarUXEnabled')'.\n",
+    "files": {}
+  },
+  "fake/unanswered-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Error: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app'): Resource not found for the segment 'RetrieveSetting(SettingName='FormFillBarUXEnabled',AppUniqueName='contoso_app')'.\n",
+    "files": {}
+  }
+}

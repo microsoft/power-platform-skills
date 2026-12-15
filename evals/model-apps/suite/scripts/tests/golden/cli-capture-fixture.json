@@ -1,0 +1,139 @@
+{
+  "contract/eval-not-a-number": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "one",
+      "--slug",
+      "cover"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --eval requires a numeric id\n",
+    "files": {}
+  },
+  "contract/fixture-exists": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "1",
+      "--slug",
+      "account-card-gallery"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: fixture already exists: <REPO>/evals/model-apps/genpage/fixtures/1-account-card-gallery\n       pass --force to overwrite, or pick a different --slug\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": "Usage: capture-fixture.js --working-dir <path> --eval <id> --slug <slug> [options]\n\nRequired:\n  --working-dir <path>  Path to a /genpage working dir\n  --eval <id>           Numeric eval id (must exist in evals.json)\n  --slug <slug>         Kebab-case slug for the fixture folder\n\nOptions:\n  --force               Overwrite an existing fixture\n  --skip-verify         Skip running Layer 1 / Layer 2 after capture\n  --help                Show this message\n\nCopies agent-produced artifacts (.tsx, RuntimeTypes.ts, *.md files) into:\n  evals/model-apps/genpage/fixtures/<eval-id>-<slug>/\n\nExcluded automatically: package.json, genpage.d.ts (Phase 0.5 scaffolding),\nnode_modules/, dist/, build/, *.log files.\n\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/missing-working-dir": {
+    "argv": [
+      "--working-dir",
+      "nowhere",
+      "--eval",
+      "1",
+      "--slug",
+      "cover"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: working directory does not exist or is not a directory: <RUN>/nowhere\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --working-dir is required\n",
+    "files": {}
+  },
+  "contract/slug-not-kebab": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "1",
+      "--slug",
+      "Cover_Me"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --slug must be kebab-case (got: Cover_Me)\n",
+    "files": {}
+  },
+  "contract/unknown-eval": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "99999",
+      "--slug",
+      "cover"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: no eval with id 99999 in evals.json\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "1",
+      "--slug",
+      "cover",
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: Unknown argument: --bogus\n",
+    "files": {}
+  },
+  "contract/without-eval": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--slug",
+      "cover"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --eval is required\n",
+    "files": {}
+  },
+  "contract/without-slug": {
+    "argv": [
+      "--working-dir",
+      "work",
+      "--eval",
+      "1"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --slug is required\n",
+    "files": {}
+  },
+  "contract/without-working-dir": {
+    "argv": [
+      "--eval",
+      "1",
+      "--slug",
+      "cover"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --working-dir is required\n",
+    "files": {}
+  }
+}

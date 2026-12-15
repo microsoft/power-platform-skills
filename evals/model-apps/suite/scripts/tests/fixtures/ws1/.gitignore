@@ -1,0 +1,2 @@
+# The repository ignores *-workspace/ folders; this fixture IS a workspace folder and must be committed.
+!.maker-workspace/

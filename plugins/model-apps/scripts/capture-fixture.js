@@ -31,7 +31,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const FIXTURES_DIR = path.join(

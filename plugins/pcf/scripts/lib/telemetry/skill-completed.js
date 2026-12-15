@@ -45,7 +45,7 @@ const UNROUTABLE_CLOUD = "Unrecognized";
 // Keep in step with shared/telemetry/README.md. Adding a key or a value needs the privacy review that
 // file describes, plus its disclosure and the tests in scripts/tests/skill-completed.test.js.
 const OPERATIONS = new Set(["app-build", "page-upload", "control-push"]);
-// The app build's engine phases (scripts/lib/stages.js PHASES, pinned by a test) and the two the build
+// The app build's engine phases (engine/support/stages.js PHASES, pinned by a test) and the two the build
 // reports outside them: `preflight` (checks before any write) and `push` (the pcf deploy).
 const PHASES = new Set([
   "preflight", "solution", "data-model", "sample-data", "web-resources", "views", "charts", "forms",
@@ -128,11 +128,11 @@ function createStepTally() {
 // ---- Routing context ----------------------------------------------------------------------------------
 // The cloud of the TARGET environment, from its host, as the PAC cloud token the plugin's resolver.js
 // routes on. Hooks read `pac auth who`, whose active profile can be a different environment from the
-// `--env` a script was given; the host is the target's own. Host families as lib/dataverse-auth.js
+// `--env` a script was given; the host is the target's own. Host families as host/dataverse-auth.js
 // DATAVERSE_HOST accepts them (GCC is the `crm9` region of the commercial family):
 //   https://learn.microsoft.com/power-platform/admin/new-datacenter-regions
 //   https://learn.microsoft.com/power-platform/admin/powerapps-us-government#power-apps-us-government-service-urls
-// lib/sdk-first.js connectivityCloudOf reads hosts too, but answers a different question (which route
+// host/sdk-first.js connectivityCloudOf reads hosts too, but answers a different question (which route
 // the SDK can take, so GCC is "Unsupported" there); this one must name every cloud a key exists for.
 // An unknown host returns "". The emitter never hands "" to the resolver for a run that had a target: with
 // no organization ID, "" reads as a signed-out PAC and routes to the public US default (resolver.js).
@@ -174,7 +174,7 @@ function tenantIdFromToken(token) {
 // WhoAmI: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
 async function resolveEnvironmentIdentity(envUrl, deps = {}) {
   try {
-    const auth = deps.auth || require("../dataverse-auth.js");
+    const auth = deps.auth || require("../../host/dataverse-auth.js");
     if (typeof auth.peekAuthToken !== "function") return {};
     const origin = auth.dataverseOrigin(envUrl);
     if (!origin) return {};

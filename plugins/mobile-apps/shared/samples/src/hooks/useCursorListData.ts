@@ -88,6 +88,7 @@ export function useCursorListData<T>({
       lastPage.nextSkipToken ?? extractSkipToken(lastPage.nextLink) ?? undefined
     ),
   });
+  const { refetch: refetchQuery } = cursorQuery;
 
   const items = useMemo(() => {
     const loadedItems = cursorQuery.data?.pages.flatMap((page: NormalizedCursorPage<T>) => page.items) ?? [];
@@ -111,8 +112,8 @@ export function useCursorListData<T>({
   }, [cursorQuery]);
 
   const refetch = useCallback(() => {
-    void cursorQuery.refetch();
-  }, [cursorQuery]);
+    void refetchQuery();
+  }, [refetchQuery]);
 
   return {
     items,

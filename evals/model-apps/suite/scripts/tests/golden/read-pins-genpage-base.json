@@ -1,0 +1,307 @@
+{
+  "contract/check-bad-env": {
+    "argv": [
+      "check",
+      "--env",
+      "contoso",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (Invalid Dataverse org URL \\\"contoso\\\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).)\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/check-no-az": {
+    "argv": [
+      "check",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.)\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/check-without-env": {
+    "argv": [
+      "check",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--env is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "--env is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-bad-deployed-sha256": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx",
+      "--deployed-sha256",
+      "xyz"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--deployed-sha256 must be a sha256 hex hash from genpage-base.js check\"}\n",
+    "stderr": "--deployed-sha256 must be a sha256 hex hash from genpage-base.js check\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-bad-page-id": {
+    "argv": [
+      "record",
+      "--page-id",
+      "not-a-guid",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\".page.tsx.genpage-base.json\",\"pageId\":\"not-a-guid\",\"deployedSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"localSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"source\":\"download\",\"recordedAt\":\"<time>\"}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "84715d6eceee45cc48d4f24add6d42f5271b56860ad45aa8bb2ecf6982190b7f"
+    },
+    "requests": []
+  },
+  "contract/record-missing-file": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "nowhere.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"could not read <RUN>/nowhere.tsx: ENOENT: no such file or directory, lstat '<RUN>/nowhere.tsx'\"}\n",
+    "stderr": "could not read <RUN>/nowhere.tsx: ENOENT: no such file or directory, lstat '<RUN>/nowhere.tsx'\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-page-id-without-value": {
+    "argv": [
+      "record",
+      "--file",
+      "page.tsx",
+      "--page-id"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--page-id requires a value\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "--page-id requires a value\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-unknown-flag": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx",
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"unknown flag(s): --env\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "unknown flag(s): --env\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-without-file": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--file is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "--file is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/record-without-page-id": {
+    "argv": [
+      "record",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--page-id is required\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "--page-id is required\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-command": {
+    "argv": [
+      "verify"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"expected 'record' or 'check'\\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\"}\n",
+    "stderr": "expected 'record' or 'check'\nUsage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/check-changed": {
+    "argv": [
+      "check",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"localSha256\":\"d832e4bc5d2614b259acf6eb054949da2c7538cb8ec67f70124d95e695e9b6d1\",\"contentSame\":false,\"lines\":{\"added\":1,\"removed\":1},\"deployedCopy\":\"<RUN>/page.tsx.deployed.tsx\"}\n",
+    "stderr": "",
+    "files": {
+      "page.tsx.deployed.tsx": "b1c81269c6245f7bdf37fab4051ff6468fefdce5a0797553fd65f6d56aed8369"
+    },
+    "requests": []
+  },
+  "fake/check-missing-page": {
+    "argv": [
+      "check",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page cccccccc-cccc-4ccc-8ccc-cccccccccccc (page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page cccccccc-cccc-4ccc-8ccc-cccccccccccc (page cccccccc-cccc-4ccc-8ccc-cccccccccccc does not exist in this environment)\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/check-refused-403": {
+    "argv": [
+      "check",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"code\":\"deployed-unreadable\",\"error\":\"cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: injected)\",\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":null,\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":false}\n",
+    "stderr": "cannot read the deployed page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa (could not read page aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname: injected)\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/check-same": {
+    "argv": [
+      "check",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\"absent\",\"deployed\":\"unknown\",\"local\":\"no-base\",\"deployedSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"localSha256\":\"a68f171986b19d2406abe929b8f9caf519ceecf9e58f64a0601fb0f5aec8ac07\",\"contentSame\":true,\"lines\":{\"added\":0,\"removed\":0}}\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+  },
+  "offline/record": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\".page.tsx.genpage-base.json\",\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"deployedSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"localSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"source\":\"download\",\"recordedAt\":\"<time>\"}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "2f4705af67a802cb45d97e371e65bf69cf12120859a693a1a558a9bc493fa4ff"
+    },
+    "requests": []
+  },
+  "offline/record-bom-file": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--file",
+      "page.tsx"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\".page.tsx.genpage-base.json\",\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"deployedSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"localSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"source\":\"download\",\"recordedAt\":\"<time>\"}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "2f4705af67a802cb45d97e371e65bf69cf12120859a693a1a558a9bc493fa4ff"
+    },
+    "requests": []
+  },
+  "offline/record-with-app-and-hash": {
+    "argv": [
+      "record",
+      "--page-id",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--file",
+      "page.tsx",
+      "--deployed-sha256",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"marker\":\".page.tsx.genpage-base.json\",\"pageId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"deployedSha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"localSha256\":\"06c995a9e9c8f6a36930b79eb1802f8ae9a164a7e51a34f8dd9410234ec43889\",\"source\":\"download\",\"recordedAt\":\"<time>\"}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "0fea257ca13fad56fc98bcd62b1314cc30059795fb8bf46757ec3a6db54c0624"
+    },
+    "requests": []
+  }
+}

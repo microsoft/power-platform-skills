@@ -1,0 +1,9441 @@
+{
+ "shapes": {
+  "authorizationKeys": {
+   "type": "function",
+   "name": "authorizationKeys",
+   "length": 2,
+   "async": false,
+   "constructible": true
+  },
+  "checkCollisions": {
+   "type": "function",
+   "name": "checkCollisions",
+   "length": 2,
+   "async": true,
+   "constructible": false
+  },
+  "discoverOpDiffState": {
+   "type": "function",
+   "name": "discoverOpDiffState",
+   "length": 2,
+   "async": true,
+   "constructible": false
+  },
+  "parseLanguageCode": {
+   "type": "function",
+   "name": "parseLanguageCode",
+   "length": 1,
+   "async": false,
+   "constructible": true
+  },
+  "assertSnapshotInvalidated": {
+   "type": "function",
+   "name": "assertSnapshotInvalidated",
+   "length": 2,
+   "async": false,
+   "constructible": true
+  },
+  "persistAppliedBaseline": {
+   "type": "function",
+   "name": "persistAppliedBaseline",
+   "length": 2,
+   "async": false,
+   "constructible": true
+  },
+  "completionFor": {
+   "type": "function",
+   "name": "completionFor",
+   "length": 2,
+   "async": false,
+   "constructible": true
+  },
+  "haltDisplay": {
+   "type": "function",
+   "name": "haltDisplay",
+   "length": 1,
+   "async": false,
+   "constructible": true
+  }
+ },
+ "authorizationKeys": [
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Open / Mine"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "chart:new_ticket/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "rule:new_ticket/Hide notes when closed"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "bpf:new_ticket/Ticket process"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "dashboard:ops"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "dashboard:ops/map",
+      "dashboard:ops"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "bpf:new_ticket/Ticket process"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:bpf:new_ticket/Other process' approves an artifact the spec does not declare (it would need a business process flow with reconcile: \"declared\" named new_ticket/Other process, as <table>/<name>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "bpf:new_ticket/Ticket process"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "bpf:new_ticket/Ticket process"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:bpf:new_ticket/Ticket process' approves an artifact the spec does not declare (it would need a business process flow with reconcile: \"declared\" named new_ticket/Ticket process, as <table>/<name>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:contoso_item/a`b"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:contoso_item/cost $5"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:chart:new_ticket/Open / Mine' approves an artifact the spec does not declare (it would need a chart with reconcile: \"declared\" with the id new_ticket/Open / Mine)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:chart:t/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:contoso_banner' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>) — use adopt:webresource:contoso_banner for the declared web resource of that name"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_case/script"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:contoso_case/script' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed contoso_case/script) — use adopt:webresource:contoso_case/script for the declared web resource of that name"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_case/script"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:contoso_item/Main/Declared Item' could approve more than one declared artifact; name the one you mean with its typed key: adopt:view:contoso_item/Main/Declared Item or adopt:form:contoso_item/main/declared item"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "form:contoso_item/main/declared item"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:contoso_item/main/other form' approves an artifact the spec does not declare (it would need a view or chart, or a form, with reconcile: \"declared\" keyed contoso_item/main/other form)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": [
+      "adopt:customApi:contoso_calc",
+      "adopt:customApiRequestParameter:contoso_calc/request%3Aa",
+      "adopt:customApiResponseProperty:contoso_calc/response%3Atotal",
+      "adopt:environmentVariableValue:contoso_apibase/value",
+      "adopt:duplicateRuleCondition:Email%20rule/e"
+     ]
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": [
+      "adopt-row:customApi:contoso_calc@0b7c6f5e-0000-4000-8000-00000000000a+3f2a9c0d1e2b4a59",
+      "adopt-row:customApiRequestParameter:contoso_calc/request%3Aa@0b7c6f5e-0000-4000-8000-00000000000a",
+      "adopt-row:environmentVariable:contoso_apibase@0b7c6f5e-0000-4000-8000-00000000000a",
+      "adopt:duplicateRule:odd@0b7c6f5e-0000-4000-8000-00000000000a",
+      "adopt:customApi:contoso_calc"
+     ]
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_Calc' binds a row of a protected configuration item, and the spec does not set configurationIdentity \"stable-v1\", so there is no such row to bind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_Calc@0b7c6f5e-0000-4000-8000-00000000000a' binds a row of a protected configuration item, and the spec does not set configurationIdentity \"stable-v1\", so there is no such row to bind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_Other' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_Other@0b7c6f5e-0000-4000-8000-00000000000a' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_calc@0b7c6f5e-0000-4000-8000-00000000000a' reads both as the approval of one declared configuration item and, ending @<row id>, as the adoption of another's namesake; it approves neither. Rename one of the two keys"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_calc@0b7c6f5e-0000-4000-8000-00000000000a+3f2a' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApi:contoso_calc@not-an-id' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc' is not adopt:<kind>:<declared key> or adopt:<child kind>:<declared key>/<declared child>, as a configuration stop prints it (ending @<row id> when it adopts a namesake)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/%E0%A4%A' is not adopt:<kind>:<declared key> or adopt:<child kind>:<declared key>/<declared child>, as a configuration stop prints it (ending @<row id> when it adopts a namesake)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/request%3AA@0b7c6f5e-0000-4000-8000-00000000000a' reads both as the approval of one declared configuration item and, ending @<row id>, as the adoption of another's namesake; it approves neither. Rename one of the two keys"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/request%3Aa/x' is not adopt:<kind>:<declared key> or adopt:<child kind>:<declared key>/<declared child>, as a configuration stop prints it (ending @<row id> when it adopts a namesake)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/request%3Aa@0b7c6f5e-0000-4000-8000-00000000000a+3f2a9c0d1e2b4a59' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/request%3Ab' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc/request%3Ab@0b7c6f5e-0000-4000-8000-00000000000a' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiRequestParameter:contoso_calc@0b7c6f5e-0000-4000-8000-00000000000a' is not adopt:<kind>:<declared key> or adopt:<child kind>:<declared key>/<declared child>, as a configuration stop prints it (ending @<row id> when it adopts a namesake)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:customApiResponseProperty:contoso_calc/request%3Aa' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "dashboard:ops"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "dashboard:ops/map"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:dashboard:a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:dashboard:ops' approves an artifact the spec does not declare (it would need a dashboard with reconcile: \"declared\" keyed ops, or a tile <key>/<tile key> of one)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "dashboard:ops"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "dashboard:ops"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:dashboard:ops/map' is not an approval a dashboard tile takes (a tile takes only overwrite:dashboard:<key>/<tile key>; adopt:dashboard:<key> binds the whole dashboard)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:dashboard:other' approves an artifact the spec does not declare (it would need a dashboard with reconcile: \"declared\" keyed other, or a tile <key>/<tile key> of one)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:duplicateRule:Email rule@0b7c6f5e-0000-4000-8000-00000000000a' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": [
+      "adopt:duplicateRule:odd@0b7c6f5e-0000-4000-8000-00000000000a",
+      "adopt:duplicateRuleCondition:odd/e%400b7c6f5e-0000-4000-8000-00000000000a"
+     ]
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:duplicateRuleCondition:Email%20rule/e' binds a row of a protected configuration item, and the spec does not set configurationIdentity \"stable-v1\", so there is no such row to bind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:duplicateRuleCondition:Email%20rule/e@0b7c6f5e-0000-4000-8000-00000000000a' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:duplicateRuleCondition:email%20rule/e' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:environmentVariableValue:contoso_apibase/default' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "form:contoso_item/main/declared item"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "form:contoso_item/main/declared item"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:form:contoso_item' approves an artifact the spec does not declare (it would need a form with reconcile: \"declared\")"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "form:contoso_item/main/declared item"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "form:contoso_item/main/declared item"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:form:contoso_item/main/other form' approves an artifact the spec does not declare (it would need a form with reconcile: \"declared\" with the id contoso_item/main/other form)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/By Kind' could approve more than one declared artifact; name the one you mean with its typed key: adopt:view:new_ticket/By Kind or adopt:chart:new_ticket/By Kind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Hide notes when closed' could approve more than one declared artifact; name the one you mean with its typed key: adopt:view:new_ticket/Hide notes when closed or adopt:rule:new_ticket/Hide notes when closed"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "rule:new_ticket/Hide notes when closed"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Legacy' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/Legacy)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Missing' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/Missing)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Other process' approves an artifact the spec does not declare (it would need a view or chart, or a business process flow, with reconcile: \"declared\" keyed new_ticket/Other process)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Other rule' approves an artifact the spec does not declare (it would need a view or chart, or a business rule, with reconcile: \"declared\" keyed new_ticket/Other rule)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:new_ticket/Ticket process' could approve more than one declared artifact; name the one you mean with its typed key: adopt:rule:new_ticket/Ticket process or adopt:bpf:new_ticket/Ticket process"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "bpf:new_ticket/Ticket process"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/quickFind"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:ops' could approve more than one declared artifact; name the one you mean with its typed key: adopt:dashboard:ops or adopt:webresource:ops — use adopt:webresource:ops for the declared web resource of that name"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:ops/map' names the tile ops/map of a declared dashboard, which takes only overwrite:dashboard:ops/map (adopt:dashboard:<key> binds the whole dashboard)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:quickfind:new_ticket' is not an approval a quickfind takes (it takes only overwrite:quickfind:<id>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "rule:new_ticket/Hide notes when closed"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:rule:new_ticket/Hide notes when closed' approves an artifact the spec does not declare (it would need a business rule with reconcile: \"declared\" named new_ticket/Hide notes when closed, as <table>/<name>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "rule:new_ticket/Hide notes when closed"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:rule:new_ticket/Other rule' approves an artifact the spec does not declare (it would need a business rule with reconcile: \"declared\" named new_ticket/Other rule, as <table>/<name>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/Declared Items",
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "view:contoso_item/Declared Items",
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/Declared Items"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/Declared Items"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/Declared Items"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/a`b"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_item/cost $5"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "view:new_ticket/Mine"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/C:\\x y"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/C:\\x y\\z"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Declared Items"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Declared Items"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:new_ticket/Declared' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/Declared)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/It's; mine"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Plain"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Plain"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/Wow!"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/a & b"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/a`b"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/cost $5"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/it’s"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:new_ticket/open / mine' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/open / mine)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:new_ticket/q“r”"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/Wow it's!"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/a\" b\"c"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/a\fb"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a\nb' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a\rb' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/a\tb"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/a\u0001b"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/a\u000bb"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a b' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/it's $5"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/it's `x`"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/it's\\x"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/it’s $5"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/n\" end"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/ok"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/say \"hi\""
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:t/say \\"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "view:contoso_case/Script"
+     ]
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_/scripts/form.js"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": [
+      "contoso_banner"
+     ]
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:webresource:contoso_/Legacy.js' approves a web resource the spec does not declare with reconcile: \"declared\" (contoso_/legacy.js)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:webresource:contoso_/missing.js' approves a web resource the spec does not declare with reconcile: \"declared\" (contoso_/missing.js)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": [
+      "contoso_case/script"
+     ]
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "tableFlags:new_ticket"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'connectionReference:contoso_nope:connectionId' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "connectionReference:contoso_sp:connectionId",
+      "environmentVariableValue:contoso_apibase:value",
+      "isSecured:new_ticket.new_salary"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'connectionReference:contoso_sp:connectionId' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'contoso_item' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'dateTimeBehavior:new_ticket.new_open' consents to a change the spec does not declare (it would need a dateTimeBehavior on the DateTime column new_ticket.new_open)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'dateTimeBehavior:t.a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "duplicateRule:contact email:description"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "duplicateRule:email:description"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "duplicateRule:email;$(echo x)|`y` %PATH%:description"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "duplicateRule:owner's email:description"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "duplicateRule:say \"hi\":description"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "environmentVariable:contoso_mode:defaultValue"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "tableFlags:new_ticket"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'environmentVariableValue:contoso_ApiBase:bogus' is not <kind>:<declared key>:<field> for a field a configuration change can consent to"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'isSecured:new_other.new_salary' consents to a change the spec does not declare (it would need isSecured: false on column new_other.new_salary)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'isSecured:new_ticket' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "quickfind:new_third"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:bpf:new_ticket/Ticket process' is not an approval a declared business process flow takes: it is adopted whole, never overwritten by an approval (use adopt:bpf:new_ticket/Ticket process with a declaration that names its whole current body)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "chart:contoso_item/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "chart:new_ticket/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "chart:new_ticket/By Kind"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:command-state:new_x/MainTab/22222222-2222-4222-8222-222222222222/1a5cbc7c5381b9fe97b4cb72329ed5637bf10cd5e2f54351c3010d104aefc545' names a command row that no commandStates entry declares"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:contoso_/scripts/Form.js' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed contoso_/scripts/Form.js) — use overwrite:webresource:contoso_/scripts/Form.js for the declared web resource of that name"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:contoso_item/By Kind' could approve more than one declared artifact; name the one you mean with its typed key: overwrite:view:contoso_item/By Kind or overwrite:chart:contoso_item/By Kind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "customApi:contoso_calc",
+      "environmentVariable:contoso_apibase",
+      "connectionReference:contoso_sp",
+      "duplicateRule:Email rule"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:customApi:contoso_Calc' replaces a protected configuration item's local copy, and the spec does not set configurationIdentity \"stable-v1\", so there is no such copy to replace"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:customApi:contoso_Other' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:dashboard:ops/other' approves an artifact the spec does not declare (it would need a dashboard with reconcile: \"declared\" keyed ops/other, or a tile <key>/<tile key> of one)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:duplicateRule:email rule' names a configuration item the spec does not declare"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:form:t/main/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_other/quickFind' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_other/quickFind)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_third/quickfind' does not name a declared view or chart; to replace the local copy of new_third's Quick Find view use overwrite:quickfind:new_third"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/By Kind' could approve more than one declared artifact; name the one you mean with its typed key: overwrite:view:new_ticket/By Kind or overwrite:chart:new_ticket/By Kind"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/Hide notes when closed' is not an approval a declared business rule takes: it is adopted whole, never overwritten by an approval (use adopt:rule:new_ticket/Hide notes when closed with a declaration that names its whole current body)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/Mine' could approve more than one declared artifact; name the one you mean with its typed key: overwrite:view:new_ticket/Mine or overwrite:view:new_ticket/MINE"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/Ticket process' is not an approval a declared business process flow takes: it is adopted whole, never overwritten by an approval (use adopt:bpf:new_ticket/Ticket process with a declaration that names its whole current body)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/by kind' approves an artifact the spec does not declare (it would need a view or chart with reconcile: \"declared\" keyed new_ticket/by kind)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:new_ticket/quickFind' could approve more than one declared artifact; name the one you mean with its typed key: overwrite:view:new_ticket/quickFind or overwrite:quickfind:new_ticket"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:ops/other' approves an artifact the spec does not declare (it would need a view or chart, or a dashboard tile, with reconcile: \"declared\" keyed ops/other)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "quickfind:new_ticket"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "quickfind:contoso_item"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "quickfind:contoso_item"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:quickfind:new_other' approves an artifact the spec does not declare (it would need a table that declares quickFind with the id new_other)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:quickfind:new_ticket/quickFind' approves an artifact the spec does not declare (it would need a table that declares quickFind)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:rule:new_ticket/Hide notes when closed' is not an approval a declared business rule takes: it is adopted whole, never overwritten by an approval (use adopt:rule:new_ticket/Hide notes when closed with a declaration that names its whole current body)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": [
+      "chart:new_ticket/By Kind"
+     ]
+    },
+    "overwrite": {
+     "$set": [
+      "view:new_ticket/Open / Mine"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:view:contoso_item' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\")"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "view:contoso_item/Declared Items"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": [
+      "view:contoso_item/First"
+     ]
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:view:new_ticket/By Kind' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/By Kind)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:webresource:contoso_/Dup.js' names 2 declared web resources that differ only in case, so it cannot say which one it approves (rename one of them)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'publication-risk' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:dashboard:1604f21c-913f-5679-86c1-226167492de2/6f10ac10-0f7a-4e61-910b-aba4f6280213"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:dashboard:1604f21c-913f-5679-86c1-226167492de2/98bf067d-7c77-4062-8f77-32ff81ceda13"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:dashboard:1604f21c-913f-5679-86c1-226167492de2/d0a0d8d0-7eeb-4dbe-bec1-9929bec2bc7e"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:dashboard:1604f21c-913f-5679-86c1-226167492de2/f552521f-3450-424a-89e0-bd98ab24d0a0"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:table:contoso_item/0f8fad5b-d9cb-469f-a165-70867728950e"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'publication-risk:table:contoso_item' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'publication-risk:table:contoso_item/' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'publication-risk:table:contoso_item/a b' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": [
+      "publication-risk:table:contoso_item/cff81f1b-3b87-4d4d-b0fa-2c007048c6e1"
+     ]
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'publication-risk:table:not a table/0f8fad5b-d9cb-469f-a165-70867728950e' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'tableFlags:account' consents to a change the spec does not declare (it would need duplicateDetectionEnabled: false on table account)"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "tableFlags:new_ticket"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:chart:t/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:dashboard:a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'adopt:view:t/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'dateTimeBehavior:t.a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": "--authorize: 'overwrite:form:t/main/a\\u0000b' holds a NUL character (U+0000), which a command-line argument cannot carry; give the item a name without it"
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": [
+      "isSecured:new_ticket.new_salary",
+      "dateTimeBehavior:new_ticket.new_due",
+      "tableFlags:new_ticket"
+     ]
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": [
+      "overwrite:command-state:new_x/MainTab/11111111-1111-4111-8111-111111111111/1a5cbc7c5381b9fe97b4cb72329ed5637bf10cd5e2f54351c3010d104aefc545"
+     ]
+    },
+    "commandStateTables": {
+     "$set": [
+      "publish:command-state-table:new_x/8f2d62bad826b531b84f3a3147adfe1087b7795554c10ff7e4dba68cb6448d7d"
+     ]
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  },
+  {
+   "value": {
+    "keys": {
+     "$set": []
+    },
+    "adopt": {
+     "$set": []
+    },
+    "overwrite": {
+     "$set": []
+    },
+    "webResourceAdopt": {
+     "$set": []
+    },
+    "webResourceOverwrite": {
+     "$set": []
+    },
+    "publicationRisk": {
+     "$set": []
+    },
+    "configurationApprovals": {
+     "$set": []
+    },
+    "configurationRetirements": {
+     "$set": []
+    },
+    "commandStateRows": {
+     "$set": []
+    },
+    "commandStateTables": {
+     "$set": []
+    },
+    "error": null
+   }
+  }
+ ],
+ "parseLanguageCode": [
+  {
+   "value": 1033
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '-1')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '0')",
+   "type": "Error"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 1031
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '12.5')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '1e3')",
+   "type": "Error"
+  },
+  {
+   "value": 65535
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '65536')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'abc')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'de-DE')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'null')",
+   "type": "Error"
+  },
+  {
+   "value": null
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '0')",
+   "type": "Error"
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '65536')",
+   "type": "Error"
+  },
+  {
+   "value": 1033
+  },
+  {
+   "throws": "--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'null')",
+   "type": "Error"
+  },
+  {
+   "value": 1033
+  }
+ ],
+ "completionFor": [
+  [
+   "success",
+   {
+    "outcome": "success",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": true,
+     "steps": {},
+     "verify": "passed"
+    }
+   }
+  ],
+  [
+   "success, no verify",
+   {
+    "outcome": "success",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "changed-only",
+     "publish": false,
+     "steps": {},
+     "verify": "not-run"
+    }
+   }
+  ],
+  [
+   "locked",
+   {
+    "outcome": "failure",
+    "errorClass": "locked",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "staged",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "pages-locked",
+   {
+    "outcome": "failure",
+    "errorClass": "locked",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "lease-invalid",
+   {
+    "outcome": "failure",
+    "errorClass": "locked",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "workspace-busy",
+   {
+    "outcome": "failure",
+    "errorClass": "locked",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "halted with a phase",
+   {
+    "outcome": "failure",
+    "errorClass": "halted",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "haltPhase": "forms"
+    }
+   }
+  ],
+  [
+   "halted, phase not text",
+   {
+    "outcome": "failure",
+    "errorClass": "unexpected",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "unexpected",
+   {
+    "outcome": "failure",
+    "errorClass": "unexpected",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "thrown non-error",
+   {
+    "outcome": "failure",
+    "errorClass": "unexpected",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {}
+    }
+   }
+  ],
+  [
+   "verify-failed",
+   {
+    "outcome": "failure",
+    "errorClass": "verify-failed",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "verify": "failed"
+    }
+   }
+  ],
+  [
+   "auth",
+   {
+    "outcome": "failure",
+    "errorClass": "auth",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "verify": "not-run",
+     "haltPhase": "preflight"
+    }
+   }
+  ],
+  [
+   "auth beside errors",
+   {
+    "outcome": "failure",
+    "errorClass": "halted",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "verify": "not-run",
+     "haltPhase": "preflight"
+    }
+   }
+  ],
+  [
+   "deploy-failed",
+   {
+    "outcome": "failure",
+    "errorClass": "deploy-failed",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {
+      "data": {
+       "ok": 1,
+       "error": 1
+      }
+     },
+     "verify": "not-run"
+    }
+   }
+  ],
+  [
+   "halted at preflight",
+   {
+    "outcome": "failure",
+    "errorClass": "halted",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {
+      "data": {
+       "ok": 1,
+       "error": 0
+      }
+     },
+     "verify": "not-run",
+     "haltPhase": "preflight"
+    }
+   }
+  ],
+  [
+   "no payload",
+   {
+    "outcome": "failure",
+    "errorClass": "halted",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "haltPhase": "preflight"
+    }
+   }
+  ],
+  [
+   "verify in payload with error",
+   {
+    "outcome": "failure",
+    "errorClass": "unexpected",
+    "eventInfo": {
+     "operation": "app-build",
+     "scope": "full",
+     "publish": false,
+     "steps": {},
+     "verify": "passed"
+    }
+   }
+  ]
+ ],
+ "haltDisplay": [
+  [
+   "plain error",
+   {
+    "same": true,
+    "shown": {
+     "error": "plain"
+    }
+   }
+  ],
+  [
+   "noted error",
+   {
+    "same": false,
+    "shown": {
+     "error": "halted\nnote text"
+    }
+   }
+  ],
+  [
+   "noted cause",
+   {
+    "same": false,
+    "shown": {
+     "error": "outer\nnote text"
+    }
+   }
+  ],
+  [
+   "noted non-error",
+   {
+    "same": true,
+    "shown": {
+     "message": "m",
+     "formCaptionSharingNote": "n"
+    }
+   }
+  ],
+  [
+   "text",
+   {
+    "same": true,
+    "shown": "text"
+   }
+  ],
+  [
+   "nothing",
+   {
+    "same": true,
+    "shown": null
+   }
+  ]
+ ],
+ "assertSnapshotInvalidated": [
+  [
+   "ok",
+   {
+    "value": {
+     "ok": true,
+     "reason": "gone"
+    },
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "not ok",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (busy). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "not ok, no reason",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (unknown reason). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "throws",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (locked). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "throws text",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (raw). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "nothing",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (unknown reason). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ],
+  [
+   "ok not true",
+   {
+    "throws": "refusing to apply: the changed-only snapshot in D:/w could not be invalidated (unknown reason). A later --changed-only run would trust it and skip work this apply is about to make necessary. Retry once any concurrent run has finished, or delete the snapshot to re-baseline.",
+    "type": "Error",
+    "calls": [
+     [
+      "D:/w"
+     ]
+    ]
+   }
+  ]
+ ],
+ "persistAppliedBaseline": [
+  [
+   "full apply",
+   {
+    "done": true,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "verify failed",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "verify passed",
+   {
+    "done": true,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "created": {
+        "pageSourceShas": {
+         "a": "b"
+        }
+       },
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "dry run",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "not apply",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "partial phases",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "all phases",
+   {
+    "done": true,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "changed-only fast",
+   {
+    "done": true,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "changed-only full noop",
+   {
+    "done": true,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "created": {
+        "pageSourceShas": {}
+       },
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "changed-only skip",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "failed",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "no result",
+   {
+    "done": false,
+    "writes": []
+   }
+  ],
+  [
+   "writer throws",
+   {
+    "done": false,
+    "writes": [
+     [
+      "W",
+      {
+       "app": {
+        "name": "Desk"
+       }
+      },
+      {
+       "appDir": "A",
+       "env": "E",
+       "appId": "I",
+       "previous": {
+        "previous": true
+       }
+      }
+     ]
+    ]
+   }
+  ]
+ ],
+ "checkCollisions": [
+  [
+   "no publisher",
+   {
+    "throws": "Cannot read properties of undefined (reading 'publisherPrefix')",
+    "type": "TypeError",
+    "log": []
+   }
+  ],
+  [
+   "nothing deployed",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "solution and app, quoted names",
+   {
+    "value": {
+     "appExists": true,
+     "solutionExists": true,
+     "appUnique": "new_oneildesk",
+     "solutionName": "o'neil"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'o''neil'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_oneildesk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "rows without ids",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation over a deployed app",
+   {
+    "value": {
+     "appExists": true,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation, app not found by name",
+   {
+    "value": {
+     "appExists": true,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation, empty deployed app",
+   {
+    "value": {
+     "appExists": true,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "appShell without areas",
+   {
+    "value": {
+     "appExists": true,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form deployed",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form, prune off",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "auto form",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "declared form",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form, not deployed",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "localized table, lookup lags, table absent",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "table present, lookup lags",
+   {
+    "value": {
+     "appExists": false,
+     "solutionExists": false,
+     "appUnique": "new_desk",
+     "solutionName": "Desk"
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "a read fails",
+   {
+    "throws": "503",
+    "type": "Error",
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ]
+ ],
+ "discoverOpDiffState": [
+  [
+   "no publisher",
+   {
+    "throws": "Cannot read properties of undefined (reading 'publisherPrefix')",
+    "type": "TypeError",
+    "log": []
+   }
+  ],
+  [
+   "nothing deployed",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "solution and app, quoted names",
+   {
+    "value": {
+     "collision": {
+      "appExists": true,
+      "solutionExists": true,
+      "appUnique": "new_oneildesk",
+      "solutionName": "o'neil"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'o''neil'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_oneildesk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "rows without ids",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation over a deployed app",
+   {
+    "value": {
+     "collision": {
+      "appExists": true,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": {
+      "deployedTargets": [
+       "entity:contact",
+       "url:https://contoso.example/x"
+      ],
+      "wantTargets": [
+       "entity:new_ticket"
+      ]
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "findArtifact",
+      "app",
+      {
+       "uniqueName": "new_desk"
+      }
+     ],
+     [
+      "fetchArtifact",
+      "app",
+      "a1"
+     ],
+     [
+      "getArtifact",
+      "app",
+      "a1"
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation, app not found by name",
+   {
+    "value": {
+     "collision": {
+      "appExists": true,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "findArtifact",
+      "app",
+      {
+       "uniqueName": "new_desk"
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "navigation, empty deployed app",
+   {
+    "value": {
+     "collision": {
+      "appExists": true,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": {
+      "deployedTargets": [],
+      "wantTargets": [
+       "entity:new_ticket"
+      ]
+     }
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "findArtifact",
+      "app",
+      {
+       "uniqueName": "new_desk"
+      }
+     ],
+     [
+      "fetchArtifact",
+      "app",
+      "a1"
+     ],
+     [
+      "getArtifact",
+      "app",
+      "a1"
+     ]
+    ]
+   }
+  ],
+  [
+   "appShell without areas",
+   {
+    "value": {
+     "collision": {
+      "appExists": true,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form deployed",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [
+      {
+       "formId": "f1",
+       "label": "form \"Ticket\" (new_ticket)",
+       "deployedForm": {
+        "tabs": []
+       },
+       "def": {
+        "entityLogicalName": "new_ticket",
+        "name": "Ticket",
+        "formType": "Main",
+        "status": "Active",
+        "tabs": [
+         {
+          "name": "tab_0",
+          "label": "General",
+          "expanded": true,
+          "visible": true,
+          "columns": [
+           {
+            "width": "100%",
+            "sections": [
+             {
+              "name": "section_0_0",
+              "label": "A",
+              "visible": true,
+              "showLabel": true,
+              "columns": 1,
+              "rows": [
+               {
+                "cells": [
+                 {
+                  "control": {
+                   "fieldName": "new_name",
+                   "isRequired": true
+                  }
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "__notes": false,
+        "__explicitLayout": true,
+        "__authoredSectionNames": [
+         "section_0_0"
+        ],
+        "__authoredTabNames": [
+         "tab_0"
+        ],
+        "__namedSectionNames": [],
+        "__fieldPositions": {},
+        "__fieldSpans": {},
+        "__prune": true,
+        "__primaryField": "new_name"
+       }
+      }
+     ],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "systemform",
+      {
+       "select": [
+        "formid"
+       ],
+       "filter": "objecttypecode eq 'new_ticket' and name eq 'Ticket' and type eq 2",
+       "top": 2
+      }
+     ],
+     [
+      "fetchArtifact",
+      "form",
+      "f1"
+     ],
+     [
+      "getArtifact",
+      "form",
+      "f1"
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form, prune off",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "auto form",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "declared form",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "explicit form, not deployed",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "systemform",
+      {
+       "select": [
+        "formid"
+       ],
+       "filter": "objecttypecode eq 'new_ticket' and name eq 'Ticket' and type eq 2",
+       "top": 2
+      }
+     ]
+    ]
+   }
+  ],
+  [
+   "localized table, lookup lags, table absent",
+   {
+    "value": {
+     "collision": {
+      "appExists": false,
+      "solutionExists": false,
+      "appUnique": "new_desk",
+      "solutionName": "Desk"
+     },
+     "forms": [],
+     "sitemap": null
+    },
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "systemform",
+      {
+       "select": [
+        "formid"
+       ],
+       "filter": "objecttypecode eq 'new_ticket' and name eq 'Ticket' and type eq 2",
+       "top": 2
+      }
+     ],
+     [
+      "dataverse.get",
+      "/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName"
+     ]
+    ]
+   }
+  ],
+  [
+   "table present, lookup lags",
+   {
+    "throws": "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache",
+    "type": "Error",
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "systemform",
+      {
+       "select": [
+        "formid"
+       ],
+       "filter": "objecttypecode eq 'new_ticket' and name eq 'Ticket' and type eq 2",
+       "top": 2
+      }
+     ],
+     [
+      "dataverse.get",
+      "/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName"
+     ]
+    ]
+   }
+  ],
+  [
+   "a read fails",
+   {
+    "throws": "503",
+    "type": "Error",
+    "log": [
+     [
+      "queryRecords",
+      "solution",
+      {
+       "select": [
+        "solutionid"
+       ],
+       "filter": "uniquename eq 'Desk'",
+       "top": 1
+      }
+     ],
+     [
+      "queryRecords",
+      "appmodule",
+      {
+       "select": [
+        "appmoduleid"
+       ],
+       "filter": "uniquename eq 'new_desk'",
+       "top": 1
+      }
+     ]
+    ]
+   }
+  ]
+ ]
+}

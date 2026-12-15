@@ -1,0 +1,17 @@
+{
+  "id": "promotion.plan",
+  "order": 260,
+  "module": "promotion-plan.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "promotion.plan": "on"
+  },
+  "hosting": {
+    "promotion.plan": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

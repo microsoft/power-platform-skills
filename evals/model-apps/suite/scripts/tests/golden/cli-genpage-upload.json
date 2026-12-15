@@ -1,0 +1,388 @@
+{
+  "contract/bad-app-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--app-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"appId\":\"not-a-guid\",\"code\":\"GENPAGE_APP_LEASE_UNRESOLVED\",\"outcome\":\"nothing\",\"error\":\"the unique name of app not-a-guid could not be read ('not-a-guid' is not an app id), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\"}\n",
+    "stderr": "the unique name of app not-a-guid could not be read ('not-a-guid' is not an app id), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\n",
+    "files": {}
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"Invalid Dataverse org URL \\\"contoso\\\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\"}\n",
+    "stderr": "Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {}
+  },
+  "contract/bad-page-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"appId\":\"22222222-2222-4222-8222-222222222222\",\"code\":\"GENPAGE_APP_LEASE_UNRESOLVED\",\"outcome\":\"nothing\",\"error\":\"the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\"}\n",
+    "stderr": "the unique name of app 22222222-2222-4222-8222-222222222222 could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.), so the lease that keeps a build from editing it at the same time cannot be taken — nothing was changed; run the command again once the app can be read\n",
+    "files": {}
+  },
+  "contract/data-sources-and-clear": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--clear-data-sources"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--clear-data-sources cannot be combined with --data-sources: one unbinds the page and the other sets its bindings. Drop whichever you did not mean.\"}\n",
+    "stderr": "--clear-data-sources cannot be combined with --data-sources: one unbinds the page and the other sets its bindings. Drop whichever you did not mean.\n",
+    "files": {}
+  },
+  "contract/draft-with-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--draft",
+      "yes"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--draft takes no value (got \\\"yes\\\"): pass --draft to save the page without publishing it, or leave it out\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "--draft takes no value (got \"yes\"): pass --draft to save the page without publishing it, or leave it out\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--env requires a value\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "--env requires a value\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"unknown flag(s): --help\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "unknown flag(s): --help\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/missing-code-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "nowhere.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--code-file could not be read: ENOENT: no such file or directory, open '<RUN>/nowhere.tsx'\"}\n",
+    "stderr": "--code-file could not be read: ENOENT: no such file or directory, open '<RUN>/nowhere.tsx'\n",
+    "files": {}
+  },
+  "contract/name-and-name-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--name-file",
+      "name.txt"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"pass only one of --name or --name-file, not both\"}\n",
+    "stderr": "pass only one of --name or --name-file, not both\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"error\":\"--env is required\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "--env is required\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"generative page \\\"Accounts\\\" was not created (nothing was written): Validation failed for genPage/<new id>:\\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\",\"outcome\":\"nothing\",\"code\":\"VALIDATION_ERROR\"}\n",
+    "stderr": "generative page \"Accounts\" was not created (nothing was written): Validation failed for genPage/<new id>:\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\n",
+    "files": {}
+  },
+  "contract/page-id-without-app-id": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--app-id is required with --page-id: an update must name the app the page is placed in\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "--app-id is required with --page-id: an update must name the app the page is placed in\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"unknown flag(s): --bogus\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "unknown flag(s): --bogus\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/without-agent-message-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"generative page \\\"Accounts\\\" was not created (nothing was written): Validation failed for genPage/<new id>:\\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\",\"outcome\":\"nothing\",\"code\":\"VALIDATION_ERROR\"}\n",
+    "stderr": "generative page \"Accounts\" was not created (nothing was written): Validation failed for genPage/<new id>:\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\n",
+    "files": {}
+  },
+  "contract/without-code-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"--code-file is required\\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\"}\n",
+    "stderr": "--code-file is required\nUsage: node scripts/genpage-upload.js --env <orgUrl> --code-file <path> --prompt-file <path> --agent-message-file <path> [--app-id <guid>] [--page-id <guid>] [--name-file <path> | --name <text>] [--data-sources <csv>] [--clear-data-sources] [--model <id>] [--connectors <path>] [--actions <path>] [--add-to-sitemap] [--overwrite-deployed] [--solution <unique name>] [--app-dir <folder>] [--draft] [--turn-id <guid>] (--app-id is required with --page-id and with --add-to-sitemap; --page-id alone finishes a page this tool created and did not finish; --turn-id needs --app-dir: the turn record of a retried upload lives in that app folder)\n",
+    "files": {}
+  },
+  "contract/without-prompt-file": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"generative page \\\"Accounts\\\" was not created (nothing was written): Validation failed for genPage/<new id>:\\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\",\"outcome\":\"nothing\",\"code\":\"VALIDATION_ERROR\"}\n",
+    "stderr": "generative page \"Accounts\" was not created (nothing was written): Validation failed for genPage/<new id>:\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\n",
+    "files": {}
+  },
+  "fake/create": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"<new id>\",\"updated\":false}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "2548a3e90e6e7c642926e44e7bd0dd89d380c90c31806b580a300f5f3a853958"
+    }
+  },
+  "fake/refused-403": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"generative page \\\"Accounts\\\" was not created (nothing was written): Validation failed for genPage/<new id>:\\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\",\"outcome\":\"nothing\",\"code\":\"VALIDATION_ERROR\"}\n",
+    "stderr": "generative page \"Accounts\" was not created (nothing was written): Validation failed for genPage/<new id>:\n  • /dataSources/0: the metadata of data source 'account' could not be read, so the page cannot be compiled with its enums. Check the table's logical name and that it exists in this environment. [genpage-data-source-unresolved]\n",
+    "files": {}
+  },
+  "fake/update": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"pageId\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"appId\":\"22222222-2222-4222-8222-222222222222\",\"updated\":true}\n",
+    "stderr": "",
+    "files": {
+      ".page.tsx.genpage-base.json": "31ecafef2880d01338947d281c21b8f00eda8be72d8b75da5fe247e77202401a"
+    }
+  },
+  "fake/update-not-in-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--code-file",
+      "page.tsx",
+      "--prompt-file",
+      "prompt.txt",
+      "--agent-message-file",
+      "message.txt",
+      "--name",
+      "Accounts",
+      "--data-sources",
+      "account",
+      "--app-id",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-id",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":\"page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb is not in app 22222222-2222-4222-8222-222222222222's navigation — updating it with this app id would attach its tables to that app; use the id of the app the page belongs to\"}\n",
+    "stderr": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb is not in app 22222222-2222-4222-8222-222222222222's navigation — updating it with this app id would attach its tables to that app; use the id of the app the page belongs to\n",
+    "files": {}
+  }
+}

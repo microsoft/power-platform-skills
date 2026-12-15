@@ -66,9 +66,9 @@ export default function InspectionsListScreen() {
           </Button>
         </XStack>
 
-        {loading && <LoadingState />}
+        {loading && items.length === 0 && <LoadingState />}
         {error && (
-          <YStack flex={1} items="center" justify="center" p="$6" gap="$3">
+          <YStack flex={items.length === 0 ? 1 : undefined} items="center" justify="center" p="$4" gap="$3">
             <Ionicons name="alert-circle" size={40} color={theme.statusOverdue.val} />
             <H4>Failed to load inspections</H4>
             <Paragraph text="center" color="$color10">{error}</Paragraph>
@@ -87,7 +87,7 @@ export default function InspectionsListScreen() {
             </Button>
           </YStack>
         )}
-        {!loading && !error && items.length > 0 && (
+        {items.length > 0 && (
           <FlatList
             data={items}
             keyExtractor={(item) => item.id}
@@ -130,7 +130,7 @@ function InspectionRow({
       gap="$3"
       mb="$3"
       {...shadows.md}
-      pressStyle={{ scale: 0.98 }}
+      pressStyle={{ bg: '$color3' }}
       onPress={onPress}
       role="button"
       aria-label={`${item.title} — ${item.status}`}

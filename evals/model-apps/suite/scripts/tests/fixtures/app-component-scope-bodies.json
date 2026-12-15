@@ -1,0 +1,718 @@
+{
+ "action, text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "169"
+     }
+    }
+   }
+  ]
+ },
+ "action, text, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, object, post, length declared": {
+  "answer": {
+   "status": 201,
+   "headers": {},
+   "body": "[object Object]"
+  },
+  "sent": [
+   {
+    "method": "post",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "object",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "169"
+     }
+    }
+   }
+  ]
+ },
+ "action, object, post, exact length": {
+  "answer": {
+   "status": 201,
+   "headers": {},
+   "body": "[object Object]"
+  },
+  "sent": [
+   {
+    "method": "post",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "object",
+    "sameAsGiven": false,
+    "length": 119,
+    "sha256": "8f6bc9f9c4a66ce35298668d946701dd38584efaf04c6ca0cde575f874e935d9",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "action, Buffer, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "169"
+     }
+    }
+   }
+  ]
+ },
+ "action, Uint8Array, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "169"
+     }
+    }
+   }
+  ]
+ },
+ "action, Uint8Array view at an offset, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "action, bytes of another realm, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, bytes of another realm, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, null, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, null, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, text beyond latin1, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 195,
+    "sha256": "06951188ca271a1e8cade3c30026b399e7d86955a3759472eb2f3d2f9b44d2b0",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "195"
+     }
+    }
+   }
+  ]
+ },
+ "action, UTF-8 bytes beyond latin1, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 195,
+    "sha256": "06951188ca271a1e8cade3c30026b399e7d86955a3759472eb2f3d2f9b44d2b0",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "195"
+     }
+    }
+   }
+  ]
+ },
+ "action, latin1 bytes, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, bytes with a BOM, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, text with a BOM, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, invalid UTF-8, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, CRLF text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "169"
+     }
+    }
+   }
+  ]
+ },
+ "action, empty text, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, empty bytes, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, nothing owned left, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 119,
+    "sha256": "8f6bc9f9c4a66ce35298668d946701dd38584efaf04c6ca0cde575f874e935d9",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "action, another app, Buffer, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 113,
+    "sha256": "92adc0dfbf5efc5d6394aedcaf7f273b3839a4dc0c0745b4296e89e7eda148c6",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "action, another app, bytes of another realm, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "other address, text": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "string",
+    "sameAsGiven": true,
+    "length": 12,
+    "sha256": "d9d719b27480b55cd4918020e7473e716ed3569c8adafe926cf9b10b4f8ef064",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, Buffer": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 13,
+    "sha256": "2f16b8477146a1b2ba7d6bb7cf7c9979c191cc2838a107dbf5f0d920b4cb3ba1",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, Uint8Array": {
+  "answer": {
+   "status": 201,
+   "headers": {},
+   "body": "[object Object]"
+  },
+  "sent": [
+   {
+    "method": "post",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Uint8Array",
+    "sameAsGiven": false,
+    "length": 13,
+    "sha256": "2f16b8477146a1b2ba7d6bb7cf7c9979c191cc2838a107dbf5f0d920b4cb3ba1",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, bytes of another realm": {
+  "answer": {
+   "status": 201,
+   "headers": {},
+   "body": "[object Object]"
+  },
+  "sent": [
+   {
+    "method": "post",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "object",
+    "sameAsGiven": false,
+    "length": 92,
+    "sha256": "6b6c6f7fc08be06aff07fa041f5403ab53777660d6ffab3f22e772be5a98ee30",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, null": {
+  "answer": {
+   "status": 201,
+   "headers": {},
+   "body": "[object Object]"
+  },
+  "sent": [
+   {
+    "method": "post",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "null",
+    "sameAsGiven": true,
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, latin1 bytes naming the action": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: it is part of a $batch that names that action, and a batch cannot be limited part by part. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "other address, invalid UTF-8 bytes": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 4,
+    "sha256": "0ab271f433b11df02c188dffbd624ca36a7a72778b9093276c1c943dfaff5cdf",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "guarded pin, text": {
+  "answer": {
+   "status": 200,
+   "headers": {
+    "content-type": "multipart/mixed; boundary=batchresponse_uuid-1"
+   },
+   "body": "--batchresponse_uuid-1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_uuid-2\r\n\r\n--changesetresponse_uuid-2\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json; odata.metadata=minimal\r\n\r\n{\"error\":{\"code\":\"APP_COMPONENTS_GUARD_NOT_SENT\",\"message\":\"this change set was not sent: a page edit adds only the views it pins, so the plain AddAppComponents is limited and sent instead\"}}\r\n--changesetresponse_uuid-2--\r\n--batchresponse_uuid-1--\r\n"
+  },
+  "sent": []
+ },
+ "guarded pin, Buffer": {
+  "answer": {
+   "status": 200,
+   "headers": {
+    "content-type": "multipart/mixed; boundary=batchresponse_uuid-1"
+   },
+   "body": "--batchresponse_uuid-1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_uuid-2\r\n\r\n--changesetresponse_uuid-2\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json; odata.metadata=minimal\r\n\r\n{\"error\":{\"code\":\"APP_COMPONENTS_GUARD_NOT_SENT\",\"message\":\"this change set was not sent: a page edit adds only the views it pins, so the plain AddAppComponents is limited and sent instead\"}}\r\n--changesetresponse_uuid-2--\r\n--batchresponse_uuid-1--\r\n"
+  },
+  "sent": []
+ },
+ "guarded pin, Uint8Array": {
+  "answer": {
+   "status": 200,
+   "headers": {
+    "content-type": "multipart/mixed; boundary=batchresponse_uuid-1"
+   },
+   "body": "--batchresponse_uuid-1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_uuid-2\r\n\r\n--changesetresponse_uuid-2\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json; odata.metadata=minimal\r\n\r\n{\"error\":{\"code\":\"APP_COMPONENTS_GUARD_NOT_SENT\",\"message\":\"this change set was not sent: a page edit adds only the views it pins, so the plain AddAppComponents is limited and sent instead\"}}\r\n--changesetresponse_uuid-2--\r\n--batchresponse_uuid-1--\r\n"
+  },
+  "sent": []
+ },
+ "guarded pin, bytes of another realm": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+    "kind": "object",
+    "sameAsGiven": false,
+    "length": 9872,
+    "sha256": "5a6ccdadedc81f6e5d7605445a207e52eaf16df2dd837ec5d3a2539abe4085eb",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "guarded pin, another app, Buffer": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 1048,
+    "sha256": "50316d09dba8511768ba0708268bc794493237945fbdccbadf84053b059274b2",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "action, a lone continuation byte, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, an overlong form, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, a sequence truncated at the end, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, a UTF-8-encoded surrogate, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, NUL bytes, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, NUL bytes between values, postRaw": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "action, escaped NUL text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 187,
+    "sha256": "63edd41acd05f90fe7e03fdc8cb1e405f239b78cf68a491a1f47040ff7226c78",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "187"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000-byte text, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 199900,
+    "sha256": "56cf90598438d6f5f20956abacb67c38df5e266e625af24d69e9d6e8ed598688",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "199900"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000-byte Buffer, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 199900,
+    "sha256": "56cf90598438d6f5f20956abacb67c38df5e266e625af24d69e9d6e8ed598688",
+    "options": {
+     "headers": {
+      "Accept": "application/json",
+      "Content-Length": "199900"
+     }
+    }
+   }
+  ]
+ },
+ "action, 200,000 bytes of another realm, post": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its body is not the { AppId, Components: [...] } object the SDK posts. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ },
+ "other address, 200,000-byte Buffer": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 200000,
+    "sha256": "4ef959dcd23ab63473781852ef5d7606325695e4d81991095cc009278973e09b",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, an overlong form": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "Buffer",
+    "sameAsGiven": false,
+    "length": 281,
+    "sha256": "ee739452e020cda5be4b634e65f1c89824ee52af873ad1291fc1fb3fba5d4f55",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "other address, null, postRaw": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "kind": "null",
+    "sameAsGiven": true,
+    "length": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "address as a URL": {
+  "answer": {
+   "status": 200,
+   "headers": {},
+   "body": ""
+  },
+  "sent": [
+   {
+    "method": "postRaw",
+    "address": "https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+    "kind": "string",
+    "sameAsGiven": false,
+    "length": 169,
+    "sha256": "64b65c9144d11f33f8b83ef0118932457cb5e341529ef2605122e739358f8034",
+    "options": "<as given>"
+   }
+  ]
+ },
+ "address that cannot be read": {
+  "refused": {
+   "name": "C",
+   "code": "APP_COMPONENTS_NOT_LIMITED",
+   "message": "the request to add components to the app was NOT sent: its address (https://contoso.crm.dynamics.com/api/data/v9.0/Add%ZZAppComponents) cannot be read — a malformed percent-escape, or no URL at all — so it cannot be told from the AddAppComponents action. A page edit adds only the views it pins, so a request this tool cannot limit is refused instead of being sent whole, and nothing was added to the app's components"
+  },
+  "sent": []
+ }
+}

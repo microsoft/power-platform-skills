@@ -1,0 +1,1174 @@
+{
+  "codes": {
+    "verify": {
+      "value": {
+        "revision": 25,
+        "groups": [
+          {
+            "family": "form",
+            "key": "account/main",
+            "generation": "00000000-0000-4000-8000-000000000002",
+            "root": {
+              "kind": "form",
+              "key": "account/main",
+              "id": "11111111-1111-4111-8111-111111111111"
+            },
+            "proofSchema": "form-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "form",
+                "key": "account/main",
+                "id": "11111111-1111-4111-8111-111111111111",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Main",
+              "tabs": []
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Main",
+                "tabs": []
+              },
+              "children": {},
+              "proofSchema": "form-v1"
+            },
+            "publication": {
+              "scope": {
+                "type": "table",
+                "table": "account"
+              },
+              "state": "owed",
+              "desiredSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "dispatchToken": null
+            }
+          },
+          {
+            "family": "view",
+            "key": "account/active",
+            "generation": "00000000-0000-4000-8000-000000000004",
+            "root": {
+              "kind": "view",
+              "key": "account/active",
+              "id": "31313131-3131-4313-8313-313131313131"
+            },
+            "proofSchema": "view-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "view",
+                "key": "account/active",
+                "id": "31313131-3131-4313-8313-313131313131",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            }
+          },
+          {
+            "family": "chart",
+            "key": "account/by owner",
+            "generation": "00000000-0000-4000-8000-000000000006",
+            "root": {
+              "kind": "chart",
+              "key": "account/by owner",
+              "id": "32323232-3232-4323-8323-323232323232"
+            },
+            "proofSchema": "chart-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "chart",
+                "key": "account/by owner",
+                "id": "32323232-3232-4323-8323-323232323232",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            }
+          },
+          {
+            "family": "dashboard",
+            "key": "sales",
+            "generation": "00000000-0000-4000-8000-000000000008",
+            "root": {
+              "kind": "dashboard",
+              "key": "sales",
+              "id": "22222222-2222-4222-8222-222222222222"
+            },
+            "proofSchema": "dashboard-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "dashboard",
+                "key": "sales",
+                "id": "22222222-2222-4222-8222-222222222222",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Sales"
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Sales"
+              },
+              "tiles": {},
+              "seedIds": []
+            },
+            "publication": {
+              "scope": {
+                "type": "dashboard",
+                "id": "22222222-2222-4222-8222-222222222222"
+              },
+              "state": "owed",
+              "desiredSha256": "6666666666666666666666666666666666666666666666666666666666666666",
+              "dispatchToken": null
+            }
+          },
+          {
+            "family": "rule",
+            "key": "account/hide",
+            "generation": "00000000-0000-4000-8000-000000000010",
+            "root": {
+              "kind": "business-rule",
+              "key": "account/hide",
+              "id": "44444444-4444-4444-8444-444444444444"
+            },
+            "proofSchema": "rule-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "business-rule",
+                "key": "account/hide",
+                "id": "44444444-4444-4444-8444-444444444444",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Hide"
+            }
+          },
+          {
+            "family": "bpf",
+            "key": "new_ticket/flow",
+            "generation": "00000000-0000-4000-8000-000000000012",
+            "root": {
+              "kind": "bpf",
+              "key": "new_ticket/flow",
+              "id": "55555555-5555-4555-8555-555555555555"
+            },
+            "proofSchema": "bpf-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "bpf",
+                "key": "new_ticket/flow",
+                "id": "55555555-5555-4555-8555-555555555555",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Flow"
+            }
+          }
+        ],
+        "pending": [
+          {
+            "family": "chart",
+            "key": "contact/by city",
+            "code": "managed-settlement-pending"
+          }
+        ],
+        "invalid": []
+      }
+    },
+    "verifyNotStore": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "verifyAbsent": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "fileAbsent": {
+      "threw": {
+        "name": "Error",
+        "code": "managed-manifest-unusable",
+        "message": "the managed binding store <root>/empty/managed-bindings.cd77119e0068d9c421c6992a2daeb0c67a7b9e57af16408bca264a8f67f81656.json was not found"
+      }
+    },
+    "formRestore": {
+      "value": {
+        "result": {
+          "restored": [],
+          "stale": [
+            {
+              "key": "account/main",
+              "reason": "the downloaded spec does not validate on its own, so no form is added to it"
+            }
+          ]
+        },
+        "spec": {
+          "forms": []
+        }
+      }
+    },
+    "file.form": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/main",
+              {
+                "family": "form",
+                "key": "account/main",
+                "generation": "00000000-0000-4000-8000-000000000002",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "form",
+                  "key": "account/main",
+                  "id": "11111111-1111-4111-8111-111111111111"
+                },
+                "proofSchema": "form-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "form",
+                    "key": "account/main",
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Main",
+                    "tabs": []
+                  },
+                  "children": {},
+                  "proofSchema": "form-v1"
+                },
+                "publication": {
+                  "scope": {
+                    "type": "table",
+                    "table": "account"
+                  },
+                  "state": "owed",
+                  "desiredSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.view": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/active",
+              {
+                "family": "view",
+                "key": "account/active",
+                "generation": "00000000-0000-4000-8000-000000000004",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "view",
+                  "key": "account/active",
+                  "id": "31313131-3131-4313-8313-313131313131"
+                },
+                "proofSchema": "view-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "view",
+                    "key": "account/active",
+                    "id": "31313131-3131-4313-8313-313131313131",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "baseline": {
+                    "name": "Active"
+                  }
+                },
+                "publication": {
+                  "scope": {
+                    "type": "table",
+                    "table": "account"
+                  },
+                  "state": "not-needed",
+                  "desiredSha256": null,
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.chart": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/by owner",
+              {
+                "family": "chart",
+                "key": "account/by owner",
+                "generation": "00000000-0000-4000-8000-000000000006",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "chart",
+                  "key": "account/by owner",
+                  "id": "32323232-3232-4323-8323-323232323232"
+                },
+                "proofSchema": "chart-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "chart",
+                    "key": "account/by owner",
+                    "id": "32323232-3232-4323-8323-323232323232",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "baseline": {
+                    "name": "By owner"
+                  }
+                },
+                "publication": {
+                  "scope": {
+                    "type": "table",
+                    "table": "account"
+                  },
+                  "state": "not-needed",
+                  "desiredSha256": null,
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [
+          {
+            "key": "contact/by city",
+            "code": "managed-settlement-pending"
+          }
+        ],
+        "invalid": []
+      }
+    },
+    "file.dashboard": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "sales",
+              {
+                "family": "dashboard",
+                "key": "sales",
+                "generation": "00000000-0000-4000-8000-000000000008",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "dashboard",
+                  "key": "sales",
+                  "id": "22222222-2222-4222-8222-222222222222"
+                },
+                "proofSchema": "dashboard-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "dashboard",
+                    "key": "sales",
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Sales"
+                  },
+                  "tiles": {},
+                  "seedIds": []
+                },
+                "publication": {
+                  "scope": {
+                    "type": "dashboard",
+                    "id": "22222222-2222-4222-8222-222222222222"
+                  },
+                  "state": "owed",
+                  "desiredSha256": "6666666666666666666666666666666666666666666666666666666666666666",
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.rule": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/hide",
+              {
+                "family": "rule",
+                "key": "account/hide",
+                "generation": "00000000-0000-4000-8000-000000000010",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "business-rule",
+                  "key": "account/hide",
+                  "id": "44444444-4444-4444-8444-444444444444"
+                },
+                "proofSchema": "rule-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "business-rule",
+                    "key": "account/hide",
+                    "id": "44444444-4444-4444-8444-444444444444",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Hide"
+                  },
+                  "slots": {}
+                },
+                "publication": null
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.bpf": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "new_ticket/flow",
+              {
+                "family": "bpf",
+                "key": "new_ticket/flow",
+                "generation": "00000000-0000-4000-8000-000000000012",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "bpf",
+                  "key": "new_ticket/flow",
+                  "id": "55555555-5555-4555-8555-555555555555"
+                },
+                "proofSchema": "bpf-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "bpf",
+                    "key": "new_ticket/flow",
+                    "id": "55555555-5555-4555-8555-555555555555",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Flow"
+                  },
+                  "stages": {}
+                },
+                "publication": null
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    }
+  },
+  "nullCodes": {
+    "verify": {
+      "value": {
+        "revision": 25,
+        "groups": [
+          {
+            "family": "form",
+            "key": "account/main",
+            "generation": "00000000-0000-4000-8000-000000000002",
+            "root": {
+              "kind": "form",
+              "key": "account/main",
+              "id": "11111111-1111-4111-8111-111111111111"
+            },
+            "proofSchema": "form-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "form",
+                "key": "account/main",
+                "id": "11111111-1111-4111-8111-111111111111",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Main",
+              "tabs": []
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Main",
+                "tabs": []
+              },
+              "children": {},
+              "proofSchema": "form-v1"
+            },
+            "publication": {
+              "scope": {
+                "type": "table",
+                "table": "account"
+              },
+              "state": "owed",
+              "desiredSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "dispatchToken": null
+            }
+          },
+          {
+            "family": "view",
+            "key": "account/active",
+            "generation": "00000000-0000-4000-8000-000000000004",
+            "root": {
+              "kind": "view",
+              "key": "account/active",
+              "id": "31313131-3131-4313-8313-313131313131"
+            },
+            "proofSchema": "view-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "view",
+                "key": "account/active",
+                "id": "31313131-3131-4313-8313-313131313131",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            }
+          },
+          {
+            "family": "chart",
+            "key": "account/by owner",
+            "generation": "00000000-0000-4000-8000-000000000006",
+            "root": {
+              "kind": "chart",
+              "key": "account/by owner",
+              "id": "32323232-3232-4323-8323-323232323232"
+            },
+            "proofSchema": "chart-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "chart",
+                "key": "account/by owner",
+                "id": "32323232-3232-4323-8323-323232323232",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            }
+          },
+          {
+            "family": "dashboard",
+            "key": "sales",
+            "generation": "00000000-0000-4000-8000-000000000008",
+            "root": {
+              "kind": "dashboard",
+              "key": "sales",
+              "id": "22222222-2222-4222-8222-222222222222"
+            },
+            "proofSchema": "dashboard-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "dashboard",
+                "key": "sales",
+                "id": "22222222-2222-4222-8222-222222222222",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Sales"
+            },
+            "consumerState": {
+              "declaration": {
+                "name": "Sales"
+              },
+              "tiles": {},
+              "seedIds": []
+            },
+            "publication": {
+              "scope": {
+                "type": "dashboard",
+                "id": "22222222-2222-4222-8222-222222222222"
+              },
+              "state": "owed",
+              "desiredSha256": "6666666666666666666666666666666666666666666666666666666666666666",
+              "dispatchToken": null
+            }
+          },
+          {
+            "family": "rule",
+            "key": "account/hide",
+            "generation": "00000000-0000-4000-8000-000000000010",
+            "root": {
+              "kind": "business-rule",
+              "key": "account/hide",
+              "id": "44444444-4444-4444-8444-444444444444"
+            },
+            "proofSchema": "rule-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "business-rule",
+                "key": "account/hide",
+                "id": "44444444-4444-4444-8444-444444444444",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Hide"
+            }
+          },
+          {
+            "family": "bpf",
+            "key": "new_ticket/flow",
+            "generation": "00000000-0000-4000-8000-000000000012",
+            "root": {
+              "kind": "bpf",
+              "key": "new_ticket/flow",
+              "id": "55555555-5555-4555-8555-555555555555"
+            },
+            "proofSchema": "bpf-v1",
+            "records": [
+              {
+                "formatVersion": 1,
+                "appUniqueName": "contoso_app",
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "kind": "bpf",
+                "key": "new_ticket/flow",
+                "id": "55555555-5555-4555-8555-555555555555",
+                "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "origin": "created"
+              }
+            ],
+            "proof": {
+              "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "expectedChildrenSha256": null
+            },
+            "declaration": {
+              "name": "Flow"
+            }
+          }
+        ],
+        "pending": [
+          {
+            "family": "chart",
+            "key": "contact/by city",
+            "code": "managed-settlement-pending"
+          }
+        ],
+        "invalid": []
+      }
+    },
+    "verifyNotStore": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "verifyAbsent": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "fileAbsent": {
+      "threw": {
+        "name": "Error",
+        "code": "managed-manifest-unusable",
+        "message": "the managed binding store <root>/empty/managed-bindings.cd77119e0068d9c421c6992a2daeb0c67a7b9e57af16408bca264a8f67f81656.json was not found"
+      }
+    },
+    "formRestore": {
+      "value": {
+        "result": {
+          "restored": [],
+          "stale": [
+            {
+              "key": "account/main",
+              "reason": "the downloaded spec does not validate on its own, so no form is added to it"
+            }
+          ]
+        },
+        "spec": {
+          "forms": []
+        }
+      }
+    },
+    "file.form": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/main",
+              {
+                "family": "form",
+                "key": "account/main",
+                "generation": "00000000-0000-4000-8000-000000000002",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "form",
+                  "key": "account/main",
+                  "id": "11111111-1111-4111-8111-111111111111"
+                },
+                "proofSchema": "form-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "form",
+                    "key": "account/main",
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Main",
+                    "tabs": []
+                  },
+                  "children": {},
+                  "proofSchema": "form-v1"
+                },
+                "publication": {
+                  "scope": {
+                    "type": "table",
+                    "table": "account"
+                  },
+                  "state": "owed",
+                  "desiredSha256": "5555555555555555555555555555555555555555555555555555555555555555",
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.view": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/active",
+              {
+                "family": "view",
+                "key": "account/active",
+                "generation": "00000000-0000-4000-8000-000000000004",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "view",
+                  "key": "account/active",
+                  "id": "31313131-3131-4313-8313-313131313131"
+                },
+                "proofSchema": "view-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "view",
+                    "key": "account/active",
+                    "id": "31313131-3131-4313-8313-313131313131",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "baseline": {
+                    "name": "Active"
+                  }
+                },
+                "publication": {
+                  "scope": {
+                    "type": "table",
+                    "table": "account"
+                  },
+                  "state": "not-needed",
+                  "desiredSha256": null,
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.chart": {
+      "threw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'pending')"
+      }
+    },
+    "file.dashboard": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "sales",
+              {
+                "family": "dashboard",
+                "key": "sales",
+                "generation": "00000000-0000-4000-8000-000000000008",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "dashboard",
+                  "key": "sales",
+                  "id": "22222222-2222-4222-8222-222222222222"
+                },
+                "proofSchema": "dashboard-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "dashboard",
+                    "key": "sales",
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Sales"
+                  },
+                  "tiles": {},
+                  "seedIds": []
+                },
+                "publication": {
+                  "scope": {
+                    "type": "dashboard",
+                    "id": "22222222-2222-4222-8222-222222222222"
+                  },
+                  "state": "owed",
+                  "desiredSha256": "6666666666666666666666666666666666666666666666666666666666666666",
+                  "dispatchToken": null
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.rule": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "account/hide",
+              {
+                "family": "rule",
+                "key": "account/hide",
+                "generation": "00000000-0000-4000-8000-000000000010",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "business-rule",
+                  "key": "account/hide",
+                  "id": "44444444-4444-4444-8444-444444444444"
+                },
+                "proofSchema": "rule-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "business-rule",
+                    "key": "account/hide",
+                    "id": "44444444-4444-4444-8444-444444444444",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Hide"
+                  },
+                  "slots": {}
+                },
+                "publication": null
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "file.bpf": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "new_ticket/flow",
+              {
+                "family": "bpf",
+                "key": "new_ticket/flow",
+                "generation": "00000000-0000-4000-8000-000000000012",
+                "previousGeneration": null,
+                "root": {
+                  "kind": "bpf",
+                  "key": "new_ticket/flow",
+                  "id": "55555555-5555-4555-8555-555555555555"
+                },
+                "proofSchema": "bpf-v1",
+                "records": [
+                  {
+                    "formatVersion": 1,
+                    "appUniqueName": "contoso_app",
+                    "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                    "kind": "bpf",
+                    "key": "new_ticket/flow",
+                    "id": "55555555-5555-4555-8555-555555555555",
+                    "intentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "origin": "created"
+                  }
+                ],
+                "proof": {
+                  "savedSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                  "semanticSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                  "preservationSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                  "expectedChildrenSha256": null
+                },
+                "consumerState": {
+                  "declaration": {
+                    "name": "Flow"
+                  },
+                  "stages": {}
+                },
+                "publication": null
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    }
+  }
+}

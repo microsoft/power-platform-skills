@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "code": null,
+  "theme": {
+    "appHeader": {
+      "background": "#112233",
+      "foreground": "#FFFFFF"
+    },
+    "basePaletteColor": "#0F6CBD"
+  },
+  "minimumPluginVersion": "2.21.0",
+  "themeWebResources": [],
+  "themeLines": [],
+  "specSha256": "9fddf3370c347703ad97ccab681ea689b594af4c3af6c96a193052832cd395d7"
+}

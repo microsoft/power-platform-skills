@@ -20,8 +20,8 @@
 // 401 (after a token refresh) or with a service-protection 429, which here would multiply the attempts (up to six extra sends behind one
 // reported re-send). The client's documented `sendOnce` seam closes every re-send for `POST …/PublishAllXml` without changing the
 // shared client (sdk-http-client.js is a byte copy kept in sync with model-apps) for any other request.
-const { SQL_DEADLOCK_VICTIM, isSqlDeadlockVictim, createAzHttpClient } = require('./sdk-http-client.js');
-const { makeRequest } = require('./dataverse-auth.js');
+const { SQL_DEADLOCK_VICTIM, isSqlDeadlockVictim, createAzHttpClient } = require('../host/sdk-http-client.js');
+const { makeRequest } = require('../host/dataverse-auth.js');
 
 // pac's progress line for its publish step. Only a deadlock reported AFTER it is the publish's own; a 1205 during the import is not retried.
 const PUBLISH_STEP_MARKER = 'Publishing All Customizations';
@@ -74,7 +74,8 @@ function isPublishStepDeadlock(result) {
 
 /**
  * Send PublishAllXml again, at most `delays.length` times, while each answer is a SQL deadlock victim.
- * `dataverse` is the SDK's Dataverse client, whose `post` answers `{ status, headers, body }` and throws only when the transport fails.
+ * `dataverse` answers `post(relativePath, body)` with `{ status, headers, body }` and throws only when the transport fails (pcf-push.js
+ * binds it to publishOnceClient's HTTP client).
  * Answers `{ published, retries, outcome, reason? }`: outcome is `published`, `deadlock` (every re-send lost a deadlock too), `error`
  * (another answer, not re-sent) or `indeterminate` (no answer arrived, not re-sent). `retries` is the number of re-sends: `sends()`
  * (publishOnceClient's wire count) when given, otherwise the number of `post` calls.

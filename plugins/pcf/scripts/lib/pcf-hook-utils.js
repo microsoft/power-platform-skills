@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { readUtf8Stream } = require('./utf8-stream.js');
+const { readUtf8Stream } = require('../../engine/contract/utf8-stream.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SKILLS_DIR = path.join(PLUGIN_ROOT, 'skills');

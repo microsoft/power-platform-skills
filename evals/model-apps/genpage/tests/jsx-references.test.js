@@ -3,7 +3,7 @@
 // What a character reference in JSX renders (lib/jsx-references.js), as the evals read it: JSX text and a JSX attribute's
 // string decode `&#72;`, `&#x48;` and the compiler's named references (`&amp;`, `&eacute;`, `&nbsp;`), so a page shows
 // `<Text>&#72;&#105;</Text>` exactly as it shows `<Text>Hi</Text>`. The decoding is the vendored page compiler's own
-// (plugins/model-apps/scripts/lib/typescript-compiler.js, with the SDK's { target: ES5, module: ES2020, jsx: React }): a
+// (plugins/model-apps/scripts/host/typescript-compiler.js, with the SDK's { target: ES5, module: ES2020, jsx: React }): a
 // table copied into the evals could drift from it, so these tests hold the reader to the compiler's emit instead.
 
 const { test } = require('node:test');
@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 
 const { renderedText, characterReferences, hasReference } = require('../lib/jsx-references.js');
 const { jsxTextRuns, renderedSource } = require('../lib/tsx-structure.js');
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 test('a character reference reads as what the page compiler decodes it to, and anything it does not decode as written', () => {
   const cases = [

@@ -4,7 +4,7 @@
 // A page holds ONE `actionBindings` array, written whole by `genpage-upload.js --actions` (a full replace: an entry the file leaves out is deleted), and genpage-customapi-builder is
 // its one writer. It holds two partitions:
 //   - Custom API rows, from the plan's `## Custom API Bindings` and `list-custom-apis.js` discovery (custom-api-contract.js);
-//   - the reviewed built-in Dataverse operations — exactly WhoAmI and RetrieveVersion (plugins/model-apps/scripts/lib/dataverse-operations.js) — from the plan's OPTIONAL
+//   - the reviewed built-in Dataverse operations — exactly WhoAmI and RetrieveVersion (plugins/model-apps/engine/contract/dataverse-operations.js) — from the plan's OPTIONAL
 //     `## Dataverse Operations` section and `list-dataverse-operations.js` (this file).
 // A desired array is the Custom API rows first, in their own order, then the built-in projections in catalogue order. Comparing a mixed array with the Custom API partition alone fails
 // it, and passing it by dropping either partition would hide a binding the upload is about to delete — so what is compared is always the whole union.
@@ -19,12 +19,12 @@
 const { isDeepStrictEqual } = require('node:util');
 const {
   AUTHORING_CODES, getDataverseOperationCatalogue, getReviewedDataverseOperation, toActionBinding,
-} = require('../../../../plugins/model-apps/scripts/lib/dataverse-operations.js');
+} = require('../../../../plugins/model-apps/engine/contract/dataverse-operations.js');
 const { planSection, parseMarkdownRows } = require('./plan-evidence.js');
 const { isGeneration, isUpload, resultObject } = require('./workflow-evidence.js');
 const { uploadChoiceLines, consumedChoice } = require('./upload-contract.js');
 const { actionCalls, groupEnd, literalString, escapeRe, callSites, expressionEnd, forwardedPageBodyOf } = require('./source-evidence.js');
-const { blankNonCodePreservingTemplateExpressions } = require('../../../../plugins/model-apps/scripts/lib/source-literals.js');
+const { blankNonCodePreservingTemplateExpressions } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 
 const SECTION = 'Dataverse Operations';
 const SENTINEL = 'No Dataverse operations.';

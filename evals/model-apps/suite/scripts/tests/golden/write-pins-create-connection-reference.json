@@ -1,0 +1,420 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "contoso_weather",
+      "shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ 'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/connection-id-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--connection-id"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --connection-id requires a value\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: it could not be read (CONNECTION_ERROR), so this run sent nothing. A write an earlier run made may still have been saved: check the environment for connection reference contoso_weather before running this again.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/short-connector-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ connectorId must look like /providers/Microsoft.PowerApps/apis/<connector>\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/two-positionals": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/create": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"contoso_weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionreferenceid\":\"<guid-1>\"}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences(<guid-1>)?$select=connectionreferenceid%2Cconnectionreferencelogicalname%2Cconnectionreferencedisplayname%2Cdescription%2Cconnectorid%2Cconnectionid%2C_customconnectorid_value%2Cconnectionparametersconfig%2Cconnectionparametersetconfig%2Cpromptingbehavior",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/create-with-connection": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather",
+      "--connection-id",
+      "00000000000000000000000000000003",
+      "--display-name",
+      "Weather",
+      "--solution",
+      "ContosoSol"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSol",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"Weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionid\":\"00000000000000000000000000000003\",\"connectionreferenceid\":\"<guid-1>\"}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences(<guid-1>)?$select=connectionreferenceid%2Cconnectionreferencelogicalname%2Cconnectionreferencedisplayname%2Cdescription%2Cconnectorid%2Cconnectionid%2C_customconnectorid_value%2Cconnectionparametersconfig%2Cconnectionparametersetconfig%2Cpromptingbehavior",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSol'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid%2Ccomponenttype%2Crootcomponentbehavior&$filter=_solutionid_value%20eq%20<guid-2>%20and%20(componenttype%20eq%2010132)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/exists": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"connectionReferenceId\":\"<new id>\",\"logicalName\":\"contoso_weather\"}\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences(<guid-1>)?$select=connectionreferenceid%2Cconnectionreferencelogicalname%2Cconnectionreferencedisplayname%2Cdescription%2Cconnectorid%2Cconnectionid%2C_customconnectorid_value%2Cconnectionparametersconfig%2Cconnectionparametersetconfig%2Cpromptingbehavior",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/refused-403": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: HTTP 403 — Principal user is missing prvCreateConnectionReference privilege.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"contoso_weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionreferenceid\":\"<guid-1>\"}"
+      }
+    ]
+  },
+  "fake/refused-404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: HTTP 404 — Resource not found.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"contoso_weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionreferenceid\":\"<guid-1>\"}"
+      }
+    ]
+  },
+  "fake/refused-429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "contoso_weather",
+      "/providers/Microsoft.PowerApps/apis/shared_msnweather"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (create-outcome-unknown, PUSH_OUTCOME_UNKNOWN). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid%2Cconnectionreferencelogicalname&$filter=connectionreferencelogicalname%20eq%20'contoso_weather'&$top=2",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences?$select=connectionreferenceid",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0",
+          "prefer": "return=representation"
+        },
+        "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"contoso_weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionreferenceid\":\"<guid-1>\"}"
+      }
+    ]
+  }
+}
