@@ -211,6 +211,25 @@ The following phases retain the existing SPA behavior.
 
 **Actions**:
 
+**Conditional setup-auth handoff:** Both Phase 3 environment-selection branches
+enter here. When invoked by `/setup-auth` with governed providers, use its retained
+project root and follow
+`${PLUGIN_ROOT}/skills/setup-auth/references/governance-preflight.md` after
+the final environment confirmation and before any upload (including retries).
+Run the target resolver, then a fresh checker call for its resolved scope.
+Stop on `unavailable` or `conflict`, or batch `canContinue: false`; preserve local
+artifacts. Never reuse an initial `continuation: "local-only"` as deployment
+approval or another environment's host ID or initial policy result.
+For confirmed never-provisioned targets, run environment-level governance;
+resolve a newly activated host and switch to portal scope before upload.
+Failed host discovery must not become environment-scope approval or override a
+verified restriction. A previously activated target without a trusted `portalId`
+remains local-only even when the destination is verified.
+If target/provider/account context changes before upload or a retry, invalidate
+and rerun this handoff. Unchanged retries may reuse this deployment check.
+Workforce Entra-only and unrelated standalone deployments do not acquire this
+governance gate.
+
 ### 4.1 Locate the Project Root
 
 Determine the project root directory. The project root is the directory containing `powerpages.config.json`. Use `Glob` to search for it:
