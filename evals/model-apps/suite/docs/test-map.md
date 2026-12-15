@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1277 stamped files.
+1279 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 43 | 16 | 8 | 8 | 0 | 75 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
-| features | 114 | 5 | 0 | 10 | 0 | 129 |
+| features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
 | hosts | 128 | 4 | 16 | 8 | 0 | 156 |
@@ -953,6 +953,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/sdk-build-declared-rules.test.js`
     - `scripts/tests/sdk-build-form-page-embeds.test.js`
     - `scripts/tests/verify-dashboard-custom-control.test.js`
+    - `scripts/tests/verify-role-membership.test.js`
     - `scripts/tests/view-filter-labels.test.js`
     - `scripts/tests/view-reconcile-real-bundle.test.js`
     - `scripts/tests/view-refusal-witness.test.js`
@@ -961,6 +962,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/web-resource-reconcile-real-bundle.test.js`
     - `scripts/tests/workflow-engine-build.test.js`
     - `scripts/tests/workflow-engine-port.test.js`
+  - guard
+    - `scripts/tests/verify-role-membership-retention.test.js`
   - pin
     - `scripts/tests/business-rule-real-bundle.test.js`
     - `scripts/tests/command-real-bundle.test.js`

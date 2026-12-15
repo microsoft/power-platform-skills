@@ -1,12 +1,13 @@
 'use strict'; // @test area=hosts layer=entry kind=guard
 // A verify whose app's role associations come back as 40 pages of 5,000 rows completes under a fixed heap limit, with the output of
 // the same verify answered in one page, measured side by side in this test on the same Node. The association rows are read page by
-// page and each page is let go before the next is asked for (engine/managed/later-pages.js foldPages); the role ids are kept, every
-// one of them, as verify always kept them. Each page's ids are its own (helpers/many-pages.js), so what the verify keeps grows with
-// the pages: 195,000 distinct ids are about 12 MiB of heap, and that — not the pages — is what 40 pages add. That a page is NOT
-// held while the next is requested is pinned by page-fold-reachability.test.js; a heap limit cannot show it, as one page fits
-// under any limit whether it is held or not. This guards against a read that holds far more than that.
-// Measured on Windows, under load (peak heap; the persona's role on the LAST page, so every page is read):
+// page and each page is let go before the next is asked for (engine/managed/later-pages.js foldPages). This spec has one persona, so
+// the verify now keeps only whether that persona's role is among the rows (engine/features/app/app-roles.js roleMembership; pinned by
+// verify-role-membership-retention.test.js); a spec of several personas still keeps every role id. Each page's ids are its own
+// (helpers/many-pages.js), so when every id was kept, what the verify kept grew with the pages: 195,000 distinct ids are about
+// 12 MiB of heap. That a page is NOT held while the next is requested is pinned by page-fold-reachability.test.js; a heap limit
+// cannot show it, as one page fits under any limit whether it is held or not. This guards against a read that holds far more.
+// Measured on Windows, under load, while every id was kept (peak heap; the persona's role on the LAST page, so every page is read):
 //   one page, default limit         29 MiB peak
 //   40 pages, the lowest limit that completes: about 56-58 MiB (before this read folded its pages: also about 56 MiB — the ids
 //   dominate). A heap snapshot during the 35th page's request held 1 association row and 170,000 ids; before the fold, 170,001

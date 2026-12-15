@@ -59,6 +59,9 @@ async function appIdFor(sdk, appUnique, { query } = {}) {
 // among them is associated, as it was before the later pages were read; verify says the list could not be read in full for one that
 // is not, and still fails that check, the safe side. `incomplete` is on the answer only when the list is. Every page is read, and a
 // row whose id cannot be read fails the read only after the last one, as when every page was gathered before an id was looked at.
+// Called by a membership read (roleMembership, below), `this` names the one role it looks for: every row is read and its id made exactly
+// as above, but only whether that role was among them is kept, so the answer holds that role or nothing instead of every id read. A
+// public call's `this` names no role (only this file can stamp one), so it reads the whole list as it always did.
 async function appRoleIdsFor(sdk, appUnique, { query } = {}) {
   try {
     const appId = await appIdFor(sdk, appUnique, { query });
@@ -68,9 +71,15 @@ async function appRoleIdsFor(sdk, appUnique, { query } = {}) {
     const client = pagedReader(requestClientOf(sdk));
     const path = associationPath(appId, ['roleid']);
     const roleIds = [];
+    const target = RoleTarget.of(this);
+    let found = false;
+    // Each id is made after a match too: a later row whose id cannot be made still fails the read, as it did when every id was kept.
     const folder = deferredFold((r) => {
       const id = r && r.roleid;
-      if (id) roleIds.push(String(id).toLowerCase());
+      if (!id) return;
+      const lower = String(id).toLowerCase();
+      if (target === undefined) roleIds.push(lower);
+      else if (lower === target) found = true;
     });
     let res = await client.get(path);
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
@@ -81,11 +90,65 @@ async function appRoleIdsFor(sdk, appUnique, { query } = {}) {
     res = undefined; // the first page is let go before the next one is asked for
     const incomplete = await foldPages(client, path, link, 'the association rows', folder.fold);
     if (folder.failed) throw folder.error;
+    if (found) roleIds.push(target);
     return { ok: true, roleIds, ...(incomplete ? { incomplete } : {}) };
   } catch (err) {
     return { ok: false, reason: reasonOf(err) };
   }
 }
+
+// verify's read of whether ONE role is associated with the app, for a spec with a single persona (engine/verify/security-checks.js):
+// appRoleIdsFor's read, its requests and its answers, holding at most that role's id - an app with hundreds of thousands of role rows
+// no longer costs a verify every id. Only the standalone verify reads this way (engine/verify/verify-run.js admits the reader it makes);
+// the reader handed out by verify-model-app.js readerFor, the build's inline verify, any other reader, and the standalone verify's own
+// reader once its appRoleIds was replaced, read the whole list through whatever appRoleIds they carry.
+// Held in private class fields stamped on the objects (the idiom of engine/context/request-scope.js, which says why): a field is no
+// property of the reader, a spread or a reflection of it finds nothing, an object made from it does not inherit it, and only this
+// file reads it - so a reader is admitted by its identity and the read it was made with, never by a member it carries or a flag passed.
+class Stamp {
+  constructor(target) { return target; }
+}
+// a membership read's receiver -> the role it looks for, in lower case
+class RoleTarget extends Stamp {
+  #role;
+  constructor(target, role) { super(target); this.#role = role; }
+  static of(target) { return target !== null && typeof target === 'object' && #role in target ? target.#role : undefined; }
+}
+// a verify reader -> the whole-list read it was made with, its membership read, and whether the standalone verify admitted it
+class RoleMembership extends Stamp {
+  #list;
+  #read;
+  #admitted = false;
+  constructor(reader, list, read) { super(reader); this.#list = list; this.#read = read; }
+  static admit(reader) { if (RoleMembership.stamped(reader)) reader.#admitted = true; return reader; }
+  // The membership read stands in for the reader's appRoleIds only while that is still the read it was made with: verify's
+  // environment hands its verifySpec this very reader, and one that replaced, wrapped or redefined appRoleIds on it is read through
+  // what it put there, as before. The brand is checked first, so nothing is asked of an object that is no reader (a Proxy has no
+  // brand); the own descriptor is then read rather than the property, so no getter runs that the whole-list call would not run.
+  static readOf(reader) {
+    if (!RoleMembership.stamped(reader) || !reader.#admitted) return null;
+    const own = Object.getOwnPropertyDescriptor(reader, 'appRoleIds');
+    return own && own.value === reader.#list ? reader.#read : null;
+  }
+  static stamped(reader) { return reader !== null && typeof reader === 'object' && #read in reader; }
+}
+// Internal to the engine. Any module in the process can stamp and admit an object; what that object then reads instead of its
+// appRoleIds is this file's own whole-list read over the same arguments, which stamp itself puts on it, held to the same role. So an
+// admission made from outside verify-run.js can change only how many ids are held, never a request or a finding.
+const roleMembership = Object.freeze({
+  // engine/verify/verify-reader.js: every reader it makes, with the app lookup its appRoleIds sends. The reader's appRoleIds is made
+  // here, beside its membership read, so the two read the same app over the same SDK and the same scheduled query.
+  stamp(reader, sdk, appUnique, query) {
+    const list = ({ appRoleIds: () => appRoleIdsFor(sdk, appUnique, { query }) }).appRoleIds;
+    new RoleMembership(reader, list, (role) => appRoleIdsFor.call(new RoleTarget({}, String(role).toLowerCase()), sdk, appUnique, { query })); // eslint-disable-line no-new
+    reader.appRoleIds = list;
+    return reader;
+  },
+  // engine/verify/verify-run.js: the reader the standalone verify makes and reads through.
+  admit: (reader) => RoleMembership.admit(reader),
+  // The read `role => Promise<{ ok: true, roleIds: [role] | [], incomplete? } | { ok: false, reason }>` of an admitted reader, else null.
+  of: (reader) => RoleMembership.readOf(reader),
+});
 
 /**
  * The managed download's view (engine/features/app/persona-restore.js): the same ids as appRoleIdsFor, read the strict way, because there the answer is not a check
@@ -149,4 +212,4 @@ async function appRolesOf(sdk, appUnique) {
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
 function prepareReads() { loadFamilies(); prepareComponentReads(); }
 
-module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads };
+module.exports = { appIdFor, appRoleIdsFor, appRoleIdsComplete, appRolesOf, prepareReads, roleMembership };

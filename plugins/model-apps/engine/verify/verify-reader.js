@@ -28,7 +28,7 @@ const { readExistingDateBehaviors } = require('../features/tables/date-behavior.
 const { verifyFieldSecurity } = require('../features/tables/field-security.js');
 const { sameDashboardLayers } = require('../managed/formxml-layers.js');
 const { orgLanguageOnce } = require('../features/tables/org-language.js');
-const { appIdFor, appRoleIdsFor } = require('../features/app/app-roles.js');
+const { appIdFor, roleMembership } = require('../features/app/app-roles.js');
 const { createCommandStateTransport } = require('../features/commands/command-state-transport.js');
 const { verifyCommandStates } = require('../features/commands/command-state-read.js');
 const singleFlight = require('./single-flight-reads.js'); // its scheduler is taken when a reader is obtained (readerParts, below), not at --help
@@ -453,7 +453,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       if (!appMainFormsP.has(key)) appMainFormsP.set(key, appMainFormsFor(sdk, unique || appUnique, tables, { strict, query: scheduled }));
       return appMainFormsP.get(key);
     },
-    appRoleIds: () => appRoleIdsFor(sdk, appUnique, { query: scheduled }),
+    appRoleIds: null, // made by roleMembership.stamp (below), beside the reader's read of one role's membership
   };
 
   // entityPrivileges(logical): the privilege set a table exposes, as [{ PrivilegeId, PrivilegeType, ... }].
@@ -578,7 +578,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       }
     };
   }
-  return base;
+  return roleMembership.stamp(base, sdk, appUnique, scheduled); // its read of one role's membership, which only the standalone verify admits (app-roles.js)
 }
 
 // Loads the family selector sitemapXmlFor takes lazily (and that of the files it reaches), ahead of its first call, so the read loads nothing

@@ -289,7 +289,14 @@
       "lent": {
         "arg1.httpClient.auth.tokens.failure": "lent",
         "arg1.httpClient.auth.tokens.get": "signer",
-        "arg1.httpClient.auth.tokens.identityChanged": "lent"
+        "arg1.httpClient.auth.tokens.identityChanged": "lent",
+        "arg1.httpClient.delete": "lent",
+        "arg1.httpClient.get": "lent",
+        "arg1.httpClient.patch": "lent",
+        "arg1.httpClient.patchRaw": "lent",
+        "arg1.httpClient.post": "lent",
+        "arg1.httpClient.postRaw": "lent",
+        "arg1.httpClient.put": "lent"
       }
     },
     "environment.joinPath": {
@@ -378,7 +385,14 @@
       "lent": {
         "arg1.httpClient.auth.tokens.failure": "lent",
         "arg1.httpClient.auth.tokens.get": "signer",
-        "arg1.httpClient.auth.tokens.identityChanged": "lent"
+        "arg1.httpClient.auth.tokens.identityChanged": "lent",
+        "arg1.httpClient.delete": "lent",
+        "arg1.httpClient.get": "lent",
+        "arg1.httpClient.patch": "lent",
+        "arg1.httpClient.patchRaw": "lent",
+        "arg1.httpClient.post": "lent",
+        "arg1.httpClient.postRaw": "lent",
+        "arg1.httpClient.put": "lent"
       }
     },
     "environment.openSession": {
@@ -386,7 +400,14 @@
       "lent": {
         "arg1.auth.tokens.failure": "lent",
         "arg1.auth.tokens.get": "signer",
-        "arg1.auth.tokens.identityChanged": "lent"
+        "arg1.auth.tokens.identityChanged": "lent",
+        "arg1.delete": "lent",
+        "arg1.get": "lent",
+        "arg1.patch": "lent",
+        "arg1.patchRaw": "lent",
+        "arg1.post": "lent",
+        "arg1.postRaw": "lent",
+        "arg1.put": "lent"
       }
     },
     "environment.origin": {
@@ -714,6 +735,7 @@
         "arg1.choiceAttributes": "lent",
         "arg1.columnVisualization": "lent",
         "arg1.commandBar": "lent",
+        "arg1.commandStates": "lent",
         "arg1.configuration": "lent",
         "arg1.dashboardComponents": "lent",
         "arg1.dateBehaviors": "lent",

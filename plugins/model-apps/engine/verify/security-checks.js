@@ -10,6 +10,7 @@ const { bpfFilter } = require('../features/process-flows/bpf-def.js');
 const { declaredPrivileges, compareRolePrivileges } = require('../features/security/role-privileges.js');
 const { boundWorkflowOf } = require('./binding-identity.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
+const { roleMembership } = require('../features/app/app-roles.js'); // every supported route has loaded it before a pass: verify-model-app.js at its top (the build through it), the engine's verify reader
 
 /**
  * Personas, role grants and business process flow role grants.
@@ -26,8 +27,18 @@ function registerSecurity(ctx) {
   // else built would pass a bare existence check but is NOT the role the security phase authored).
   const roleBuCache = {}; // memoize the root-BU lookup across personas in this verify pass
   let appRoleIdsP;
-  const appRoleIds = async () => {
-    if (!appRoleIdsP) appRoleIdsP = read.appRoleIds();
+  // The app's role list, read once per pass at the first persona that asks, through the same promise and the same await, so the pass's
+  // other reads interleave with it as they did with the list. Whether it is read for ONE role (app-roles.js roleMembership) is decided
+  // there, before anything else: only through the reader the standalone verify admitted, while its appRoleIds is the read it was made
+  // with; only for a spec of exactly one persona - counted on the spec itself, as plan.each hands every persona its own one-item list -
+  // and only for a role row whose OWN id is a string - its descriptor is read, so a getter on a row is never run early, and a row whose
+  // id is no plain string reads the whole list. Any other reader is asked read.appRoleIds() at once, its row untouched, as before.
+  const appRoleIds = async (row) => {
+    if (!appRoleIdsP) {
+      const member = roleMembership.of(read);
+      const own = member && Array.isArray(spec.personas) && spec.personas.length === 1 ? Object.getOwnPropertyDescriptor(row, 'roleid') : undefined;
+      appRoleIdsP = own && typeof own.value === 'string' && own.value ? member(own.value) : read.appRoleIds();
+    }
     return appRoleIdsP;
   };
   // The same table's privilege set, and the same role's privileges, are asked for by several personas,
@@ -64,7 +75,7 @@ function registerSecurity(ctx) {
 
     if (row && p.appAccess !== false && typeof read.appRoleIds === 'function') {
       let res = null;
-      try { res = await appRoleIds(); } catch (e) { res = { ok: false, reason: (e && e.message) || String(e) }; }
+      try { res = await appRoleIds(row); } catch (e) { res = { ok: false, reason: (e && e.message) || String(e) }; }
       if (!res || res.ok !== true) {
         add('app-role', roleName, false, `could not read appmoduleroles_association rows: ${(res && res.reason) || 'unknown'}`);
       } else {
