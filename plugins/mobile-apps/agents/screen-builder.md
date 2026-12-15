@@ -119,7 +119,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   | Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, and SDK-matched large titles (SDK 57: `headerLargeTitleEnabled`) |
   | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
   |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
-  |  | Capabilities: only packages/versions in the app's resolved native inventory; controls use approved wrappers and release-conditional subpaths. In data-layer mode screens reach these only through device actions from `@/hooks/data`, never by importing them; legacy mode follows the `src/native/` wrapper rule in [Legacy Mode Rules](#legacy-mode-rules). |
+  |  | Capabilities: only packages/versions in the app's resolved native inventory or owner-supplied [custom wrapper contracts](../shared/shared-instructions.md#custom-native-builds); controls use approved wrappers and release-conditional subpaths. In data-layer mode screens reach these only through device actions from `@/hooks/data`, never by importing them; legacy mode follows the `src/native/` wrapper rule in [Legacy Mode Rules](#legacy-mode-rules). |
   |  | Animations: Reanimated |
 
   **Translation rule:** translate applicable Expo container styles into Tamagui tokens (`<YStack p="$4" gap="$2">`), not navigation primitives. Match navigation options to the installed SDK; never copy newer APIs verbatim.

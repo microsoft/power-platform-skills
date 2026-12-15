@@ -20,6 +20,11 @@ every shell call and file tool, not a previous shell's cwd.
 **Entry routing:** use the shared [App feature entry points](../../shared/shared-instructions.md#app-feature-entry-points)
 preflight before the workflow below.
 
+For an explicitly requested third-party library or SDK use `/add-native-library`
+instead. For an existing [custom integration](../../shared/shared-instructions.md#custom-native-builds),
+verify and return its wrapper contract before fixed-capability lookup; do not
+reinstall it or demand player support. The rules below govern built-in capabilities.
+
 Generate a typed wrapper under `src/native/` using the app's
 [release or unverified local context](../../shared/references/mobile-release-lifecycle.md).
 Screens import the wrapper instead of touching native packages directly.

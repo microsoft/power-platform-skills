@@ -65,6 +65,23 @@ function exactVersion(value, stable = false) {
     && (!match[4] || match[4].split('.').every((part) => !/^\d+$/.test(part) || part === '0' || part[0] !== '0')));
 }
 
+function hasCustomNativeBuild(projectRoot) {
+  const manifest = path.join(projectRoot, 'package.json');
+  if (!fs.existsSync(manifest)) return false;
+  const pkg = readJson(manifest, 'package.json');
+  const record = pkg.powerAppsCustomNative;
+  if (record === undefined) return false;
+  requireValue(object(record) && record.schemaVersion === 1 && object(record.packages)
+    && Array.isArray(record.modules) && record.modules.every(slug => typeof slug === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(slug))
+    && (record.modules.length || Object.keys(record.packages).length)
+    && Object.entries(record.packages).every(([name, version]) => PACKAGE_NAME.test(name)
+      && !CORE.includes(name) && !name.startsWith('@microsoft/power-apps-native-')
+      && exactVersion(version) && pkg.dependencies?.[name] === version
+      && SECTIONS.every(section => section === 'dependencies' || !Object.hasOwn(pkg[section] || {}, name))),
+  'Invalid or stale powerAppsCustomNative record. Reconcile the affected integration with /add-native-library.');
+  return true;
+}
+
 function validHostIntegrity(value) {
   return typeof value === 'string'
     && /^(?:sha512-[A-Za-z0-9+/]{86}==|sha1-[A-Za-z0-9+/]{27}=)$/.test(value);
@@ -644,4 +661,5 @@ module.exports = {
   // Shared by the backwards-compatible write validator; not a release bypass.
   dependencySections, inspectInstalledPackages, isRuntimePackage, resolveInstalledDependency, readPlatformContext, npmAliasTarget,
   readProject, validateProjectAgainstRelease, exactVersion, declarationSpec, validHostIntegrity, safeInstallPath,
+  hasCustomNativeBuild,
 };

@@ -9,7 +9,7 @@ function fail(message) {
 
 function main(argv) {
   const {
-    selectRelease, resolveProjectRelease, selectProjectRelease, summarizeRelease,
+    selectRelease, resolveProjectRelease, selectProjectRelease, summarizeRelease, hasCustomNativeBuild,
   } = require('./lib/mobile-release');
   const values = {};
   const flags = new Set(['--project-root', '--release', '--host-version', '--template-version', '--default', '--platform', '--base-version', '--base-fingerprint', '--base-runtime-version', '--requirements-only', '--local-development']);
@@ -62,6 +62,15 @@ function main(argv) {
       validationScope: 'local-development-only', packageCompatibility: 'unverified',
       warnings: ['Native compatibility is not checked; local installation/startup may continue. Use /debug-app if Dev Player fails.'],
     };
+    try {
+      if (hasCustomNativeBuild(values['--project-root'])) {
+        summary.customNativeBuild = true;
+        summary.warnings = ['Custom native build required. Power Apps Mobile Preview and Wrap will not work. Use a rebuilt development client.'];
+      }
+    } catch (error) {
+      if (error.code !== 'MOBILE_RELEASE_BLOCKED') throw error;
+      summary.warnings = [error.message];
+    }
     // Read recorded requirements only: local startup must not wait on registry
     // access, inspect the dependency tree, or pretend to admit a native release.
     try {

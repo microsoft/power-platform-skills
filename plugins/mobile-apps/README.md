@@ -366,7 +366,11 @@ For other capabilities (only those actually shipped by the template):
 > /add-native haptics           # expo-haptics impact, selection, and notification wrapper
 ```
 
-Native modules are allowlist-bound by the current template `package.json`. If the relevant package is present, `/add-native` can use it through the proper wrapper or host control. If the package is absent, the skill does not install it or fake support; it adds a transparency note and stops for that capability. For example, push notifications require `expo-notifications`; if the template does not ship it, notifications cannot be added until the upstream template includes it.
+`/add-native` uses capabilities shipped with the app's runtime. It does not install missing native modules.
+
+For a third-party SDK, use `/add-native-library` and provide its official documentation link. The skill prefers an Expo or React Native package; otherwise it creates a local Expo module and CNG config plugin. Later edits reuse the approved wrapper without treating it as part of the published runtime.
+
+**Power Apps Mobile Preview and Wrap stop working for this project after the addition.** You own native builds, signing and distribution. You need a Mac with Xcode for iOS development and distribution; a signed distribution IPA may require macOS CI/CD.
 
 ### 4. Add a connector
 
@@ -511,6 +515,7 @@ metadata alone never means the app is healthy.
 | `/setup-datamodel` | ✅ v0 | Plan and approve a scoped Dataverse/connector change. Choose data-only work or full `/edit-app` integration; `--plan-only` returns a proposal without applying it. |
 | `/add-connector` | ✅ v0 | Generic connector — runs `pa app add data-source` for any first-party or custom connector |
 | `/add-native` | ✅ v0 | Add a supported native capability/control (camera, image-picker, barcode/QR scanner, document-picker, PDF viewer/report, pen/signature, secure-store, file-system, sharing, haptics, etc.) — resolves the app-matched reviewed native inventory and installed closure, then writes typed wrappers under `src/native/`. The newest bundled template is not the allowlist; missing native support requires a coordinated release, not an independent package install. |
+| `/add-native-library` | Preview | Integrate an explicitly approved third-party native SDK in a customer-built app without Power Apps Mobile Preview or Wrap. |
 | `/list-connections` | ✅ v0 | Finds or creates a Power Platform connection ID, or resolves a solution connection reference, for `pa app add data-source`. Use when adding non-Dataverse connectors or re-binding after a 401. |
 | `/edit-app` | ✅ v0 | Post-generation app editor — updates affected sections of `native-app-plan.md`, applies Dataverse/native/design/connector changes, rebuilds affected screens, runs verification, updates `memory-bank.md`, and regenerates `preview.html` when UI changed. `--plan-only` preserves the old docs-only behavior. |
 | `/debug-app` | ✅ v0 | Diagnoses install/startup/QR failures before an app is loaded, then monitors live sanitized `.powernative` logs for runtime or silent failures. Same-lock restoration and Metro restart require explicit approval; it does not upgrade dependencies. `startup` returns without the runtime monitor; `--no-fix` stays non-mutating. |
