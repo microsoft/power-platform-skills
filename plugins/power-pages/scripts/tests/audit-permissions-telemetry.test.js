@@ -83,6 +83,7 @@ function scorecard() {
       { name: "Under-Exposure (Usability & Coverage)", score: 5 },
       { name: "Correctness (Validity & Alignment)", score: 4.8 },
     ],
+    verdictReason: "Needs revision due to major issues such as public table access.",
     reportPaths: [{ label: PRIVATE_SENTINELS[0], path: PRIVATE_SENTINELS[3] }],
   };
 }
@@ -109,6 +110,9 @@ function reportHtml(data) {
     `const FINDINGS = ${JSON.stringify(data.FINDINGS_DATA)};\n` +
     `const INVENTORY = ${JSON.stringify(data.INVENTORY_DATA)};\n` +
     `const SCORECARD = ${JSON.stringify(data.SCORECARD_DATA)};\n` +
+    `const AUDIT_RUN_ID = ${JSON.stringify(RUN_ID)};\n` +
+    'const REPORT_ID = "33333333-3333-4333-8333-333333333333";\n' +
+    "const FEEDBACK_CONFIG = null;\n" +
     "</script></body></html>";
 }
 

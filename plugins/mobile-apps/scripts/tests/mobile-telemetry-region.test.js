@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
 
 const { resolve: resolveDestination } = require('../lib/telemetry/resolver');
 const { deriveRegion, resolve, resolveClusterEnvironment } = require('../lib/telemetry/region/region-resolver');
@@ -215,7 +215,10 @@ function waitForJson(filePath) {
 // are the ones that reach the wire.
 test('end to end: a connector start initializes a null cluster before app prerequisites', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-region-e2e-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.after(() => {
+    waitForTelemetryDispatchers(path.join(root, 'config'));
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   const projectRoot = path.join(root, 'project');
   const configDir = path.join(root, 'config');
   fs.mkdirSync(projectRoot, { recursive: true });
@@ -267,7 +270,10 @@ test('end to end: a connector start initializes a null cluster before app prereq
 
 test('end to end: an unresolvable cluster transmits nothing', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-region-local-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  t.after(() => {
+    waitForTelemetryDispatchers(path.join(root, 'config'));
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   const projectRoot = path.join(root, 'project');
   const configDir = path.join(root, 'config');
   fs.mkdirSync(projectRoot, { recursive: true });

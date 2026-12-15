@@ -20,7 +20,7 @@ interface ServiceResult<T> {
 }
 
 interface UseListDataOptions<T> {
-  /** Fallback data when the service returns an error or empty result */
+  /** Fallback for an empty result or an error before any rows have loaded */
   mockData?: T[];
   /** Skip auto-fetch on focus (useful for dependent queries) */
   manual?: boolean;
@@ -40,7 +40,7 @@ export function useListData<T>(
   opts?: UseListDataOptions<T>,
 ): UseListDataReturn<T> {
   const [items, setItems] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!opts?.manual);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,42 +53,64 @@ export function useListData<T>(
   mockDataRef.current = opts?.mockData;
   const manualRef = useRef(opts?.manual);
   manualRef.current = opts?.manual;
+  const requestId = useRef(0);
+  const focused = useRef(true);
 
   const load = useCallback(async (isRefresh = false) => {
+    if (!focused.current) return;
+    const request = ++requestId.current;
+    const useFallbackIfEmpty = () => {
+      const fallback = mockDataRef.current;
+      if (fallback) setItems(current => current.length > 0 ? current : fallback);
+    };
     try {
       if (!isRefresh) setLoading(true);
       setError(null);
 
       const result = await fetchRef.current();
+      if (request !== requestId.current || !focused.current) return;
 
       if (result.error) {
         const msg = typeof result.error === 'object' && result.error !== null && 'message' in result.error
           ? String((result.error as { message: string }).message)
           : 'Failed to load data';
         setError(msg);
-        if (mockDataRef.current) setItems(mockDataRef.current);
+        useFallbackIfEmpty();
       } else {
         const data = result.data ?? [];
         setItems(data.length > 0 ? data : (mockDataRef.current ?? []));
       }
     } catch (e) {
+      if (request !== requestId.current || !focused.current) return;
       setError(e instanceof Error ? e.message : 'Unexpected error');
-      if (mockDataRef.current) setItems(mockDataRef.current);
+      useFallbackIfEmpty();
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === requestId.current && focused.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       if (!manualRef.current) {
         void load(false);
       }
+      // Connector promises may not support AbortSignal; invalidate instead.
+      // https://docs.expo.dev/versions/v55.0.0/sdk/router/#usefocuseffecteffect
+      return () => {
+        focused.current = false;
+        requestId.current += 1;
+        setLoading(false);
+        setRefreshing(false);
+      };
     }, [load]),
   );
 
   const onRefresh = useCallback(() => {
+    if (!focused.current) return;
     setRefreshing(true);
     void load(true);
   }, [load]);

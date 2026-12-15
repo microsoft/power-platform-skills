@@ -8,7 +8,7 @@
  * - Async save handlers without a submit busy lock (`isSubmitting` / `isPending`)
  *
  * Non-blocking warning:
- * - Navigation handlers with no obvious duplicate-tap guard (`isNavigating`)
+ * - Navigation handlers with no obvious synchronous ref guard
  */
 
 const fs = require('fs');
@@ -111,25 +111,21 @@ function hasNavigation(content) {
 }
 
 function hasNavigationTapGuard(content) {
-  const lockMention = /\bisNavigating\b/.test(content);
-  if (lockMention) {
-    const earlyReturn = /if\s*\(\s*isNavigating\s*\)\s*return/.test(content);
-    const setTrue = /setIsNavigating\s*\(\s*true\s*\)/.test(content);
-    const setFalse = /setIsNavigating\s*\(\s*false\s*\)/.test(content);
-    if (earlyReturn && setTrue && setFalse) return true;
-  }
-
   const refDeclarations = [...content.matchAll(
-    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*useRef\s*(?:<[^>]+>)?\(\s*false\s*\)/g,
+    /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(?:React\.)?useRef\s*(?:<[^>]+>)?\(\s*false\s*\)/g,
   )];
   return refDeclarations.some((match) => {
     const refName = match[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const earlyReturn = new RegExp(`if\\s*\\(\\s*${refName}\\.current\\s*\\)\\s*return`).test(content);
     const setTrue = new RegExp(`${refName}\\.current\\s*=\\s*true`).test(content);
     const setFalse = new RegExp(`${refName}\\.current\\s*=\\s*false`).test(content);
+    // Router methods return void: `finally { lock.current = false; }` unlocks
+    // before navigation completes. Keep this a warning-only heuristic.
+    // https://docs.expo.dev/versions/v57.0.0/sdk/router/#imperativerouter
+    const immediateFinallyReset = new RegExp(`finally\\s*\\{[^{}]{0,400}?${refName}\\.current\\s*=\\s*false`).test(content);
     const terminalReplaceOnly = /router\.replace\s*\(/.test(content)
       && !/router\.(?:push|navigate)\s*\(/.test(content);
-    return earlyReturn && setTrue && (setFalse || terminalReplaceOnly);
+    return earlyReturn && setTrue && !immediateFinallyReset && (setFalse || terminalReplaceOnly);
   });
 }
 
@@ -153,7 +149,7 @@ function buildBlockMessage(filePath, errors, warnings) {
   lines.push('Required fixes:');
   lines.push('  - Singleton routes must use `router.navigate(...)`, not `router.push(...)`.');
   lines.push('  - Async save flows must use a submit lock (`isSubmitting` or `isPending`) and disabled busy CTA.');
-  lines.push('  - Primary navigation actions should use an `isNavigating` lock or a ref guard that resets on focus/failure; terminal replace-only callbacks may remain one-shot.');
+  lines.push('  - Primary navigation actions should use a synchronous ref guard that resets on focus/failure, not immediate finally; terminal replace-only callbacks may remain one-shot.');
 
   return lines.join('\n');
 }
@@ -201,7 +197,7 @@ if (require.main === module) {
     }
 
     if (hasNavigation(content) && !hasNavigationTapGuard(content)) {
-      warnings.push('Navigation calls found with no clear state lock, resettable ref guard, or terminal replace-only guard.');
+      warnings.push('Navigation calls found with no resettable synchronous ref guard or terminal replace-only guard.');
     }
 
     if (errors.length > 0) {

@@ -121,7 +121,7 @@ First-run or empty-account state. Elements: illustration, 1-sentence value prop,
 
 ## Universal checklist (every screen)
 
-- [ ] Wrapped in `SafeAreaView` from `react-native-safe-area-context` (`edges={['top']}` inside bottom `<Tabs>` navigators so the tab bar's safe-area inset is not double-counted; `edges={['top', 'bottom']}` on standalone non-tab screens)
+- [ ] Each safe-area edge has one owner (native chrome/scroll adjustment or explicit `SafeAreaView` from `react-native-safe-area-context`, never both: `edges={['top']}` inside bottom `<Tabs>` navigators; `edges={['top', 'bottom']}` on standalone non-tab screens)
 - [ ] Layout matches the app's Tamagui major: `View`/`Text` from `@tamagui/tailwind` with `className` for v3/Tailwind apps (`text-left` on `<Text>` inside `<Pressable>` on web), or Tamagui `YStack`/`XStack` for v2 apps
 - [ ] Spacing and colors use verified theme tokens (bare names or Tailwind utilities such as `p-4 bg-surface0 text-text0` in v3/Tailwind; `$1`-`$10` and `$background`/`$color12` in v2), never raw hex
 - [ ] Pixel `lineHeight` on Tamagui v3 text uses explicit `"px"` strings or `leading-[Npx]` (never bare numbers `>= 4`, which multiply font size on Android/iOS)
@@ -217,7 +217,26 @@ Rules:
   - Singleton destinations (`/(app)/workout/form`, `/(app)/recovery/form`, `/login`, and planner-marked singleton routes) use `router.navigate(...)`
   - Detail drill-down routes use `router.push(...)`
   - Auth/guard redirects use `router.replace(...)`
-- Every primary navigation action is duplicate-tap safe with an `isNavigating` lock (`if (isNavigating) return;` then set true before route call and clear in `finally`).
+- Primary navigation uses a synchronous ref lock; state alone does not guard taps before re-render. [Router methods return `void`](https://docs.expo.dev/versions/v57.0.0/sdk/router/#imperativerouter), so do not clear the lock in `finally`. Reset on returning focus or a synchronous failure; handle cancelled/no-op navigation so the lock cannot stick.
+
+```tsx
+const navigatingRef = React.useRef(false);
+useFocusEffect(React.useCallback(() => {
+  navigatingRef.current = false;
+}, []));
+
+function openRecord(id: string) {
+  if (navigatingRef.current) return;
+  navigatingRef.current = true;
+  try {
+    router.push({ pathname: '/(app)/inspections/[id]', params: { id } });
+  } catch (error) {
+    navigatingRef.current = false;
+    throw error;
+  }
+}
+```
+
 - Every async submit/save action is idempotent with `isSubmitting` or React Query `isPending` lock.
 - Busy submit CTA behavior is mandatory: disabled while pending + label swap (`Save` -> `Saving...`).
 - Error path is mandatory: failed submits stay on-screen with user input preserved; never auto-pop/replace on error.

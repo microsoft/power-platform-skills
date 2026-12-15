@@ -263,17 +263,21 @@ function findEmptyStateAntiPattern(content) {
   if (!/<FlatList\b/.test(content)) return violations;
   // Is there a guard like `if (...length === 0)` or `if (... .length < 1)` that
   // returns an EmptyState (or any JSX containing EmptyState/empty state)?
-  const guardRe = /if\s*\([^)]*\.length\s*(===|==|<)\s*[01]\s*\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b/g;
-  if (guardRe.test(content)) {
-    // Confirm the FlatList appears AFTER the guard (i.e. unreachable when empty).
-    const flatIdx = content.search(/<FlatList\b/);
-    const guardIdx = content.search(/if\s*\([^)]*\.length\s*(===|==|<)\s*[01]\s*\)/);
-    if (guardIdx >= 0 && flatIdx >= 0 && guardIdx < flatIdx) {
+  // Look ahead rather than consume: a transient guard can span the next guard
+  // when its own <LoadingState /> or <ErrorState /> isn't a target tag.
+  const guardRe = /(?=if\s*\(([^)]*\.length\s*(?:===|==|<)\s*[01][^)]*)\)\s*[\s\S]{0,200}?return[\s\S]{0,400}?<(EmptyState|YStack|View)\b)/g;
+  for (const match of content.matchAll(guardRe)) {
+    // `loading && items.length === 0` and `error && ...` are transient
+    // states, unlike an unconditional successful-empty branch.
+    const transient = /^\s*(?:loading|isLoading|isFetching|isPending|error|isError)\s*&&\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*$/.test(match[1])
+      || /^\s*[\w.]+\.length\s*(?:===|==|<)\s*[01]\s*&&\s*(?:loading|isLoading|isFetching|isPending|error|isError)\s*$/.test(match[1]);
+    if (!transient && match.index < content.search(/<FlatList\b/)) {
       violations.push({
         rule: 'empty-state-branched-above-flatlist',
         match: `if (...length === 0) return <Empty/> ... <FlatList/>`,
         fix: `Move the empty state INTO FlatList's \`ListEmptyComponent\` prop. Branching above the FlatList kills pull-to-refresh on empty lists — users can't reload after a failed first fetch. Pattern: <FlatList ... ListEmptyComponent={<EmptyState .../>} />`,
       });
+      break;
     }
   }
   return violations;
@@ -284,13 +288,15 @@ function findEmptyStateAntiPattern(content) {
 function findSafeAreaProblems(content) {
   const violations = [];
   const hasScreenChrome = /<SafeAreaView\b|useSafeAreaInsets\s*\(/.test(content);
-  const looksLikeScreen = /export\s+default\s+function\s+\w*Screen\b|<FlatList\b|<ScrollView\b|<ScreenHeader\b|<StatusBar\b/.test(content);
+  // A route may inherit native headers/tab insets from its layout. Only
+  // custom chrome establishes a local need; a bare list cannot prove one.
+  const hasCustomChrome = /<ScreenHeader\b/.test(content);
 
-  if (looksLikeScreen && !hasScreenChrome) {
+  if (hasCustomChrome && !hasScreenChrome) {
     violations.push({
       rule: 'missing-safe-area-chrome',
       match: 'screen content without SafeAreaView/useSafeAreaInsets',
-      fix: 'Wrap screen content in SafeAreaView from react-native-safe-area-context or apply pt={insets.top} from useSafeAreaInsets(). Top headers must never render under the iOS/Android status area.',
+      fix: 'Check the owning navigator first. Give custom chrome only its uncovered safe-area edges; do not duplicate native header/tab or automatic scroll insets.',
     });
   }
 
