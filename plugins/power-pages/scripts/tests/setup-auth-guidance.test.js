@@ -282,6 +282,48 @@ test('external login posts exact provider, CSRF, return URL and invitation', tem
   assert.equal(submitted, true);
 });
 
+test('legacy login preserves the current page for external providers and explicit destinations', templateRuntime, async () => {
+  const submissions = [];
+  const api = service({
+    fetch: async () => ({ ok: true, text: async () => '<input value="csrf-test">' }),
+    document: {
+      createElement: (tag) => tag === 'form'
+        ? { fields: [], appendChild(node) { this.fields.push(node); }, submit() { submissions.push(this); } }
+        : {},
+      body: { appendChild: () => {} },
+    },
+  });
+  api.window.location.pathname = '/orders';
+  await api.login();
+  await api.login('/account', undefined, 'invite + 1');
+  await api.login('');
+  assert.equal(Object.fromEntries(submissions[0].fields.map((n) => [n.name, n.value])).returnUrl, '/orders');
+  assert.equal(Object.fromEntries(submissions[1].fields.map((n) => [n.name, n.value])).returnUrl, '/account');
+  assert.equal(submissions[1].action, '/Account/Login/ExternalLogin?InvitationCode=invite%20%2B%201');
+  assert.equal(Object.fromEntries(submissions[2].fields.map((n) => [n.name, n.value])).returnUrl, '/orders');
+});
+
+test('legacy local login keeps its root default', templateRuntime, async () => {
+  const calls = [];
+  const api = service({
+    local: true,
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return options
+        ? { ok: true, redirected: true, url: 'https://site.example.com/' }
+        : { ok: true, text: async () => '<input value="csrf-test">' };
+    },
+  });
+  api.window.location.pathname = '/orders';
+  await api.login(undefined, { username: 'maker@contoso.com', password: 'test-only' });
+  assert.equal(new URLSearchParams(calls[1].options.body).get('ReturnUrl'), '/');
+  assert.equal(api.window.location.href, '/');
+  await api.login('', { username: 'maker@contoso.com', password: 'test-only' });
+  assert.equal(new URLSearchParams(calls[3].options.body).get('ReturnUrl'), '/');
+  await api.login('/account', { username: 'maker@contoso.com', password: 'test-only' });
+  assert.equal(new URLSearchParams(calls[5].options.body).get('ReturnUrl'), '/account');
+});
+
 test('local login sends PasswordValue and selected credential field without a full-page form', templateRuntime, async () => {
   const calls = [];
   const api = service({

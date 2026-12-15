@@ -225,8 +225,9 @@ export function login(
   credentials?: { username: string; password: string; rememberMe?: boolean },
   invitationCode?: string
 ): Promise<void> {
-  return loginWithProvider(getAuthProvider(), {
-    returnUrl,
+  const provider = getAuthProvider();
+  return loginWithProvider(provider, {
+    returnUrl: returnUrl || (provider.type === 'local' ? '/' : window.location.pathname),
     invitationCode,
     credentials: credentials
       ? { credential: credentials.username, password: credentials.password, rememberMe: credentials.rememberMe }
