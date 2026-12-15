@@ -1046,6 +1046,35 @@ async function refusedByCommand(pair, reason, name) {
   assert.doesNotMatch(text, /RESULT: PASS/, name);
 }
 
+test('recording comparison refuses filenames that only differ by their origin marks', async () => {
+  const clean = () => scenarioOf({ files: { '<id 1>.txt': 'kept' } });
+  const colliding = () => {
+    const run = clean();
+    // The literal key comes first, so simply stripping marks and rebuilding the map would overwrite it with the recorded key.
+    run.origins.marked.files = {
+      '<id 1>.txt': `created file 666 ${opaqueOf(digest16('shadowed'))}`,
+      ...run.origins.marked.files,
+    };
+    return run;
+  };
+  for (const [label, pair, sides] of [
+    ['both', pairOf(colliding(), colliding()), ['base', 'head']],
+    ['base', pairOf(colliding(), clean()), ['base']],
+    ['head', pairOf(clean(), colliding()), ['head']],
+  ]) {
+    const { code, lines } = await compareFiles(pair, 'colliding-filenames');
+    const text = lines.join('\n');
+    assert.equal(code, 1, `${label}: ${text}`);
+    assert.match(lines.at(-1), /^RESULT: FAIL/);
+    assert.doesNotMatch(text, /RESULT: PASS/);
+    const { refused, differences } = compareRenumbered(...pair);
+    assert.deepEqual(differences, []);
+    assert.equal(refused.length, 1, label);
+    assert.deepEqual([...refused[0].reason.matchAll(/the (base|head) recording's origins are not proven/g)].map((m) => m[1]), sides);
+    assert.match(text, /NOT RENUMBERED apply-cold: .*same name after stripping origin marks/);
+  }
+});
+
 test('recordings with output and no origins, each beside the same absence marker, are refused and the command fails', async () => {
   const marked = () => ({ ...scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], texts: false }), absent: 'scripts/apply.js' });
   await refusedByCommand(pairOf(marked(), marked()), /base recording is not of the recorded shape: .*absence marker.*head recording is not of the recorded shape/, 'marker beside output');
@@ -1253,6 +1282,131 @@ test('a refused recording keeps the line and file differences of its intact part
   // The part left out is named once, as a part.
   assert.deepEqual(triples(result.differences.filter((d) => d.part === 'stderr')), [['stderr', 'removed', 'apply-cold stderr']], shown(result.differences));
   assert.deepEqual(result.differences.filter((d) => !['stdout', 'files', 'stderr'].includes(d.part)), [], shown(result.differences));
+});
+
+test('recording comparison reports intact stdout and file differences beside a malformed problem', async () => {
+  const base = scenarioOf({ stdout: ['before'], files: { 'notes.txt': 'one' } });
+  const head = scenarioOf({ stdout: ['after'], files: { 'notes.txt': 'two' } });
+  // JSON can carry a non-callable toString; interpolating this entry would abort before printing the refusal or differences.
+  head.problems = head.origins.marked.problems = [{ toString: null }];
+  const { code, lines } = await compareFiles(pairOf(base, head), 'malformed-problem');
+  const text = lines.join('\n');
+  assert.equal(code, 1, text);
+  assert.match(text, /NOT RENUMBERED apply-cold: .*its problems/);
+  assert.deepEqual(lines.filter((line) => /^  UNEXPLAINED apply-cold (?:stdout|files)\b/.test(line)).map((line) => line.split(': ')[0]), [
+    '  UNEXPLAINED apply-cold stdout #1 removed before',
+    '  UNEXPLAINED apply-cold stdout #1 added after',
+    '  UNEXPLAINED apply-cold files changed notes.txt',
+  ], text);
+  assert.deepEqual(lines.filter((line) => /^  PROBLEM /.test(line)), [], text);
+  assert.match(lines.at(-1), /^RESULT: FAIL/);
+  assert.doesNotMatch(text, /RESULT: PASS/);
+});
+
+test('recording report digest preserves the CLI report when parsed problems are too deep to serialize', () => {
+  const recording = (text, problems) => {
+    const run = scenarioOf({ stdout: [text] });
+    run.fileOps = run.origins.marked.fileOps = [];
+    run.files = run.origins.marked.files = { 'draft.tsv': text };
+    run.problems = run.origins.marked.problems = problems;
+    return run;
+  };
+  const dir = fs.mkdtempSync(path.join(root, 'deep-problem-'));
+  const depth = 16000;
+  const problem = `{"toString":null,"details":${'['.repeat(depth)}{"1":0}${']'.repeat(depth)}}`;
+  // Insert the problem as JSON text: the input is parseable even though it cannot be produced by JSON.stringify.
+  const files = pairOf(recording('a', []), recording('b', ['problem-placeholder'])).map((input, i) => {
+    const file = path.join(dir, `${i}.json`);
+    const text = JSON.stringify(input).replaceAll('"problem-placeholder"', problem);
+    assert.doesNotThrow(() => JSON.parse(text));
+    fs.writeFileSync(file, text);
+    return file;
+  });
+  const run = spawnSync(process.execPath, [CLI, 'compare', ...files], { encoding: 'utf8', timeout: 12000, windowsHide: true });
+  assert.ifError(run.error);
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.equal(run.stderr, '', 'the completed refusal does not print a stack');
+  assert.match(run.stdout, /^  NOT RENUMBERED apply-cold: .*its problems/m);
+  assert.match(run.stdout, /^  UNEXPLAINED apply-cold stdout #1 removed a\r?$/m);
+  assert.match(run.stdout, /^  UNEXPLAINED apply-cold stdout #1 added b\r?$/m);
+  assert.match(run.stdout, /^  UNEXPLAINED apply-cold files changed draft\.tsv: "a" -> "b"\r?$/m);
+  assert.match(run.stdout, /apply-cold problems: "4f53cda18c2baa0c" -> "<not serializable>"/);
+  assert.equal(run.stdout.trimEnd().split(/\r?\n/).at(-1), 'RESULT: FAIL');
+  assert.doesNotMatch(run.stdout, /RESULT: PASS/);
+});
+
+for (const [label, problem] of [
+  ['a BigInt', 1n],
+  ['a throwing toJSON', { toJSON() { throw new Error('cannot serialize this problem'); } }],
+]) {
+  test(`recording report digest reports intact parts beside ${label}`, () => {
+    const base = scenarioOf({ stdout: ['before'], files: { 'notes.txt': 'one' } });
+    const head = scenarioOf({ stdout: ['after'], files: { 'notes.txt': 'two' } });
+    head.problems = head.origins.marked.problems = [problem];
+    const result = compareRenumbered(...pairOf(base, head));
+    assert.equal(result.refused.length, 1);
+    assert.match(result.refused[0].reason, /its problems is not a list of texts/);
+    assert.deepEqual(triples(result.differences.filter((d) => d.part !== 'problems')), [
+      ['stdout', 'removed', 'before'], ['stdout', 'added', 'after'], ['files', 'changed', 'notes.txt'],
+    ]);
+    assert.deepEqual(result.differences.filter((d) => d.part === 'problems').map((d) => [d.before, d.after]), [
+      ['4f53cda18c2baa0c', '<not serializable>'],
+    ]);
+
+    // Unknown values must not compare equal just because their display markers are the same.
+    const both = compareRenumbered(...pairOf(head, head));
+    assert.equal(both.refused.length, 1);
+    assert.deepEqual(both.differences.map((d) => [d.part, d.change, d.before, d.after]), [
+      ['problems', 'changed', '<not serializable>', '<not serializable>'],
+    ]);
+  });
+}
+
+test('recording report digest preserves the original digest of serializable malformed parts', () => {
+  for (const [problems, expected] of [
+    [{ detail: { count: 2, done: true } }, 'd0c6baa8507a9652'],
+    ['a\uE000<id 1>\uE001\r\nb', 'a3016cc7856235b0'],
+    [[null, 3, { text: 'fixed' }], '86349b2ea8a4db5d'],
+    [null, '74234e98afe7498f'],
+  ]) {
+    const head = fullRun();
+    head.problems = problems;
+    const result = compareRenumbered(...pairOf(fullRun(), head));
+    assert.deepEqual(result.differences.map((d) => [d.part, d.change, d.before, d.after]), [
+      ['problems', 'changed', '4f53cda18c2baa0c', expected],
+    ]);
+  }
+});
+
+test('recording comparison preserves a valid renaming, origin differences and a real problem beside a refused scenario', async () => {
+  const pair = pairOf(
+    scenarioOf({ requests: [['GET /t(<id 1>)']], stdout: ['see [[<id 1>]]'], files: { 'notes.txt': 'see [[<id 1>]]' } }),
+    scenarioOf({ requests: [['GET /x(<id 1>)'], ['GET /t(<id 2>)']], stdout: ['see <id 2>'], files: { 'notes.txt': 'see <id 2>' } }),
+  );
+  for (const { scenarios } of pair) {
+    const run = scenarios['apply-cold'];
+    run.problems = run.origins.marked.problems = ['the run was killed'];
+    const refused = scenarios['raw-read'] = fullRun();
+    refused.problems = refused.origins.marked.problems = [{ toString: null }];
+  }
+  const { code, lines } = await compareFiles(pair, 'preserved-report');
+  const text = lines.join('\n');
+  assert.match(text, /^  RENUMBERED apply-cold: 1 ids renamed one-to-one/m);
+  assert.match(text, /^  NOT RENUMBERED raw-read: /m);
+  assert.deepEqual(lines.filter((line) => /^  UNEXPLAINED /.test(line)).map((line) => line.split(' (origin changed:')[0].split(': ')[0]), [
+    '  UNEXPLAINED apply-cold requests #1 added GET /x(<id new 1>)',
+    '  UNEXPLAINED apply-cold stdout #1 removed see <id 1>',
+    '  UNEXPLAINED apply-cold stdout #1 added see <id 1>',
+    '  UNEXPLAINED apply-cold files changed notes.txt',
+  ], text);
+  assert.equal(lines.filter((line) => line.includes('(origin changed:')).length, 3, text);
+  assert.deepEqual(lines.filter((line) => /^  PROBLEM /.test(line)), [
+    '  PROBLEM base apply-cold: the run was killed',
+    '  PROBLEM head apply-cold: the run was killed',
+  ], text);
+  assert.equal(code, 2, text);
+  assert.deepEqual(lines.filter((line) => /^RESULT: /.test(line)), ['RESULT: PROBLEM'], text);
+  assert.equal(lines.at(-1), 'RESULT: PROBLEM');
 });
 
 test('a command prints its result only once every output it writes and every clean-up it does has succeeded', async () => {

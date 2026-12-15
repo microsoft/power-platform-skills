@@ -1484,7 +1484,8 @@ async function record(plugin, { scenarios = SCENARIOS, jobs = 8, root, onScenari
 
 // A scenario's `problems` are read only where they are a list: one of another kind is not of the recorded shape, and the comparison
 // refuses it (shapeOf).
-const problemsOf = (recording) => Object.entries(recording.scenarios).flatMap(([id, s]) => (s && Array.isArray(s.problems) ? s.problems.map((p) => `${id}: ${p}`) : []));
+// A malformed problem (e.g. { toString: null }) is already a shape refusal. Do not coerce it and lose the report on intact parts.
+const problemsOf = (recording) => Object.entries(recording.scenarios).flatMap(([id, s]) => (s && Array.isArray(s.problems) ? s.problems.filter(isText).map((p) => `${id}: ${p}`) : []));
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Comparison. A difference is { scenario, part, change: 'added' | 'removed' | 'changed' | 'moved', subject, before, after }: `subject` names what
@@ -1835,14 +1836,20 @@ function rawDifferences(id, a, b) {
   }
   const intact = (key) => own(RECORDED_SHAPE.run.required, key) && [a, b].every((s) => has(s, key) && RECORDED_SHAPE.run.required[key](s[key], 'plain') === null);
   const keys = [...new Set([...ownKeys(a), ...ownKeys(b)])].filter((key) => key !== 'origins' && key !== 'volatileHits');
-  const valueOf = (s, key) => (has(s, key) ? short(JSON.stringify(s[key])) : null);
+  // An invalid part can be parseable JSON yet too deep to serialize. Keep its failure distinct from both a missing part and a digest.
+  const notSerializable = Symbol('not serializable');
+  const valueOf = (s, key) => {
+    if (!has(s, key)) return null;
+    try { return short(JSON.stringify(s[key])); } catch { return notSerializable; }
+  };
+  const shown = (value) => (value === notSerializable ? '<not serializable>' : value);
   const out = [];
   for (const key of keys) {
     if (intact(key)) { out.push(...partDifferences(id, key, a, b, false).map(({ item, ...d }) => d)); continue; }
     const [x, y] = [valueOf(a, key), valueOf(b, key)];
-    if (x === y) continue;
+    if (x === y && x !== notSerializable) continue;
     const part = key === 'timedOut' ? 'exit' : own(RECORDED_SHAPE.run.required, key) ? key : 'scenario';
-    out.push({ scenario: id, part, change: x === null ? 'added' : y === null ? 'removed' : 'changed', subject: `${id} ${key}`, before: x, after: y });
+    out.push({ scenario: id, part, change: x === null ? 'added' : y === null ? 'removed' : 'changed', subject: `${id} ${key}`, before: shown(x), after: shown(y) });
   }
   return out;
 }
@@ -1940,6 +1947,9 @@ const projectionOf = (s) => ({ exit: s.exit, timedOut: s.timedOut, ...comparedPa
 // digests to its second half. It is read only from a run whose plain and marked parts are of the recorded shape (shapeOf), so its plain
 // texts hold no mark and its marked texts hold only whole recorder spans: stripping them here cannot hide a mark that was not one.
 function originEvidence(s) {
+  // A literal "<id 1>.txt" and "\uE000<id 1>\uE001.txt" are distinct keys until unmarkDeep rebuilds the file map.
+  const filenames = Object.keys(s.origins.marked.files);
+  if (new Set(filenames.map(stripMarks)).size !== filenames.length) return 'two of its marked files have the same name after stripping origin marks';
   if (JSON.stringify(unmarkDeep(comparedParts(s.origins.marked))) !== JSON.stringify(comparedParts(s))) return 'its marked parts do not reduce to its plain parts';
   const texts = s.origins.texts;
   for (const [, key, plain] of JSON.stringify(comparedParts(s.origins.marked)).matchAll(RECORDER_DIGEST)) {
