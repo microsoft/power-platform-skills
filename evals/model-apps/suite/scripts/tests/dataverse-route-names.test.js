@@ -306,6 +306,7 @@ const PARTICIPATING = {
 };
 // The helpers the participating set's pattern also matches that dispatch no Web API request of their own.
 const NOT_DISPATCHERS = {
+  'fake-access-helper-thread.js': 'a stand-in for the Windows account helper\'s worker; it answers lookups, not Web API routes',
   'fake-auth.js': 'stubs the sign-in module; it answers no Web API route',
   'fake-genpage.js': 'a stand-in for the page backend\'s callers; it holds pages, not Web API routes',
   'fake-genpage-sdk.js': 'a stand-in for the page SDK\'s calls, not for Web API routes',

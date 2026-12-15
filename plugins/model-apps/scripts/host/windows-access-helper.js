@@ -76,6 +76,18 @@ const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineB
 
 let helper = null;
 let requests = 0;
+// Why the last request had no answer, as a category and never as what the program printed (which can name a path or an account), or null when it had one. Only the caller of `spell` reads it
+// (host/private-folder.js): a time-out - and only a time-out - is asked once more THERE, and never here: a request is made once by this module, so a replacement is never written twice.
+//   timeout       the start, or the request, outlasted its bound: the program was slow, which says nothing about what was asked
+//   ended         the program could not be started, or ended before it was ready or before it answered: it has gone, and was not slow
+//   refused       `<n> no`: the request could not be done
+//   malformed     a start or an answer that is not one
+//   unavailable   no thread can be had
+//   invalid-answer  an answer in the protocol that cannot be used: an empty spelling. The program answered, so it is not slow, and the helper is kept (as at `no`)
+// And in which phase (`phase`), so that a slow start is told apart from a slow answer: `startup` (the program and its `ready`, or no thread) or `request` (a helper that had started). Both
+// are fixed words of this module. The retry rule does not look at the phase: a time-out in either phase is asked once more by the caller, and nothing else is.
+let failure = null;
+let phase = null;
 
 // The next message of the helper's thread, waited for - this thread sleeps meanwhile - for at most `ms`; null when the time is up. The thread sets the signal after every message, so a message
 // is either there to take or announced by the signal: it is cleared BEFORE the port is looked at again, and so no announcement is lost. A message taken is one fewer waiting (the thread's
@@ -140,6 +152,8 @@ function start(env) {
   } catch {
     // No thread can be had: there is no helper, which the caller takes as it takes a program that cannot be started.
     port1.close();
+    failure = 'unavailable';
+    phase = 'startup';
     return null;
   }
   // The thread does not keep the process from ending, and a failure of it is the helper's (the request then has no answer): it is not this thread's uncaught error.
@@ -152,7 +166,13 @@ function start(env) {
   started.pid = first && Number.isInteger(first.pid) ? first.pid : null;
   const ready = started.pid === null ? null : next(started, Math.max(0, until - Date.now()));
   if (overflowed(started)) throw overflow(started);
-  if (!ready || ready.line !== 'ready') return endWithoutAnswer(started);
+  if (!ready || ready.line !== 'ready') {
+    // No message at all within the bound is a time-out; a first message with no process number is a program that could not be started, which ends the thread's messages (`{ ended }`).
+    if (started.pid === null) failure = first === null ? 'timeout' : 'ended';
+    else failure = ready === null ? 'timeout' : ready.ended !== undefined ? 'ended' : 'malformed';
+    phase = 'startup';
+    return endWithoutAnswer(started);
+  }
   return started;
 }
 
@@ -161,6 +181,8 @@ function start(env) {
  * answer is not exactly an answer to this request.
  */
 function ask(verb, values, count, env = process.env) {
+  failure = null;
+  phase = null;
   // What the helper said that no request asked for - that its program has exited - is the end of that helper: the request is made of a new one.
   if (helper && overflowed(helper)) throw overflow(helper);
   if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);
@@ -174,9 +196,17 @@ function ask(verb, values, count, env = process.env) {
   if (overflowed(started)) throw overflow(started);
   const parts = message && typeof message.line === 'string' ? message.line.split(' ') : [];
   // `<n> no`: the request could not be done; the helper is as it was.
-  if (parts.length === 2 && parts[0] === id && parts[1] === 'no') return null;
+  if (parts.length === 2 && parts[0] === id && parts[1] === 'no') {
+    failure = 'refused';
+    phase = 'request';
+    return null;
+  }
   const answer = parts.length === 2 + count && parts[0] === id && parts[1] === 'ok' ? parts.slice(2).map(decoded) : null;
-  if (answer === null || answer.includes(null)) return endWithoutAnswer(started);
+  if (answer === null || answer.includes(null)) {
+    failure = message === null ? 'timeout' : message.ended !== undefined ? 'ended' : 'malformed';
+    phase = 'request';
+    return endWithoutAnswer(started);
+  }
   return answer;
 }
 
@@ -195,8 +225,15 @@ function replace(literal, list, env) {
 /** The access list `list` as this machine writes it - or null. */
 function spell(list, env) {
   const answer = ask('spell', [list], 1, env);
+  // An empty spelling is no spelling: no answer, of its own category - never `timeout`, so it is not asked again. The caller refused '' before and refuses null now, with the same text.
+  if (answer && answer[0] === '') {
+    failure = 'invalid-answer';
+    phase = 'request';
+    return null;
+  }
   return answer && answer[0];
 }
 
-// `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds.
-module.exports = { read, replace, spell, end, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };
+// `pid` (a number to look for, never one to signal), `queued` (the messages waiting to be taken), `end` and `limits` are for the tests of the bounds; `failure` is why the last request had no
+// answer and `phase` where it ended (`startup` or `request`): fixed words only, never what the program printed.
+module.exports = { read, replace, spell, end, failure: () => failure, phase: () => phase, pid: () => (helper ? helper.pid : null), queued: () => (helper ? Atomics.load(helper.signal, 1) : 0), limits };

@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1276 stamped files.
+1277 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 114 | 5 | 0 | 10 | 0 | 129 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 127 | 4 | 16 | 8 | 0 | 155 |
+| hosts | 128 | 4 | 16 | 8 | 0 | 156 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -1320,6 +1320,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/verify-host-binding.test.js`
     - `scripts/tests/windows-access-helper.test.js`
     - `scripts/tests/windows-folder-acl.test.js`
+    - `scripts/tests/windows-lookup-timeout.test.js`
   - guard
     - `engine/tests/bundle-engine.test.js`
     - `scripts/tests/memory-budget.test.js`

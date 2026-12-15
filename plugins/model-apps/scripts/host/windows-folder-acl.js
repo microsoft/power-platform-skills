@@ -24,7 +24,8 @@
 //
 // THE OWNER is read only once the list has passed, and with PowerShell: `icacls /save` stores the access list and nothing else (the saved file holds the `D:` line, no owner), `icacls` has no
 // way to PRINT an owner, and `dir /q` prints a name in the language of the machine. A PowerShell start costs half a second or more, which is why it is the last thing asked, why the answer is
-// remembered by the caller for the life of the process, and why a folder this process makes itself is never asked about. The answer is a SID, not a name.
+// remembered by the caller for the life of the process, and why a folder this process makes itself is never asked about. The answer is a SID, not a name. A PowerShell that is stopped for taking
+// too long is the one failure that is not an answer, and is neither final nor remembered: the judgement is made once more (judge), and two time-outs are a "no" the caller does not keep.
 //
 // HOW A FOLDER IS MADE PRIVATE (makeWindowsFolderPrivate). A folder that this process has just made takes whatever the temp folder it is in gives it, and Node's `mode` means nothing on Windows. Before
 // anything is put in it, its list is REPLACED: `icacls <folder> /inheritance:r /grant:r *<user>:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F` - inheritance removed, and full control for the
@@ -242,22 +243,39 @@ function readDacl(folder, tool, deps) {
   }
 }
 
-// The folder's owner as the SID Windows has for it, or null. `GetAccessControl(path, Owner)` asks for the owner alone (a plain `Get-Acl` loads a module and costs a second more), and
-// `.GetOwner([SecurityIdentifier])` is the SID itself, not a name that depends on the language of the machine. The folder goes in through the environment and the script is passed encoded, so that
-// no character of a path is ever read as PowerShell syntax. Where PowerShell cannot do this - a locked-down language mode, a Windows without it - the answer is null: not private.
+// The folder's owner as `{ sid }` - the SID Windows has for it - or `{ failure }`: why there is none, as a category and never as what PowerShell printed (which can name a path or an account).
+// `GetAccessControl(path, Owner)` asks for the owner alone (a plain `Get-Acl` loads a module and costs a second more), and `.GetOwner([SecurityIdentifier])` is the SID itself, not a name that
+// depends on the language of the machine. The folder goes in through the environment and the script is passed encoded, so that no character of a path is ever read as PowerShell syntax. Where
+// PowerShell cannot do this - a locked-down language mode, a Windows without it - there is no owner: not private.
+//   timeout     spawnSync stopped PowerShell at its bound (ETIMEDOUT: https://nodejs.org/api/child_process.html#child_processspawnsynccommand-args-options) - it was slow, which says nothing about the folder
+//   error       it could not be run, or printed more than is kept (ENOBUFS: it ran, and was not slow), or anything else the runner reports
+//   exited      it ran, and exited with a status that is not 0
+//   malformed   it ran, and printed nothing, or anything but one SID
 const OWNER_SCRIPT = '[IO.Directory]::GetAccessControl($env:POWER_PLATFORM_SKILLS_FOLDER,[Security.AccessControl.AccessControlSections]::Owner).GetOwner([Security.Principal.SecurityIdentifier]).Value';
 function ownerSidOf(folder, tool) {
   const encoded = Buffer.from(OWNER_SCRIPT, 'utf16le').toString('base64');
   const ran = tool.run('powershell', ['-NoProfile', '-NonInteractive', '-NoLogo', '-EncodedCommand', encoded],
     { ...tool.options, timeout: 30000, env: { ...tool.env, POWER_PLATFORM_SKILLS_FOLDER: folder } }, tool.powershellLookup);
-  const printed = ran && !ran.error && ran.status === 0 ? String(ran.stdout).trim() : '';
-  return /^S-1-\d+(?:-\d+)+$/i.test(printed) ? printed.toUpperCase() : null;
+  if (!ran || ran.error) return { failure: ran && ran.error && ran.error.code === 'ETIMEDOUT' ? 'timeout' : 'error' };
+  if (ran.status !== 0) return { failure: 'exited' };
+  const printed = String(ran.stdout).trim();
+  return /^S-1-\d+(?:-\d+)+$/i.test(printed) ? { sid: printed.toUpperCase() } : { failure: 'malformed' };
 }
 
 function judge(folder, deps) {
   const tool = tools(deps);
   const sid = userSidOf(tool, deps);
   if (!sid) return { ok: false, reason: 'the user\'s SID could not be read (whoami /user)' };
+  // A time-out of the owner lookup - and only that - is followed by ONE more judgement, and never a third: PowerShell that was slow to start on a busy machine has said nothing about the folder,
+  // and a "no" for it would send the run to the plain temp folder. It is safe to ask again because the judgement only READS, and it is the WHOLE judgement that is made again - the access list is
+  // saved and compared again before the owner is asked again - so nothing read before the wait is believed after it; the caller then checks that the folder is still the one it looked at
+  // (host/temp-workspace.js). Two time-outs are a "no", marked `lookup: 'timeout'` so that the caller does not remember it; every other failure is a "no" at once, as it always was.
+  const first = judgeList(folder, sid, tool, deps);
+  return first.lookup === 'timeout' ? judgeList(folder, sid, tool, deps) : first;
+}
+
+// The access list of `folder`, and then its owner, for the user `sid`.
+function judgeList(folder, sid, tool, deps) {
   const read = readDacl(folder, tool, deps);
   if (read.verdict) return read.verdict;
   const writers = foreignWriters(read.dacl.aces, sid);
@@ -270,8 +288,8 @@ function judge(folder, deps) {
   }
   // A list that names only the right principals does not make the folder theirs: its owner can rewrite the list whatever it says now. The owner is the user - or the administrators, whom the list
   // trusts anyway, and who own what a process that runs elevated makes.
-  const owner = ownerSidOf(folder, tool);
-  if (owner === null) return { ok: false, reason: 'its owner could not be read (PowerShell)' };
+  const { sid: owner, failure } = ownerSidOf(folder, tool);
+  if (failure) return { ok: false, lookup: failure, reason: 'its owner could not be read (PowerShell)' };
   if (owner !== sid.toUpperCase() && owner !== ADMINISTRATORS) return { ok: false, owner, reason: `its owner is ${owner}, who is neither this user nor the administrators` };
   return { ok: true, owner, reason: 'only this user, the system and the administrators can change it, and it is the user\'s or the administrators\'' };
 }
@@ -316,9 +334,10 @@ function protect(folder, deps) {
  * Whether only this user, the system and the administrators can change `folder`, and it belongs to this user or the administrators. Never throws: whatever cannot be read, run or understood is
  * `{ ok: false }`. `unreadable: true` marks the one kind of "no" that may not stay one: the list could not be got at all (the folder is being removed, most likely), which says nothing about
  * the folder. `inherited: true` marks a "no" about a list that is still only what the folder took from the one above - what a folder has until the run that made it gives it a list of its own.
+ * `lookup` says why the owner could not be read (`timeout`, `error`, `exited`, `malformed`): `timeout` - after the judgement was made twice - is a "no" that is not to be remembered.
  * @param {string} folder
  * @param {object} [deps] test seams: run (the process runner's spawnResultSync), env, saveIn (the folder the saved list goes in: the folder's own parent)
- * @returns {{ ok: boolean, reason: string, unreadable?: boolean, inherited?: boolean, owner?: string }} `owner` is the SID of the folder's owner, when it was read
+ * @returns {{ ok: boolean, reason: string, unreadable?: boolean, inherited?: boolean, owner?: string, lookup?: string }} `owner` is the SID of the folder's owner, when it was read
  */
 function windowsFolderIsPrivate(folder, deps = {}) {
   try {

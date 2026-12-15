@@ -187,8 +187,7 @@ function workspaceParent(deps = {}) {
 }
 
 // The plugin's folder is trusted only when it is a plain folder - not a link someone put there to point the plugin's removals elsewhere - and, where
-// the system has owners, ours alone: nobody else can add or rename an entry in it. On Windows, which has none to compare, its access list says who can change it and who owns it
-// (host/windows-folder-acl.js). Throws when it is not.
+// the system has owners, ours alone: nobody else can add or rename an entry in it. On Windows, which has none to compare, its access list says who can change it and who owns it (host/windows-folder-acl.js). Throws when it is not.
 //
 // That is read once per folder and process, whatever the answer (the cache below): a run that makes a workspace for each of forty dashboards would otherwise start three programs
 // forty times. The key names the folder itself - its place, device, file id and creation time - so a folder that is removed and made again by someone else is judged again.
@@ -197,8 +196,9 @@ function workspaceParent(deps = {}) {
 // "not private" about a folder that is private a moment later, with the same identity. Remembered, that "no" sent every later workspace of the run to the plain temp folder, unrecorded, for the
 // rest of its life (measured: about one run in sixty, eight at a time, each making six). So a "no" about a list that is still only inherited (`inherited`, host/windows-folder-acl.js), about a
 // folder made within PROTECT_WINDOW_MS, is not remembered: it is asked again after a pause (makeTempWorkspace). A "no" about a list somebody set, or about an older folder, is final, as before.
-// `created`: this call made the folder, gave it an access list of its own and read it back (ensureParent): it is not asked about again.
-// `deps.folderPrivacy` is a test seam for the Windows reader.
+// Nor is the "no" of an owner lookup that PowerShell did not answer in time, twice (`lookup: 'timeout'`: host/windows-folder-acl.js has already judged the folder once more): a slow machine says
+// nothing about the folder, so the next workspace asks Windows again. It is a refusal all the same, and the plain one - no code, so no pause, no attempt loop and no `refusing` - checked, as any answer is, against the folder's identity.
+// `created`: this call made the folder, gave it an access list of its own and read it back (ensureParent): it is not asked about again. `deps.folderPrivacy` is a test seam for the Windows reader.
 const privacyVerdicts = new Map();
 // The identity is read from a `bigint` stat (lstatExact), because a number cannot hold a file id. Node gives `ino` as a JavaScript number unless asked
 // for `bigint` (https://nodejs.org/api/fs.html#class-fsbigintstats), and a number is exact only up to 2^53. On a Windows Dev Drive (ReFS,
@@ -222,8 +222,9 @@ function checkParent(parent, deps, { created = false } = {}) {
     return;
   }
   const key = identityOf(parent, st);
-  if (!privacyVerdicts.has(key)) {
-    const answer = created ? { ok: true } : (deps.folderPrivacy || windowsFolderIsPrivate)(parent);
+  let verdict = privacyVerdicts.get(key);
+  if (!verdict) {
+    verdict = created ? { ok: true } : (deps.folderPrivacy || windowsFolderIsPrivate)(parent);
     if (!created) {
       // The answer is about the folder that was there when it was asked, and counts only if that is the folder that is there now. A folder that was removed while it was being judged - by
       // a run that ended with nothing left in it (prune) - has no answer (ENOENT, which the caller takes as "make it again"), and neither has one that was removed and made again by
@@ -233,13 +234,12 @@ function checkParent(parent, deps, { created = false } = {}) {
     }
     // A list that could not be got at all (the folder is being removed, most likely) is no answer either, and is not remembered: it is a refusal of the kind a folder being removed
     // gives, and the caller asks again after a pause.
-    if (answer.unreadable) throw Object.assign(new Error(`${parent} could not be judged: ${answer.reason}`), { code: 'EBUSY' });
-    if (!answer.ok && answer.inherited === true && Math.abs(clockOf(deps)() - Number(st.birthtimeMs)) < PROTECT_WINDOW_MS) {
-      throw Object.assign(new Error(`${parent} can be changed by others, for now: ${answer.reason}`), { code: NOT_YET_PRIVATE });
+    if (verdict.unreadable) throw Object.assign(new Error(`${parent} could not be judged: ${verdict.reason}`), { code: 'EBUSY' });
+    if (!verdict.ok && verdict.inherited === true && Math.abs(clockOf(deps)() - Number(st.birthtimeMs)) < PROTECT_WINDOW_MS) {
+      throw Object.assign(new Error(`${parent} can be changed by others, for now: ${verdict.reason}`), { code: NOT_YET_PRIVATE });
     }
-    privacyVerdicts.set(key, answer);
+    if (verdict.lookup !== 'timeout') privacyVerdicts.set(key, verdict);
   }
-  const verdict = privacyVerdicts.get(key);
   if (!verdict.ok) throw new Error(`${parent} can be changed by others: ${verdict.reason}`);
 }
 

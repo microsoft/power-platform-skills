@@ -189,7 +189,8 @@ function windowsTools(deps) {
       throw error;
     }
   };
-  tools.helper = { read: (literal) => asked(() => given.read(literal, env)), replace: (literal, list) => asked(() => given.replace(literal, list, env)), spell: (list) => asked(() => given.spell(list, env)), key: given };
+  tools.helper = { read: (literal) => asked(() => given.read(literal, env)), replace: (literal, list) => asked(() => given.replace(literal, list, env)), spell: (list) => asked(() => given.spell(list, env)), key: given,
+    failure: () => (typeof given.failure === 'function' ? given.failure() : null) };
   return tools;
 }
 
@@ -233,7 +234,10 @@ function machineOf(key) {
 function writtenAs(tools, sid, name) {
   const known = machineOf(tools.helper.key).written;
   if (!known.has(sid)) {
-    const answer = tools.helper.spell(folderList(sid));
+    let answer = tools.helper.spell(folderList(sid));
+    // A helper that did not answer IN TIME - and only that - is asked once more, of a new helper (the one that timed out has been ended): the request only reads, its answer is held to the same
+    // two texts, and two time-outs end the lock-down as any failure does. A request that changes a list is never repeated (windows-access-helper.js makes each request once).
+    if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(folderList(sid));
     if (answer !== folderList(sid) && answer !== folderList(name)) throw privateError("how this machine writes the current user's account could not be asked");
     known.set(sid, answer === folderList(sid) ? sid : name);
   }
