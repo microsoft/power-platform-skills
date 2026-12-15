@@ -393,7 +393,7 @@ Pick a layout strategy per screen based on target platform:
 | Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, SDK-matched large titles |
 | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
 |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
-|  | Capabilities: only packages/versions in the app's resolved native inventory; use release-conditional controls wrappers. In data-layer apps screens reach them only through `@/hooks/data` device actions. |
+|  | Capabilities: only packages/versions in the app's resolved native inventory or owner-supplied [custom wrapper contracts](../shared/shared-instructions.md#custom-native-builds); use release-conditional controls wrappers. In data-layer apps screens reach them only through `@/hooks/data` device actions. |
 |  | Calendar management views: `react-native-calendars` (`Calendar`, `CalendarList`, `Agenda`, `ExpandableCalendar`, `AgendaList`) when the approved `JavaScript Dependencies` table includes it |
 
 Reference `${PLUGIN_ROOT}/shared/samples/_layout.tsx` for existing navigation layout patterns (tab structure, safe-area, stack options).

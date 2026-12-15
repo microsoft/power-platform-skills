@@ -10,6 +10,11 @@ player or wrapped binary contains the same native runtime.
 
 ## Resolve before native work
 
+For [custom native builds](../shared-instructions.md#custom-native-builds),
+resolve the Host as usual but keep approved customer modules separate. Apply
+fixed-inventory requirements only to shipped functionality, not to reuse of
+those integrations. Do not claim Preview or Wrap compatibility.
+
 ```bash
 node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>'
 ```

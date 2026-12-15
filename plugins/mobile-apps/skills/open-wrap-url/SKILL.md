@@ -12,6 +12,10 @@ model: haiku
 
 # Open Wrap URL
 
+If the target is the current [custom native app](../../shared/shared-instructions.md#custom-native-builds),
+explain that Wrap cannot build it. Offer custom build guidance instead; do not
+apply this warning to unrelated app IDs.
+
 Builds and opens the Wrap URL for a code app:
 
 `https://make.powerapps.com/environments/<envID>/wrap?appID=<appID>` for `--env Prod`

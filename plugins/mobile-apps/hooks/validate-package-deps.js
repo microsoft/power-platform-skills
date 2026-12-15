@@ -182,7 +182,9 @@ function main(input) {
     }
     // Package policy still applies above, but a template-lock/native mismatch
     // must not prevent npm installation or trying the app in Dev Player.
-    process.stderr.write('WARNING: Local development does not verify Dev Player/Wrap compatibility. Use /debug-app for observed native failures.\n');
+    process.stderr.write(pkg.powerAppsCustomNative
+      ? 'WARNING: Custom native builds require a rebuilt development client, not Dev Player/Wrap.\n'
+      : 'WARNING: Local development does not verify Dev Player/Wrap compatibility. Use /debug-app for observed native failures.\n');
     return;
   }
   if (explicit && toolInput.validation_scope === 'upgrade-only') {

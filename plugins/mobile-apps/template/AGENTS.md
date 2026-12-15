@@ -49,6 +49,7 @@ opt-in installation flow below; never install or enable skills automatically.
 | Add data; choose Dataverse, SharePoint, or another connector | `add-datasource` |
 | Plan/apply a Dataverse model | `setup-datamodel` |
 | Camera, files, scan, PDF, signature, or device location | `add-native` |
+| Explicit third-party native library or Android/iOS SDK integration | `add-native-library` (custom builds only) |
 | Theme or design-system changes | `design-system` |
 | Inspect connections, or follow a debugging handoff | `list-connections` |
 | Investigate any reported app issue | `debug-app` first; see below |
@@ -239,6 +240,11 @@ the user approved installing the plugin.
   `expo.extra.powerappsNative`. Do not install unshipped native modules, edit
   native plugins/permissions, or change native runtime versions to bypass an
   unsupported capability. Route capability work through `add-native`.
+  Only `add-native-library` may introduce customer native code and configuration
+  after explicit approval to leave Power Apps Mobile Preview and Wrap. Preserve
+  `powerAppsCustomNative` in `package.json` and reuse its verified wrappers in
+  later edits without requiring them in the fixed runtime. Never change Host
+  compatibility metadata for a custom build.
 - Confirm cloud/data mutations, dependency or global-tool installation, native
   builds/runs, destructive actions, and deployment before executing them.
   Starting Metro or approving a plan is not blanket deployment consent.
