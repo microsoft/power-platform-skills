@@ -122,7 +122,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   showcase/boutique apps, show featured product cards above the fold instead of ops
   KPI boxes.
 - Icons are `Ionicons` from `@expo/vector-icons`.
-- Cover safe-area edges once (native chrome or explicit `SafeAreaView` edges, never both): use `<SafeAreaView edges={['top']}>` on screens rendered inside a bottom `<Tabs>` navigator (never `edges={['top', 'bottom']}`, because the tab bar already handles the bottom home-indicator inset and double-counting creates a dead band above the tabs). Use `BottomActionBar` with default compact bottom padding inside tabbed screens (pass `includeSafeArea` only on standalone non-tab screens without bottom safe-area wrapping).
+- Cover each safe-area edge once: use `<SafeAreaView edges={['top']}>` inside bottom `<Tabs>` (never `'bottom'`, which double-counts the tab bar inset), and default compact `BottomActionBar` (`includeSafeArea` only on standalone non-tab screens).
 - Content reads left-aligned, Tamagui's default; centre only empty states.
 - Give icon-only controls an `aria-label` and keep touch targets at least 44pt.
 - Dates display through `Intl.DateTimeFormat(undefined, {...})` or the `@/utils` formatters, and save as ISO strings.
