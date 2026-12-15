@@ -2,10 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { readCreateSiteGuidance } = require('./helpers/create-site-guidance');
 
-const skill = fs.readFileSync(path.join(__dirname, '../../skills/create-site/SKILL.md'), 'utf8');
+const skill = readCreateSiteGuidance('spa');
 
 test('template workflow resolves Windows PAC shims before invoking authentication helpers', () => {
   const discovery = skill.indexOf('Get-Command pac -All -CommandType Application');
@@ -43,7 +42,9 @@ test('template import uses the PAC wrapper and manifest publish flag', () => {
   assert.ok(packing !== -1 && importing > packing && provisioning > importing);
   assert.match(skill, /--publishChanges "<CURRENT_TEMPLATE_SOLUTION\.publishChanges>"/);
   assert.match(skill, /pac solution import --publish-changes/);
-  assert.match(skill, /run_in_background: true/);
+  assert.match(skill, /background work when supported, otherwise synchronously/);
+  assert.match(skill, /must return the wrapper's complete JSON result/);
+  assert.match(skill, /Do not start the next solution import until the current command returns `ok: true`/);
   assert.match(skill, /Importing solution <CURRENT_TEMPLATE_SOLUTION\.uniqueName>/);
   assert.match(skill, /other pending customizations/);
 });
@@ -65,4 +66,9 @@ test('template prerequisites require consent and verification before import or p
   assert.match(skill, /PowerPages_PartnerPortal_V2/);
   assert.match(skill, /stop before solution import, site creation, or seed data/);
   assert.match(skill, /do not automatically retry or undo it/);
+  const applicationGuidance = skill.slice(consent, pack);
+  assert.match(applicationGuidance, /including when solution imports are skipped/);
+  assert.match(applicationGuidance, /identifiers must come from the pinned catalog/);
+  assert.match(applicationGuidance, /recheck every 30 seconds for up to 10 minutes/);
+  assert.match(applicationGuidance, /earlier applications or a partial installation may remain/);
 });
