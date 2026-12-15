@@ -2,8 +2,7 @@
   "description": "The folder build dashboard-declared-acknowledged-rerun starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/dashboard-declared-acknowledged-rerun.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "19aa5c82f0d73e64d96892dd6cc647b16c5e2200c3a00cee417eeaf707f1f491"
   },
   "cwd": "<run>/app",
   "files": [

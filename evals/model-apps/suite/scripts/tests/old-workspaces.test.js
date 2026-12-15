@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The old-format workspace fixtures (fixtures/old-workspaces, helpers/old-workspaces.js): the folders today's route leaves behind,
 // kept so a later version can be shown to reopen them. They are static: nothing here rewrites them, and a change to one is a
-// change to the evidence, so each file's bytes are held by digest.
+// change to the evidence, so both the whole workspace and each file's bytes are held by digest.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,10 +14,10 @@ test('the fixture folder holds one fixture per listed recording, and nothing els
   assert.deepEqual(fs.readdirSync(dir).sort(), ws.FIXTURES.map((id) => path.basename(ws.fixturePath(id))).sort());
 });
 
-test('each fixture file is the text it was taken with: its digest still matches', () => {
+test('each frozen workspace and its files still match their digests', () => {
   for (const id of ws.FIXTURES) {
     const fixture = ws.readFixture(id);
-    assert.equal(fixture.source.takenAt, ws.TAKEN_AT, id);
+    assert.equal(ws.workspaceSha256(ws.workspaceOf(fixture)), fixture.source.workspaceSha256, `${id}: frozen workspace digest`);
     assert.ok(fixture.files.some((f) => f.path.includes('/.maker-workspace/')), `${id} holds a workspace`);
     for (const f of fixture.files) {
       if (typeof f.text === 'string') assert.equal(ws.sha256(f.text), f.sha256, `${id} ${f.path}`);
@@ -26,17 +26,19 @@ test('each fixture file is the text it was taken with: its digest still matches'
   }
 });
 
-// While a recording is still the one a fixture was taken from (the same source commit), the fixture is exactly its header's
-// folder. Once the recording is made again, from another commit or on another route, the fixture stays as it was: that is its use.
-test('a fixture is its recording\'s starting folder, for as long as that recording is unchanged', () => {
-  let tied = 0;
+// Recordings can be refreshed without refreshing the frozen workspace. Compare fixtures whose starting folder still matches
+// their recording, and pin which ones match so the comparison cannot silently stop running.
+test('the expected frozen workspaces still match their recording\'s starting folder', (t) => {
+  const tied = [];
   for (const id of ws.FIXTURES) {
     const fixture = ws.readFixture(id);
-    if (ws.recordingHeader(id).source.sha !== fixture.source.sha) continue;
-    assert.deepEqual(ws.fixtureOf(id), fixture, id);
-    tied += 1;
+    const recorded = ws.fixtureOf(id);
+    if (recorded.source.workspaceSha256 !== fixture.source.workspaceSha256) continue;
+    assert.deepEqual(recorded, fixture, id);
+    tied.push(path.basename(ws.fixturePath(id), '.json'));
   }
-  process.stdout.write(`# ${tied} of ${ws.FIXTURES.length} fixtures still tied to their recording\n`);
+  assert.deepEqual(tied, ['teardown-debt-publish-passes'], 'the expected fixtures still tied to their recording');
+  t.diagnostic(`${tied.length} of ${ws.FIXTURES.length} fixtures still tied to their recording: ${tied.join(', ')}`);
 });
 
 test('a fixture lays out as the folder its command starts in: each text file byte for byte, a lock as a lock file', () => {

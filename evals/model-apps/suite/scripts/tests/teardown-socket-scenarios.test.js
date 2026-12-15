@@ -11,9 +11,9 @@
 // Then the whole run is compared with its expected run (evals/model-apps/engine/recordings/teardown-socket/<name>.json): every
 // request on the socket (method, URL, every header line as Node wrote it, the body), every call above it and how it settled,
 // stdout, stderr, how the run ended, and every file of the workspace, temp and home folders. The expected runs are what the
-// engine route did in these scenarios while the older apply route was still beside it and the two runs had to be the same
-// (source.sha in each file); they are not rewritten from a later run. A changed run fails here: an intended change is
-// written as a new expected run in its own reviewed change, with the reason.
+// engine route did in these scenarios while the older apply route was still beside it and the two runs had to be the same;
+// they are not rewritten from a later run. A changed run fails here so an intended change can be documented alongside a new
+// expected run.
 //
 // What the comparison sets aside (portable below), so that one expected run holds on every platform the suite runs on:
 //   - the name of the folder the temp workspaces are made in, in a sweep's warning (killed-run-workspace): Windows names it
@@ -138,6 +138,8 @@ describe('teardown scenarios on the engine route', { concurrency: 2, skip }, () 
       assert.deepEqual(brokenFacts(run, scenarios[name].facts), [], `${run.stdout}\n${run.stderr}`);
       const expected = expectedOf(name);
       assert.equal(expected.scenario, name);
+      assert.equal(Object.hasOwn(expected.source, 'sha'), false, `${name}: the recording carries no source revision`);
+      assert.equal(Object.hasOwn(expected, 'sha'), false, `${name}: the recording carries no top-level revision`);
       assert.deepEqual(differences(expected.run, portable(run)), [], `${name}: the run differs from its expected run`);
     });
   }

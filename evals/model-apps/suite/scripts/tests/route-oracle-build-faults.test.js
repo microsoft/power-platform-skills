@@ -181,9 +181,8 @@ test('dashboard-declared-unacknowledged-rerun recorded over a create that was ne
   fs.writeFileSync(preload, kit.UNCOMMITTED_CHAIN);
   const name = 'dashboard-declared-unacknowledged-rerun';
   const committed = path.join(kit.ORACLE, 'build', `${name}.jsonl`);
-  const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
   const out = path.join(work, 'out');
-  const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+  const run = runner(['--operation', 'build', '--only', name, '--out-dir', out, '--preload', preload], { work });
   // The recorder accepts it (nothing it checks is broken: the run halts either way), so what fails is the comparison with the
   // committed recording — the probe's answer is the first line that differs.
   assert.equal(run.status, 0, run.out);
@@ -282,7 +281,6 @@ for (const row of UNKNOWN_BATCH_ROWS) {
     const preload = path.join(work, 'fault.js');
     fs.writeFileSync(preload, unknownBatchPreload(row.state));
     const name = 'stage-cold';
-    const sha = kit.linesOf(path.join(kit.ORACLE, 'data'), name)[0].source.sha;
     const out = path.join(work, 'out');
     // A run that stops is recorded against the facts of the stop (no sample rows sent), through a wrapper as for the id collision below.
     let runnerPath;
@@ -296,7 +294,7 @@ for (const row of UNKNOWN_BATCH_ROWS) {
         "require('node:module').runMain();",
       ].join('\n'));
     }
-    const run = runner(['--operation', 'data', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work, runnerPath });
+    const run = runner(['--operation', 'data', '--only', name, '--out-dir', out, '--preload', preload], { work, runnerPath });
     assert.equal(run.status, 0, run.out);
     const lines = kit.linesOf(path.join(out, 'data'), name);
     assert.deepEqual(lines.filter((l) => l.ev === 'end').map((l) => l.status), [row.halts ? 1 : 0], `the run ends ${row.halts ? 1 : 0}`);
@@ -351,9 +349,8 @@ for (const name of ['interrupted-rerun-unsent', 'interrupted-rerun-applied']) {
       `process.argv[1] = ${JSON.stringify(path.join(__dirname, 'record-route-oracle.js'))};`,
       "require('node:module').runMain();",
     ].join('\n'));
-    const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
     const out = path.join(work, 'out');
-    const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out], { work, runnerPath: wrapper });
+    const run = runner(['--operation', 'build', '--only', name, '--out-dir', out], { work, runnerPath: wrapper });
     assert.equal(run.status, 0, run.out);
     const lines = kit.linesOf(path.join(out, 'build'), name);
     assert.equal(lines.find((l) => l.ev === 'end').status, 1);

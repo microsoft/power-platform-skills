@@ -1139,13 +1139,13 @@ test('the recorder hands every committed recording the product\'s own route and 
 test('a new recording is made only on the product route: a scenario module that does not name it is refused before anything runs', () => {
   const { sourceOf, SCENARIOS } = require('./record-route-oracle.js');
   for (const mod of [{ entry: 'scripts/build-model-app.js' }, { entry: 'scripts/build-model-app.js', route: 'ambient' }, { entry: 'scripts/verify-model-app.js', route: '' }]) {
-    assert.throws(() => sourceOf(mod, {}, 'x'), /records only on the product route/, JSON.stringify(mod));
+    assert.throws(() => sourceOf(mod, {}), /records only on the product route/, JSON.stringify(mod));
   }
   let scenarios = 0;
   for (const operation of fs.readdirSync(SCENARIOS).filter((name) => fs.existsSync(path.join(SCENARIOS, name, 'scenarios.js')))) {
     const mod = require(path.join(SCENARIOS, operation, 'scenarios.js'));
     for (const scenario of Object.values(mod.scenarios)) {
-      assert.equal(sourceOf(mod, scenario, 'x').route, 'product', operation);
+      assert.equal(sourceOf(mod, scenario).route, 'product', operation);
       scenarios += 1;
     }
   }
