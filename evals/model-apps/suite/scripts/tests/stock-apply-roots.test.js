@@ -246,6 +246,107 @@ test('root 2, provision-entities.js --apply: each outcome the stock route keeps,
   }
 });
 
+// --- root 2, the change set's answer as octets through the command line's own socket -------------------------------------------------------------------
+// The same route, with the stock Node socket in front of the organisation (helpers/batch-answer-socket-preload.js): the first change set is
+// answered by a loopback peer with the octets below, after the organisation applied it or not. An outer 200 whose two operations were each
+// refused (403) falls back one column at a time; the same answer with an octet that is not UTF-8 inside an error message, an operation header
+// whose name is no token, or blank bytes past an operation's declared Content-Length proves no refusal: the columns are read by key, in order.
+const REFUSED_403 = JSON.stringify({ error: REFUSAL });
+const operation = (id, extra = []) => ['--changesetresponse_m', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${id}`, '',
+  'HTTP/1.1 403 Forbidden', 'Content-Type: application/json; odata.metadata=minimal', ...extra, '', REFUSED_403];
+const twoRefused = (first = []) => ['--batchresponse_m', 'Content-Type: multipart/mixed; boundary=changesetresponse_m', '',
+  ...operation(1, first), ...operation(2), '--changesetresponse_m--', '--batchresponse_m--', ''].join('\r\n');
+const BYTES = {
+  'well formed': Buffer.from(twoRefused()),
+  'an octet that is not UTF-8': (() => {
+    const text = twoRefused();
+    const at = text.indexOf('Invalid argument.') + 'Invalid '.length;
+    return Buffer.concat([Buffer.from(text.slice(0, at)), Buffer.from([0xff]), Buffer.from(text.slice(at))]);
+  })(),
+  'a header name that is no token': Buffer.from(twoRefused(['Bad@Name: 1'])),
+  'blank bytes past a declared length': Buffer.from(twoRefused([`Content-Length: ${Buffer.byteLength(REFUSED_403)}`]).replace(`${REFUSED_403}\r\n--changesetresponse_m\r\n`, `${REFUSED_403}\r\n\r\n\r\n--changesetresponse_m\r\n`)),
+};
+const SOCKET_PRELOAD = path.join(HELPERS, 'batch-answer-socket-preload.js');
+const throughSocket = (name, bytes, apply) => {
+  const dir = path.join(root, `standalone-${name}`);
+  return standalone(name, {}, { env: { WRITE_PIN_INNER_PRELOAD: SOCKET_PRELOAD, WRITE_PIN_SOCKET_INNER: path.join(HELPERS, 'write-pin-lifecycle-org-preload.js'),
+    WRITE_PIN_SOCKET_ANSWER: JSON.stringify({ nth: 1, apply, status: 200, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_m' }, body64: bytes.toString('base64') }),
+    WRITE_PIN_SOCKET_LOG: path.join(dir, 'socket.json') } }).then((run) => ({ ...run, socket: JSON.parse(fs.readFileSync(path.join(dir, 'socket.json'), 'utf8')) }));
+};
+const KEYED = ["GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_title')", "GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_title')/Microsoft.Dynamics.CRM.StringAttributeMetadata",
+  "GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_size')", "GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_size')/Microsoft.Dynamics.CRM.IntegerAttributeMetadata"];
+const keyedOf = (served) => served.filter((s) => s.startsWith("GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='")).map((s) => s.replace(/\?.*$/, ''));
+const SOCKET_RUNS = Object.fromEntries(Object.entries(BYTES).flatMap(([label, bytes], i) => [
+  [`${label}, applied`, throughSocket(`socket-${i}-applied`, bytes, true)],
+  [`${label}, not applied`, throughSocket(`socket-${i}-unapplied`, bytes, false)],
+]));
+const FF_IN_MESSAGE = Buffer.concat([Buffer.from('"Invalid '), Buffer.from([0xff]), Buffer.from('argument."')]);
+
+test('root 2 through the command line\'s own socket: two refused operations, well formed, fall back one column at a time as before', async () => {
+  const run = await SOCKET_RUNS['well formed, not applied'];
+  assert.equal(run.status, 0, run.stderr.slice(-1500));
+  assert.equal(shapeOf(run), 'B C C');
+  assert.ok(run.stderr.includes(TICKET('HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403')), run.stderr.slice(-800));
+  assert.equal(JSON.parse(run.stdout).ok, true);
+});
+
+for (const label of Object.keys(BYTES).filter((l) => l !== 'well formed')) {
+  test(`root 2 through the command line's own socket: an applied change set answered with ${label} is read by key and adopted, no column created on its own`, async () => {
+    const run = await SOCKET_RUNS[`${label}, applied`];
+    if (label.includes('UTF-8')) assert.ok(Buffer.from(run.socket.tape, 'base64').includes(FF_IN_MESSAGE), 'the peer emitted the octet FF inside the first message');
+    assert.match(shapeOf(run), /^B( K)+$/, `the change set, then its columns read by key (${shapeOf(run)})`);
+    assert.equal(run.status, 0, run.stderr.slice(-1500));
+    assert.deepEqual(keyedOf(run.socket.served), KEYED, 'each column read by its key, in declaration order, with its own cast');
+    assert.ok(run.stderr.includes('⚠ the answer to the request that creates the 2 ordinary column(s) of table contoso_ticket was lost or could not be read (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403), but the table has every one of them'), run.stderr.slice(-800));
+    assert.ok(!run.stderr.includes('creating them one by one'), 'no fallback');
+    assert.equal(JSON.parse(run.stdout).ok, true);
+  });
+  test(`root 2 through the command line's own socket: a change set not applied and answered with ${label} stops after its columns are read by key`, async () => {
+    const run = await SOCKET_RUNS[`${label}, not applied`];
+    assert.match(shapeOf(run), /^B( K)+$/, `one change set, then its columns read by key, and nothing created on its own (${shapeOf(run)})`);
+    assert.equal(run.status, 1, run.stderr.slice(-1500));
+    assert.deepEqual(keyedOf(run.socket.served).filter((s) => s.endsWith("(LogicalName='contoso_title')")).length, 3, 'three keyed rounds');
+    assert.match(run.stderr, /data-model failed: /, run.stderr.slice(-800));
+    assert.ok(!run.stderr.includes('creating them one by one'), 'no fallback');
+  });
+}
+
+// An octet that is not UTF-8 in an operation's header field value (legal opaque field content, RFC 9110 section 5.5) is no malformation: the
+// same two refused operations fall back one column at a time, with the requests, the warning and the exit the well-formed answer gives.
+// The table's id the organisation draws afresh each run, put as `<id>`: every other byte of a served request is compared as it is.
+const servedOf = (run) => run.socket.served.map((s) => s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>'));
+const OBS_TEXT = (() => { const bytes = Buffer.from(twoRefused(['X-Reason: caf\u0000'])); bytes[bytes.indexOf(0)] = 0xe9; return throughSocket('socket-obs-text', bytes, false); })();
+test('root 2 through the command line\'s own socket: two refused operations, one with an E9 octet in a header value, fall back one column at a time as before', async () => {
+  const [run, plain] = [await OBS_TEXT, await SOCKET_RUNS['well formed, not applied']];
+  assert.ok(Buffer.from(run.socket.tape, 'base64').includes(Buffer.concat([Buffer.from('X-Reason: caf'), Buffer.from([0xe9])])), 'the peer emitted the octet E9 in the header value');
+  assert.equal(run.status, 0, run.stderr.slice(-1500));
+  assert.equal(shapeOf(run), 'B C C');
+  assert.deepEqual(servedOf(run), servedOf(plain), 'the requests the well-formed answer gives');
+  const warnings = (r) => r.stderr.split('\n').filter((line) => line.includes('⚠'));
+  assert.deepEqual(warnings(run), warnings(plain), 'the warning the well-formed answer gives');
+  assert.equal(JSON.parse(run.stdout).ok, true);
+});
+// An applied change set whose one answered operation succeeded carries no refusal: its columns are read by key and adopted with no warning, as
+// before, with an operation header whose name is no token or blank bytes past an operation's declared length as well.
+const oneSucceeded = (extra = [], body = '{}') => ['--batchresponse_m', 'Content-Type: multipart/mixed; boundary=changesetresponse_m', '', '--changesetresponse_m', 'Content-Type: application/http',
+  'Content-Transfer-Encoding: binary', 'Content-ID: 1', '', 'HTTP/1.1 200 OK', 'Content-Type: application/json; odata.metadata=minimal', ...extra, '', body, '--changesetresponse_m--', '--batchresponse_m--', ''].join('\r\n');
+const SUCCEEDED_RUNS = Object.fromEntries(Object.entries({
+  'well formed': Buffer.from(oneSucceeded()),
+  'a header name that is no token': Buffer.from(oneSucceeded(['Bad@Name: 1'])),
+  'blank bytes past a declared length': Buffer.from(oneSucceeded(['Content-Length: 2'], '{}\r\n\r\n')),
+}).map(([label, bytes], i) => [label, throughSocket(`socket-ok-${i}`, bytes, true)]));
+for (const label of Object.keys(SUCCEEDED_RUNS)) {
+  test(`root 2 through the command line's own socket: an applied change set whose one answered operation succeeded, ${label}, is adopted quietly`, async () => {
+    const [run, plain] = [await SUCCEEDED_RUNS[label], await SUCCEEDED_RUNS['well formed']];
+    assert.equal(run.status, 0, run.stderr.slice(-1500));
+    assert.deepEqual(keyedOf(run.socket.served), KEYED, 'each column read by its key, in declaration order, with its own cast');
+    assert.ok(!run.stderr.includes('was lost or could not be read'), `no lost-answer warning: ${run.stderr.slice(-800)}`);
+    assert.ok(!run.stderr.includes('⚠'), `no warning at all: ${run.stderr.slice(-800)}`);
+    assert.deepEqual([shapeOf(run), servedOf(run)], [shapeOf(plain), servedOf(plain)], 'the requests the well-formed answer gives');
+    assert.equal(JSON.parse(run.stdout).ok, true);
+  });
+}
+
 // --- a public view of the run's own SDK ------------------------------------------------------------------------------------------------------------------
 const CLEAN = { answer: { status: 400, code: REFUSAL.code, message: REFUSAL.message } };
 const VIEWS = {

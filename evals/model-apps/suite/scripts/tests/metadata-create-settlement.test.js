@@ -2570,8 +2570,8 @@ test('write evidence has one issuer, and one strict reading of a change set feed
   const eager = requires.filter((n) => ownerOf('dvr', n) === '<module>');
   assert.deepEqual(eager.map((n) => n.arguments[0].text), ['../context/request-scope.js', './change-set-answer.js'],
     'the request module takes the change-set reader eagerly from its own module');
-  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'evidence'],
-    'the two lazy dependencies are still loaded only where they are used');
+  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'bodiesUtf8', 'bodiesUtf8', 'evidence'],
+    'the lazy dependencies are still loaded only where they are used');
   const bind = eager[1].parent.parent;
   assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
     && bind.expression.name.text === 'changeSetAnswerOf', 'the change-set reader comes from the factory');
@@ -3412,10 +3412,174 @@ decision('through the command line\'s own socket, a change set answered with a s
   }
 });
 
+// === A change set's answer as the octets a peer sent, through the command line's own socket ========================================================
+// The two-operation refusal (TWO_REFUSED) written by a real peer on a real connection (helpers/batch-answer-socket.js) and read by the plugin's own
+// port, as the command line reads it. Three ways its evidence is broken that its text alone cannot show - an octet that is not UTF-8 inside the first
+// error message (decoded, it reads as U+FFFD), an operation header whose name is no token (RFC 9110 section 5.1), and blank bytes past an operation's
+// declared Content-Length - prove no refusal. After the change set was applied its columns are read by key, in order, and adopted, exactly as for an
+// answer the grammar does not accept (the oracle: an operation whose Content-Length is smaller than its body); when it was not applied the build
+// stops after the bounded read-back. The same answer with valid text, a token name or an exact length still falls back one column at a time.
+const SOCKET_ORIGIN = 'https://contoso.crm.dynamics.com';
+const { batchAnswerSocket } = require('./helpers/batch-answer-socket.js');
+const asBytes = (res) => ({ ...res, body: Buffer.from(res.body, 'utf8') });
+// "Invalid <FF>argument." in the first part: one octet no UTF-8 sequence starts with; every other octet, and the outer length, as sent.
+const INVALID_OCTET = (res) => {
+  const at = res.body.indexOf('Invalid argument.') + 'Invalid '.length;
+  return { ...res, body: Buffer.concat([Buffer.from(res.body.slice(0, at), 'utf8'), Buffer.from([0xff]), Buffer.from(res.body.slice(at), 'utf8')]) };
+};
+const COUNTED_FIRST = inFirstPart(`Content-Length: ${Buffer.byteLength(REFUSED_JSON)}`);
+const MALFORMED_BYTES = [
+  ['an octet that is not UTF-8 inside its first error message', INVALID_OCTET],
+  ['an operation header whose name is no token', (res) => asBytes(inFirstPart('Bad@Name: 1')(res))],
+  ['blank bytes past an operation\'s declared length', (res) => asBytes(folded(COUNTED_FIRST(res), REFUSED_JSON + '\r\n--', REFUSED_JSON + '\r\n\r\n\r\n--'))],
+];
+const UNREADABLE_ORACLE = (res) => asBytes(inFirstPart('Content-Length: 5')(res));
+const KEYED_IN_ORDER = [`/EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_title')`, `/EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_title')/Microsoft.Dynamics.CRM.StringAttributeMetadata`,
+  `/EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_size')`, `/EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_size')/Microsoft.Dynamics.CRM.IntegerAttributeMetadata`];
+const keyedReads = (run) => reads(run, (w) => /\/Attributes\(LogicalName='/.test(w)).map((r) => r.path.replace(/\?.*$/, ''));
+const NO_FALLBACK = (w) => w.includes('creating them one by one') || w.includes('refused just after the table was created');
+// One phase over the socket, the first change set answered `answer` - applied by the fake first when `apply`. Answers the run, the
+// environment, and the octets the server wrote for the change set's answer.
+async function throughSocket(answer, { apply }) {
+  const socket = await batchAnswerSocket(SOCKET_ORIGIN);
+  try {
+    const env = await settleEnv({ port: (request) => socket.over(request) });
+    env.on('POST', isBatch, (req, n) => (n !== 1 ? undefined : apply ? env.land(answer)(req) : answer));
+    const run = await phase(env, specOf([ticket()]));
+    const at = socket.served.findIndex((r) => r.method === 'POST' && new URL(r.url).pathname.endsWith('/$batch'));
+    return { env, run, emitted: socket.tape[at] };
+  } finally {
+    await socket.close();
+  }
+}
+const FF = Buffer.from([0xff]);
+const REPLACEMENT = Buffer.from([0xef, 0xbf, 0xbd]);
+for (const [label, malformed] of MALFORMED_BYTES) {
+  decision(`through the command line's own socket, an applied change set answered with ${label} is read by key and adopted, as an answer the grammar does not accept`, async () => {
+    const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: true });
+    const { env, run, emitted } = await throughSocket(malformed(TWO_REFUSED()), { apply: true });
+    if (malformed === INVALID_OCTET) {
+      assert.ok(emitted.includes(Buffer.concat([Buffer.from('"Invalid '), FF, Buffer.from('argument."')])), 'the peer emitted the octet FF inside the first message');
+      assert.ok(!emitted.includes(REPLACEMENT), 'and no replacement character');
+    }
+    assert.equal(posts(run, isBatch).length, 1, `${label}: one change set, not sent again`);
+    assert.equal(columnPosts(run), 0, `${label}: no column is created on its own (${shapeOf(run)})`);
+    assert.equal(reads(run, isColumnsRead).length, 0, `${label}: the table's columns are not read as a list`);
+    assert.deepEqual(keyedReads(run), KEYED_IN_ORDER, `${label}: each column read by its key, in declaration order, with its own cast`);
+    assert.equal(run.error, null, `${label}: ${run.error && run.error.stack}`);
+    assert.deepEqual(run.result.columns[TABLE].map((c) => [c.logicalName, c.metadataId]),
+      [['contoso_title', columnIdOf(env, TABLE, 'contoso_title')], ['contoso_size', columnIdOf(env, TABLE, 'contoso_size')]], `${label}: adopted with the ids the change set committed`);
+    assert.ok(!run.warnings.some(NO_FALLBACK), `${label}: no fallback, no lag recovery: ${run.warnings.join(' | ')}`);
+    assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
+    assert.deepEqual([run.waits, run.warnings, okColumns(run)], [oracle.run.waits, oracle.run.warnings, okColumns(oracle.run)], `${label}: the oracle's waits, warnings and outcome`);
+  });
+  decision(`through the command line's own socket, a change set not applied and answered with ${label} stops after its columns are read by key three times`, async () => {
+    const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: false });
+    const { run } = await throughSocket(malformed(TWO_REFUSED()), { apply: false });
+    const batch = posts(run, isBatch);
+    assert.equal(batch.length, 1, `${label}: one change set, not sent again`);
+    assert.equal(columnPosts(run), 0, `${label}: no column is created on its own (${shapeOf(run)})`);
+    assert.ok(run.error, `${label}: the phase stops`);
+    assert.ok(stoppedMarked(run), `${label}: marked as a stop after a lost write`);
+    assert.equal(reads(run, isColumnsRead).length, 0, `${label}: the table's columns are not read as a list`);
+    assert.deepEqual(writesAfter(run, batch[0]), [], `${label}: nothing is written after it`);
+    assert.deepEqual(run.waits, [1000, 1000], `${label}: the bounded read-back's waits`);
+    assert.equal(reads(run, isColumnKeyRead(TABLE, 'contoso_title')).filter((r) => !r.path.includes('/Microsoft.')).length, 3, `${label}: three keyed rounds`);
+    assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
+    assert.deepEqual(run.warnings, oracle.run.warnings, `${label}: the oracle's warnings`);
+  });
+}
+// The distinguishing controls, through the same socket: valid text, a token name and an exact length are no malformation. Each falls back one
+// column at a time, as the same answer always did, with the base's requests, waits and warning.
+const MULTIBYTE_JSON = JSON.stringify({ error: { code: '0x80040203', message: 'Argument non valide \u2014 \u00e9t\u00e9 \u4f8b \ud83d\ude00' } });
+const SOCKET_KEEPS = [
+  ['as the service gives it', (res) => res],
+  ['with each operation\'s Content-Length', COUNTED],
+  ['with a quoted outer boundary', outerHeaders({ 'content-type': 'multipart/mixed; boundary="batchresponse_m"' })],
+  ['de-chunked by the HTTP layer', outerHeaders({ 'content-type': 'multipart/mixed; boundary=batchresponse_m', 'transfer-encoding': 'chunked' })],
+  ['with valid multibyte text in each message, each operation counted in octets', (res) => ({ ...res, body: res.body.split(REFUSED_JSON).join(MULTIBYTE_JSON)
+    .split('Content-Type: application/json; odata.metadata=minimal').join('Content-Type: application/json; odata.metadata=minimal\r\nContent-Length: ' + Buffer.byteLength(MULTIBYTE_JSON)) })],
+  ['with a replacement character encoded in its first message', (res) => folded(res, 'Invalid argument.', 'Invalid \uFFFD argument.')],
+  ['with an operation header whose name is a token of punctuation', inFirstPart('X-Ms.Diag_Id!#$%&\'*+^`|~: 1')],
+  ['with its first operation counted exactly in octets', COUNTED_FIRST],
+];
+const BASE_403 = PROVED_REFUSALS.find(([label]) => label === 'an outer 200 whose two operations were each refused')[4];
+// A request as sent: its method, path and body. The fake draws each table id and the batch's boundaries afresh, so each GUID is put as `<id>`;
+// a body the fake is handed as nothing (null) arrives at the socket's server as no octets ('').
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const sentBytes = (r) => [r.method, r.path.replace(GUID, '<id>'), String(r.body === null || r.body === undefined ? '' : r.body).replace(GUID, '<id>')];
+decision('through the command line\'s own socket, a change set whose two operations were each refused, with valid text, token names and exact lengths, falls back one column at a time as before', async () => {
+  for (const [label, wellFormed] of SOCKET_KEEPS) {
+    const { run, emitted } = await throughSocket(asBytes(wellFormed(TWO_REFUSED())), { apply: false });
+    const fake = await settleEnv();
+    fake.on('POST', isBatch, (req, n) => (n === 1 ? wellFormed(TWO_REFUSED()) : undefined));
+    const plain = await phase(fake, specOf([ticket()]));
+    if (label.includes('replacement character')) assert.ok(emitted.includes(Buffer.concat([Buffer.from('Invalid '), REPLACEMENT, Buffer.from(' argument.')])), `${label}: the peer emitted the encoded U+FFFD`);
+    assert.equal(run.error, null, `${label}: ${run.error && run.error.stack}`);
+    assert.equal(shapeOf(run), 'B C C', `${label}: the base's requests`);
+    assert.deepEqual(run.wire.map(sentBytes), plain.wire.map(sentBytes), `${label}: the requests, and their bytes, the same answer from the fake gives`);
+    assert.deepEqual(run.waits, [], `${label}: the base's waits`);
+    assert.deepEqual(run.warnings, BASE_403, `${label}: the base's warning`);
+    assert.deepEqual(okColumns(run), ['column contoso_ticket.contoso_title (Text)', 'column contoso_ticket.contoso_size (Integer)'], label);
+  }
+});
+// An octet that is not UTF-8 in an operation's header field value is legal opaque field content (RFC 9110 section 5.5, obs-text), no
+// malformation: only the bytes of an operation's body - its error message - are held to UTF-8. The two refused operations, one of them with
+// such a value, fall back one column at a time with the base's requests, waits and warning.
+const withOctet = (res, octet) => { const [before, after] = res.body.split('\u0000'); return { ...res, body: Buffer.concat([Buffer.from(before), Buffer.from([octet]), Buffer.from(after)]) }; };
+for (const header of ['ETag: "caf\u0000"', 'X-Reason: caf\u0000']) {
+  const at = header.replace('\u0000', '<E9>');
+  decision(`through the command line's own socket, a change set whose two operations were each refused, one with the header ${at}, falls back one column at a time as before`, async () => {
+    const fake = await settleEnv();
+    fake.on('POST', isBatch, (req, n) => (n === 1 ? TWO_REFUSED() : undefined));
+    const plain = await phase(fake, specOf([ticket()]));
+    const { run, emitted } = await throughSocket(withOctet(inFirstPart(header)(TWO_REFUSED()), 0xe9), { apply: false });
+    assert.ok(emitted.includes(Buffer.concat([Buffer.from(header.split('\u0000')[0]), Buffer.from([0xe9])])), `${at}: the peer emitted the octet E9 in the header value`);
+    assert.equal(run.error, null, `${at}: ${run.error && run.error.stack}`);
+    assert.equal(shapeOf(run), 'B C C', `${at}: the base's requests`);
+    assert.deepEqual(run.wire.map(sentBytes), plain.wire.map(sentBytes), `${at}: the requests, and their bytes, the same answer without the header gives`);
+    assert.deepEqual(run.waits, [], `${at}: the base's waits`);
+    assert.deepEqual(run.warnings, BASE_403, `${at}: the base's warning`);
+  });
+}
+// An applied change set whose one answered operation succeeded (an outer 200, ONE inner 200 `{}` for two columns) carries no refusal: its
+// columns are read by key and adopted with no warning, as before - with an operation header whose name is no token, or blank bytes past an
+// operation's declared length, as well. What keeps an answer from proving a refusal does not change what an answer with none says, through the
+// command line's own socket or a host's client.
+const ONE_SUCCEEDED = () => multipart([{ id: 1, status: '200 OK', body: {} }], { status: 200 });
+const SUCCEEDED_MALFORMED = [
+  ['an operation header whose name is no token', inFirstPart('Bad@Name: 1')],
+  ['blank bytes past an operation\'s declared length', (res) => folded(inFirstPart('Content-Length: 2')(res), '{}\r\n--', '{}\r\n\r\n\r\n--')],
+];
+const LOST_ANSWER = (w) => w.includes('was lost or could not be read');
+const hosted = async (answer) => {
+  const env = await settleEnv({ wrapClient: hostOver('left out', (send, opts) => send(opts)) });
+  env.on('POST', isBatch, (req, n) => (n === 1 ? env.land(answer)(req) : undefined));
+  return { env, run: await phase(env, specOf([ticket()])) };
+};
+for (const [through, go] of [['the command line\'s own socket', (answer) => throughSocket(asBytes(answer), { apply: true })], ['a host\'s client', hosted]]) {
+  for (const [label, malformed] of SUCCEEDED_MALFORMED) {
+    const at = `${label}, through ${through}`;
+    decision(`an applied change set whose one answered operation succeeded is adopted quietly, as before, with ${at}`, async () => {
+      const control = await go(ONE_SUCCEEDED());
+      assert.equal(control.run.error, null, `well formed, through ${through}: ${control.run.error && control.run.error.stack}`);
+      assert.deepEqual(control.run.warnings.filter(LOST_ANSWER), [], `well formed, through ${through}: adopted with no warning`);
+      const { env, run } = await go(malformed(ONE_SUCCEEDED()));
+      assert.equal(run.error, null, `${at}: ${run.error && run.error.stack}`);
+      assert.equal(posts(run, isBatch).length, 1, `${at}: one change set, not sent again`);
+      assert.equal(columnPosts(run), 0, `${at}: no column is created on its own (${shapeOf(run)})`);
+      assert.deepEqual(keyedReads(run), KEYED_IN_ORDER, `${at}: each column read by its key, in declaration order, with its own cast`);
+      assert.deepEqual(run.warnings.filter(LOST_ANSWER), [], `${at}: no lost-answer warning`);
+      assert.deepEqual([shapeOf(run), run.waits, run.warnings], [shapeOf(control.run), control.run.waits, control.run.warnings], `${at}: the requests, waits and warnings of the same answer well formed`);
+      assert.deepEqual(run.result.columns[TABLE].map((c) => [c.logicalName, c.metadataId]),
+        [['contoso_title', columnIdOf(env, TABLE, 'contoso_title')], ['contoso_size', columnIdOf(env, TABLE, 'contoso_size')]], `${at}: adopted with the ids the change set committed`);
+    });
+  }
+}
 // The service's own answers, as captured live (ids and hosts replaced): the atomic failure of a change set, which answers only its failed part
 // (helpers/managed-batch.js), and a change set that lost a SQL deadlock (app-delete-real-bundle.test.js), each with the outer Content-Type the
 // service sends. They are examples of the forms that keep today's fallback, not a list of the only ones: each still falls back as before, with
-// the requests, waits and warning the base gave.
+// the requests, waits and warning the base gave - from the fake, and as octets through the command line's own socket.
 decision('the service\'s change set answers as captured live keep the fallback the base took, byte for byte', async () => {
   const { answer, failedPart } = require('./helpers/managed-batch.js');
   const captured = [
@@ -3429,13 +3593,21 @@ decision('the service\'s change set answers as captured live keep the fallback t
     ['the atomic failure of one operation', () => answer(400, [failedPart(1)]), 'B C C', 'could not create the 2 ordinary column(s) of table contoso_ticket in one request (HTTP 400: A record was not created or updated because a duplicate of the current record already exists.) \u2014 creating them one by one'],
     ['a change set that lost a SQL deadlock', () => ({ statusCode: 500, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_x' }, body: captured }), 'B L C C', BASE_DEADLOCK],
   ]) {
-    const env = await settleEnv();
-    env.on('POST', isBatch, (req, n) => (n === 1 ? given() : undefined));
-    const run = await phase(env, specOf([ticket()]));
-    assert.equal(run.error, null, `${label}: ${run.error && run.error.stack}`);
-    assert.equal(shapeOf(run), shape, `${label}: the base's requests`);
-    assert.deepEqual(run.waits, [], `${label}: the base's waits`);
-    assert.deepEqual(run.warnings, [warning], `${label}: the base's warning`);
+    for (const through of ['the fake', 'the command line\'s own socket']) {
+      const socket = through === 'the fake' ? null : await batchAnswerSocket(SOCKET_ORIGIN);
+      try {
+        const env = await settleEnv(socket ? { port: (request) => socket.over(request) } : {});
+        env.on('POST', isBatch, (req, n) => (n === 1 ? given() : undefined));
+        const run = await phase(env, specOf([ticket()]));
+        const at = `${label}, through ${through}`;
+        assert.equal(run.error, null, `${at}: ${run.error && run.error.stack}`);
+        assert.equal(shapeOf(run), shape, `${at}: the base's requests`);
+        assert.deepEqual(run.waits, [], `${at}: the base's waits`);
+        assert.deepEqual(run.warnings, [warning], `${at}: the base's warning`);
+      } finally {
+        if (socket) await socket.close();
+      }
+    }
   }
 });
 // === A 401 whose fresh credential cannot be had =====================================================================================================

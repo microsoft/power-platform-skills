@@ -400,7 +400,7 @@ class WriteEvidence {
 // What the plugin's HTTP client told this dispatch's receipt (send-hooks.js told; sdk-session.js ownTransport): null for nothing told (a session
 // without a write permission hands no receipt); for ONE answer that is the value the call answered, the client's account and the port's answer
 // it was made of - its headers as received, before any merge (answer-evidence.js RAW_ANSWER, required when a receipt was told: by then the
-// client that told it has loaded it), and its bytes; anything else `{ history: 'doubt' }`.
+// client that told it has loaded it), and its bytes (`bytes`, when the port received them); anything else `{ history: 'doubt' }`.
 const heardOf = (heard) => (isRecord(heard) && Number.isInteger(heard.count) ? heard : { count: 0, last: null });
 function toldOf(res, heard) {
   if (!heard.count) return null;
@@ -409,8 +409,25 @@ function toldOf(res, heard) {
   const { RAW_ANSWER } = require('./answer-evidence.js');
   const port = snapshotOwn(said.res, ['headers', 'body', RAW_ANSWER]);
   const raw = isRecord(port[RAW_ANSWER]) ? snapshotOwn(port[RAW_ANSWER], ['headers', 'bytes']) : null;
-  const length = raw && raw.bytes instanceof Uint8Array ? raw.bytes.byteLength : raw ? -1 : undefined;
-  return { history: accountOf(said.history), headers: raw ? raw.headers : port.headers, text: port.body, length };
+  const bytes = raw && raw.bytes instanceof Uint8Array ? raw.bytes : null;
+  const length = bytes ? bytes.byteLength : raw ? -1 : undefined;
+  return { history: accountOf(said.history), headers: raw ? raw.headers : port.headers, text: port.body, length, bytes };
+}
+// Whether each operation's body - its error message - is UTF-8 in the bytes the port received. The text the client hands on is decoded with
+// replacement (an `FF` reads as U+FFFD), so an octet that is not UTF-8 there cannot be told from a U+FFFD the peer encoded but in the bytes: a
+// change set whose answer has one in an operation's body proves no refusal. Only the bodies are held to it: a header value may carry any octet
+// (obs-text, RFC 9110 section 5.5). `bodies` are the [from, to) lines of `text` (split after each \n) that hold them (change-set-answer.js); a
+// line feed is never inside a UTF-8 sequence nor taken into a replacement, so the bytes split at each 0x0A line for line as the text does, and a
+// body's bytes must decode, in the engine's fatal mode (engine/support/utf8.js, already loaded by the client that told the bytes), to its text.
+function bodiesUtf8(bytes, text, bodies) {
+  const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
+  const { bytesView } = require('../support/bytes.js');
+  const { view, length } = bytesView(bytes);
+  const starts = [0];
+  for (let i = 0; i < length; i += 1) if (view[i] === 0x0a) starts.push(i + 1);
+  const lines = text.split(/(?<=\n)/);
+  const at = ([from, to]) => new Uint8Array(view.buffer, view.byteOffset + starts[from], starts[to] - starts[from]);
+  return bodies.every((span) => span[1] < starts.length && decodeUtf8(at(span), UTF8_MODES.FATAL_KEEP_BOM) === lines.slice(span[0], span[1]).join(''));
 }
 function answered(res, exact, heard) {
   const copy = snapshotOwn(res, ['status', 'body', 'headers']);
@@ -422,7 +439,7 @@ function answered(res, exact, heard) {
   const read = exact && multipart ? changeSetOf(body, frame) : null;
   return {
     exact, thrown: false, status: status === undefined ? null : status, history: told ? told.history : 'absent', multipart,
-    parts: read && read.framed ? read.parts : null, succeeded: !!read && read.parts.every((p) => p.status >= 200 && p.status < 300),
+    parts: read && read.framed && (!told || !told.bytes || bodiesUtf8(told.bytes, body, read.bodies)) ? read.parts : null, succeeded: !!read && read.parts.every((p) => p.status >= 200 && p.status < 300),
     error: multipart || !frame || (frame.type !== null && frame.type !== 'application/json') ? null : errorRecord(typeof body === 'string' ? jsonOf(body) : body),
   };
 }

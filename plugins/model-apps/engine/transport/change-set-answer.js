@@ -10,11 +10,14 @@
 // Content-ID, a whole number from 1 (no id twice), then a blank line, one `HTTP/1.1 <3 digits>` status line, its headers, a blank line and a body;
 // the change set's closing delimiter, then the batch's. Every MIME part (RFC 2046 section 5.1) states no Content-Length, no transfer or content
 // coding and at most one Content-Transfer-Encoding, `binary`, `7bit` or `8bit` (RFC 2045 section 6.1); every operation no transfer or content
-// coding and at most one Content-Length, the UTF-8 bytes of its body. Any other line that opens like a delimiter, a second status line, or a header
-// line that is no header, is not accepted. Answers `{ framed, parts }` (`parts` a list of `{ id, status, error }`, errorRecord of each body), else
-// null. `framed` only when the outer framing holds (framingOf), names the boundary of the body's first delimiter, the body opens with it and ends
-// with the batch's closing delimiter and at most one line break, and no delimiter is padded. Only a framed reading proves anything (WriteEvidence's
-// `parts`); an unframed one may only keep a success's quiet wording (`succeeded`), after its read.
+// coding and at most one Content-Length, the UTF-8 bytes of its body (line breaks only after them). Any other line that opens like a delimiter, a
+// second status line, or a header line that is no header (RFC 5322: printable ASCII but `:`), is not accepted. Answers `{ framed, parts, bodies }`
+// (`parts` a list of `{ id, status, error }`, errorRecord of each body; `bodies` the [from, to) lines of `text`, split after each \n, that hold
+// each operation's body), else null. `framed` only when the outer framing holds (framingOf), names the boundary of the body's first delimiter, the
+// body opens with it and ends with the batch's closing delimiter and at most one line break, no delimiter is padded, and every operation is
+// framed exactly: each of its own header names an HTTP token (RFC 9110 section 5.1, section 5.6.2; `Bad@Name: 1` is none) and a Content-Length
+// it states counts its body to the delimiter's own line break. Only a framed reading proves anything (WriteEvidence's `parts`); an unframed one
+// may only keep a success's quiet wording (`succeeded`), after its read - so an operation framed loosely keeps the wording it always had.
 const HEADER_LINE = /^[!-9;-~]+:/;
 function headersOf(lines) {
   const heads = [];
@@ -27,6 +30,7 @@ function headersOf(lines) {
 }
 const headerValues = (heads, name) => heads.filter((h) => h.slice(0, h.indexOf(':')).toLowerCase() === name).map((h) => h.slice(h.indexOf(':') + 1).trim());
 const TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+const FIELD_LINE = new RegExp(`^${TOKEN}:`);
 const MEDIA = new RegExp(`^(${TOKEN}/${TOKEN})((?:[ \\t]*;[ \\t]*${TOKEN}=(?:${TOKEN}|"(?:[^"\\\\\\r\\n]|\\\\.)*"))*)[ \\t]*$`);
 const PARAM = new RegExp(`;[ \\t]*(${TOKEN})=(${TOKEN}|"(?:[^"\\\\\\r\\n]|\\\\.)*")`, 'g');
 // The boundary of ONE media type value of `type` that names exactly one (bcharsnospace, RFC 2046 section 5.1.1), else null.
@@ -58,14 +62,15 @@ function outerFields(headers) {
   return out;
 }
 const utf8Bytes = (text) => { let n = 0; for (const ch of text) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
+// What an operation's body leaves past the length it states ('' when it states none), else null: not counted as stated, or more than line breaks.
 function counted(heads, body) {
   const lengths = headerValues(heads, 'content-length');
-  if (headerValues(heads, 'transfer-encoding').length || !identityOnly(headerValues(heads, 'content-encoding')) || lengths.length > 1) return false;
-  if (!lengths.length) return true;
-  if (!/^\d{1,9}$/.test(lengths[0])) return false;
+  if (headerValues(heads, 'transfer-encoding').length || !identityOnly(headerValues(heads, 'content-encoding')) || lengths.length > 1) return null;
+  if (!lengths.length) return '';
+  if (!/^\d{1,9}$/.test(lengths[0])) return null;
   let [n, i] = [0, 0];
   for (const ch of body) { if (n >= Number(lengths[0])) break; n += utf8Bytes(ch); i += ch.length; }
-  return n === Number(lengths[0]) && /^[\r\n]*$/.test(body.slice(i));
+  return n === Number(lengths[0]) && /^[\r\n]*$/.test(body.slice(i)) ? body.slice(i) : null;
 }
 // The outer framing of an answer, held to its own bytes: null unless its headers are readable (outerFields), name at most one Content-Type, one
 // Content-Encoding at most, `identity`, at most one Transfer-Encoding, `chunked` once (undone by the HTTP layer), and at most one Content-Length,
@@ -105,8 +110,9 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     const delimiter = (line) => line.startsWith(B) || line.startsWith(C);
     blank();
     if ((lines[at] || '').trimEnd() !== C) return null;
-    const parts = [];
+    const [parts, bodies] = [[], []];
     const ids = new Set();
+    let exact = true;
     for (;;) {
       const from = (at += 1);
       const body = until(delimiter);
@@ -124,7 +130,10 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
       const gap = rest.findIndex((line) => line.trim() === '');
       const own = headersOf(gap < 0 ? rest : rest.slice(0, gap));
       const bytes = gap < 0 ? '' : raw.slice(from + end + 3 + gap, at).join('').replace(/\r?\n$/, '');
-      if (!status || !own || (gap < 0 ? [] : rest.slice(gap + 1)).some((line) => /^HTTP\/\d/.test(line)) || !counted(own, bytes)) return null;
+      const left = own ? counted(own, bytes) : null;
+      if (!status || left === null || (gap < 0 ? [] : rest.slice(gap + 1)).some((line) => /^HTTP\/\d/.test(line))) return null;
+      exact = exact && left === '' && own.every((h) => FIELD_LINE.test(h));
+      if (gap >= 0) bodies.push([from + end + 3 + gap, at]);
       parts.push({ id: Number(id[0]), status: Number(status[1]), error: gap < 0 ? null : errorRecord(jsonOf(rest.slice(gap + 1).join('\n').trim())) });
       if (close !== C) break;
     }
@@ -133,7 +142,7 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     if ((lines[at] || '').trimEnd() !== `${B}--`) return null;
     at += 1;
     blank();
-    return at === lines.length && parts.length ? { framed: framed && lines.every((line) => !delimiter(line) || line === line.trimEnd()), parts } : null;
+    return at === lines.length && parts.length ? { framed: framed && exact && lines.every((line) => !delimiter(line) || line === line.trimEnd()), parts, bodies } : null;
   }
   return { framingOf, changeSetOf };
 }
