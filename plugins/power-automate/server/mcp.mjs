@@ -1133,6 +1133,14 @@ function collectPlaceholders(value, path7, out, depth = 0) {
     }
   }
 }
+function isDataverseHost(hostValue) {
+  const host = asRecord(hostValue);
+  const apiId = typeof host.apiId === "string" ? host.apiId : "";
+  if (apiId)
+    return /\/shared_commondataservice(forapps)?$/i.test(apiId);
+  const connection = typeof host.connectionName === "string" ? host.connectionName : "";
+  return /^shared_commondataservice(forapps)?(_\d+)?$/i.test(connection);
+}
 function isDataverseRowTrigger(host) {
   if (host.operationId !== "SubscribeWebhookTrigger")
     return false;
@@ -1541,11 +1549,12 @@ function validateDefinition(definition, connectionReferences, opts) {
       const actionParams = inputs?.parameters;
       if (actionParams) {
         const isConnectorAction = CONNECTOR_TYPE.test(String(action.type ?? ""));
+        const isDataverseAction = isConnectorAction && isDataverseHost(inputs?.host);
         for (const [paramKey, paramValue] of Object.entries(actionParams)) {
-          if (paramKey.includes("@odata.bind")) {
+          if (paramKey.includes("@odata.bind") && !(isDataverseAction && DATAVERSE_LOOKUP_BIND_KEY.test(paramKey))) {
             errors.push({
               rule: "odata-bind-param",
-              message: `Parameter "${paramKey}" uses @odata.bind syntax which PA connectors don't support. Use the plain field name instead.`,
+              message: isDataverseAction ? `Parameter "${paramKey}" is not a valid Dataverse lookup binding. Bind a lookup column as "item/<navigation property>@odata.bind" with a value like "accounts(<id>)", and check the column with get_operation_details.` : `Parameter "${paramKey}" uses @odata.bind syntax which this connector doesn't support. Use the plain field name instead.`,
               path: `${ap}.inputs.parameters.${paramKey}`
             });
           }
@@ -1824,7 +1833,7 @@ function validateDefinition(definition, connectionReferences, opts) {
   }
   return errors;
 }
-var CONNECTOR_TYPE, MAX_PLACEHOLDER_FINDINGS, PLACEHOLDER_PATTERNS, CONNECTION_PLACEHOLDER, REQUEST_KIND_GUIDE, RESPONSE_KINDS, DECLARED_INPUT_KINDS, MISPLACED_TRIGGER_INPUT_KEYS, SHAPING_ACTION_TYPES, FREE_FORM_LEAF, RECIPIENT_KEY, EXAMPLE_ADDRESS, MAX_RECIPIENT_FINDINGS, escapeRegExp, asRecord, DATAVERSE_CONNECTOR, DATAVERSE_REQUIRED_FIELDS;
+var CONNECTOR_TYPE, MAX_PLACEHOLDER_FINDINGS, PLACEHOLDER_PATTERNS, CONNECTION_PLACEHOLDER, REQUEST_KIND_GUIDE, RESPONSE_KINDS, DECLARED_INPUT_KINDS, MISPLACED_TRIGGER_INPUT_KEYS, SHAPING_ACTION_TYPES, FREE_FORM_LEAF, RECIPIENT_KEY, EXAMPLE_ADDRESS, MAX_RECIPIENT_FINDINGS, escapeRegExp, asRecord, DATAVERSE_CONNECTOR, DATAVERSE_REQUIRED_FIELDS, DATAVERSE_LOOKUP_BIND_KEY;
 var init_flow_definition = __esm({
   "packages/core/dist/validation/flow-definition.js"() {
     "use strict";
@@ -1847,6 +1856,7 @@ var init_flow_definition = __esm({
     asRecord = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
     DATAVERSE_CONNECTOR = "shared_commondataserviceforapps";
     DATAVERSE_REQUIRED_FIELDS = ["message", "entityname", "scope"];
+    DATAVERSE_LOOKUP_BIND_KEY = /^item\/[A-Za-z0-9_]+@odata\.bind$/;
   }
 });
 
@@ -50847,7 +50857,7 @@ var StdioServerTransport = class {
 };
 
 // packages/core/dist/version.js
-var FLOWAGENT_VERSION = "3.2.15";
+var FLOWAGENT_VERSION = "3.2.16";
 async function buildId() {
   try {
     const [{ createHash: createHash6 }, { readFile }, { fileURLToPath: fileURLToPath2 }] = await Promise.all([
