@@ -64,25 +64,18 @@ imports.
 
 ## Brand Import
 
-When `brand/tokens.ts` exists, merge the approved brand keys into the current configuration. Preserve existing fonts, animations, media settings, named themes and unrelated tokens. The fresh-app shape below is not a replacement template for an existing customized app.
+When `brand/tokens.ts` exists, merge the approved brand palette into the current configuration through `withPowerAppsSemanticAliases` while leaving `tokens` owned by `createPowerAppsTamaguiConfig`. Preserve existing fonts, animations, media settings, named themes and unrelated tokens. The fresh-app shape below is not a replacement template for an existing customized app.
 
 ```ts
-import { createTokens } from '@tamagui/core';
 import { defaultConfig } from '@tamagui/config/v5';
 import {
   createPowerAppsTamaguiConfig,
   withPowerAppsSemanticAliases,
 } from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+import type {} from 'tamagui';
 
 // CUSTOMIZATION START - DO NOT REMOVE OR RENAME THE COMMENT
 import { tokens as brandTokens } from './brand/tokens';
-
-const tokens = createTokens({
-  ...defaultConfig.tokens,
-  space: { ...defaultConfig.tokens.space, ...brandTokens.space },
-  size: { ...defaultConfig.tokens.size, ...brandTokens.size },
-  radius: { ...defaultConfig.tokens.radius, ...brandTokens.radius },
-});
 
 export const appLightTheme = withPowerAppsSemanticAliases(
   defaultConfig.themes.light,
@@ -102,7 +95,6 @@ export const appDarkTheme = withPowerAppsSemanticAliases(
 );
 
 const customConfig = {
-  tokens,
   themes: {
     ...defaultConfig.themes,
     light: appLightTheme,
@@ -119,6 +111,15 @@ declare module 'tamagui' {
   interface TamaguiCustomConfig extends Conf {}
 }
 ```
+
+Do not pass `tokens: createTokens({ ...defaultConfig.tokens, ... })` into
+`createPowerAppsTamaguiConfig` on Tamagui v3 (`@microsoft/power-apps-native-host`
+`1.0.4+`): the Host factory merges `@tamagui/config/v6` named/Tailwind tokens
+beneath Config v5 and expects raw token numbers rather than `createTokens()`
+`Variable<number>` wrappers. Passing a v5-only `tokens` object strips v6/Tailwind
+keys and fails `PowerAppsTamaguiConfigOverrides` type checks (including narrowed
+`radius.sm`). Keep `tokens` host-owned and import raw spacing/radius numbers
+from `./brand/tokens` when a screen needs custom brand dimensions.
 
 Without an approved custom dark palette, light mode receives the brand palette's
 surfaces, text, accents, and statuses. This default dark branch keeps Config v5

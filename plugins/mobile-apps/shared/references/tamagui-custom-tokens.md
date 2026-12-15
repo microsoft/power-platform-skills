@@ -132,6 +132,17 @@ Wrap UI:
 
 ## Customizing space / size
 
+On Tamagui v3 (`@microsoft/power-apps-native-host` `1.0.4+`), leave `tokens`
+owned by `createPowerAppsTamaguiConfig` rather than passing
+`createTokens({ ...defaultConfig.tokens, ... })`: the Host factory merges
+`@tamagui/config/v6` Tailwind/component tokens beneath Config v5 and expects raw
+numbers, so wrapping or replacing `tokens` with a v5-only `createTokens()` call
+strips Tailwind keys and fails `PowerAppsTamaguiConfigOverrides` type checks.
+Import custom brand spacing/size/radius values directly as raw numbers from
+`brand/tokens.ts` (`brandTokens.space.lg`).
+
+For legacy v2 apps that customize `tokens` directly:
+
 ```ts
 const tokens = createTokens({
   ...defaultConfig.tokens,

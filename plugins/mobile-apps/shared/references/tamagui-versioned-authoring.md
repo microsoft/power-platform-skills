@@ -100,10 +100,15 @@ import { Text, View } from '@tamagui/tailwind';
 ```
 
 Read the actual config before choosing classes. With retained Config v5 values,
-`p-4` is 18px, not Tailwind's usual 16px. Breakpoint modifiers use the app's media
-definitions. Semantic colors such as `bg-surface1`, `text-text0` and
-`bg-accentBase` come from the same themes as style props. Do not assume v6 palette
-tokens exist in a v5 app.
+`p-4` is 18px, not Tailwind's usual 16px, and numeric width/height classes bind
+to Tamagui's `size` scale rather than Tailwind's 4px grid (for example `w-8 h-8`
+resolves to `$8` = 64px rather than 32px, and `w-5` resolves to 52px rather than
+20px). Use explicit bracket pixel utilities (`w-[28px] h-[28px]`,
+`w-[44px] h-[44px]`, `w-[72px] h-[72px]`) for fixed-size icon buttons, steppers,
+badges, and avatars so compact row controls do not crowd out sibling text.
+Breakpoint modifiers use the app's media definitions. Semantic colors such as
+`bg-surface1`, `text-text0` and `bg-accentBase` come from the same themes as
+style props. Do not assume v6 palette tokens exist in a v5 app.
 
 Use supported flex, spacing, typography, color and state utilities for shared
 screens. CSS grid, floats, backdrop filters, sibling selectors and other
