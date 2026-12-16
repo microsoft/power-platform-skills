@@ -309,19 +309,19 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 `render-screen-graph.js` checks routes, params, and the Data Contract, then writes the plan's `## Screens` section from the JSON.
 On `status: "blocked"`, fix every problem it lists in one edit of `screens.json` and rerun the block; address any `warnings`.
 
-Print the navigation pattern, screen purposes and Data Contract. Apply [Home review](screen-graph.md#review-home-at-the-screen-graph-gate) in this `AskUserQuestion`:
+Print the navigation pattern, screen purposes, planned native capabilities (if any), and Data Contract. Apply [Home review](screen-graph.md#review-home-at-the-screen-graph-gate) in this `AskUserQuestion`:
 
 > **Question header:** `Screen graph`
 >
-> **Question body:** "These are the screens I will build and run in the phone in your build plan, and the data each one shows (sample data for now). Approve, or tell me what to change: add or remove screens, rename routes, change what a screen shows."
+> **Question body:** "These are the screens I will build and run in your build plan (and on your phone via QR), along with any `/add-native` device capabilities and sample data. Approve, or tell me what to change."
 >
 > **Options:** `Approve and build the preview` · `Change something` (free text)
 
 On a change request, edit `screens.json` with the user's words, rerun the block above, and present the gate again.
 On approval, go straight to Step 5: its message also ticks `Screen graph approved` in `## Approvals` with the timestamp.
 
-The approval covers the screens and their Data Contract.
-Nothing outside `<working_dir>` changes until the architecture gate.
+The approval covers the screens, their local `/add-native` capabilities, and their Data Contract.
+No Dataverse tables or Power Platform connectors change until Phase B.
 
 ### Step 5 — Write the navigation shell
 
@@ -388,16 +388,19 @@ Builders spawn no agents of their own; a builder that needs help returns `NEEDS_
 
 **Telemetry checkpoint: `generate_preview_data_layer`**
 
-Write `src/hooks/data/` from the contract in `screens.json`, which you wrote and still hold, in the message right after Step 5's, exactly as [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) (read at Step 3) specifies.
-Its entity module is the complete pattern, so `core.ts` and the hook sources stay closed, and the builders need nothing from you while they run: the first screen is waiting on this write.
+Write `src/hooks/data/` from the contract in `screens.json` right after Step 5, per [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) (read at Step 3); `core.ts` and the hook sources stay closed.
 
-- one entity module per contract entity, with its domain types, its source in a `DATA SOURCE START - preview` block, and its hooks;
-- `device.ts` with one `DEVICE ACTION START - preview <name>` block per contract device action, when the contract lists any;
-- `fixtures/<entity>.ts` with the contract's sample record count, using `daysFromToday` for dates;
-- the `index.ts` barrel.
+- one entity module per contract entity (`DATA SOURCE START - preview` + domain types + hooks);
+- **for every approved native capability in `screens.json` (`capabilities[]` / `deviceActions[]`)**, invoke `/add-native` sequentially (`MOBILE_APP_ORCHESTRATING=1`, `orchestrator: create-mobile-app`, `working_dir: <working_dir>`, `phase: preview`, `approved_scope: <capability + action>`, `--working-dir <working_dir> --capability <name>` — see [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md) for all supported capabilities):
 
-`src/hooks/data/core.ts` came from template preparation; leave it unchanged.
-Hook, type, and device-action names follow the contract exactly, because the builders import them by those names.
+```
+Invoke skill: /add-native
+```
+
+- `device.ts` with one `DEVICE ACTION START - native <capability> <name>` block per wired capability calling `src/native/` on native (falling back to `previewDeviceResult(...)` on `Platform.OS === 'web'`), or `preview <name>` only if deferred/unavailable;
+- `fixtures/<entity>.ts` with sample records using `daysFromToday`, and the `index.ts` barrel.
+
+Leave `src/hooks/data/core.ts` unchanged; match contract names exactly. Keep Dataverse and Power Platform connectors out of Phase A.
 
 Then check your own files:
 
@@ -407,7 +410,7 @@ npx --no-install tsc --noEmit
 node "${PLUGIN_ROOT}/scripts/check-data-layer.js" --project-root '<working_dir>'
 ```
 
-The data layer is done when `tsc` reports no error under `src/hooks/data/` and the checker lists every source and device action as `preview`.
+Done when `tsc` is clean under `src/hooks/data/` and `src/native/`, and the checker passes with every entity as `preview` and every wired device action as `native <capability> <name>`.
 Errors in screen files belong to Step 7: builders may still be writing.
 Once the data layer is done, run 6.3's command at once.
 
@@ -517,8 +520,7 @@ Print:
 > "✓ Your app is running in the build plan's phone frame (`docs/create-app-plan.html`), served from `http://localhost:<port>`.
 > It shows sample data and the default theme; your design system, sign-in, and real data come next.
 > Try it right in the phone: move between screens, search, open a record, fill in a form.
-> 📱 To try it on your phone right now, scan the QR code (above, and under the plan's phone) with Power Apps Mobile Preview on the same network — no sign-in is needed while running on sample data. Confirmation dialogs and the date picker are native controls, so the browser shows a stand-in and your phone shows the real thing.
-> Device features such as the camera return sample results on both until they are wired after you approve the architecture; then they work on your phone as it reloads."
+> 📱 To try it on your phone right now, scan the QR code (above, and under the plan's phone) with Power Apps Mobile Preview on the same network — no sign-in is needed on sample data. Native controls and `/add-native` capabilities run natively on your phone right away; the browser shows a web stand-in where needed."
 
 Leave out the 📱 line when no QR code was drawn. When a reachable native URL is
 available, show it instead and explain that the optional QR image was not generated.

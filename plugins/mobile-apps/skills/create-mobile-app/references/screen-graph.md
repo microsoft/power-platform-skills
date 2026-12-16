@@ -71,7 +71,7 @@ quality or wiring passes without a newly approved edit.
 - `layout` is what the builder works from, so write it as a brief: the sections top to bottom, the primary action and where it sits, and the empty-state copy with its action.
   Two to four sentences; name real labels and fields.
 - `data` lists the data-layer calls the screen makes, named from the contract: `use<Entity>List()`, `use<Entity>(id)`, `use<Entity><Query>(...)`, `use<Entity>Mutations().<operation>`, and device actions such as `capturePhoto()`. Profile uses `useAuth()` from the template.
-- `capabilities` names the native capability behind each device action the screen calls (`camera`, `location`, `barcode`, `documents`, `haptics`, `pen`, `pdf`).
+- `capabilities` names every `/add-native` capability behind the screen's device actions or native controls (any supported capability in [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md), including `camera`, `image-picker`, `barcode-scanner`, `document-picker`, `pdf-viewer`, `pdf-report`, `pen-input`, `geolocation`, `location`, `secure-store`, `file-system`, `sharing`, `biometrics`, `clipboard`, `mail-composer`, `audio`, `video`, `sensors`, `screen-orientation`, `haptics`, `device-info`). For standard file/image form fields that will bind to Dataverse File/Image columns, plan host `<FilePicker>` / `<ImagePicker>` from `@microsoft/power-apps-native-host` rather than a custom picker wrapper.
 - `presentation` is `default`, `modal`, or `formSheet`.
 - Build the screens the brief asks for and no more: three to six is typical.
   Hosting an action inline (attach a photo on the detail screen) beats a screen of its own.

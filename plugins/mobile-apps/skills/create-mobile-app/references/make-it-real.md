@@ -742,6 +742,8 @@ Now that the architecture and data sources are approved, configure the Entra ID 
 
 **Telemetry checkpoint: `configure_native_capabilities`**
 
+Any native capability already generated in Phase A (Step 6.2) is reconciled against the approved Step 10 `## Native Capabilities` section (reusing verified wrappers, adding any newly approved capabilities, and removing any declined capability).
+
 **Shared step:** read [`native-capabilities.md`](native-capabilities.md) and follow it in full.
 
 ### Step 13.1 — Add connectors

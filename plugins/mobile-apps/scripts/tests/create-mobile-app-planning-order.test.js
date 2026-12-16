@@ -138,13 +138,17 @@ test('screens are planned, built, and previewed before any architecture or data-
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps must appear in run order');
   assert.doesNotMatch(createSkill, /### Step 2c|### Step 2d/);
 
-  // Nothing before the preview gate touches Dataverse, connectors, or native wrappers, and SKILL.md
-  // holds nothing else: Phase B is only read once the preview is approved.
+  // Nothing before the preview gate touches Dataverse or Power Platform connectors, and SKILL.md
+  // holds nothing else: Phase B is only read once the preview is approved. Local /add-native
+  // wrappers ARE allowed in Phase A (Step 6.2) so scanning the Step 8 QR code exercises real
+  // device capabilities on the phone right away.
   const phaseA = createSkillPhaseA();
-  for (const outside of ['Invoke skill: /add-', 'create-dataverse-snapshot.js', 'detect-publisher-prefix.js',
-    'mobile-app:architecture-planner']) {
+  for (const outside of ['Invoke skill: /add-dataverse', 'Invoke skill: /add-connector',
+    'Invoke skill: /add-datasource', 'Invoke skill: /add-sharepoint', 'Invoke skill: /add-sample-data',
+    'create-dataverse-snapshot.js', 'detect-publisher-prefix.js', 'mobile-app:architecture-planner']) {
     assert.ok(!phaseA.includes(outside), `Phase A must not reach ${outside}`);
   }
+  assert.match(phaseA, /Invoke skill: \/add-native/, 'Phase A wires approved /add-native capabilities for live phone QR preview');
   // Phase A stays completely free of Entra ID sign-in prompts: sample-data previews run in
   // Power Apps Mobile Preview's no-auth mode (no appId, databaseReferences, or connectionReferences
   // yet), so Step 8.1 draws the QR code immediately unless Step 3.5 fell back to --localhost.
@@ -189,8 +193,8 @@ test('screens are planned, built, and previewed before any architecture or data-
   assert.match(previewGate, /app-docs\.js" --working-dir '<working_dir>' phone --qr-image "\$METRO_QR" --qr-url "<lan-url>"\n/);
   assert.ok(previewGate.indexOf('phone --qr-image') < previewGate.indexOf('**Question header:** `Preview`'),
     'the code is up before the user is asked to judge the app');
-  // Phase A device actions are sample stand-ins on a phone too; the gate must not claim otherwise.
-  assert.match(previewGate, /Device features such as the camera return sample results on both/);
+  // Phase A wires approved /add-native capabilities for real on the phone, with web stand-ins in the browser.
+  assert.match(previewGate, /\/add-native`? capabilities run natively on your phone right away/);
 
   // Only the data layer is rewired once real sources exist, and the gate proves nothing stayed fake.
   const wiring = section(createSkill, '### Step 14 — Connect real data', '### Step 15 —');
