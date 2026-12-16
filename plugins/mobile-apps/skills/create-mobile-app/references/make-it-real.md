@@ -720,9 +720,9 @@ node "$DOCS" --working-dir '<working_dir>' step --id dataverse --status skipped
 **Telemetry checkpoint: `configure_native_authentication`**
 
 Phase A previewed the app on sample data without requiring an Entra ID app registration.
-Now that the architecture and data sources are approved, configure the Entra ID app registration before wiring real Dataverse tables and connectors.
+Now that the architecture and data sources are approved, configure the Entra ID app registration before wiring real Dataverse tables and connectors, using the approved `## Connectors` section (`--include-connectors` when any non-Dataverse Power Platform connector was approved). The "next step" it continues with is Step 12.
 
-**Shared step:** read [`auth-config.md`](auth-config.md) and follow it in full, using the approved `## Connectors` section (`--include-connectors` when any non-Dataverse Power Platform connector was approved). The "next step" it continues with is Step 12.
+**Shared step:** read [`auth-config.md`](auth-config.md) and follow it in full.
 
 ### Step 12 — Apply data model
 
