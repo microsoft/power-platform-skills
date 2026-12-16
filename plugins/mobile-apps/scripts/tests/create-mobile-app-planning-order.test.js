@@ -145,20 +145,18 @@ test('screens are planned, built, and previewed before any architecture or data-
     'mobile-app:architecture-planner']) {
     assert.ok(!phaseA.includes(outside), `Phase A must not reach ${outside}`);
   }
-  // Sign-in is the one exception. Power Apps Mobile Preview shows "Missing auth client ID" instead
-  // of the app until auth.config.json has one, so the registration is chosen at the preview gate:
-  // after the browser preview is live, and before the QR code that opens the app on a phone.
-  const signIn = phaseA.indexOf('#### 8.0 — Sign-in for the phone');
-  assert.ok(phaseA.indexOf('phone --stage live') < signIn, 'the browser preview does not wait for sign-in');
-  assert.ok(signIn < phaseA.indexOf('discover-app-registrations.js'));
-  assert.ok(phaseA.indexOf('auth.config.json` using `Edit`') < phaseA.indexOf('phone --qr-image'));
+  // Phase A stays completely free of Entra ID sign-in prompts: sample-data previews run in
+  // Power Apps Mobile Preview's no-auth mode (no appId, databaseReferences, or connectionReferences
+  // yet), so Step 8.1 draws the QR code immediately unless Step 3.5 fell back to --localhost.
+  assert.ok(!phaseA.includes('discover-app-registrations.js'), 'Phase A must not block phone QR preview on Entra registration discovery');
+  assert.ok(phaseA.indexOf('phone --stage live') < phaseA.indexOf('phone --qr-image'));
   assert.match(section(phaseA, '#### 8.1 — The preview gate', '**On `Change screens`,**'),
-    /skip it when Step 3\.5 fell back to `--localhost`, or when 8\.0 left `msal\.clientId` empty/);
-  // Step 11 re-checks the chosen registration once connectors are approved, instead of asking again.
-  const recheck = section(createSkill, '### Step 11 — Auth config', '### Step 12 —');
-  assert.match(recheck, /--client-id '<msal\.clientId>' --include-connectors/);
-  assert.match(recheck, /\*\*No client ID\*\* \(the user skipped at Step 8\.0\): read \[`auth-config\.md`\]/);
-  assert.doesNotMatch(recheck, /Telemetry checkpoint/, 'the checkpoint fires once, where sign-in is set up');
+    /skip it only when Step 3\.5 fell back to `--localhost`/);
+  // Step 11 runs auth-config.md once, with full knowledge of the approved connectors.
+  const authStep = section(createSkill, '### Step 11 — Auth config', '### Step 12 —');
+  assert.match(authStep, /configure_native_authentication/);
+  assert.match(authStep, /discover-app-registrations\.js/);
+  assert.match(authStep, /--include-connectors/);
   assert.doesNotMatch(phaseA, /^### Step (?:9|1[0-7])\b/m, 'Phase B steps belong in references/make-it-real.md');
   assert.match(phaseA, /On `Looks good - continue`[\s\S]*\*\*Continue with Phase B:\*\* read \[`references\/make-it-real\.md`\]\(make-it-real\.md\) in full now/);
 
