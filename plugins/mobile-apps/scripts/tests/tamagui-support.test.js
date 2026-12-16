@@ -148,7 +148,26 @@ test('authoring validator catches P0 Tamagui v3 rendering regressions without fl
   assert.deepEqual(validateTamaguiAuthoring(mixedRnText, v3Support).issues, []);
 
   const nestedPortal = `import { TamaguiProvider } from 'tamagui'; import { PortalProvider } from '@tamagui/portal'; export const R = ({ c }) => <TamaguiProvider config={c}><PortalProvider shouldAddRootHost /></TamaguiProvider>;`;
-  assert.match(validateTamaguiAuthoring(nestedPortal, v3Support).issues.join('\n'), /already mounts PortalProvider/);
+  assert.match(
+    validateTamaguiAuthoring(nestedPortal, v3Support).issues.join('\n'),
+    /already mounts PortalProvider/,
+  );
+
+  const numericSize = `import { View } from '@tamagui/tailwind'; export const C = () => <View className="w-8 h-8 rounded-full" />;`;
+  const numericSizeResult = validateTamaguiAuthoring(numericSize, v3Support);
+  assert.deepEqual(numericSizeResult.issues, []);
+  assert.match(numericSizeResult.warnings.join('\n'), /w-8 = 64px/);
+
+  const explicitPx = `import { View } from '@tamagui/tailwind'; export const C = () => <View className="w-[32px] h-[32px] rounded-full" />;`;
+  assert.deepEqual(validateTamaguiAuthoring(explicitPx, v3Support).warnings, []);
+
+  const missingBottomPad = `import { ScrollView } from 'react-native'; import { View } from '@tamagui/tailwind'; import { BottomActionBar } from '@/components'; export const D = () => <><ScrollView><View className="p-4" /></ScrollView><BottomActionBar /></>;`;
+  const missingPadResult = validateTamaguiAuthoring(missingBottomPad, v3Support);
+  assert.deepEqual(missingPadResult.issues, []);
+  assert.match(missingPadResult.warnings.join('\n'), /paddingBottom/);
+
+  const withBottomPad = `import { ScrollView } from 'react-native'; import { View } from '@tamagui/tailwind'; import { BottomActionBar } from '@/components'; export const D = () => <><ScrollView contentContainerStyle={{ paddingBottom: 96 }}><View className="p-4" /></ScrollView><BottomActionBar /></>;`;
+  assert.deepEqual(validateTamaguiAuthoring(withBottomPad, v3Support).warnings, []);
 });
 
 test('a customer route named generated is validated while generated service output stays excluded', t => {

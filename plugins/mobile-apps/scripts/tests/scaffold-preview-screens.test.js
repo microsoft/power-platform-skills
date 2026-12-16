@@ -267,3 +267,25 @@ test('routes normalize the way Expo Router reads file names', () => {
   assert.equal(expoRoute('app/(app)/inspections/[id]/index.tsx'), '/(app)/inspections/[id]');
   assert.equal(expoRoute('app/index.tsx'), '/');
 });
+
+test('common retail, scheduling, and ops tabs receive domain-fitting Ionicons instead of apps-outline', () => {
+  const root = freshApp();
+  scaffoldPreviewScreens({
+    workingDir: root,
+    graph: {
+      navigation: 'Tabs + Stack',
+      list: [
+        { name: 'Home', file: 'app/(app)/home.tsx' },
+        { name: 'Menu', file: 'app/(app)/menu/index.tsx' },
+        { name: 'Orders', file: 'app/(app)/orders/index.tsx' },
+        { name: 'Schedule', file: 'app/(app)/schedule.tsx' },
+        { name: 'Profile', file: 'app/(app)/profile.tsx' },
+      ],
+    },
+  });
+  const layout = read(root, 'app/(app)/_layout.tsx');
+  assert.match(layout, /name="menu"[\s\S]*?restaurant-outline/);
+  assert.match(layout, /name="orders"[\s\S]*?receipt-outline/);
+  assert.match(layout, /name="schedule"[\s\S]*?calendar-outline/);
+  assert.doesNotMatch(layout, /apps-outline/);
+});

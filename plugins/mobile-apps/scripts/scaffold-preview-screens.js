@@ -73,6 +73,13 @@ const PRESENTATIONS = new Set(['default', 'modal', 'formSheet']);
 const ICONS = [
   [/home|dashboard|overview|today/, 'home-outline'],
   [/inspect|audit|checklist|task|job|work/, 'clipboard-outline'],
+  [/menu|catalog|dish|food|cafe|drink|bakery/, 'restaurant-outline'],
+  [/order|bag|cart|checkout|receipt|invoice/, 'receipt-outline'],
+  [/search|discover|browse|explore/, 'search-outline'],
+  [/schedule|calendar|event|shift|booking|reserv/, 'calendar-outline'],
+  [/alert|warn|issue|incident|defect/, 'alert-circle-outline'],
+  [/asset|equip|fleet|vehicle|inventory|stock|product|shop|store/, 'cube-outline'],
+  [/team|staff|people|contact|customer|client/, 'people-outline'],
   [/profile|account|\bme\b|user/, 'person-outline'],
   [/setting|config|preference/, 'settings-outline'],
   [/report|analytic|chart|stat/, 'bar-chart-outline'],
