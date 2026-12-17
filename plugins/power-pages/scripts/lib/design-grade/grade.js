@@ -2,6 +2,7 @@
 
 // Builds grade.json from evidence.json (+ judgments.json). Pure apart from file I/O in the CLI wrapper.
 
+const { completeJudgments } = require('./judge-plan');
 const { loadCatalog, judgmentIds, flowJudgmentIds, measuredAllowed, profileOf, maxSeverity, severityRank } = require('./catalog');
 const { runChecks } = require('./checks');
 const { scoreAll, rankIssues } = require('./scoring');
@@ -33,8 +34,10 @@ function flowJudgedTasks(evidence, profile = 'full') {
   return (evidence.flows || []).filter((f) => !f.setupError && (f.steps || []).some((x) => x.shot));
 }
 
-function validateJudgments(evidence, judgments, profile = 'full') {
+function validateJudgments(evidence, given, profile = 'full') {
   const errors = [];
+  // Shared pages and pre-filled answers (judge-plan.js) count as answered.
+  const judgments = completeJudgments(evidence, given, profile);
   profileOf(profile);
   const ids = judgmentIds(profile);
   const cat = loadCatalog();
@@ -223,7 +226,7 @@ function buildGrade(evidence, judgments, opts = {}) {
   // A judgment item whose catalog `coveredBy` lists a measured item is the same root cause when that
   // measured item is confirmed on the same page; it is recorded as merged instead of counted twice.
   const merged = [];
-  const judged = (full ? judgmentIssues(judgments, profile) : []).filter((j) => {
+  const judged = (full ? judgmentIssues(completeJudgments(evidence, judgments, profile), profile) : []).filter((j) => {
     const covering = ((cat.byId.get(j.id) || {}).coveredBy || []);
     const hit = confirmed.find((a) => covering.includes(a.id) && a.route === j.route);
     if (hit) merged.push({ key: j.id, route: j.route, coveredBy: keyOf(hit), evidence: j.summary });

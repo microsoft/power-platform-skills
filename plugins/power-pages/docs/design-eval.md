@@ -281,6 +281,42 @@ recommends `/add-ai-webapi` afterwards, so an empty slot right after `create-sit
 project; the issues' rule text says so. In the eval runtime, a `site.platformFit` block runs the same check as its own
 grader (see `evals/README.md`).
 
+## Run time
+
+Collection runs three things at once, each in its own browser contexts: the page captures (three pages at a time),
+the tasks, and then the navigation map (two users at a time). Each page is loaded three times (desktop, mobile,
+reduced motion) instead of four: the 320px reflow check narrows the mobile page instead of loading it again. The user
+switches are checked for all users at once before anything is measured. `evidence.json` records when each part ran
+(`timing.pages`, `timing.tasks`, `timing.navigation`).
+
+Two judges work at the same time: the task judge (task items and the measured task problems, from `tasks.json`,
+`candidates-tasks.json`, and the step screenshots, into `judgments-tasks.json`) and the page judge (everything else,
+into `judgments.json`). `tasks.json` is written as soon as the tasks are walked, so the task judge can start while the
+pages are still being captured. Grading merges both files; one judge writing everything to `judgments.json` still works.
+
+| Site | Collection, v2.7 | Collection, now |
+|---|---|---|
+| Northstar Support (8 pages, 3 users, 3 tasks) | 222 s | 58 s |
+| Community Grants (7 pages, 4 users, 4 tasks) | 197 s | 63 s |
+
+The measured issues, navigation maps, and task results are the same. The judge plan removes about a fifth of the page
+judge's answers.
+
+### Running without stopping
+
+A run uses two commands from the plugin (`collect.js`, then `grade.js`), after the plugin version check every skill
+runs. The judges only read files and write their answers into the run folder. In GitHub Copilot CLI a user is asked
+once for each of: running `node`, reading the plugin's folder (it is outside the project), and writing under
+`docs/design-eval/`. Choosing "approve for this session" (or "don't ask again") lets the evaluation finish on its own.
+The same can be set up front:
+
+```
+copilot --allow-tool='shell(node)' --allow-tool='write(docs/design-eval/**)' --add-dir <plugin folder>
+```
+
+The skill passes the checklist paths to the judges, because Copilot CLI does not replace `${PLUGIN_ROOT}` inside agent
+instructions; without them, the judges searched the disk for the checklist, which needs more approvals.
+
 ## Keeping results consistent
 
 The judge is a language model, so the design keeps its job narrow and checks its work:
@@ -290,9 +326,11 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | The judge finds issues; a formula scores | No model-chosen numbers or severities. |
 | Closed checklist with PASS and FAIL examples | Each answer is a specific yes or no, applied literally; when in doubt, pass. |
 | Measured problems arrive as candidates | Measurable facts are not left to the eye; a dismissal needs a reason of at least 20 characters citing a screenshot. |
-| Complete answers required | Every candidate and every item on every page must be answered, or the grade is rejected and sent back. |
+| Complete answers required | Every candidate and every item on every page must be answered, or the grade is rejected and sent back. Answers the evidence already settles count as answered (see below). |
+| Judge plan (`judge-plan.json`) | A page that repeats another user's page apart from the menu (same height at both widths, at most 15 words different) is judged once; on the copies the judge answers only the menu- and user-dependent items (J-02, J-13, J-14, J-15, J-18, J-21, J-29) and the rest are copied. Items the measurements settle are pre-filled n/a: J-07 and J-12 with no imagery, J-25 with no form fields (unless a task visits the page), J-29 with fewer than three menu links, J-13 on a single-page site. The judge's own answer always wins, and re-check items must be answered by the judge. Replayed on five sites, the grade is identical to answering everything. |
 | One item, one issue | The same item on several pages is one issue, so a root cause is not multiplied. |
 | `coveredBy` in the catalog | A judgment item that restates a confirmed measured problem on the same page (for example J-06 and a measured mobile overflow) is counted once and listed under "Counted once". |
+| Fixed task choice, saved scope | Tasks follow fixed rules: each user's main journey that creates or submits their record, walked from its start (never a lighter variant such as resuming a draft), and every multi-step form or wizard through all its steps, taken from the requirements' journeys. `collect.js` saves the users, pages, tasks, and exclusions to `docs/design-eval/scope.json`; later runs reuse it, so they walk the same journeys. |
 | Re-check on re-runs | Items that failed last run must fail again unless the screenshots show them fixed; a pass needs evidence of what changed, or the grade is rejected. |
 | Independent judge | The `design-judge` agent starts with a fresh context, so the session that built or fixed the site does not grade its own work. |
 
@@ -324,6 +362,7 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | `references/wcag22-aa.json` | WCAG 2.2 A and AA success criteria: how each is tested and what to check manually |
 | `scripts/lib/design-grade/accessibility.js` | Builds the WCAG 2.2 AA result from axe-core and the probes |
 | `scripts/lib/design-grade/platform-fit.js` | Platform fit: requested AI summaries planned or integrated through the Power Pages APIs |
+| `scripts/lib/design-grade/judge-plan.js` | Shared pages and pre-filled answers, so the judge skips what the evidence settles |
 | `scripts/lib/design-grade/report-shell.js` | Verbatim copy of the `audit-permissions` report styles; a test fails when the two differ |
 
 The same engine powers the `site.design` check in the offline evaluation runtime (see `evals/README.md`, Design grade),

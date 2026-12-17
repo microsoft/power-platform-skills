@@ -103,11 +103,35 @@ test('each run gets its own folder under docs/design-eval, and evidence URLs are
   assert.deepEqual(evidence.links.map((l) => l.dead), [false, true]);
 });
 
+test('the scope a run used is saved in request form and parses back to the same users, pages, and tasks', (t) => {
+  const root = project(t);
+  const req = {
+    url: 'http://localhost:5173', project: root, exclude: ['.preview-bar'],
+    roles: [{ name: 'Visitor', routes: ['/'] }, { name: 'Applicant', about: 'Drafts and submits applications', setup: [{ select: 'Preview persona', value: 'Maya Chen' }], routes: ['/', '/applications'] }],
+    flows: [{ name: 'Start and submit an application', role: 'Applicant', start: '/', steps: [{ click: 'Start an application' }, { fill: 'Project title', value: 'Book swap' }, { press: 'Enter' }, { expect: 'Your idea is on its way.' }] }],
+  };
+  const parse = (r) => collect.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify(r) });
+  const first = parse(req);
+  const scope = collect.scopeOf(first);
+  assert.ok(scope.savedAt);
+  assert.deepEqual(scope.flows[0].steps, req.flows[0].steps, 'steps are saved as written');
+  const { savedAt, ...rest } = scope;
+  const again = parse({ url: req.url, project: root, ...rest });
+  assert.equal(again.error, undefined, again.error);
+  assert.deepEqual([again.roles, again.flows, again.exclude], [first.roles, first.flows, first.exclude]);
+  const plain = collect.scopeOf(parse({ url: req.url, project: root, routes: ['/', '/about'] }));
+  assert.deepEqual([plain.routes, plain.roles, plain.flows], [['/', '/about'], undefined, undefined]);
+});
+
 test('grade only accepts run folders created by collect', (t) => {
   const root = project(t);
   assert.match(grade.resolveRun(root).error, /run folder created by collect/);
   const dir = collect.createRunDir(root);
-  assert.match(grade.resolveRun(dir).error, /No evidence\.json/);
+  assert.equal(grade.resolveRun(dir).error, undefined, 'a fresh run folder is a run folder');
+  const ask = (action) => grade.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify({ action, dir }) });
+  assert.match(ask('candidates').error, /No evidence\.json/);
+  assert.match(ask('grade').error, /No evidence\.json/);
+  assert.match(ask('task-candidates').error, /No tasks\.json/);
   assert.match(grade.parseArgs(['--input', '-'], { readStdin: () => JSON.stringify({ action: 'fix', dir }) }).error, /Usage/);
 });
 
@@ -172,7 +196,15 @@ test('the skill, agent, and create-site offer stay wired together', () => {
   assert.match(skill, /^name: design-eval$/m);
   assert.match(skill, /allowed-tools: .*AskUserQuestion.*Agent/);
   assert.match(skill, /skills\/design-eval\/scripts\/collect\.js" --input - <<'REQUEST'/);
-  assert.match(skill, /Spawn the \*\*design-judge\*\* agent/);
+  assert.match(skill, /Two \*\*design-judge\*\* agents work at the same time/);
+  assert.match(skill, /candidates-tasks\.json` exists \(check with `Glob` or `Read`, not a shell command\)/);
+  assert.match(skill, /\*\*Runs to the end without stopping\.\*\*/);
+  assert.match(skill, /\*\*Each user's main journey, from its start\.\*\*/);
+  assert.match(skill, /\*\*Every multi-step form or wizard, all the way\.\*\*/);
+  assert.match(skill, /\*\*Reuse the scope on later runs\.\*\* `collect\.js` saves .* `PROJECT_ROOT\/docs\/design-eval\/scope\.json`/);
+  assert.equal((skill.match(/^node "\$\{PLUGIN_ROOT\}\/skills\/design-eval\/scripts\/(collect|grade)\.js"/gm) || []).length, 2, 'one collect and one grade command per run');
+  assert.match(skill, /Judge part `tasks`/);
+  assert.match(skill, /Judge part `pages`/);
   assert.match(skill, /<!-- gate: design-eval:6\.fix-select/);
   assert.match(skill, /<!-- gate: design-eval:7\.rerun/);
   const agent = read('agents/design-judge.md');
@@ -200,9 +232,12 @@ test('end to end against a real page (opt-in: set DESIGN_GRADE_PLAYWRIGHT to a p
       loadAxeSourceFn: async () => { throw new Error('offline'); }, write: (s) => { out += s; }, writeError: () => {},
     });
     assert.equal(code, 0);
-    const { runDir, screenshots } = JSON.parse(out);
+    const { runDir, screenshots, candidates } = JSON.parse(out);
     assert.ok(screenshots.every((f) => fs.existsSync(f)) && screenshots.length === 4);
-    const keys = call(grade.main, { action: 'candidates', dir: runDir }).json.keys;
+    for (const f of ['candidates.json', 'candidates-tasks.json', 'judge-plan.json']) assert.ok(fs.existsSync(path.join(runDir, f)), `collect wrote ${f}`);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(path.dirname(runDir), 'scope.json'), 'utf8')).routes, ['/'], 'the scope is saved for the next run');
+    assert.deepEqual(candidates.keys, call(grade.main, { action: 'candidates', dir: runDir }).json.keys, 'the same list as the candidates action');
+    const keys = candidates.keys;
     for (const key of ['RES-01', 'RES-02', 'CON-02', 'INT-02']) assert.ok(keys.includes(key), `${key} in ${keys.join(', ')}`);
   } finally {
     server.close();

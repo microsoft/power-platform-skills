@@ -43,6 +43,8 @@ The method and checklist are `${PLUGIN_ROOT}/references/design-rubric.md` and `$
 
 Create one task per step with `TaskCreate` at the start; mark each `in_progress` when you begin it and `completed` when it is done.
 
+**Runs to the end without stopping.** Steps 2 to 4 are two commands from this plugin (`collect.js`, then `grade.js`) and the judges, who only read files and write their answers into the run folder. Before step 2, tell the user once: *"The evaluation runs two commands from the Power Pages plugin (collect, then grade) and writes only into `docs/design-eval/`. If you are asked to approve them, choose to allow them for this session so the evaluation can finish on its own."* Do not stop for confirmation between steps 2 and 5, and run no other commands in those steps. Do not probe the dev server with `curl` or similar: `collect.js` reports when no route loads.
+
 ---
 
 ## 1. Resolve the site
@@ -58,7 +60,15 @@ Create one task per step with `TaskCreate` at the start; mark each `in_progress`
 5. **Elements that are not part of the site.** Generated sites often render a local preview toolbar only on the dev server: a persona or role switcher, a "local preview" or "fictional data" banner, a data-mode selector, or a reset button. Search `src` for them (`Glob` and `Grep` for words such as `preview`, `persona`, `mock`, `import.meta.env.DEV`) and note a CSS selector for each outer element, for example `.preview-bar`. Pass them as `exclude` in step 2 so they are hidden before anything is measured or captured; otherwise they distort the layout, the mobile first screen, and the accessibility results. Exclude only development tooling, never product content, and at most 10 selectors.
 
 6. **Users.** When the site serves different kinds of users (for example visitors, customers, and staff), evaluate up to 4 of them. Find the users in the site plan or requirements, and how the dev server switches between them, usually a preview user selector or persona switcher (step 5 hides it from the screenshots, but setup steps can still use it). For each user write a `role`: a short `name`, an `about` line for the judge, `setup` steps that switch to that user after every page load (for example `[{"select": "Preview persona", "value": "Jules Rivera · coordinator"}]`; the label is the control's visible or accessible label); setup only switches the user: when the switcher jumps to the home page, the collector goes back to each page itself without a reload, so the user stays switched, and the `routes` that user uses (pages the user can open, not pages that turn them away). At most 16 pages across all users. Leave `roles` out when the site has one kind of user or no way to switch.
-7. **Tasks.** Pick the 2 to 4 tasks that matter most for the site's users, from the plan or requirements (for example "Submit a case", "Book a repair", "Find a clinic"). For each, write `name`, `role` (when `roles` are given), `start` path, and `steps` that a person would take, using the labels shown in the source: `{"click": "<link or button text>"}`, `{"fill": "<field label>", "value": "..."}`, `{"select": "<label>", "value": "<option>"}`, `{"check": "<label>"}`, `{"press": "Enter"}`, and `{"expect": "<text that confirms the step>"}`. End each task with an `expect` for its confirmation. Use sample data only; never real personal data, and never tasks that pay, delete, or send email. Sign-in and password reset are Power Pages platform pages, not part of the site's code, so they are not tasks here.
+7. **Tasks.** Choose 2 to 6 tasks by these rules, in order, so the journeys that matter are always walked:
+   - **Source.** Take the journeys from the requirements (`docs/business-requirements.md`: the personas and journeys section, and the journeys its verification section says to check) or the site plan. Do not invent journeys the requirements do not describe.
+   - **Each user's main journey, from its start.** For each user with a task in the requirements, include the journey that creates, submits, or decides that user's main record (for example start an application and submit it; submit a case; record a review decision), walked from the page where it starts to its confirmation. Never replace it with a lighter variant: resuming an existing draft, opening a record, or reading a list is not the same journey.
+   - **Every multi-step form or wizard, all the way.** A form split into steps (a step indicator, "Save and continue", or a separate documents or review step) is walked through every step to its final submit.
+   - **Then the rest.** Fill any remaining slots with the site's primary action for visitors (for example finding a program or an article), preferring tasks that create or submit over tasks that only view.
+
+   For each, write `name`, `role` (when `roles` are given), `start` path, and `steps` that a person would take, using the labels shown in the source: `{"click": "<link or button text>"}`, `{"fill": "<field label>", "value": "..."}`, `{"select": "<label>", "value": "<option>"}`, `{"check": "<label>"}`, `{"press": "Enter"}`, and `{"expect": "<text that confirms the step>"}`. End each task with an `expect` for its confirmation. Use sample data only; never real personal data, and never tasks that pay, delete, or send email. Sign-in and password reset are Power Pages platform pages, not part of the site's code, so they are not tasks here.
+
+**Reuse the scope on later runs.** `collect.js` saves the users, pages, tasks, and exclusions it ran with to `PROJECT_ROOT/docs/design-eval/scope.json`. When that file exists, start from it instead of choosing again, so re-runs walk the same journeys and before-and-after comparisons are fair: keep each user, page, and task that still exists in the site, drop the ones that no longer do, and add new ones only by the rules above. Choose afresh only when the user asks to.
 
 **Done when** `PROJECT_ROOT`, `SITE_URL`, the route list, the brief, any `exclude` selectors, and any roles and tasks are set.
 
@@ -72,33 +82,35 @@ node "${PLUGIN_ROOT}/skills/design-eval/scripts/collect.js" --input - <<'REQUEST
 REQUEST
 ```
 
-Write each value as a JSON string (escape `"` and `\`); leave `exclude` out when step 1 found nothing to exclude. Without `roles`, send `"routes"` instead (the pages to evaluate as the default user); leave `flows` out when there are no tasks. The script captures every route at 1440px and 390px wide, measures each page, runs the axe-core accessibility audit, and writes `evidence.json` and screenshots into a new run folder, `<PROJECT_ROOT>/docs/design-eval/<timestamp>/`. It also maps the site's navigation for each user (every page reachable from the home page) and walks each task with a screenshot after every step. It prints `runDir`, the tasks that did not finish (`tasks`), the navigation map size per user, each route's load status, any coverage gaps, and, with `exclude`, how many elements each selector hid. A selector that hid nothing on any page, or is listed in `excludeWarnings`, is wrong: fix it and collect again.
+When the run has tasks, start the script in the background so the task judge can begin before collection ends (step 3); otherwise run it in the foreground. Write each value as a JSON string (escape `"` and `\`); leave `exclude` out when step 1 found nothing to exclude. Without `roles`, send `"routes"` instead (the pages to evaluate as the default user); leave `flows` out when there are no tasks. The script captures every route at 1440px and 390px wide, measures each page, runs the axe-core accessibility audit, and writes `evidence.json` and screenshots into a new run folder, `<PROJECT_ROOT>/docs/design-eval/<timestamp>/`. It also maps the site's navigation for each user (every page reachable from the home page) and walks each task with a screenshot after every step, alongside the page captures; the tasks are saved to `tasks.json` as soon as they finish, before the pages are done. It prints `runDir`, the tasks that did not finish (`tasks`), the navigation map size per user, each route's load status, any coverage gaps, and, with `exclude`, how many elements each selector hid. A selector that hid nothing on any page, or is listed in `excludeWarnings`, is wrong: fix it and collect again.
 
 A page that could not be opened as its user ("the site stayed on ...") is not one that user can open: take it out of that user's `routes`. A task whose `setupError` says the user switch failed, or whose first step fails because a label is wrong, is a mistake in the request: fix the step and collect again. A task that stops later is a finding.
 
 If no route loaded, the dev server is not serving the site: fix that and collect again. Routes that failed to load are reported in step 5 and make the verdict **Incomplete**.
 
-Then list the measured candidates for the judge:
+The script also writes the judges' inputs, so no separate step is needed: `candidates-tasks.json` (the measured task problems) as soon as the tasks are walked, and, when collection ends, `candidates.json` (the measured page problems) and `judge-plan.json`: pages that repeat another user's page apart from the menu (the judge answers only the menu- and user-dependent items there) and answers the measurements already settle as n/a. Its output lists them under `candidates`: the measured problems, the shared pages, and how many answers were pre-filled.
 
-```bash
-node "${PLUGIN_ROOT}/skills/design-eval/scripts/grade.js" --input - <<'REQUEST'
-{"action": "candidates", "dir": "<runDir>"}
-REQUEST
-```
-
-On a re-run, the script also writes `recheck.json`: the checklist items that failed in the previous run, which the judge must re-check rather than judge afresh.
+On a re-run, it also writes `recheck.json`: the checklist items that failed in the previous run, which the judge must re-check rather than judge afresh.
 
 **Done when** `runDir/evidence.json` and `runDir/candidates.json` exist.
 
 ## 3. Judge
 
-Spawn the **design-judge** agent with the `Agent` tool. Do not open the screenshots yourself. Pass a prompt like:
+Two **design-judge** agents work at the same time, one on the tasks and one on the pages. Spawn them with the `Agent` tool and do not open the screenshots yourself.
 
-> Judge the design evaluation run at `<runDir>`. Brief: `<purpose>`; audience: `<audience>`; primary action: `<primary action>`. Users: `<each role's name and about, when roles were given>`. Answer the task items for every task in `evidence.json` `flows`. Write `<runDir>/judgments.json` as your instructions describe.
+1. **Task judge** (only when the run has tasks). As soon as `<runDir>/candidates-tasks.json` exists (check with `Glob` or `Read`, not a shell command), start it, while collection continues:
 
-If the `Agent` tool is unavailable in this host, follow `${PLUGIN_ROOT}/agents/design-judge.md` yourself, judging only from the screenshots and the checklist, and say in step 5 that the judgment ran in this session.
+   > Judge part `tasks` of the design evaluation run at `<runDir>`. Brief: `<purpose>`; audience: `<audience>`; primary action: `<primary action>`. Users: `<each role's name and about>`. Answer the task items for every task in `tasks.json`. The checklist is `${PLUGIN_ROOT}/references/design-rubric-checks.md` and `${PLUGIN_ROOT}/references/design-rubric-catalog.json`. Write `<runDir>/judgments-tasks.json` as your instructions describe.
 
-**Done when** `<runDir>/judgments.json` exists.
+2. **Page judge.** When collection has finished:
+
+   > Judge part `pages` of the design evaluation run at `<runDir>`. Brief: `<purpose>`; audience: `<audience>`; primary action: `<primary action>`. Users: `<each role's name and about, when roles were given>`. The checklist is `${PLUGIN_ROOT}/references/design-rubric-checks.md` and `${PLUGIN_ROOT}/references/design-rubric-catalog.json`. Write `<runDir>/judgments.json` as your instructions describe.
+
+When the host cannot run an agent while collection runs in the background, wait for collection, then start both judges together. Without tasks, start only the page judge. If the `Agent` tool is unavailable in this host, follow `${PLUGIN_ROOT}/agents/design-judge.md` yourself with no part (both, into `judgments.json`), judging only from the screenshots and the checklist, and say in step 5 that the judgment ran in this session.
+
+The brief is the same for both judges; write it once, from the requirements. Give the checklist paths with `${PLUGIN_ROOT}` already replaced by this plugin's folder: some hosts do not replace it inside agent instructions.
+
+**Done when** `<runDir>/judgments.json` exists and, when the run has tasks, `<runDir>/judgments-tasks.json`.
 
 ## 4. Grade and report
 
@@ -108,11 +120,11 @@ node "${PLUGIN_ROOT}/skills/design-eval/scripts/grade.js" --input - <<'REQUEST'
 REQUEST
 ```
 
-`usage` records what the judge cost and how long it worked. Include it only with values the host reported for the `design-judge` agent (for example an Agent result footer such as `45.2k tokens · 1m 30s`, or a credit or premium-request count). The judge's `durationMs` is what lets the report show the review time; without it, no time is shown: `model`, `inputTokens`, `outputTokens`, `totalTokens`, `calls`, `durationMs`, `credits` with `creditUnit`. Leave out any value that was not reported, and leave `usage` out entirely when nothing was; never estimate. The scripts measure the time of each step themselves.
+`usage` records what the judges cost and how long they worked: add up both judges' tokens and credits, and give the longer judge's `durationMs` when they ran at the same time. Include it only with values the host reported for the `design-judge` agents (for example an Agent result footer such as `45.2k tokens · 1m 30s`, or a credit or premium-request count). The judge's `durationMs` is what lets the report show the review time; without it, no time is shown: `model`, `inputTokens`, `outputTokens`, `totalTokens`, `calls`, `durationMs`, `credits` with `creditUnit`. Leave out any value that was not reported, and leave `usage` out entirely when nothing was; never estimate. The scripts measure the time of each step themselves.
 
 The script validates the judgments, computes the scores, gates and verdict, adds `file:line` source hints, writes `<runDir>/report.html` and `grade.json`, and opens the report in the default browser.
 
-- When it exits 1 listing missing or invalid judgments, send the list back to the `design-judge` agent (or fix `judgments.json` the same way when judging in this session) and grade again.
+- When it exits 1 listing missing or invalid judgments, send each problem back to the judge that answers it: task items and FLOW- decisions to the task judge (`judgments-tasks.json`), the rest to the page judge (or fix the files the same way when judging in this session) and grade again.
 - When `opened` is false, give the user the report path to open.
 
 **Done when** the script prints a verdict.

@@ -5,8 +5,9 @@
 // and an HTML report that it opens in the default browser.
 //
 // Usage (JSON on stdin, inside a quoted heredoc):
-//   {"action": "candidates", "dir": "<runDir>"}
-//   {"action": "grade", "dir": "<runDir>"}            reads <runDir>/judgments.json written by the judge
+//   {"action": "task-candidates", "dir": "<runDir>"}  as soon as collect.js has written tasks.json: the task judge's list
+//   {"action": "candidates", "dir": "<runDir>"}       after collect.js: the page judge's list and judge-plan.json
+//   {"action": "grade", "dir": "<runDir>"}            reads judgments.json (pages) and judgments-tasks.json (tasks)
 //   {"action": "grade", "dir": "<runDir>", "open": false}
 //
 // `dir` must be a run folder created by collect.js (<project>/docs/design-eval/<run>). The project is read
@@ -19,6 +20,7 @@ const { isBoolean, isString, parseRequest } = require('../../../scripts/lib/revi
 const { openInDefaultBrowser } = require('../../../scripts/lib/default-browser');
 const { buildGrade, validateJudgments, candidateIssues } = require('../../../scripts/lib/design-grade/grade');
 const { loadCatalog } = require('../../../scripts/lib/design-grade/catalog');
+const { judgePlan } = require('../../../scripts/lib/design-grade/judge-plan');
 const { locate } = require('../../../scripts/lib/design-grade/locate-source');
 const { render } = require('../../../scripts/lib/design-grade/render-report');
 const { validateUsage, buildRunInfo, activeDurationMs, formatDuration } = require('../../../scripts/lib/design-grade/run-info');
@@ -26,7 +28,9 @@ const { analyzePlatformFit } = require('../../../scripts/lib/design-grade/platfo
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const REQUEST_FIELDS = { action: isString, dir: isString, open: isBoolean, usage: isObject };
-const USAGE = 'Usage: node grade.js --input -   (JSON request on stdin: action "candidates" | "grade", dir, open, optional usage)';
+const USAGE = 'Usage: node grade.js --input -   (JSON request on stdin: action "task-candidates" | "candidates" | "grade", dir, open, optional usage)';
+// Task issues measured from the walkthroughs; the task judge decides them.
+const isTaskKey = (key) => /^FLOW-/.test(key);
 const TOP_ISSUES = 4;
 
 // A run folder is <project>/docs/design-eval/<run> with evidence.json, inside a Power Pages code site.
@@ -37,7 +41,6 @@ function resolveRun(dir) {
       !fs.existsSync(path.join(project, 'powerpages.config.json'))) {
     return { error: 'dir must be a run folder created by collect.js (<project>/docs/design-eval/<run>).' };
   }
-  if (!fs.existsSync(path.join(runDir, 'evidence.json'))) return { error: 'No evidence.json in dir. Run collect.js first.' };
   return { runDir, project };
 }
 
@@ -45,9 +48,11 @@ function parseArgs(argv, { readStdin = () => fs.readFileSync(0, 'utf8') } = {}) 
   if (!(argv[0] === '--input' && argv[1] === '-')) return { error: USAGE };
   const { request, error } = parseRequest(readStdin(), REQUEST_FIELDS);
   if (error) return { error };
-  if (!['candidates', 'grade'].includes(request.action) || !request.dir) return { error: USAGE };
+  if (!['task-candidates', 'candidates', 'grade'].includes(request.action) || !request.dir) return { error: USAGE };
   const run = resolveRun(request.dir);
   if (run.error) return run;
+  const needs = request.action === 'task-candidates' ? 'tasks.json' : 'evidence.json';
+  if (!fs.existsSync(path.join(run.runDir, needs))) return { error: `No ${needs} in dir. Run collect.js first${needs === 'tasks.json' ? ' (it writes tasks.json once the tasks are walked)' : ''}.` };
   const usage = validateUsage(request.usage);
   if (usage.error) return { error: usage.error };
   return { action: request.action, open: request.open !== false, usage: usage.usage, ...run };
@@ -79,12 +84,26 @@ function previousFails(runDir, routes) {
   }
 }
 
+// The page judge's answers (judgments.json) with the task judge's (judgments-tasks.json): its task answers and its
+// decisions on the measured task issues. The task judge's own entries win for tasks.
+function mergeJudgments(pages, tasks) {
+  return {
+    ...pages,
+    candidates: { ...(pages.candidates || {}), ...(tasks.candidates || {}) },
+    flows: { ...(pages.flows || {}), ...(tasks.flows || {}) },
+    extra: (pages.extra || []).concat(tasks.extra || []),
+  };
+}
+
 // A previous fail may only turn into a pass with evidence of what visibly changed.
+// It must be answered by the judge itself, never copied from a shared page or pre-filled.
 function recheckErrors(fails, judgments) {
-  return fails.filter((f) => {
+  return fails.map((f) => {
     const a = ((judgments.pages || {})[f.route] || {})[f.id];
-    return a && a.result === 'pass' && !String(a.evidence || '').trim();
-  }).map((f) => `pages["${f.route}"]["${f.id}"] failed in the previous run; a pass needs evidence describing what visibly changed (or answer fail again).`);
+    if (!a) return `pages["${f.route}"]["${f.id}"] failed in the previous run; answer it on this page (it cannot be skipped).`;
+    if (a.result === 'pass' && !String(a.evidence || '').trim()) return `pages["${f.route}"]["${f.id}"] failed in the previous run; a pass needs evidence describing what visibly changed (or answer fail again).`;
+    return null;
+  }).filter(Boolean);
 }
 
 function previousRun(runDir) {
@@ -112,31 +131,63 @@ function brief(i, cat) {
 function judgeTiming(runDir, usage) {
   if (usage && usage.durationMs != null) return { durationMs: usage.durationMs, source: 'host' };
   try {
-    const startedAt = fs.statSync(path.join(runDir, 'candidates.json')).mtime.toISOString();
-    const finishedAt = fs.statSync(path.join(runDir, 'judgments.json')).mtime.toISOString();
+    const mtime = (f) => (fs.existsSync(path.join(runDir, f)) ? fs.statSync(path.join(runDir, f)).mtime.getTime() : null);
+    const starts = ['candidates-tasks.json', 'candidates.json'].map(mtime).filter((x) => x != null);
+    const ends = ['judgments.json', 'judgments-tasks.json'].map(mtime).filter((x) => x != null);
+    const startedAt = new Date(Math.min(...starts)).toISOString();
+    const finishedAt = new Date(Math.max(...ends)).toISOString();
     return Date.parse(finishedAt) >= Date.parse(startedAt) ? { startedAt, finishedAt, source: 'files' } : null;
   } catch {
     return null;
   }
 }
 
+// The judges' inputs. collect.js writes them itself as soon as their data is ready, so a run needs no separate step;
+// the task-candidates and candidates actions write the same files.
+const listOf = (issues) => issues.map((i) => ({
+  key: i.key, title: i.title, severity: i.severity, gate: i.gate, trigger: i.trigger, routes: i.routes, viewports: i.viewports,
+  evidence: i.summaries.map((s) => `${s.route}: ${s.text}`), where: i.instances.slice(0, 6).map((x) => `${x.route} ${x.selector} - ${x.detail}`),
+}));
+
+// The task judge's list, from the walked tasks alone (tasks.json).
+function writeTaskCandidates(runDir, tasks) {
+  const list = listOf(candidateIssues({ pages: [], navigation: [], flows: tasks.flows || [] }).filter((i) => isTaskKey(i.key)));
+  fs.writeFileSync(path.join(runDir, 'candidates-tasks.json'), JSON.stringify(list, null, 2));
+  return { candidatesFile: path.join(runDir, 'candidates-tasks.json'), count: list.length, keys: list.map((c) => c.key), tasks: (tasks.flows || []).map((f) => f.key) };
+}
+
+// The page judge's list, the judge plan, and the re-check list, from the finished evidence.
+function writeCandidates(runDir, evidence) {
+  const all = candidateIssues(evidence);
+  // The task list may already be written (the task judge can start early); it is the same list either way.
+  const taskList = path.join(runDir, 'candidates-tasks.json');
+  if (!fs.existsSync(taskList)) fs.writeFileSync(taskList, JSON.stringify(listOf(all.filter((i) => isTaskKey(i.key))), null, 2));
+  const list = listOf(all.filter((i) => !isTaskKey(i.key)));
+  fs.writeFileSync(path.join(runDir, 'candidates.json'), JSON.stringify(list, null, 2));
+  const recheck = previousFails(runDir, evidence.pages.map((p) => p.route));
+  if (recheck.length) fs.writeFileSync(path.join(runDir, 'recheck.json'), JSON.stringify(recheck, null, 2));
+  const plan = judgePlan(evidence);
+  fs.writeFileSync(path.join(runDir, 'judge-plan.json'), JSON.stringify(plan, null, 2));
+  const prefilled = Object.values(plan.prefilled).reduce((n, a) => n + Object.keys(a).length, 0);
+  return { candidatesFile: path.join(runDir, 'candidates.json'), count: list.length, keys: list.map((c) => c.key), recheck: recheck.map((f) => `${f.route} ${f.id}`), sharedPages: Object.entries(plan.shared).map(([r, x]) => `${r} = ${x.sameAs}`), prefilledAnswers: prefilled };
+}
+
 function run(args, { open = openInDefaultBrowser, now = () => new Date() } = {}) {
   const gradeStartedAt = now().toISOString();
+  if (args.action === 'task-candidates') return { code: 0, out: writeTaskCandidates(args.runDir, JSON.parse(fs.readFileSync(path.join(args.runDir, 'tasks.json'), 'utf8'))) };
   const evidence = JSON.parse(fs.readFileSync(path.join(args.runDir, 'evidence.json'), 'utf8'));
-  if (args.action === 'candidates') {
-    const list = candidateIssues(evidence).map((i) => ({
-      key: i.key, title: i.title, severity: i.severity, gate: i.gate, trigger: i.trigger, routes: i.routes, viewports: i.viewports,
-      evidence: i.summaries.map((s) => `${s.route}: ${s.text}`), where: i.instances.slice(0, 6).map((x) => `${x.route} ${x.selector} - ${x.detail}`),
-    }));
-    fs.writeFileSync(path.join(args.runDir, 'candidates.json'), JSON.stringify(list, null, 2));
-    const recheck = previousFails(args.runDir, evidence.pages.map((p) => p.route));
-    if (recheck.length) fs.writeFileSync(path.join(args.runDir, 'recheck.json'), JSON.stringify(recheck, null, 2));
-    return { code: 0, out: { candidatesFile: path.join(args.runDir, 'candidates.json'), count: list.length, keys: list.map((c) => c.key), recheck: recheck.map((f) => `${f.route} ${f.id}`) } };
-  }
+  if (args.action === 'candidates') return { code: 0, out: writeCandidates(args.runDir, evidence) };
   const judgmentsFile = path.join(args.runDir, 'judgments.json');
   if (!fs.existsSync(judgmentsFile)) return { code: 1, err: `No judgments.json in ${args.runDir}. Run the design-judge agent first.\n` };
   let judgments;
   try { judgments = JSON.parse(fs.readFileSync(judgmentsFile, 'utf8')); } catch (error) { return { code: 1, err: `judgments.json is not valid JSON: ${error.message}\n` }; }
+  // The task judge writes its answers separately; they are merged with the page judge's.
+  const tasksFile = path.join(args.runDir, 'judgments-tasks.json');
+  if (fs.existsSync(tasksFile)) {
+    let t;
+    try { t = JSON.parse(fs.readFileSync(tasksFile, 'utf8')); } catch (error) { return { code: 1, err: `judgments-tasks.json is not valid JSON: ${error.message}\n` }; }
+    judgments = mergeJudgments(judgments, t);
+  }
   const errors = validateJudgments(evidence, judgments).concat(recheckErrors(previousFails(args.runDir, evidence.pages.map((p) => p.route)), judgments));
   if (errors.length) return { code: 1, err: `Judgments are incomplete or invalid:\n- ${errors.join('\n- ')}\n` };
   const grade = buildGrade(evidence, judgments, { platformFit: analyzePlatformFit(args.project) });
@@ -223,4 +274,4 @@ if (require.main === module) {
   process.exit(main());
 }
 
-module.exports = { main, parseArgs, run, topIssues, previousRun, previousFails, recheckErrors, resolveRun, TOP_ISSUES };
+module.exports = { main, parseArgs, run, writeCandidates, writeTaskCandidates, mergeJudgments, topIssues, previousRun, previousFails, recheckErrors, resolveRun, TOP_ISSUES };

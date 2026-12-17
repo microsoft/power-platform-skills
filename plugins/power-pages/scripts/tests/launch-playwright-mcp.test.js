@@ -86,6 +86,22 @@ test('resolveNpxCli finds the Windows npm JavaScript entrypoint', () => {
   ]);
 });
 
+test('resolveNpxCli finds npm under the Homebrew prefix when Node runs from the Cellar', () => {
+  const expected = '/opt/homebrew/lib/node_modules/npm/bin/npx-cli.js';
+  const checked = [];
+  const resolved = resolveNpxCli({
+    execPath: '/opt/homebrew/Cellar/node/26.8.1/bin/node',
+    platform: 'darwin',
+    existsSync(candidate) {
+      checked.push(candidate);
+      return candidate === expected;
+    },
+  });
+  assert.equal(resolved, expected);
+  assert.equal(checked[checked.length - 1], expected, 'checked only after the standard layouts');
+  assert.throws(() => resolveNpxCli({ execPath: '/usr/local/bin/node', platform: 'darwin', existsSync: () => false }), /npx-cli\.js/);
+});
+
 test('resolveNpxCli finds Debian and Ubuntu distro-installed npm', () => {
   const expected = '/usr/share/nodejs/npm/bin/npx-cli.js';
   const checked = [];

@@ -29,6 +29,17 @@ const { crawlSite } = require('../../../scripts/lib/design-grade/navmap');
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 // WCAG 1.4.10 Reflow: 320 CSS px is 400% zoom on a 1280px-wide screen.
 const REFLOW_VIEWPORT = { width: 320, height: 640 };
+// Pages captured at the same time. Kept low so a busy machine does not distort timing-sensitive measurements.
+const CAPTURE_CONCURRENCY = 3;
+// Users whose navigation is mapped at the same time, alongside the page captures.
+const NAV_CONCURRENCY = 2;
+
+// Runs fn on every item, at most `limit` at a time.
+async function inPool(items, limit, fn) {
+  let next = 0;
+  const worker = async () => { while (next < items.length) await fn(items[next++]); };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
 const MAX_ROUTES = 10;
 const MAX_ROLES = 4;
 const MAX_PAGES = 16;
@@ -202,7 +213,8 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
   try {
     // Each user's setup is tried once first: a wrong label is a mistake in the request, and would otherwise time out on
     // every page.
-    for (const role of roles.filter((r) => (r.setup || []).length)) {
+    // All users at once: nothing is measured yet, so the extra load does not matter.
+    await Promise.all(roles.filter((r) => (r.setup || []).length).map(async (role) => {
       const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, serviceWorkers: 'block' });
       if (hide) await ctx.addInitScript(hide);
       try {
@@ -213,15 +225,19 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
       } finally {
         await ctx.close().catch(() => {});
       }
-    }
-    for (const [width, viewport] of Object.entries(VIEWPORTS)) {
-      const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
-      await context.addInitScript(CLS_INIT_SCRIPT);
-      if (hide) await context.addInitScript(hide);
-      try {
-        for (const p of pages) {
+    }));
+    // Pages are captured a few at a time, each in its own browser contexts, so users and their stored state never mix.
+    // Each page is loaded twice: desktop (measurements, then the probes) and mobile, which is then narrowed to 320px
+    // for the reflow check instead of loading the page a third time. Reduced motion needs its own load: switching the
+    // setting after the page has started would leave script-driven animations as they were.
+    const capture = async (p) => {
+      for (const [width, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        await context.addInitScript(CLS_INIT_SCRIPT);
+        if (hide) await context.addInitScript(hide);
+        const sizes = [];
+        try {
           const page = await context.newPage();
-          const sizes = [];
           if (width === 'desktop') {
             page.on('pageerror', (error) => p.errors.push({ type: 'pageerror', message: String(error.message).slice(0, 300) }));
             page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) p.errors.push({ type: 'console', message: m.text().slice(0, 300) }); });
@@ -231,94 +247,106 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
               sizes.push(r.request().sizes().then((s) => ({ type: r.request().resourceType(), bytes: s.responseBodySize + s.responseHeadersSize })).catch(() => ({ type: 'other', bytes: 0 })));
             });
           }
+          let loaded = false;
           try {
             await openAs(page, url, p);
+            loaded = true;
             if (exclude.length && width === 'desktop') p.excluded = await countExcluded(page, exclude, (e) => { p.excludeWarnings = (p.excludeWarnings || []).concat(e); });
             await measureLoadedPage(page, { record: p, width, viewport, shotsDir, rootDir: runDir, axeSource });
           } catch (error) {
             if (!p.viewports[width]) p.viewports[width] = { error: String(error.message).split('\n')[0] };
             else gap(p, width, 'post-measure', error);
-          } finally {
-            await page.close();
           }
-          if (width === 'desktop') {
-            for (const { type, bytes } of await Promise.all(sizes)) p.pageWeightByType[type] = (p.pageWeightByType[type] || 0) + bytes;
+          if (width === 'mobile') {
+            try {
+              if (!loaded) throw new Error('the page did not load at mobile width');
+              await page.setViewportSize(REFLOW_VIEWPORT);
+              await waitForStableLayout(page);
+              p.a11y = p.a11y || {};
+              p.a11y.reflow = await reflowProbe(page);
+            } catch (error) {
+              gap(p, 'reflow', 'a11y-reflow', error);
+            }
           }
-        }
-      } finally {
-        await context.close();
-      }
-    }
-    const narrow = await browser.newContext({ viewport: REFLOW_VIEWPORT, deviceScaleFactor: 1, serviceWorkers: 'block' });
-    if (hide) await narrow.addInitScript(hide);
-    try {
-      for (const p of pages) {
-        const page = await narrow.newPage();
-        try {
-          await openAs(page, url, p);
-          await waitForStableLayout(page);
-          p.a11y = p.a11y || {};
-          p.a11y.reflow = await reflowProbe(page);
-        } catch (error) {
-          gap(p, 'reflow', 'a11y-reflow', error);
-        } finally {
           await page.close();
+        } finally {
+          await context.close();
+        }
+        if (width === 'desktop') {
+          for (const { type, bytes } of await Promise.all(sizes)) p.pageWeightByType[type] = (p.pageWeightByType[type] || 0) + bytes;
         }
       }
-    } finally {
-      await narrow.close();
-    }
-    const reduced = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
-    if (hide) await reduced.addInitScript(hide);
-    try {
-      for (const p of pages) {
+      const reduced = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+      if (hide) await reduced.addInitScript(hide);
+      try {
         const page = await reduced.newPage();
+        await openAs(page, url, p);
+        await waitForStableLayout(page);
+        p.reducedMotion = await reducedMotionProbe(page);
+      } catch (error) {
+        gap(p, 'desktop', 'reduced-motion', error);
+      } finally {
+        await reduced.close();
+      }
+    };
+    // Tasks and the navigation map do not depend on the page captures, so they run alongside them, one at a time, in
+    // their own browser contexts. Tasks run first and are saved to tasks.json as soon as they finish, so the task judge
+    // can start while the pages are still being captured.
+    const tasks = [];
+    const navigation = [];
+    const stamp = () => new Date().toISOString();
+    const timing = {};
+    const site = async () => {
+      timing.tasks = { startedAt: stamp() };
+      for (const flow of flows) {
+        const role = roles.find((r) => r.name === flow.role) || roles[0];
+        const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        if (hide) await ctx.addInitScript(hide);
         try {
-          await openAs(page, url, p);
-          await waitForStableLayout(page);
-          p.reducedMotion = await reducedMotionProbe(page);
+          const page = await ctx.newPage();
+          const slug = flowSlug(flow.key);
+          const shot = async (pg, n) => {
+            const file = path.join(shotsDir, `task-${slug}-${n}.jpg`);
+            try { await pg.screenshot({ path: file, type: 'jpeg', quality: 70 }); return path.relative(runDir, file).split(path.sep).join('/'); } catch { return null; }
+          };
+          tasks.push(await runFlow(page, flow, { baseUrl: url, setup: role.setup, shot }));
         } catch (error) {
-          gap(p, 'desktop', 'reduced-motion', error);
+          tasks.push({ key: flow.key, name: flow.name, role: flow.role, start: flow.start, steps: [], completed: false, failedAt: 0, error: String(error.message || error).split('\n')[0].slice(0, 200) });
         } finally {
-          await page.close();
+          await ctx.close();
         }
       }
-    } finally {
-      await reduced.close();
-    }
-    // Navigation map, once per role, from the home page.
-    const navigation = [];
-    for (const role of roles) {
-      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
-      if (hide) await ctx.addInitScript(hide);
-      try {
-        navigation.push({ role: role.name, ...(await crawlSite({ openPage: () => ctx.newPage(), baseUrl: url, setup: role.setup })) });
-      } catch (error) {
-        navigation.push({ role: role.name, error: String(error.message || error).split('\n')[0].slice(0, 200), pages: {} });
-      } finally {
-        await ctx.close();
-      }
-    }
-    // Tasks: each walked once at desktop width, with a first-screen screenshot after every step.
-    const tasks = [];
-    for (const flow of flows) {
-      const role = roles.find((r) => r.name === flow.role) || roles[0];
-      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
-      if (hide) await ctx.addInitScript(hide);
-      try {
-        const page = await ctx.newPage();
-        const slug = flowSlug(flow.key);
-        const shot = async (pg, n) => {
-          const file = path.join(shotsDir, `task-${slug}-${n}.jpg`);
-          try { await pg.screenshot({ path: file, type: 'jpeg', quality: 70 }); return path.relative(runDir, file).split(path.sep).join('/'); } catch { return null; }
-        };
-        tasks.push(await runFlow(page, flow, { baseUrl: url, setup: role.setup, shot }));
-      } catch (error) {
-        tasks.push({ key: flow.key, name: flow.name, role: flow.role, start: flow.start, steps: [], completed: false, failedAt: 0, error: String(error.message || error).split('\n')[0].slice(0, 200) });
-      } finally {
-        await ctx.close();
-      }
-    }
+      timing.tasks.finishedAt = stamp();
+      const taskFile = sanitizeDeep({
+        tool: 'design-eval', baseUrl: redactUrl(url), roles: roles.filter((r) => r.name).map((r) => ({ name: r.name, about: r.about, routes: r.routes })), flows: tasks,
+      });
+      fs.writeFileSync(path.join(runDir, 'tasks.json'), JSON.stringify(taskFile, null, 2));
+      // The task judge's inputs are complete now; it can start while the pages are still being captured.
+      if (tasks.length) require('./grade').writeTaskCandidates(runDir, taskFile);
+      // Navigation map, once per role, from the home page; NAV_CONCURRENCY users at a time, kept in role order.
+      timing.navigation = { startedAt: stamp() };
+      const maps = new Array(roles.length);
+      await inPool(roles.map((role, i) => ({ role, i })), NAV_CONCURRENCY, async ({ role, i }) => {
+        const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        if (hide) await ctx.addInitScript(hide);
+        try {
+          maps[i] = { role: role.name, ...(await crawlSite({ openPage: () => ctx.newPage(), baseUrl: url, setup: role.setup })) };
+        } catch (error) {
+          maps[i] = { role: role.name, error: String(error.message || error).split('\n')[0].slice(0, 200), pages: {} };
+        } finally {
+          await ctx.close();
+        }
+      });
+      navigation.push(...maps);
+      timing.navigation.finishedAt = stamp();
+    };
+    const capturePages = async () => {
+      timing.pages = { startedAt: stamp() };
+      await inPool(pages, CAPTURE_CONCURRENCY, capture);
+      timing.pages.finishedAt = stamp();
+    };
+    await Promise.all([capturePages(), site()]);
+    collected.timing = timing;
     collected.navigation = navigation;
     collected.flows = tasks;
   } finally {
@@ -327,10 +355,24 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
   const finishedAt = new Date().toISOString();
   for (const p of pages) delete p.setup;
   return sanitizeDeep(resolveBeforeRedaction({
-    tool: 'design-eval', collectedAt: finishedAt, timing: { collect: { startedAt, finishedAt } }, baseUrl: redactUrl(url), viewports: VIEWPORTS, excluded: exclude,
+    tool: 'design-eval', collectedAt: finishedAt, timing: { collect: { startedAt, finishedAt }, ...(collected.timing || {}) }, baseUrl: redactUrl(url), viewports: VIEWPORTS, excluded: exclude,
     roles: roles.filter((r) => r.name).map((r) => ({ name: r.name, about: r.about, routes: r.routes })),
     pages, navigation: collected.navigation || [], flows: collected.flows || [],
   }));
+}
+
+// The scope a run used, in the request's own form, so a later run can send it back unchanged (see SKILL.md step 1).
+const stepOut = (x) => ({ [x.action]: x.target, ...(x.value !== undefined ? { value: x.value } : {}) });
+function scopeOf(args) {
+  const named = args.roles.filter((r) => r.name);
+  return {
+    savedAt: new Date().toISOString(),
+    ...(args.exclude.length ? { exclude: args.exclude } : {}),
+    ...(named.length
+      ? { roles: named.map((r) => ({ name: r.name, ...(r.about ? { about: r.about } : {}), ...(r.setup.length ? { setup: r.setup.map(stepOut) } : {}), routes: r.routes })) }
+      : { routes: args.routes }),
+    ...(args.flows.length ? { flows: args.flows.map((f) => ({ name: f.name, ...(f.role ? { role: f.role } : {}), start: f.start, steps: f.steps.map(stepOut) })) } : {}),
+  };
 }
 
 async function main(argv = process.argv.slice(2), {
@@ -358,9 +400,16 @@ async function main(argv = process.argv.slice(2), {
   try {
     const evidence = await collect({ playwright, channel: channel(), url: args.url, routes: args.routes, runDir, axeSource, exclude: args.exclude, roles: args.roles, flows: args.flows });
     fs.writeFileSync(path.join(runDir, 'evidence.json'), JSON.stringify(evidence, null, 2));
+    // The page judge's inputs, so the skill goes straight from collecting to judging.
+    const cands = require('./grade').writeCandidates(runDir, evidence);
+    // Saved only when something loaded, so a broken request is not reused.
+    if (evidence.pages.some((p) => p.viewports.desktop && !p.viewports.desktop.error)) {
+      fs.writeFileSync(path.join(path.dirname(runDir), 'scope.json'), JSON.stringify(scopeOf(args), null, 2));
+    }
     const loaded = evidence.pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error);
     write(`${JSON.stringify({
       runDir,
+      candidates: { count: cands.count, keys: cands.keys, recheck: cands.recheck, sharedPages: cands.sharedPages, prefilledAnswers: cands.prefilledAnswers },
       routes: evidence.pages.map((p) => ({ route: p.route, loaded: loaded.includes(p), error: (p.viewports.desktop || {}).error || null })),
       screenshots: evidence.pages.flatMap((p) => Object.values(p.screenshots).flatMap((s) => [s.fold, s.full]).map((f) => path.join(runDir, f))),
       gaps: evidence.pages.flatMap((p) => p.collectionErrors.map((g) => `${p.route} ${g.viewport} ${g.step}: ${g.error}`)),
@@ -382,4 +431,4 @@ if (require.main === module) {
   main().then((code) => process.exit(code));
 }
 
-module.exports = { main, parseArgs, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, VIEWPORTS, MAX_ROUTES };
+module.exports = { main, parseArgs, scopeOf, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, inPool, VIEWPORTS, MAX_ROUTES, CAPTURE_CONCURRENCY, NAV_CONCURRENCY };

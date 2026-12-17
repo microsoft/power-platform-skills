@@ -179,6 +179,45 @@ test('the hover probe records which buttons change state instantly and which ani
   assert.ok(hover.abrupt.every(s => !/Book a repair/.test(s)), 'the button with a transition is not abrupt');
 });
 
+test('task steps use only what a person can see, and pick a dropdown option by text or value without waiting', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const { runStep, parseSteps } = createRequire(import.meta.url)('../../../plugins/power-pages/scripts/lib/design-grade/flows.js');
+  const workDir = await reactSite(t, `<main><h1>Contoso Repairs</h1>
+    <label>Preview user <select defaultValue="v"><option value="v">Visitor</option><option value="sam">Sam Staff · staff</option></select></label>
+    <select aria-label="Hidden contact" style={{ display: 'none' }}><option>Leo Rowan</option></select>
+    <p hidden>Saved</p><p>Draft hidden</p><p hidden>Archived</p>
+    <ul><li><button onClick={() => { document.getElementById('st').textContent = 'Record opened'; }}>Leo Rowan Year 8</button></li></ul>
+    <p id="st"></p><p>Saved</p></main>`);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.goto('https://eval.invalid/');
+  const step = (s) => parseSteps([s], 'test').steps[0];
+  const timed = async (s, opts) => { const t0 = Date.now(); const r = await runStep(page, step(s), { baseUrl: 'https://eval.invalid', ...opts }); return { ...r, ms: Date.now() - t0 }; };
+
+  const byValue = await timed({ select: 'Preview user', value: 'sam' });
+  assert.equal(byValue.ok, true, byValue.error);
+  assert.ok(byValue.ms < 1500, `selecting by value took ${byValue.ms}ms`);
+  assert.equal(await page.getByLabel('Preview user').inputValue(), 'sam');
+  const byText = await timed({ select: 'Preview user', value: 'Visitor' });
+  assert.equal(byText.ok, true, byText.error);
+  assert.equal(await page.getByLabel('Preview user').inputValue(), 'v');
+  const missing = await timed({ select: 'Preview user', value: 'Nobody' }, { timeout: 600 });
+  assert.match(missing.error, /has no option "Nobody"/);
+
+  const click = await timed({ click: 'Leo Rowan' });
+  assert.equal(click.ok, true, click.error);
+  assert.equal(await page.locator('#st').innerText(), 'Record opened', 'the visible button, not the hidden option');
+  assert.equal((await timed({ expect: 'Saved' })).ok, true, 'a visible copy counts even when a hidden one comes first');
+  const hiddenOnly = await timed({ expect: 'Archived' }, { timeout: 600 });
+  assert.match(hiddenOnly.error, /did not appear/, 'text that is only hidden is not seen');
+});
+
 const fitContract = (platformFit) => ({ site: { root: 'site', routes: [{ path: '/', requiredText: ['Contoso Repairs'] }], platformFit } });
 const caseSlot = `<main><h1>Contoso Repairs</h1>{/* POWERPAGES:AI-SLOT kind=data-summarization */}<p>Track your repair.</p></main>`;
 const planWithPick = '<!doctype html><html lang="en"><head><title>Plan</title></head><body><h1>Plan</h1><p>Repair detail page. Reserved slot for an AI summary card; populated later by /add-ai-webapi.</p></body></html>';

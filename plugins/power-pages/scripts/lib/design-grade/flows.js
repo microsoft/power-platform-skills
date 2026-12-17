@@ -52,26 +52,45 @@ function describe(step) {
   return `${step.action} ${step.action === 'goto' || step.action === 'press' ? step.target : `"${step.target}"`}${v}`;
 }
 
+// Pages often hold hidden copies of visible text (an <option> in a closed dropdown, a collapsed panel), so a step
+// only ever uses an element a person could see.
+const MAX_MATCHES = 25;
+async function firstVisible(loc) {
+  const n = Math.min(await loc.count(), MAX_MATCHES);
+  for (let i = 0; i < n; i++) {
+    const el = loc.nth(i);
+    if (await el.isVisible().catch(() => false)) return el;
+  }
+  return null;
+}
+
 // The first visible control that matches a name: links, buttons, and other clickable roles first, then exact text.
 async function clickable(page, name) {
   const roles = ['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio', 'switch'];
   for (const role of roles) {
-    const loc = page.getByRole(role, { name, exact: true });
-    if (await loc.count()) return loc.first();
+    const hit = await firstVisible(page.getByRole(role, { name, exact: true }));
+    if (hit) return hit;
   }
   for (const role of roles.slice(0, 3)) {
-    const loc = page.getByRole(role, { name });
-    if (await loc.count()) return loc.first();
+    const hit = await firstVisible(page.getByRole(role, { name }));
+    if (hit) return hit;
   }
-  const text = page.getByText(name, { exact: true });
-  return (await text.count()) ? text.first() : null;
+  return firstVisible(page.getByText(name, { exact: true }));
 }
 
 async function field(page, label) {
-  const loc = page.getByLabel(label, { exact: true });
-  if (await loc.count()) return loc.first();
-  const loose = page.getByLabel(label);
-  return (await loose.count()) ? loose.first() : null;
+  return (await firstVisible(page.getByLabel(label, { exact: true }))) || firstVisible(page.getByLabel(label));
+}
+
+// The dropdown option a step names, by its visible text or its value, read at once ({ value }); null when the
+// dropdown has no such option yet.
+async function optionValue(select, wanted) {
+  return select.evaluate((el, w) => {
+    const opts = [...(el.options || [])];
+    const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
+    const hit = opts.find((o) => norm(o.label || o.text) === norm(w)) || opts.find((o) => o.value === w);
+    return hit ? { value: hit.value } : null;
+  }, wanted);
 }
 
 // Runs one step. Returns { ok, error? }. Never throws for a missing control: that is the finding.
@@ -91,20 +110,20 @@ async function runStep(page, step, { baseUrl, timeout = STEP_TIMEOUT_MS } = {}) 
         if (step.action === 'fill') await loc.fill(step.value, { timeout });
         else if (step.action === 'check') await loc.check({ timeout });
         else {
-          try { await loc.selectOption({ label: step.value }, { timeout }); } catch { await loc.selectOption(step.value, { timeout }); }
+          // Options can arrive after the dropdown; wait for the named one, then select it by value with no further wait.
+          const hit = await waitFor(() => optionValue(loc, step.value), timeout);
+          if (!hit) return { ok: false, error: `The "${step.target}" list has no option "${step.value}".` };
+          await loc.selectOption({ value: hit.value }, { timeout });
         }
         return { ok: true };
       }
       case 'press':
         await page.keyboard.press(step.target);
         return { ok: true };
-      case 'expect':
-        try {
-          await page.getByText(step.target).first().waitFor({ state: 'visible', timeout });
-          return { ok: true };
-        } catch {
-          return { ok: false, error: `"${step.target}" did not appear.` };
-        }
+      case 'expect': {
+        const seen = await waitFor(() => firstVisible(page.getByText(step.target)), timeout);
+        return seen ? { ok: true } : { ok: false, error: `"${step.target}" did not appear.` };
+      }
       case 'goto':
         await page.goto(`${baseUrl}${step.target}`, { waitUntil: 'load', timeout: timeout * 3 });
         return { ok: true };
