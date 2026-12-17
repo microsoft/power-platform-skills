@@ -184,10 +184,10 @@ Pick exactly one based on screen count + user role:
 |---|---|
 | **Stack** (Expo Router default) | 1–3 screens, linear flow, or single workflow (e.g., wizard) |
 | **Tabs** | 3–5 top-level destinations all roughly equal in importance |
-| **Drawer** | 5+ destinations, or admin-style apps with deep navigation. See `shared/samples/_layout-drawer.tsx` for file pattern. |
-| **Tabs + Stack** | Tabs at top level, push detail screens onto each tab's stack — most common for CRUD apps |
+| **Drawer** | 5+ destinations, or admin/multi-module apps with deep navigation (supported out of the box via Expo SDK 57's built-in `expo-router/drawer`; see `shared/samples/_layout-drawer.tsx`). |
+| **Tabs + Stack** | Tabs at top level, push detail/form screens onto each tab's stack — great default for 3–5 peer areas |
 
-Default for a typical CRUD app: **Tabs + Stack**.
+Default for multi-area apps: **Tabs + Stack** (or **Drawer** for 5+ top-level areas).
 
 ## Step 2 — List Screens
 
@@ -295,7 +295,7 @@ Keep total screen count tight — under 8 for v0 unless the requirements explici
 
 Every generated signed-in app MUST include a Profile screen and place sign-out there:
 
-- Always add exactly one Profile screen at `/(app)/profile` with file `app/(app)/profile.tsx`.
+- Always add one Profile screen at `/(app)/profile` with file `app/(app)/profile.tsx` (it may live as a bottom tab OR as a pushed screen opened from a compact header avatar/account icon when the bottom tab bar slots are better spent on core domain workflows).
 - The Profile screen must be useful for the app being built, not a sign-out-only screen. Include 2-4 requirement-driven sections such as role/team/site context, assigned territory, default filters, saved preferences, contact/support info, app/environment details, or domain-specific account settings. Pick sections from the app's users and workflow; do not add generic filler.
 - Add a visible `Sign out` button on the Profile screen. The button uses `useAuth().signOut`, asks for confirmation, and returns to `/login` after sign-out.
 - Include the Profile screen in the Screen Map, Navigation Contracts, and Per-Screen Specs on every generated app, even when the user's requirements do not mention profile, account, settings, or sign-out.
@@ -461,7 +461,7 @@ For each screen the user adds, provide this compact shape. Data-related fields g
 - **Domain layout decisions:** (answer the 3 questions above — required)
 - **Row style override** (List screens only, omit if Shared Conventions default applies): one of the row styles from the guide above, not "generic cards"
 - **Hero type override** (Detail screens only, omit if Shared Conventions default applies): one of the hero types from the guide above
-- **Operational pattern** (Home or workflow screens only): one of `home-dashboard`, `assignment-dashboard`, `walkaround-stepper`, `wizard-progress-stepper`, `floating-action-menu`, `scan-geofence-gate`, `severity-filtered-queue`, `dispatch-signoff-queue`, `audit-timeline`. Omit only for normal CRUD/business screens without a dashboard or workflow shape. Use `floating-action-menu` when a screen has 2-5 related quick actions behind one Create/New trigger; list the trigger label, menu item labels/icons, and route/action for each item.
+- **Operational pattern** (Home or workflow screens only): one of `visual-catalog-home`, `home-dashboard`, `assignment-dashboard`, `walkaround-stepper`, `wizard-progress-stepper`, `floating-action-menu`, `scan-geofence-gate`, `severity-filtered-queue`, `dispatch-signoff-queue`, `audit-timeline`. Omit only for normal CRUD/business screens without a dashboard or workflow shape. Use `visual-catalog-home` for retail, boutique, storefront, or product-showcase apps. Use `floating-action-menu` when a screen has 2-5 related quick actions behind one Create/New trigger; list the trigger label, menu item labels/icons, and route/action for each item.
 - **Calendar pattern** (Calendar/schedule/appointment screens only) — REQUIRED when the screen manages appointments, schedules, visits, availability, personal/team/POS calendars, or date-grouped work. Choose one: `month-agenda` (`Calendar` + agenda rows), `expandable-calendar-agenda` (`CalendarProvider` + `ExpandableCalendar` + `AgendaList`), `calendar-list-range` (`CalendarList` for date-range browsing), or `timeline-day-list` (date chip strip + `FlatList` when the app intentionally wants a lightweight schedule without another dependency). For TWEED-like calendar management views, default personal/team/POS calendar screens to `expandable-calendar-agenda` and appointment list screens to `month-agenda`.
 - **Control patterns** (emit only for specialized controls) — use `checkbox-field` for boolean or checklist-like toggles, `numeric-stepper` for bounded plus/minus fields, `line-item-stepper-row` for product/order/cart/inventory rows with inline quantity/count adjustment, `searchable-lookup-sheet` for reference (lookup/ComboBox) fields with many records, `segmented-control` for 2-5 bounded mutually-exclusive options, and `recurrence-rule-editor` for repeating schedules. Include the control-specific contract: checkbox boolean vs multi-select mapping; stepper min/max/step and commit behavior (`local draft until Save/Next` by default); lookup source, search/display fields, and pagination (data-layer form: the referenced entity's `use<Entity>List()` hook and the draft's `<name>Id` field; legacy form: the generated service and its `@odata.bind` key); segmented option source, selected state, optional counts, and option mapping (data-layer form: the contract's literal union; legacy form: the generated option const); recurrence pattern/start/end/date-time/weekday-mask fields, summary text, and validation rules.
 - **Archetype** — one of List / Detail / Form / Auth / Tab-root / Modal-Sheet / Empty-onboarding (see Step 2)
@@ -890,7 +890,7 @@ Build a coverage matrix in memory or scratch, respecting documented user-approve
 exceptions rather than silently restoring intentionally excluded screens:
 
 1. **Features** — every feature listed in the requirements brief MUST map to at least one screen (or to a documented exception in Screen Map notes, or Open Questions in legacy mode). Walk the brief feature-by-feature and confirm.
-2. **Primary entities** — every entity from the data-model architect's `## Data Model` section (legacy form, including data-model-first create) or from the Data Contract (data-layer apps) MUST have at least a List + Detail pair (or a documented exception, e.g. lookup-only entities like `User`, `Site`, `Status`, `Category`).
+2. **Primary entities — only build screens the workflow actually needs** — do NOT generate redundant boilerplate List + Detail + Form CRUD triads for every entity mechanically. Give an entity its own Detail or Form screen only when the user's requirements call for inspecting full fields or editing/creating records; prefer inline cards, quick actions, sheets, or embedded sections when an entity is secondary (e.g., lookup records, reservation items, simple status toggles, or child notes). Every primary entity the user browses or manages should still have a clear path in the screen graph.
 3. **User actions** — every verb in the brief (create, edit, assign, approve, capture, export, …) MUST have a target screen or a Form/Sheet that hosts it. A verb with no host = a missing screen.
 4. **Data Contract** (data-layer apps) — every entity a screen shows and every device action a screen triggers is in the Data Contract, and every Data Contract entity is used by at least one screen. In `phase: specs`, every hook, field, query, and device action a spec names also traces to the locked contract.
 

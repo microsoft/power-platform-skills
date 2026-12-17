@@ -4,6 +4,11 @@ How to customize tokens and themes without breaking Tamagui's defaults.
 
 These examples target Tamagui 2 with Config v5 and the standalone template's customization markers. Keep custom imports and the `customConfig` value between the marker lines so template upgrades preserve them.
 
+For v3, follow [version-matched authoring](tamagui-versioned-authoring.md).
+Preserve these Config v5/custom design values while changing style references
+to bare tokens or semantic Tailwind classes. Do not migrate to Config v6 or
+rewrite customer palettes as a side effect of adding Tailwind.
+
 ## Rule #1 — Extend, don't replace
 
 Pass only the overrides to the native-host factory. It preserves the complete
@@ -126,6 +131,17 @@ Wrap UI:
 ```
 
 ## Customizing space / size
+
+On Tamagui v3 (`@microsoft/power-apps-native-host` `1.0.4+`), leave `tokens`
+owned by `createPowerAppsTamaguiConfig` rather than passing
+`createTokens({ ...defaultConfig.tokens, ... })`: the Host factory merges
+`@tamagui/config/v6` Tailwind/component tokens beneath Config v5 and expects raw
+numbers, so wrapping or replacing `tokens` with a v5-only `createTokens()` call
+strips Tailwind keys and fails `PowerAppsTamaguiConfigOverrides` type checks.
+Import custom brand spacing/size/radius values directly as raw numbers from
+`brand/tokens.ts` (`brandTokens.space.lg`).
+
+For legacy v2 apps that customize `tokens` directly:
 
 ```ts
 const tokens = createTokens({

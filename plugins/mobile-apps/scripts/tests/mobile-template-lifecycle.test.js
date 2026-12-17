@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
@@ -58,6 +58,11 @@ function packageRunner(entry, overrides = {}) {
       });
       fs.mkdirSync(path.join(packageRoot, 'bin'));
       fs.writeFileSync(path.join(packageRoot, 'bin/create.js'), '// synthetic fixture CLI\n');
+      if (overrides.starterHome) {
+        const appGroup = path.join(packageRoot, 'template/app/(app)');
+        fs.mkdirSync(appGroup, { recursive: true });
+        fs.writeFileSync(path.join(appGroup, 'home.tsx'), overrides.starterHome);
+      }
       writeJson(path.join(installRoot, 'package-lock.json'), { packages: {
         [`node_modules/${TEMPLATE}`]: {
           version: entry.template.version, integrity: overrides.integrity || entry.template.integrity,
@@ -357,8 +362,11 @@ test('template acquisition rejects unexpected dependencies before any creation C
 test('acquisition validates integrity before CLI execution and cleans its temporary install', (t) => {
   const target = path.join(directory(t), 'new app with spaces');
   const entry = release();
-  const runner = packageRunner(entry);
+  const starterHome = 'export default function PackagedHome() { return null; }\r\n';
+  const runner = packageRunner(entry, { starterHome });
   const result = acquireTemplate(target, entry.id, { catalog: catalog(entry), ...runner });
+  assert.equal(result.starterHomeSha256, createHash('sha256').update(starterHome).digest('hex'),
+    'the receipt comes from the verified package, not the editable destination or plugin fixture');
   assert.equal(result.installedDependencies, false);
   assert.equal(runner.calls.length, 3);
   assert.deepEqual(runner.calls[0].args, [

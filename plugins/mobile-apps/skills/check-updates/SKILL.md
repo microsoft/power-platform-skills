@@ -140,6 +140,17 @@ Interpret the decision:
 
 ### Preview the entire change before approval
 
+When the reviewed dependency set crosses from Tamagui v2 to v3, also follow
+[version-matched UI migration](../../shared/references/tamagui-versioned-authoring.md#existing-apps).
+The target Host owns its pinned source conversion and transactional validation.
+Review its Tamagui `.rej` findings and proposed patches in the copy, repair
+app-owned API usages, and rerun the full plan. Do not independently install a
+newer codemod, replace Config v5/custom themes, or convert all screens to
+Tailwind. Preserve generated services, auth/offline behavior and customer
+instructions. After the upgrade, inspect the installed styling context again
+before generating or repairing UI. Unknown older native metadata remains a
+blocker rather than permission to infer runtime counters.
+
 1. Inspect the app's installed host documentation and supported CLI. Check for an active/interrupted upgrade journal **under `<working_dir>`**, never the process's unrelated cwd. Stop for documented recovery; do not delete a journal or reset template state.
 2. Show source/target template, host, Expo/RN, Android/iOS runtime requirements/fingerprints, the coupled dependency changes, and required downloads/install scripts. Report Player/base availability separately as verified or unknown; package metadata does not supply binary release evidence. Explain: "I'll test the upgrade and any needed compatibility fixes in a separate copy. Your app will stay unchanged until you approve the final changes." Ask **Test the upgrade in a copy of my app** or **Skip this app upgrade for now** (recommended). This only authorizes local rehearsal and the bounded app-code repairs above, not changes to the original app. Skipping excludes all coupled packages from Steps 3-4.
 3. Capture a private local snapshot of the current app (including dirty/untracked app-owned files, instructions, lockfiles, configuration, permissions and absent-file state). Exclude `.git`, `node_modules`, generated native build output, and logs from the rehearsal copy. Do not follow symlinks outside the project or upload the snapshot. Stop if the copy cannot preserve the app safely. No Git reset/checkout/stash.

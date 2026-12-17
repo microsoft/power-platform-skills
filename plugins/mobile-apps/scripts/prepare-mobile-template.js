@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readProjectRequirements } = require('./lib/mobile-release');
+const { inspectTamaguiSupport, newAppTailwindProblem } = require('./inspect-tamagui-support');
 
 const REQUIRED_FILES = [
   'package.json',
@@ -149,6 +150,19 @@ function updateIdentity(projectRoot, displayName, slug) {
   writeJson(packagePath, packageJson);
 }
 
+function setSamplePreviewMode(projectRoot, enabled) {
+  const appJsonPath = path.join(projectRoot, 'app.json');
+  const appJson = readJson(appJsonPath);
+  appJson.expo = appJson.expo && typeof appJson.expo === 'object' ? appJson.expo : {};
+  appJson.expo.extra = appJson.expo.extra && typeof appJson.expo.extra === 'object' ? appJson.expo.extra : {};
+  appJson.expo.extra.powerappsNative =
+    appJson.expo.extra.powerappsNative && typeof appJson.expo.extra.powerappsNative === 'object'
+      ? appJson.expo.extra.powerappsNative
+      : {};
+  appJson.expo.extra.powerappsNative.samplePreviewMode = Boolean(enabled);
+  writeJson(appJsonPath, appJson);
+}
+
 const WEB_PREVIEW_ENV = 'POWER_APPS_WEB_PREVIEW';
 
 // Inserted at the top of the template's `customizeExpoConfig(config)` hook, the one place the
@@ -239,7 +253,7 @@ function preparationDirectories() {
   return [...directories].sort((a, b) => depth(a) - depth(b) || a.localeCompare(b));
 }
 
-function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES) {
+function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES, stylingFamily = 'v2') {
   for (const directory of HELPER_DIRECTORIES) {
     fs.mkdirSync(path.join(projectRoot, directory), { recursive: true });
   }
@@ -247,7 +261,9 @@ function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES) {
   const copied = [];
   const preserved = [];
   for (const [sampleRelativePath, destinationRelativePath] of files) {
-    const sourcePath = path.join(samplesRoot, sampleRelativePath);
+    const sourcePath = stylingFamily === 'v3' && sampleRelativePath === 'components/index.tsx'
+      ? path.join(samplesRoot, '..', 'v3', 'src', sampleRelativePath)
+      : path.join(samplesRoot, sampleRelativePath);
     const destinationPath = path.join(projectRoot, destinationRelativePath);
     if (!fs.existsSync(sourcePath)) {
       throw new Error(`Shared template helper is missing: ${sourcePath}`);
@@ -636,6 +652,7 @@ function capturePreparationState(projectRoot) {
     throw new Error('Template preparation must not traverse a symlink: project root');
   }
   const relativeFiles = [
+    'app.json',
     'app.config.js',
     'package.json',
     'power.config.json',
@@ -729,6 +746,13 @@ function prepareMobileTemplate(options) {
   }
 
   assertFreshTemplate(projectRoot);
+  const styling = inspectTamaguiSupport(projectRoot);
+  if (options.requireTailwind) {
+    const stylingProblem = newAppTailwindProblem(styling);
+    if (stylingProblem) throw new Error(stylingProblem);
+  } else if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
+    throw new Error(`Restore the reviewed Tamagui dependencies before preparing UI helpers. ${styling.issues.join(' ')}`);
+  }
   const originalState = capturePreparationState(projectRoot);
   let removedPowerConfig;
   let removedLegacyFiles;
@@ -738,15 +762,19 @@ function prepareMobileTemplate(options) {
   let writtenFiles;
   try {
     updateIdentity(projectRoot, options.displayName, options.slug);
-    // The data-model-first order never starts the sample-data web preview, so its app.config.js
-    // stays exactly as the template ships it.
+    // The data-model-first order never starts the sample-data preview, so its app.config.js and
+    // app.json stay as the template ships them (samplePreviewMode defaults to false).
     webPreviewOutput = options.screensFirst ? ensureWebPreviewOutput(projectRoot) : 'not-requested';
+    if (options.screensFirst) {
+      setSamplePreviewMode(projectRoot, true);
+    }
     removedPowerConfig = removeEmptyPowerConfig(projectRoot);
     removedLegacyFiles = removeLegacyExamples(projectRoot);
     sharedFiles = copySharedFiles(
       projectRoot,
       samplesRoot,
       options.screensFirst ? [...SHARED_FILES, ...DATA_LAYER_FILES] : SHARED_FILES,
+      styling.family,
     );
     guidanceFiles = copyMissingGuidance(projectRoot, originalState);
     prepareRootLayout(projectRoot);
@@ -794,6 +822,7 @@ function parseArgs(argv) {
     else if (argument === '--slug') options.slug = argv[++index];
     else if (argument === '--samples-root') options.samplesRoot = argv[++index];
     else if (argument === '--screens-first') options.screensFirst = true;
+    else if (argument === '--require-tailwind') options.requireTailwind = true;
     else throw new Error(`Unknown argument: ${argument}`);
   }
   if (!options.workingDir) throw new Error('--working-dir is required');

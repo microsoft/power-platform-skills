@@ -63,7 +63,7 @@ leaves a plan that explains nothing:
 | `architecture` | Architecture gate (Step 10) | `dataPlatform`, `nativeCapabilities[]` and `connectors[]` as `{ name, reason }` — a bare name cannot be approved or rejected, the reason is the decision |
 | `dataModel` | Data model gate (Step 10) | `connectorOnly` when there are no tables; otherwise `tables[]` with `logicalName`, `displayName`, `status` (`new`/`reused`/`modified`, or the plan's `create`/`reuse`/`extend`), `purpose` (what it holds), **`reason` (why it is created, reused or extended)**, `columns[]` (`logicalName`, `displayName`, `type`, `key: PK\|FK`), `relationships[]` (`relatedTable`, `name`, `cardinality`) |
 | `offline` | Data model gate (Step 10) | `enabled`, `mode`, `tables[]`, `rationale` |
-| `auth` | Step 8.0, or Step 11 when the user skipped it there | `status` |
+| `auth` | Step 11 | `status` |
 | `trust` | Step 13, after capabilities and connectors are wired | `permissions[]` (`name`, `status` as one of the acquisition patterns below, **`detail`: when access is requested and why**), `handles[]`, `notCollected[]`, `battery[]` (`name`, `detail`) |
 
 The ER diagram is **built from `dataModel.tables`**, so populate the structured fields rather
@@ -366,7 +366,7 @@ The preview's screens were built for speed by `preview-screen-builder`, from the
 Now that the specs (Step 9.0) and the design system (Step 9.2) exist, `screen-builder` brings each one to its full Hard Rules and Quality checklist, in place, keeping the layout and behaviour the user approved.
 This runs on every path, `--no-design` included.
 
-Spawn one `mobile-app:screen-builder` per built screen, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once:
+Spawn one `mobile-app:screen-builder` per built screen, in one message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once. Exclude a Home the maker chose to keep or whose replacement approval went stale:
 
 ```
 Spawn agent: mobile-app:screen-builder
@@ -379,6 +379,7 @@ Prompt:
   plan_path: <working_dir>/native-app-plan.md
   data_mode: preview
   spec_source: built
+  styling_context: <inspected Tamagui version and tailwindAvailable: true; preserve the screen's utility classes>
   plugin_root: ${PLUGIN_ROOT}
 
   Follow screen-builder.md's Quality pass; ${PLUGIN_ROOT} in it means plugin_root. Return per
@@ -716,20 +717,19 @@ node "$DOCS" --working-dir '<working_dir>' step --id dataverse --status skipped
 
 ### Step 11 — Auth config
 
-The app registration was chosen at Step 8.0, before the architecture gate approved any connectors, so the phone could sign in at the preview gate.
-This step checks it against what was approved since. Read `msal.clientId` and `msal.tenantId` from `auth.config.json`:
+**Telemetry checkpoint: `configure_native_authentication`**
 
-- **No client ID** (the user skipped at Step 8.0): read [`auth-config.md`](auth-config.md) now and follow it in full, using the approved `## Connectors` section. The "next step" it continues with is Step 12.
-- **A client ID, and `## Connectors` has no non-Dataverse Power Platform connector:** the registration was already checked for everything the app needs. Print `✓ Sign-in was set up at the preview gate.` and continue to Step 12.
-- **A client ID, and `## Connectors` has a non-Dataverse Power Platform connector:** connectors need more permissions than Step 8.0 checked for. Check that one registration with the connector permissions:
+Phase A previewed the app on sample data with `samplePreviewMode: true` in `app.json`.
+Now that the architecture and data sources are approved, configure the Entra ID app registration (`msal.clientId`) using the approved `## Connectors` section (`--include-connectors` when any non-Dataverse Power Platform connector was approved), and reset `samplePreviewMode` to `false` in `app.json` before wiring real Dataverse tables and connectors. The "next step" it continues with is Step 12.
+
+**Shared step:** read [`auth-config.md`](auth-config.md) and follow it in full.
+
+Then disable sample preview mode in `app.json` so Dev Player enforces real MSAL sign-in:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/discover-app-registrations.js" --tenant-id '<msal.tenantId>' --client-id '<msal.clientId>' --include-connectors
+cd -- '<working_dir>' || exit 1
+node -e "const fs=require('fs'),p='./app.json',j=JSON.parse(fs.readFileSync(p,'utf8')); if(j.expo?.extra?.powerappsNative){j.expo.extra.powerappsNative.samplePreviewMode=false; fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');}"
 ```
-
-Then follow "Verify and write the selected client ID" in [`auth-config.md`](auth-config.md) with that result; any discovery failure is permission check `unavailable`.
-While it waits on the user, show it in the plan with `step --id auth --status active --note "Waiting: the app registration needs connector permissions"`, and close it with `--status done` afterwards.
-If the user chooses another registration, follow "Discover and choose an app registration" there with `CONNECTOR_PERMISSION_ARG=--include-connectors`, and tell them a phone already signed in with the old registration signs in again when it reloads.
 
 ### Step 12 — Apply data model
 
@@ -748,6 +748,8 @@ If the user chooses another registration, follow "Discover and choose an app reg
 ### Step 13 — Apply native capabilities
 
 **Telemetry checkpoint: `configure_native_capabilities`**
+
+Any native capability already generated in Phase A (Step 6.2) is reconciled against the approved Step 10 `## Native Capabilities` section (reusing verified wrappers, adding any newly approved capabilities, and removing any declined capability).
 
 **Shared step:** read [`native-capabilities.md`](native-capabilities.md) and follow it in full.
 

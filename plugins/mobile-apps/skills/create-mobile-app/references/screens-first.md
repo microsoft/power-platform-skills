@@ -189,7 +189,7 @@ req() { node -e "process.stdout.write(String(require('./.tmp/requirements.json')
 NAME=$(req appName); SLUG=$(req slug); ENV_ID=$(req environmentId)
 
 # 3.2 Prepare the template
-node "${PLUGIN_ROOT}/scripts/prepare-mobile-template.js" --working-dir . --display-name "$NAME" --slug "$SLUG" --screens-first > .tmp/prepare.json || exit 34
+node "${PLUGIN_ROOT}/scripts/prepare-mobile-template.js" --working-dir . --display-name "$NAME" --slug "$SLUG" --screens-first --require-tailwind > .tmp/prepare.json || exit 34
 
 # 3.3 Initialize
 $PA app init -t MobileApp --display-name "$NAME" --environment-id "$ENV_ID" --non-interactive || exit 35
@@ -309,57 +309,55 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 `render-screen-graph.js` checks routes, params, and the Data Contract, then writes the plan's `## Screens` section from the JSON.
 On `status: "blocked"`, fix every problem it lists in one edit of `screens.json` and rerun the block; address any `warnings`.
 
-Print the navigation pattern, each screen with its purpose, and the Data Contract (each entity with its fields, plus device actions), then ask with `AskUserQuestion`:
+Print the navigation pattern, screen purposes, planned native capabilities (if any), and Data Contract. Apply [Home review](screen-graph.md#review-home-at-the-screen-graph-gate) in this `AskUserQuestion`:
 
 > **Question header:** `Screen graph`
 >
-> **Question body:** "These are the screens I will build and run in the phone in your build plan, and the data each one shows (sample data for now). Approve, or tell me what to change: add or remove screens, rename routes, change what a screen shows."
+> **Question body:** "These are the screens I will build and run in your build plan (and on your phone via QR), along with any `/add-native` device capabilities and sample data. Approve, or tell me what to change."
 >
 > **Options:** `Approve and build the preview` · `Change something` (free text)
 
 On a change request, edit `screens.json` with the user's words, rerun the block above, and present the gate again.
 On approval, go straight to Step 5: its message also ticks `Screen graph approved` in `## Approvals` with the timestamp.
 
-The approval covers the screens and their Data Contract.
-Nothing outside `<working_dir>` changes until the architecture gate.
+The approval covers the screens, their local `/add-native` capabilities, and their Data Contract.
+No Dataverse tables or Power Platform connectors change until Phase B.
 
 ### Step 5 — Write the navigation shell
 
 **Telemetry checkpoint: `wire_app_navigation`**
 
-Layouts and placeholders follow mechanically from the approved graph, so a script writes them.
-Run this in the same message as Step 6.1's spawns: it finishes in a second, long before any builder writes a file.
+Run the scaffold first; Step 6.1 needs its actual list of screens to build.
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' set --section screens --json-file '<working_dir>/.tmp/screens.json' --state approved
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screen-plan --status done --note "Screen graph approved - <n> screens"
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screens --status active --note "Building <n> screens"
-node "${PLUGIN_ROOT}/scripts/scaffold-preview-screens.js" --working-dir '<working_dir>' --screens-file '<working_dir>/.tmp/screens.json'
+set -o pipefail
+home_args=()
+digest='<authorized SHA-256 or keep>'
+if [ "$digest" != keep ]; then home_args=(--replace-home-if-sha256 "$digest"); fi
+node "${PLUGIN_ROOT}/scripts/scaffold-preview-screens.js" --working-dir '<working_dir>' --screens-file '<working_dir>/.tmp/screens.json' "${home_args[@]}" | tee '<working_dir>/.tmp/scaffold.json'
 ```
 
-It writes the outer Tabs layout (or Drawer, in an app that installs `@react-navigation/drawer`) from the template's protected layout, one inner `Stack` per folder with each child's presentation, and a placeholder at every planned screen's **File**, leaving `template (keep)` routes alone.
-It prints one line of JSON:
+The script writes layouts and placeholders, leaving finished screens and `template (keep)` routes alone.
 
-- `status: "ok"`: keep `writtenFiles` for Step 7 and `entry`, the screen the preview opens on, for Step 6.
-  Address any `warnings` it names.
-- `status: "blocked"`: `reason` names what Expo Router cannot serve (a folder without `index.tsx`, a duplicate route, a missing `home.tsx`). Fix `screens.json`, rerun Step 4.2's block, and present the screen graph gate again.
-
-Rerunning it after a graph change rewrites only its own files: a finished screen is never overwritten.
+- `ok`: dispatch only `placeholders`. Use `entry` for Step 6 and `writtenFiles` for Step 7. Surface warnings; if an approved Home replacement was kept, review the changed file, not just its new digest.
+- `blocked`: fix the reported graph problem, rerun Step 4.2, and present the gate again.
 
 ### Step 6 — Build the screens
 
 **Telemetry checkpoint: `build_and_validate_screens`**
 
-One `preview-screen-builder` per planned screen, all at once, with the entry screen first.
-It reads only what one screen needs and builds a correct screen rather than a polished one; Phase B's Step 9.3 brings every screen to `screen-builder`'s full checklist once the design system exists.
-While they build, you write the data layer (6.2); the phone goes live as soon as the entry screen and the data layer are both ready (6.3).
+Build one screen per `preview-screen-builder`, entry first, while writing the data layer (6.2).
+The phone goes live when the entry screen and data layer are ready (6.3). Phase B's Step 9.3 applies the full design checklist.
 
 #### 6.1 — Spawn the builders
 
 **Print before starting:**
 > "→ [Step 6/17] Building <N> screens in parallel, <entry screen> first. Each one appears in the phone in your build plan as soon as it is ready."
 
-Spawn one `mobile-app:preview-screen-builder` per screen the shell gave a placeholder, in the Step 5 message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once with `entry` in the first group; start the next as a slot frees.
+Spawn one `mobile-app:preview-screen-builder` per returned placeholder, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once with `entry` in the first group if scheduled. Clear stale done files only for scheduled builders. Never dispatch a kept file; surface its warning.
 In a host whose `Task` only runs in the foreground, write the data layer (6.2) first, then spawn the builders.
 
 ```
@@ -372,6 +370,7 @@ Prompt:
   target_file: <working_dir>/<file from screens.json>
   screens_file: <working_dir>/.tmp/screens.json
   done_file: <working_dir>/.tmp/built/<screen name, kebab-case>.done
+  styling_context: <inspected Tamagui version and tailwindAvailable: true>
   plugin_root: ${PLUGIN_ROOT}
 
   Build this screen per preview-screen-builder.md. Return per AGENTS.md rule #12.
@@ -389,16 +388,19 @@ Builders spawn no agents of their own; a builder that needs help returns `NEEDS_
 
 **Telemetry checkpoint: `generate_preview_data_layer`**
 
-Write `src/hooks/data/` from the contract in `screens.json`, which you wrote and still hold, in the message right after Step 5's, exactly as [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) (read at Step 3) specifies.
-Its entity module is the complete pattern, so `core.ts` and the hook sources stay closed, and the builders need nothing from you while they run: the first screen is waiting on this write.
+Write `src/hooks/data/` from the contract in `screens.json` right after Step 5, per [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) (read at Step 3); `core.ts` and the hook sources stay closed.
 
-- one entity module per contract entity, with its domain types, its source in a `DATA SOURCE START - preview` block, and its hooks;
-- `device.ts` with one `DEVICE ACTION START - preview <name>` block per contract device action, when the contract lists any;
-- `fixtures/<entity>.ts` with the contract's sample record count, using `daysFromToday` for dates;
-- the `index.ts` barrel.
+- one entity module per contract entity (`DATA SOURCE START - preview` + domain types + hooks);
+- **for every approved native capability in `screens.json` (`capabilities[]` / `deviceActions[]`)**, invoke `/add-native` sequentially (`MOBILE_APP_ORCHESTRATING=1`, `orchestrator: create-mobile-app`, `working_dir: <working_dir>`, `phase: preview`, `approved_scope: <capability + action>`, `--working-dir <working_dir> --capability <name>` — see [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md) for all supported capabilities):
 
-`src/hooks/data/core.ts` came from template preparation; leave it unchanged.
-Hook, type, and device-action names follow the contract exactly, because the builders import them by those names.
+```
+Invoke skill: /add-native
+```
+
+- `device.ts` with one `DEVICE ACTION START - native <capability> <name>` block per wired capability calling `src/native/` on native (falling back to `previewDeviceResult(...)` on `Platform.OS === 'web'`), or `preview <name>` only if deferred/unavailable;
+- `fixtures/<entity>.ts` with sample records using `daysFromToday`, and the `index.ts` barrel.
+
+Leave `src/hooks/data/core.ts` unchanged; match contract names exactly. Keep Dataverse and Power Platform connectors out of Phase A.
 
 Then check your own files:
 
@@ -408,7 +410,7 @@ npx --no-install tsc --noEmit
 node "${PLUGIN_ROOT}/scripts/check-data-layer.js" --project-root '<working_dir>'
 ```
 
-The data layer is done when `tsc` reports no error under `src/hooks/data/` and the checker lists every source and device action as `preview`.
+Done when `tsc` is clean under `src/hooks/data/` and `src/native/`, and the checker passes with every entity as `preview` and every wired device action as `native <capability> <name>`.
 Errors in screen files belong to Step 7: builders may still be writing.
 Once the data layer is done, run 6.3's command at once.
 
@@ -416,12 +418,15 @@ Once the data layer is done, run 6.3's command at once.
 
 **Telemetry checkpoint: `launch_web_preview`**
 
-Wait for the entry screen's builder, then put the app in the phone, in one command:
+Wait only if the entry has a builder, then put the app in the phone:
 
 ```bash
 cd -- '<working_dir>' || exit 1
-for i in $(seq 1 150); do [ -f '.tmp/built/<entry>.done' ] && break; sleep 2; done
-cat '.tmp/built/<entry>.done' || { echo "the entry screen is still building"; exit 1; }
+build_entry=$(node -p "const s=require('./.tmp/scaffold.json'); s.placeholders.includes(s.entry.file)") || exit 1
+if [ "$build_entry" = true ]; then
+  for i in $(seq 1 150); do [ -f '.tmp/built/<entry>.done' ] && break; sleep 2; done
+  cat '.tmp/built/<entry>.done' || { echo "the entry screen is still building"; exit 1; }
+fi
 node "${PLUGIN_ROOT}/scripts/check-web-preview.js" --url "http://localhost:<port>" || exit 1
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' phone --stage live --preview-url "http://localhost:<port>"
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screens --status active --note "<entry screen> is ready - building the rest"
@@ -429,7 +434,7 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 
 `<entry>` is the entry screen's kebab-case name, as in its `done_file`; the file holds the builder's status line.
 On `bundle-error`, fix the module it names and rerun the check before going live; on `unreachable`, read Expo's output and restart it per Step 3.5.
-Then print:
+For a kept Home, report that the existing screen is being previewed, not that a new one was built. Otherwise print:
 
 > "✓ <entry screen> is running in the phone in your build plan, on sample data. The other screens replace their 'Building this screen' placeholders as they finish."
 
@@ -480,27 +485,13 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 
 ### Step 8 — The preview gate
 
-#### 8.0 — Sign-in for the phone
-
-**Telemetry checkpoint: `configure_native_authentication`**
-
-Power Apps Mobile Preview runs the app only once it has an app registration to sign in with.
-`power.config.json` has named an environment since Step 3, and from then on the host shows a "Missing auth client ID" screen in place of the app while `auth.config.json` has no `msal.clientId`.
-So the registration is chosen here, before the QR code, rather than with the rest of the setup after the architecture gate.
-The browser preview needs no registration and is already running, so nothing waits on this but the phone.
-
-Print:
-> "✓ Your app is running in the build plan's phone. To open it on your phone too, it needs the Entra ID app registration it will sign in with: choose one below, or skip and keep using the browser preview."
-
-**Shared step:** read [`auth-config.md`](auth-config.md) and follow it in full.
-
 #### 8.1 — The preview gate
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id preview --status active --note "Preview gate - waiting for you to try the app"
 ```
 
-Put the app on the user's phone too. The dev server from Step 3.5 already serves it there, so this only draws the code; skip it when Step 3.5 fell back to `--localhost`, or when 8.0 left `msal.clientId` empty, because the phone would show only the missing-client-ID screen:
+Put the app on the user's phone right away too — Step 3.2 enabled `expo.extra.powerappsNative.samplePreviewMode: true` in `app.json`, so in Power Apps Mobile Preview tapping Sign in opens Home on sample data without an Entra ID client ID yet (Step 11 sets the flag back to `false` and configures real sign-in before data is wired). The dev server from Step 3.5 already serves it on the local network, so this only draws the code; skip it only when Step 3.5 fell back to `--localhost`:
 
 Run this block only when the app has an installed `node_modules/.bin/qrcode` or
 `qrcode.cmd`; not every published template includes it.
@@ -527,10 +518,9 @@ the file.
 Print:
 
 > "✓ Your app is running in the build plan's phone frame (`docs/create-app-plan.html`), served from `http://localhost:<port>`.
-> It shows sample data and the default theme; your design system and real data come next.
+> It shows sample data and the default theme; your design system, sign-in, and real data come next.
 > Try it right in the phone: move between screens, search, open a record, fill in a form.
-> 📱 To try it on your phone, scan the QR code (above, and under the plan's phone) with Power Apps Mobile Preview on the same network, and sign in with your work account. Confirmation dialogs and the date picker are native controls, so the browser shows a stand-in and your phone shows the real thing.
-> Device features such as the camera return sample results on both until they are wired after you approve the architecture; then they work on your phone as it reloads."
+> 📱 To try it on your phone right now, scan the QR code (above, and under the plan's phone) with Power Apps Mobile Preview on the same network — no sign-in is needed on sample data. Native controls and `/add-native` capabilities run natively on your phone right away; the browser shows a web stand-in where needed."
 
 Leave out the 📱 line when no QR code was drawn. When a reachable native URL is
 available, show it instead and explain that the optional QR image was not generated.

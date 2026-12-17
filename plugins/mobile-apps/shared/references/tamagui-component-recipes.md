@@ -2,6 +2,12 @@
 
 Copy-paste snippets for mobile-app screens.
 
+Read [version-matched authoring](tamagui-versioned-authoring.md) first. The
+style-prop snippets below use v2 spelling. Keep them for v2 apps; use the v3
+examples and installed Tailwind frontend for v3 apps instead of copying
+`$tokens` or legacy conditional props. Existing app-owned primitives stay owned
+by the app and are migrated through the reviewed upgrade workflow.
+
 > **Prefer `src/components/`, `src/hooks/`, `src/utils/`** — the scaffold creates:
 > - `src/components/index.tsx` — UI primitives: `StatusPill`, `StatTile`, `Hero`, `SectionHeader`, `AvatarInitials`, `InfoRow`, `ActionRow`, `Gradient`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `ScreenHeader`, `ModalHeader`, `FormField`, `RowPick`
 > - `src/hooks/` — `useListData`, `useSearchFilter`
@@ -114,13 +120,13 @@ export function StatTile({
 
   return (
     <YStack
-      bg="$color2" rounded="$4" p="$4" gap="$1" flex={1}
+      bg="$color2" rounded="$4" p="$3" gap="$1" flex={1} minW={0}
       {...shadows.sm}
       aria-label={`${label}: ${value}${trend ? ', trend ' + trend : ''}`}
     >
-      <XStack items="center" gap="$2">
+      <XStack items="center" gap="$1.5">
         {iconName && <Ionicons name={iconName} size={14} color={theme.color10.val} />}
-        <Text fontSize="$2" color="$color10" numberOfLines={1}>{label}</Text>
+        <Text fontSize="$2" color="$color10" flex={1} numberOfLines={2}>{label}</Text>
       </XStack>
       <Text fontSize="$8" fontWeight="700" color="$color12">{value}</Text>
       {trend && (

@@ -149,6 +149,8 @@ test('the root layout may import the generated connector schema map', () => {
 
 test('the wired barcode scanner view is the one native import a screen may make', () => {
   assert.equal(classifyImport(resolveSpecifier('@/native/barcodeScanner', 'app/(app)/scan.tsx')), null);
+  assert.equal(classifyImport(resolveSpecifier('@/native/pdfViewer', 'app/(app)/docs/[id].tsx')), null);
+  assert.equal(classifyImport(resolveSpecifier('@/native/penInput', 'app/(app)/sign.tsx')), null);
   assert.equal(classifyImport(resolveSpecifier('@/native/camera', 'app/(app)/scan.tsx')), 'imports-native');
   assert.equal(classifyImport(resolveSpecifier('@/native/barcodeScannerHelpers', 'app/x.tsx')), 'imports-native');
 });
