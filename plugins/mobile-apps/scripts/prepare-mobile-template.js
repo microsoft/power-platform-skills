@@ -150,6 +150,19 @@ function updateIdentity(projectRoot, displayName, slug) {
   writeJson(packagePath, packageJson);
 }
 
+function setSamplePreviewMode(projectRoot, enabled) {
+  const appJsonPath = path.join(projectRoot, 'app.json');
+  const appJson = readJson(appJsonPath);
+  appJson.expo = appJson.expo && typeof appJson.expo === 'object' ? appJson.expo : {};
+  appJson.expo.extra = appJson.expo.extra && typeof appJson.expo.extra === 'object' ? appJson.expo.extra : {};
+  appJson.expo.extra.powerappsNative =
+    appJson.expo.extra.powerappsNative && typeof appJson.expo.extra.powerappsNative === 'object'
+      ? appJson.expo.extra.powerappsNative
+      : {};
+  appJson.expo.extra.powerappsNative.samplePreviewMode = Boolean(enabled);
+  writeJson(appJsonPath, appJson);
+}
+
 const WEB_PREVIEW_ENV = 'POWER_APPS_WEB_PREVIEW';
 
 // Inserted at the top of the template's `customizeExpoConfig(config)` hook, the one place the
@@ -639,6 +652,7 @@ function capturePreparationState(projectRoot) {
     throw new Error('Template preparation must not traverse a symlink: project root');
   }
   const relativeFiles = [
+    'app.json',
     'app.config.js',
     'package.json',
     'power.config.json',
@@ -748,9 +762,12 @@ function prepareMobileTemplate(options) {
   let writtenFiles;
   try {
     updateIdentity(projectRoot, options.displayName, options.slug);
-    // The data-model-first order never starts the sample-data web preview, so its app.config.js
-    // stays exactly as the template ships it.
+    // The data-model-first order never starts the sample-data preview, so its app.config.js and
+    // app.json stay as the template ships them (samplePreviewMode defaults to false).
     webPreviewOutput = options.screensFirst ? ensureWebPreviewOutput(projectRoot) : 'not-requested';
+    if (options.screensFirst) {
+      setSamplePreviewMode(projectRoot, true);
+    }
     removedPowerConfig = removeEmptyPowerConfig(projectRoot);
     removedLegacyFiles = removeLegacyExamples(projectRoot);
     sharedFiles = copySharedFiles(

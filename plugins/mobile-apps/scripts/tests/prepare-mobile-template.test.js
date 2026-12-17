@@ -805,6 +805,9 @@ test('only the screens-first order gets the data layer and the web-preview overr
   assert.doesNotMatch(fs.readFileSync(path.join(dataModelFirst, 'app.config.js'), 'utf8'), new RegExp(WEB_PREVIEW_ENV));
   assert.match(configBefore, /customizeExpoConfig/);
   assert.ok(!fs.existsSync(path.join(dataModelFirst, 'src', 'hooks', 'data')));
+  assert.ok(!plain.writtenFiles.includes('app.json'));
+  const plainAppJson = JSON.parse(fs.readFileSync(path.join(dataModelFirst, 'app.json'), 'utf8'));
+  assert.notEqual(plainAppJson.expo?.extra?.powerappsNative?.samplePreviewMode, true);
 
   // The preview data layer's shared contract sits one folder deeper than the other helpers; the
   // screens built before any data source exists import it, so it is copied with its folder.
@@ -813,8 +816,11 @@ test('only the screens-first order gets the data layer and the web-preview overr
     workingDir: screensFirst, displayName: 'Preview App', slug: 'preview-app', screensFirst: true,
   });
   assert.ok(preview.writtenFiles.includes('src/hooks/data/core.ts'));
+  assert.ok(preview.writtenFiles.includes('app.json'));
   assert.ok(fs.existsSync(path.join(screensFirst, 'src', 'hooks', 'data', 'core.ts')));
   assert.strictEqual(preview.webPreviewOutput, 'added');
+  const previewAppJson = JSON.parse(fs.readFileSync(path.join(screensFirst, 'app.json'), 'utf8'));
+  assert.strictEqual(previewAppJson.expo?.extra?.powerappsNative?.samplePreviewMode, true);
 
   assert.deepStrictEqual(parseArgs(['--working-dir', '.', '--screens-first']).screensFirst, true);
 });
