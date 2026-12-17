@@ -724,7 +724,7 @@ Now that the architecture and data sources are approved, configure the Entra ID 
 
 **Shared step:** read [`auth-config.md`](auth-config.md) and follow it in full.
 
-Then disable sample preview mode in `app.json` so Dev Player removes the Sample Preview banner and enforces MSAL sign-in:
+Then disable sample preview mode in `app.json` so Dev Player enforces real MSAL sign-in:
 
 ```bash
 cd -- '<working_dir>' || exit 1

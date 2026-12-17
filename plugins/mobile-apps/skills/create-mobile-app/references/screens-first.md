@@ -491,7 +491,7 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id preview --status active --note "Preview gate - waiting for you to try the app"
 ```
 
-Put the app on the user's phone right away too — Step 3.2 enabled `expo.extra.powerappsNative.samplePreviewMode: true` in `app.json`, so Power Apps Mobile Preview opens it with a Sample Preview banner and no Entra ID client ID yet (Step 11 sets the flag back to `false` and configures sign-in before real data is wired). The dev server from Step 3.5 already serves it on the local network, so this only draws the code; skip it only when Step 3.5 fell back to `--localhost`:
+Put the app on the user's phone right away too — Step 3.2 enabled `expo.extra.powerappsNative.samplePreviewMode: true` in `app.json`, so in Power Apps Mobile Preview tapping Sign in opens Home on sample data without an Entra ID client ID yet (Step 11 sets the flag back to `false` and configures real sign-in before data is wired). The dev server from Step 3.5 already serves it on the local network, so this only draws the code; skip it only when Step 3.5 fell back to `--localhost`:
 
 Run this block only when the app has an installed `node_modules/.bin/qrcode` or
 `qrcode.cmd`; not every published template includes it.
