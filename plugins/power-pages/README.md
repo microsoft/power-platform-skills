@@ -52,7 +52,7 @@ validation and retains a manual restart fallback when automation is unavailable.
 
 ## Skills
 
-The plugin provides 42 skills: 41 user-invocable skills and one model-only worker.
+The plugin provides 43 skills: 42 user-invocable skills and one model-only worker.
 They cover the full lifecycle of a Power Pages site - scaffolding,
 non-SPA authoring, deployment, data modeling, backend integration, authentication, localization,
 ALM and CI/CD, security review, performance analysis, testing, accessibility, auditing, and platform migrations. Each user-invocable
