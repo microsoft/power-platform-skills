@@ -4,6 +4,8 @@
 // `genpage-upload.js --add-to-sitemap` is the other way a page enters an app, and it must do the same: the SDK titles an entry in its own default, 1033, when it is told
 // nothing, and the upload reported success for an entry the environment's users saw with no title.
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');

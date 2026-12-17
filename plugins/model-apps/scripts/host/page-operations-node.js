@@ -20,7 +20,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { takePorts } = require('../../engine/support/required-ports.js');
-const { backendPort: uploadBackendPort, filesPort: uploadFilesPort } = require('./page-upload-node.js');
+const { backendPort: uploadBackendPort, filesPort: uploadFilesPort, recordArgs } = require('./page-upload-node.js');
 const { pageCommandPorts } = require('./page-command-node.js');
 
 // The time genpage.js gives the backend's removal (its DISPOSE_WAIT_MS): a scanner's handle on the workspace is waited out that long.
@@ -102,9 +102,11 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
   const captured = { fs, path, ...h };
   const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured));
   const members = upload ? Object.keys(uploadBackendPort({})) : Object.keys(pageCommandPorts({}, captured).environment);
+  // The upload's own flags, as the backend port reads them (host/page-upload-node.js recordArgs: a create that places its page is handed its record and `warn`).
+  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId } : null;
   const environment = {};
   for (const member of members) {
-    environment[member] = upload ? (...args) => uploadBackendPort(backend())[member](...args) : (...args) => commandPorts().environment[member](...args);
+    environment[member] = upload ? (...args) => uploadBackendPort(backend(), ...recordArgs(flags, () => require('./page-create-record.js'), warn))[member](...args) : (...args) => commandPorts().environment[member](...args);
   }
   environment.underLease = async (appId, run) => {
     let fence = null;

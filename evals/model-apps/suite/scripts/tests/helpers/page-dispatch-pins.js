@@ -226,7 +226,7 @@ function differences(golden, out) {
   return rows;
 }
 
-module.exports = { CASES, GOLDEN, runAll, readGolden, differences, comparable };
+module.exports = { CASES, GOLDEN, runAll, readGolden, differences, comparable, files };
 
 if (require.main === module) {
   (async () => {

@@ -9,12 +9,10 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 - Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can. The build stops if a table's existing columns are unreadable.
 - **Sample rows need a key:** a unique text alternate key or primary name, no repeated complete alternate key, or the build refuses before writing.
-- **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
+- Commands that stop before changing anything say so. A design document saved just before an account switch reports an unknown outcome.
 - **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
-- **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
-- **Long lists:** Verifying app roles and downloading column details use less memory; results are unchanged.
-- **Downloading an app uses less memory.**
-- **Large apps:** Rebuilding a large app uses less memory.
+- **Custom HTTP clients:** A missing required method (GET, POST, PATCH or DELETE) triggers `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, push reports `PUSH_OUTCOME_UNKNOWN` with that cause. Earlier writes may have succeeded.
+- **Less memory:** Downloading apps, rebuilding large apps and, for long lists, verifying app roles and downloading column details with unchanged results.
 - Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
 - Repairs stop without resending throttled rows if the wait fails.
 - Repairs keep confirmed results if the clock or ID service fails afterward.
@@ -23,6 +21,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - If you edit during or after push preparation, prepare again.
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes record each batch, so an interrupted fix resumes without reapplying.
+- Retrying an interrupted page upload with `--add-to-sitemap` no longer creates a duplicate.
 
 ## [2.30.0]
 

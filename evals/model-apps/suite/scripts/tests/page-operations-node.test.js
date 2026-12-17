@@ -235,3 +235,111 @@ test('the hosted profile refuses both page operations over these ports, with no 
     assert.deepEqual(await ports.settle(), []);
   }
 });
+
+// ── A failed create is answered as the error says, and only a rerun's refusal names a page or a record ────────────────────────────────────
+const { failedCreate } = require('./helpers/page-upload-failure.js');
+const { PLUGIN_ROOT: PLUGIN_ROOT_DIR } = require('./helpers/plugin-root.js');
+const RECORD_HOST = path.join(PLUGIN_ROOT_DIR, 'scripts', 'host', 'page-create-record.js');
+const placedInput = () => ({ appId: APP, addToSitemap: true, appDir: makeTempDir('page-operations-node-') });
+// The app's name for its lease, and a navigation that holds no page (engine/features/pages/page-name-taken.js reads it before a placed create).
+const placedAnswer = (name) => (name === 'appUniqueName' ? UNIQUE : name === 'enumeratePages' ? { ok: true, pages: [] } : null);
+const PROBE = () => Object.assign(new Error('probe'), { outcome: 'unknown', pendingCreate: { outcome: 'nothing' } });
+
+test('a create that fails is answered with its own message and outcome, whatever else the error carries, placed or not', async () => {
+  for (const [what, over] of [['not placed', {}], ['placed', { input: placedInput(), answer: placedAnswer }]]) {
+    process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('page-operations-node-');
+    const { envelope, created } = await failedCreate(PROBE, over);
+    assert.equal(created.length, 1, `${what}: the create was called`);
+    assert.deepEqual(envelope, {
+      ok: false,
+      op: 'page.upload',
+      result: null,
+      warnings: [],
+      error: { code: 'OPERATION_FAILED', message: 'probe', retry: false, outcome: 'unknown', details: { outcome: { error: 'probe', outcome: 'unknown' } } },
+    }, what);
+  }
+});
+
+test('an error that only looks like a refusal - a getter, a copied code, a field of its name - adds nothing to the answer, and no getter of it is read', async () => {
+  let reads = 0;
+  const watched = () => Object.defineProperty(Object.assign(new Error('probe'), { outcome: 'unknown' }), 'pendingCreate', { get() { reads += 1; return { outcome: 'nothing' }; }, enumerable: true });
+  const { outcome } = await failedCreate(watched);
+  assert.deepEqual([outcome, reads], [{ error: 'probe', outcome: 'unknown' }, 0]);
+  for (const [code, fact] of [['page-create-pending', 'existingPageId'], ['page-create-unresolved', 'record']]) {
+    const imitated = Object.assign(new Error('probe'), { code, outcome: 'nothing', [fact]: 'x', pendingCreate: { [fact]: 'x' } });
+    assert.deepEqual((await failedCreate(imitated)).outcome, { error: 'probe', outcome: 'nothing', code }, code);
+  }
+});
+
+test('an upload that does not both create a page and place it never loads the record of a placed create', async () => {
+  const routes = [
+    ['not placed', {}],
+    ['an app, no navigation', { appId: APP, appDir: makeTempDir('page-operations-node-') }],
+    ['a page id, placed', { ...placedInput(), pageId: memory.PAGE }],
+    ['an update of a page id', { appId: APP, appDir: makeTempDir('page-operations-node-'), pageId: memory.PAGE }],
+    ['a turn id', { ...placedInput(), turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }],
+  ];
+  for (const [what, input] of routes) {
+    process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('page-operations-node-');
+    delete require.cache[RECORD_HOST];
+    await failedCreate(PROBE, { input, answer: placedAnswer });
+    assert.equal(require.cache[RECORD_HOST], undefined, what);
+  }
+});
+
+test('a create that places its page loads its record, and the record host\'s refusal names the one fact it holds', async () => {
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('page-operations-node-');
+  delete require.cache[RECORD_HOST];
+  await failedCreate(PROBE, { input: placedInput(), answer: placedAnswer });
+  assert.notEqual(require.cache[RECORD_HOST], undefined, 'the record host is loaded for the create that places its page');
+  const { recoveryRefusal } = require(path.join(PLUGIN_ROOT_DIR, 'engine', 'features', 'pages', 'page-upload.js'));
+  const pending = await failedCreate(recoveryRefusal('the page is there', 'page-create-pending', { existingPageId: memory.PAGE }));
+  assert.deepEqual(pending.outcome, { error: 'the page is there', outcome: 'nothing', existingPageId: memory.PAGE, code: 'page-create-pending' });
+  const stopped = await failedCreate(recoveryRefusal('the record is there', 'page-create-unresolved', { record: 'R' }));
+  assert.deepEqual(stopped.outcome, { error: 'the record is there', outcome: 'nothing', record: 'R', code: 'page-create-unresolved' });
+});
+
+// The backend port page-operations-node.js hands each upload, seen through a fresh load of it over a watched host/page-upload-node.js.
+async function portArguments(t, input) {
+  const uploadNode = require(path.join(PLUGIN_ROOT_DIR, 'scripts', 'host', 'page-upload-node.js'));
+  const operations = path.join(PLUGIN_ROOT_DIR, 'scripts', 'host', 'page-operations-node.js');
+  const calls = [];
+  const real = uploadNode.backendPort;
+  t.mock.method(uploadNode, 'backendPort', (...args) => { calls.push(args); return real(...args); });
+  const loaded = require.cache[operations];
+  delete require.cache[operations];
+  try {
+    const run = await failedCreate(PROBE, { input, answer: placedAnswer });
+    return { ...run, ports: calls.filter((args) => args[0] === run.genpage) };
+  } finally {
+    require.cache[operations] = loaded;
+    t.mock.restoreAll();
+  }
+}
+
+test('the dispatcher hands the backend port of a create that places its page the upload\'s flags, its record and its own warn; every other upload, the backend alone', async (t) => {
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('page-operations-node-');
+  const placed = await portArguments(t, placedInput());
+  assert.ok(placed.ports.length > 0);
+  for (const args of placed.ports) {
+    assert.equal(args.length, 4);
+    assert.equal(args[1]['add-to-sitemap'], true);
+    assert.equal(typeof args[2], 'function');
+    assert.equal(args[3], placed.options[0].warn, 'the warn the backend was made with');
+  }
+  assert.equal('warn' in placed.created[0], false, 'warn is never one of the create\'s own arguments');
+});
+
+test('the dispatcher hands every upload that does not both create and place a page the backend port of the backend alone', async (t) => {
+  for (const [what, input] of [
+    ['not placed', {}],
+    ['an app, no navigation', { appId: APP, appDir: makeTempDir('page-operations-node-') }],
+    ['an update of a page id', { appId: APP, appDir: makeTempDir('page-operations-node-'), pageId: memory.PAGE }],
+    ['a turn id', { ...placedInput(), turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }],
+  ]) {
+    process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('page-operations-node-');
+    const { ports } = await portArguments(t, input);
+    assert.ok(ports.length > 0, what);
+    assert.deepEqual(ports.map((args) => args.length), ports.map(() => 1), what);
+  }
+});

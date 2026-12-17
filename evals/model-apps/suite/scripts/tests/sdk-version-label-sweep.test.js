@@ -63,7 +63,7 @@ const FIXED = [
     why: 'the suite names that key once' },
   { file: 'plugins/model-apps/scripts/_vendor-build/build.js', rule: 'switch', line: 29, text: `const RETIRED_SWITCH = '${SWITCH}';`, count: 1,
     why: 'the build refuses its retired switch in one place' },
-  { file: 'plugins/model-apps/CHANGELOG.md', rule: 'switch', line: 24, count: 1,
+  { file: 'plugins/model-apps/CHANGELOG.md', rule: 'switch', line: 22, count: 1,
     text: `- Internal: the SDK build no longer has a \`${SWITCH}\` switch.`, why: 'the release note that announces the switch is gone' },
   { file: T('vendor-build-check.test.js'), rule: 'switch', line: 579, text: `  for (const args of [['${SWITCH}', '--check'], ['--check', '${SWITCH}']]) {`,
     count: 2, why: 'a negative assertion: the switch, before and after --check' },

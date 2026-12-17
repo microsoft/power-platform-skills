@@ -39,6 +39,9 @@ function tmp() {
 
 // The folder whose .maker-workspace holds the pages lease an upload with --app-id takes: one of this file's own, never the folder the tests run in.
 const LEASE_DIR = tmp();
+// A create placed in an app keeps a record on this machine until the page is placed (host/page-create-record.js): each test keeps its own,
+// in a folder of this file's, so no test runs as the rerun of another's create, and none writes under the real home.
+test.beforeEach(() => { process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = tmp(); });
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '9f1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d'; // the page the environment already holds, placed in APP
@@ -613,8 +616,9 @@ test('main forwards every option to the backend, by value: the checked bytes, th
   assert.strictEqual(r.ok, true, `expected success, got ${JSON.stringify(r.payload)}`);
   assert.strictEqual(envSeen, ENV, 'the backend is made for the environment that was named');
 
-  // EXACT values, distinct enough that a dropped option or a swap cannot pass.
-  const [args] = only(genpage, 'create');
+  // EXACT values, distinct enough that a dropped option or a swap cannot pass - and the create's record kept before it sends (beforeSend).
+  const [{ beforeSend, ...args }] = only(genpage, 'create');
+  assert.strictEqual(typeof beforeSend, 'function', 'a create placed in the app keeps its record before anything is sent');
   assert.deepStrictEqual(args, {
     source: TEXT, name: 'NamedPage', prompt: 'the approved prompt', agentMessage: 'msg', dataSources: 'account,contact', model: 'MODEL-9',
     connectorBindings: connectors, actionBindings: actions,

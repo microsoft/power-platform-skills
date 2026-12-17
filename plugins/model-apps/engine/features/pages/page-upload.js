@@ -1,18 +1,14 @@
 'use strict';
-// The page upload of scripts/genpage-upload.js - one generative page created, updated or completed, published unless it is a draft,
-// placed in an app's navigation when asked, and added to a solution - as rules over two ports (engine/contract/page-upload-ports.js):
-// `environment`, the page backend the command line made, and `files`, the maker's disk with the stores kept on it (the base marker beside
-// the code file, the app folder's turn records). What the upload does, flag by flag, and why, is said in the command line's header.
-//
+// The page upload of scripts/genpage-upload.js - one generative page created, updated or completed, published unless it is a draft, placed in an app's navigation when asked, and added
+// to a solution - as rules over two ports (engine/contract/page-upload-ports.js): `environment`, the page backend the command line made, and `files`, the maker's disk with the stores
+// kept on it (the base marker beside the code file, the app folder's turn records). What the upload does, flag by flag, and why, is said in the command line's header.
 // Two phases, each taking exactly its own members, once, before its first effect (the first is page-upload-checks.js, re-exported here):
-//   prepareUpload(flags, ports)  every check of the flags, the files and what the run is (a create, an update, a create its turn resumes, or
-//                                the completion of a page an earlier run left unfinished), before the environment is asked anything. It
-//                                answers `{ refused: payload }` - the printed refusal, nothing sent - or `{ prepared }`.
-//   runUpload(prepared, ports)   under the app's pages lease when there is an app: what the run is, read again under a turn, then the
-//                                update's guards, the write, the base marker, the placement and the solution. It answers `{ ok, payload }`,
-//                                what to print; a throw is the command line's to report.
-// What the command line keeps is its own: the arguments' parsing, the backend's construction and removal, the managed write fence and the
-// pages lease (local files of the app's workspace), the throttle's warnings on stderr, telemetry and the printing.
+//   prepareUpload(flags, ports)  every check of the flags, the files and what the run is (a create, an update, a create its turn resumes, or the completion of a page an earlier run
+//                                left unfinished), before the environment is asked anything. It answers `{ refused: payload }` - the printed refusal, nothing sent - or `{ prepared }`.
+//   runUpload(prepared, ports)   under the app's pages lease when there is an app: what the run is, read again under a turn, then the update's guards, the write, the base marker,
+//                                the placement and the solution. It answers `{ ok, payload }`, what to print; a throw is the command line's to report.
+// What the command line keeps is its own: the arguments' parsing, the backend's construction and removal, the managed write fence and the pages lease (local files of the app's
+// workspace), the throttle's warnings on stderr, telemetry and the printing.
 const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
 const { dataSourcesOf } = require('./content.js');
@@ -21,10 +17,9 @@ const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
 const { prepareUpload, beginUpload, finishUpload, uploadAppId, classifyRun, completionMarker, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS } = require('./page-upload-checks.js');
 
-// Reads the deployed page once, for the update's guards: the base-marker comparison needs its source, and the Griffel check
-// compares a file with it. It never rejects - a page that cannot be read is `deployedError`, and one that is not there says
-// so (`notFound`), so the caller reaches its verdicts in its own order. `page` is the SDK's projection of the page (its
-// `dataSources` are what an upload that names none leaves in place).
+// Reads the deployed page once, for the update's guards: the base-marker comparison needs its source, and the Griffel check compares a file with it. It never rejects - a page that
+// cannot be read is `deployedError`, and one that is not there says so (`notFound`), so the caller reaches its verdicts in its own order. `page` is the SDK's projection of the page
+// (its `dataSources` are what an upload that names none leaves in place).
 async function probeDeployedPage(genpage, pageId) {
   try {
     const page = await genpage.read(pageId);
@@ -34,17 +29,11 @@ async function probeDeployedPage(genpage, pageId) {
   }
 }
 
-// After a successful upload, record the hash of the file we sent. A readback whose hash equals
-// that file (a BOM and a final CRLF are not a difference) confirms the service stored it:
-// source 'upload'. A readback that differs must not become the trusted deployed hash - a save
-// can land between the upload and the readback, and recording it would make the next update
-// treat someone else's page as our base. Record the uploaded hash as 'upload-unverified', with
-// the line delta, so the next update refuses deployed-changed until genpage-base.js check. A
-// failed readback is the same unverified marker. The whole step is best-effort: the upload
-// already succeeded, and a throw here would report that create as a failure without a page id,
-// so a retry could create a second page. A failed marker write deletes any previous marker: a
-// stale base is worse than no base. Answers the marker it wrote, or null when it wrote none.
-//
+// After a successful upload, record the hash of the file we sent. A readback whose hash equals that file (a BOM and a final CRLF are not a difference) confirms the service stored it:
+// source 'upload'. A readback that differs must not become the trusted deployed hash - a save can land between the upload and the readback, and recording it would make the next update
+// treat someone else's page as our base. Record the uploaded hash as 'upload-unverified', with the line delta, so the next update refuses deployed-changed until genpage-base.js check.
+// A failed readback is the same unverified marker. The whole step is best-effort: the upload already succeeded, and a throw here would report that create as a failure without a page
+// id, so a retry could create a second page. A failed marker write deletes any previous marker: a stale base is worse than no base. Answers the marker it wrote, or null when it wrote none.
 // `unfinished` marks a page this upload CREATED and has not finished: it is recorded with the marker (host/genpage-base.js) so that naming the page again completes it
 // (completionMarker) - and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
 async function recordObservedBase(args) {
@@ -95,8 +84,7 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
     return base.writeMarker(codeFile, {
       version: 1,
       pageId,
-      // No app for a page created without one: the marker then records the page alone, and the first update that names
-      // the app the page was placed in goes ahead on it (host/genpage-base.js compareWithMarker) and records the app.
+      // No app for a page created without one: the marker then records the page alone, and the first update that names the app the page was placed in goes ahead on it (host/genpage-base.js compareWithMarker) and records the app.
       ...(flags['app-id'] ? { appId: flags['app-id'] } : {}),
       deployedSha256,
       localSha256,
@@ -580,17 +568,29 @@ async function deploy(context) {
       ...(warnings.length ? { warnings } : {}),
     });
   } catch (e) {
-    // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code.
-    // The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
+    // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
     return done(false, {
       error: e && e.message ? e.message : String(e),
       ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
-      ...(e && e.outcome ? { outcome: e.outcome } : {}),
+      ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),
       ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),
       ...(written && written.turn ? { turn: written.turn } : turnId ? { turnId } : {}),
     });
   }
 }
 
-module.exports = { prepareUpload, beginUpload, finishUpload, classifyRun, runUpload, takeRunPorts, deployUpload, uploadAppId, uploadCompletion, textInput, linkProblemText, beforeDeployCode, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };
+// A rerun's refusal of a recorded create (scripts/host/page-create-record.js): `outcome: 'nothing'` and one fact, `existingPageId` or `record`, in a private field read only by deploy's report of a failure (`#facts in e` reads no getter and no Proxy trap), so no other error - whatever it carries - can add an output field or change one.
+const REFUSAL_FACT = Object.freeze({ __proto__: null, 'page-create-pending': 'existingPageId', 'page-create-unresolved': 'record' });
+class RecoveryRefusal extends Error {
+  #facts; constructor(message, code, facts) {
+    const key = typeof code === 'string' ? REFUSAL_FACT[code] : undefined;
+    const d = key && facts !== null && typeof facts === 'object' && Reflect.ownKeys(facts).length === 1 ? Object.getOwnPropertyDescriptor(facts, key) : undefined;
+    if (typeof message !== 'string' || !d || !('value' in d) || typeof d.value !== 'string') throw new TypeError(`recoveryRefusal: ${key ? `${code} takes one string ${key}` : 'not a refusal of a recorded create'}`);
+    super(message); this.#facts = Object.freeze({ [key]: d.value }); this.code = code; this.outcome = 'nothing';
+  }
+  static factsOf(e) { return e !== null && typeof e === 'object' && #facts in e ? e.#facts : null; }
+}
+function recoveryRefusal(message, code, facts) { return new RecoveryRefusal(message, code, facts); }
+
+module.exports = { prepareUpload, beginUpload, finishUpload, classifyRun, runUpload, takeRunPorts, deployUpload, uploadAppId, uploadCompletion, textInput, linkProblemText, beforeDeployCode, recoveryRefusal, KNOWN, NEED_VALUE, USAGE, KIND_REFUSALS };

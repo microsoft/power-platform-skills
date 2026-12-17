@@ -1,0 +1,401 @@
+'use strict'; // @test area=genpage layer=root kind=behaviour
+// A placed create (--add-to-sitemap, no --page-id, no --turn-id) that sent its page and then lost the answer, or was stopped before the
+// page reached the app's navigation, left a page the navigation does not show. Run again, the same command made a SECOND page under the
+// same title: the navigation check (genpage-upload-name-taken.test.js) reads only what is placed. So the create keeps a record on this
+// machine, made before its page is sent and kept until the page is placed, and a rerun that finds one reads that page by its id, drafts
+// included: still named so, the rerun is refused and names it; gone, renamed or unreadable, it stops and says where the record is. Both
+// ways in run here, through the REAL vendored SDK over the fake page tables: genpage-upload.js's main and the one-process dispatcher's
+// page.upload. What a create that is not one of these still does — the throttled resend under the id the create minted, the navigation
+// refusal first, a create that places nothing — is held too.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir, ownConfigDir } = require('./helpers/temp-dirs.js');
+const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
+const { runPageLine, nodeHands } = require('../../../../../plugins/model-apps/scripts/host/page-operations-node.js');
+const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
+
+// The records live under the config folder: this file's own, never the real home's.
+const CONFIG = ownConfigDir();
+const RECORDS = path.join(CONFIG, 'model-apps', 'page-create');
+const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Stock</div>; }\n";
+const EDITED = "import * as React from 'react';\nexport default function Page() { return <div>Stock, edited</div>; }\n";
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const SERVICE_PROTECTION = { error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } };
+const PAGE_WRITES = ['POST /$batch', 'POST /PublishXml', 'PATCH /sitemaps(#)', 'POST /PublishXml'];
+
+// An app whose navigation holds one page, "Existing" (helpers/fake-genpage-server.js appTransport). `trace` is every request, as
+// `METHOD /route` with each id `#` and the query dropped. `fault` (set by a test) is { at, kind } for the at-th write: 'lost' carries the
+// write out and loses its answer; 'stop' carries it out and never answers, as a run killed right after it was sent (`stopped` resolves
+// then); 'fail' does not carry it out and answers `status` (500 by default). `unavailable` is a pattern of the requests answered 503.
+// `beforeWrite(n, line)` (set by a test) runs as the n-th write is about to be handled; `onRead(url, answer)` answers a read in place of
+// the fake tables' `answer`. `told` is what the dispatcher's upload said on its onWarning, in order.
+function environment() {
+  const server = new FakeGenPageServer();
+  server.seedPage(APP_EXISTING_PAGE_ID, { name: 'Existing' });
+  const app = appTransport(server);
+  const trace = [];
+  const env = { server, app, trace, unavailable: null, fault: null, slept: [], told: [], beforeWrite: null, onRead: null };
+  let writes = 0;
+  let stop;
+  env.stopped = new Promise((resolve) => { stop = resolve; });
+  const http = {};
+  for (const [verb, send] of Object.entries(app.http)) {
+    http[verb] = (url, ...rest) => {
+      const line = `${verb.replace(/Raw$/, '').toUpperCase()} ${new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '').replace(GUID, '#')}`;
+      trace.push(line);
+      if (env.unavailable && env.unavailable.test(line)) return Promise.resolve({ status: 503, headers: {}, body: { error: { message: 'unavailable' } } });
+      if (line.startsWith('GET ')) return env.onRead ? Promise.resolve(send(url, ...rest)).then((answer) => env.onRead(url, answer)) : send(url, ...rest);
+      writes += 1;
+      if (env.beforeWrite) env.beforeWrite(writes, line);
+      const fault = env.fault && env.fault.at === writes ? env.fault : null;
+      if (!fault) return send(url, ...rest);
+      if (fault.kind === 'fail') return Promise.resolve({ status: fault.status || 500, headers: {}, body: { error: { message: 'injected' } } });
+      if (fault.kind === 'lost') return Promise.resolve(send(url, ...rest)).then(() => Promise.reject(new Error('Request failed: socket hang up')));
+      return Promise.resolve(send(url, ...rest)).then(() => { stop(); return new Promise(() => {}); });
+    };
+  }
+  env.http = http;
+  env.makeBackend = () => makeGenpageSdk(INSTANCE, { httpClient: http, sleep: async (ms) => { env.slept.push(ms); }, random: () => 0 });
+  env.writes = () => trace.filter((line) => !line.startsWith('GET '));
+  // The pages this create's runs made: every page but the app's own.
+  env.made = () => [...server.state.projects.keys()].filter((id) => id !== APP_EXISTING_PAGE_ID);
+  env.held = () => ({ xml: app.state.xml, publishedXml: app.state.publishedXml, appWrites: app.state.writes.length, publishes: app.state.publishAttempts, pages: server.state.projects.size, pageWrites: server.writes().length });
+  return env;
+}
+
+function codeFile(text = SOURCE) {
+  const file = path.join(makeTempDir('gp-rerun-'), 'page.tsx');
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+// The two ways in. Each answers what the command line prints: { ok, ...payload }.
+const INGRESSES = {
+  'genpage-upload.js': async (env, file, { name = 'Overview', extra = [], appDir, envUrl = INSTANCE }) => uploadMain(
+    ['--env', envUrl, '--app-id', APP_ID, '--code-file', file, ...(name === null ? [] : ['--name', name]), '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap', ...extra],
+    { appDir, emit: (ok, payload) => ({ ok, ...payload }), makeGenpageSdk: env.makeBackend },
+  ),
+  'page.upload': async (env, file, { name = 'Overview', input = {}, appDir, envUrl = INSTANCE }) => {
+    const hands = { ...nodeHands(), makeGenpageSdk: env.makeBackend, nodeTransport: () => ({}), stderr: () => {} };
+    const envelope = await runPageLine({ op: 'page.upload', input: { env: envUrl, appId: APP_ID, codeFile: file, ...(name === null ? {} : { name }), prompt: 'p', agentMessage: 'm', addToSitemap: true, appDir, ...input }, env: envUrl }, { onWarning: (w) => env.told.push(w) }, hands);
+    return envelope.ok ? { ok: true, ...envelope.result } : { ok: false, ...((envelope.error && envelope.error.details && envelope.error.details.outcome) || { code: envelope.error && envelope.error.code }) };
+  },
+};
+const OPTION = { 'genpage-upload.js': { extra: ['--draft'] }, 'page.upload': { input: { draft: true } } };
+// Another table for the page, and another model: options the record keeps, never part of what names it.
+const TABLES = { 'genpage-upload.js': { extra: ['--data-sources', 'account'] }, 'page.upload': { input: { dataSources: 'account' } } };
+const MODEL = { 'genpage-upload.js': { extra: ['--model', 'other-model'] }, 'page.upload': { input: { model: 'other-model' } } };
+
+// The first run, faulted, then the same command again over what it left. A stopped first run never settles: its lease is held by
+// this process, so the rerun works in another folder, as a rerun after a kill finds the dead run's lease and takes it.
+async function firstThenRerun(ingress, env, fault, { first = {}, rerun = {}, between } = {}) {
+  const file = first.file || codeFile();
+  env.fault = fault;
+  const run = INGRESSES[ingress](env, file, { appDir: makeTempDir('gp-rerun-app-'), ...first });
+  const firstOut = fault.kind === 'stop' ? await Promise.race([run, env.stopped.then(() => null)]) : await run;
+  env.fault = null;
+  if (between) await between(file);
+  const made = env.made();
+  const marker = readMarker(file);
+  const before = env.held();
+  env.trace.length = 0;
+  const second = await INGRESSES[ingress](env, rerun.file || file, { appDir: makeTempDir('gp-rerun-app-'), ...rerun });
+  return { firstOut, second, made, marker, file, before };
+}
+
+const records = () => (fs.existsSync(RECORDS) ? fs.readdirSync(RECORDS) : []);
+const clearRecords = () => fs.rmSync(RECORDS, { recursive: true, force: true });
+
+function assertRefusedNaming(result, pageId, what) {
+  const { second, made, marker, file, before } = result;
+  assert.strictEqual(made.length, 1, `${what}: the first run made one page`);
+  assert.strictEqual(second.ok, false, `${what}: ${JSON.stringify(second)}`);
+  assert.strictEqual(second.code, 'page-create-pending', `${what}: ${JSON.stringify(second)}`);
+  assert.strictEqual(second.outcome, 'nothing', what);
+  assert.strictEqual(second.existingPageId, pageId, `${what}: the page the first run made is named`);
+  assert.ok(!('pageId' in second), `${what}: no page id of its own — the rerun wrote no page`);
+  assert.ok(second.error.includes(pageId), `${what}: the message names the page: ${second.error}`);
+  assert.deepStrictEqual(result.trace.filter((line) => !line.startsWith('GET ')), [], `${what}: no second $batch, placement, publish or solution add`);
+  assert.deepStrictEqual(result.env.held(), before, `${what}: the environment is as the first run left it`);
+  assert.deepStrictEqual(result.env.made(), made, `${what}: still one page of this create`);
+  assert.deepStrictEqual(readMarker(file), marker, `${what}: the base marker is not replaced`);
+}
+
+for (const ingress of Object.keys(INGRESSES)) {
+  // The page's change set sent and its answer lost; the run stopped right after it was sent; and right after its publish.
+  for (const fault of [{ at: 1, kind: 'lost' }, { at: 1, kind: 'stop' }, { at: 2, kind: 'stop' }]) {
+    test(`${ingress}: a placed create rerun after its page was sent (${fault.kind} at write ${fault.at}) is refused and names that page — no second page`, async () => {
+      clearRecords();
+      const env = environment();
+      const result = await firstThenRerun(ingress, env, fault);
+      assertRefusedNaming({ ...result, trace: env.trace, env }, result.made[0], `${ingress} ${fault.kind}@${fault.at}`);
+      assert.strictEqual(records().length, 1, 'the record of the unfinished create is kept');
+    });
+  }
+
+  test(`${ingress}: edited source, a changed option, a draft and the name in another case are refused alike after a lost answer`, async () => {
+    const variants = [
+      ['edited source', { between: (file) => fs.writeFileSync(file, EDITED) }],
+      ['changed option', { rerun: OPTION[ingress] }],
+      ['the name spaced and in capitals', { rerun: { name: '  OVERVIEW ' } }],
+      ['a draft first run', { first: OPTION[ingress] }],
+      ['other tables', { rerun: TABLES[ingress] }],
+      ['another model', { rerun: MODEL[ingress] }],
+      ['no name first, the default name spelled out after', { first: { name: null }, rerun: { name: 'GENERATIVE page ' } }],
+      ['the environment typed in capitals with a slash', { rerun: { envUrl: `${INSTANCE.toUpperCase()}/` } }],
+    ];
+    for (const [what, how] of variants) {
+      clearRecords();
+      const env = environment();
+      const result = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, how);
+      assertRefusedNaming({ ...result, trace: env.trace, env }, result.made[0], `${ingress} ${what}`);
+    }
+  });
+
+  test(`${ingress}: a rerun that cannot confirm the recorded page — gone, renamed, or unreadable — stops, names the record, and sends nothing`, async () => {
+    const variants = [
+      ['gone', (env) => { env.server.state.projects.delete(env.made()[0]); }],
+      ['renamed', (env) => { env.server.state.projects.get(env.made()[0]).name = 'Something else'; }],
+      ['unreadable', (env) => { env.unavailable = /^GET \/uxagentprojects/; }],
+    ];
+    for (const [what, change] of variants) {
+      clearRecords();
+      const env = environment();
+      const result = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { between: () => change(env) });
+      const { second } = result;
+      const [record] = records();
+      assert.strictEqual(second.ok, false, `${what}: ${JSON.stringify(second)}`);
+      assert.strictEqual(second.code, 'page-create-unresolved', `${what}: ${JSON.stringify(second)}`);
+      assert.strictEqual(second.outcome, 'nothing', what);
+      assert.ok(record, `${what}: the record is kept`);
+      assert.strictEqual(second.record, path.join(RECORDS, record), `${what}: the record is named by its path`);
+      assert.ok(second.error.includes(path.join(RECORDS, record)), `${what}: ${second.error}`);
+      assert.match(second.error, /Check the environment before clearing this record\. To create a different page, give it another name/, what);
+      assert.deepStrictEqual(env.writes(), [], `${what}: nothing was sent`);
+    }
+  });
+
+  test(`${ingress}: a rerun whose recorded page is read back as another page under the same title stops, names the record, and sends nothing`, async () => {
+    clearRecords();
+    const env = environment();
+    const other = '5f0c3a1e-8b7d-4c2a-9e6f-1a2b3c4d5e6f';
+    let pageId;
+    let asked = 0;
+    const result = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, {
+      between: () => {
+        [pageId] = env.made();
+        // The page's own row, read by the id the record holds, answered as another page's row: the same title, another id.
+        env.onRead = (url, answer) => {
+          if (!new URL(url).pathname.toLowerCase().endsWith(`/uxagentprojects(${pageId})`) || !answer || !answer.body) return answer;
+          asked += 1;
+          return { ...answer, body: { ...answer.body, uxagentprojectid: other } };
+        };
+      },
+    });
+    const [record] = records();
+    const file = path.join(RECORDS, record);
+    assert.strictEqual(asked, 1, 'the recorded id is the one read');
+    assert.deepStrictEqual(result.second, {
+      ok: false,
+      error: `nothing was written: an earlier run of this create sent page ${pageId} and did not place it, and that page is no longer named "Overview". `
+        + `The record of the earlier run is ${file}. Check the environment before clearing this record. To create a different page, give it another name.`,
+      outcome: 'nothing',
+      record: file,
+      code: 'page-create-unresolved',
+    });
+    assert.deepStrictEqual(env.writes(), [], 'nothing was sent');
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).pageId, pageId, 'the record is kept as it was');
+    assert.deepStrictEqual(readMarker(result.file), result.marker, 'the base marker is not replaced');
+    assert.deepStrictEqual(env.made(), [pageId], 'still one page of this create');
+  });
+
+  test(`${ingress}: a record this run made that was replaced is kept and said once - in the placed page's warnings, or beside a failure that stands`, async (t) => {
+    // The record put back as another file holding the same bytes, as the n-th write is about to be sent.
+    const swapAt = (env, n) => {
+      env.beforeWrite = (at) => {
+        if (at !== n) return;
+        const file = path.join(RECORDS, records()[0]);
+        const bytes = fs.readFileSync(file);
+        fs.unlinkSync(file);
+        fs.writeFileSync(file, bytes);
+        env.kept = { file, bytes };
+      };
+    };
+    const said = (file) => `removal of this run's record could not be confirmed (EREPLACED). The expected record path is ${file}. Check the environment before clearing this record. To create a different page, give it another name.`;
+    for (const [what, swap, fault] of [
+      ['placed', 3, null],
+      ['saved, not published', 3, { at: 4, kind: 'fail' }],
+      ['a create that wrote nothing', 1, { at: 1, kind: 'fail', status: 400 }],
+    ]) {
+      clearRecords();
+      const control = environment();
+      control.fault = fault;
+      const expected = await INGRESSES[ingress](control, codeFile(), { appDir: makeTempDir('gp-rerun-app-') });
+      clearRecords();
+      const env = environment();
+      env.fault = fault;
+      swapAt(env, swap);
+      const stderr = [];
+      t.mock.method(process.stderr, 'write', (chunk) => { stderr.push(String(chunk)); return true; });
+      let out;
+      try {
+        out = await INGRESSES[ingress](env, codeFile(), { appDir: makeTempDir('gp-rerun-app-') });
+      } finally {
+        t.mock.restoreAll();
+      }
+      const message = said(env.kept.file);
+      const toldOn = ingress === 'page.upload' ? env.told : stderr.filter((line) => line.startsWith('WARNING: ')).map((line) => line.slice('WARNING: '.length, -1));
+      assert.deepStrictEqual([out.ok, out.code, out.outcome], [expected.ok, expected.code, expected.outcome], `${what}: the run ends as it ends with its record removed`);
+      if (fault) {
+        assert.deepStrictEqual(toldOn.filter((w) => w === message), [message], `${what}: said once beside the failure`);
+      } else {
+        assert.deepStrictEqual((out.warnings || []).filter((w) => w === message), [message], `${what}: said once, in the placed page's warnings`);
+        assert.deepStrictEqual(toldOn.filter((w) => w === message), [], `${what}: and nowhere else`);
+      }
+      if (ingress === 'page.upload') assert.deepStrictEqual(stderr.filter((line) => line.includes(message)), [], `${what}: one channel only`);
+      assert.deepStrictEqual(fs.readFileSync(env.kept.file), env.kept.bytes, `${what}: the file is kept, byte for byte`);
+    }
+  });
+
+  test(`${ingress}: a fresh placed create throttled on its change set waits and resends under the id it minted, and leaves no record`, async () => {
+    clearRecords();
+    const env = environment();
+    env.server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '9' }, body: SERVICE_PROTECTION } : undefined);
+    const out = await INGRESSES[ingress](env, codeFile(), { appDir: makeTempDir('gp-rerun-app-') });
+    assert.strictEqual(out.ok, true, JSON.stringify(out));
+    assert.deepStrictEqual(env.slept, [9000], 'the Retry-After the platform gave');
+    assert.deepStrictEqual(env.writes(), ['POST /$batch', ...PAGE_WRITES], 'the change set twice, then what a placed create always sends');
+    assert.deepStrictEqual(env.made(), [out.pageId], 'one page, under the id the create minted');
+    assert.deepStrictEqual(records(), [], 'a placed create leaves no record');
+  });
+
+  test(`${ingress}: the navigation refusal comes first: a rerun after the placement was written is refused for the title, as before`, async () => {
+    for (const [what, first, rerun] of [
+      ['the same name', {}, {}],
+      ['the name spaced and in capitals', {}, { name: '  OVERVIEW ' }],
+      ['the default name both times', { name: null }, { name: null }],
+    ]) {
+      clearRecords();
+      const env = environment();
+      const result = await firstThenRerun(ingress, env, { at: 3, kind: 'lost' }, { first, rerun });
+      assert.strictEqual(result.second.code, 'page-name-taken', `${what}: ${JSON.stringify(result.second)}`);
+      assert.strictEqual(result.second.existingPageId, result.made[0], what);
+      assert.deepStrictEqual(env.writes(), [], what);
+      // The placement's answer was lost, so whether the page reached the navigation was not known to the first run: its record stays.
+      assert.strictEqual(records().length, 1, `${what}: a placement whose answer was lost keeps the record`);
+    }
+  });
+
+  test(`${ingress}: a placement saved and then not published still retires the record; a create that wrote nothing retires it too`, async () => {
+    clearRecords();
+    const env = environment();
+    env.fault = { at: 4, kind: 'fail' };
+    const placed = await INGRESSES[ingress](env, codeFile(), { appDir: makeTempDir('gp-rerun-app-') });
+    assert.strictEqual(placed.ok, false, JSON.stringify(placed));
+    assert.ok(env.app.state.xml.includes(env.made()[0]), 'the page is in the saved navigation');
+    assert.deepStrictEqual(records(), [], 'its record is gone: the navigation now refuses a rerun for the title');
+
+    const refused = environment();
+    refused.fault = { at: 1, kind: 'fail', status: 400 };
+    const nothing = await INGRESSES[ingress](refused, codeFile(), { appDir: makeTempDir('gp-rerun-app-') });
+    assert.strictEqual(nothing.ok, false, JSON.stringify(nothing));
+    assert.deepStrictEqual(refused.made(), [], 'the change set was refused: no page');
+    assert.deepStrictEqual(records(), [], 'a create that proved it wrote nothing leaves no record');
+  });
+
+  test(`${ingress}: a record of one create never stops another title, another app's create or another environment's`, async () => {
+    for (const [what, rerun] of [
+      ['another title', { name: 'Overview two' }],
+      ['another environment', { envUrl: 'https://fabrikam.crm.dynamics.com' }],
+    ]) {
+      clearRecords();
+      const env = environment();
+      const result = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { rerun });
+      assert.strictEqual(result.second.ok, true, `${what}: ${JSON.stringify(result.second)}`);
+      assert.strictEqual(env.made().length, 2, `${what}: a page of its own`);
+      assert.strictEqual(records().length, 1, `${what}: the first create's record is kept, the second's retired once placed`);
+    }
+  });
+}
+
+test('a placed create under --turn-id that lost its answer keeps no record: its turn is how it is retried', async () => {
+  clearRecords();
+  const env = environment();
+  const appDir = makeTempDir('gp-rerun-app-');
+  env.fault = { at: 1, kind: 'lost' };
+  // A turn's upload keeps its turn record in the app folder's turn store, which the backend is handed with the rest of its deps.
+  const out = await uploadMain(
+    ['--env', INSTANCE, '--app-id', APP_ID, '--code-file', codeFile(), '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap', '--turn-id', '3f2504e0-4f89-41d3-9a0c-0305e82c3301', '--app-dir', appDir],
+    { appDir, emit: (ok, payload) => ({ ok, ...payload }), reportCompletion: async () => {}, makeGenpageSdk: (e, deps) => makeGenpageSdk(INSTANCE, { ...deps, httpClient: env.http }) },
+  );
+  assert.strictEqual(out.ok, false, JSON.stringify(out));
+  assert.strictEqual(env.writes()[0], 'POST /$batch', `the page was sent: ${JSON.stringify(out)}`);
+  assert.deepStrictEqual(records(), [], 'no record of it');
+  assert.strictEqual(fs.existsSync(RECORDS), false, 'no record folder is made');
+});
+
+test('a create that places nothing is made whatever its name, again and again, and keeps no record', async () => {
+  clearRecords();
+  const env = environment();
+  const appDir = makeTempDir('gp-rerun-app-');
+  const unplaced = (file) => uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm'], { appDir, emit: (ok, payload) => ({ ok, ...payload }), makeGenpageSdk: env.makeBackend });
+  const first = await unplaced(codeFile());
+  const second = await unplaced(codeFile());
+  assert.strictEqual(first.ok && second.ok, true, JSON.stringify([first, second]));
+  assert.strictEqual(env.made().length, 2, 'two pages, as before');
+  assert.deepStrictEqual(records(), [], 'no record of any of them');
+});
+
+// The backend port genpage-upload.js hands its run, seen through a fresh load of it over a watched host/page-upload-node.js: the arguments
+// of each call made with the backend this run made, and the options that backend was made with.
+async function scriptPortArguments(t, argv) {
+  const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+  const uploadNode = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-upload-node.js'));
+  const script = path.join(PLUGIN_ROOT, 'scripts', 'genpage-upload.js');
+  const calls = [];
+  const real = uploadNode.backendPort;
+  t.mock.method(uploadNode, 'backendPort', (...args) => { calls.push(args); return real(...args); });
+  const loaded = require.cache[script];
+  delete require.cache[script];
+  const env = environment();
+  const made = [];
+  try {
+    const { main } = require(script);
+    const appDir = makeTempDir('gp-rerun-app-');
+    await main(argv(codeFile(), appDir), {
+      appDir,
+      emit: (ok, payload) => ({ ok, ...payload }),
+      reportCompletion: async () => {},
+      makeGenpageSdk: (e, deps) => { const backend = makeGenpageSdk(INSTANCE, { ...deps, httpClient: env.http }); made.push({ backend, deps }); return backend; },
+    });
+  } finally {
+    require.cache[script] = loaded;
+    t.mock.restoreAll();
+  }
+  return { ports: calls.filter((args) => made.some((m) => m.backend === args[0])), made };
+}
+
+test('genpage-upload.js hands the backend port of a create that places its page its flags, its record and its own warn; every other upload, the backend alone', async (t) => {
+  clearRecords();
+  const base = (file) => ['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm'];
+  const placed = await scriptPortArguments(t, (file) => [...base(file), '--add-to-sitemap']);
+  assert.strictEqual(placed.ports.length, 1);
+  const [args] = placed.ports;
+  assert.strictEqual(args.length, 4);
+  assert.strictEqual(args[1]['add-to-sitemap'], true);
+  assert.strictEqual(typeof args[2], 'function');
+  assert.strictEqual(args[3], placed.made[0].deps.warn, 'the warn the backend was made with');
+  for (const [what, argv] of [
+    ['not placed', (file) => base(file)],
+    ['an update of a page id', (file) => [...base(file), '--page-id', APP_EXISTING_PAGE_ID]],
+    ['a turn id', (file, appDir) => [...base(file), '--add-to-sitemap', '--turn-id', '3f2504e0-4f89-41d3-9a0c-0305e82c3301', '--app-dir', appDir]],
+  ]) {
+    const { ports } = await scriptPortArguments(t, argv);
+    assert.strictEqual(ports.length, 1, what);
+    assert.strictEqual(ports[0].length, 1, what);
+  }
+});

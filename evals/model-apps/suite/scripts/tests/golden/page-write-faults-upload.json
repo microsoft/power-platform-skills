@@ -4930,13 +4930,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -5015,405 +5014,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -5675,13 +5314,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -5760,405 +5398,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -8764,13 +8042,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -8849,405 +8126,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -9701,13 +8618,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -9786,405 +8702,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -11518,13 +10074,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create sent page <id-6> and did not place it, and that page could not be read (page <id-6> does not exist in this environment). The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record. To create a different page, give it another name.",
+      "outcome": "nothing",
+      "record": "<CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json",
+      "code": "page-create-unresolved"
      }
     },
     "stderr": "",
@@ -11603,405 +10158,9 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -12263,13 +10422,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -12348,405 +10506,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -13200,13 +10998,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -13285,405 +11082,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -15011,13 +12448,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create sent page <id-6> and did not place it, and that page could not be read (page <id-6> does not exist in this environment). The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record. To create a different page, give it another name.",
+      "outcome": "nothing",
+      "record": "<CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json",
+      "code": "page-create-unresolved"
      }
     },
     "stderr": "",
@@ -15096,405 +12532,9 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -15756,13 +12796,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -15841,405 +12880,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -16693,13 +13372,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -16778,405 +13456,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -18504,13 +14822,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create sent page <id-6> and did not place it, and that page could not be read (page <id-6> does not exist in this environment). The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record. To create a different page, give it another name.",
+      "outcome": "nothing",
+      "record": "<CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json",
+      "code": "page-create-unresolved"
      }
     },
     "stderr": "",
@@ -18589,405 +14906,9 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -19249,13 +15170,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -19334,405 +15254,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }
@@ -20186,13 +15746,12 @@
    },
    "rerun": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
-      "pageId": "<id-16>",
-      "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": false,
-      "addedToSitemap": true
+      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "outcome": "nothing",
+      "existingPageId": "<id-6>",
+      "code": "page-create-pending"
      }
     },
     "stderr": "",
@@ -20271,405 +15830,45 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')?$select=LogicalName%2CSchemaName%2CDisplayName%2CDescription%2CEntitySetName%2CIsCustomEntity%2CPrimaryNameAttribute%2CPrimaryIdAttribute%2CPrimaryImageAttribute&$expand=Attributes(%24select%3DLogicalName%2CDisplayName%2CDescription%2CAttributeType%2CAttributeTypeName%2CIsCustomAttribute%2CIsValidForUpdate%2CIsValidForRead%2CAttributeOf%2CIsSecured)",
+      "/uxagentprojects(<id-6>)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-6>",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName%2CMaxLength",
+      "/uxagentprojectfiles(<id-7>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-8>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-9>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DOptions)",
+      "/uxagentprojectfiles(<id-10>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName%2CTargets",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-6>&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/OneToManyRelationships?$select=SchemaName%2CReferencingEntity%2CReferencingAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName%2CReferencedEntity%2CReferencedAttribute",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet(%24select%3DTrueOption%2CFalseOption)",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName%2CEntity1LogicalName%2CEntity2LogicalName",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/$batch",
-      "batch",
-      "f211b803e18b7389:26919"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "f1489ce3bed9d604:129"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects(<id-16>)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-17>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-18>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-19>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-20>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id-16>&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%20<id-2>&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid&$filter=uxagentprojectid%20eq%2055555555-5555-4555-8555-555555555555%20or%20uxagentprojectid%20eq%20<id-16>",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
-      "direct",
-      ""
-     ],
-     [
-      "PATCH",
-      "/sitemaps(<id-2>)?$select=sitemapid",
-      "direct",
-      "d835d064f0daf884:844"
-     ],
-     [
-      "GET",
-      "/appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/AddAppComponents",
-      "direct",
-      "c74771b815ead21b:140"
-     ],
-     [
-      "GET",
-      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2026",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "d63530fc0bd3b2e2:138"
      ]
     ]
    }

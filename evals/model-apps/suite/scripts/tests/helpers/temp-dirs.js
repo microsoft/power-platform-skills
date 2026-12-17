@@ -63,4 +63,16 @@ function withoutPath(text, dir) {
   return [dir, JSON.stringify(dir).slice(1, -1)].reduce((out, spelling) => out.split(spelling).join('<dir>'), text);
 }
 
-module.exports = { makeTempDir, childConfigDir, withoutPath };
+/**
+ * Gives THIS test file's process its own POWER_PLATFORM_SKILLS_CONFIG_DIR (childConfigDir's folder), and returns it. A test that runs
+ * a placed page create in process must call it first: it keeps a record, under the config folder, of a
+ * create that did not finish, which the next run of the same command reads. Under the real home, a record a test left would outlive the
+ * suite and steer a later run of the same test, and a test file running beside it at the same moment could meet it.
+ * @returns {string}
+ */
+function ownConfigDir() {
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = childConfigDir();
+  return process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+}
+
+module.exports = { makeTempDir, childConfigDir, ownConfigDir, withoutPath };

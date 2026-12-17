@@ -80,6 +80,9 @@ async function runOnce(main, dir, armed, rename) {
   const from = armed.calls.length;
   const errors = [];
   let answer = null;
+  // The first run and its rerun share a config folder, as two runs on one machine do: a placed create keeps its record of a page it sent
+  // and did not place there, and its rerun reads it. Each fault's pair has its own, so one pair's record never meets another's run.
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = path.join(root, 'config', path.basename(dir));
   process.chdir(dir);
   // genpage-upload warns on process.stderr itself (a throttle's wait), so what the process writes there is this run's too.
   const write = process.stderr.write;
@@ -97,9 +100,12 @@ async function runOnce(main, dir, armed, rename) {
     process.stderr.write = write;
     process.chdir(root);
   }
-  // The run's folder as the test made it and as the script resolved it (its real path), each raw and JSON-escaped (helpers/run-folder.js).
+  // The run's folder as the test made it and as the script resolved it (its real path), each raw and JSON-escaped (helpers/run-folder.js);
+  // the config folder likewise, so a record's path a refusal names reads `<CONFIG>/model-apps/page-create/<sha256>.json` on every machine.
   const toRun = runFolderNormaliser(dir);
-  const norm = (text) => rename(toRun(text));
+  const toConfig = runFolderNormaliser(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, '<CONFIG>');
+  const slashConfig = (text) => text.replace(/<CONFIG>(?:\\\\|\\|\/|[\w.@$-])*/g, (p) => p.replace(/\\\\|\\/g, '/'));
+  const norm = (text) => rename(toRun(slashConfig(toConfig(text))));
   const requests = armed.calls.slice(from).map(([method, url, via, body]) => {
     const text = norm(bodyText(body));
     return [method, norm(url.replace(/^https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0/, '')), via, text ? `${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}` : ''];

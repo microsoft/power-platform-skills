@@ -8,6 +8,8 @@
 //   - Which method of the host is called: a method is looked up on its object (the `fs` module, the base-marker store, the backend)
 //     before its arguments are built, and checkPageName checks the backend and the store themselves for their members.
 const test = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
