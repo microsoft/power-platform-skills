@@ -27,8 +27,9 @@ usage telemetry for this plugin. Default to `status` when no argument is given.
 - Mobile Apps records operational and measured lifecycle fields such as
   skill/checkpoint names, plugin/agent/OS/Node versions, generated
   session/run/span/event IDs, durations, outcomes, fixed error classes,
-  invocation source, and a random per-project app instance ID. Verified target
-  operations can add environment, tenant, and Dataverse organization IDs. It
+  invocation source, and a random per-project app instance ID. When a project
+  environment is resolved or PAC CLI is signed in, events can include
+  organizational environment, Entra tenant, and Dataverse organization GUIDs. It
   never includes Entra user/object IDs, Dataverse user IDs, business records,
   document contents, file paths, prompts, tool inputs, URLs, credentials,
   usernames, email addresses, hostnames, or raw error descriptions.

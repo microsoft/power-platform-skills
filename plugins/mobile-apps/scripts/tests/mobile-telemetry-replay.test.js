@@ -152,6 +152,7 @@ test('null results stay local and the first non-null cluster dispatches history 
     clusterEnvironment: 'Prod', clusterGeoName: 'EU' } }));
   const first = run('current');
   assert.deepEqual(first.map(event => event.data.session_Id), ['previous', 'waiting', 'current']);
+  assert.ok(first.every(event => event.data.tenantId === environmentId && event.data.environmentId === environmentId));
   assert.equal(first[0].time, previousTime);
   assert.equal(first[1].time, JSON.parse(waitingRecord).time);
   assert.equal(fs.readFileSync(waitingPath, 'utf8'), waitingRecord);
@@ -164,6 +165,8 @@ test('null results stay local and the first non-null cluster dispatches history 
   fs.writeFileSync(path.join(root, 'power.config.json'), '{bad json');
   const second = run('next');
   assert.deepEqual(second.map(event => event.data.session_Id), ['next']);
+  assert.equal(second[0].data.tenantId, undefined);
+  assert.equal(second[0].data.environmentId, undefined);
   assert.equal(fs.readFileSync(appPath, 'utf8'), savedApp);
   assert.equal(fs.readFileSync(authPath, 'utf8'), '{bad json');
   assert.equal(fs.existsSync(path.join(root, '.resolved-environment.json')), false);
@@ -171,7 +174,14 @@ test('null results stay local and the first non-null cluster dispatches history 
   assert.equal(records.length, 4);
   for (const record of records) {
     assert.deepEqual(Object.keys(record).sort(), ['data', 'name', 'time']);
-    assert.deepEqual(record.data, dataFor(record.data.sessionId));
+    const expectedData = record.data.sessionId === 'current'
+      ? {
+        ...dataFor('current'),
+        tenantId: environmentId,
+        eventInfo: { appInstanceId, environmentId },
+      }
+      : dataFor(record.data.sessionId);
+    assert.deepEqual(record.data, expectedData);
   }
 });
 
@@ -220,7 +230,8 @@ test('dispatcher preserves the original event shape for unresolved, opted-out an
       skillName: 'create-mobile-app',
       eventName: 'skill_started',
       sessionId,
-      eventInfo: { appInstanceId },
+      tenantId: environmentId,
+      eventInfo: { appInstanceId, environmentId },
     });
   }
 });
