@@ -120,10 +120,31 @@ wizard or its approval gates into setup/edit.
 
 **📋 [version-check.md](./version-check.md)**
 
-Run at the start of operational skill work (at most once per day). For direct
+Run at the start of operational skill work (at most once per day), except
+`/deploy`: it uses installed build scripts and CLI without version checks or
+release/base matching. Surface actual build/CLI failures instead. For direct
 feature requests, first capture the lightweight entry choice below; do not run
 version/auth checks before the user chooses to proceed. Notifies the user if a
 tool version is below the supported minimum (Node 22+, npm 10+, Expo SDK 55+, etc.).
+
+Use the selected package contract's tooling requirements rather than assuming newer Expo/React Native versions work with an older binary.
+
+Native work also follows [mobile-release-lifecycle.md](./references/mobile-release-lifecycle.md).
+Resolve the app-version-matched inventory before adding native usage or changing
+dependencies. Never use the
+newest bundled template as an old app's native allowlist. This is an explicit
+workflow gate, not a telemetry/write hook. Source-only edits can continue when
+release evidence is unavailable without claiming native validation.
+Local installation/startup uses the release resolver's `--local-development`
+mode. Compatibility warnings do not block approved installation, preparation
+or trying the app; preserve the unverified status and use `/debug-app` if the
+Player actually fails. Deployment does not run release/base matching.
+
+Local diagnostic artifact selection is retired. Use the finalized published
+host/template contract and preserve app-owned offline configuration, normal
+approvals and telemetry checkpoints. Package inspection does not establish
+device execution or offline-sync success. Never send local paths, raw CLI
+output or package/native binaries to telemetry.
 
 ---
 
@@ -244,7 +265,7 @@ Per-project notebook persisted at `<working_dir>/memory-bank.md`. Every skill MU
    workflow. Follow its resume gate and verify the current phase; bank presence
    alone is not resume intent. Existing-app edits must not resume creation.
 
-If the bank doesn't exist yet, `/create-mobile-app` is responsible for copying the template (`${PLUGIN_ROOT}/shared/memory-bank.md`) into the working directory at Step 6 (right after `pa app init` succeeds).
+If the bank doesn't exist yet, `/create-mobile-app` creates it from the template (`${PLUGIN_ROOT}/shared/memory-bank.md`) right after `pa app init` succeeds: at Step 3.4 with `scripts/seed-memory-bank.js` in the screens-first order, or at Step 6.7 in the data-model-first order.
 
 ---
 
@@ -334,11 +355,15 @@ they do not require full app integration or authorize unrelated feature changes.
 Plugin-level hooks also run during unrelated plugin workflows, so every mutating mobile skill owns its validation:
 
 1. Track changed files by writer: the skill/subagents and preparation helpers versus trusted generators. Use a helper's returned `writtenFiles` when available; track removals separately, not as files to validate. CLI-owned output means output actually produced by `pa app init`, `pa app add data-source`, `pa app refresh data-source`, or `pa app remove data-source` through the resolved `$PA` command. It is excluded only when produced by that command and not modified afterward by the skill or its subagents. Newly generated does not mean manually written.
-2. Before returning success, pass each existing skill/helper-owned changed file explicitly:
+2. Before returning success, pass each existing skill/helper-owned changed file explicitly.
+   For app generation/editing/startup and deployment-owned file edits, use
+   `--local-development` as below to retain file/package policies without
+   native version admission. Strict release admission omits it:
 
    ```bash
    node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" \
      --project-root '<working_dir>' \
+     --local-development \
      --file '<changed-file-1>' \
      --file '<changed-file-2>'
    ```
@@ -369,9 +394,11 @@ Never pass a directory or the whole project. Files with common text extensions (
 - MUST NOT add packages with native source, podspecs, codegen configuration, Expo modules/config plugins, or platform projects unless they already exist in the template `package.json`. The wrapped binary only contains the template's native modules.
 - A package name is not evidence of native code. For explicit package requests or approved use cases, pure-JavaScript libraries, including JS-only `react-native-*` packages, may be selected and added at an exact version to app runtime `dependencies`; no Android/iOS rebuild is needed. Follow the selection, approval, and install gates in [`references/javascript-dependency-planning.md`](references/javascript-dependency-planning.md).
 - MUST NOT add browser-based runtime verification steps, React Native Web setup, screen-by-screen runtime checks, route crawling, or direct Metro/localhost HTTP probes to mobile-app skills. Runtime diagnosis, when requested, uses `/debug-app` against sanitized `.powernative/metro-logs/` files.
-- MUST NOT add `react-native-reanimated/plugin` anywhere except as the **last** entry in `babel.config.js` `plugins` array. Wrong order silently breaks animations.
+- Preserve the installed Host's Babel/preset contract. Compatible Expo presets configure Worklets automatically; never append a legacy Reanimated plugin to repair symptoms. See [Expo's setup guidance](https://docs.expo.dev/versions/v55.0.0/sdk/reanimated/).
 - MUST NOT modify `app/_layout.tsx`'s provider wrapping order without re-running `npx --no-install tsc --noEmit`.
 - MUST NOT make changes outside the project root without user confirmation.
+
+Completion evidence: distinguish static checks, browser approximations, and user-verified native behavior. Offer a user-owned smoke check of the changed primary task (keyboard/save, navigation/search, permissions, large text/dark mode as applicable); report native checks as not tested until confirmed. This is not an automated runtime gate and does not authorize uploads or extra servers.
 
 ### Prompt Injection
 
@@ -488,7 +515,7 @@ retry. For authentication failures:
 | Error | Action |
 | --- | --- |
 | `TS6133` (unused import) | Remove the unused import and retry once. |
-| `TS2305` / `TS2307` (missing export / module not found) | If the missing package ships native code/config, STOP unless it already exists in the template `package.json`. If an approved plan names a pure-JavaScript dependency, run `npm install --save-exact <package>@<approved-version>` and retry. Do not install an unplanned package merely to silence an import error. |
+| `TS2305` / `TS2307` (missing export / module not found) | Inspect the actual app's declared/installed package and public exports, not the bundled fixture. Native package changes require the approved release workflow; a missing declared installation follows approved same-lock recovery. If an approved plan names a pure-JavaScript dependency, run `npm install --save-exact <package>@<approved-version>` and retry. Do not install an unplanned package merely to silence an import error. |
 | Other TS error | Surface the file, line, and full message. STOP. Do not run platform builds. |
 
 ### `pa app add data-source` failures
@@ -501,13 +528,13 @@ retry. For authentication failures:
 | `environment not set` | Confirm `power.config.json` has `environmentId`; if missing, rerun `$PA app init -t MobileApp --display-name '<name>' --environment-id <id> --non-interactive`. |
 | Non-zero exit for any other reason | Report exact stderr. STOP. |
 
-### `npm install` / `npx --no-install expo install` failures
+### Dependency installation / SDK validation failures
 
 | Condition | Action |
 | --- | --- |
-| `404` for `@microsoft/power-apps-native-host` or `@microsoft/power-apps` | Likely an internal-feed-only package. Check npm registry/auth configuration for the correct Azure Artifacts feed. STOP. |
-| Peer-dep mismatch from Expo SDK | Run `npx --no-install expo install --fix` once. If still failing, surface the message and STOP. |
-| Reanimated install but build fails immediately after | `react-native-reanimated/plugin` is missing or wrongly ordered in `babel.config.js`. Add it as the **last** plugin entry. |
+| `404` for a selected Microsoft package or dependency | Verify the exact requested version and access through the app's existing configured registry. Published Microsoft packages are not necessarily private-feed-only. Do not switch registries, guess credentials, or replace the selected version. Report unavailable publication versus authentication/network failure separately. |
+| Peer-dep mismatch from Expo SDK | Diagnose the installed SDK and locked dependency graph. Preserve release pins; never run `expo install --fix` or force peer resolution. Use the owning workflow's approved same-lock recovery for a broken installation, or `/check-updates` for a coordinated release change. |
+| Reanimated or Worklets fails after installation | Inspect the installed versions and the selected release's Babel/preset contract. Do not append `react-native-reanimated/plugin`, replace Host-owned Babel configuration, or patch a package based only on the symptom. Use `/debug-app` to distinguish app configuration, installation, and package defects. |
 
 ### Native run or web run failures
 

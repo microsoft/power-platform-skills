@@ -1,0 +1,905 @@
+{
+  "transport": {
+    "apiPath": {
+      "absolute": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "relative": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "query": {
+        "answer": "workflows"
+      }
+    },
+    "classify": {
+      "absolute null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute arrayBuffer": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "absolute number": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "relative null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative arrayBuffer": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "relative number": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "query null": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query undefined": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query empty": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query text": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query buffer": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query bytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query foreignBytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query arrayBuffer": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "query number": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      }
+    },
+    "batchParts": {
+      "null": {
+        "answer": []
+      },
+      "undefined": {
+        "answer": []
+      },
+      "empty": {
+        "answer": []
+      },
+      "text": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "buffer": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "bytes": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "foreignBytes": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "arrayBuffer": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      },
+      "number": {
+        "threw": "SupportError: the bytes to decode is not a Uint8Array"
+      }
+    }
+  },
+  "settlements": {
+    "apiPath": {
+      "absolute": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "relative": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "query": {
+        "answer": "workflows"
+      }
+    },
+    "classify": {
+      "absolute null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute arrayBuffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "absolute number": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": 42
+        }
+      },
+      "relative null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative arrayBuffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "relative number": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": 42
+        }
+      },
+      "query null": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query undefined": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query empty": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query text": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query buffer": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query bytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query foreignBytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query arrayBuffer": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "query number": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": 42
+        }
+      }
+    },
+    "batchParts": {
+      "null": {
+        "answer": []
+      },
+      "undefined": {
+        "answer": []
+      },
+      "empty": {
+        "answer": []
+      },
+      "text": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "buffer": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "bytes": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "foreignBytes": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "arrayBuffer": {
+        "answer": []
+      },
+      "number": {
+        "answer": []
+      }
+    }
+  },
+  "library": {
+    "apiPath": {
+      "absolute": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "relative": {
+        "answer": "workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.UpdateProcessWithWfomJson"
+      },
+      "query": {
+        "answer": "workflows"
+      }
+    },
+    "classify": {
+      "absolute null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "absolute text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "absolute bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "absolute foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "absolute arrayBuffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "absolute number": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": 42
+        }
+      },
+      "relative null": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative undefined": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative empty": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": null
+        }
+      },
+      "relative text": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative buffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": "11111111-2222-3333-4444-555555555555",
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "relative bytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "relative foreignBytes": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "relative arrayBuffer": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null
+        }
+      },
+      "relative number": {
+        "answer": {
+          "shape": "rule-update",
+          "row": null,
+          "body": 42
+        }
+      },
+      "query null": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query undefined": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query empty": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": null
+        }
+      },
+      "query text": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query buffer": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": {
+            "Entity": {
+              "workflowid": "11111111-2222-3333-4444-555555555555",
+              "name": "é"
+            }
+          }
+        }
+      },
+      "query bytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "query foreignBytes": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "query arrayBuffer": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null
+        }
+      },
+      "query number": {
+        "answer": {
+          "shape": "bpf-create",
+          "row": null,
+          "body": 42
+        }
+      }
+    },
+    "batchParts": {
+      "null": {
+        "answer": []
+      },
+      "undefined": {
+        "answer": []
+      },
+      "empty": {
+        "answer": []
+      },
+      "text": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "buffer": {
+        "answer": [
+          {
+            "method": "PATCH",
+            "url": "https://contoso.crm.dynamics.com/api/data/v9.2/workflows(11111111-2222-3333-4444-555555555555)",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"statecode\":1}"
+          }
+        ]
+      },
+      "bytes": {
+        "answer": []
+      },
+      "foreignBytes": {
+        "answer": []
+      },
+      "arrayBuffer": {
+        "answer": []
+      },
+      "number": {
+        "answer": []
+      }
+    }
+  }
+}

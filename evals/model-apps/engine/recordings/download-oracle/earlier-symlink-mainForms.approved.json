@@ -1,0 +1,7 @@
+{
+  "case": "earlier-symlink-mainForms",
+  "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
+  "twin": "forms",
+  "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
+  "recordSha256": "0b500f99838b163c4c1080e3a7e991d189da59a287903af352999307a5be50c5"
+}

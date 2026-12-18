@@ -1,0 +1,17 @@
+{
+  "id": "app.verify",
+  "order": 60,
+  "module": "app-verify.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.verify": "on"
+  },
+  "hosting": {
+    "app.verify": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

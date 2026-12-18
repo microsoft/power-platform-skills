@@ -21,7 +21,7 @@ function requireClosure(entry) {
     if (seen.has(file)) return;
     seen.add(file);
     // Relative requires only, as these scripts write them:
-    //   require('./lib/pcf-build.js')   require('../vendor/cds-maker-sdk.cjs')   require('./xml-lite')
+    //   require('./lib/pcf-build.js')   require('../vendor/cds-maker-sdk.v2.core.cjs')   require('./xml-lite')
     for (const match of fs.readFileSync(file, 'utf8').matchAll(/require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) {
       const base = path.resolve(path.dirname(file), match[1]);
       const target = [base, `${base}.js`, `${base}.cjs`].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());

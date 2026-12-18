@@ -1,0 +1,106 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"az_missing\",\"message\":\"Azure CLI (`az`) is not installed. Install it from https://aka.ms/azure-cli and run `az login`.\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-then-flag": {
+    "argv": [
+      "--env",
+      "--require-pac"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"usage\",\"message\":\"--env requires a value. Usage: node check-auth.js --env <url> [--require-pac]\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-without-value": {
+    "argv": [
+      "--env"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"usage\",\"message\":\"--env requires a value. Usage: node check-auth.js --env <url> [--require-pac]\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"usage\",\"message\":\"unknown flag(s): --help. Usage: node check-auth.js --env <url> [--require-pac]\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"az_missing\",\"message\":\"Azure CLI (`az`) is not installed. Install it from https://aka.ms/azure-cli and run `az login`.\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"az_missing\",\"message\":\"Azure CLI (`az`) is not installed. Install it from https://aka.ms/azure-cli and run `az login`.\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-az-positional": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "--require-pac"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"az_missing\",\"message\":\"Azure CLI (`az`) is not installed. Install it from https://aka.ms/azure-cli and run `az login`.\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--bogus"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"usage\",\"message\":\"unknown flag(s): --bogus. Usage: node check-auth.js --env <url> [--require-pac]\",\"warnings\":[],\"azUser\":null,\"pacUser\":null,\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/no-env": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"no_env_url\",\"message\":\"Could not determine the Dataverse environment URL. Pass it as `--env <url>` (or the first argument), or set the active pac profile to an env.\",\"warnings\":[],\"azUser\":\"maker@contoso.com\",\"pacUser\":\"maker@contoso.com\",\"envUrl\":null,\"identitiesMatch\":false,\"whoAmI\":null}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/whoami-refused": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"whoami_error\",\"message\":\"WhoAmI returned unexpected status 500.\",\"warnings\":[],\"azUser\":\"maker@contoso.com\",\"pacUser\":\"maker@contoso.com\",\"envUrl\":\"https://contoso.crm.dynamics.com\",\"identitiesMatch\":true,\"whoAmI\":{\"ok\":false,\"status\":500,\"message\":\"whoami-failure<01234567890123456789012345678901234567890123456789012345678901234567890123456789>\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/whoami-refused-require-pac": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--require-pac"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":false,\"blocker\":\"whoami_error\",\"message\":\"WhoAmI returned unexpected status 500.\",\"warnings\":[],\"azUser\":\"maker@contoso.com\",\"pacUser\":\"maker@contoso.com\",\"envUrl\":\"https://contoso.crm.dynamics.com\",\"identitiesMatch\":true,\"whoAmI\":{\"ok\":false,\"status\":500,\"message\":\"whoami-failure<01234567890123456789012345678901234567890123456789012345678901234567890123456789>\"}}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

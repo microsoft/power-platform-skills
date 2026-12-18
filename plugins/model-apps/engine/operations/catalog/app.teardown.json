@@ -1,0 +1,19 @@
+{
+  "id": "app.teardown",
+  "order": 90,
+  "module": "app-teardown.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.teardown": "on"
+  },
+  "hosting": {
+    "app.teardown": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.teardown": "a teardown deletes the app and what it owns, and runs under the workspace's build lease and changed-only fence; the apply has not been verified against a live environment through a hosted transport, and offering it is its own reviewed change"
+    }
+  }
+}

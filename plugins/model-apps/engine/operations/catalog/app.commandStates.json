@@ -1,0 +1,17 @@
+{
+  "id": "app.commandStates",
+  "order": 180,
+  "module": "app-command-states.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.commandStates": "on"
+  },
+  "hosting": {
+    "app.commandStates": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

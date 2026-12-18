@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultSync: defaultSpawnResultSync } = require('./process-runner.js');
+const { spawnResultSync: defaultSpawnResultSync } = require('../host/process-runner.js');
 const { loadMatrix, dependencySet, compareVersions, platformLibraryFindings } = require('./pcf-matrix.js');
 const { parseManifest } = require('./pcf-manifest.js');
 const { findControlProject, resolveOutRoot, classifyOutputDirectory, isProcessedManifestOutput } = require('./pcf-build.js');

@@ -1,0 +1,33 @@
+{
+  "contract/args-ignored": {
+    "argv": [
+      "--bogus",
+      "x"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-git": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-git-copilot-host": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/not-a-checkout": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "files": {}
+  }
+}

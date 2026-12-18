@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 
 // Lists the Dataverse Custom APIs a GenPage can bind to — Global ones plus those bound to the
-// page's table(s) — with each API's declared request-parameter kinds. The genpage-customapi-builder
+// page's table(s) — with primitive declared kinds and separate lookup-authoring metadata. The genpage-customapi-builder
 // agent turns this into actions.json entries ({ name, isFunction, boundEntityLogicalName?,
-// displayName, parameterKinds }) that pac persists into the page config.json under `actionBindings`.
+// displayName, parameterKinds }) that the SDK persists into config.json under `actionBindings`.
+// `lookupParameters` is discovery-only: it keeps lookup input names available to the author without
+// declaring a kind the runtime would reject or copying authoring hints into the wire binding.
 //
 // Unlike connectors (whose metadata lives outside Dataverse and needs pac verbs), Custom API metadata
 // IS in ordinary Dataverse tables, so discovery is a plain Web API query — no new pac verb needed.
 //   customapi                  — the API definitions (uniquename, isfunction, bindingtype, bound entity)
 //   customapirequestparameter  — each API's request parameters and their declared `type` (pulled inline
-//                                via $expand so discovery stays a single request — see main())
+//                                via $expand so discovery stays a single request — see engine/read/custom-apis.js)
+//   customapiresponseproperty  — response types, used to exclude unsupported Entity/EntityCollection outputs
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/custom-api
 //
 // Usage:
@@ -17,11 +20,11 @@
 //     --entities  Restrict entity-bound results to these table logical names (the page's tables).
 //                 When omitted, ONLY Global APIs are returned (a page that needs entity-bound
 //                 operations knows its own table(s) and passes them here); this keeps the result set
-//                 and the follow-up parameter query bounded.
+//                 bounded without per-API follow-up queries.
 //
 // Output:
 //   { "ok": true, "customApis": [ { name, displayName, isFunction, bindingType,
-//                                   boundEntityLogicalName?, parameterKinds } ] }
+//                                   boundEntityLogicalName?, parameterKinds, lookupParameters? } ] }
 
 const {
   dataverseRequest,
@@ -29,102 +32,49 @@ const {
   parseArgs,
   validateFlags,
   emitResult,
-} = require('./lib/dataverse-auth');
-const { exitIfCustomApiDisabled } = require('./lib/feature-flags');
-const { odataLit } = require('./lib/odata');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+} = require('./host/dataverse-auth');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { runReadOperation } = require('./host/read-operation.js');
+// The listing is the engine's read operation customApi.list (engine/operations/custom-api-list.js; the rules are
+// engine/read/custom-apis.js). Its pure helpers are re-exported here, where their tests have always found them.
+const {
+  BINDING_TYPE,
+  PARAMETER_KIND_BY_TYPE,
+  bindingTypeLabel,
+  mapParameterKind,
+  buildCustomApiFilter,
+  parameterKindsFromRows,
+  toCustomApiEntry,
+} = require('../engine/read/custom-apis.js');
 
-// customapi.bindingtype is a Dataverse option set. Only the value→meaning mapping matters here;
-// a page invokes a record-bound API via boundTo, so we surface Entity as bound and Global as unbound.
-// See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapi
-const BINDING_TYPE = { 0: 'Global', 1: 'Entity', 2: 'EntityCollection' };
-
-// customapirequestparameter.type is a Dataverse option set whose integer values map to the runtime's
-// DataverseParameterKind strings. The runtime reads these from the page manifest (`parameterKinds`)
-// and has no other source, so record them exactly — an Integer mis-recorded as Decimal (or a Guid as
-// String) changes how the value is serialized on the wire.
-// See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/customapirequestparameter
-const PARAMETER_KIND_BY_TYPE = {
-  0: 'Boolean',
-  1: 'DateTime',
-  2: 'Decimal',
-  3: 'Entity',
-  4: 'EntityCollection',
-  5: 'EntityReference',
-  6: 'Float',
-  7: 'Integer',
-  8: 'Money',
-  9: 'Picklist',
-  10: 'String',
-  11: 'StringArray',
-  12: 'Guid',
-};
-
-function bindingTypeLabel(bindingtype) {
-  return BINDING_TYPE[bindingtype] || 'Global';
-}
-
-function mapParameterKind(typeValue) {
-  // Unknown/absent type values are dropped rather than guessed: recording a wrong kind is worse than
-  // recording none (the runtime then infers the OData type from the JS value at call time).
-  return PARAMETER_KIND_BY_TYPE[typeValue];
-}
-
-// Builds the $filter for the customapi query: every Global API (bindingtype 0), plus the entity-bound
-// APIs for the page's tables when `entities` is non-empty. When NO tables are supplied, return ONLY
-// Global APIs — returning every entity-bound API in the environment can explode the result set (and
-// make the follow-up request-parameter query URL, an OR of per-API ids, too long). A page that wants
-// entity-bound operations always knows its own table(s) and passes them via --entities.
-function buildCustomApiFilter(entities) {
-  const list = (entities || []).map((e) => String(e).trim()).filter(Boolean);
-  if (list.length === 0) {
-    // No page tables supplied: Global only (see above). This matches the genpage-customapi-builder
-    // contract — omit --entities for a mock/global-only page.
-    return 'bindingtype eq 0';
-  }
-  const bound = list
-    .map((e) => `boundentitylogicalname eq '${odataLit(e)}'`)
-    .join(' or ');
-  return `bindingtype eq 0 or (${bound})`;
-}
-
-// Maps one API's request-parameter rows (returned inline via $expand of CustomAPIRequestParameters)
-// into { [paramName]: DataverseParameterKind }, dropping any whose declared type is unknown (see
-// mapParameterKind). Because the rows arrive nested under their parent API there is no parent id to
-// group on — unlike the flat cross-API query this replaced.
-function parameterKindsFromRows(rows) {
-  const kinds = {};
-  for (const row of rows || []) {
-    const name = row.uniquename;
-    const kind = mapParameterKind(row.type);
-    if (!name || !kind) continue;
-    kinds[name] = kind;
-  }
-  return kinds;
-}
-
-// Projects one customapi row (+ its parameter kinds) into the discovery shape the builder writes to
-// actions.json. `boundEntityLogicalName` is included only for a truly entity-bound API with a table.
-function toCustomApiEntry(api, parameterKinds) {
-  const bindingType = bindingTypeLabel(api.bindingtype);
-  const entry = {
-    name: api.uniquename,
-    displayName: api.displayname || api.name || api.uniquename,
-    isFunction: Boolean(api.isfunction),
-    bindingType,
-    parameterKinds: parameterKinds || {},
-  };
-  if (bindingType !== 'Global' && api.boundentitylogicalname) {
-    entry.boundEntityLogicalName = api.boundentitylogicalname;
-  }
-  return entry;
+/**
+ * Runs customApi.list with this environment's Dataverse request as its port, and answers the listed APIs.
+ * @param {string} envUrl
+ * @param {string[]} entities
+ */
+async function listCustomApis(envUrl, entities) {
+  const result = await runReadOperation('customApi.list', { entities }, {
+    capabilities: ['environment'],
+    environment: {
+      async customApiQuery(path) {
+        const res = await dataverseRequest(envUrl, 'GET', path, null, nodeTransport(envUrl));
+        ensureOk(res, 'List custom APIs');
+        return res.data;
+      },
+      // Asked only when an API carries a relationship link; `new URL` throws for an unreadable environment URL, as it always has.
+      origin: () => new URL(envUrl).origin,
+      // The order the command line has always given the names: this host's locale.
+      compareNames: (a, b) => a.localeCompare(b),
+    },
+  });
+  return result.customApis;
 }
 
 async function main() {
-  // Feature gate first (fail closed) — see lib/feature-flags.js. Exit 3 = "feature off", distinct
-  // from 1 = runtime/usage error, so a caller can tell "not released" from "it broke".
-  exitIfCustomApiDisabled();
-
+  // No feature gate: Custom API discovery is always available. The `custom-api` flag that once
+  // gated it here (exit 3 while OFF) was removed after releases shipped with it on, so
+  // GENPAGE_ENABLE_CUSTOM_API is ignored.
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
   const USAGE = 'Usage: node list-custom-apis.js <envUrl> [--entities <logicalName1,logicalName2>]';
@@ -145,32 +95,7 @@ async function main() {
     .filter(Boolean);
 
   try {
-    const filter = encodeURIComponent(buildCustomApiFilter(entities));
-    // Pull each API's request parameters INLINE via $expand rather than issuing a second query that ORs
-    // every matched API id into one $filter. A real environment has hundreds of Global Custom APIs
-    // (system + custom — 800+ is normal), and an OR-of-ids filter over that many rows overruns the
-    // server's URL-length limit (HTTP 414). $expand keeps discovery to a single request whose URL
-    // length is independent of how many APIs match; request parameters per API are few, so the nested
-    // collection is never truncated.
-    const expand = encodeURIComponent('CustomAPIRequestParameters($select=uniquename,type,isoptional)');
-    const apisRes = await dataverseRequest(
-      envUrl,
-      'GET',
-      'customapis?$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname' +
-        `&$filter=${filter}&$expand=${expand}`
-    );
-    ensureOk(apisRes, 'List custom APIs');
-    const apis = (apisRes.data?.value || [])
-      .filter((a) => a.uniquename)
-      // Exclude EntityCollection-bound APIs (bindingtype 2). The generated-page runtime's boundTo is a
-      // single record ({ entityName, id }); there is no collection-bound invocation shape, so surfacing
-      // one would only let the builder emit a binding that fails. See genpage-customapi-builder.md.
-      .filter((a) => Number(a.bindingtype) !== 2);
-
-    const customApis = apis
-      .map((api) => toCustomApiEntry(api, parameterKindsFromRows(api.CustomAPIRequestParameters)))
-      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-
+    const customApis = await listCustomApis(envUrl, entities);
     emitResult(true, { ok: true, customApis });
   } catch (e) {
     emitResult(false, e);

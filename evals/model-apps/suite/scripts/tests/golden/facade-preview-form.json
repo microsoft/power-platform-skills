@@ -1,0 +1,429 @@
+{
+  "eval/1-support-desk/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/1-support-desk/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Customer Name *  [____]                                       │\n│   Segment  [▼ select]                                           │\n│   Account Manager  [____]                                       │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Tickets  →  new_ticket                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Ticket ────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Priority  [▼ select]                                          │\n│   Status  [▼ select]                                            │\n│   Due Date  [date/time]                                         │\n│   Description  [text area]                                      │\n│   Customer  [lookup]                                            │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Comments  →  new_comment                           │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Comment ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Comment *  [____]                                             │\n│   Body  [text area]                                             │\n│   Author  [____]                                                │\n│   Posted On  [date/time]                                        │\n│   Ticket  [lookup]                                              │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/10-name-scope/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/10-name-scope/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/11-portable-options-labels/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/11-portable-options-labels/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Priority  [▼ select]                                          │\n│   Stage  [▼ select]                                             │\n│   Lane  [▼ select]                                              │\n│   Region  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/12-date-behavior/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/12-date-behavior/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Renewal Date  [date/time]                                     │\n│   Signed On  [date/time]                                        │\n│   Site Kickoff  [date/time]                                     │\n│   Last Contact  [date/time]                                     │\n│   Reviewed  [date/time]                                         │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/13-secured-profile-principals/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/13-secured-profile-principals/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Department  [____]                                            │\n│   Salary  [$ amount]                                            │\n│   Medical Notes  [text area]                                    │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/14-app-exact-main-forms/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/14-app-exact-main-forms/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Summary ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Category  [____]                                              │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Details ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Category  [____]                                              │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/15-app-pin-offnav-chart/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/15-app-pin-offnav-chart/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/16-declared-search-join/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/16-declared-search-join/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Ticket Number  [____]                                         │\n│   Priority  [▼ select]                                          │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/17-declared-web-resource/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/17-declared-web-resource/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Case ──────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Subject *  [____]             Status  [▼ select]              │\n│   Summary  [text area]          Owner  [____]                   │\n│   Diagnosis  [text area]        Resolution  [text area]         │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/18-configuration-items/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/18-configuration-items/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Requester Email  [____]                                       │\n│   Priority  [▼ select]                                          │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/19-modern-branding/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/19-modern-branding/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Visit Date  [date/time]                                       │\n│   Site  [____]                                                  │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/2-orders-multipage/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/2-orders-multipage/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Order ─────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Order # *  [____]                                             │\n│   Status  [▼ select]                                            │\n│   Total  [$ amount]                                             │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Orders  →  new_order                                       │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/20-stable-identities/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/20-stable-identities/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Status  [▼ select]                                            │\n│   Due Date  [date/time]                                         │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/21-declared-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/21-declared-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Site Layout ───────────────────────────────────────────────────┐\n│  Identity ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Site Name *  [____]                                           │\n│   Site Code (read-only)         Region  [▼ select]              │\n│   Risk Score  [# number]        Address  [text area]            │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Inspections  →  cnt_inspection                             │\n│    • Issues  →  cnt_issue                                       │\n│  » Form JS ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • onload  →  Site.onLoad                                     │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Inspection *  [____]                                          │\n│   Inspected On  [date/time]                                     │\n│   Site  [lookup]                                                │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Issue *  [____]                                               │\n│   Severity  [▼ select]                                          │\n│   Site  [lookup]                                                │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/22-declared-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/22-declared-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Work Order *  [____]                                          │\n│   Status  [▼ select]                                            │\n│   Due On  [date/time]                                           │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/23-declared-business-rule/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/23-declared-business-rule/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Request *  [____]                                             │\n│   Status  [▼ select]                                            │\n│   Notes  [text area]                                            │\n│   Resolution  [text area]                                       │\n│   Assignee  [____]                                              │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/24-declared-bpf/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/24-declared-bpf/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Claim *  [____]                                               │\n│   Policy Number  [____]                                         │\n│   Claimed Amount  [$ amount]                                    │\n│   Assessor  [____]                                              │\n│   Assessment  [text area]                                       │\n│   Decision  [▼ select]                                          │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/25-no-optional-extras/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/25-no-optional-extras/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Information ───────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Stock  [# number]                                             │\n│   Price  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/3-assets-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/3-assets-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Asset ─────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Asset Name *  [____]                                          │\n│   Status  [▼ select]                                            │\n│   Value  [$ amount]                                             │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/4-hardening/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/4-hardening/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Tier  [▼ select]                                              │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • new_ticket  →  new_ticket                                  │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/5-process-logic/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/5-process-logic/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Case ──────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Subject *  [____]             Status  [▼ select]              │\n│   Summary  [text area]          Owner  [____]                   │\n│   Diagnosis  [text area]        Resolution  [text area]         │\n│   Customer  [lookup]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/6-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/6-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Work Item ─────────────────────────────────────────────────────┐\n│ Tabs:  ‹Details›   Administration                               │\n│                                                                 │\n│ ▾ Details                                                       │\n│   ╷ column 1 of 2  (65%)                                        │\n│  Execution ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Status  [▼ select]            Priority  [▼ select]            │\n│   Estimate (days)  [# number]   Completed  [◯ yes/no]           │\n│  Notes ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Notes  [text area]                                            │\n│   ╷ column 2 of 2  (35%)                                        │\n│  Planning Context ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project  [lookup]                                             │\n│   Requested By  [lookup]                                        │\n│   Due Date  [date/time]                                         │\n│ ▸ Administration   (collapsed)                                  │\n│  Audit ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Reviewer (read-only)  [____]                                  │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Project ───────────────────────────────────────────────────────┐\n│  Project ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project Name *  [____]        Stage  [▼ select]               │\n│   Start Date  [date/time]       Budget  [$ amount]              │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/7-form-reconcile/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Work Item Review ──────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Status  [▼ select]                                            │\n│   Notes  [text area]                                            │\n│   Reviewer  [____]                                              │\n│   Approved  [◯ yes/no]                                          │\n│   Project  [lookup]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Work Item ─────────────────────────────────────────────────────┐\n│ Tabs:  ‹Intake›   Details   Administration                      │\n│                                                                 │\n│ ▾ Intake                                                        │\n│  Intake ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Approved  [◯ yes/no]                                          │\n│ ▾ Details                                                       │\n│   ╷ column 1 of 2  (50%)                                        │\n│  Notes  (hidden) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Notes (hidden)  [text area]                                   │\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Status  [▼ select]            Reviewer (read-only)  [____]    │\n│   ╷ column 2 of 2  (50%)                                        │\n│  Context ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project (hidden, read-only)  [lookup]                         │\n│ ▸ Administration   (hidden)   (collapsed)                       │\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Project Card [QuickView] ──────────────────────────────────────┐\n│  Project ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Code  [____]                                                  │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/7-form-reconcile/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Work Item Review ──────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Status  [▼ select]                                            │\n│   Notes  [text area]                                            │\n│   Reviewer  [____]                                              │\n│   Approved  [◯ yes/no]                                          │\n│   Project  [lookup]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Work Item ─────────────────────────────────────────────────────┐\n│ Tabs:  ‹Administration›   Details                               │\n│                                                                 │\n│ ▾ Administration                                                │\n│  Administration ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Reviewer  [____]                                              │\n│ ▾ Details                                                       │\n│   ╷ column 1 of 2  (65%)                                        │\n│  Execution ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]               Status  [▼ select]              │\n│  Notes ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Notes  [text area]                                            │\n│   ╷ column 2 of 2  (35%)                                        │\n│  Context ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Project  [lookup]                                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Project Card [QuickView] ──────────────────────────────────────┐\n│  Project ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Code  [____]                                                  │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/8-page-roundtrip/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/8-page-roundtrip/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "(no forms in spec)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "(no forms in spec)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "(no forms in spec)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "eval/9-changed-only/entity-edit-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/entity-edit-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "(no forms in spec)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/array-root": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/array-root/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n",
+    "files": {}
+  },
+  "invalid/bad-column-type": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/bad-column-type/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - entity new_project: column new_budget has unknown type 'Nope'\n",
+    "files": {}
+  },
+  "invalid/empty-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/empty-object/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n",
+    "files": {}
+  },
+  "invalid/entities-null-entry": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-null-entry/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - entities[0] must be an object\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - form references unknown entity 'new_project'\n  - view references unknown entity 'new_project'\n  - sitemap subArea references unknown entity 'new_project'\n",
+    "files": {}
+  },
+  "invalid/entities-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-object/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - entities must be an array\n  - form references unknown entity 'new_project'\n  - view references unknown entity 'new_project'\n  - sitemap subArea references unknown entity 'new_project'\n",
+    "files": {}
+  },
+  "invalid/form-without-entity": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/form-without-entity/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - form references unknown entity 'undefined'\n",
+    "files": {}
+  },
+  "invalid/missing-app": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/missing-app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - app.name is required\n",
+    "files": {}
+  },
+  "invalid/not-json": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/not-json/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: Unexpected end of JSON input\n",
+    "files": {}
+  },
+  "invalid/schema-version-99": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/schema-version-99/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "invalid/unknown-top-level-key": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/unknown-top-level-key/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/app-spec.project-tracker.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.project-tracker.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Project ───────────────────────────────────────────────────────┐\n│  Details ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Name *  [____]                                                │\n│   Budget  [$ amount]                                            │\n│   Status  [▼ select]                                            │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "sample/app-spec.support-desk.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.support-desk.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Customer Name *  [____]                                       │\n│   Segment  [▼ select]                                           │\n│   Account Manager  [____]                                       │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Tickets  →  new_ticket                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Ticket ────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Priority  [▼ select]                                          │\n│   Status  [▼ select]                                            │\n│   Due Date  [date/time]                                         │\n│   Description  [text area]                                      │\n│   Customer  [lookup]                                            │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Comments  →  new_comment                           │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Comment ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Comment *  [____]                                             │\n│   Body  [text area]                                             │\n│   Author  [____]                                                │\n│   Posted On  [date/time]                                        │\n│   Ticket  [lookup]                                              │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "usage/0:--bogus": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node scripts/preview-form.js --spec @<app-folder>/app-spec.json [--entity <schemaName>]\n",
+    "files": {}
+  },
+  "usage/1:": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/preview-form.js --spec @<app-folder>/app-spec.json [--entity <schemaName>]\n",
+    "files": {}
+  },
+  "usage/2:--spec @x.json --entity": {
+    "argv": [
+      "--spec",
+      "@x.json",
+      "--entity"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --entity requires a value\nUsage: node scripts/preview-form.js --spec @<app-folder>/app-spec.json [--entity <schemaName>]\n",
+    "files": {}
+  }
+}

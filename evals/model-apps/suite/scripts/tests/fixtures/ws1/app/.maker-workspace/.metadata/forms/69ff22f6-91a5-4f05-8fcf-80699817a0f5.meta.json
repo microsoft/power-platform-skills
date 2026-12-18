@@ -1,0 +1,2633 @@
+{
+  "etag": "W/\"5434\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:12.211Z",
+  "snapshot": {
+    "id": "69ff22f6-91a5-4f05-8fcf-80699817a0f5",
+    "name": "Project",
+    "entityLogicalName": "contoso_project",
+    "formType": "Main",
+    "status": "Active",
+    "description": "The project record.",
+    "tabs": [
+      {
+        "id": "2e5dde4d-8230-4cb4-8a18-a85dc65e4dce",
+        "name": "tab_general",
+        "label": "General",
+        "expanded": true,
+        "visible": true,
+        "columns": [
+          {
+            "width": "100%",
+            "sections": [
+              {
+                "id": "f399bcff-a502-4fc8-ac67-17b5551aa2da",
+                "name": "section_general",
+                "label": "General",
+                "visible": true,
+                "showLabel": false,
+                "columns": 2,
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "id": "0902d05a-125f-48c5-aa95-71dc286b047b",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "b52dae23-3c46-4ba2-a7a2-e3aff49ad0f3",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_name",
+                          "type": "TextboxControl",
+                          "isRequired": true,
+                          "isReadOnly": false,
+                          "label": "Name",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "b52dae23-3c46-4ba2-a7a2-e3aff49ad0f3"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_name"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "true"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "0902d05a-125f-48c5-aa95-71dc286b047b"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Name"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "88ff8337-67ee-40f4-b9cb-925bba5e4c33",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "3f811cdc-e7be-4896-9fb0-ec3756f2ea21",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_email",
+                          "type": "TextboxControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Contact Email",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "3f811cdc-e7be-4896-9fb0-ec3756f2ea21"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_email"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "88ff8337-67ee-40f4-b9cb-925bba5e4c33"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Contact Email"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "df3de11b-0908-427d-a85d-1f38a7b75003",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "574783ea-7684-41d9-9fcb-36b3224ba837",
+                          "classId": "E0DECE4B-6FC8-4A8F-A065-082708572369",
+                          "fieldName": "contoso_notes",
+                          "type": "TextAreaControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Notes",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "574783ea-7684-41d9-9fcb-36b3224ba837"
+                              ],
+                              [
+                                "classid",
+                                "{E0DECE4B-6FC8-4A8F-A065-082708572369}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_notes"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "df3de11b-0908-427d-a85d-1f38a7b75003"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Notes"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "93576086-a980-4be4-80b1-d447edd2fa82",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "6ca8c23f-a965-4636-8de9-61eca4ffb5cf",
+                          "classId": "3EF39988-22BB-4F0B-BBBE-64B5A3748AEE",
+                          "fieldName": "contoso_priority",
+                          "type": "ChoiceControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Priority",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "6ca8c23f-a965-4636-8de9-61eca4ffb5cf"
+                              ],
+                              [
+                                "classid",
+                                "{3EF39988-22BB-4F0B-BBBE-64B5A3748AEE}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_priority"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "93576086-a980-4be4-80b1-d447edd2fa82"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Priority"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "d0e1f3c3-8e15-4324-bda9-8911144c3088",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "7e59c79a-a237-44d8-a053-2afd6b62b0f2",
+                          "classId": "3EF39988-22BB-4F0B-BBBE-64B5A3748AEE",
+                          "fieldName": "contoso_stage",
+                          "type": "ChoiceControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Stage",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "7e59c79a-a237-44d8-a053-2afd6b62b0f2"
+                              ],
+                              [
+                                "classid",
+                                "{3EF39988-22BB-4F0B-BBBE-64B5A3748AEE}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_stage"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "d0e1f3c3-8e15-4324-bda9-8911144c3088"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Stage"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "38e632c7-214c-4c8d-9373-81bee4297564",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "1d91fb1c-3880-4dc0-b0bc-95a5a72c521a",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_labels",
+                          "type": "TextboxControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Labels",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "1d91fb1c-3880-4dc0-b0bc-95a5a72c521a"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_labels"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "38e632c7-214c-4c8d-9373-81bee4297564"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Labels"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "cf130de6-8961-4159-896f-ecd1771c1111",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "a410f1ef-1cee-4adf-a957-6cd3b638d421",
+                          "classId": "67FAC785-CD58-4F9F-ABB3-4B7DDC6ED5ED",
+                          "fieldName": "contoso_billable",
+                          "type": "BooleanControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Billable",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "a410f1ef-1cee-4adf-a957-6cd3b638d421"
+                              ],
+                              [
+                                "classid",
+                                "{67FAC785-CD58-4F9F-ABB3-4B7DDC6ED5ED}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_billable"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "cf130de6-8961-4159-896f-ecd1771c1111"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Billable"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "2c9b10f6-ff4e-4d71-876d-5ceb0b9aa6b2",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "498fae4d-684d-407b-9e76-852bbe30a562",
+                          "classId": "533B9E00-756B-4312-95A0-DC888637AC78",
+                          "fieldName": "contoso_budget",
+                          "type": "CurrencyControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Budget",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "498fae4d-684d-407b-9e76-852bbe30a562"
+                              ],
+                              [
+                                "classid",
+                                "{533B9E00-756B-4312-95A0-DC888637AC78}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_budget"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "2c9b10f6-ff4e-4d71-876d-5ceb0b9aa6b2"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Budget"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "2c259151-5a29-44a2-8246-d5a4f7c52907",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "ca6f950d-fc3f-4c41-be53-dc3485fdf9e1",
+                          "classId": "5B773807-9FB2-42DB-97C3-7A91EFF8ADFF",
+                          "fieldName": "contoso_due",
+                          "type": "DateTimeControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Due",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "ca6f950d-fc3f-4c41-be53-dc3485fdf9e1"
+                              ],
+                              [
+                                "classid",
+                                "{5B773807-9FB2-42DB-97C3-7A91EFF8ADFF}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_due"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "2c259151-5a29-44a2-8246-d5a4f7c52907"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Due"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "c308e72f-e82f-4ebf-97bb-9278a4f5bc76",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "74054ab0-0dee-40dd-b37a-35c73cb5e3b0",
+                          "classId": "C6D124CA-7EDA-4A60-AEA9-7FB8D318B68F",
+                          "fieldName": "contoso_headcount",
+                          "type": "IntegerControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Headcount",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "74054ab0-0dee-40dd-b37a-35c73cb5e3b0"
+                              ],
+                              [
+                                "classid",
+                                "{C6D124CA-7EDA-4A60-AEA9-7FB8D318B68F}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_headcount"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "c308e72f-e82f-4ebf-97bb-9278a4f5bc76"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Headcount"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "3b9f6473-8300-43c3-87cf-b8bc108c94ad",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "3aeb854c-0c3e-46f5-a4a2-7b4d8308b881",
+                          "classId": "C3EFE0C3-0EC6-42BE-8349-CBD9079DFD8E",
+                          "fieldName": "contoso_rate",
+                          "type": "DecimalControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Rate",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "3aeb854c-0c3e-46f5-a4a2-7b4d8308b881"
+                              ],
+                              [
+                                "classid",
+                                "{C3EFE0C3-0EC6-42BE-8349-CBD9079DFD8E}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_rate"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "3b9f6473-8300-43c3-87cf-b8bc108c94ad"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Rate"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "216d736e-f2da-4a6a-8a3b-f592f097b0f8",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "8df70b01-4a4a-4fcb-9049-1640440122e5",
+                          "classId": "0D2C745A-E5A8-4C8F-BA63-C6D3BB604660",
+                          "fieldName": "contoso_score",
+                          "type": "FloatingNumberControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Score",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "8df70b01-4a4a-4fcb-9049-1640440122e5"
+                              ],
+                              [
+                                "classid",
+                                "{0D2C745A-E5A8-4C8F-BA63-C6D3BB604660}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_score"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "216d736e-f2da-4a6a-8a3b-f592f097b0f8"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Score"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "ccd7b8d3-eba8-441b-8153-546f82398aae",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "84ea0d36-06ce-4059-965a-f6791e9bc0d6",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_ref",
+                          "type": "TextboxControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Reference",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "84ea0d36-06ce-4059-965a-f6791e9bc0d6"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_ref"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "ccd7b8d3-eba8-441b-8153-546f82398aae"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Reference"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "7aa3d3d2-dae1-4bc0-8cc3-0a81517d5113",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "c765cf1d-c8d0-4f6d-a5b1-f131717bccb0",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_contract",
+                          "type": "TextboxControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Contract",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "c765cf1d-c8d0-4f6d-a5b1-f131717bccb0"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_contract"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "7aa3d3d2-dae1-4bc0-8cc3-0a81517d5113"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Contract"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [
+                      {
+                        "id": "aec6f9c5-a752-4809-a81b-b5ca355aeedf",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "71e61c7b-3d9d-48ad-8d3b-cb6fbe2be61a",
+                          "classId": "4273EDBD-AC1D-40D3-9FB2-095C621B552D",
+                          "fieldName": "contoso_logo",
+                          "type": "TextboxControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Logo",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "71e61c7b-3d9d-48ad-8d3b-cb6fbe2be61a"
+                              ],
+                              [
+                                "classid",
+                                "{4273EDBD-AC1D-40D3-9FB2-095C621B552D}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_logo"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "aec6f9c5-a752-4809-a81b-b5ca355aeedf"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Logo"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "4a088dd7-0a18-4028-a93c-f4faafcfc0f9",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "20a05b19-8fce-472c-accf-6d406cc1ce53",
+                          "classId": "270BD3DB-D9AF-4782-9025-509E298DEC0A",
+                          "fieldName": "contoso_parentprojectid",
+                          "type": "LookupControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Parent Project",
+                          "showLabel": true,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "20a05b19-8fce-472c-accf-6d406cc1ce53"
+                              ],
+                              [
+                                "classid",
+                                "{270BD3DB-D9AF-4782-9025-509E298DEC0A}"
+                              ],
+                              [
+                                "datafieldname",
+                                "contoso_parentprojectid"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "4a088dd7-0a18-4028-a93c-f4faafcfc0f9"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Parent Project"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  }
+                ],
+                "bag": {
+                  "a": [
+                    [
+                      "id",
+                      "f399bcff-a502-4fc8-ac67-17b5551aa2da"
+                    ],
+                    [
+                      "name",
+                      "section_general"
+                    ],
+                    [
+                      "showlabel",
+                      "false"
+                    ],
+                    [
+                      "visible",
+                      "true"
+                    ],
+                    [
+                      "columns",
+                      "11"
+                    ]
+                  ],
+                  "c": [
+                    {
+                      "i": 0,
+                      "node": {
+                        "n": "labels",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "label",
+                            "a": [
+                              [
+                                "description",
+                                "General"
+                              ],
+                              [
+                                "languagecode",
+                                "1033"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "w": {
+                    "n": "rows",
+                    "a": [],
+                    "c": []
+                  }
+                }
+              },
+              {
+                "id": "c7e58319-87cf-4aa9-b348-725b936c20f3",
+                "name": "section_notes",
+                "label": "Notes",
+                "visible": true,
+                "showLabel": true,
+                "columns": 1,
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "id": "c51188ea-2902-4d29-bdb5-e0283ea001c7",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 23,
+                        "control": {
+                          "id": "notescontrol",
+                          "classId": "06375649-C143-495E-A496-C962E5B4488E",
+                          "fieldName": null,
+                          "type": "TimelineControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Notes",
+                          "showLabel": false,
+                          "parameters": {},
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "notescontrol"
+                              ],
+                              [
+                                "classid",
+                                "{06375649-C143-495E-A496-C962E5B4488E}"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "showlabel",
+                              "false"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "23"
+                            ],
+                            [
+                              "auto",
+                              "false"
+                            ],
+                            [
+                              "id",
+                              "c51188ea-2902-4d29-bdb5-e0283ea001c7"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Notes"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  },
+                  {
+                    "cells": [],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  }
+                ],
+                "bag": {
+                  "a": [
+                    [
+                      "id",
+                      "c7e58319-87cf-4aa9-b348-725b936c20f3"
+                    ],
+                    [
+                      "name",
+                      "section_notes"
+                    ],
+                    [
+                      "showlabel",
+                      "true"
+                    ],
+                    [
+                      "visible",
+                      "true"
+                    ],
+                    [
+                      "columns",
+                      "1"
+                    ]
+                  ],
+                  "c": [
+                    {
+                      "i": 0,
+                      "node": {
+                        "n": "labels",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "label",
+                            "a": [
+                              [
+                                "description",
+                                "Notes"
+                              ],
+                              [
+                                "languagecode",
+                                "1033"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "w": {
+                    "n": "rows",
+                    "a": [],
+                    "c": []
+                  }
+                }
+              },
+              {
+                "id": "88846443-8932-4dbc-99c4-d447d3b8f47a",
+                "name": "section_grid_contoso_project_contoso_task",
+                "label": "Tasks",
+                "visible": true,
+                "showLabel": true,
+                "columns": 1,
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "id": "59316a58-19e3-4117-bf42-755defd24f95",
+                        "visible": true,
+                        "colspan": 1,
+                        "rowspan": 1,
+                        "control": {
+                          "id": "10c6d64d-1696-401e-9150-f4136034c1d2",
+                          "classId": "E7A81278-8635-4D9E-8D4D-59480B391C5B",
+                          "fieldName": null,
+                          "type": "SubgridControl",
+                          "isRequired": false,
+                          "isReadOnly": false,
+                          "label": "Tasks",
+                          "showLabel": true,
+                          "parameters": {
+                            "TargetEntityType": "contoso_task",
+                            "ViewId": "e8b741f4-9794-43da-a73e-1b3c37f733f1",
+                            "IsUserView": "false",
+                            "RelationshipName": "contoso_project_contoso_task",
+                            "ChartGridMode": "Grid",
+                            "RecordsPerPage": "10"
+                          },
+                          "bag": {
+                            "a": [
+                              [
+                                "id",
+                                "10c6d64d-1696-401e-9150-f4136034c1d2"
+                              ],
+                              [
+                                "classid",
+                                "{E7A81278-8635-4D9E-8D4D-59480B391C5B}"
+                              ],
+                              [
+                                "disabled",
+                                "false"
+                              ],
+                              [
+                                "isrequired",
+                                "false"
+                              ]
+                            ],
+                            "c": [
+                              {
+                                "i": 0,
+                                "node": {
+                                  "n": "parameters",
+                                  "a": [],
+                                  "c": [
+                                    {
+                                      "n": "TargetEntityType",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<contoso_task",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "ViewId",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<e8b741f4-9794-43da-a73e-1b3c37f733f1",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "IsUserView",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<false",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "RelationshipName",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<contoso_project_contoso_task",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "ChartGridMode",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<Grid",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "n": "RecordsPerPage",
+                                      "a": [],
+                                      "c": [
+                                        {
+                                          "n": "<10",
+                                          "a": [],
+                                          "c": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "bag": {
+                          "a": [
+                            [
+                              "id",
+                              "59316a58-19e3-4117-bf42-755defd24f95"
+                            ],
+                            [
+                              "showlabel",
+                              "true"
+                            ],
+                            [
+                              "visible",
+                              "true"
+                            ],
+                            [
+                              "colspan",
+                              "1"
+                            ],
+                            [
+                              "rowspan",
+                              "1"
+                            ]
+                          ],
+                          "c": [
+                            {
+                              "i": 0,
+                              "node": {
+                                "n": "labels",
+                                "a": [],
+                                "c": [
+                                  {
+                                    "n": "label",
+                                    "a": [
+                                      [
+                                        "description",
+                                        "Tasks"
+                                      ],
+                                      [
+                                        "languagecode",
+                                        "1033"
+                                      ]
+                                    ],
+                                    "c": []
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "bag": {
+                      "a": [],
+                      "c": []
+                    }
+                  }
+                ],
+                "bag": {
+                  "a": [
+                    [
+                      "id",
+                      "88846443-8932-4dbc-99c4-d447d3b8f47a"
+                    ],
+                    [
+                      "name",
+                      "section_grid_contoso_project_contoso_task"
+                    ],
+                    [
+                      "showlabel",
+                      "true"
+                    ],
+                    [
+                      "visible",
+                      "true"
+                    ],
+                    [
+                      "columns",
+                      "1"
+                    ]
+                  ],
+                  "c": [
+                    {
+                      "i": 0,
+                      "node": {
+                        "n": "labels",
+                        "a": [],
+                        "c": [
+                          {
+                            "n": "label",
+                            "a": [
+                              [
+                                "description",
+                                "Tasks"
+                              ],
+                              [
+                                "languagecode",
+                                "1033"
+                              ]
+                            ],
+                            "c": []
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "w": {
+                    "n": "rows",
+                    "a": [],
+                    "c": []
+                  }
+                }
+              }
+            ],
+            "bag": {
+              "a": [
+                [
+                  "width",
+                  "100%"
+                ]
+              ],
+              "c": [],
+              "w": {
+                "n": "sections",
+                "a": [],
+                "c": []
+              }
+            }
+          }
+        ],
+        "bag": {
+          "a": [
+            [
+              "id",
+              "2e5dde4d-8230-4cb4-8a18-a85dc65e4dce"
+            ],
+            [
+              "name",
+              "tab_general"
+            ],
+            [
+              "expanded",
+              "true"
+            ],
+            [
+              "visible",
+              "true"
+            ]
+          ],
+          "c": [
+            {
+              "i": 0,
+              "node": {
+                "n": "labels",
+                "a": [],
+                "c": [
+                  {
+                    "n": "label",
+                    "a": [
+                      [
+                        "description",
+                        "General"
+                      ],
+                      [
+                        "languagecode",
+                        "1033"
+                      ]
+                    ],
+                    "c": []
+                  }
+                ]
+              }
+            }
+          ],
+          "w": {
+            "n": "columns",
+            "a": [],
+            "c": []
+          }
+        }
+      }
+    ],
+    "bag": {
+      "a": [],
+      "c": [
+        {
+          "i": 1,
+          "node": {
+            "n": "header",
+            "a": [
+              [
+                "id",
+                "{c229eae0-29b9-4141-b3a1-9946d8bef4aa}"
+              ],
+              [
+                "celllabelposition",
+                "Top"
+              ],
+              [
+                "columns",
+                "111"
+              ],
+              [
+                "labelwidth",
+                "115"
+              ],
+              [
+                "celllabelalignment",
+                "Left"
+              ]
+            ],
+            "c": [
+              {
+                "n": "rows",
+                "a": [],
+                "c": [
+                  {
+                    "n": "row",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{3eb87859-9d27-4303-ba33-f3beff570cb5}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{dabf6fda-3b07-4c49-81bf-35952d2f925f}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{e9aeefbb-4f6d-4e46-b28c-f0d113a720eb}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "i": 2,
+          "node": {
+            "n": "footer",
+            "a": [
+              [
+                "id",
+                "{b012badc-55ed-4f54-9346-59effb58ec74}"
+              ],
+              [
+                "celllabelposition",
+                "Top"
+              ],
+              [
+                "columns",
+                "111"
+              ],
+              [
+                "labelwidth",
+                "115"
+              ],
+              [
+                "celllabelalignment",
+                "Left"
+              ]
+            ],
+            "c": [
+              {
+                "n": "rows",
+                "a": [],
+                "c": [
+                  {
+                    "n": "row",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{66d3aa84-6b0c-4b77-8d36-8be45c23078b}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{376964c4-cc42-4eb0-b25c-bb154d33dbcf}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "n": "cell",
+                        "a": [
+                          [
+                            "id",
+                            "{d26c1cba-fad7-494c-bd1d-4e4001a0e1db}"
+                          ],
+                          [
+                            "showlabel",
+                            "false"
+                          ]
+                        ],
+                        "c": [
+                          {
+                            "n": "labels",
+                            "a": [],
+                            "c": [
+                              {
+                                "n": "label",
+                                "a": [
+                                  [
+                                    "description",
+                                    ""
+                                  ],
+                                  [
+                                    "languagecode",
+                                    "1033"
+                                  ]
+                                ],
+                                "c": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "i": 3,
+          "node": {
+            "n": "events",
+            "a": [],
+            "c": [
+              {
+                "n": "event",
+                "a": [
+                  [
+                    "name",
+                    "onload"
+                  ],
+                  [
+                    "application",
+                    "false"
+                  ],
+                  [
+                    "active",
+                    "false"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "Handlers",
+                    "a": [],
+                    "c": [
+                      {
+                        "n": "Handler",
+                        "a": [
+                          [
+                            "functionName",
+                            "Project.onLoad"
+                          ],
+                          [
+                            "libraryName",
+                            "contoso_project.js"
+                          ],
+                          [
+                            "enabled",
+                            "true"
+                          ],
+                          [
+                            "parameters",
+                            ""
+                          ],
+                          [
+                            "passExecutionContext",
+                            "true"
+                          ],
+                          [
+                            "handlerUniqueId",
+                            "{9627c636-85b6-4e6a-bfab-f265cbadec26}"
+                          ]
+                        ],
+                        "c": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "i": 4,
+          "node": {
+            "n": "DisplayConditions",
+            "a": [
+              [
+                "Order",
+                "0"
+              ],
+              [
+                "FallbackForm",
+                "true"
+              ]
+            ],
+            "c": [
+              {
+                "n": "Role",
+                "a": [
+                  [
+                    "Id",
+                    "{f0e00000-0000-4000-8000-000000000af0}"
+                  ]
+                ],
+                "c": []
+              }
+            ]
+          }
+        }
+      ],
+      "w": {
+        "n": "tabs",
+        "a": [],
+        "c": []
+      }
+    }
+  },
+  "refreshGeneration": 3,
+  "observedGeneration": 1,
+  "refreshReason": "revalidated",
+  "everActivated": true
+}

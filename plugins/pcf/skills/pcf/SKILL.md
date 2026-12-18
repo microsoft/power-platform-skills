@@ -151,6 +151,8 @@ node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.cto
 node "${PLUGIN_ROOT}/scripts/verify-pcf.js" --env <url> --control <prefix_ns.ctor> [--version <x.y.z>] --intent @pcf-intent.json [--workspace <dir>]
 ```
 
+`--workspace` is accepted and ignored: pcf writes no SDK metadata cache and creates no `.maker-workspace` folder.
+
 For model-driven apps and Pages sites, offer a browser runtime check with Playwright MCP when a reachable target exists. If skipped or unavailable, report `runtime-not-checked` honestly. Canvas runtime checks are manual in Power Apps Studio.
 
 ## Phase 9 — Pages site configuration and canvas setup
@@ -166,6 +168,7 @@ For canvas targets after a successful push, follow [../../references/pcf-canvas.
   ```powershell
   node "${PLUGIN_ROOT}/scripts/pcf-inventory.js" --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]
   ```
+  `--workspace` is accepted and ignored: pcf writes no SDK metadata cache and creates no `.maker-workspace` folder.
 - Lint a manifest directly:
   ```powershell
   node "${PLUGIN_ROOT}/scripts/lint-pcf.js" (--manifest <file> | --project <dir>) [--hosts model,pages] [--against <old manifest>] [--strict]

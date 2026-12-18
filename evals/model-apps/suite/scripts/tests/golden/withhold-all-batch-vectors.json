@@ -1,0 +1,905 @@
+{
+ "limits": {
+  "MAX_BATCH_TEXT": 8388608,
+  "MAX_BATCH_PARTS": 1000,
+  "MAX_XML_ELEMENTS": 2048
+ },
+ "screens": [
+  [
+   "tables, text",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 204,
+      "headers": {},
+      "body": ""
+     }
+    ],
+    [
+     "hit",
+     [
+      "contoso_task",
+      "account",
+      "account"
+     ]
+    ]
+   ],
+   [
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "on kinds"
+    ]
+   ]
+  ],
+  [
+   "a dashboard, text",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 204,
+      "headers": {},
+      "body": ""
+     }
+    ],
+    [
+     "hit",
+     [
+      "dashboard 33333333-3333-4333-8333-333333333333"
+     ]
+    ]
+   ],
+   [
+    [
+     "withhold",
+     [
+      "dashboard 33333333-3333-4333-8333-333333333333"
+     ],
+     "on kinds"
+    ]
+   ]
+  ],
+  [
+   "nothing, text",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "tables, bytes",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 204,
+      "headers": {},
+      "body": ""
+     }
+    ],
+    [
+     "hit",
+     [
+      "contoso_task",
+      "account",
+      "account"
+     ]
+    ]
+   ],
+   [
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "on kinds"
+    ]
+   ]
+  ],
+  [
+   "tables, bytes with a byte order mark",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "bytes that are not UTF-8",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "an object body",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "no body",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a number body",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "no request",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "not JSON",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a ParameterXml that is not text",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a spaced tag",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a CDATA name",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "past the depth",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "at the element bound",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "past the element bound",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a publish request that could not be read was not sent: the publish of contoso_task, account is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "all",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "writes only",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "reads and a write",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "two publishes naming several targets, one twice",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes contoso_task, account, contoso_note was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "bare"
+    ],
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "account",
+      "contoso_note"
+     ],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a publish naming nothing beside writes",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a publish on another host",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes contoso_task, account was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a lower-case post",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes contoso_task, account was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "PublishAllXml",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishallxml",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "PublishAllXml by reference",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/accounts",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/accounts",
+     "bare"
+    ],
+    [
+     "isPublishAll",
+     "/api/data/v9.2/$1/publishallxml",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a batch inside",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "an address that cannot be read",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "an escape that cannot be read",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "an unreadable publish after a readable one",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "bare"
+    ],
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "elements at the bound over two parts",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [],
+     "bare"
+    ],
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "elements past the bound over two parts",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [],
+     "bare"
+    ],
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "past the part bound",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "past the text bound",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "not a batch",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "a batch as bytes",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes contoso_task, account was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   [
+    [
+     "isPublishAll",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "isPublishXml",
+     "/api/data/v9.2/publishxml",
+     "bare"
+    ],
+    [
+     "withhold",
+     [
+      "contoso_task",
+      "account"
+     ],
+     "bare"
+    ]
+   ]
+  ],
+  [
+   "a batch with no headers",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "a batch whose header is spelled in lower case",
+   [
+    [
+     "req",
+     "the request as it came"
+    ]
+   ],
+   []
+  ],
+  [
+   "a batch as an object",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ],
+  [
+   "no request, as a batch",
+   [
+    [
+     "answer",
+     {
+      "statusCode": 409,
+      "headers": {
+       "content-type": "application/json; charset=utf-8"
+      },
+      "body": "{\"error\":{\"code\":\"publication-withheld\",\"message\":\"a batch that publishes  was not sent: the publish of those tables is withheld in this run\"}}"
+     }
+    ]
+   ],
+   []
+  ]
+ ]
+}

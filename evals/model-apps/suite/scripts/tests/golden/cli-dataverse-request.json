@@ -1,0 +1,206 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "'contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).\n",
+    "files": {}
+  },
+  "contract/bad-method": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "FETCH",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/body-file-bom": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@body.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/body-file-missing": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@missing.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: ENOENT: no such file or directory, open '<RUN>/missing.json'\n",
+    "files": {}
+  },
+  "contract/body-not-json": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "{not json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/timeout-not-a-number": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--timeout",
+      "soon"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "--timeout must be a positive number (got \"soon\")\n",
+    "files": {}
+  },
+  "contract/two-positionals": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node dataverse-request.js <envUrl> <method> <apiPath> [--body <json|@path>] [--include-headers] [--timeout <ms>]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":401,\"data\":{\"error\":{\"code\":\"0x80072560\",\"message\":\"The user is not a member of the organization.\"}}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":404,\"data\":{\"error\":{\"code\":\"0x80060888\",\"message\":\"Resource not found for the segment.\"}}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":429,\"data\":{\"error\":{\"code\":\"0x80072322\",\"message\":\"Number of requests exceeded the limit of 6000 over time window of 300 seconds.\"}}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {}
+  },
+  "fake/post-body-file": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "POST",
+      "accounts",
+      "--body",
+      "@body.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"accountid\":\"00000000-0000-4000-8000-0000000000bb\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/whoami": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"UserId\":\"00000000-0000-4000-8000-0000000000aa\",\"OrganizationId\":\"22222222-2222-4222-8222-222222222222\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fake/whoami-headers": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "GET",
+      "WhoAmI",
+      "--include-headers"
+    ],
+    "exit": 0,
+    "stdout": "{\"status\":200,\"data\":{\"UserId\":\"00000000-0000-4000-8000-0000000000aa\"},\"headers\":{\"content-type\":\"application/json\"}}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

@@ -1,0 +1,58 @@
+'use strict';
+// The access token, taken out of what a service says. Pure text and value functions, shared by the plugin's Dataverse
+// HttpClient (host/sdk-http-client.js), the authenticated one-off request (`dataverseRequest` in host/dataverse-auth.js) and
+// the Power Apps client (host/power-apps-service-client.js), and the one list of what is taken out of a token, which the
+// guard of everything the process writes (host/output-redaction.js) takes from here too. It requires nothing, so the client,
+// which requires authentication for its socket and its token, and authentication, which scrubs what it hands back, need not
+// require each other.
+//
+// An answer that is not a success is what an SDK makes an error message of — `ConnectionError` QUOTES the body, and the
+// scripts print that message — and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
+// part of it. So a caller takes the token out of such an answer, and out of a transport failure's text, before anything can
+// see it. A SUCCESS is never touched: its bytes are the caller's data. There is one scrubber, and every caller takes it from
+// here (host/sdk-http-client.js re-exports these names for the callers that already take them from there).
+
+// What takes the place of a token, or of a part of one, in a text.
+const TOKEN_MARKER = '<token>';
+// Not the token alone: what an error or a gateway repeats of a bearer token is often one part of it. A token is `header.payload.signature` (three base64url parts joined by dots;
+// https://www.rfc-editor.org/rfc/rfc7519#section-3), so each part long enough to be distinctive is taken out too.
+const MIN_TOKEN_PART_LENGTH = 24;
+
+// The texts of one token that are taken out of a message: the token itself and each of its parts that is long enough to be distinctive, the longest first, once each.
+function needlesOf(token) {
+  const needles = new Set([token]);
+  for (const part of token.split('.')) if (part.length >= MIN_TOKEN_PART_LENGTH) needles.add(part);
+  return [...needles].sort((a, b) => b.length - a.length);
+}
+
+function scrub(text, token) {
+  const message = String(text);
+  if (!token) return message;
+  return needlesOf(token).reduce((out, needle) => out.split(needle).join(TOKEN_MARKER), message);
+}
+
+// The same for a whole ANSWER: every string of it is scrubbed, keys included, whatever the status: the rest of the answer is left as it is, so the status and the typed `error.code` the SDK reads survive.
+// A structure nested deeper than a real answer is, is replaced rather than walked (recursion on a body nested thousands of levels deep must not be what fails the read).
+const MAX_SCRUB_DEPTH = 100;
+function scrubAnswer(value, token, depth = 0) {
+  if (typeof value === 'string') return scrub(value, token);
+  if (value === null || typeof value !== 'object') return value;
+  if (depth >= MAX_SCRUB_DEPTH) return '<too deeply nested to scrub>';
+  if (Array.isArray(value)) return value.map((item) => scrubAnswer(item, token, depth + 1));
+  const scrubbed = {};
+  for (const [key, item] of Object.entries(value)) scrubbed[scrub(key, token)] = scrubAnswer(item, token, depth + 1);
+  return scrubbed;
+}
+
+// A value shorter than this is no access token (the Azure CLI's are JWTs of hundreds of characters), and taking it out of a message would blank every place the message has the same few letters.
+// The Power Apps client has no such floor: it is given a token by one function, and a short one there is a test's.
+const MIN_SCRUBBED_TOKEN_LENGTH = 16;
+
+/** `text` with the access token that `headers` carry (`Authorization: Bearer <token>`) taken out of it, for a caller that has the words of a transport failure and the request it was sending. */
+function scrubBearer(text, headers) {
+  const entry = headers && typeof headers === 'object' ? Object.entries(headers).find(([name]) => name.toLowerCase() === 'authorization') : undefined;
+  const bearer = entry && /^Bearer\s+(\S+)$/i.exec(String(entry[1]));
+  return bearer && bearer[1].length >= MIN_SCRUBBED_TOKEN_LENGTH ? scrub(text, bearer[1]) : String(text);
+}
+
+module.exports = { scrub, scrubAnswer, scrubBearer, MIN_SCRUBBED_TOKEN_LENGTH, needlesOf, TOKEN_MARKER, MIN_TOKEN_PART_LENGTH };

@@ -1,0 +1,23 @@
+{
+  "id": "a3f282cf-49e8-475a-b4b0-e6d0adeae645",
+  "name": "Projects by Priority",
+  "description": "Workload by priority.",
+  "entityLogicalName": "contoso_project",
+  "chartType": "Pie",
+  "isDefault": false,
+  "series": [
+    {
+      "attribute": "contoso_projectid",
+      "aggregate": "count"
+    }
+  ],
+  "categories": [
+    {
+      "attribute": "contoso_priority"
+    }
+  ],
+  "presentation": {
+    "showLegend": true,
+    "title": "Projects by Priority"
+  }
+}

@@ -30,6 +30,8 @@ the approved artifact set below must already ship in the template/native build;
 if a required module is missing, STOP. Do not require unrelated capture packages
 for a scanner-only or upload-only request.
 
+Required modules/configuration must match the app's [published compatibility context](../../../shared/references/mobile-release-lifecycle.md), not the newest plugin template. Missing contract/native support blocks only the requested native mutation.
+
 Why: customer binaries are built from a pre-built rewrap base, not from the customer's `package.json`. Adding a native module here would compile against modules the binary doesn't actually contain, causing runtime crashes after rewrap. See [`/add-native`](../SKILL.md) for the same hard rules.
 
 Required modules depend on the approved artifact set (all must already be in
@@ -51,7 +53,7 @@ capture/scanner package.
 
 ## Workflow
 
-1. Verify project → 2. Verify modules are template-shipped → 2a. Reconcile requested artifacts → 3. Apply camera decision → 3b. Apply scanner decision → 4. Confirm storage decision → 5. Apply upload decision → 6. Verify → 7. Summary
+1. Verify project → 2. Verify resolved native inventory and requested modules → 2a. Reconcile requested artifacts → 3. Apply camera decision → 3b. Apply scanner decision → 4. Confirm storage decision → 5. Apply upload decision → 6. Verify → 7. Summary
 
 ---
 
@@ -64,7 +66,7 @@ test -f app.config.js && test -f power.config.json && test -f package.json || { 
 
 If any file is missing, report and STOP — this skill requires an initialized Power Apps mobile app.
 
-### Step 2 — Verify modules are template-shipped
+### Step 2 — Verify resolved native inventory
 
 Resolve the approved artifact keys before this check. Missing/ambiguous intent
 returns to the owner (ask standalone); do not assume all artifacts. Substitute
@@ -83,6 +85,15 @@ For combined approved capabilities use the union. Add `upload` only for an
 explicitly approved custom Dataverse Image-upload helper, not automatically for
 capture or scanning. The checker accepts artifact-key JSON, not raw `$ARGUMENTS`
 or a public capability string. Missing/ambiguous intent still returns to the owner.
+
+Resolve the app's package contract before module checks or wrapper edits:
+
+```bash
+cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
+node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --local-development
+```
+
+Then check only the approved artifact keys:
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
@@ -110,6 +121,8 @@ NODE
 ```
 
 If the check fails, STOP. Print the error verbatim. Do not run `npx expo install`. Do not edit `app.config.js`. Tell the user which requested modules the template lacks; they need template support, not an app-local native-package install.
+
+Each requested module must match the resolved native inventory and installed docs/types. Do not require unrelated capture packages for scanner-only or upload-only work. Package inclusion does not establish OS declarations or device grants. Barcode/QR uses expo-camera; there is no controls barcode subpath.
 
 ### Step 2a — Reconcile requested artifacts
 
@@ -254,9 +267,8 @@ export async function pickImage(options?: {
     if (typeof ImagePicker.launchImageLibraryAsync !== 'function') {
       return { ok: false, reason: 'unsupported', message: 'Image picker API is unavailable.' };
     }
-    const permission = await requestPermission(ImagePicker.requestMediaLibraryPermissionsAsync);
-    if (!permission.ok) return permission;
-
+    // Image-only system selection needs no broad library grant in SDK 55.
+    // https://docs.expo.dev/versions/v55.0.0/sdk/imagepicker/#usage
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: options?.quality ?? 0.8,
@@ -294,13 +306,16 @@ when requested and missing, reuse unchanged only if compatible, or make only the
 approved scoped update. Existence alone does not verify `BarcodeScannerView`,
 `onScanned`, `paused`, `resetKey`, or the requested barcode types.
 
+The scanner example uses [SDK 57's `useIsFocused` export](https://docs.expo.dev/versions/v57.0.0/sdk/router/#useisfocused). For older hosts, verify that export and select the installed release's documented focus API if absent; never upgrade packages to fit this example. SDK 56+ application code must not import `@react-navigation/*`.
+
 ```tsx
 // src/native/barcodeScanner.tsx
 // Barcode / QR scanner control for Power Apps mobile apps.
 // Uses expo-camera CameraView. Never throws; permission state is rendered inline.
 
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { AppState, Button, Linking, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { BarcodeScanningResult, BarcodeType } from 'expo-camera';
 
@@ -346,24 +361,39 @@ export function BarcodeScannerView({
   overlay,
   children,
 }: BarcodeScannerViewProps) {
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
+  const isFocused = useIsFocused();
   const [permissionError, setPermissionError] = React.useState<string | null>(null);
-  const permissionAttemptedRef = React.useRef(false);
   const scanLockedRef = React.useRef(false);
 
-  React.useEffect(() => {
-    if (permission && !permission.granted && permission.canAskAgain && !permissionAttemptedRef.current) {
-      permissionAttemptedRef.current = true;
-      async function requestScannerPermission() {
-        try {
-          await requestPermission();
-        } catch {
-          setPermissionError('Camera permission request failed. Check device settings and reopen the scanner.');
-        }
+  async function requestScannerPermission() {
+    setPermissionError(null);
+    try {
+      if (permission?.canAskAgain) {
+        await requestPermission();
+      } else {
+        await Linking.openSettings();
       }
-      void requestScannerPermission();
+    } catch {
+      setPermissionError('Unable to access camera permissions. Retry or check device settings.');
     }
-  }, [permission, requestPermission]);
+  }
+
+  React.useEffect(() => {
+    let active = true;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void getPermission().then(() => {
+        if (active) setPermissionError(null);
+      }).catch(() => {
+        if (active) setPermissionError('Unable to access camera permissions. Retry or check device settings.');
+      });
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [getPermission]);
 
   React.useEffect(() => {
     if (!paused) {
@@ -377,27 +407,33 @@ export function BarcodeScannerView({
     onScanned({ ok: true, data: event.data, type: event.type, raw: event });
   }, [onScanned, paused]);
 
-  if (permissionError) {
-    return <View style={[styles.fallback, style]}><Text>{permissionError}</Text></View>;
-  }
-
   if (!permission) {
-    return <View style={[styles.fallback, style]}><Text>Checking camera permission...</Text></View>;
+    return <View style={[styles.fallback, style]}><Text accessibilityRole={permissionError ? 'alert' : undefined}>{permissionError ?? 'Checking camera permission...'}</Text></View>;
   }
 
   if (!permission.granted) {
-    return <View style={[styles.fallback, style]}><Text>Camera permission is required to scan codes.</Text></View>;
+    return (
+      <View style={[styles.fallback, style]}>
+        <Text>Camera access is needed to scan codes.</Text>
+        {permissionError ? <Text accessibilityRole="alert">{permissionError}</Text> : null}
+        <Button
+          title={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+          onPress={() => void requestScannerPermission()}
+        />
+      </View>
+    );
   }
 
   return (
     <View style={[styles.container, style]}>
-      <CameraView
+      {isFocused ? <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
         active={!paused}
         barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handleBarcodeScanned}
-      />
+      /> : null}
+      {permissionError ? <Text accessibilityRole="alert">{permissionError}</Text> : null}
       {overlay || children ? <View pointerEvents="box-none" style={styles.overlay}>{overlay ?? children}</View> : null}
     </View>
   );
@@ -411,6 +447,8 @@ const styles = StyleSheet.create({
 ```
 
 Scanner rendering rule: do **not** put overlay UI as `CameraView` children. Expo Camera can render incorrectly when React children are nested inside the native camera preview. The generated control renders the camera as one layer and renders `overlay` / `children` as a sibling absolute layer above it.
+
+Unmount the preview on route blur: disabling scan callbacks or setting `active` does not release Android's camera (`active` is iOS-only in SDK 55). Request permission only from the explanatory Grant action. Match APIs/options to the installed release; image-only system picking normally needs no broad library grant. See [Expo Camera usage](https://docs.expo.dev/versions/v55.0.0/sdk/camera/#usage).
 
 Scan mutation rule: the generated control has an internal one-shot scan lock so rapid `onBarcodeScanned` callbacks cannot double-submit. Screens should still set `paused=true` before navigating or mutating data, then reset `paused=false` and change `resetKey` when the screen regains focus. This makes returning to the scanner reliable after a successful scan.
 
@@ -479,7 +517,7 @@ Do **not** convert camera URIs into browser-style `File` / `Blob` objects for th
 // Bridges camera/gallery photo output to Dataverse Image column updates.
 // Reads local image URI as base64 and PATCHes the image column via service.update().
 
-import * as FileSystem from 'expo-file-system';
+import { File } from 'expo-file-system';
 
 export type UploadResult =
   | { ok: true }
@@ -525,25 +563,9 @@ export async function uploadPhotoToImageColumn(
 /**
  * Read a local photo URI to a base64 string using Expo file APIs.
  */
-async function readUriAsBase64(uri: string): Promise<string | null> {
-  try {
-    const fsAny = FileSystem as any;
-    if (typeof fsAny.readAsStringAsync !== 'function') {
-      return null;
-    }
-
-    const normalizedUri = uri.startsWith('file://') ? uri : `file://${uri}`;
-    const base64 = await fsAny.readAsStringAsync(normalizedUri, {
-      encoding: fsAny.EncodingType?.Base64 ?? 'base64',
-    });
-    if (typeof base64 !== 'string' || base64.length === 0) {
-      return null;
-    }
-
-    return base64;
-  } catch {
-    return null;
-  }
+async function readUriAsBase64(uri: string): Promise<string> {
+  const normalizedUri = uri.startsWith('/') ? `file://${uri}` : uri;
+  return new File(normalizedUri).base64();
 }
 ```
 
@@ -551,7 +573,7 @@ async function readUriAsBase64(uri: string): Promise<string | null> {
 
 **Write contract:** the helper must treat any non-truthy `result.success` as failure even when `result.error` is missing. Generated services return `IOperationResult`, and native app screens must not show success or navigate after any Dataverse write unless `success` is truthy.
 
-**Template/API note:** if `readAsStringAsync` is not available from `expo-file-system` in your template version, import from `expo-file-system/legacy` and keep the same base64 behavior.
+**API contract:** the example uses modern `File.base64()`. Resolve the installed SDK before generation; for an older supported release use its documented root or `/legacy` API explicitly. Root deprecated methods can exist but throw; function-existence checks are insufficient. Preserve read errors in `UploadResult`. See [Expo FileSystem](https://docs.expo.dev/versions/v55.0.0/sdk/filesystem/).
 
 ### Step 6 — Type-check
 
@@ -564,7 +586,7 @@ npx --no-install tsc --noEmit
 ```
 
 Fix only in-scope helper errors. Common issues:
-- `readAsStringAsync` not found on `expo-file-system` — switch import to `expo-file-system/legacy` for this helper.
+- File API mismatch — select the installed SDK's documented API; never add a package or infer compatibility from a deprecated method's presence.
 - Import path mismatches — verify `src/native/` is reachable from screen components.
 
 Execute the shared compatibility contract's Step 4 after type-checking. Recheck
@@ -583,12 +605,14 @@ unresolved, and no full-feature claim for implementation-only work.
 Requested native artifacts ready
 ---
 Capabilities               : <fulfilled requested capabilities only>
-Modules (template-shipped) : <required modules for those capabilities only>
+Modules (release-matched) : <required modules for those capabilities only>
+
+Release context            : <resolved published package contract>
 package.json               : unchanged ✓
 app.config.js              : unchanged ✓
 Artifacts                  : <one row per requested path: created / updated / reused>
 
-Type-check                 : <actual result>
+Type-check                 : <actual result; not native device validation>
 UI integration             : <returned to owner / intentionally not performed>
 ---
 ```

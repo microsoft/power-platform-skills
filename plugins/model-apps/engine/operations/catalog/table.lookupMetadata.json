@@ -1,0 +1,17 @@
+{
+  "id": "table.lookupMetadata",
+  "order": 170,
+  "module": "table-lookup-metadata.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "table.lookupMetadata": "on"
+  },
+  "hosting": {
+    "table.lookupMetadata": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "etag": "W/\"5333\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:05.325Z",
+  "snapshot": {
+    "id": "c480bc5b-c73b-4374-9b95-9ae2197df9a8",
+    "name": "Project Card",
+    "entityLogicalName": "contoso_project",
+    "formType": "QuickView",
+    "status": "Active",
+    "tabs": [
+      {
+        "name": "tab_general",
+        "label": "General",
+        "expanded": true,
+        "visible": true,
+        "columns": [
+          {
+            "width": "100%",
+            "sections": [
+              {
+                "name": "section_general",
+                "label": "General",
+                "visible": true,
+                "showLabel": false,
+                "columns": 1,
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_name",
+                          "isRequired": true,
+                          "id": "69bfe0d5-46e9-404a-8380-beae2b0c6f71"
+                        },
+                        "id": "81716ea4-d783-4249-b000-6de46f730a6a"
+                      }
+                    ],
+                    "id": "659f6842-9c21-41b0-be09-fdb0471f8132"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_email",
+                          "id": "5736df4c-1f7a-498d-a81f-a0d8a0c0b23f"
+                        },
+                        "id": "0b37ac77-b8a6-432d-a26d-271b448793f2"
+                      }
+                    ],
+                    "id": "ead2ce6f-bf40-4af2-ba31-00bfd5a113e0"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_notes",
+                          "id": "a94a8d11-dbdc-4527-902f-dd09c73ae792"
+                        },
+                        "id": "6f79c67e-c709-4f1b-9016-6fc72198629f"
+                      }
+                    ],
+                    "id": "1a5f44a1-5c80-43fe-9108-62719edb9e18"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_priority",
+                          "id": "9267d721-f52f-44c0-bb39-4b136eaff649"
+                        },
+                        "id": "2149c6be-cab2-4712-8938-1302b6669570"
+                      }
+                    ],
+                    "id": "92b9f017-ec5d-4175-a6cc-fbe47d823430"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_stage",
+                          "id": "44bf8c41-4eb5-46f3-ad82-43a843ee069e"
+                        },
+                        "id": "1fad9d6c-26e0-4f20-bdc1-2b0acff4141b"
+                      }
+                    ],
+                    "id": "e208de6c-45de-47ac-8c21-fe5017b5b67b"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_labels",
+                          "id": "d6e573e5-a48d-44b8-9d94-eed1a56d2948"
+                        },
+                        "id": "3b67f75c-20e5-400d-9dd8-2a3be5008a18"
+                      }
+                    ],
+                    "id": "627cee29-e143-445b-989f-da7411eb7913"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_billable",
+                          "id": "f77fdf0f-ba83-4c82-b181-83d2f6e352f1"
+                        },
+                        "id": "e9606323-461a-4bc1-bc91-196cb5e46f44"
+                      }
+                    ],
+                    "id": "e8e687aa-9b48-4acb-8a3a-ab2058f9372c"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_budget",
+                          "id": "bf3056af-0d0d-4e01-9c15-7c71fbe8096c"
+                        },
+                        "id": "04cf3224-e5fc-4933-b47f-7ddbc948d9b0"
+                      }
+                    ],
+                    "id": "2a0a3ef8-5699-4eb6-aec0-15f18a504496"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_due",
+                          "id": "60f18b3c-9c10-42bd-95ec-8a7ae651ce48"
+                        },
+                        "id": "e545c725-7892-4bde-b480-7371438ba7a6"
+                      }
+                    ],
+                    "id": "98169150-2d96-4b5a-89a0-65fba7eda3a3"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_headcount",
+                          "id": "58dbc093-097d-46a6-9a5a-b0a2050da8e9"
+                        },
+                        "id": "ad48622f-986d-4a16-b147-769641f10078"
+                      }
+                    ],
+                    "id": "5da6bdac-cdc2-4aa6-87d0-1c4ec91c8b3d"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_rate",
+                          "id": "5a078818-b381-4a3f-87a5-e1a96d1b9b9d"
+                        },
+                        "id": "acf37a98-c54e-4785-becf-cb2813e253a7"
+                      }
+                    ],
+                    "id": "ad2f9690-59bc-4d47-9a7c-f2320a5066cb"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_score",
+                          "id": "87643608-fdcd-4032-8a72-3291e3f1b528"
+                        },
+                        "id": "8e6998ba-b6fb-4090-b3d2-c5480cfce88a"
+                      }
+                    ],
+                    "id": "438828b9-4f7e-436b-b9b0-92a055e33654"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_ref",
+                          "id": "a8bc6851-f62a-428b-b047-c4c9f53ab901"
+                        },
+                        "id": "ed2184ca-ac48-4b1d-be5c-cddc51245b00"
+                      }
+                    ],
+                    "id": "160a48b8-48f8-4793-940d-335b2eecd76e"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_contract",
+                          "id": "a5a5ccc9-0443-4efa-8089-ab8c42e29c01"
+                        },
+                        "id": "cf815e7f-4097-4816-bb0c-e8ecbef89170"
+                      }
+                    ],
+                    "id": "06aa530f-0994-44a9-996d-3f61c81c5ab7"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_logo",
+                          "id": "4696ced7-47c9-4cf4-9e0b-60d1a53e3588"
+                        },
+                        "id": "a966667c-5aaa-432b-9df6-6453cbeb4b21"
+                      }
+                    ],
+                    "id": "666e026f-dae8-48b4-99c1-1c915627ad9a"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_parentprojectid",
+                          "id": "e13e3f8d-cb81-4348-8a7a-e725824a41e9"
+                        },
+                        "id": "e6a046bd-e207-4e6a-a2b6-33a76a0a5ebf"
+                      }
+                    ],
+                    "id": "16b4fc92-ab54-481d-9322-66b995bd6c65"
+                  }
+                ],
+                "id": "1e101990-9a60-4759-9642-301f81ed18e9"
+              }
+            ],
+            "id": "39e822bc-8c56-49e2-89f7-71221386bd62"
+          }
+        ],
+        "id": "1d8b48c4-8e8d-41ce-8dbe-0c9eef03307b"
+      }
+    ],
+    "bag": {
+      "a": [],
+      "c": [
+        {
+          "i": 1,
+          "node": {
+            "n": "DisplayConditions",
+            "a": [
+              [
+                "FallbackForm",
+                "true"
+              ]
+            ],
+            "c": [
+              {
+                "n": "Everyone",
+                "a": [],
+                "c": []
+              }
+            ]
+          }
+        }
+      ],
+      "w": {
+        "n": "tabs",
+        "a": [],
+        "c": []
+      }
+    }
+  },
+  "everActivated": true
+}

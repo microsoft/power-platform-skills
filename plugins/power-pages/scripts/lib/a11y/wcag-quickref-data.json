@@ -1,0 +1,2685 @@
+{
+  "source": {
+    "title": "How to Meet WCAG (Quick Reference)",
+    "url": "https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa",
+    "version": "2.2",
+    "levels": [
+      "A",
+      "AA"
+    ],
+    "copyright": "Copyright © World Wide Web Consortium. W3C® liability, trademark and document use rules apply.",
+    "license": "https://www.w3.org/copyright/document-license-2023/"
+  },
+  "criteria": [
+    {
+      "sc": "1.1.1",
+      "slug": "non-text-content",
+      "name": "Non-text Content",
+      "level": "A",
+      "text": "All non-text content that is presented to the user has a text alternative that serves the equivalent purpose, except for the situations listed below.\n- Controls, Input: If non-text content is a control or accepts user input, then it has a name that describes its purpose. (Refer to Success Criterion 4.1.2 for additional requirements for controls and content that accepts user input.)\n- Time-Based Media: If non-text content is time-based media, then text alternatives at least provide descriptive identification of the non-text content. (Refer to Guideline 1.2 for additional requirements for media.)\n- Test: If non-text content is a test or exercise that would be invalid if presented in text, then text alternatives at least provide descriptive identification of the non-text content.\n- Sensory: If non-text content is primarily intended to create a specific sensory experience, then text alternatives at least provide descriptive identification of the non-text content.\n- CAPTCHA: If the purpose of non-text content is to confirm that content is being accessed by a person rather than a computer, then text alternatives that identify and describe the purpose of the non-text content are provided, and alternative forms of CAPTCHA using output modes for different types of sensory perception are provided to accommodate different disabilities.\n- Decoration, Formatting, Invisible: If non-text content is pure decoration, is used only for visual formatting, or is not presented to users, then it is implemented in a way that it can be ignored by assistive technology.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+      "sufficient": [
+        {
+          "id": "G94",
+          "title": "Providing short text alternative for non-text content that serves the same purpose and presents the same information as the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G94"
+        },
+        {
+          "id": "ARIA6",
+          "title": "Using aria-label to provide labels for objects",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA6"
+        },
+        {
+          "id": "ARIA10",
+          "title": "Using aria-labelledby to provide a text alternative for non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA10"
+        },
+        {
+          "id": "G196",
+          "title": "Using a text alternative on one item within a group of images that describes all items in the group",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G196"
+        },
+        {
+          "id": "H2",
+          "title": "Combining adjacent image and text links for the same resource",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H2"
+        },
+        {
+          "id": "H37",
+          "title": "Using alt attributes on img elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H37"
+        },
+        {
+          "id": "H53",
+          "title": "Using the body of the object element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H53"
+        },
+        {
+          "id": "H86",
+          "title": "Providing text alternatives for emojis, emoticons, ASCII art, and leetspeak",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H86"
+        },
+        {
+          "id": "PDF1",
+          "title": "Applying text alternatives to images with the Alt entry in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF1"
+        },
+        {
+          "id": "G95",
+          "title": "Providing short text alternatives that provide a brief description of the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G95"
+        },
+        {
+          "id": "ARIA15",
+          "title": "Using aria-describedby to provide descriptions of images",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA15"
+        },
+        {
+          "id": "G73",
+          "title": "Providing a long description in another location with a link to it that is immediately adjacent to the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G73"
+        },
+        {
+          "id": "G74",
+          "title": "Providing a long description in text near the non-text content, with a reference to the location of the long description in the short description",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G74"
+        },
+        {
+          "id": "G92",
+          "title": "Providing long description for non-text content that serves the same purpose and presents the same information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G92"
+        },
+        {
+          "id": "G82",
+          "title": "Providing a text alternative that identifies the purpose of the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G82"
+        },
+        {
+          "id": "ARIA9",
+          "title": "Using aria-labelledby to concatenate a label from several text nodes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA9"
+        },
+        {
+          "id": "H24",
+          "title": "Providing text alternatives for the area elements of image maps",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H24"
+        },
+        {
+          "id": "H30",
+          "title": "Providing link text that describes the purpose of a link for anchor elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H30"
+        },
+        {
+          "id": "H36",
+          "title": "Using alt attributes on images used as submit buttons",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H36"
+        },
+        {
+          "id": "H44",
+          "title": "Using label elements to associate text labels with form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H44"
+        },
+        {
+          "id": "H65",
+          "title": "Using the title attribute to identify form controls when the label element cannot be used",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H65"
+        },
+        {
+          "id": "G68",
+          "title": "Providing a short text alternative that describes the purpose of live audio-only and live video-only content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G68"
+        },
+        {
+          "id": "G100",
+          "title": "Providing a short text alternative which is the accepted name or a descriptive name of the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G100"
+        },
+        {
+          "id": "G143",
+          "title": "Providing a text alternative that describes the purpose of the CAPTCHA",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G143"
+        },
+        {
+          "id": "G144",
+          "title": "Ensuring that the web page contains another CAPTCHA serving the same purpose using a different modality",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G144"
+        },
+        {
+          "id": "C9",
+          "title": "Using CSS to include decorative images",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C9"
+        },
+        {
+          "id": "H67",
+          "title": "Using null alt text and no title attribute on img elements for images that assistive technology should ignore",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H67"
+        },
+        {
+          "id": "PDF4",
+          "title": "Hiding decorative images with the Artifact tag in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF4"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F3",
+          "title": "Failure of Success Criterion 1.1.1 due to using CSS to include images that convey important information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F3"
+        },
+        {
+          "id": "F13",
+          "title": "Failure of Success Criterion 1.1.1 and 1.4.1 due to having a text alternative that does not include information that is conveyed by color differences in the image",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F13"
+        },
+        {
+          "id": "F20",
+          "title": "Failure of Success Criterion 1.1.1 and 4.1.2 due to not updating text alternatives when changes to non-text content occur",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F20"
+        },
+        {
+          "id": "F30",
+          "title": "Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g., filenames or placeholder text)",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F30"
+        },
+        {
+          "id": "F38",
+          "title": "Failure of Success Criterion 1.1.1 due to not marking up decorative images in HTML in a way that allows assistive technology to ignore them",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F38"
+        },
+        {
+          "id": "F39",
+          "title": "Failure of Success Criterion 1.1.1 due to providing a text alternative that is not null (e.g., alt=\"spacer\" or alt=\"image\") for images that should be ignored by assistive technology",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F39"
+        },
+        {
+          "id": "F65",
+          "title": "Failure of Success Criterion 1.1.1 due to omitting the alt attribute or text alternative on img elements, area elements, and input elements of type \"image\"",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F65"
+        },
+        {
+          "id": "F67",
+          "title": "Failure of Success Criterion 1.1.1 and 1.2.1 due to providing long descriptions for non-text content that does not serve the same purpose or does not present the same information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F67"
+        },
+        {
+          "id": "F71",
+          "title": "Failure of Success Criterion 1.1.1 due to using text look-alikes to represent text without providing a text alternative",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F71"
+        },
+        {
+          "id": "F72",
+          "title": "Failure of Success Criterion 1.1.1 due to using ASCII art without providing a text alternative",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F72"
+        }
+      ]
+    },
+    {
+      "sc": "1.2.1",
+      "slug": "audio-only-and-video-only-prerecorded",
+      "name": "Audio-only and Video-only (Prerecorded)",
+      "level": "A",
+      "text": "For prerecorded audio-only and prerecorded video-only media, the following are true, except when the audio or video is a media alternative for text and is clearly labeled as such:\n- Prerecorded Audio-only: An alternative for time-based media is provided that presents equivalent information for prerecorded audio-only content.\n- Prerecorded Video-only: Either an alternative for time-based media or an audio track is provided that presents equivalent information for prerecorded video-only content.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded.html",
+      "sufficient": [
+        {
+          "id": "G158",
+          "title": "Providing an alternative for time-based media for audio-only content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G158"
+        },
+        {
+          "id": "G159",
+          "title": "Providing an alternative for time-based media for video-only content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G159"
+        },
+        {
+          "id": "G166",
+          "title": "Providing audio that describes the important video content and describing it as such",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G166"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F30",
+          "title": "Failure of Success Criterion 1.1.1 and 1.2.1 due to using text alternatives that are not alternatives (e.g., filenames or placeholder text)",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F30"
+        },
+        {
+          "id": "F67",
+          "title": "Failure of Success Criterion 1.1.1 and 1.2.1 due to providing long descriptions for non-text content that does not serve the same purpose or does not present the same information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F67"
+        }
+      ]
+    },
+    {
+      "sc": "1.2.2",
+      "slug": "captions-prerecorded",
+      "name": "Captions (Prerecorded)",
+      "level": "A",
+      "text": "Captions are provided for all prerecorded audio content in synchronized media, except when the media is a media alternative for text and is clearly labeled as such.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html",
+      "sufficient": [
+        {
+          "id": "G93",
+          "title": "Providing open (always visible) captions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G93"
+        },
+        {
+          "id": "G87",
+          "title": "Providing closed captions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G87"
+        },
+        {
+          "id": "SM11",
+          "title": "Providing captions through synchronized text streams in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM11"
+        },
+        {
+          "id": "SM12",
+          "title": "Providing captions through synchronized text streams in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM12"
+        },
+        {
+          "id": "H95",
+          "title": "Using the track element to provide captions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H95"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F8",
+          "title": "Failure of Success Criterion 1.2.2 due to captions omitting some dialogue or important sound effects",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F8"
+        },
+        {
+          "id": "F75",
+          "title": "Failure of Success Criterion 1.2.2 by providing synchronized media without captions when the synchronized media presents more information than is presented on the page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F75"
+        },
+        {
+          "id": "F74",
+          "title": "Failure of Success Criterion 1.2.2 and 1.2.8 due to not labeling a synchronized media alternative to text as an alternative",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F74"
+        }
+      ]
+    },
+    {
+      "sc": "1.2.3",
+      "slug": "audio-description-or-media-alternative-prerecorded",
+      "name": "Audio Description or Media Alternative (Prerecorded)",
+      "level": "A",
+      "text": "An alternative for time-based media or audio description of the prerecorded video content is provided for synchronized media, except when the media is a media alternative for text and is clearly labeled as such.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/audio-description-or-media-alternative-prerecorded.html",
+      "sufficient": [
+        {
+          "id": "G69",
+          "title": "Providing an alternative for time based media",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G69"
+        },
+        {
+          "id": "G58",
+          "title": "Placing a link to the alternative for time-based media immediately next to the non-text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G58"
+        },
+        {
+          "id": "H53",
+          "title": "Using the body of the object element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H53"
+        },
+        {
+          "id": "G78",
+          "title": "Providing a second, user-selectable, audio track that includes audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G78"
+        },
+        {
+          "id": "G173",
+          "title": "Providing a version of a movie with audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G173"
+        },
+        {
+          "id": "SM6",
+          "title": "Providing audio description in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM6"
+        },
+        {
+          "id": "SM7",
+          "title": "Providing audio description in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM7"
+        },
+        {
+          "id": "G226",
+          "title": "Providing audio descriptions by incorporating narration in the soundtrack",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G226"
+        },
+        {
+          "id": "G8",
+          "title": "Providing a movie with extended audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G8"
+        },
+        {
+          "id": "SM1",
+          "title": "Adding extended audio description in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM1"
+        },
+        {
+          "id": "SM2",
+          "title": "Adding extended audio description in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM2"
+        },
+        {
+          "id": "G203",
+          "title": "Using a static text alternative to describe a talking head video",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G203"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "1.2.4",
+      "slug": "captions-live",
+      "name": "Captions (Live)",
+      "level": "AA",
+      "text": "Captions are provided for all live audio content in synchronized media.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/captions-live.html",
+      "sufficient": [
+        {
+          "id": "G9",
+          "title": "Creating captions for live synchronized media",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G9"
+        },
+        {
+          "id": "G93",
+          "title": "Providing open (always visible) captions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G93"
+        },
+        {
+          "id": "G87",
+          "title": "Providing closed captions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G87"
+        },
+        {
+          "id": "SM11",
+          "title": "Providing captions through synchronized text streams in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM11"
+        },
+        {
+          "id": "SM12",
+          "title": "Providing captions through synchronized text streams in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM12"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "1.2.5",
+      "slug": "audio-description-prerecorded",
+      "name": "Audio Description (Prerecorded)",
+      "level": "AA",
+      "text": "Audio description is provided for all prerecorded video content in synchronized media.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/audio-description-prerecorded.html",
+      "sufficient": [
+        {
+          "id": "G78",
+          "title": "Providing a second, user-selectable, audio track that includes audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G78"
+        },
+        {
+          "id": "G173",
+          "title": "Providing a version of a movie with audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G173"
+        },
+        {
+          "id": "SM6",
+          "title": "Providing audio description in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM6"
+        },
+        {
+          "id": "SM7",
+          "title": "Providing audio description in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM7"
+        },
+        {
+          "id": "G226",
+          "title": "Providing audio descriptions by incorporating narration in the soundtrack",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G226"
+        },
+        {
+          "id": "G8",
+          "title": "Providing a movie with extended audio descriptions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G8"
+        },
+        {
+          "id": "SM1",
+          "title": "Adding extended audio description in SMIL 1.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM1"
+        },
+        {
+          "id": "SM2",
+          "title": "Adding extended audio description in SMIL 2.0",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/smil/SM2"
+        },
+        {
+          "id": "G203",
+          "title": "Using a static text alternative to describe a talking head video",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G203"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F113",
+          "title": "Failure of Success Criterion 1.2.5 due to not using available pauses in dialogue to provide audio descriptions of important visual content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F113"
+        }
+      ]
+    },
+    {
+      "sc": "1.3.1",
+      "slug": "info-and-relationships",
+      "name": "Info and Relationships",
+      "level": "A",
+      "text": "Information, structure, and relationships conveyed through presentation can be programmatically determined or are available in text.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
+      "sufficient": [
+        {
+          "id": "ARIA11",
+          "title": "Using ARIA landmarks to identify regions of a page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA11"
+        },
+        {
+          "id": "H101",
+          "title": "Using semantic HTML elements to identify regions of a page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H101"
+        },
+        {
+          "id": "ARIA12",
+          "title": "Using role=heading to identify headings",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA12"
+        },
+        {
+          "id": "ARIA13",
+          "title": "Using aria-labelledby to name regions and landmarks",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA13"
+        },
+        {
+          "id": "ARIA16",
+          "title": "Using aria-labelledby to provide a name for user interface controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA16"
+        },
+        {
+          "id": "ARIA17",
+          "title": "Using grouping roles to identify related form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA17"
+        },
+        {
+          "id": "ARIA20",
+          "title": "Using the region role to identify a region of the page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA20"
+        },
+        {
+          "id": "G115",
+          "title": "Using semantic elements to mark up structure",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G115"
+        },
+        {
+          "id": "H49",
+          "title": "Using semantic markup to mark emphasized or special text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H49"
+        },
+        {
+          "id": "G117",
+          "title": "Using text to convey information that is conveyed by variations in presentation of text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G117"
+        },
+        {
+          "id": "G140",
+          "title": "Separating information and structure from presentation to enable different presentations",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G140"
+        },
+        {
+          "id": "ARIA24",
+          "title": "Semantically identifying a font icon with role=\"img\"",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA24"
+        },
+        {
+          "id": "G138",
+          "title": "Using semantic markup whenever color cues are used",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G138"
+        },
+        {
+          "id": "H51",
+          "title": "Using table markup to present tabular information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H51"
+        },
+        {
+          "id": "PDF6",
+          "title": "Using table elements for table markup in PDF Documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF6"
+        },
+        {
+          "id": "PDF20",
+          "title": "Using Adobe Acrobat Pro's Table Editor to repair mistagged tables",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF20"
+        },
+        {
+          "id": "H39",
+          "title": "Using caption elements to associate data table captions with data tables",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H39"
+        },
+        {
+          "id": "H63",
+          "title": "Using the scope attribute to associate header cells with data cells in data tables",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H63"
+        },
+        {
+          "id": "H43",
+          "title": "Using id and headers attributes to associate data cells with header cells in data tables",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H43"
+        },
+        {
+          "id": "H44",
+          "title": "Using label elements to associate text labels with form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H44"
+        },
+        {
+          "id": "H65",
+          "title": "Using the title attribute to identify form controls when the label element cannot be used",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H65"
+        },
+        {
+          "id": "PDF10",
+          "title": "Providing labels for interactive form controls in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF10"
+        },
+        {
+          "id": "PDF12",
+          "title": "Providing name, role, value information for form fields in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF12"
+        },
+        {
+          "id": "H71",
+          "title": "Providing a description for groups of form controls using fieldset and legend elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H71"
+        },
+        {
+          "id": "H85",
+          "title": "Using optgroup to group option elements inside a select",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H85"
+        },
+        {
+          "id": "H48",
+          "title": "Using ol, ul and dl for lists or groups of links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H48"
+        },
+        {
+          "id": "H42",
+          "title": "Using h1-h6 to identify headings",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H42"
+        },
+        {
+          "id": "PDF9",
+          "title": "Providing headings by marking content with heading tags in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF9"
+        },
+        {
+          "id": "PDF11",
+          "title": "Providing links and link text using the Link annotation and the /Link structure element in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF11"
+        },
+        {
+          "id": "PDF17",
+          "title": "Specifying consistent page numbering for PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF17"
+        },
+        {
+          "id": "PDF21",
+          "title": "Using List tags for lists in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF21"
+        },
+        {
+          "id": "H97",
+          "title": "Grouping related links using the nav element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H97"
+        },
+        {
+          "id": "T1",
+          "title": "Using standard text formatting conventions for paragraphs",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/text/T1"
+        },
+        {
+          "id": "T2",
+          "title": "Using standard text formatting conventions for lists",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/text/T2"
+        },
+        {
+          "id": "T3",
+          "title": "Using standard text formatting conventions for headings",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/text/T3"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F2",
+          "title": "Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F2"
+        },
+        {
+          "id": "F33",
+          "title": "Failure of Success Criterion 1.3.1 and 1.3.2 due to using white space characters to create multiple columns in plain text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F33"
+        },
+        {
+          "id": "F34",
+          "title": "Failure of Success Criterion 1.3.1 and 1.3.2 due to using white space characters to format tables in plain text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F34"
+        },
+        {
+          "id": "F42",
+          "title": "Failure of Success Criteria 1.3.1, 2.1.1, 2.1.3, or 4.1.2 when emulating links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F42"
+        },
+        {
+          "id": "F43",
+          "title": "Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F43"
+        },
+        {
+          "id": "F46",
+          "title": "Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F46"
+        },
+        {
+          "id": "F48",
+          "title": "Failure of Success Criterion 1.3.1 due to using the pre element to markup tabular information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F48"
+        },
+        {
+          "id": "F90",
+          "title": "Failure of Success Criterion 1.3.1 for incorrectly associating table headers and content via the headers and id attributes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F90"
+        },
+        {
+          "id": "F91",
+          "title": "Failure of Success Criterion 1.3.1 for not correctly marking up table headers",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F91"
+        },
+        {
+          "id": "F92",
+          "title": "Failure of Success Criterion 1.3.1 due to the use of role presentation on content which conveys semantic information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F92"
+        },
+        {
+          "id": "F111",
+          "title": "Failure of Success Criteria 1.3.1, 2.5.3, and 4.1.2 due to a control with visible label text but no accessible name",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F111"
+        }
+      ]
+    },
+    {
+      "sc": "1.3.2",
+      "slug": "meaningful-sequence",
+      "name": "Meaningful Sequence",
+      "level": "A",
+      "text": "When the sequence in which content is presented affects its meaning, a correct reading sequence can be programmatically determined.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html",
+      "sufficient": [
+        {
+          "id": "G57",
+          "title": "Ordering the content in a meaningful sequence",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G57"
+        },
+        {
+          "id": "H34",
+          "title": "Using a Unicode right-to-left mark (RLM) or left-to-right mark (LRM) to mix text direction inline",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H34"
+        },
+        {
+          "id": "H56",
+          "title": "Using the dir attribute on an inline element to resolve problems with nested directional runs",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H56"
+        },
+        {
+          "id": "C6",
+          "title": "Positioning content based on structural markup",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C6"
+        },
+        {
+          "id": "C8",
+          "title": "Using CSS letter-spacing to control spacing within a word",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C8"
+        },
+        {
+          "id": "C27",
+          "title": "Making the DOM order match the visual order",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C27"
+        },
+        {
+          "id": "PDF3",
+          "title": "Ensuring correct tab and reading order in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF3"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F34",
+          "title": "Failure of Success Criterion 1.3.1 and 1.3.2 due to using white space characters to format tables in plain text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F34"
+        },
+        {
+          "id": "F33",
+          "title": "Failure of Success Criterion 1.3.1 and 1.3.2 due to using white space characters to create multiple columns in plain text content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F33"
+        },
+        {
+          "id": "F32",
+          "title": "Failure of Success Criterion 1.3.2 due to using white space characters to control spacing within a word",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F32"
+        },
+        {
+          "id": "F49",
+          "title": "Failure of Success Criterion 1.3.2 due to using an HTML layout table that does not make sense when linearized",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F49"
+        },
+        {
+          "id": "F1",
+          "title": "Failure of Success Criterion 1.3.2 due to changing the meaning of content by positioning information with CSS",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F1"
+        }
+      ]
+    },
+    {
+      "sc": "1.3.3",
+      "slug": "sensory-characteristics",
+      "name": "Sensory Characteristics",
+      "level": "A",
+      "text": "Instructions provided for understanding and operating content do not rely solely on sensory characteristics of components such as shape, color, size, visual location, orientation, or sound.\nNote: For requirements related to color, refer to Guideline 1.4.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/sensory-characteristics.html",
+      "sufficient": [
+        {
+          "id": "G96",
+          "title": "Providing textual identification of items that otherwise rely only on sensory information to be understood",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G96"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F14",
+          "title": "Failure of Success Criterion 1.3.3 due to identifying content only by its shape or location",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F14"
+        },
+        {
+          "id": "F26",
+          "title": "Failure of Success Criterion 1.3.3 due to using a graphical symbol alone to convey information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F26"
+        }
+      ]
+    },
+    {
+      "sc": "1.3.4",
+      "slug": "orientation",
+      "name": "Orientation",
+      "level": "AA",
+      "text": "Content does not restrict its view and operation to a single display orientation, such as portrait or landscape, unless a specific display orientation is essential.\nNote: Examples where a particular display orientation may be essential are a bank check, a piano application, slides for a projector or television, or virtual reality content where content is not necessarily restricted to landscape or portrait display orientation.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html",
+      "sufficient": [
+        {
+          "id": "G214",
+          "title": "Using a control to allow access to content in different orientations which is otherwise restricted",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G214"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F97",
+          "title": "Failure due to locking the orientation to landscape or portrait view",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F97"
+        },
+        {
+          "id": "F100",
+          "title": "Failure of Success Criterion 1.3.4 due to showing a message asking to reorient device",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F100"
+        }
+      ]
+    },
+    {
+      "sc": "1.3.5",
+      "slug": "identify-input-purpose",
+      "name": "Identify Input Purpose",
+      "level": "AA",
+      "text": "The purpose of each input field collecting information about the user can be programmatically determined when:\n- The input field serves a purpose identified in the Input Purposes for user interface components section; and\n- The content is implemented using technologies with support for identifying the expected meaning for form input data.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html",
+      "sufficient": [
+        {
+          "id": "H98",
+          "title": "Using HTML autocomplete attributes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H98"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F107",
+          "title": "Failure of Success Criterion 1.3.5 due to incorrect autocomplete attribute values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F107"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.1",
+      "slug": "use-of-color",
+      "name": "Use of Color",
+      "level": "A",
+      "text": "Color is not used as the only visual means of conveying information, indicating an action, prompting a response, or distinguishing a visual element.\nNote: This success criterion addresses color perception specifically. Other forms of perception are covered in Guideline 1.3 including programmatic access to color and other visual presentation coding.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html",
+      "sufficient": [
+        {
+          "id": "G14",
+          "title": "Ensuring that information conveyed by color differences is also available in text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G14"
+        },
+        {
+          "id": "G205",
+          "title": "Including a text cue for colored form control labels",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G205"
+        },
+        {
+          "id": "G182",
+          "title": "Ensuring that additional visual cues are available when text color differences are used to convey information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G182"
+        },
+        {
+          "id": "G183",
+          "title": "Using a contrast ratio of 3:1 with surrounding text and providing additional visual cues on hover for links or controls where color alone is used to identify them",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G183"
+        },
+        {
+          "id": "G111",
+          "title": "Using color and pattern",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G111"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F13",
+          "title": "Failure of Success Criterion 1.1.1 and 1.4.1 due to having a text alternative that does not include information that is conveyed by color differences in the image",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F13"
+        },
+        {
+          "id": "F73",
+          "title": "Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without color vision",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F73"
+        },
+        {
+          "id": "F81",
+          "title": "Failure of Success Criterion 1.4.1 due to identifying required or error fields using color differences only",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F81"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.2",
+      "slug": "audio-control",
+      "name": "Audio Control",
+      "level": "A",
+      "text": "If any audio on a web page plays automatically for more than 3 seconds, either a mechanism is available to pause or stop the audio, or a mechanism is available to control audio volume independently from the overall system volume level.\nNote: Since any content that does not meet this success criterion can interfere with a user's ability to use the whole page, all content on the web page (whether or not it is used to meet other success criteria) must meet this success criterion. See Conformance Requirement 5: Non-Interference.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html",
+      "sufficient": [
+        {
+          "id": "G60",
+          "title": "Playing a sound that turns off automatically within three seconds",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G60"
+        },
+        {
+          "id": "G170",
+          "title": "Providing a control near the beginning of the web page that turns off sounds that play automatically",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G170"
+        },
+        {
+          "id": "G171",
+          "title": "Playing sounds only on user request",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G171"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F23",
+          "title": "Failure of 1.4.2 due to playing a sound longer than 3 seconds where there is no mechanism to turn it off",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F23"
+        },
+        {
+          "id": "F93",
+          "title": "Failure of Success Criterion 1.4.2 for absence of a way to pause or stop an HTML5 media element that autoplays",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F93"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.3",
+      "slug": "contrast-minimum",
+      "name": "Contrast (Minimum)",
+      "level": "AA",
+      "text": "The visual presentation of text and images of text has a contrast ratio of at least 4.5:1, except for the following:\n- Large Text: Large-scale text and images of large-scale text have a contrast ratio of at least 3:1;\n- Incidental: Text or images of text that are part of an inactive user interface component, that are pure decoration, that are not visible to anyone, or that are part of a picture that contains significant other visual content, have no contrast requirement.\n- Logotypes: Text that is part of a logo or brand name has no contrast requirement.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+      "sufficient": [
+        {
+          "id": "G18",
+          "title": "Ensuring that a contrast ratio of at least 4.5:1 exists between text (and images of text) and background behind the text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G18"
+        },
+        {
+          "id": "G148",
+          "title": "Not specifying background color, not specifying text color, and not using technology features that change those defaults",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G148"
+        },
+        {
+          "id": "G174",
+          "title": "Providing a control with a sufficient contrast ratio that allows users to switch to a presentation that uses sufficient contrast",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G174"
+        },
+        {
+          "id": "G145",
+          "title": "Ensuring that a contrast ratio of at least 3:1 exists between text (and images of text) and background behind the text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G145"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F24",
+          "title": "Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F24"
+        },
+        {
+          "id": "F83",
+          "title": "Failure of Success Criterion 1.4.3 and 1.4.6 due to using background images that do not provide sufficient contrast with foreground text (or images of text)",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F83"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.4",
+      "slug": "resize-text",
+      "name": "Resize Text",
+      "level": "AA",
+      "text": "Except for captions and images of text, text can be resized without assistive technology up to 200 percent without loss of content or functionality.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
+      "sufficient": [
+        {
+          "id": "G142",
+          "title": "Using a technology that has commonly-available user agents that support zoom",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G142"
+        },
+        {
+          "id": "C28",
+          "title": "Specifying the size of text containers using em units",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C28"
+        },
+        {
+          "id": "C12",
+          "title": "Using percent for font sizes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C12"
+        },
+        {
+          "id": "C13",
+          "title": "Using named font sizes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C13"
+        },
+        {
+          "id": "C14",
+          "title": "Using em units for font sizes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C14"
+        },
+        {
+          "id": "SCR34",
+          "title": "Calculating size and position in a way that scales with text size",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR34"
+        },
+        {
+          "id": "G146",
+          "title": "Using liquid layout",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G146"
+        },
+        {
+          "id": "G178",
+          "title": "Providing controls on the web page that allow users to incrementally change the size of all text on the page up to 200 percent",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G178"
+        },
+        {
+          "id": "G179",
+          "title": "Ensuring that there is no loss of content or functionality when the text resizes and text containers do not change their width",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G179"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F69",
+          "title": "Failure of Success Criterion 1.4.4 when resizing visually rendered text up to 200 percent causes the text, image or controls to be clipped, truncated or obscured",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F69"
+        },
+        {
+          "id": "F80",
+          "title": "Failure of Success Criterion 1.4.4 when text-based form controls do not resize when visually rendered text is resized up to 200%",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F80"
+        },
+        {
+          "id": "F94",
+          "title": "Failure of Success Criterion 1.4.4 due to incorrect use of viewport units to resize text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F94"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.5",
+      "slug": "images-of-text",
+      "name": "Images of Text",
+      "level": "AA",
+      "text": "If the technologies being used can achieve the visual presentation, text is used to convey information rather than images of text except for the following:\n- Customizable: The image of text can be visually customized to the user's requirements;\n- Essential: A particular presentation of text is essential to the information being conveyed.\nNote: Logotypes (text that is part of a logo or brand name) are considered essential.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/images-of-text.html",
+      "sufficient": [
+        {
+          "id": "C22",
+          "title": "Using CSS to control visual presentation of text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C22"
+        },
+        {
+          "id": "C30",
+          "title": "Using CSS to replace text with images of text and providing user interface controls to switch",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C30"
+        },
+        {
+          "id": "G140",
+          "title": "Separating information and structure from presentation to enable different presentations",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G140"
+        },
+        {
+          "id": "PDF7",
+          "title": "Performing OCR on a scanned PDF document to provide actual text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF7"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "1.4.10",
+      "slug": "reflow",
+      "name": "Reflow",
+      "level": "AA",
+      "text": "Content can be presented without loss of information or functionality, and without requiring scrolling in two dimensions for:\n- Vertical scrolling content at a width equivalent to 320 CSS pixels;\n- Horizontal scrolling content at a height equivalent to 256 CSS pixels.\nExcept for parts of the content which require two-dimensional layout for usage or meaning.\nNote 1: 320 CSS pixels is equivalent to a starting viewport width of 1280 CSS pixels wide at 400% zoom. For web content which is designed to scroll horizontally (e.g., with vertical text), 256 CSS pixels is equivalent to a starting viewport height of 1024 CSS pixels at 400% zoom.\nNote 2: Examples of content which requires two-dimensional layout are images required for understanding (such as maps and diagrams), video, games, presentations, data tables (not individual cells), and interfaces where it is necessary to keep toolbars in view while manipulating content. It is acceptable to provide two-dimensional scrolling for such parts of the content.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html",
+      "sufficient": [
+        {
+          "id": "C32",
+          "title": "Using media queries and grid CSS to reflow columns",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C32"
+        },
+        {
+          "id": "C31",
+          "title": "Using CSS Flexbox to reflow content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C31"
+        },
+        {
+          "id": "C33",
+          "title": "Allowing for Reflow with Long URLs and Strings of Text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C33"
+        },
+        {
+          "id": "C38",
+          "title": "Using CSS width, max-width and flexbox to fit labels and inputs",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C38"
+        },
+        {
+          "id": "SCR34",
+          "title": "Calculating size and position in a way that scales with text size",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR34"
+        },
+        {
+          "id": "G206",
+          "title": "Providing options within the content to switch to a layout that does not require the user to scroll horizontally to read a line of text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G206"
+        },
+        {
+          "id": "G224",
+          "title": "Accounting for meaningful text indentation and Reflow",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G224"
+        },
+        {
+          "id": "G225",
+          "title": "Section panels that scroll horizontally are designed to fit within a width of 320 CSS pixels on a vertically scrolling page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G225"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F102",
+          "title": "Failure of Success Criterion 1.4.10 due to content disappearing and not being available when content has reflowed",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F102"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.11",
+      "slug": "non-text-contrast",
+      "name": "Non-text Contrast",
+      "level": "AA",
+      "text": "The visual presentation of the following have a contrast ratio of at least 3:1 against adjacent color(s):\n- User Interface Components: Visual information required to identify user interface components and states, except for inactive components or where the appearance of the component is determined by the user agent and not modified by the author;\n- Graphical Objects: Parts of graphics required to understand the content, except when a particular presentation of graphics is essential to the information being conveyed.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html",
+      "sufficient": [
+        {
+          "id": "G195",
+          "title": "Using an author-supplied, visible focus indicator",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G195"
+        },
+        {
+          "id": "G174",
+          "title": "Providing a control with a sufficient contrast ratio that allows users to switch to a presentation that uses sufficient contrast",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G174"
+        },
+        {
+          "id": "G207",
+          "title": "Ensuring that a contrast ratio of 3:1 is provided for icons",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G207"
+        },
+        {
+          "id": "G209",
+          "title": "Provide sufficient contrast at the boundaries between adjoining colors",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G209"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F78",
+          "title": "Failure of Success Criterion 1.4.11, 2.4.7 and 2.4.13 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F78"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.12",
+      "slug": "text-spacing",
+      "name": "Text Spacing",
+      "level": "AA",
+      "text": "In content implemented using markup languages that support the following text style properties, no loss of content or functionality occurs by setting all of the following and by changing no other style property:\n- Line height (line spacing) to at least 1.5 times the font size;\n- Spacing following paragraphs to at least 2 times the font size;\n- Letter spacing (tracking) to at least 0.12 times the font size;\n- Word spacing to at least 0.16 times the font size.\nException: Human languages and scripts that do not make use of one or more of these text style properties in written text can conform using only the properties that exist for that combination of language and script.\nNote 1: Content is not required to use these text spacing values. The requirement is to ensure that when a user overrides the authored text spacing, content or functionality is not lost.\nNote 2: Writing systems for some languages use different text spacing settings, such as paragraph start indent. Authors are encouraged to follow locally available guidance for improving readability and legibility of text in their writing system.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
+      "sufficient": [
+        {
+          "id": "C36",
+          "title": "Allowing for text spacing override",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C36"
+        },
+        {
+          "id": "C35",
+          "title": "Allowing for text spacing without wrapping",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C35"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F104",
+          "title": "Failure of Success Criterion 1.4.12 due to clipped or overlapped content when text spacing is adjusted",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F104"
+        }
+      ]
+    },
+    {
+      "sc": "1.4.13",
+      "slug": "content-on-hover-or-focus",
+      "name": "Content on Hover or Focus",
+      "level": "AA",
+      "text": "Where receiving and then removing pointer hover or keyboard focus triggers additional content to become visible and then hidden, the following are true:\n- Dismissible: A mechanism is available to dismiss the additional content without moving pointer hover or keyboard focus, unless the additional content communicates an input error or does not obscure or replace other content;\n- Hoverable: If pointer hover can trigger the additional content, then the pointer can be moved over the additional content without the additional content disappearing;\n- Persistent: The additional content remains visible until the hover or focus trigger is removed, the user dismisses it, or its information is no longer valid.\nException: The visual presentation of the additional content is controlled by the user agent and is not modified by the author.\nNote 1: Examples of additional content controlled by the user agent include browser tooltips created through use of the HTML title attribute [HTML].\nNote 2: Custom tooltips, sub-menus, and other nonmodal popups that display on hover and focus are examples of additional content covered by this criterion.\nNote 3: This criterion applies to content that appears in addition to the triggering component itself. Since hidden components that are made visible on keyboard focus (such as links used to skip to another part of a page) do not present additional content they are not covered by this criterion.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html",
+      "sufficient": [
+        {
+          "id": "SCR39",
+          "title": "Making content on focus or hover hoverable, dismissible, and persistent",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR39"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F95",
+          "title": "Failure of Success Criterion 1.4.13 due to content shown on hover not being hoverable",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F95"
+        }
+      ]
+    },
+    {
+      "sc": "2.1.1",
+      "slug": "keyboard",
+      "name": "Keyboard",
+      "level": "A",
+      "text": "All functionality of the content is operable through a keyboard interface without requiring specific timings for individual keystrokes, except where the underlying function requires input that depends on the path of the user's movement and not just the endpoints.\nNote 1: This exception relates to the underlying function, not the input technique. For example, if using handwriting to enter text, the input technique (handwriting) requires path-dependent input but the underlying function (text input) does not.\nNote 2: This does not forbid and should not discourage providing mouse input or other input methods in addition to keyboard operation.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
+      "sufficient": [
+        {
+          "id": "G202",
+          "title": "Ensuring keyboard control for all functionality",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G202"
+        },
+        {
+          "id": "H91",
+          "title": "Using HTML form controls and links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H91"
+        },
+        {
+          "id": "PDF3",
+          "title": "Ensuring correct tab and reading order in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF3"
+        },
+        {
+          "id": "PDF11",
+          "title": "Providing links and link text using the Link annotation and the /Link structure element in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF11"
+        },
+        {
+          "id": "PDF23",
+          "title": "Providing interactive form controls in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF23"
+        },
+        {
+          "id": "G90",
+          "title": "Providing keyboard-triggered event handlers",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G90"
+        },
+        {
+          "id": "SCR20",
+          "title": "Using both keyboard and other device-specific functions",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR20"
+        },
+        {
+          "id": "SCR35",
+          "title": "Making actions keyboard accessible by using the onclick event of anchors and buttons",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR35"
+        },
+        {
+          "id": "SCR2",
+          "title": "Using redundant keyboard and mouse event handlers",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR2"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F54",
+          "title": "Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F54"
+        },
+        {
+          "id": "F55",
+          "title": "Failure of Success Criteria 2.1.1, 2.4.7, 2.4.13, and 3.2.1 due to using script to remove focus when focus is received",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F55"
+        },
+        {
+          "id": "F42",
+          "title": "Failure of Success Criteria 1.3.1, 2.1.1, 2.1.3, or 4.1.2 when emulating links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F42"
+        }
+      ]
+    },
+    {
+      "sc": "2.1.2",
+      "slug": "no-keyboard-trap",
+      "name": "No Keyboard Trap",
+      "level": "A",
+      "text": "If keyboard focus can be moved to a component of the page using a keyboard interface, then focus can be moved away from that component using only a keyboard interface, and, if it requires more than unmodified arrow or tab keys or other standard exit methods, the user is advised of the method for moving focus away.\nNote: Since any content that does not meet this success criterion can interfere with a user's ability to use the whole page, all content on the web page (whether it is used to meet other success criteria or not) must meet this success criterion. See Conformance Requirement 5: Non-Interference.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html",
+      "sufficient": [
+        {
+          "id": "G21",
+          "title": "Ensuring that users are not trapped in content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G21"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F10",
+          "title": "Failure of Success Criterion 2.1.2 and Conformance Requirement 5 due to combining multiple content formats in a way that traps users inside one format type",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F10"
+        }
+      ]
+    },
+    {
+      "sc": "2.1.4",
+      "slug": "character-key-shortcuts",
+      "name": "Character Key Shortcuts",
+      "level": "A",
+      "text": "If a keyboard shortcut is implemented in content using only letter (including upper- and lower-case letters), punctuation, number, or symbol characters, then at least one of the following is true:\n- Turn off: A mechanism is available to turn the shortcut off;\n- Remap: A mechanism is available to remap the shortcut to include one or more non-printable keyboard keys (e.g., Ctrl, Alt);\n- Active only on focus: The keyboard shortcut for a user interface component is only active when that component has focus.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html",
+      "sufficient": [
+        {
+          "id": "G217",
+          "title": "Providing a mechanism to allow users to remap or turn off character key shortcuts",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G217"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F99",
+          "title": "Failure of Success Criterion 2.1.4 due to implementing character key shortcuts that cannot be turned off or remapped",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F99"
+        }
+      ]
+    },
+    {
+      "sc": "2.2.1",
+      "slug": "timing-adjustable",
+      "name": "Timing Adjustable",
+      "level": "A",
+      "text": "For each time limit that is set by the content, at least one of the following is true:\n- Turn off: The user is allowed to turn off the time limit before encountering it; or\n- Adjust: The user is allowed to adjust the time limit before encountering it over a wide range that is at least ten times the length of the default setting; or\n- Extend: The user is warned before time expires and given at least 20 seconds to extend the time limit with a simple action (for example, \"press the space bar\"), and the user is allowed to extend the time limit at least ten times; or\n- Real-time Exception: The time limit is a required part of a real-time event (for example, an auction), and no alternative to the time limit is possible; or\n- Essential Exception: The time limit is essential and extending it would invalidate the activity; or\n- 20 Hour Exception: The time limit is longer than 20 hours.\nNote: This success criterion helps ensure that users can complete tasks without unexpected changes in content or context that are a result of a time limit. This success criterion should be considered in conjunction with Success Criterion 3.2.1, which puts limits on changes of content or context as a result of user action.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html",
+      "sufficient": [
+        {
+          "id": "G133",
+          "title": "Providing a checkbox on the first page of a multipart form that allows users to ask for longer session time limit or no session time limit",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G133"
+        },
+        {
+          "id": "G198",
+          "title": "Providing a way for the user to turn the time limit off",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G198"
+        },
+        {
+          "id": "G180",
+          "title": "Providing the user with a means to set the time limit to 10 times the default time limit",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G180"
+        },
+        {
+          "id": "SCR16",
+          "title": "Providing a script that warns the user a time limit is about to expire",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR16"
+        },
+        {
+          "id": "SCR1",
+          "title": "Allowing the user to extend the default time limit",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR1"
+        },
+        {
+          "id": "G4",
+          "title": "Allowing the content to be paused and restarted from where it was paused",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G4"
+        },
+        {
+          "id": "SCR33",
+          "title": "Using script to scroll content, and providing a mechanism to pause it",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR33"
+        },
+        {
+          "id": "SCR36",
+          "title": "Providing a mechanism to allow users to display moving, scrolling, or auto-updating text in a static window or area",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR36"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F40",
+          "title": "Failure due to using meta redirect with a time limit",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F40"
+        },
+        {
+          "id": "F41",
+          "title": "Failure of Success Criterion 2.2.1, 2.2.4, and 3.2.5 due to using meta refresh to reload the page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F41"
+        },
+        {
+          "id": "F58",
+          "title": "Failure of Success Criterion 2.2.1 due to using server-side techniques to automatically redirect pages after a time-out",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F58"
+        }
+      ]
+    },
+    {
+      "sc": "2.2.2",
+      "slug": "pause-stop-hide",
+      "name": "Pause, Stop, Hide",
+      "level": "A",
+      "text": "For moving, blinking, scrolling, or auto-updating information, all of the following are true:\n- Moving, blinking, scrolling: For any moving, blinking or scrolling information that (1) starts automatically, (2) lasts more than five seconds, and (3) is presented in parallel with other content, there is a mechanism for the user to pause, stop, or hide it unless the movement, blinking, or scrolling is part of an activity where it is essential; and\n- Auto-updating: For any auto-updating information that (1) starts automatically and (2) is presented in parallel with other content, there is a mechanism for the user to pause, stop, or hide it or to control the frequency of the update unless the auto-updating is part of an activity where it is essential.\nNote 1: For requirements related to flickering or flashing content, refer to Guideline 2.3.\nNote 2: Since any content that does not meet this success criterion can interfere with a user's ability to use the whole page, all content on the web page (whether it is used to meet other success criteria or not) must meet this success criterion. See Conformance Requirement 5: Non-Interference.\nNote 3: Content that is updated periodically by software or that is streamed to the user agent is not required to preserve or present information that is generated or received between the initiation of the pause and resuming presentation, as this may not be technically possible, and in many situations could be misleading to do so.\nNote 4: An animation that occurs as part of a preload phase or similar situation can be considered essential if interaction cannot occur during that phase for all users and if not indicating progress could confuse users or cause them to think that content was frozen or broken.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+      "sufficient": [
+        {
+          "id": "G4",
+          "title": "Allowing the content to be paused and restarted from where it was paused",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G4"
+        },
+        {
+          "id": "SCR33",
+          "title": "Using script to scroll content, and providing a mechanism to pause it",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR33"
+        },
+        {
+          "id": "G11",
+          "title": "Creating content that blinks for less than 5 seconds",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G11"
+        },
+        {
+          "id": "G152",
+          "title": "Setting animated gif images to stop blinking after n cycles (within 5 seconds)",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G152"
+        },
+        {
+          "id": "SCR22",
+          "title": "Using scripts to control blinking and stop it in five seconds or less",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR22"
+        },
+        {
+          "id": "G186",
+          "title": "Using a control in the web page that stops moving, blinking, or auto-updating content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G186"
+        },
+        {
+          "id": "G191",
+          "title": "Providing a link, button, or other mechanism that reloads the page without any blinking content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G191"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F16",
+          "title": "Failure of Success Criterion 2.2.2 due to including scrolling content where movement is not essential to the activity without also including a mechanism to pause and restart the content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F16"
+        },
+        {
+          "id": "F112",
+          "title": "Failure of Success Criterion 2.2.2 due to using blinking content that lasts for more than five seconds without a mechanism to stop it",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F112"
+        },
+        {
+          "id": "F50",
+          "title": "Failure of Success Criterion 2.2.2 due to a script that causes a blink effect without a mechanism to stop the blinking at 5 seconds or less",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F50"
+        },
+        {
+          "id": "F7",
+          "title": "Failure of Success Criterion 2.2.2 due to an object or applet that has blinking content without a mechanism to pause the content that blinks for more than five seconds",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F7"
+        }
+      ]
+    },
+    {
+      "sc": "2.3.1",
+      "slug": "three-flashes-or-below-threshold",
+      "name": "Three Flashes or Below Threshold",
+      "level": "A",
+      "text": "Web pages do not contain anything that flashes more than three times in any one second period, or the flash is below the general flash and red flash thresholds.\nNote: Since any content that does not meet this success criterion can interfere with a user's ability to use the whole page, all content on the web page (whether it is used to meet other success criteria or not) must meet this success criterion. See Conformance Requirement 5: Non-Interference.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html",
+      "sufficient": [
+        {
+          "id": "G19",
+          "title": "Ensuring that no component of the content flashes more than three times in any 1-second period",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G19"
+        },
+        {
+          "id": "G176",
+          "title": "Keeping the flashing area small enough",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G176"
+        },
+        {
+          "id": "G15",
+          "title": "Using a tool to ensure that content does not violate the general flash threshold or red flash threshold",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G15"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "2.4.1",
+      "slug": "bypass-blocks",
+      "name": "Bypass Blocks",
+      "level": "A",
+      "text": "A mechanism is available to bypass blocks of content that are repeated on multiple web pages.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
+      "sufficient": [
+        {
+          "id": "G1",
+          "title": "Adding a link at the top of each page that goes directly to the main content area",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1"
+        },
+        {
+          "id": "G123",
+          "title": "Adding a link at the beginning of a block of repeated content to go to the end of the block",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G123"
+        },
+        {
+          "id": "G124",
+          "title": "Adding links at the top of the page to each area of the content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G124"
+        },
+        {
+          "id": "ARIA11",
+          "title": "Using ARIA landmarks to identify regions of a page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA11"
+        },
+        {
+          "id": "H69",
+          "title": "Providing heading elements at the beginning of each section of content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H69"
+        },
+        {
+          "id": "PDF9",
+          "title": "Providing headings by marking content with heading tags in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF9"
+        },
+        {
+          "id": "H64",
+          "title": "Using the title attribute of the iframe element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H64"
+        },
+        {
+          "id": "SCR28",
+          "title": "Using an expandable and collapsible menu to bypass block of content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR28"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "2.4.2",
+      "slug": "page-titled",
+      "name": "Page Titled",
+      "level": "A",
+      "text": "Web pages have titles that describe topic or purpose.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
+      "sufficient": [
+        {
+          "id": "G88",
+          "title": "Providing descriptive titles for web pages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G88"
+        },
+        {
+          "id": "H25",
+          "title": "Providing a title using the title element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H25"
+        },
+        {
+          "id": "PDF18",
+          "title": "Specifying the document title using the Title entry in the document information dictionary of a PDF document",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF18"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F25",
+          "title": "Failure of Success Criterion 2.4.2 due to the title of a web page not identifying the contents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F25"
+        }
+      ]
+    },
+    {
+      "sc": "2.4.3",
+      "slug": "focus-order",
+      "name": "Focus Order",
+      "level": "A",
+      "text": "If a web page can be navigated sequentially and the navigation sequences affect meaning or operation, focusable components receive focus in an order that preserves meaning and operability.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+      "sufficient": [
+        {
+          "id": "G59",
+          "title": "Placing the interactive elements in an order that follows sequences and relationships within the content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G59"
+        },
+        {
+          "id": "C27",
+          "title": "Making the DOM order match the visual order",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C27"
+        },
+        {
+          "id": "PDF3",
+          "title": "Ensuring correct tab and reading order in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF3"
+        },
+        {
+          "id": "SCR26",
+          "title": "Inserting dynamic content into the Document Object Model immediately following its trigger element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR26"
+        },
+        {
+          "id": "H102",
+          "title": "Creating modal dialogs with the HTML dialog element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H102"
+        },
+        {
+          "id": "SCR27",
+          "title": "Reordering page sections using the Document Object Model",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR27"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F44",
+          "title": "Failure of Success Criterion 2.4.3 due to using tabindex to create a tab order that does not preserve meaning and operability",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F44"
+        },
+        {
+          "id": "F85",
+          "title": "Failure of Success Criterion 2.4.3 due to using dialogs or menus that are not adjacent to their trigger control in the sequential navigation order",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F85"
+        }
+      ]
+    },
+    {
+      "sc": "2.4.4",
+      "slug": "link-purpose-in-context",
+      "name": "Link Purpose (In Context)",
+      "level": "A",
+      "text": "The purpose of each link can be determined from the link text alone or from the link text together with its programmatically determined link context, except where the purpose of the link would be ambiguous to users in general.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
+      "sufficient": [
+        {
+          "id": "G91",
+          "title": "Providing link text that describes the purpose of a link",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G91"
+        },
+        {
+          "id": "H30",
+          "title": "Providing link text that describes the purpose of a link for anchor elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H30"
+        },
+        {
+          "id": "H24",
+          "title": "Providing text alternatives for the area elements of image maps",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H24"
+        },
+        {
+          "id": "G189",
+          "title": "Providing a control near the beginning of the web page that changes the link text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G189"
+        },
+        {
+          "id": "SCR30",
+          "title": "Using scripts to change the link text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR30"
+        },
+        {
+          "id": "G53",
+          "title": "Identifying the purpose of a link using link text combined with the text of the enclosing sentence",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G53"
+        },
+        {
+          "id": "H33",
+          "title": "Supplementing link text with the title attribute",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H33"
+        },
+        {
+          "id": "C7",
+          "title": "Using CSS to hide a portion of the link text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C7"
+        },
+        {
+          "id": "ARIA7",
+          "title": "Using aria-labelledby for link purpose",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA7"
+        },
+        {
+          "id": "ARIA8",
+          "title": "Using aria-label for link purpose",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA8"
+        },
+        {
+          "id": "H77",
+          "title": "Identifying the purpose of a link using link text combined with its enclosing list item",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H77"
+        },
+        {
+          "id": "H78",
+          "title": "Identifying the purpose of a link using link text combined with its enclosing paragraph",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H78"
+        },
+        {
+          "id": "H79",
+          "title": "Identifying the purpose of a link in a data table using the link text combined with its enclosing table cell and associated table header cells",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H79"
+        },
+        {
+          "id": "H81",
+          "title": "Identifying the purpose of a link in a nested list using link text combined with the parent list item under which the list is nested",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H81"
+        },
+        {
+          "id": "PDF11",
+          "title": "Providing links and link text using the Link annotation and the /Link structure element in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF11"
+        },
+        {
+          "id": "PDF13",
+          "title": "Providing replacement text using the /Alt entry for links in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF13"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F63",
+          "title": "Failure of Success Criterion 2.4.4 due to providing link context only in content that is not related to the link",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F63"
+        },
+        {
+          "id": "F89",
+          "title": "Failure of Success Criteria 2.4.4, 2.4.9 and 4.1.2 due to not providing an accessible name for an image which is the only content in a link",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F89"
+        }
+      ]
+    },
+    {
+      "sc": "2.4.5",
+      "slug": "multiple-ways",
+      "name": "Multiple Ways",
+      "level": "AA",
+      "text": "More than one way is available to locate a web page within a set of web pages except where the web page is the result of, or a step in, a process.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/multiple-ways.html",
+      "sufficient": [
+        {
+          "id": "G125",
+          "title": "Providing links to navigate to related web pages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G125"
+        },
+        {
+          "id": "G64",
+          "title": "Providing a Table of Contents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G64"
+        },
+        {
+          "id": "G63",
+          "title": "Providing a site map",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G63"
+        },
+        {
+          "id": "G161",
+          "title": "Providing a search function to help users find content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G161"
+        },
+        {
+          "id": "G126",
+          "title": "Providing a list of links to all other web pages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G126"
+        },
+        {
+          "id": "G185",
+          "title": "Linking to all of the pages on the site from the home page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G185"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "2.4.6",
+      "slug": "headings-and-labels",
+      "name": "Headings and Labels",
+      "level": "AA",
+      "text": "Headings and labels describe topic or purpose.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html",
+      "sufficient": [
+        {
+          "id": "G130",
+          "title": "Providing descriptive headings",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G130"
+        },
+        {
+          "id": "G131",
+          "title": "Providing descriptive labels",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G131"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "2.4.7",
+      "slug": "focus-visible",
+      "name": "Focus Visible",
+      "level": "AA",
+      "text": "Any keyboard operable user interface has a mode of operation where the keyboard focus indicator is visible.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
+      "sufficient": [
+        {
+          "id": "G149",
+          "title": "Using user interface components that are highlighted by the user agent when they receive focus",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G149"
+        },
+        {
+          "id": "C15",
+          "title": "Using CSS to change the presentation of a user interface component when it receives focus",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C15"
+        },
+        {
+          "id": "G165",
+          "title": "Using the default focus indicator for the platform so that high visibility default focus indicators will carry over",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G165"
+        },
+        {
+          "id": "G195",
+          "title": "Using an author-supplied, visible focus indicator",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G195"
+        },
+        {
+          "id": "C40",
+          "title": "Creating a two-color focus indicator to ensure sufficient contrast with all components",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C40"
+        },
+        {
+          "id": "C45",
+          "title": "Using CSS :focus-visible to provide keyboard focus indication",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C45"
+        },
+        {
+          "id": "SCR31",
+          "title": "Using script to change the background color or border of the element with focus",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR31"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F55",
+          "title": "Failure of Success Criteria 2.1.1, 2.4.7, 2.4.13, and 3.2.1 due to using script to remove focus when focus is received",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F55"
+        },
+        {
+          "id": "F78",
+          "title": "Failure of Success Criterion 1.4.11, 2.4.7 and 2.4.13 due to styling element outlines and borders in a way that removes or renders non-visible the visual focus indicator",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F78"
+        }
+      ]
+    },
+    {
+      "sc": "2.4.11",
+      "slug": "focus-not-obscured-minimum",
+      "name": "Focus Not Obscured (Minimum)",
+      "level": "AA",
+      "text": "When a user interface component receives keyboard focus, the component is not entirely hidden due to author-created content.\nNote 1: Where content in a configurable interface can be repositioned by the user, then only the initial positions of user-movable content are considered for testing and conformance of this success criterion.\nNote 2: Content opened by the user may obscure the component receiving focus. If the user can reveal the focused component without advancing the keyboard focus, the component with focus is not considered visually hidden due to author-created content.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html",
+      "sufficient": [
+        {
+          "id": "C43",
+          "title": "Using CSS scroll-padding to un-obscure content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C43"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F110",
+          "title": "Failure of Success Criterion 2.4.11 Focus Not Obscured (Minimum) due to a sticky footer or header completely hiding focused elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F110"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.1",
+      "slug": "pointer-gestures",
+      "name": "Pointer Gestures",
+      "level": "A",
+      "text": "All functionality that uses multipoint or path-based gestures for operation can be operated with a single pointer without a path-based gesture, unless a multipoint or path-based gesture is essential.\nNote: This requirement applies to web content that interprets pointer actions (i.e., this does not apply to actions that are required to operate the user agent or assistive technology).",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html",
+      "sufficient": [
+        {
+          "id": "G215",
+          "title": "Providing controls to achieve the same result as path based or multipoint gestures",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G215"
+        },
+        {
+          "id": "G216",
+          "title": "Providing single point activation for a control slider",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G216"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F105",
+          "title": "Failure of Success Criterion 2.5.1 due to providing functionality via a path-based gesture without simple pointer alternative",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F105"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.2",
+      "slug": "pointer-cancellation",
+      "name": "Pointer Cancellation",
+      "level": "A",
+      "text": "For functionality that can be operated using a single pointer, at least one of the following is true:\n- No Down-Event: The down-event of the pointer is not used to execute any part of the function;\n- Abort or Undo: Completion of the function is on the up-event, and a mechanism is available to abort the function before completion or to undo the function after completion;\n- Up Reversal: The up-event reverses any outcome of the preceding down-event;\n- Essential: Completing the function on the down-event is essential.\nNote 1: Functions that emulate a keyboard or numeric keypad key press are considered essential.\nNote 2: This requirement applies to web content that interprets pointer actions (i.e., this does not apply to actions that are required to operate the user agent or assistive technology).",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html",
+      "sufficient": [
+        {
+          "id": "G210",
+          "title": "Ensuring that drag-and-drop actions can be cancelled",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G210"
+        },
+        {
+          "id": "G212",
+          "title": "Using native controls to ensure functionality is triggered on the up-event.",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G212"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F101",
+          "title": "Failure of Success Criterion 2.5.2 due to activating a control on the down-event",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F101"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.3",
+      "slug": "label-in-name",
+      "name": "Label in Name",
+      "level": "A",
+      "text": "For user interface components with labels that include text or images of text, the name contains the text that is presented visually.\nNote: A best practice is to have the text of the label at the start of the name.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html",
+      "sufficient": [
+        {
+          "id": "G208",
+          "title": "Including the text of the visible label as part of the accessible name",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G208"
+        },
+        {
+          "id": "G211",
+          "title": "Matching the accessible name to the visible label",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G211"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F96",
+          "title": "Failure due to the accessible name not containing the visible label text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F96"
+        },
+        {
+          "id": "F111",
+          "title": "Failure of Success Criteria 1.3.1, 2.5.3, and 4.1.2 due to a control with visible label text but no accessible name",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F111"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.4",
+      "slug": "motion-actuation",
+      "name": "Motion Actuation",
+      "level": "A",
+      "text": "Functionality that can be operated by device motion or user motion can also be operated by user interface components and responding to the motion can be disabled to prevent accidental actuation, except when:\n- Supported Interface: The motion is used to operate functionality through an accessibility supported interface;\n- Essential: The motion is essential for the function and doing so would invalidate the activity.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/motion-actuation.html",
+      "sufficient": [
+        {
+          "id": "G213",
+          "title": "Provide conventional controls and an application setting for motion activated input",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G213"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F106",
+          "title": "Failure due to inability to deactivate motion actuation",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F106"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.7",
+      "slug": "dragging-movements",
+      "name": "Dragging Movements",
+      "level": "AA",
+      "text": "All functionality that uses a dragging movement for operation can be achieved by a single pointer without dragging, unless dragging is essential or the functionality is determined by the user agent and not modified by the author.\nNote: This requirement applies to web content that interprets pointer actions (i.e., this does not apply to actions that are required to operate the user agent or assistive technology).",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html",
+      "sufficient": [
+        {
+          "id": "G219",
+          "title": "Ensuring that an alternative is available for dragging movements that operate on content",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G219"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F108",
+          "title": "Failure of Success Criterion 2.5.7 Dragging Movements due to not providing a single pointer method that does not require a dragging movement",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F108"
+        }
+      ]
+    },
+    {
+      "sc": "2.5.8",
+      "slug": "target-size-minimum",
+      "name": "Target Size (Minimum)",
+      "level": "AA",
+      "text": "The size of the target for pointer inputs is at least 24 by 24 CSS pixels, except when:\n- Spacing: Undersized targets (those less than 24 by 24 CSS pixels) are positioned so that if a 24 CSS pixel diameter circle is centered on the bounding box of each, the circles do not intersect another target or the circle for another undersized target;\n- Equivalent: The function can be achieved through a different control on the same page that meets this criterion;\n- Inline: The target is in a sentence or its size is otherwise constrained by the line-height of non-target text;\n- User Agent Control: The size of the target is determined by the user agent and is not modified by the author;\n- Essential: A particular presentation of the target is essential or is legally required for the information being conveyed.\nNote 1: Targets that allow for values to be selected spatially based on position within the target are considered one target for the purpose of the success criterion. Examples include sliders, color pickers displaying a gradient of colors, or editable areas where you position the cursor.\nNote 2: For inline targets the line-height should be interpreted as perpendicular to the flow of text. For example, in a language displayed vertically, the line-height would be horizontal.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+      "sufficient": [
+        {
+          "id": "C42",
+          "title": "Using min-height and min-width to ensure sufficient target spacing",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/css/C42"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.1.1",
+      "slug": "language-of-page",
+      "name": "Language of Page",
+      "level": "A",
+      "text": "The default human language of each web page can be programmatically determined.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
+      "sufficient": [
+        {
+          "id": "H57",
+          "title": "Using the language attribute on the HTML element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H57"
+        },
+        {
+          "id": "PDF16",
+          "title": "Setting the default language using the /Lang entry in the document catalog of a PDF document",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF16"
+        },
+        {
+          "id": "PDF19",
+          "title": "Specifying the language for a passage or phrase with the Lang entry in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF19"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.1.2",
+      "slug": "language-of-parts",
+      "name": "Language of Parts",
+      "level": "AA",
+      "text": "The human language of each passage or phrase in the content can be programmatically determined except for proper names, technical terms, words of indeterminate language, and words or phrases that have become part of the vernacular of the immediately surrounding text.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
+      "sufficient": [
+        {
+          "id": "H58",
+          "title": "Using language attributes to identify changes in the human language",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H58"
+        },
+        {
+          "id": "PDF19",
+          "title": "Specifying the language for a passage or phrase with the Lang entry in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF19"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.2.1",
+      "slug": "on-focus",
+      "name": "On Focus",
+      "level": "A",
+      "text": "When any user interface component receives focus, it does not initiate a change of context.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html",
+      "sufficient": [
+        {
+          "id": "G107",
+          "title": "Using \"activate\" rather than \"focus\" as a trigger for changes of context",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G107"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F55",
+          "title": "Failure of Success Criteria 2.1.1, 2.4.7, 2.4.13, and 3.2.1 due to using script to remove focus when focus is received",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F55"
+        }
+      ]
+    },
+    {
+      "sc": "3.2.2",
+      "slug": "on-input",
+      "name": "On Input",
+      "level": "A",
+      "text": "Changing the setting of any user interface component does not automatically cause a change of context unless the user has been advised of the behavior before using the component.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/on-input.html",
+      "sufficient": [
+        {
+          "id": "G80",
+          "title": "Providing a submit button to initiate a change of context",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G80"
+        },
+        {
+          "id": "H32",
+          "title": "Providing submit buttons",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H32"
+        },
+        {
+          "id": "H84",
+          "title": "Using a button with a select element to perform an action",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H84"
+        },
+        {
+          "id": "PDF15",
+          "title": "Providing submit buttons with the submit-form action in PDF forms",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF15"
+        },
+        {
+          "id": "G13",
+          "title": "Describing what will happen before a change to a form control that causes a change of context to occur is made",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G13"
+        },
+        {
+          "id": "SCR19",
+          "title": "Using an onchange event on a select element without causing a change of context",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR19"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F36",
+          "title": "Failure of Success Criterion 3.2.2 due to automatically submitting a form and presenting new content without prior warning when the last field in the form is given a value",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F36"
+        },
+        {
+          "id": "F37",
+          "title": "Failure of Success Criterion 3.2.2 due to launching a new window without prior warning when the selection of a radio button, check box or select list is changed",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F37"
+        }
+      ]
+    },
+    {
+      "sc": "3.2.3",
+      "slug": "consistent-navigation",
+      "name": "Consistent Navigation",
+      "level": "AA",
+      "text": "Navigational mechanisms that are repeated on multiple web pages within a set of web pages occur in the same relative order each time they are repeated, unless a change is initiated by the user.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html",
+      "sufficient": [
+        {
+          "id": "G61",
+          "title": "Presenting repeated components in the same relative order each time they appear",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G61"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F66",
+          "title": "Failure of Success Criterion 3.2.3 due to presenting navigation links in a different relative order on different pages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F66"
+        }
+      ]
+    },
+    {
+      "sc": "3.2.4",
+      "slug": "consistent-identification",
+      "name": "Consistent Identification",
+      "level": "AA",
+      "text": "Components that have the same functionality within a set of web pages are identified consistently.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification.html",
+      "sufficient": [
+        {
+          "id": "G197",
+          "title": "Using labels, names, and text alternatives consistently for content that has the same functionality",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G197"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F31",
+          "title": "Failure of Success Criterion 3.2.4 due to using two different labels for the same function on different web pages within a set of web pages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F31"
+        }
+      ]
+    },
+    {
+      "sc": "3.2.6",
+      "slug": "consistent-help",
+      "name": "Consistent Help",
+      "level": "A",
+      "text": "If a web page contains any of the following help mechanisms, and those mechanisms are repeated on multiple web pages within a set of web pages, they occur in the same order relative to other page content, unless a change is initiated by the user:\n- Human contact details;\n- Human contact mechanism;\n- Self-help option;\n- A fully automated contact mechanism.\nNote 1: Help mechanisms may be provided directly on the page, or may be provided via a direct link to a different page containing the information.\nNote 2: For this success criterion, \"the same order relative to other page content\" can be thought of as how the content is ordered when the page is serialized. The visual position of a help mechanism is likely to be consistent across pages for the same page variation (e.g., CSS break-point). The user can initiate a change, such as changing the page's zoom or orientation, which may trigger a different page variation. This criterion is concerned with relative order across pages displayed in the same page variation (e.g., same zoom level and orientation).",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help.html",
+      "sufficient": [
+        {
+          "id": "G220",
+          "title": "Provide a contact-us link in a consistent location",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G220"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.3.1",
+      "slug": "error-identification",
+      "name": "Error Identification",
+      "level": "A",
+      "text": "If an input error is automatically detected, the item that is in error is identified and the error is described to the user in text.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html",
+      "sufficient": [
+        {
+          "id": "G83",
+          "title": "Providing text descriptions to identify required fields that were not completed",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G83"
+        },
+        {
+          "id": "ARIA2",
+          "title": "Identifying a required field with the aria-required property",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA2"
+        },
+        {
+          "id": "ARIA21",
+          "title": "Using aria-invalid to Indicate An Error Field",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA21"
+        },
+        {
+          "id": "SCR18",
+          "title": "Providing client-side validation and alert",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR18"
+        },
+        {
+          "id": "PDF5",
+          "title": "Indicating required form controls in PDF forms",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF5"
+        },
+        {
+          "id": "ARIA18",
+          "title": "Using aria-alertdialog to Identify Errors",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA18"
+        },
+        {
+          "id": "ARIA19",
+          "title": "Using ARIA role=alert or Live Regions to Identify Errors",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA19"
+        },
+        {
+          "id": "G84",
+          "title": "Providing a text description when the user provides information that is not in the list of allowed values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G84"
+        },
+        {
+          "id": "G85",
+          "title": "Providing a text description when user input falls outside the required format or values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G85"
+        },
+        {
+          "id": "SCR32",
+          "title": "Providing client-side validation and adding error text via the DOM",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR32"
+        },
+        {
+          "id": "PDF22",
+          "title": "Indicating when user input falls outside the required format or values in PDF forms",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF22"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.3.2",
+      "slug": "labels-or-instructions",
+      "name": "Labels or Instructions",
+      "level": "A",
+      "text": "Labels or instructions are provided when content requires user input.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
+      "sufficient": [
+        {
+          "id": "G131",
+          "title": "Providing descriptive labels",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G131"
+        },
+        {
+          "id": "ARIA1",
+          "title": "Using the aria-describedby property to provide a descriptive label for user interface controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA1"
+        },
+        {
+          "id": "ARIA9",
+          "title": "Using aria-labelledby to concatenate a label from several text nodes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA9"
+        },
+        {
+          "id": "ARIA17",
+          "title": "Using grouping roles to identify related form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA17"
+        },
+        {
+          "id": "G89",
+          "title": "Providing expected data format and example",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G89"
+        },
+        {
+          "id": "G184",
+          "title": "Providing text instructions at the beginning of a form or set of fields that describes the necessary input",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G184"
+        },
+        {
+          "id": "G162",
+          "title": "Positioning labels to maximize predictability of relationships",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G162"
+        },
+        {
+          "id": "G83",
+          "title": "Providing text descriptions to identify required fields that were not completed",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G83"
+        },
+        {
+          "id": "H90",
+          "title": "Indicating required form controls using label or legend",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H90"
+        },
+        {
+          "id": "PDF5",
+          "title": "Indicating required form controls in PDF forms",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF5"
+        },
+        {
+          "id": "H44",
+          "title": "Using label elements to associate text labels with form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H44"
+        },
+        {
+          "id": "PDF10",
+          "title": "Providing labels for interactive form controls in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF10"
+        },
+        {
+          "id": "H71",
+          "title": "Providing a description for groups of form controls using fieldset and legend elements",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H71"
+        },
+        {
+          "id": "G167",
+          "title": "Using an adjacent button to label the purpose of a field",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G167"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F82",
+          "title": "Failure of Success Criterion 3.3.2 by visually formatting a set of phone number fields but not including a text label",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F82"
+        }
+      ]
+    },
+    {
+      "sc": "3.3.3",
+      "slug": "error-suggestion",
+      "name": "Error Suggestion",
+      "level": "AA",
+      "text": "If an input error is automatically detected and suggestions for correction are known, then the suggestions are provided to the user, unless it would jeopardize the security or purpose of the content.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html",
+      "sufficient": [
+        {
+          "id": "ARIA18",
+          "title": "Using aria-alertdialog to Identify Errors",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA18"
+        },
+        {
+          "id": "G85",
+          "title": "Providing a text description when user input falls outside the required format or values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G85"
+        },
+        {
+          "id": "G177",
+          "title": "Providing suggested correction text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G177"
+        },
+        {
+          "id": "PDF22",
+          "title": "Indicating when user input falls outside the required format or values in PDF forms",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF22"
+        },
+        {
+          "id": "G84",
+          "title": "Providing a text description when the user provides information that is not in the list of allowed values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G84"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.3.4",
+      "slug": "error-prevention-legal-financial-data",
+      "name": "Error Prevention (Legal, Financial, Data)",
+      "level": "AA",
+      "text": "For web pages that cause legal commitments or financial transactions for the user to occur, that modify or delete user-controllable data in data storage systems, or that submit user test responses, at least one of the following is true:\n- Reversible: Submissions are reversible.\n- Checked: Data entered by the user is checked for input errors and the user is provided an opportunity to correct them.\n- Confirmed: A mechanism is available for reviewing, confirming, and correcting information before finalizing the submission.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html",
+      "sufficient": [
+        {
+          "id": "G164",
+          "title": "Providing a stated time within which an online request (or transaction) may be amended or canceled by the user after making the request",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G164"
+        },
+        {
+          "id": "G98",
+          "title": "Providing the ability for the user to review and correct answers before submitting",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G98"
+        },
+        {
+          "id": "G155",
+          "title": "Providing a checkbox in addition to a submit button",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G155"
+        },
+        {
+          "id": "G99",
+          "title": "Providing the ability to recover deleted information",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G99"
+        },
+        {
+          "id": "G168",
+          "title": "Requesting confirmation to continue with selected action",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G168"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.3.7",
+      "slug": "redundant-entry",
+      "name": "Redundant Entry",
+      "level": "A",
+      "text": "Information previously entered by or provided to the user that is required to be entered again in the same process is either:\n- auto-populated, or\n- available for the user to select.\nExcept when:\n- re-entering the information is essential,\n- the information is required to ensure the security of the content, or\n- previously entered information is no longer valid.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html",
+      "sufficient": [
+        {
+          "id": "G221",
+          "title": "Provide data from a previous step in a process",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G221"
+        }
+      ],
+      "failures": []
+    },
+    {
+      "sc": "3.3.8",
+      "slug": "accessible-authentication-minimum",
+      "name": "Accessible Authentication (Minimum)",
+      "level": "AA",
+      "text": "A cognitive function test (such as remembering a password or solving a puzzle) is not required for any step in an authentication process unless that step provides at least one of the following:\n- Alternative: Another authentication method that does not rely on a cognitive function test.\n- Mechanism: A mechanism is available to assist the user in completing the cognitive function test.\n- Object Recognition: The cognitive function test is to recognize objects.\n- Personal Content: The cognitive function test is to identify non-text content the user provided to the website.\nNote 1: \"Object recognition\" and \"Personal content\" may be represented by images, video, or audio.\nNote 2: Examples of mechanisms that satisfy this criterion include:\n- support for password entry by password managers to reduce memory need, and\n- copy and paste to reduce the cognitive burden of re-typing.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html",
+      "sufficient": [
+        {
+          "id": "G218",
+          "title": "Email link authentication",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G218"
+        },
+        {
+          "id": "H100",
+          "title": "Providing properly marked up email and password inputs",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H100"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F109",
+          "title": "Failure of Success Criterion 3.3.8 and 3.3.9 due to preventing password or code re-entry in the same format",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F109"
+        }
+      ]
+    },
+    {
+      "sc": "4.1.2",
+      "slug": "name-role-value",
+      "name": "Name, Role, Value",
+      "level": "A",
+      "text": "For all user interface components (including but not limited to: form elements, links and components generated by scripts), the name and role can be programmatically determined; states, properties, and values that can be set by the user can be programmatically set; and notification of changes to these items is available to user agents, including assistive technologies.\nNote: This success criterion is primarily for web authors who develop or script their own user interface components. For example, standard HTML controls already meet this success criterion when used according to specification.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+      "sufficient": [
+        {
+          "id": "ARIA14",
+          "title": "Using aria-label to provide an invisible label where a visible label cannot be used",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA14"
+        },
+        {
+          "id": "ARIA16",
+          "title": "Using aria-labelledby to provide a name for user interface controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA16"
+        },
+        {
+          "id": "G108",
+          "title": "Using markup features to expose the name and role, allow user-settable properties to be directly set, and provide notification of changes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G108"
+        },
+        {
+          "id": "H91",
+          "title": "Using HTML form controls and links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H91"
+        },
+        {
+          "id": "H44",
+          "title": "Using label elements to associate text labels with form controls",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H44"
+        },
+        {
+          "id": "H64",
+          "title": "Using the title attribute of the iframe element",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H64"
+        },
+        {
+          "id": "H65",
+          "title": "Using the title attribute to identify form controls when the label element cannot be used",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H65"
+        },
+        {
+          "id": "H88",
+          "title": "Using HTML according to spec",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H88"
+        },
+        {
+          "id": "G135",
+          "title": "Using the accessibility API features of a technology to expose names and roles, to allow user-settable properties to be directly set, and to provide notification of changes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G135"
+        },
+        {
+          "id": "PDF10",
+          "title": "Providing labels for interactive form controls in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF10"
+        },
+        {
+          "id": "PDF12",
+          "title": "Providing name, role, value information for form fields in PDF documents",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF12"
+        },
+        {
+          "id": "G10",
+          "title": "Creating components using a technology that supports the accessibility API features of the platforms on which the user agents will be run to expose the names and roles, allow user-settable properties to be directly set, and provide notification of changes",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G10"
+        },
+        {
+          "id": "ARIA4",
+          "title": "Using a WAI-ARIA role to expose the role of a user interface component",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA4"
+        },
+        {
+          "id": "ARIA5",
+          "title": "Using WAI-ARIA state and property attributes to expose the state of a user interface component",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA5"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F59",
+          "title": "Failure of Success Criterion 4.1.2 due to using script to make div or span a user interface control in HTML without providing a role for the control",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F59"
+        },
+        {
+          "id": "F15",
+          "title": "Failure of Success Criterion 4.1.2 due to implementing custom controls that do not use an accessibility API for the technology, or do so incompletely",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F15"
+        },
+        {
+          "id": "F20",
+          "title": "Failure of Success Criterion 1.1.1 and 4.1.2 due to not updating text alternatives when changes to non-text content occur",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F20"
+        },
+        {
+          "id": "F42",
+          "title": "Failure of Success Criteria 1.3.1, 2.1.1, 2.1.3, or 4.1.2 when emulating links",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F42"
+        },
+        {
+          "id": "F68",
+          "title": "Failure of Success Criterion 4.1.2 due to a user interface control not having a programmatically determined name",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F68"
+        },
+        {
+          "id": "F79",
+          "title": "Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F79"
+        },
+        {
+          "id": "F86",
+          "title": "Failure of Success Criterion 4.1.2 due to not providing names for each part of a multi-part form field, such as a US telephone number",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F86"
+        },
+        {
+          "id": "F89",
+          "title": "Failure of Success Criteria 2.4.4, 2.4.9 and 4.1.2 due to not providing an accessible name for an image which is the only content in a link",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F89"
+        },
+        {
+          "id": "F111",
+          "title": "Failure of Success Criteria 1.3.1, 2.5.3, and 4.1.2 due to a control with visible label text but no accessible name",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F111"
+        }
+      ]
+    },
+    {
+      "sc": "4.1.3",
+      "slug": "status-messages",
+      "name": "Status Messages",
+      "level": "AA",
+      "text": "In content implemented using markup languages, status messages can be programmatically determined through role or properties such that they can be presented to the user by assistive technologies without receiving focus.",
+      "understandingUrl": "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html",
+      "sufficient": [
+        {
+          "id": "ARIA22",
+          "title": "Using role=status to present status messages",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22"
+        },
+        {
+          "id": "G199",
+          "title": "Providing success feedback when data is submitted successfully",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G199"
+        },
+        {
+          "id": "ARIA19",
+          "title": "Using ARIA role=alert or Live Regions to Identify Errors",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA19"
+        },
+        {
+          "id": "G83",
+          "title": "Providing text descriptions to identify required fields that were not completed",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G83"
+        },
+        {
+          "id": "G84",
+          "title": "Providing a text description when the user provides information that is not in the list of allowed values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G84"
+        },
+        {
+          "id": "G85",
+          "title": "Providing a text description when user input falls outside the required format or values",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G85"
+        },
+        {
+          "id": "G177",
+          "title": "Providing suggested correction text",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G177"
+        },
+        {
+          "id": "G194",
+          "title": "Providing spell checking and suggestions for text input",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G194"
+        },
+        {
+          "id": "ARIA23",
+          "title": "Using role=log to identify sequential information updates",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA23"
+        },
+        {
+          "id": "G193",
+          "title": "Providing help by an assistant in the web page",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G193"
+        }
+      ],
+      "failures": [
+        {
+          "id": "F103",
+          "title": "Failure of Success Criterion 4.1.3 due to providing status messages that cannot be programmatically determined through role or properties",
+          "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F103"
+        }
+      ]
+    }
+  ]
+}

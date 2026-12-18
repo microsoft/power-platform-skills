@@ -1,7 +1,7 @@
 'use strict';
 // Loaded with `node --require` — after helpers/queued-stdio-preload.js when a test uses both — by the tests that hold a printer to the ORDER of its
 // last writes. It records each time this process makes its stdout or stderr blocking (`setBlocking(true)` on the stream's handle: what
-// lib/output-redaction.js makeWritesBlocking calls) and each write to either, and when the process exits it writes the record to the file that
+// host/output-redaction.js makeWritesBlocking calls) and each write to either, and when the process exits it writes the record to the file that
 // WRITE_ORDER_FILE names, for example `{"code":1,"events":["blocking stdout","blocking stderr","write stderr"]}`.
 //
 // Why an order: it does not depend on the platform, the runtime or how far a reader reads ahead, so a printer that writes before it makes its stream

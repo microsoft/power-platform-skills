@@ -1,0 +1,74 @@
+{
+  "contract/env-0": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":true,\"reason\":\"default (attended)\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-1": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":false,\"reason\":\"POWER_PLATFORM_SKILLS_NONINTERACTIVE is set\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-true-upper": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":false,\"reason\":\"POWER_PLATFORM_SKILLS_NONINTERACTIVE is set\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/env-yes": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":true,\"reason\":\"default (attended)\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/flag-and-env-0": {
+    "argv": [
+      "--non-interactive"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":false,\"reason\":\"--non-interactive flag\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":true,\"reason\":\"default (attended)\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":true,\"reason\":\"default (attended)\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/non-interactive-flag": {
+    "argv": [
+      "--non-interactive"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":false,\"reason\":\"--non-interactive flag\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus",
+      "x"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"interactive\":true,\"reason\":\"default (attended)\"}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "contract/bad-app-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "not-a-guid"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Not a GUID: app id 'not-a-guid'. Nothing was added to ContosoCore.\n",
+    "files": {}
+  },
+  "contract/bad-env": {
+    "argv": [
+      "contoso",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/bad-page-id": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids",
+      "nope"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Not a GUID: page id 'nope'. Nothing was added to ContosoCore.\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/nothing-to-add": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/page-ids-without-value": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "--page-ids"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --page-ids requires a value\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "contract/without-solution": {
+    "argv": [
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node add-page-to-solution.js <envUrl> <solutionUniqueName> [<appId>] [--page-ids <id1,id2>] [--connection-refs <logicalName1,logicalName2>]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 401 — The user is not a member of the organization.. The active Azure CLI identity could not be read. These scripts authenticate through the ACTIVE Azure CLI account, not the selected PAC profile, so this is an identity problem rather than a Dataverse privilege issue — run `az login --tenant <the tenant that owns this org>` and retry.\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 404 — Resource not found for the segment.\n",
+    "files": {}
+  },
+  "fake/429": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Resolve component type for uxagentproject failed: HTTP 429 — Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "files": {}
+  },
+  "fake/no-answer": {
+    "argv": [
+      "https://contoso.crm.dynamics.com",
+      "ContosoCore",
+      "22222222-2222-4222-8222-222222222222",
+      "--page-ids",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Request failed: socket hang up\n",
+    "files": {}
+  }
+}

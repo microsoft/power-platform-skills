@@ -1,0 +1,21 @@
+{
+  "description": "Violations of the engine folder graph (operations -> families -> features -> state | gates -> transport -> context -> contract | codec | support | ports, plus the written rules for the other folders and the root files), 1 = present; a require between two modules of a require cycle is one entry (importer -> imported). Recorded when the check arrived; the lists may only shrink.",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "groups": {
+    "upward": {},
+    "lateral": {},
+    "forbidden": {},
+    "reaches": {},
+    "cycles": {
+      "engine/contract/app-spec.js -> engine/contract/command-state-contract.js": 1,
+      "engine/contract/app-spec.js -> engine/contract/configuration-artifacts.js": 1,
+      "engine/contract/app-spec.js -> engine/contract/form-page-embeds.js": 1,
+      "engine/contract/app-spec.js -> engine/contract/rule-settlement.js": 1,
+      "engine/contract/command-state-contract.js -> engine/contract/app-spec.js": 1,
+      "engine/contract/configuration-artifacts.js -> engine/contract/app-spec.js": 1,
+      "engine/contract/form-page-embeds.js -> engine/contract/app-spec.js": 1,
+      "engine/contract/rule-settlement.js -> engine/contract/app-spec.js": 1
+    },
+    "unruled": {}
+  }
+}

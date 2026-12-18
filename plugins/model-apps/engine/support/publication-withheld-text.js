@@ -1,0 +1,64 @@
+'use strict';
+// The words a build prints for what the publication barrier (publication-barrier.js) withheld. Pure: each takes the plain
+// entry or verdict the barrier answers and returns text; nothing here decides what is withheld.
+
+/**
+ * The line a build reports for one withheld table or dashboard (an entry of `withheld()`). A change the store keeps pending (a table's
+ * `pending`) is unfinished, not ended after saving, so it is said as the app's halt says it (describePendingApp) and never among the
+ * labels that ended refused or unknown; one whose hold has ended (not `live`) no longer withholds the table and is not named.
+ */
+function describeWithheld(entry) {
+  const pending = Array.isArray(entry.pending) ? entry.pending : [];
+  const live = pending.filter((p) => p.live);
+  const labels = (entry.blockedBy || []).filter((l) => !pending.some((p) => p.label === l));
+  const p = live.length ? unfinished(live) : null;
+  if (p && !labels.length) return `table ${entry.table} was not published because ${p.owners} still ${p.has}; keep your saved work, finish or recover ${p.that} and run the build again`;
+  const by = labels.join('; ') || 'a declared artifact';
+  if (entry.dashboard) {
+    return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
+  }
+  const line = `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
+  return p ? `${line}; ${p.owners} also still ${p.has}, so finish or recover ${p.that} too` : line;
+}
+
+/** The message of the halt a build raises for an app write checkAppWrite refused (a verdict with ok: false). */
+function describeWithheldApp(verdict) {
+  if (Array.isArray(verdict.pending) && verdict.pending.length) return describePendingApp(verdict);
+  const names = [...(verdict.tables || []), ...(verdict.dashboards || []).map((d) => `dashboard ${d}`)];
+  const tables = names.join(', ');
+  const by = (verdict.blockedBy || []).join('; ') || 'a declared artifact';
+  const why = verdict.unknownHoldings
+    ? `the forms the app holds could not be read, so it may hold a form of ${tables}`
+    : `the app holds, or this write of it adds, a form of ${tables}`;
+  return `the app was not written or published: ${why}, whose publish is withheld because ${by} ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun`;
+}
+
+// Which pending store attempt a barrier hold stands for: the coverage protocol (managed-feature-contract.js publishManagedScope) puts
+// it on the scopes it hands `hold`, and the barrier keeps it on that hold for these words only. It is never parsed back out of text
+// and decides nothing. A registered symbol: the barrier names it by the same key, and a second copy (a bundle) reads what one wrote.
+const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
+
+/** `scopes` again (a copy), carrying the pending attempt `{ family, key }` the hold placed with them is for. */
+function withPendingOwner(scopes, { family, key }) {
+  return Object.defineProperty([...(scopes || [])], PENDING_OWNER, { value: Object.freeze({ family, key }) });
+}
+
+// An app write refused while the only thing withholding the tables it may put live is a change the store still keeps pending
+// (checkAppWrite's `pending`, read from those holds): that change is unfinished rather than failed, so the maker is told to finish or
+// recover it, and nothing here claims the change saved anything or that the build's earlier writes did not run. Plain ASCII quotes
+// around the key, like the hold labels' (theirs are double).
+function describePendingApp(verdict) {
+  const tables = (verdict.tables || []).join(', ');
+  const one = (verdict.tables || []).length === 1;
+  const p = unfinished(verdict.pending);
+  const why = verdict.unknownHoldings ? `its holdings could not be read and may include ${tables}` : `the app holds or would add a form of ${tables}`;
+  return `This app write was not sent: ${why}. ${one ? 'Table' : 'Tables'} ${tables} ${one ? 'was' : 'were'} not published because ${p.owners} still ${p.has}. Keep your saved work; finish or recover ${p.that} and run the build again.`;
+}
+
+// The pending attempts that withhold a table, as both lines name them.
+function unfinished(pending) {
+  const single = pending.length === 1;
+  return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
+}
+
+module.exports = { describeWithheld, describeWithheldApp, withPendingOwner };

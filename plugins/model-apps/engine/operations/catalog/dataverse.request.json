@@ -1,0 +1,17 @@
+{
+  "id": "dataverse.request",
+  "order": 310,
+  "module": "dataverse-request.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "dataverse.request": "on"
+  },
+  "hosting": {
+    "dataverse.request": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

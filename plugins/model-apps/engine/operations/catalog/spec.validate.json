@@ -1,0 +1,17 @@
+{
+  "id": "spec.validate",
+  "order": 10,
+  "module": "spec-validate.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "spec.validate": "on"
+  },
+  "hosting": {
+    "spec.validate": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

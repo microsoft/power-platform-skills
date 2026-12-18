@@ -1,0 +1,192 @@
+{
+  "contract/bad-env": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--env",
+      "contoso",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":4221,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\",\"the roles associated with app 'new_supportdesk' could not be read from contoso ('contoso' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials).) — who can open it was not checked\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "4e3ee9b4fa4f61be1e19b3e894494adcb8c98d5f92b69a6522124c3e0accfd77"
+    },
+    "requests": []
+  },
+  "contract/bom-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/app/app-spec.json: <JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/env-with-path": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--env",
+      "https://contoso.crm.dynamics.com/main.aspx",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":4320,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\",\"the roles associated with app 'new_supportdesk' could not be read from https://contoso.crm.dynamics.com/main.aspx ('https://contoso.crm.dynamics.com/main.aspx' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credent) — who can open it was not checked\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "d29913b589b8e47f5d799ca9d79067b29154be010c39950536e82e4fc916ca7a"
+    },
+    "requests": []
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "--spec",
+      "@nowhere.json",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/nowhere.json: ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/not-an-object": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":1438,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "d0ce40f276cdc6236ed788e34cfc67dc855233234b74d8282a4abf7e088425bf"
+    },
+    "requests": []
+  },
+  "contract/out-into-missing-folder": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--out",
+      "deep/er/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/deep/er/plan.md\",\"bytes\":3998,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\"]}\n",
+    "stderr": "",
+    "files": {
+      "deep/er/plan.md": "84913613b2b8eaea586ce05600993cb389aaa84821e3101ef7e801fb1d714ac8"
+    },
+    "requests": []
+  },
+  "contract/out-without-value": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--out"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --out requires a value\nUsage: node scripts/write-app-spec-doc.js --spec @<app-folder>/app-spec.json [--env <orgUrl>] [--out <path>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/spec-without-at": {
+    "argv": [
+      "--spec",
+      "app/app-spec.json",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":3998,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "84913613b2b8eaea586ce05600993cb389aaa84821e3101ef7e801fb1d714ac8"
+    },
+    "requests": []
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "cannot read app spec at <RUN>/app/app-spec.json: <JSON.parse error>\n",
+    "files": {},
+    "requests": []
+  },
+  "fake/env-no-app": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":4026,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\",\"app 'new_supportdesk' does not exist in https://contoso.crm.dynamics.com yet and this spec associates no role with it, so once built it opens only for administrators and other makers until a role is associated with it\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "95c062998b246a91dc5f0c0c10f86e242f5d8ea55cb33553d5d115515ea286d2"
+    },
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20'new_supportdesk'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  },
+  "fake/env-unanswered": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--out",
+      "out/plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"docPath\":\"<RUN>/out/plan.md\",\"bytes\":4108,\"warnings\":[\"no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app\",\"no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages\",\"3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\",\"the roles associated with app 'new_supportdesk' could not be read from https://contoso.crm.dynamics.com (HTTP 404) — who can open it was not checked\"]}\n",
+    "stderr": "",
+    "files": {
+      "out/plan.md": "c6c479a35f2607d8dad71c294fe42e00910ec4dc5e2d30528892d6d7dd5effda"
+    },
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20'new_supportdesk'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer dataverse-test-token",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      }
+    ]
+  }
+}

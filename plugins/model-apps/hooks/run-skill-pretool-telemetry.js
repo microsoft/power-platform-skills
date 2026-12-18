@@ -50,7 +50,7 @@ try {
 
 let hookUtils;
 try {
-  hookUtils = require(path.join(PLUGIN_ROOT, "scripts", "lib", "modelapps-hook-utils"));
+  hookUtils = require(path.join(PLUGIN_ROOT, "scripts", "host", "modelapps-hook-utils"));
 } catch {
   process.exit(0);
 }

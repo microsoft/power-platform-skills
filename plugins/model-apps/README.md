@@ -38,51 +38,69 @@ A page write whose outcome is unknown (the connection dropped before the answer)
 what it holds decides whether the write landed — the message says what to check when that cannot be told. There is no `pac` call, and so
 no timeout setting, for pages.
 
-## Feature flags (experimental & in-progress)
+## Feature flags (defaults and overrides)
 
 Some capabilities ship **OFF by default** while their cross-repo dependencies roll
-out to production. With a flag OFF, the skill behaves as if the feature doesn't
-exist and deployed pages are unchanged. Flags are catalogued (with lifecycle
-status) in `scripts/lib/feature-flags.js`; their on/off value lives in
-`feature-flags.json` at the plugin root.
+out to production: built-in Dataverse operation authoring remains OFF. Custom telemetry
+is ON by default, but pages are instrumented only when the maker explicitly asks to
+measure or track something. Set `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` to disable it for a run.
+Flags are catalogued (with lifecycle status) in `engine/contract/feature-flags.js`; their on/off
+value lives in `feature-flags.json` at the plugin root.
 
-| Flag | Status | Enables | Depends on |
-|---|---|---|---|
-| `custom-api` | in-progress | Calling a Dataverse Custom API Action or Function from a generated page (`executeAction` / `executeFunction` / `listBoundActions`) | the AIBuilder action prompt, the shared action runtime, the UCI and Controls host runtimes, the page `actionBindings` the plugin writes into `config.json` (through the SDK), and the `GenUxPluginActionAllowList` setting — all live in PROD |
-| `custom-telemetry` | in-progress | A generated page reporting its own events, metrics, traces and exceptions to your Application Insights resource via `props.appInsights` | the page telemetry facade in the UCI host runtime, the GenUX authoring control, the AIBuilder telemetry prompt, and the `GenUxEnableCustomTelemetry` setting — all live in PROD |
+| Flag | Status | Default | Enables | Depends on |
+|---|---|---|---|---|
+| `custom-telemetry` | in-progress | ON | A generated page reporting its own events, metrics, traces and exceptions to your Application Insights resource via `props.appInsights` | the page telemetry facade in the UCI host runtime, the GenUX authoring control, the AIBuilder telemetry prompt, and the `GenUxEnableCustomTelemetry` setting — all live in PROD |
+| `dataverse-operations` | experimental | OFF | Offering two reviewed built-in Dataverse Functions, WhoAmI and RetrieveVersion, as explicitly selected, button-only page calls (`executeFunction`); `scripts/list-dataverse-operations.js` lists them without contacting the environment | a host runtime that implements `executeFunction`, the page `actionBindings` the plugin writes, and the `GenUxPluginActionAllowList` setting; the environment, the page player and the signed-in user's permissions are not checked — see [the built-in operations reference](references/dataverse-operations.md) |
 
 Connector authoring is in **public preview** and no longer has a feature flag. Connector discovery, binding, deploy, and ALM packaging are always available when the required PAC and host capabilities are present.
+
+Custom API support has no feature flag either: calling a supported public Dataverse Custom API
+Action or Function from a generated page (`executeAction` / `executeFunction` /
+`listBoundActions`) is always available. `GENPAGE_ENABLE_CUSTOM_API` is ignored — `0` no longer
+turns Custom API discovery off, and there is nothing to turn on. The host runtimes,
+revision-bound `actionBindings`, environment governance and the signed-in user's privileges
+still apply.
 
 **See the current state** (status, whether each flag is on, and why):
 
 ```bash
-node scripts/lib/feature-flags.js --list
+node scripts/feature-flags.js --list
 ```
 
-**Enable a flag for a single run** via an environment variable (highest precedence):
+**Turn a flag on for a single run** via an environment variable (highest precedence):
 
 ```powershell
 # Windows (PowerShell)
-$env:GENPAGE_ENABLE_CUSTOM_API = "1"
+$env:GENPAGE_ENABLE_DATAVERSE_OPERATIONS = "1"
 ```
 
 ```bash
 # macOS / Linux (bash)
-export GENPAGE_ENABLE_CUSTOM_API=1
+export GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1
 ```
 
-**Enable it persistently** by flipping the value in `feature-flags.json`:
+**Turn it on persistently** by changing its committed value in `feature-flags.json`:
 
 ```json
-{ "custom-api": true }
+{ "dataverse-operations": true }
 ```
 
-Precedence is **env var → `feature-flags.json` → default OFF** (fail-closed). Only
-turn a flag on once its "Depends on" items are actually available in your
-environment — otherwise the feature's commands will fail with a clear "disabled" or
-capability error. The env var name is always `GENPAGE_ENABLE_` plus the flag name in upper case, with
-`-` turned into `_` (`custom-api` → `GENPAGE_ENABLE_CUSTOM_API`), and unknown flags stay disabled even if
-a matching env var is set.
+Precedence is **env var → `feature-flags.json` → default OFF** for missing/unset
+configuration (fail-closed). Host capabilities and server governance still apply; turning a
+flag on grants no new privileges.
+The env var name is always `GENPAGE_ENABLE_` plus the flag name in upper case, with
+`-` turned into `_` (`dataverse-operations` → `GENPAGE_ENABLE_DATAVERSE_OPERATIONS`), and unknown
+flags stay disabled even if a matching env var is set.
+
+Custom API discovery omits private APIs and APIs with Entity/EntityCollection inputs or outputs.
+Lookup input names stay available to the author separately from the primitive-only wire
+`parameterKinds`; see [the Custom API contract](references/custom-api.md).
+
+## Model selection
+
+Use a general-purpose coding model or an advanced reasoning model. Lightweight models optimized
+primarily for fast, simple tasks aren't recommended for `/app-builder` or `/genpage` because both
+skills require multistep planning, tool use, code generation, and validation.
 
 ## Skills
 
@@ -120,6 +138,14 @@ vendored `cds-maker-sdk`. It runs an interactive, multi-turn authoring flow and 
 6. **Build** — applies the spec idempotently phase by phase, then optionally `--verify` reconciles
    the deployed app against the spec
 7. **Edit** — downloads a deployed app back into an editable App Spec so you can change and rebuild it
+
+A default build (one without `configurationIdentity`) creates declared environment variables, connection
+references, Custom APIs and duplicate detection rules one row at a time, at ids fixed in advance, and reads
+them back. If it is interrupted while it creates them, the next build and teardown stop with a
+`configuration-create-*` code and send no write; recover with the read-only `configuration-recovery.js`
+described in [Configuration create recovery](docs/configuration-create-recovery.md). Under
+`configurationIdentity: "stable-v1"`, an interrupted create is decided by the next build instead (see
+`configurationIdentity` in [app-spec-schema-advanced.md](references/app-spec-schema-advanced.md)).
 
 **Usage:** Invoke directly with `/app-builder`, or use any of the keywords below:
 
@@ -237,6 +263,11 @@ DoD, China); an unrecognized cloud sends nothing. Then:
 - **What's collected:** skill name, plugin/PAC/agent versions, OS/Node versions,
   session/correlation IDs, and Dataverse organization and Entra tenant GUIDs when
   PAC is signed in. Model Apps excludes the signed-in user's Entra object ID.
+  When an app build (`--apply`) or a page upload finishes, a `skill_completed`
+  event also records its outcome, duration, a fixed error class, and how many
+  steps of each build phase were created, already present or failed (or, for a
+  page, whether it was created, updated or unchanged) — with the organization
+  and tenant GUIDs of the environment it targeted, read with one `WhoAmI`.
   Events do not include file paths, prompts, tool inputs, entity/table names, URLs,
   credentials, usernames, or hostnames.
 - **Local diagnostic mirror:** every event is also written to

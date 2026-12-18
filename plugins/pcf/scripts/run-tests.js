@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const root = __dirname;
 function findTests(dir) {
   const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -16,5 +17,8 @@ function findTests(dir) {
 }
 const tests = findTests(path.join(root, 'tests'));
 if (!tests.length) { console.error('No tests found under scripts/tests'); process.exit(1); }
-const result = spawnSync(process.execPath, ['--test', ...tests], { cwd: path.resolve(root, '..'), stdio: 'inherit', env: process.env });
-process.exit(result.status === null ? 1 : result.status);
+// Every test process finds a stand-in `az` first on PATH (tests/helpers/az-guard.js): a signed-out Azure CLI that records the calls made
+// to `az` by name through a shell or the process runner, so the run fails on them even when the test passed (what it misses: az-guard.js).
+const result = runGuardedTestSuite(os.tmpdir(), tests, { cwd: path.resolve(root, '..') });
+process.stdout.write(reportAzCalls(result.azCalls));
+process.exitCode = result.azCalls.length ? 1 : result.status ?? 1;

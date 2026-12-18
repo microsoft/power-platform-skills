@@ -1,0 +1,3632 @@
+{
+  "lost@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h10>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "ad5c4ee016e69e0c"
+  },
+  "lost@2": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "03eea3430f2c9638"
+  },
+  "lost@3": {
+    "faulted": "POST /connectionreferences body <h13>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-ownership-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "b7dc864db834744e"
+  },
+  "lost@4": {
+    "faulted": "POST /customapis body <h22>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "a066519fc59e2f54"
+  },
+  "lost@5": {
+    "faulted": "POST /AddSolutionComponent body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "27ddfa0927e71857"
+  },
+  "lost@6": {
+    "faulted": "POST /AddSolutionComponent body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "1b6816a027ed4995"
+  },
+  "lost@7": {
+    "faulted": "POST /duplicaterules body <h27>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "e0edb2efd057e888"
+  },
+  "lost@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "18995ba523f39a08"
+  },
+  "lost@9": {
+    "faulted": "POST /AddSolutionComponent body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "3131af4ab656a946"
+  },
+  "400@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "environmentVariable contoso_ApiBase create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "4b7a882c73bf91f3"
+  },
+  "400@2": {
+    "faulted": "POST /environmentvariablevalues body <h32>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-value-refused"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "6e5a0e87ccfe8f58"
+  },
+  "400@3": {
+    "faulted": "POST /connectionreferences body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "connectionReference contoso_sp create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "0895de4396e432c9"
+  },
+  "400@4": {
+    "faulted": "POST /customapis body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "customApi contoso_Calc create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      }
+    ],
+    "sha": "84611f7777722eda"
+  },
+  "400@5": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "71d177f6f8b08c96"
+  },
+  "400@6": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "d53ed104aeb4e3f1"
+  },
+  "400@7": {
+    "faulted": "POST /duplicaterules body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [],
+        "refused": [
+          "duplicateRule email create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g1>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "5cf27a77d04a37e7"
+  },
+  "400@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "80ab4253a371ea1c"
+  },
+  "400@9": {
+    "faulted": "POST /AddSolutionComponent body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "f7f1b02b3e664e33"
+  },
+  "401@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h10>",
+    "runs": [
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "a6285da2d9a97e64"
+  },
+  "401@2": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "bdd9d3798c6dc0d3"
+  },
+  "401@3": {
+    "faulted": "POST /connectionreferences body <h29>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "connectionReference contoso_sp CONNECTION_ERROR"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "3eb4145d99e5ebec"
+  },
+  "401@4": {
+    "faulted": "POST /customapis body <h30>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "customApi contoso_Calc CONNECTION_ERROR"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      }
+    ],
+    "sha": "efbee82a5b91d7e6"
+  },
+  "401@5": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "71d177f6f8b08c96"
+  },
+  "401@6": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "d53ed104aeb4e3f1"
+  },
+  "401@7": {
+    "faulted": "POST /duplicaterules body <h27>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "680d6f4a84372935"
+  },
+  "401@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "80ab4253a371ea1c"
+  },
+  "401@9": {
+    "faulted": "POST /AddSolutionComponent body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "f7f1b02b3e664e33"
+  },
+  "412@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "environmentVariable contoso_ApiBase create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "7dfa69cbfe562a88"
+  },
+  "412@2": {
+    "faulted": "POST /environmentvariablevalues body <h32>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-value-refused"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "e578c8d60e51e66a"
+  },
+  "412@3": {
+    "faulted": "POST /connectionreferences body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "connectionReference contoso_sp create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "c96131e66064908c"
+  },
+  "412@4": {
+    "faulted": "POST /customapis body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [
+          "customApi contoso_Calc create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g1>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g6>.meta.json",
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/duplicate-rules/<g6>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h4>.json"
+        ]
+      }
+    ],
+    "sha": "a8761f585146bb48"
+  },
+  "412@5": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "71d177f6f8b08c96"
+  },
+  "412@6": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "d53ed104aeb4e3f1"
+  },
+  "412@7": {
+    "faulted": "POST /duplicaterules body <h28>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [],
+        "refused": [
+          "duplicateRule email create-refused"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g1>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g1>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "8aa081c34ca45e80"
+  },
+  "412@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "80ab4253a371ea1c"
+  },
+  "412@9": {
+    "faulted": "POST /AddSolutionComponent body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "f7f1b02b3e664e33"
+  },
+  "429@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h10>",
+    "runs": [
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "86070fa79aab82a9"
+  },
+  "429@2": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "bdd9d3798c6dc0d3"
+  },
+  "429@3": {
+    "faulted": "POST /connectionreferences body <h13>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "c290df5b715d3290"
+  },
+  "429@4": {
+    "faulted": "POST /customapis body <h22>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "11f1a4755df26806"
+  },
+  "429@5": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "71d177f6f8b08c96"
+  },
+  "429@6": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "d53ed104aeb4e3f1"
+  },
+  "429@7": {
+    "faulted": "POST /duplicaterules body <h27>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "b115543068d02c01"
+  },
+  "429@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "80ab4253a371ea1c"
+  },
+  "429@9": {
+    "faulted": "POST /AddSolutionComponent body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "f7f1b02b3e664e33"
+  },
+  "500@1": {
+    "faulted": "POST /environmentvariabledefinitions body <h10>",
+    "runs": [
+      {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "86070fa79aab82a9"
+  },
+  "500@2": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase create-outcome-unknown"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "bdd9d3798c6dc0d3"
+  },
+  "500@3": {
+    "faulted": "POST /connectionreferences body <h13>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp create-outcome-unknown"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "c290df5b715d3290"
+  },
+  "500@4": {
+    "faulted": "POST /customapis body <h22>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-outcome-unknown"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/custom-apis/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h1>.json"
+        ]
+      }
+    ],
+    "sha": "11f1a4755df26806"
+  },
+  "500@5": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "71d177f6f8b08c96"
+  },
+  "500@6": {
+    "faulted": "POST /AddSolutionComponent body <h25>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc create-completion-required"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "d53ed104aeb4e3f1"
+  },
+  "500@7": {
+    "faulted": "POST /duplicaterules body <h27>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-outcome-unknown"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/duplicate-rules/<g1>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h3>.json"
+        ]
+      }
+    ],
+    "sha": "b115543068d02c01"
+  },
+  "500@8": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "workspace-copy-unsent-edits"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "2a738f2cbc6b24ab"
+  },
+  "500@9": {
+    "faulted": "POST /AddSolutionComponent body <h31>",
+    "runs": [
+      {
+        "writes": [
+          "POST /environmentvariabledefinitions 201",
+          "POST /environmentvariablevalues 201",
+          "POST /connectionreferences 201",
+          "POST /customapis 201",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicaterules(<g5>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email create-completion-required"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      },
+      {
+        "writes": [],
+        "preflight": {
+          "code": "create-completion-required"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-store-*/managed-bindings.<h6>.json"
+        ]
+      }
+    ],
+    "sha": "f7f1b02b3e664e33"
+  }
+}

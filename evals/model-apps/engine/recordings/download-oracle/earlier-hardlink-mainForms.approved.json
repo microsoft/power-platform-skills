@@ -1,0 +1,7 @@
+{
+  "case": "earlier-hardlink-mainForms",
+  "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
+  "twin": "forms",
+  "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
+  "recordSha256": "083b6b7d5782bf8c5222f2e29af0b91dadda5f74cf016f86817f3030c54c9418"
+}

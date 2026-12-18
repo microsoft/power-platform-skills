@@ -1,0 +1,49 @@
+{
+  "about": "Page-ownership records written by the RELEASED writer, in a process of their own, kept byte for byte: the teardown preview reads what an earlier plugin wrote, so these hold the engine's reader to the released format rather than to a writer of the same change.",
+  "writer": {
+    "plugin": "model-apps",
+    "file": "scripts/lib/page-ownership-records.js",
+    "lastChangedIn": "2.15.0",
+    "writtenWith": "2.28.0",
+    "sha256OfSourceWithLfEndings": "014f994aa1cf7e0da5b231105fa2b67be8e1f403a958fc14b9e49da3739a1c44",
+    "environment": "https://contoso.crm.dynamics.com",
+    "app": "contoso_kitchensink"
+  },
+  "sets": {
+    "duplicate-candidates": {
+      "why": "two creation receipts for the one page under two keys, and a teardown receipt with no key for it",
+      "files": {
+        "page-ownership.created.0e64e96b7c4dbc690d2aa4b98c1295265f60d474855ae011f522387fbcc95800.json": "951ec9d9b66fcad5eb51d8fc05577c8ed0582b4144bf01e5d35f7dd6340a793e",
+        "page-ownership.created.10e081f8c1e51a902af45d0861f230f376c52427cf89eed9138d7880f6e100d9.json": "8d2d452b4e07647fa05b25f5e9006e163cdfe5997e6d7c2cc17d22afa60fedb4",
+        "page-ownership.teardown.97954a34047fe0fd6294f33cba89a1763ab59e8c4687a2ded4868e9220acad86.json": "5d90ad71a25ab84159625540e7ec4bbeab19ae9127f630530c0d86795356a5a9"
+      }
+    },
+    "foreign-records": {
+      "why": "the app's creation receipt beside a valid one of another app and a valid one of another environment",
+      "files": {
+        "page-ownership.created.0e64e96b7c4dbc690d2aa4b98c1295265f60d474855ae011f522387fbcc95800.json": "951ec9d9b66fcad5eb51d8fc05577c8ed0582b4144bf01e5d35f7dd6340a793e",
+        "page-ownership.created.3ceeda8998b88acdccf9d593daf2baa4adc488a0db1c80d9f8ec6504daf859b0.json": "712d66c2eb1d201efcfb48fe4f0b74e779c546835532aeb67b0448b97ae2b319",
+        "page-ownership.created.e833a59716c6d8f168c4e8a316815dad39cef2940d9ef3acb64db8d40998daf9.json": "8ec927146f3a1e2dff8c5840ddd833750780bc41fa6854ab8638d78f768ba9dc"
+      }
+    },
+    "misfiled-valid-record": {
+      "why": "the app's valid creation receipt filed under the teardown kind's name",
+      "files": {
+        "page-ownership.teardown.0e64e96b7c4dbc690d2aa4b98c1295265f60d474855ae011f522387fbcc95800.json": "951ec9d9b66fcad5eb51d8fc05577c8ed0582b4144bf01e5d35f7dd6340a793e"
+      }
+    },
+    "pending-wrong-name": {
+      "why": "a pending creation alone, for the page id, under a name the page does not have: intent, never ownership",
+      "files": {
+        "page-ownership.pending.fd7324ae5a63e23be208c7dc03097c161ac9c1168a6562f371321524df568935.json": "0c167edcb68176be462d5dc82a27bcd89cf7788027c3ec0bc5031cc449030945"
+      }
+    },
+    "teardown-and-pending": {
+      "why": "a teardown receipt with no key and a pending creation (name and source hash) for the same page",
+      "files": {
+        "page-ownership.pending.71ccca21cbf2d66c98e3df50eee87d9c804d0ba68f7f881a33b02ba79eed9284.json": "2f7f951e792cba9a8a3b464b56d9692ef070b676a1cedcbfda5da855bf410b32",
+        "page-ownership.teardown.97954a34047fe0fd6294f33cba89a1763ab59e8c4687a2ded4868e9220acad86.json": "5d90ad71a25ab84159625540e7ec4bbeab19ae9127f630530c0d86795356a5a9"
+      }
+    }
+  }
+}

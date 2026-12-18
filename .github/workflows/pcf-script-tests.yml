@@ -14,22 +14,50 @@ on:
             - "shared/telemetry/**"
             - "plugins/power-pages/scripts/lib/telemetry/region/**"
             - "scripts/validate-plugin-copies.js"
-            - "plugins/model-apps/scripts/lib/process-runner.js"
-            - "plugins/model-apps/scripts/lib/sdk-http-client.js"
-            - "plugins/model-apps/scripts/lib/output-redaction.js"
-            - "plugins/model-apps/scripts/lib/odata.js"
-            - "plugins/model-apps/scripts/lib/source-literals.js"
-            - "plugins/model-apps/scripts/lib/interaction-mode.js"
-            - "plugins/model-apps/scripts/lib/nearest-name.js"
-            - "plugins/model-apps/scripts/lib/utf8-stream.js"
-            - "plugins/model-apps/scripts/lib/cli-failure.js"
+            - "plugins/model-apps/scripts/host/process-runner.js"
+            - "plugins/model-apps/scripts/host/sdk-http-client.js"
+            - "plugins/model-apps/scripts/host/dataverse-origin.js"
+            - "plugins/model-apps/engine/contract/dataverse-origin.js"
+            - "plugins/model-apps/scripts/host/output-redaction.js"
+            - "plugins/model-apps/engine/contract/output-redaction.js"
+            - "plugins/model-apps/engine/contract/token-spellings.js"
+            - "plugins/model-apps/engine/contract/token-bytes.js"
+            - "plugins/model-apps/engine/contract/odata.js"
+            - "plugins/model-apps/engine/features/pages/source-literals.js"
+            - "plugins/model-apps/scripts/host/interaction-mode.js"
+            - "plugins/model-apps/engine/contract/interaction-mode.js"
+            - "plugins/model-apps/engine/contract/nearest-name.js"
+            - "plugins/model-apps/engine/contract/utf8-stream.js"
+            - "plugins/model-apps/scripts/host/cli-failure.js"
+            - "plugins/model-apps/engine/contract/cli-failure.js"
+            - "plugins/model-apps/engine/support/token-scrub.js"
+            - "plugins/model-apps/engine/support/required-ports.js"
+            - "plugins/model-apps/engine/transport/stored-text-scrub.js"
+            - "plugins/model-apps/scripts/host/contract-host.js"
+            - "plugins/model-apps/engine/transport/http-client.js"
+            - "plugins/model-apps/engine/transport/answer-evidence.js"
+            - "plugins/model-apps/engine/context/request-scope.js"
+            - "plugins/model-apps/engine/context/mark-join.js"
+            - "plugins/model-apps/engine/transport/send-hooks.js"
+            - "plugins/model-apps/engine/ports/url.js"
+            - "plugins/model-apps/engine/ports/shape.js"
+            - "plugins/model-apps/engine/support/bytes.js"
+            - "plugins/model-apps/engine/support/utf8.js"
+            - "plugins/model-apps/engine/support/base64.js"
+            - "plugins/model-apps/engine/support/errors.js"
+            - "plugins/model-apps/engine/support/url-facts.js"
+            - "plugins/model-apps/scripts/lib/telemetry/skill-completed.js"
             - "plugins/model-apps/scripts/lib/telemetry/ikey.json"
-            - "plugins/model-apps/scripts/lib/dataverse-auth.js"
+            - "plugins/model-apps/scripts/host/dataverse-auth.js"
             - "plugins/model-apps/scripts/check-auth.js"
             - "plugins/model-apps/scripts/resolve-interaction-mode.js"
-            - "plugins/model-apps/scripts/vendor/cds-maker-sdk.cjs"
-            - "plugins/model-apps/scripts/vendor/PROVENANCE.json"
+            - "plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs"
+            - "plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/model-apps/scripts/vendor/.gitattributes"
+            - "evals/model-apps/suite/scripts/tests/helpers/capability-ledger.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/flag-probe-preload.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/az-guard.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js"
             - ".github/workflows/pcf-script-tests.yml"
             # These suites also check the other PCF workflows (path filters, telemetry opt-outs).
             - ".github/workflows/pcf-projects.yml"
@@ -61,25 +89,34 @@ jobs:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: setup-node
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ matrix.node }}
             - name: run-pcf-script-tests
               shell: bash
               run: node scripts/run-tests.js
+    # The eval tests and the full eval run, on the same three systems and two Node versions as the script tests: they
+    # read committed control projects, which a Windows checkout gives CRLF line ends (core.autocrlf), through the
+    # plugin's own manifest and source gates. Run on Ubuntu and Node 20 alone, a case that broke on another system or
+    # Node version passed CI.
     test-pcf-evals:
-        name: test-pcf-evals
-        runs-on: ubuntu-latest
+        name: test-pcf-evals (${{ matrix.os }}, node ${{ matrix.node }})
+        runs-on: ${{ matrix.os }}
         timeout-minutes: 20
         env:
             POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: "1"
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest, macos-latest]
+                node: [20, 22]
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: setup-node
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
-                  node-version: 20
+                  node-version: ${{ matrix.node }}
             - name: run-pcf-eval-tests
               shell: bash
               run: node --test evals/pcf/tests/*.test.js

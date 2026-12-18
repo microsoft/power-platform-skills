@@ -12,31 +12,32 @@
 //
 // `--app-id` is optional for `record`: a page needs no app, and a first page is created before the app that
 // will hold it (apps.js create takes the page's id), so such a page is recorded with the page alone — a marker
-// with no app, which lib/genpage-base.js already allows. The first update that names the app the page was
+// with no app, which host/genpage-base.js already allows. The first update that names the app the page was
 // then placed in proves the page is in that app's navigation, goes ahead on that marker, and records the app.
 // `check` still takes the app: it reads the deployed page the way an update of it would.
 //
 // `check` reads the deployed page, compares, and — only when the normalized texts differ — writes
-// `<basename>.deployed.tsx` next to the local file for review. The SDK's throwaway workspace is
+// `<basename>.deployed.tsx` next to the local file for review. The reads and the comparison are the engine read operation
+// page.baseCheck (engine/operations/page-base-check.js), run through the one pipeline over this machine's files and the page
+// backend; the copy is written here, as a read operation writes nothing. `record` writes the marker, a local write, and stays here. The SDK's throwaway workspace is
 // removed before the result is emitted: the real emitter calls `process.exit`, so a cleanup after
 // `emit` would never run. A folder it could not remove, which holds the page's source, is a `warnings` entry of the result.
 
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { makeGenpageSdk } = require('./lib/genpage-sdk.js');
-const { leftOnDiskWarning } = require('./lib/left-on-disk.js');
-const { writeFileSafe } = require('./lib/safe-fs.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
+const { nodeTransport } = require('./host/node-transport.js');
+const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
+const { writeFileSafe } = require('./host/safe-fs.js');
 const {
   pageHash,
-  readMarker,
   writeMarker,
-  compareWithMarker,
-  lineDelta,
-  deployedCopyPath,
   readPlainText,
   markerPath,
-} = require('./lib/genpage-base.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+} = require('./host/genpage-base.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { createNodeEngine } = require('./host/engine-node-core.js');
+const { nodePorts } = require('./host/node/ports.js');
 
 const USAGE = 'Usage: node scripts/genpage-base.js record --page-id <id> --file <page.tsx> [--app-id <id>] [--deployed-sha256 <hash>]\n'
   + '       node scripts/genpage-base.js check --env <url> --app-id <id> --page-id <id> --file <local.tsx>';
@@ -99,45 +100,44 @@ function record(flags, emit) {
 async function check(flags, emit, deps) {
   const missing = required(flags, ['env', 'app-id', 'page-id', 'file'], emit);
   if (missing) return missing;
-  let localText;
-  try {
-    localText = readPlainText(path.resolve(flags.file));
-  } catch (e) {
-    return emit(false, { error: e.message });
-  }
   const makeBackend = deps.makeGenpageSdk || makeGenpageSdk;
-  let deployedText = null;
-  let downloadError = null;
+  // The page backend is made at the operation's first page read, as before: after the local file is read, so a file that cannot be
+  // read makes none, and inside that read, so a backend that cannot be made is a deployed page that cannot be read.
   let genpage;
   let leftOnDisk = null;
+  let answer;
   try {
-    genpage = makeBackend(flags.env);
-    deployedText = (await genpage.read(flags['page-id'])).source;
-  } catch (e) {
-    downloadError = (e && e.message) || String(e);
+    // The local profile with full diagnostics, over this machine's files (read and path methods only) and the page backend.
+    const engine = createNodeEngine({
+      env: process.env,
+      capabilities: ['environment', 'files'],
+      files: nodePorts().files,
+      environment: {
+        pageRead: (pageId) => {
+          genpage = makeBackend(flags.env, nodeTransport(flags.env));
+          return genpage.read(pageId);
+        },
+      },
+    });
+    answer = await engine.run({ op: 'page.baseCheck', input: { pageId: flags['page-id'], appId: flags['app-id'], file: flags.file } });
   } finally {
     // Before any emit. emitResult calls process.exit, so a cleanup placed after it never runs
     // and the SDK's throwaway workspace — which holds the page source — stays on disk. Awaited: the folder is removed once the storage calls the backend had under way have settled.
     // A folder it could not remove (`{ left }`) is a warning in the result: a check that read a page and left its source in the temp directory says so.
     try { if (genpage && typeof genpage.dispose === 'function') leftOnDisk = leftOnDiskWarning(await genpage.dispose()); } catch { /* leave the temp dir */ }
   }
-
-  const comparison = compareWithMarker(readMarker(flags.file), {
-    pageId: flags['page-id'],
-    appId: flags['app-id'],
-    deployedText,
-    localText,
-  });
-  const localSha256 = pageHash(localText);
-  const deployedSha256 = deployedText == null ? null : pageHash(deployedText);
-  const lines = deployedText == null ? null : lineDelta(localText, deployedText);
-  const contentSame = deployedSha256 != null && deployedSha256 === localSha256;
+  if (!answer.ok) {
+    // The local file is not a plain readable file: its message, as the script printed it. Anything else is the engine's refusal or a
+    // fault, rethrown as it was thrown.
+    if (answer.error.code === 'INVALID_INPUT' && answer.error.details && answer.error.details.field === 'file') return emit(false, { error: answer.error.message });
+    throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
+  }
+  const { comparison, deployedSha256, localSha256, contentSame, lines, deployedText, deployedCopyPath, downloadError } = answer.result;
   let deployedCopy;
   let copyError;
-  if (deployedText != null && !contentSame) {
+  if (deployedText !== undefined) {
     try {
-      // Raw text, not the normalized form: the copy is what the page holds, for the user to diff.
-      deployedCopy = writeFileSafe(deployedCopyPath(flags.file), deployedText, { encoding: 'utf8' });
+      deployedCopy = writeFileSafe(deployedCopyPath, deployedText, { encoding: 'utf8' });
     } catch (e) {
       copyError = e.message;
     }

@@ -4,15 +4,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { redactOutput, makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { redactOutput, makeWritesBlocking } = require('./host/output-redaction.js');
 const { runPac } = require('./lib/pac-exec.js');
 const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, validateControlName, orgControlName } = require('./lib/pcf-names.js');
 const { findControlProject } = require('./lib/pcf-build.js');
 const { pcfprojBuildMode } = require('./lib/pcf-doctor.js');
 const { makePcfSdk, findCustomControl, solutionPrefix } = require('./lib/pcf-dataverse.js');
+const { errorText, scrubSecrets } = require('./lib/pcf-error-text.js');
 const { parseManifest } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
+const { isPublishStepDeadlock, publishOnceClient, retryPublishAll } = require('./lib/pcf-publish-retry.js');
+const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 
 const USAGE = `Usage:
   node scripts/pcf-push.js --project <dir> --env <url> (--solution <uniqueName> | --publisher-prefix <p>) [--incremental] [--verbosity minimal|normal|detailed|diagnostic] [--allow-dev-bundle] [--no-verify]
@@ -75,6 +78,7 @@ function usageError(message) {
 }
 
 async function main(argv = process.argv.slice(2)) {
+  const startedAt = Date.now();
   const parsed = parseArgs(argv);
   const flagError = validateFlags(argv, {
     known: KNOWN,
@@ -137,36 +141,49 @@ async function main(argv = process.argv.slice(2)) {
   ];
 
   const push = runPac(pacArgs, { cwd: projectDir, timeoutMs: PUSH_TIMEOUT_MS });
+  // From here the push has run, so every exit reports skill_completed before the result is printed (emitResult exits the process).
+  const finish = async (ok, payload, facts) => {
+    await reportPush({ envOrigin, startedAt, incremental: !!flags.incremental, noVerify: !!flags['no-verify'], ...facts });
+    return emitResult(ok, payload);
+  };
   if (timedOut(push)) {
     // On Windows, process-runner starts a pac.cmd batch shim under checked cmd.exe arguments. Killing
     // that wrapper on timeout is best-effort and may leave the MSBuild child running, so report the
     // diagnostic log path and never claim the push was aborted.
-    return emitResult(false, {
+    return finish(false, {
       ok: false,
       stage: 'push',
       timedOut: true,
       log: buildLogPath(projectDir),
       message: 'pac pcf push timed out; the push or its MSBuild child may still be running. Inspect the build log before retrying.',
-    });
+    }, { stage: 'push', timedOut: true });
   }
 
-  if ((push.status || 0) !== 0) {
-    return emitResult(false, {
+  // A push that failed only because its final publish lost a SQL deadlock has already built and imported the control, so only that
+  // publish is sent again (lib/pcf-publish-retry.js). Every other failure, and a publish that still fails, is reported as before, with
+  // the number of publish attempts added when a re-send was tried.
+  let publishRetry = null;
+  if (isPublishStepDeadlock(push)) publishRetry = await resendDeadlockedPublish(envOrigin);
+
+  if ((push.status || 0) !== 0 && !(publishRetry && publishRetry.published)) {
+    return finish(false, {
       ok: false,
       stage: 'push',
       status: push.status,
       ...(push.error ? { error: scrubSecrets(errorReason(push.error)) } : {}),
       hints: pushHints(push),
+      ...(publishRetry ? { publishAttempts: 1 + publishRetry.retries } : {}),
+      ...(publishRetry && publishRetry.reason ? { publishRetryError: scrubSecrets(publishRetry.reason) } : {}),
       logTail: readBuildLogTail(projectDir),
       stdout: scrubbedTail(push.stdout, 60),
       stderr: scrubbedTail(push.stderr, 60),
-    });
+    }, { stage: 'push' });
   }
 
   const expectedVersion = manifest.model.control.version || null;
   let registered = { ok: false, reason: 'not verified' };
   if (!flags['no-verify']) {
-    registered = await readRegistration({ envOrigin, projectDir, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
+    registered = await readRegistration({ envOrigin, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
   }
 
   const knownPrefix = flags['publisher-prefix'] ? String(flags['publisher-prefix']) : registered.prefix;
@@ -185,23 +202,71 @@ async function main(argv = process.argv.slice(2)) {
       registered,
     });
   } catch (err) {
-    return emitResult(false, {
+    return finish(false, {
       ok: false,
       stage: 'receipt',
       reason: errorReason(err),
       registered: stripPrivateRegistration(registered),
-    });
+    }, { stage: 'receipt', registered: !!registered.ok });
   }
 
   const ok = !!registered.ok || !!flags['no-verify'];
-  return emitResult(ok, {
+  return finish(ok, {
     ok,
     stage: 'done',
     control: controlName,
     version: expectedVersion,
     registered: stripPrivateRegistration(registered),
     receipt,
-  });
+    ...(publishRetry ? { publishAttempts: 1 + publishRetry.retries } : {}),
+  }, { stage: 'done', ok, registered: !!registered.ok });
+}
+
+// Re-sends the publish pac lost to a deadlock. A client that cannot be made (no token, for example) sent nothing, so it reports the
+// reason with no re-send rather than throwing out of the push.
+// The client sends each PublishAllXml exactly once and counts the sends (publishOnceClient), so `retries` — and the publishAttempts
+// reported from it — is the number of publishes that reached the wire, never more re-sends hidden behind one loop turn.
+// The maker SDK has no member for PublishAllXml (its publishing family sends only scoped PublishXml envelopes, and re-sends a deadlock
+// victim itself, which would multiply the attempts here), so the publish goes through this client directly, to the URL and with the
+// body the SDK's raw `dataverse.post` sent before, and its answer is read the same way ({ status, headers, body }, thrown only when the
+// transport fails):
+//   POST <envOrigin>/api/data/v9.0/PublishAllXml  {}
+async function resendDeadlockedPublish(envOrigin) {
+  let wire;
+  try {
+    wire = publishOnceClient(envOrigin);
+  } catch (err) {
+    return { published: false, retries: 0, outcome: 'error', reason: errorReason(err) };
+  }
+  const dataverse = { post: (relativePath, body) => wire.httpClient.post(`${envOrigin}/api/data/v9.0${relativePath}`, body) };
+  return retryPublishAll(dataverse, { sends: wire.sends });
+}
+
+// What a push's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never a control, solution or environment name.
+//   done, ok                   → success; registration verified | skipped (--no-verify)
+//   done, registration not read back → verify-failed      push timed out → timeout
+//   pac pcf push failed        → deploy-failed           the receipt could not be written → unexpected
+function pushCompletion({ stage, ok, timedOut: timedOutPush, registered, incremental, noVerify } = {}) {
+  const pushed = stage === 'done' || stage === 'receipt';
+  const eventInfo = {
+    operation: 'control-push',
+    incremental: !!incremental,
+    registration: noVerify ? 'skipped' : registered ? 'verified' : 'not-verified',
+    steps: { push: pushed ? { ok: 1 } : { error: 1 } },
+  };
+  if (stage === 'done' && ok) return { outcome: 'success', eventInfo };
+  if (stage === 'done') return { outcome: 'failure', errorClass: 'verify-failed', eventInfo };
+  if (stage === 'receipt') return { outcome: 'failure', errorClass: 'unexpected', eventInfo };
+  return { outcome: 'failure', errorClass: timedOutPush ? 'timeout' : 'deploy-failed', eventInfo: { ...eventInfo, haltPhase: 'push' } };
+}
+
+async function reportPush(facts, emit = emitSkillCompleted) {
+  try {
+    const { outcome, errorClass, eventInfo } = pushCompletion(facts);
+    await emit({
+      skillName: 'pcf', outcome, errorClass, eventInfo, envUrl: facts.envOrigin, durationMs: Date.now() - facts.startedAt,
+    });
+  } catch { /* telemetry never changes the push's result */ }
 }
 
 function normalizeEnvOrigin(value) {
@@ -280,39 +345,15 @@ function scrubbedTail(text, maxLines) {
     .slice(-maxLines);
 }
 
-function scrubSecrets(line) {
-  const key = '(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization|authorization_code|device_code)';
-  const keyValue = new RegExp(`(\\b${key}\\b\\s*=\\s*)[^\\s&;,]+`, 'gi');
-  const keyColon = new RegExp('(\\b(?:access_token|refresh_token|id_token|client_secret|clientSecret|password|pwd|sig|authorization_code|device_code)\\b\\s*:\\s*)[^\\s,;]+', 'gi');
-  const quotedJson = new RegExp(`(["'])(${key})(\\1\\s*:\\s*)(["'])[^"']*\\4`, 'gi');
-  const authValue = /\bauthorization\b(\s*[:=]\s*)(?!Bearer\b)[^\s&;,]+/gi;
-  return String(line || '')
-    .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '<redacted-jwt>')
-    .replace(/\bhttps?:\/\/[^\s"'<>),;]+/gi, redactUrl)
-    .replace(/\b(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(/\b(Bearer\s+)[^\s,;]+/gi, '$1<redacted>')
-    .replace(quotedJson, '$1$2$3$4<redacted>$4')
-    .replace(keyValue, '$1<redacted>')
-    .replace(keyColon, '$1<redacted>')
-    .replace(authValue, 'authorization$1<redacted>');
-}
-
-function redactUrl(raw) {
-  try {
-    const url = new URL(raw);
-    return `${url.protocol}//${url.host}/…`;
-  } catch {
-    return 'https://<redacted>/…';
-  }
-}
-
+// An error's message, with the reason the SDK keeps out of it when Dataverse could not be reached at all (errorText, lib/pcf-error-text.js).
+// The reason goes through scrubSecrets as well as the output guard, as every reason this script reports does.
 function errorReason(err) {
-  return err && err.message ? String(err.message) : String(err);
+  return errorText(err, { scrub: scrubSecrets });
 }
 
-async function readRegistration({ envOrigin, projectDir, solution, publisherPrefix, manifest }) {
+async function readRegistration({ envOrigin, solution, publisherPrefix, manifest }) {
   try {
-    const sdk = await makePcfSdk(envOrigin, path.join(projectDir, '.maker-workspace', 'pcf-push'));
+    const sdk = await makePcfSdk(envOrigin);
     const prefix = publisherPrefix ? String(publisherPrefix) : await solutionPrefix(sdk, String(solution));
     const expectedName = orgControlName(prefix, manifest.model.control.namespace, manifest.model.control.constructor);
     const expectedVersion = manifest.model.control.version || null;
@@ -327,7 +368,7 @@ async function readRegistration({ envOrigin, projectDir, solution, publisherPref
       prefix,
     };
   } catch (err) {
-    return { ok: false, reason: scrubSecrets(err && err.message ? String(err.message) : String(err)) };
+    return { ok: false, reason: scrubSecrets(errorReason(err)) };
   }
 }
 
@@ -368,7 +409,7 @@ function writeReceipt(projectDir, data) {
   try {
     fd = fs.openSync(tempPath, 'wx');
     // The receipt carries the service's own words (`registered.reason` is the text of a refused read), and a service may repeat the access token it was sent in them — folded onto several lines or with a JSON escape,
-    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (lib/output-redaction.js), as model-apps' file writers do.
+    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (host/output-redaction.js), as model-apps' file writers do.
     fs.writeFileSync(fd, redactOutput(`${JSON.stringify(receipt, null, 2)}\n`), 'utf8');
     fs.closeSync(fd);
     fd = null;
@@ -387,4 +428,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { main };
+module.exports = { main, pushCompletion };

@@ -1,0 +1,131 @@
+'use strict';
+// The Node side of an apply of the build: what the apply's body (engine/build/apply-body.js) and its run (engine/build/apply-run.js, over
+// the ports of engine/contract/app-apply-ports.js) read of this machine, and the dry run's own Node supplies (the run id, the wait, the
+// clock and the draw of a retry's backoff, the create port, the connection inventory and a publication barrier).
+//
+// Each composer calls each function through the BINDINGS `capture()` answers, called once, at the first method that needs one (and, for
+// applyPortsOver, as the ports are made: the build and its preflight read are handed on as they are). The bindings are the functions
+// themselves, as the build entry took them: a module's function destructured when the module loads, or a lazy group of them
+// (engine/support/lazy-functions.js) taken together at the first call of any. Each is called bare, with the caller's arguments, at the
+// call, so its order, its receiver and the moment it was taken are the command line's (scripts/tests/apply-pins.test.js pins them).
+//   build-model-app.js hands its own top-level bindings; the Node engine host hands those of host/build-apply-node.js, taken once per
+//   process at its first apply. Nothing here loads a module of the build but NODE_URL's parse, at its first parse.
+
+const path = require('node:path');
+
+// A port member that calls the binding `name` bare, with the caller's arguments, at each call.
+const bareOf = (take) => (name) => (...args) => {
+  const fn = take()[name];
+  return fn(...args);
+};
+const once = (capture) => {
+  let bound = null;
+  return () => bound || (bound = capture());
+};
+
+// The parse of a URL's facts the plan and the apply are handed (host/contract-host.js), loaded at its first parse.
+const NODE_URL = Object.freeze({ parse: (text) => require('./contract-host.js').parseUrlFacts(text) });
+
+/**
+ * The dry run's Node supplies (engine/build/plan-body.js): read where the caller's `deps` have none.
+ * @param {() => object} capture answers randomUUID, createPassthroughCreates, readConnections, createPublicationBarrier
+ * @param {object} [url] the URL parse to hand on: the caller's own (the command line's, loaded by its own require), else NODE_URL
+ */
+function nodePlanOver(capture, url = NODE_URL) {
+  const call = bareOf(once(capture));
+  return Object.freeze({
+    runId: () => call('randomUUID')(),
+    sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+    clock: () => Date.now, // the clock itself: the body takes it where it resolves its dependencies and calls it bare, as an apply takes Date.now
+    random: () => Math.random(),
+    creates: () => call('createPassthroughCreates')(),
+    connections: (env) => async () => (await call('readConnections')(env)).value,
+    publicationBarrier: () => call('createPublicationBarrier')(),
+    url,
+  });
+}
+
+// The members of the apply body's host (engine/build/apply-body.js createApplyBody) that call a binding of the same name.
+const APPLY_HOST_CALLS = Object.freeze([
+  'readApprovalRecord', 'approvalFingerprint', 'writeApprovalRecord', 'deleteApprovalRecord', 'randomUUID', 'discoverOpDiffState',
+  'createPassthroughCreates', 'readConnections', 'createPublicationBarrier', 'describeWithheld', 'openBuildBindingGroups', 'collectOwedPublishes',
+  'settleOwedPublishes', 'settleOwedLengths', 'appUniqueName', 'normalizePageSource', 'readVerifyManifest', 'applyWorkspaceOf', 'normalizeFormId',
+]);
+
+/**
+ * The host of an apply's body. `wait`, `clock` and `random` are what the body takes where `deps` has none: a timer wait, the clock
+ * function itself (called bare, as Date.now was) and the draw function itself (handed to a retry's backoff at each wait). The
+ * apply-snapshot store's lease is reached through the module object, read at the call.
+ * @param {() => object} capture answers the bindings APPLY_HOST_CALLS names and `applySnapshotStore`
+ * @param {object} plan nodePlanOver's supplies (its `sleep` and `clock`)
+ * @param {object} openerPorts the writer-opener ports the body hands on (held, never called here)
+ */
+function applyHostOver(capture, plan, openerPorts) {
+  const take = once(capture);
+  const call = bareOf(take);
+  return Object.freeze({
+    ...Object.fromEntries(APPLY_HOST_CALLS.map((name) => [name, call(name)])),
+    applySnapshotStore: Object.freeze({
+      acquireLease: (...args) => take().applySnapshotStore.acquireLease(...args),
+      releaseLease: (...args) => take().applySnapshotStore.releaseLease(...args),
+    }),
+    wait: plan.sleep, clock: plan.clock, random: () => Math.random, url: plan.url,
+    openerPorts,
+  });
+}
+
+const FILES_CALLS = Object.freeze([
+  'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertLegacyConfigurationCopiesClean', 'confinedReader', 'openJournal', 'readBaseline',
+  'baselineForBuild', 'persistAppliedBaseline', 'protectedConfigurationFull',
+]);
+const ENVIRONMENT_CALLS = Object.freeze([
+  'transport', 'dataverseRequest', 'readProvisionedLanguages', 'readOrgLanguageCode', 'preflightAuth', 'resolveAuthoringLanguage', 'dataverseOrigin',
+  'appUniqueName', 'gates', 'makeGenpageSdk', 'verifySpec', 'inlineVerifyReader', 'engineBuildDeps', 'validateForBuild', 'runChangedOnlyApply',
+  'resolveLiveIdentity',
+]);
+
+/**
+ * The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host the caller chose.
+ *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(…)` read
+ *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
+ * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
+ *   probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
+ *   applySnapshotStore, buildModelApp and discoverOpDiffState
+ * @param {(line: () => string) => unknown} report the progress writer
+ * @param {(made: object) => unknown} make the chosen host's make
+ */
+function applyPortsOver(capture, report, make) {
+  const take = once(capture);
+  const call = bareOf(take);
+  const { buildModelApp, discoverOpDiffState } = take();
+  return {
+    files: {
+      report: (line) => report(line),
+      ...Object.fromEntries(FILES_CALLS.slice(0, 3).map((name) => [name, call(name)])),
+      resolvePath: (dir) => {
+        const resolve = path.resolve;
+        return Reflect.apply(resolve, path, [dir()]);
+      },
+      ...Object.fromEntries(FILES_CALLS.slice(3, 7).map((name) => [name, call(name)])),
+      invalidateSnapshot: (workspaceDir) => {
+        const { assertSnapshotInvalidated, applySnapshotStore } = take();
+        return assertSnapshotInvalidated(applySnapshotStore, workspaceDir);
+      },
+      ...Object.fromEntries(FILES_CALLS.slice(7).map((name) => [name, call(name)])),
+    },
+    environment: {
+      openEntry: () => call('createEngineEntry')(),
+      ...Object.fromEntries(ENVIRONMENT_CALLS.slice(0, 6).map((name) => [name, call(name)])),
+      probeWorkspaceBinding: ({ env, workspaceDir }) => {
+        const { probeWorkspaceBindingError, makerSdk } = take();
+        return probeWorkspaceBindingError(makerSdk(), { env, workspaceDir });
+      },
+      ...Object.fromEntries(ENVIRONMENT_CALLS.slice(6, 9).map((name) => [name, call(name)])),
+      make: (made) => make(made),
+      ...Object.fromEntries(ENVIRONMENT_CALLS.slice(9).map((name) => [name, call(name)])),
+      buildModelApp, discoverOpDiffState,
+    },
+  };
+}
+
+module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver };

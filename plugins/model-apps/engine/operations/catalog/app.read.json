@@ -1,0 +1,19 @@
+{
+  "id": "app.read",
+  "order": 70,
+  "module": "app-read.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "app.read": "on"
+  },
+  "hosting": {
+    "app.read": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "app.read": "reading an app back publishes into an output folder through the host's staging, which a hosted engine does not have yet"
+    }
+  }
+}

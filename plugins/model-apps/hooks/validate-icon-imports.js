@@ -30,7 +30,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { blankNonCodePreservingTemplateExpressions, commentRanges, isLineTerminator } = require('../scripts/lib/source-literals.js');
+const { blankNonCodePreservingTemplateExpressions, commentRanges, isLineTerminator } = require('../engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const VERIFIED_ICONS_PATH = path.join(PLUGIN_ROOT, 'references', 'verified-icons.txt');
@@ -43,8 +43,8 @@ if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISAB
   process.exit(0);
 }
 
-const { readUtf8Stream } = require('../scripts/lib/utf8-stream.js');
-const { makeWritesBlocking } = require('../scripts/lib/output-redaction.js');
+const { readUtf8Stream } = require('../engine/contract/utf8-stream.js');
+const { makeWritesBlocking } = require('../scripts/host/output-redaction.js');
 
 function isWriteTool(toolName) {
   return toolName === 'Write' || toolName === 'Edit' || toolName === 'MultiEdit';

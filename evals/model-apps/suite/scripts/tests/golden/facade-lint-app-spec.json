@@ -1,0 +1,461 @@
+{
+  "eval/1-support-desk/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/1-support-desk/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Customers' has the same name as new_customer's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: View 'Active Tickets' has the same name as new_ticket's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: View 'Active Comments' has the same name as new_comment's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/10-name-scope/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/10-name-scope/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: Page 'Revenue \"FY\"': the name has an ASCII double quote (\") — it is stored exactly as written, but a page an earlier release created holds each one as \\\" on the page's own record until a build rewrites its name — use typographic quotes (“ ”) or an apostrophe instead\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('cnt_order' and 'cnt_ticket') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\n",
+    "files": {}
+  },
+  "eval/11-portable-options-labels/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/11-portable-options-labels/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_shipment' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/12-date-behavior/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/12-date-behavior/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_contract' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/13-secured-profile-principals/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/13-secured-profile-principals/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_employee' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/14-app-exact-main-forms/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/14-app-exact-main-forms/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'contoso_item' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/15-app-pin-offnav-chart/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/15-app-pin-offnav-chart/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Projects' has the same name as cnt_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('cnt_project' and 'cnt_expense') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/16-declared-search-join/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/16-declared-search-join/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('cnt_customer' and 'cnt_ticket') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/17-declared-web-resource/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/17-declared-web-resource/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('new_customer' and 'new_case') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/18-configuration-items/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/18-configuration-items/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'contoso_request' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/19-modern-branding/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/19-modern-branding/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_visit' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/2-orders-multipage/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/2-orders-multipage/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 1 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Orders' has the same name as new_order's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\n",
+    "files": {}
+  },
+  "eval/20-stable-identities/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/20-stable-identities/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_loan' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/21-declared-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/21-declared-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 3 new tables ('cnt_site', 'cnt_inspection' and 'cnt_issue') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/22-declared-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/22-declared-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_workorder' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/23-declared-business-rule/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/23-declared-business-rule/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_request' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/24-declared-bpf/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/24-declared-bpf/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_claim' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/25-no-optional-extras/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/25-no-optional-extras/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'cnt_part' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/3-assets-dashboard/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/3-assets-dashboard/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Assets' has the same name as new_asset's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_asset' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/4-hardening/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/4-hardening/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 3 new tables ('new_customer', 'new_ticket' and 'new_tag') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/5-process-logic/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/5-process-logic/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('new_customer' and 'new_case') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/6-form-layout/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/6-form-layout/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('new_project' and 'new_workitem') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/7-form-reconcile/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('cnt_project' and 'cnt_workitem') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/7-form-reconcile/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/7-form-reconcile/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 2 new tables ('cnt_project' and 'cnt_workitem') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "eval/8-page-roundtrip/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/8-page-roundtrip/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 3 warning(s)\n",
+    "stderr": "WARN   lint: Page 'Revenue \"FY\"': the name has an ASCII double quote (\") — it is stored exactly as written, but a page an earlier release created holds each one as \\\" on the page's own record until a build rewrites its name — use typographic quotes (“ ”) or an apostrophe instead\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. It carries pages[].pageId, which a download writes, so it most likely edits an app that already exists — and a build leaves the roles associated with an existing app as they are: who can open the app is decided by the environment, not by this spec. Add personas[] only for roles this spec should own (a persona's role is converged to exactly the privileges declared, and the build refuses a role it did not author); to give an existing role access to a new table, add a roleGrants[] entry.\nWARN   lint: new table 'cnt_order' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\n",
+    "files": {}
+  },
+  "eval/9-changed-only/app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 2 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. It carries app.uniqueName and pages[].pageId, which a download writes, so it most likely edits an app that already exists — and a build leaves the roles associated with an existing app as they are: who can open the app is decided by the environment, not by this spec. Add personas[] only for roles this spec should own (a persona's role is converged to exactly the privileges declared, and the build refuses a role it did not author); to give an existing role access to a new table, add a roleGrants[] entry.\nWARN   lint: new table 'cnt_order' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\n",
+    "files": {}
+  },
+  "eval/9-changed-only/baseline-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/baseline-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 2 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. It carries app.uniqueName and pages[].pageId, which a download writes, so it most likely edits an app that already exists — and a build leaves the roles associated with an existing app as they are: who can open the app is decided by the environment, not by this spec. Add personas[] only for roles this spec should own (a persona's role is converged to exactly the privileges declared, and the build refuses a role it did not author); to give an existing role access to a new table, add a roleGrants[] entry.\nWARN   lint: new table 'cnt_order' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\n",
+    "files": {}
+  },
+  "eval/9-changed-only/entity-edit-app-spec.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/evals/model-apps/app-builder/fixtures/9-changed-only/entity-edit-app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 2 warning(s)\n",
+    "stderr": "WARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. It carries app.uniqueName and pages[].pageId, which a download writes, so it most likely edits an app that already exists — and a build leaves the roles associated with an existing app as they are: who can open the app is decided by the environment, not by this spec. Add personas[] only for roles this spec should own (a persona's role is converged to exactly the privileges declared, and the build refuses a role it did not author); to give an existing role access to a new table, add a roleGrants[] entry.\nWARN   lint: new table 'cnt_order' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\n",
+    "files": {}
+  },
+  "invalid/array-root": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/array-root/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 5 error(s), 0 warning(s)\n",
+    "stderr": "ERROR  schema: solution.uniqueName is required\nERROR  schema: solution.publisherPrefix is required\nERROR  schema: app.name is required\nERROR  schema: at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\nERROR  lint: spec is not an object\n",
+    "files": {}
+  },
+  "invalid/bad-column-type": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/bad-column-type/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 1 error(s), 4 warning(s)\n",
+    "stderr": "ERROR  schema: entity new_project: column new_budget has unknown type 'Nope'\nWARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/empty-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/empty-object/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 4 error(s), 3 warning(s)\n",
+    "stderr": "ERROR  schema: solution.uniqueName is required\nERROR  schema: solution.publisherPrefix is required\nERROR  schema: app.name is required\nERROR  schema: at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\nWARN   lint: appShell: the spec has no appShell.areas, so there is no navigation to build the app with. Add appShell.areas with a group holding an entry — for example { entity: '<table>', title: '<label>' } in appShell.areas[].groups[].subAreas, or an entry for one of the spec's pages (a build that has the pages phase creates a new app's pages before the app).\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/entities-null-entry": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-null-entry/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 9 error(s), 2 warning(s)\n",
+    "stderr": "ERROR  schema: entities[0] must be an object\nERROR  schema: entity.schemaName is required\nERROR  schema: entity undefined: primaryAttribute.schemaName required\nERROR  schema: form references unknown entity 'new_project'\nERROR  schema: view references unknown entity 'new_project'\nERROR  schema: sitemap subArea references unknown entity 'new_project'\nERROR  lint: entities[0] must be an object\nERROR  lint: Entity undefined is missing a primaryAttribute (schemaName + displayName)\nERROR  lint: Sitemap subarea references unknown entity 'new_project'\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/entities-object": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/entities-object/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 6 error(s), 2 warning(s)\n",
+    "stderr": "ERROR  schema: entities must be an array\nERROR  schema: form references unknown entity 'new_project'\nERROR  schema: view references unknown entity 'new_project'\nERROR  schema: sitemap subArea references unknown entity 'new_project'\nERROR  lint: entities must be an array\nERROR  lint: Sitemap subarea references unknown entity 'new_project'\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/form-without-entity": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/form-without-entity/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 1 error(s), 4 warning(s)\n",
+    "stderr": "ERROR  schema: form references unknown entity 'undefined'\nWARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/missing-app": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/missing-app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "FAIL [profile: plan] — 1 error(s), 4 warning(s)\n",
+    "stderr": "ERROR  schema: app.name is required\nWARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/not-json": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/not-json/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "could not read spec @<CORPUS>/not-json/app-spec.json: Unexpected end of JSON input\n",
+    "files": {}
+  },
+  "invalid/schema-version-99": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/schema-version-99/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "invalid/unknown-top-level-key": {
+    "argv": [
+      "--spec",
+      "@<CORPUS>/unknown-top-level-key/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "sample/app-spec.project-tracker.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.project-tracker.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 4 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Projects' has the same name as new_project's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: new table 'new_project' has no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on it, so a user of a role that already exists cannot use it until a grant is made. Add a roleGrants[] entry for each existing role that needs it (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "sample/app-spec.support-desk.json": {
+    "argv": [
+      "--spec",
+      "@<REPO>/plugins/model-apps/samples/app-spec.support-desk.json"
+    ],
+    "exit": 0,
+    "stdout": "OK [profile: plan] — 0 error(s), 6 warning(s)\n",
+    "stderr": "WARN   lint: View 'Active Customers' has the same name as new_customer's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: View 'Active Tickets' has the same name as new_ticket's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: View 'Active Comments' has the same name as new_comment's stock default view — it will MERGE onto that default (columns are unioned and the stock \"Created On\" is kept, but its filters/sort are ignored). Use a distinct name to author a separate view.\nWARN   lint: no personas[] — no jobs-to-be-done are recorded and this spec authors no security role. If the app is new, it is associated with the System Administrator role only, so users without a maker-level role cannot open it until a role is associated with it (personas[] does that); if it already exists, it keeps the roles it has. Capture who uses this app and what each of them needs to get done; to give an existing role access to a new table without redefining the role, add a roleGrants[] entry instead of a persona.\nWARN   lint: 3 new tables ('new_customer', 'new_ticket' and 'new_comment') have no access declared: no persona job or additionalPrivileges entry and no roleGrants[] entry grants a privilege on them, so a user of a role that already exists cannot use them until a grant is made. Add a roleGrants[] entry for each existing role that needs them (it only adds privileges), or declare the access on a persona's job.\nWARN   lint: no pages[] — per the genpage-first policy, non-record surfaces (overview/landing, dashboard, analytics, guided or wizard flows) should be generative pages. If this app is genuinely record-CRUD only, ignore this.\n",
+    "files": {}
+  },
+  "usage/0:--bogus": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "unknown flag(s): --bogus\nUsage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]\n",
+    "files": {}
+  },
+  "usage/1:": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]\n",
+    "files": {}
+  },
+  "usage/2:--spec": {
+    "argv": [
+      "--spec"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "--spec requires a value — a path to the App Spec JSON\nUsage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]\n",
+    "files": {}
+  },
+  "usage/3:--json --profile nope --spec @x.json": {
+    "argv": [
+      "--json",
+      "--profile",
+      "nope",
+      "--spec",
+      "@x.json"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"profile\":null,\"errors\":[\"usage: could not read spec @x.json: ENOENT: no such file or directory, open '<RUN>/x.json'\"],\"warnings\":[]}\n",
+    "stderr": "could not read spec @x.json: ENOENT: no such file or directory, open '<RUN>/x.json'\n",
+    "files": {}
+  },
+  "usage/4:--json stray --spec @x.json": {
+    "argv": [
+      "--json",
+      "stray",
+      "--spec",
+      "@x.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "could not read spec @x.json: ENOENT: no such file or directory, open '<RUN>/x.json'\n",
+    "files": {}
+  },
+  "usage/5:--help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": "Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--profile design|plan|deploy|structural] [--strict] [--json]\n",
+    "stderr": "",
+    "files": {}
+  }
+}

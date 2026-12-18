@@ -11,6 +11,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, WebFetch, Task, AskUserQuest
 
 > **Plugin check**: Run `node "${PLUGIN_ROOT}/scripts/check-version.js"` — if it outputs a message, show it to the user before proceeding.
 
+> **Model check (lightweight models only)**: If you are a lightweight model optimized for fast, simple tasks, tell the user in your first message that `/genpage` works best on a general-purpose coding model or an advanced reasoning model — planning the page, generating its React/TypeScript, binding it to data, deploying it and verifying it take multistep planning, tool use and validation — and recommend switching; then continue. On any other model, skip this note and say nothing about it.
+
 # Power Apps Generative Pages Builder
 
 **Triggers:** genpage, generative page, create genpage, genux page, build genux, power apps page, model page
@@ -32,6 +34,9 @@ This skill orchestrates specialist agents across the create and edit flows:
    (discovery is mutating), then the planner is re-invoked with its contract.
    **`genpage-customapi-builder`** — the same top-level dispatch for server-side
    Custom API (Action/Function) needs; writes `custom-api-bindings.md` + `actions.json`.
+   It also owns the default-off offer of the two built-in Dataverse Functions
+   (`WhoAmI`, `RetrieveVersion`; `dataverse_operation_discovery_required`) and writes
+   `dataverse-operations.md` for a selection made this run.
 3. **`genpage-entity-builder`** — creates Dataverse entities (tables, columns,
    relationships, choices, sample data) via the plugin's Node.js Web API scripts
 4. **`genpage-page-builder`** — generates one complete `.tsx` file per page; multiple
@@ -43,7 +48,8 @@ This skill orchestrates specialist agents across the create and edit flows:
    replaces, discovers, removes, or clears connector bindings; preserves unchanged bindings
    when the edit does not touch them.
    **`genpage-customapi-builder`** — the same top-level dispatch when an edit adds, replaces,
-   discovers, removes, or clears Custom API bindings.
+   discovers, removes, or clears Custom API bindings, or adds, replaces or removes a built-in
+   Dataverse operation binding.
 6. **`genpage-edit-planner`** — reads the downloaded page artifacts, gathers change
    requirements, presents an edit plan, writes `genpage-edit-plan.md`
 
@@ -77,7 +83,14 @@ application of planned edits.
 
 ## Instructions
 
-Follow these phases in order for every `/genpage` invocation.
+Follow these phases in order for every `/genpage` invocation, except for two requests that build nothing:
+
+- **Pull existing pages into the project** without editing them (for example "bring these pages into my repo",
+  "put the maker-made pages under source control"): follow [Pulling existing pages into the
+  project](#pulling-existing-pages-into-the-project) instead of the phases.
+- **Promote pages to another environment** (test, production, another development environment): read
+  [promotion.md](../../references/promotion.md) and follow it. Read it only for such a request. When the same
+  run also builds pages, read it after Phase 6.7.
 
 **Every `<…>` you fill into a command goes in single quotes** (`'<working-dir>/prompt.txt'`, `'<App Name>'`).
 PowerShell and bash expand nothing inside them — not `$name`, not `$(…)`, not a backtick — and a space does not split
@@ -106,7 +119,7 @@ Write `package.json` and `genpage.d.ts` into the working directory so the
 developer can `npm install` and get IntelliSense, type-checking, and "go to
 definition" in their editor. Versions come from
 `references/supported-dependencies.md` (single source of truth:
-`scripts/lib/supported-dependencies.js`).
+`engine/features/pages/supported-dependencies.js`).
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/generate-page-manifest.js" '<working-dir>' '<kebab-slug>'
@@ -212,8 +225,8 @@ the log still shows what decided the run:
 | --- | --- | --- |
 | Recording the resolved mode | Nothing to record | Write the mode itself as `Unattended default: interaction mode → unattended (<reason>)` before the first gate. Record it with this marker, not as free prose such as `Interaction mode: unattended` — the evaluator keys on the marker, and prose forms are indistinguishable from an attended log that merely mentions the word (`Mode: unattended = false`, `not unattended`). |
 | Create new / edit existing (step 2) | `AskUserQuestion` | Whatever `$ARGUMENTS` states. With nothing stated, **create new** — the only additive choice. |
-| An agent returns `needs_input` (step 4) | Ask, then re-invoke | Re-invoke with the option the agent marked `"default": true`. If it marked none, **halt**. |
-| Plan approval (step 5) | `EnterPlanMode` / `ExitPlanMode` | Treat the plan as approved and continue to step 6, which still writes `genpage-plan.md` through the planner. The plan is recorded, just not presented. Log this gate as `Unattended default: plan approval → approved (<reason>)` — the evaluator looks for the plan/approval wording and `approved` on that one line, so a paraphrase such as `→ auto-approve` is read as a missing approval record. |
+| An agent returns `needs_input` (step 4) | Ask, then re-invoke | Re-invoke with the option the agent marked `"default": true`. If it marked none, **halt**. For the planner's data-semantics questions, record `Unattended default: <assumption id> / <question id> → <answer> (<reason>)` — the answer word for word, a reason that never contains the word "approved" — and pass the same line back to the planner for the assumption's `Default record`. |
+| Plan approval (step 5) | `EnterPlanMode` / `ExitPlanMode` | Only once every data-semantics question is answered, treat the plan as approved and continue to step 6, which still writes `genpage-plan.md` through the planner. The plan is recorded, just not presented. Log this gate as its own line, `Unattended default: plan approval → approved (<reason>)` — the evaluator reads the words right after the marker, `plan approval`, then the arrow and the whole word `approved`, so a paraphrase such as `→ auto-approve` is read as a missing approval record, and a semantic default that mentions approval never stands in for it. |
 | Browser verification (Phase 7) | Offer it | Skip it. |
 
 **Suppressing a prompt never authorizes destructive work.** Editing an existing
@@ -221,7 +234,10 @@ page overwrites source nobody reviewed, so on the **edit** path an unattended ru
 requires the page to be named explicitly in `$ARGUMENTS`. Do not infer the target
 from a search result and do not fall back to "the only page that matched". If the
 target is ambiguous, **halt and say so** — an unattended run that guesses which
-page to overwrite is the one failure this table exists to prevent.
+page to overwrite is the one failure this table exists to prevent. The same holds
+for the other apps that show the page: the edit reaches them too, so before the
+upload an unattended run **halts** and reports them (`edit-flow.md`, Edit Phase 6),
+and it never confirms them itself.
 
 Halting is a normal outcome here, not an error to route around: report what was
 missing and stop, so the run can be re-driven with the decision supplied.
@@ -244,18 +260,25 @@ missing and stop, so the run can be re-driven with the decision supplied.
    `{ "action": "custom_api_discovery_required" }`, invoke `genpage-customapi-builder`
    the same way (same mode, resolved environment URL, plus the returned `pageTables`),
    then re-run the planner with the builder's `## Custom API Bindings` contract and
-   `actions.json` status (see 1b).
+   `actions.json` status (see 1b). A `dataverse_operation_discovery_required` signal —
+   alone or beside `custom_api_discovery_required` — dispatches that same builder **once**
+   for both needs (see 1c).
    If `genpage-connector-builder` or `genpage-customapi-builder` instead reports
    that its declared file or process-execution tools are unavailable, do **not**
    retry the same worker. Record the worker failure, read that worker's agent
    file, and run the discovery-builder workflow inline in this orchestrator
    using the same resolved mode, environment, intent, and safety gates. This
    inline fallback is recovery from task-runtime tool exposure only; it does not
-   bypass connector/custom-API feature gates or user decisions.
+   bypass the `dataverse-operations` feature gate, the Custom API discovery rules or user decisions.
 4. If any agent returns `{ "action": "needs_input", … }`, ask its questions here
    with `AskUserQuestion`, record them in `workflow-log.md`, and re-invoke that
-   agent with the answers. Agents never prompt; they request.
-5. Present the plan with `EnterPlanMode` and get approval via `ExitPlanMode`.
+   agent with the answers. Agents never prompt; they request. The planner asks this way
+   which relationship or filter a request means when metadata leaves several candidates
+   (its Step 4, "Resolve Data Semantics"): pass each answer back with its question id and
+   everything the planner returned, including `<working-dir>/lookup-metadata.json`. Never
+   answer such a question for the maker, and never approve a plan while one is open.
+5. Present the plan with `EnterPlanMode` — its `### Assumptions` first, as the planner returns
+   it, so the maker sees what was assumed before the page list — and get approval via `ExitPlanMode`.
    On a revision request, re-invoke the planner with the requested revisions and
    present the revised plan again.
 6. **On approval, re-invoke `genpage-planner` with the approval outcome _plus
@@ -306,13 +329,16 @@ missing and stop, so the run can be re-driven with the decision supplied.
    If it exists, verify its provenance before Phase 2:
 
    ```powershell
-   node "${PLUGIN_ROOT}/scripts/genpage-plan-provenance.js" verify --plan '<working-dir>/genpage-plan.md' --approved '@<working-dir>/.approved-genpage-plan.md'
+   node "${PLUGIN_ROOT}/scripts/genpage-plan-provenance.js" verify --plan '<working-dir>/genpage-plan.md' --approved '@<working-dir>/.approved-genpage-plan.md' --require-assumptions
    ```
 
    Continue only when the JSON result has `"ok":true`, and record its `writtenHash`
-   in `workflow-log.md`. If the written plan targets other pages than the approved
+   (and `semanticsHash`) in `workflow-log.md`. If the written plan targets other pages than the approved
    plan named — an extra, missing or renamed page file — halt: downstream phases
-   would build pages the user did not approve.
+   would build pages the user did not approve. Halt too when its assumptions, data-semantics
+   decisions or lookup records differ from the approved ones, or are missing from either document
+   (`--require-assumptions`: a newly authored plan carries them all): the maker approved those
+   decisions, not just the file names. The result's `semanticProblems` lists each difference.
 
 #### 1a. Connector discovery is orchestrator-owned and never speculative
 
@@ -366,9 +392,38 @@ detected.
   verify `<working-dir>/actions.json` is a bare JSON array, then re-run the planner with the
   refreshed contract.
 
-The builder remains the single owner of the `custom-api` feature gate: it probes first, writes
-`No custom API bindings.` + `[]` when the gate is off or the page needs no Custom API, and
-performs discovery only when one is required.
+The builder remains the single owner of Custom API discovery, which has no feature flag: it writes
+`No custom API bindings.` and no Custom API row when the page needs no Custom API (`actions.json`
+is then `[]`, unless built-in operation rows were selected — 1c), and performs discovery only when
+one is required.
+
+#### 1c. Built-in Dataverse operations are orchestrator-owned too
+
+`WhoAmI` and `RetrieveVersion` are two reviewed built-in Dataverse Functions a page can call from
+a button — not Custom APIs (`${PLUGIN_ROOT}/references/dataverse-operations.md`). Their offer is
+behind the default-OFF `dataverse-operations` flag, owned by `genpage-customapi-builder`, which
+also stays the one writer of `actions.json` (Custom API rows first, then the built-in rows).
+
+- A planner returns `{ "action": "dataverse_operation_discovery_required", "intent": "...",
+  "resolvedAction": "create" | "edit", "envUrl": "..." }` when the maker affirmatively asks for
+  one of them or for the identity or server version a page should show. A mention, a question,
+  "do not add WhoAmI", or the `whoAmI` of the auth preflight is not that signal. Dispatch the
+  builder once, with both needs when a Custom API is needed too.
+- Selection is the maker's: an affirmative request or an explicit answer to the builder's
+  `needs_input` picker. Ask that question here with `AskUserQuestion`; an unattended run never
+  treats "no answer" as consent, and the selected names stay in this run's context.
+- When the builder reports `dataverse-operations.md` written **this run**, forward its body to
+  the planner as the `## Dataverse Operations` contract, delimited like the other contracts. A
+  file left by an earlier run is not forwarded. With none, the plan has no such section.
+- When it reports `dataverse-operations.md: none — not added this run` — its
+  `dataverse-operations` gate is off, or the maker declined the offer or selected neither —
+  there is no built-in contract: tell the maker that no built-in operation was added, and forward
+  the outcome `none — not added this run` (never a contract) to the planner in this and every
+  later round. The planner then completes the plan without that call instead of signalling
+  again, so the builder is not dispatched a second time for the same request — the edit flow's
+  own rule.
+- In an edit, Edit Phase 4 of edit-flow.md handles this signal, forwards the contract through
+  every edit-planner round, and re-probes the gate before an add or replace is applied.
 
 #### Invocation prompt
 
@@ -385,6 +440,14 @@ Pass a prompt that includes:
   or the literal `No custom API bindings.` when discovery was not needed
 - The Custom API upload file status: `<working-dir>/actions.json` exists and is
   a bare JSON array, or `no actions.json; omit --actions`
+- The answers to every earlier `needs_input` question, each with its question id (and, unattended,
+  its `Unattended default:` line), and the path of `<working-dir>/lookup-metadata.json` when the
+  planner saved one
+- The built-in operation contract, only when this run's builder wrote it: the full body of
+  `<working-dir>/dataverse-operations.md` between `----- BEGIN/END DATAVERSE OPERATIONS -----`
+  delimiters (copied verbatim into an optional `## Dataverse Operations` section right after
+  `## Custom API Bindings`); the outcome `none — not added this run` when this run's builder was
+  dispatched for one and added none (1c); otherwise nothing, and the plan has no such section
 
 Example:
 
@@ -438,6 +501,21 @@ Example:
 > "resolvedAction": "create" | "edit", "envUrl": "<the environment you resolved>",
 > "pageTables": "<page tables or none>" }` instead of trying to discover it yourself.
 >
+> [Only when this run's builder wrote `dataverse-operations.md`:] The built-in Dataverse
+> operation contract is between the `----- BEGIN/END DATAVERSE OPERATIONS -----` lines below
+> (prompt delimiters, not content). Copy what is between them verbatim into an optional
+> `## Dataverse Operations` section right after `## Custom API Bindings`; with no such block,
+> write no such section. If your clarification reveals an affirmative request for `WhoAmI` or
+> `RetrieveVersion` (or for the identity or server version a page shows) that this contract does
+> not cover, return `{ "action": "dataverse_operation_discovery_required", "intent": "<the
+> maker's words>", "resolvedAction": "create" | "edit", "envUrl": "<the environment you
+> resolved>" }`.
+>
+> [Only when this run's builder added none:] Built-in Dataverse operations: `none — not added
+> this run`. The builder was dispatched for this request and added none (its gate is off, or the
+> maker selected neither): plan the page without that call, write no `## Dataverse Operations`
+> section, and do not return `dataverse_operation_discovery_required` again.
+>
 > Follow the instructions in your agent file. Validate prereqs and confirm auth.
 > The create/edit decision and the resolved environment are supplied to you by the
 > orchestrator (it asks; you are headless) — use them rather than prompting. If you
@@ -477,7 +555,8 @@ It returns a single JSON object:
 {
   "ok": true | false,
   "blocker": null | "usage" | "az_missing" | "az_not_logged_in" | "az_timeout" | "pac_not_logged_in"
-                 | "pac_timeout" | "no_env_url" | "whoami_403" | "whoami_401" | "whoami_error",
+                 | "pac_timeout" | "no_env_url" | "whoami_403" | "whoami_401" | "whoami_error"
+                 | "no_customization_role",
   "message": "human-readable next step",
   "warnings": ["..."],
   "azUser": "...", "pacUser": "...", "envUrl": "...",
@@ -499,6 +578,10 @@ It returns a single JSON object:
 - **`blocker: "az_timeout"`** means the Azure CLI was too slow to answer, not that it is missing or
   signed out. Retry once; if it recurs on a busy machine, set `POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS`
   (milliseconds, default 60000) for the Azure CLI budget.
+- **`blocker: "no_customization_role"`** means WhoAmI passed but the identity holds no security role, so
+  every customization read would fail (HTTP 403 `0x80042f09`). Show the `message` and stop: the maker
+  needs an administrator to assign a role such as System Customizer (or to sign in as the PAC user when
+  `message` offers it). Any other failure of that one extra read is only a `warnings` entry.
 - **`blocker: "pac_timeout"`** means `pac org who` did not answer within its fixed 60 s, so the PAC
   login is unknown, not missing. Retry once. The Azure CLI setting above does not change this budget.
 
@@ -535,6 +618,29 @@ this loop, exactly as Phase 1 step 4 does:
 Repeat until it returns a completion rather than a request. Proceeding to Phase 3
 on a `needs_input` return silently drops the decision the user was asked to make.
 
+#### 2c. Reconcile planned lookups (when the plan records any)
+
+A lookup on a table this run creates is recorded `planned` in its page's `#### Lookup metadata` — there was no
+metadata to read before Phase 2. Once the tables exist, and before any page is generated, prove each one:
+
+```powershell
+node "${PLUGIN_ROOT}/scripts/get-lookup-metadata.js" --env '<envUrl>' --tables '<every source table with a recorded lookup>'
+```
+
+Save its one-line JSON answer as `<working-dir>/lookup-metadata.json` (it replaces the planning-time copy). Any
+non-zero exit means the read failed: report it and stop — a failed read is never "no targets". Then run the
+`prepare` command of Phase 1 again and re-invoke `genpage-planner` with `Lookup reconciliation:`, the path of
+that file, the approved plan body and everything it returned before. It may only promote a `planned` lookup to
+`observed` and add its measured paths; a different target set, column or use is a revised plan the maker
+approves again (Phase 1 step 5). Verify the rewritten plan against the same approved body, with the evidence:
+
+```powershell
+node "${PLUGIN_ROOT}/scripts/genpage-plan-provenance.js" verify --plan '<working-dir>/genpage-plan.md' --approved '@<working-dir>/.approved-genpage-plan.md' --require-assumptions --lookup-metadata '<working-dir>/lookup-metadata.json'
+```
+
+Continue only on `"ok":true`; on `"ok":false` halt and show the maker the `semanticProblems` it lists. Do not
+edit the plan yourself: the planner is its one author.
+
 ### Phase 3: App Creation/Selection
 
 Read `genpage-plan.md` for the app decision and the `Solution` line in
@@ -552,8 +658,8 @@ is deployed (see "A new app" there). Carry the app's name and the plan's `Soluti
 - `--solution` is mandatory and takes the solution's **unique name**: `apps.js create` refuses
   a call without it, or with a name no unmanaged solution has.
 
-**If existing app-id:** Use it directly. `apps.js create` is not called, so
-the `Solution` line is informational only for this phase.
+**If existing app-id:** Use it directly. `apps.js create` is not called; the plan's `Solution`
+is still the solution every page this run creates joins (Phase 6 passes it with `--solution`).
 
 ### Phase 4: Generate RuntimeTypes (Conditional)
 
@@ -622,29 +728,12 @@ fills env-specific `ConnectionId` values through solution deployment settings.
 
 ### Phase 4.6: Custom API Bindings (Conditional)
 
-**Re-probe the feature gate here — do not rely on the plan content alone.** A plan
-authored while the flag was ON must not deploy Custom API bindings after it is turned OFF:
-
-```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" custom-api
-```
-
-**If it prints `disabled`:** Custom API support is OFF. Do not create or pass `actions.json`,
-and never add `--actions` on upload. The plan's `## Custom API Bindings` section still decides
-whether the run may go on: only a body of exactly `No custom API bindings.` continues, with no
-Custom APIs. For an **actual binding table** (a `| Name | Kind | …` header with at least one data
-row), **halt before page generation**. That plan was made while the flag was on, and page
-generation takes the table as permission to emit `executeAction` / `executeFunction` calls —
-deploying them with no bindings leaves pages calling Custom APIs that are not bound. Tell the user
-to turn the flag back on, or re-run planning (the Custom API builder writes no bindings while the
-flag is off). A missing, empty, or malformed section halts too, exactly as in the `enabled`
-branch. (Backstop: `list-custom-apis.js` also fails closed with exit 3 if invoked while OFF.)
-
-**If it prints `enabled`:** read the plan's `## Custom API Bindings` section. The section is
-mandatory: continue with no actions only when its body is exactly `No custom API bindings.`.
-Treat it as bindings only when it contains an actual binding table (a `| Name | Kind | …`
-header with at least one data row). If the section is missing, empty, or malformed, **halt**
-before page generation; do not interpret a planner/schema failure as "no Custom APIs".
+Custom API support has no feature flag, so there is nothing to probe here. Read the plan's
+`## Custom API Bindings` section. The section is mandatory: continue with no Custom API rows only
+when its body is exactly `No custom API bindings.`. Treat it as bindings only when it contains an
+actual binding table (a `| Name | Kind | …` header with at least one data row). If the section is
+missing, empty, or malformed, **halt** before page generation; do not interpret a planner/schema
+failure as "no Custom APIs".
 
 When there are real bindings, the `genpage-customapi-builder` agent already wrote
 `<working-dir>/actions.json` during planning — verify it exists and matches the plan table. If
@@ -653,13 +742,54 @@ it is missing, derive it as a **bare JSON array** of
 `isFunction:false`, Function `true`; `boundEntityLogicalName` only for an entity-bound, non-
 `(Global)`, row) — see `${PLUGIN_ROOT}/references/custom-api.md`. Never the
 `{ "actionBindings": [...] }` object wrapper (the deployed `config.json` shape the upload writes).
+Compare only the **Custom API rows** of `actions.json` with this table: a built-in operation row
+(`WhoAmI`, `RetrieveVersion`) belongs to Phase 4.6b, never fails this match, and is never
+uploaded by this branch alone.
+
+This phase governs the Custom API rows only. Whether `actions.json` is written and passed at all
+is decided once, after Phase 4.6b's gate, in Phase 4.6c — this phase never takes away a built-in
+operation row the plan selected.
+
+### Phase 4.6b: Built-in Dataverse Operations (Conditional)
+
+Only when the plan has a `## Dataverse Operations` section holding the built-in operation table
+— an add or replace of this run — re-probe its own gate:
+
+```powershell
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" dataverse-operations
+```
+
+**If it prints `disabled`:** halt before page generation. Write no replacement `actions.json`,
+pass no `--actions`, and never write `[]` in its place (`[]` is only an explicit clear-all): the
+page keeps the bindings it has. Tell the user to turn the flag back on or re-run planning. An
+absent section, or exactly `No Dataverse operations.`, needs no probe and adds nothing; a
+preserve-only edit never consults this gate.
+
+**If it prints `enabled`:** verify that `actions.json` holds every row of the table as the
+four-key projection the builder wrote (Custom API rows first, then the built-in rows in
+catalogue order). If the builder selected a built-in operation but the plan lost its table,
+halt and re-invoke the planner — do not generate.
+
+### Phase 4.6c: The actions file, decided once (both partitions)
+
+Decide once, after Phase 4.6 and Phase 4.6b, from the complete desired array: the Custom API
+rows of the plan's `## Custom API Bindings` table (none when its body is `No custom API
+bindings.`), then the built-in operation rows of its `## Dataverse Operations` table (none when
+that section is absent or `No Dataverse operations.`; Phase 4.6b has already halted the run if its
+gate was off).
+
+- **Not empty:** `actions.json` must hold exactly that array, as the builder wrote it (Custom API
+  rows first, then the built-in rows in catalogue order) — verify it, and halt rather than
+  generate if it does not. Then the create passes `--actions '<working-dir>/actions.json'`: a page
+  that binds only built-in operations is created with them bound.
+- **Empty:** the create passes no `--actions`.
 
 ### Phase 4.7: Page Telemetry (Conditional)
 
 **Re-probe the feature gate here — do not rely on the plan content alone.**
 
 ```powershell
-node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js" custom-telemetry
+node "${PLUGIN_ROOT}/scripts/feature-flags.js" custom-telemetry
 ```
 
 This phase has no bindings and no artifacts; it only decides whether page-builder is
@@ -705,6 +835,17 @@ Before invoking any builders, verify:
   spelling. On any problem, halt and re-plan instead of rewriting filenames here: a renamed
   file is a page the user did not approve, and the provenance check compares page files.
   Duplicate filenames cause silent last-writer-wins data loss under parallel execution.
+- Every relationship and every server-side or client-side filter used in `## Per-Page Specifications` traces to the user's stated text in `## User Requirements` or a named `## Assumptions` entry. The builder introduces no unrecorded business predicate, relationship or roll-up.
+  Validation proves structure, ID resolution, quote presence and agreement with approved structured decisions. It does not prove natural-language entailment, judge materiality, or discover arbitrary contradictory prose. Those remain planner/reviewer responsibilities, supplemented by scenario-specific code checks.
+- **When the plan records any lookup** (a `#### Lookup metadata` table, not `None.`), every one is
+  `observed` and matches the saved metadata read before a page is generated:
+
+  ```powershell
+  node "${PLUGIN_ROOT}/scripts/genpage-plan-provenance.js" verify --plan '<working-dir>/genpage-plan.md' --approved '@<working-dir>/.approved-genpage-plan.md' --require-assumptions --require-observed-lookups --lookup-metadata '<working-dir>/lookup-metadata.json'
+  ```
+
+  Continue only on `"ok":true`. A lookup still `planned` means Phase 2c did not run; a mismatch
+  means the metadata changed since approval — halt and re-plan, never edit the records here.
 
 See `${PLUGIN_ROOT}/references/plan-schema.md` for the full contract.
 
@@ -720,14 +861,17 @@ subagent. Inline the page-builder workflow directly in the orchestrator:
    also read `${PLUGIN_ROOT}/references/connectors.md`. Treat a
    `No connector bindings.` sentinel or an empty/missing/malformed section as
    having no connectors (same contract as Phase 4.5 and genpage-page-builder).
-3b. Only when the Phase 4.6 probe printed `enabled` **and** the plan's
-   `## Custom API Bindings` section contains an **actual binding table** (a
-   `| Name | Kind | …` header with at least one data row), also read
-   `${PLUGIN_ROOT}/references/custom-api.md`. Treat a
+3b. Only when the plan's `## Custom API Bindings` section contains an **actual
+   binding table** (a `| Name | Kind | …` header with at least one data row),
+   also read `${PLUGIN_ROOT}/references/custom-api.md`. Treat a
    `No custom API bindings.` sentinel as no Custom APIs. If the section is
    missing, empty, or malformed, halt before inline generation (same contract as
    Phase 4.6); do not downgrade a planner/schema failure to "no Custom APIs."
-   (A `disabled` probe with a binding table has already halted in Phase 4.6.)
+3c. Only when the Phase 4.6b probe printed `enabled` **and** the plan has a
+   `## Dataverse Operations` table, also read
+   `${PLUGIN_ROOT}/references/dataverse-operations.md` and generate its button-only
+   pattern for exactly those rows. Without that section (or with exactly
+   `No Dataverse operations.`), emit no built-in operation call.
 4. If the plan's Per-Page Specification has `Needs caching: true`, also read
    `${PLUGIN_ROOT}/references/data-caching.md`
 5. If the plan's `## Environment` indicates non-English languages, also read
@@ -752,7 +896,7 @@ subagent. Inline the page-builder workflow directly in the orchestrator:
    Rewrite any unverified names with the closest verified alternative; do not
    load the full icon list into context
 9. Check the generated file for the Griffel shorthands that `makeStyles` drops at
-   runtime:
+   runtime, and for a scroll context:
 
    ```powershell
    node "${PLUGIN_ROOT}/scripts/check-griffel-styles.js" --file '<working-dir>/<filename>.tsx'
@@ -784,6 +928,32 @@ subagent. Inline the page-builder workflow directly in the orchestrator:
    keys, and so is a key computed from an expression (`[key]: …`), whose name it
    cannot see (a template that starts with `--`, `&`, `:` or `@` is read); Fluent's
    `...shorthands.*(…)` and `...typographyStyles.*` may be spread as they are.
+
+   The same command checks that the page establishes a scroll context
+   (`references/rules.md`, **Page Layout**): the host shows a page in a container of
+   fixed height and never scrolls it, so a page with none is cut off below the fold.
+   `no-scroll-context`, `scroll-context-unproven` and `scroll-context-padding` are
+   problems like any other, each with the edit that fixes it: apply it and run the
+   check again.
+
+   Then review the page for iteration that another page compiler can lose:
+
+   Pages this plugin uploads are compiled with iterator support (ES5 with
+   `downlevelIteration`), so a spread, a `for...of` loop or an array destructure of a Map,
+   Set, iterator, generator or string reads it as modern JavaScript does. A tool that
+   compiles the page again without that support — an older maker portal, or `pac` — reads
+   length and indices instead: values disappear, defaults replace them, and rest
+   destructuring or a string spread throws, all with a clean compile. Keep the page
+   correct under every compiler: convert with `Array.from(...)` before spreading, looping
+   or destructuring, for example `[...new Set(xs)]`, `[...m.values()]`,
+   `[...seen.values()]`, `for (const [k, v] of m)`, `new Set([...prev, id])`,
+   `[...selected]` and `[...text.matchAll(re)]`; copy a Set with `new Set(prev)` then
+   `.add(id)`. Ordinary array spreads and loops remain valid. `Object.keys`,
+   `Object.values` and `Object.entries` return arrays. Rest destructuring of a non-iterable array-like
+   without `slice` throws under every compiler. A destructuring default must not write to
+   the array being destructured: `const [a = (values[1] = 3), b] = values` leaves `b` at
+   its old value here, unlike modern JavaScript. See **Common Errors > 5. Iteration that
+   another page compiler can lose** in `references/rules.md` for the pairs.
 10. Run the completeness gate on the page you wrote — the same one 5c runs on a
     worker's page, and this is also the page a 5c fallback produces:
 
@@ -886,15 +1056,18 @@ check themselves; run it on every generated page, exactly as in step 9 of Phase 
 node "${PLUGIN_ROOT}/scripts/check-griffel-styles.js" --file '<working-dir>/<filename>.tsx'
 ```
 
-and fix what it reports in the page yourself before Phase 6. A page that has not
-exited 0 is not deployed.
+and fix what it reports in the page yourself before Phase 6, its scroll context
+included (step 9). A page that has not
+exited 0 is not deployed. Review every generated page for iteration that another page
+compiler can lose as well, and fix it yourself: the workers follow the same rule
+(`references/rules.md`, **Common Errors > 5. Iteration that another page compiler can lose**).
 
 ### Phase 6: Deploy
 
 For each `.tsx` file produced, deploy to Power Apps.
 
-If Phase 4.5 wrote `<working-dir>/connectors.json`, or Phase 4.6 wrote `<working-dir>/actions.json`,
-pass the file to the upload (`--connectors` / `--actions`). `genpage-upload.js` writes the bindings into
+If Phase 4.5 wrote `<working-dir>/connectors.json`, pass it with `--connectors`; pass `actions.json` with `--actions` when Phase 4.6c decided so
+(its desired array is not empty — Custom API rows, built-in operation rows, or both). `genpage-upload.js` writes the bindings into
 the page's `config.json` through the SDK, so there is no `--help` to pre-flight and no minimum `pac`
 build for them; a file that is not a JSON array is refused before anything is written. Never silently
 drop bindings.
@@ -911,9 +1084,19 @@ Connector deployment matrix:
   `--connectors`, which clears the page's `connectorBindings`.
 
 Custom API deployment follows the **identical matrix** as connectors, substituting
-`--actions '<working-dir>/actions.json'` for `--connectors`: pass it on create; on an edit only
+`--actions '<working-dir>/actions.json'` for `--connectors`: pass it on create when Phase 4.6c's
+array is not empty; on an edit only
 when bindings changed/added/removed (full replace); omit it on an unrelated edit (the page keeps
-its deployed `actionBindings`); write `[]` and pass it to clear all `actionBindings`.
+its deployed `actionBindings`); write `[]` and pass it to clear all `actionBindings` — on a page
+that also binds a built-in operation (`WhoAmI`, `RetrieveVersion`) only after the maker's clear
+choice naming each one, asked before any binding is reconciled or the plan is approved (edit-flow.md,
+Edit Phase 3) and recorded again right before the upload, because removing every Custom API keeps them
+(edit-flow.md, Edit Phase 3).
+The same array carries the built-in operation rows (`WhoAmI`, `RetrieveVersion`), so the same
+rules hold for them: `--actions` is passed only when the whole desired set changed, a preserve
+omits it, a removal passes the array minus the named entries, and `[]` is passed only for a
+clear-all the maker chose — never as the result of a gate that turned off (Phase 4.6b, or in an edit the
+Edit Phase 4 re-probe, halts instead).
 
 **Deploy through `scripts/genpage-upload.js`.** It writes the page through the SDK — the same page backend
 `/app-builder` uses, signed in with the Azure CLI — and takes the maker's text **by file**
@@ -951,7 +1134,7 @@ in it is neither refused nor escaped.
 
 ```markdown
 ## Phase 6 — Deploy
-- Command: `node "${PLUGIN_ROOT}/scripts/genpage-upload.js" --env '<org-url>' --app-id '<id>' --code-file '<path>' --data-sources '<entities>' --prompt-file '<working-dir>/prompt.txt' --model '<model-id>' --name-file '<working-dir>/page-name.txt' --agent-message-file '<working-dir>/agent-message.txt' --add-to-sitemap`
+- Command: `node "${PLUGIN_ROOT}/scripts/genpage-upload.js" --env '<org-url>' --app-id '<id>' --code-file '<path>' --data-sources '<entities>' --prompt-file '<working-dir>/prompt.txt' --model '<model-id>' --name-file '<working-dir>/page-name.txt' --agent-message-file '<working-dir>/agent-message.txt' --solution '<Solution unique name>' --add-to-sitemap`
 - Prompt scope: full page description from plan's `## User Requirements` (create) — or the delta only (update)
 - Result: page-id = <returned-id>, status = success
 ```
@@ -980,6 +1163,13 @@ if it was given): that publishes the page and places it, without the check of th
 update makes — for that page only — and a page that already holds the content is published, not written again.
 Never create the page a second time.
 
+**A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
+`"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is
+that page. Do what the message says: to change that page, switch to the edit flow for it; for a second page,
+ask the user for another name and rewrite `page-name.txt`. `"code": "page-names-unreadable"` means that check
+could not read the app's navigation or the environment's base language: nothing was written. Run the same command
+again; never drop `--add-to-sitemap` to get past it.
+
 Applies in Phase 6 updates, Phase 6.5 PAGEREF re-uploads, Phase 7.5 fix
 re-deploys, and the entire edit flow.
 
@@ -997,11 +1187,27 @@ node "${PLUGIN_ROOT}/scripts/genpage-upload.js" `
   --prompt-file '<working-dir>/prompt.txt' `
   --model '<current-model-id>' `
   --agent-message-file '<working-dir>/agent-message.txt' `
+  --solution '<Solution unique name>' `
   --add-to-sitemap
 ```
 
 Omit the `--connectors` line when Phase 4.5 did not write `connectors.json`, and the
-`--actions` line when Phase 4.6 did not write `actions.json`.
+`--actions` line when Phase 4.6c decided an empty array — a page that binds only built-in
+operations keeps it.
+
+**Every create passes `--solution` with the plan's `Solution` value** (`## Environment`), so the page
+joins the solution the maker chose, as the tables and the app do. A page joins no solution on its own,
+and adding an app to a solution never brings the pages it shows. The upload checks the solution before
+it writes anything: a name that is not an unmanaged solution stops the upload with nothing made. It adds
+the page last, after the page is written, published and placed, and the result says `"solution"` and
+`"addedToSolution": true`. A system solution such as `Default` already holds every page, so nothing is
+added and the result says `"systemSolution": true`. **An add that fails** exits 1 with
+`"code": "solution-add-failed"` and the page's `pageId`. The page exists and works: do not create it
+again. Run the `add-page-to-solution.js` command that the error names
+(`node "${PLUGIN_ROOT}/scripts/add-page-to-solution.js" '<org-url>' '<Solution unique name>' --page-ids '<page-id>'`).
+Updates (a later edit of the page) do not pass `--solution`, because the page is in the solution
+already. A create that did not finish, run again with `--page-id` added (see below), keeps
+`--solution`: the run that finishes the page also adds it.
 
 **A new app** (the plan says `create new`): there is no app to name yet. Create the app's **first page with no
 `--app-id` and no `--add-to-sitemap`** — a page needs no app, and one created without it is added to none — and make
@@ -1013,7 +1219,8 @@ did not already have (below). The result is `"code":"griffel-shorthand"`, with e
 and what each way out does in `error` (and the same list in `problems`). That is the same check as
 `check-griffel-styles.js`, held at the one place every upload passes, so a page that skipped the earlier gate still cannot
 ship a key it added without its border. Fix the page and run the upload again; no flag skips it, and
-`--overwrite-deployed` does not. The upload reads the code file once and writes exactly the text it checked, so a change saved
+`--overwrite-deployed` does not. The upload does not check a page's scroll context: only `check-griffel-styles.js`
+does (Phase 5b step 9). The upload reads the code file once and writes exactly the text it checked, so a change saved
 to the file after the upload started is not sent — run the upload again to send it. It does not take `--compiled-code-file`: the SDK
 compiles the checked file itself.
 
@@ -1035,6 +1242,11 @@ deployed page itself.
 
 #### For updating existing pages (subsequent upload):
 
+**An update of a page that existed before this run** — an edit, a verification fix-up of an edited
+page, a compiler refresh — changes every app that shows the page. Run the shared-page check from
+Edit Phase 6 (`edit-flow.md`, **Before anything is uploaded: the other apps that show this page**)
+right before the upload and before each retry, and follow its answer; no recipe here skips it.
+
 Use `--page-id`, omit `--add-to-sitemap`, and **scope the prompt to the delta only**:
 
 ```powershell
@@ -1053,8 +1265,9 @@ node "${PLUGIN_ROOT}/scripts/genpage-upload.js" `
 
 For updates, include the `--connectors` line only when this upload intentionally
 replaces or clears connector bindings; otherwise omit it to preserve the
-deployed page's current bindings. The same rule applies to `--actions` for Custom
-API bindings: include it only when this upload intentionally replaces or clears them.
+deployed page's current bindings. The same rule applies to `--actions` for the page's
+`actionBindings` — Custom API and built-in rows alike: include it only when this upload
+intentionally replaces, removes or clears them.
 
 An update that gives no `--name-file`, `--model`, `--data-sources`, `--connectors` or `--actions` keeps the page's own
 name, model, data sources and bindings: the SDK writes only what differs from the page it has just read, so an edit
@@ -1077,6 +1290,41 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
 - **A create with `"outcome": "unknown"`** is an *uncertain* create: its message says to look for the page by its `pageId` before creating it again, and it is never run again until that is done — a second run mints a second page. List the environment's pages: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>'` prints every page of the environment, drafts included, as `{ "pageId", "name" }`, and a failed read (exit 1, `"ok": false`) is never "the page is not there". If it is there, add it to the app's navigation with `node "${PLUGIN_ROOT}/scripts/genpage.js" add-to-app --env '<org-url>' --app-id '<app-id>' --page-id '<page-id>'` (it publishes the app and proves the page shows in the published navigation), run `genpage-base.js record --app-id '<app-id>' --page-id '<page-id>' --file '<working-dir>/<file>.tsx'` (the file is what was uploaded), then run the update with `--page-id`. Or delete the page and re-run the create: `node "${PLUGIN_ROOT}/scripts/genpage.js" delete --env '<org-url>' --page-id '<page-id>'` first says what it would remove — the page, its file rows and its conversation messages — and deletes nothing; ask the user, and only if they agree run it again with `--allow-destructive`, which removes them for good — an unattended run stops at that refusal instead, since suppressing a prompt never authorizes a delete — and it is refused while an app's navigation names the page (the refusal names the apps; `genpage.js remove-from-app` takes the page out of each). If no page of yours appears after a few minutes, the create is re-run. An update of a page that is not in the app's navigation is refused, and a second create makes a duplicate — so neither is the way on while the page is unaccounted for. The first page of a new app has no app yet to be added to: once it is found, run `genpage-base.js record --page-id '<page-id>' --file '<working-dir>/<file>.tsx'` with no `--app-id` (no app holds the page yet, so the marker records the page alone, and the first update that names the new app records the app) and go on with step 2 of "A new app" below (`apps.js create --page-id`).
 - **A create that wrote the page but did not publish or place it** is not an unknown outcome: its result carries the `pageId`, and the way on is "A create that did not finish" above.
 
+#### Drafts, the pages lease, and a compiler refresh
+
+- **`--draft`** on `genpage-upload.js` (a page's content): use it only when the user says "save as draft", "review before
+  publishing" or "don't publish yet" (for example "update the overview page but don't publish it yet"). Add `--draft` to the
+  same create or update command. The page is saved and not published; with `--add-to-sitemap` its navigation entry is saved as
+  a draft too, and nothing publishes the app. Tell the user it is saved, not published: the app that runs is unchanged until a
+  build, the app designer or the same upload without `--draft` publishes it. The answer has `draft: true`, `saved`,
+  `pendingPublish` (null: nothing new was saved) and `publish.kind: "skipped"`. Never describe a draft as live or published.
+  A page an earlier upload created and did not finish refuses `--draft`: finish it without `--draft`.
+- **`--draft`** on `genpage.js add-to-app` / `remove-from-app`: use it only when the user wants the navigation change saved but
+  not live yet (to review it, or to publish several edits at once). Tell them it is saved, not published: the app that runs is
+  unchanged until a build, the app designer or the same command without `--draft` publishes it. On a removal, `liveState`
+  says what the published navigation showed; only `shown` means the page cannot be deleted until the app is published.
+- **`--turn-id '<guid>' --app-dir '<folder>'`** on `genpage-upload.js`: do NOT pass it for an ordinary create or edit. It is
+  only for a host or script that retries one complete edit after losing its answer, and the id must be minted and kept BEFORE
+  the first send — never added after an answer was lost. Retry with the same files, flags, `--app-dir` and receipt; the record
+  is kept in `<folder>/.maker-workspace/turns`. A reuse asking for anything else is refused with nothing written
+  (`GENPAGE_TURN_ID_REUSED`); a changed edit needs a new id once the old one's outcome is known. `GENPAGE_APP_PUBLISH_UNPROVEN`
+  under a turn means the placement is not finished: run the same command again with the same turn id. Never delete the marker
+  or the turn record, or drop the turn id, to get past an error. A retry from another folder or machine is not supported.
+- **`pages-locked`** or **`build-locked`** (exit 1, nothing written) from `add-to-app`, `remove-from-app` or `genpage-upload.js --app-id`: a build or
+  another edit of the same app is running from that folder. Wait for it and run again; pass `--app-dir '<folder>'` when the
+  command is not run from the app's build folder. The lock covers one machine and one folder only.
+  `GENPAGE_APP_LEASE_UNRESOLVED` (exit 1, nothing written) from the same commands: the app's unique name, which names the
+  lock, could not be read — the app id is wrong, or the read failed (the message says which). Check the id and run again.
+- **Compiler refresh** — only when the user names a page whose loops over a Map, a Set or a string misbehave after an older
+  build. Download the page, then run `node "${PLUGIN_ROOT}/scripts/genpage.js" prepare-compiler-refresh --env '<org-url>'
+  --page-id '<page-id>' --file '<working-dir>/<file>.tsx' --output-file '<working-dir>/<file>.refresh.tsx'`. It writes nothing
+  to the environment; it adds one comment line so the SDK compiles the page again. Show the user the one-line `diff`, get
+  approval, then run the shared-page check from Edit Phase 6 (`edit-flow.md`) and upload the proposed file as an
+  ordinary update (above) only as that check allows: copy it over `<file>.tsx` and pass that file as `--code-file` —
+  the base marker sits beside `<file>.tsx`, so `<file>.refresh.tsx` itself is refused (`no-base`). Never refresh pages in
+  bulk: nothing proves which compiler built a page. `COMPILER_REFRESH_MARKER_UNPROVEN` means the source already has the line — make a reviewed source change
+  instead; `COMPILER_REFRESH_BASE_MISMATCH` means download the page and review again.
+
 #### A new app: the first page, then the app, then the rest
 
 Phase 3 created nothing, because the platform refuses an app whose navigation is empty and `apps.js create` takes the pages the app opens on. When the plan says `create new`, deploy in this order:
@@ -1093,10 +1341,10 @@ Phase 3 created nothing, because the platform refuses an app whose navigation is
      --publish
    ```
 
-   It makes the app with one area `Main`, one group `Pages` and a sub-area for the page, titled with the page's name; the app and its sitemap join the solution (a system solution such as `Default` already holds every component, so the result says `systemSolution: true` and an empty `inSolution` — a create into `Default` needs no add and did not fail). **`--publish` is mandatory:** without it the new app stays in draft and the genux runtime URL errors with "app not published". It prints `{ "ok": true, "appId", "uniqueName", "published", "unpublishedChanges", "solution", "navigation", "dataSources", "pinnedViews", … }` — store `appId` for the rest of the run. The create also pins the default public view of each table the page reads into the app's components, so that the maker's "/" picker lists the page's tables (`dataSources` are the tables, `pinnedViews` the views); a `warnings` entry says when a table has no default public view to pin, or when the environment could not take the app's new header and navigation setting, and the app was made all the same.
-3. **The remaining pages.** Upload each with `--app-id '<appId>'` and `--add-to-sitemap` (the create above): each becomes a sub-area of the new app, and the default views of the tables it reads join the app's components with it.
+   It makes the app with one area `Main`, one group `Pages` and a sub-area for the page, titled with the page's name; the app, its sitemap and its page join the solution (`inSolution` lists `app`, `sitemap` and `pages` as each joins; a system solution such as `Default` already holds every component, so the result says `systemSolution: true` and an empty `inSolution` — a create into `Default` needs no add and did not fail). **`--publish` is mandatory:** without it the new app stays in draft and the genux runtime URL errors with "app not published". It prints `{ "ok": true, "appId", "uniqueName", "published", "unpublishedChanges", "solution", "navigation", "dataSources", "pinnedViews", … }` — store `appId` for the rest of the run. The create also pins the default public view of each table the page reads into the app's components, so that the maker's "/" picker lists the page's tables (`dataSources` are the tables, `pinnedViews` the views); a `warnings` entry says when a table has no default public view to pin, or when the environment could not take the app's new header and navigation setting, and the app was made all the same.
+3. **The remaining pages.** Upload each with `--app-id '<appId>'`, `--add-to-sitemap` and `--solution` (the create above): each becomes a sub-area of the new app and joins the solution, and the default views of the tables it reads join the app's components with it.
 
-**A create of the app that failed** exits 1 and prints `{ "ok": false, "code", "error", "written", … }`; `code` and `error` are the SDK's own. `"written": false` means nothing was made: fix what the message names and run it again. `"written": true` means the app or its sitemap exists (`appId`, `sitemapId`, `left`, `published` and `unpublishedChanges` say which and in what state): its unique name is taken, so run it again with `--unique-name '<name>'`, or remove the leftovers first — the error says how. `"written": null` means the platform could not be read back, so the outcome is unknown: look in the environment for what `lookFor` names (the unique name, the app id and the sitemap id the create used) before running it again. `stage` says how far it got, and `inSolution` which of the app and its sitemap joined the solution.
+**A create of the app that failed** exits 1 and prints `{ "ok": false, "code", "error", "written", … }`; `code` and `error` are the SDK's own. `"written": false` means nothing was made: fix what the message names and run it again. `"written": true` means the app or its sitemap exists (`appId`, `sitemapId`, `left`, `published` and `unpublishedChanges` say which and in what state): its unique name is taken, so run it again with `--unique-name '<name>'`, or remove the leftovers first — the error says how. `"written": null` means the platform could not be read back, so the outcome is unknown: look in the environment for what `lookFor` names (the unique name, the app id and the sitemap id the create used) before running it again. `stage` says how far it got, and `inSolution` which of the app, its sitemap and its pages joined the solution (a create that stopped at the `solution` stage made the app: add what is missing with `add-page-to-solution.js '<org-url>' '<Solution unique name>' '<appId>' --page-ids '<page-id>'` — the app's add brings its sitemap, and a component the solution already holds is accepted).
 
 ### Phase 6.5: Navigation Fix-Up (Multi-Page Only)
 
@@ -1149,13 +1397,19 @@ The creates in Phase 6 wrote a base marker beside each uploaded file, using the 
 
 Runs only when the plan's `## Solution Packaging` has `Package into solution: true`.
 Adds the deployed app, the GenPage(s), and any connection references to the
-target solution so they travel cross-environment.
+target solution so they travel cross-environment. (The pages already joined the plan's
+`## Environment` `Solution` in Phase 6; this packages them, with the app and the connection
+references, into the solution `## Solution Packaging` names, which may be another one.)
 
-1. Ensure the solution exists — create it only if it doesn't already exist:
+1. Ensure the solution exists. The solution the pages joined in Phase 6 exists: skip this step for it.
+   For any other, create it:
    `node "${PLUGIN_ROOT}/scripts/provision-solution.js" '<envUrl>' '<solutionUniqueName>' '<Friendly Name>' [--publisher '<uniqueName>']`
    It prints `{ "ok": true, "solutionId": …, "uniqueName": …, "publisherPrefix": … }`;
    `uniqueName` must start with a letter and contain only letters, digits, and
    underscores. Without `--publisher` it resolves the environment's default publisher.
+   The script does not look for the solution first: when it already exists, the create exits 1 with
+   an HTTP 400 that says the name `is already being used`. Nothing was changed — go on to step 2.
+   Any other failure is a stop.
 2. Add the app + GenPage(s) + connection references (pass the page-id(s) returned
    by Phase 6 as `--page-ids` — the GenPage is added explicitly, it does NOT travel
    with the app on its own):
@@ -1219,6 +1473,12 @@ encoding is not recognised.
 Custom API bindings need **no** extra ALM step: `config.json`'s `actionBindings` travels
 automatically in the `uxagentprojectfile` rows already pulled with the GenPage. The
 referenced Custom APIs are a separate deployment prerequisite (bound by `name`), not added here.
+A built-in operation binding (`WhoAmI`, `RetrieveVersion`) needs nothing at all: it names an
+operation the platform defines, so there is no component to add or deploy.
+
+When the user asks to promote the pages to another environment, read
+[promotion.md](../../references/promotion.md) now: managed or unmanaged, full solution or patch, the version
+number, the dependency check, the import order, rollback, and what travels with a page.
 
 ### Phase 7: Verify in Browser (Optional)
 
@@ -1288,4 +1548,56 @@ For the edit flow (triggered when the `genpage-planner` returns
 The edit flow has its own 8 phases (Edit Phase 1-8): discover and select target
 app + page via `apps.js list` + `genpage.js list`, download (`genpage.js download`), generate
 RuntimeTypes (`genpage.js types`) if needed, invoke `genpage-edit-planner`, apply the edit inline,
-deploy, verify, summarize.
+deploy, verify, summarize. Built-in operations (`WhoAmI`, `RetrieveVersion`) are classified in Edit
+Phase 3; Edit Phase 4 handles `dataverse_operation_discovery_required`, forwards this run's
+built-in operation contract through every planner round, and re-probes `dataverse-operations`
+before an add or replace is applied — the create flow's Phase 4.6b is not visited.
+
+---
+
+## Pulling existing pages into the project
+
+Use this when the user asks to bring existing generative pages — maker-authored ones included — into their project or
+source control without changing them. It runs no planner and no agent, uploads nothing and writes nothing to the
+environment: it only reads pages and writes their files locally.
+
+1. **Mode and environment.** Resolve the interaction mode (`resolve-interaction-mode.js`, as in Phase 1) and capture
+   the environment URL with `node "${PLUGIN_ROOT}/scripts/check-auth.js"` (add `--env '<envUrl>'` when the user named
+   the environment). Use that `envUrl` for every command below. Read its result as Phase 2a does: on `ok: false`
+   show the `message` verbatim and stop (`blocker: "usage"` alone means fix the command line and rerun it).
+2. **Choose the pages.** List them, never guess them:
+   - the pages of one app: `node "${PLUGIN_ROOT}/scripts/apps.js" list --env '<envUrl>'`, then
+     `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<envUrl>' --app-id '<app-id>'`;
+   - every page in the environment, including pages in no app: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<envUrl>'`.
+
+   **Attended:** ask with `AskUserQuestion` (multi-select; label each page by `name`, the page id in the description).
+   **Unattended:** pull only the pages `$ARGUMENTS` names by id or exact name; when none is named, or a name matches
+   more than one page, halt and report what is needed.
+3. **Choose the folder.** The project root: the genpage project at or above the current directory (a folder holding a
+   `package.json` beside a `genpage.d.ts`), otherwise the current directory, or the folder the user names. Each page
+   lands in `<project-root>/<page-id>/` as `page.tsx`, `config.json` and, when the page has a prompt, `prompt.txt`.
+   When `<project-root>/<page-id>/` already exists, the download replaces the local files. **Attended:** ask
+   "Replace the local copy" or "Skip this page" for each such page. **Unattended:** skip it and report it. A pull
+   never replaces local work nobody agreed to replace.
+4. **Download** all the chosen pages in one command (add `--app-id '<app-id>'` only when every page came from that
+   app's list: with it, a page that is not in the app's saved navigation is refused):
+
+   ```powershell
+   node "${PLUGIN_ROOT}/scripts/genpage.js" download --env '<envUrl>' --page-id '<page-id1>,<page-id2>' --output-directory '<project-root>'
+   ```
+
+   It prints `{ "ok": true, "pages": [ { "pageId", "name", "directory", "files", "replaced", "removed" } ] }`
+   (Edit Phase 2 describes the fields). A failure (exit 1) leaves the folders as they were: report it and stop.
+5. **Record the base** of each page, so a later edit or upload can tell whether the deployed page changed since:
+
+   ```powershell
+   node "${PLUGIN_ROOT}/scripts/genpage-base.js" record --page-id '<page-id>' --file '<project-root>/<page-id>/page.tsx'
+   ```
+
+   Add `--app-id '<app-id>'` when the page came from an app's list. The marker holds hashes and ids only, so it may
+   be committed with the page.
+6. **Log and report.** Append a `## Pull` section to `workflow-log.md` in each pulled page's folder: the commands,
+   their JSON results, and every `AskUserQuestion` or `Unattended default:` line. Then show the user each page's name,
+   id and folder, and the pages skipped and why. Do not edit, build or upload the pulled pages in this request. To
+   change one later, run the edit flow and name the pulled `page.tsx` as the local copy (edit-flow.md, "Starting
+   from a local copy").

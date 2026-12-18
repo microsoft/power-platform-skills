@@ -1,0 +1,2 @@
+# The repository ignores build/ output folders; this one holds the build command's scenario code.
+!build/

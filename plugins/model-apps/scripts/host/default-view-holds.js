@@ -1,0 +1,12 @@
+'use strict';
+// The Node binding of default-view-holds: its logic is engine/features/views/default-view-holds.js, which takes its I/O as ports;
+// this file hands it the Node ports (scripts/host/node/ports.js) so every caller keeps the API it had. What the module does, and why,
+// is said there.
+const { nodePorts } = require('./node/ports.js');
+const { createDefaultViewHolds } = require('../../engine/features/views/default-view-holds.js');
+
+const { readDefaultViewHolds, defaultViewHolds, holdPersistedDefaultViews, stopHeldTeardown } = createDefaultViewHolds(nodePorts());
+
+// The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
+// module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
+module.exports = { readDefaultViewHolds, defaultViewHolds, holdPersistedDefaultViews, stopHeldTeardown };

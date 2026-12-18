@@ -7,7 +7,7 @@
 //
 // The SDK's `getEnvironmentLanguages()` answers LCIDs only: three read-only GETs through the org client, in the order
 // base, provisioned, available — nothing cached, nothing written, no workspace used. Culture codes and the
-// right-to-left flag are the host's to map (lib/lcid-cultures.js); an LCID that table does not name stays numeric,
+// right-to-left flag are the host's to map (host/lcid-cultures.js); an LCID that table does not name stays numeric,
 // has no code or direction, and is reported in `unmapped` — never guessed.
 //
 // The read is strict. An answer the SDK cannot read as a list of languages fails with `ENVIRONMENT_LANGUAGES_UNREADABLE`
@@ -39,21 +39,22 @@
 // Exit codes: 0 read; 1 usage error (stderr names the flag, stdout stays empty) or a failure to read — stdout then holds
 //   { "ok": false, "error": "<message>", "code": "<SDK error code, when it has one>" } and stderr the message.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
-const { describeEnvironmentLanguages } = require('./lib/lcid-cultures.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
+const { nodeTransport } = require('./host/node-transport.js');
+const { languageName } = require('./host/lcid-cultures.js');
+const { runReadOperation } = require('./host/read-operation.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 
-/**
- * Reads the environment's languages through the vendored SDK and describes them in the planner's terms.
- * @param {string} env - a Dataverse https origin
- * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
- */
+/** The languages of `env` (engine/operations/language-list.js), named in this host's English; `httpClient` is a test seam. */
 async function readLanguages(env, httpClient) {
-  // The SDK needs a workspace although this read never touches it; the throwaway one is lib/throwaway-sdk.js's.
-  return withThrowawaySdk({ env, httpClient, prefix: 'list-languages-' }, async (make) => describeEnvironmentLanguages(await make().getEnvironmentLanguages()));
+  // The SDK needs a workspace although this read never touches it; the throwaway one is host/throwaway-sdk.js's.
+  return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => {
+    const environment = { environmentLanguages: () => make().getEnvironmentLanguages(), languageName: (code) => languageName(code) };
+    return runReadOperation('language.list', {}, { capabilities: ['environment'], environment });
+  });
 }
 
 async function main() {
@@ -92,7 +93,7 @@ async function main() {
     emitResult(false, { ok: false, error: String((failure && failure.message) || failure), ...(code ? { code } : {}) }, { ascii: true });
     return;
   }
-  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   for (const lcid of languages.unmapped) {
     process.stderr.write(`⚠ LCID ${lcid} has no culture code in this plugin's table, so its code and text direction are unknown (reported as null, not guessed).\n`);

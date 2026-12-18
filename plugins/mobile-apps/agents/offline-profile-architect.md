@@ -3,7 +3,6 @@ name: offline-profile-architect
 description: Use when the orchestrator needs an offline profile design proposed (per-table row scope, recommended relationships, selected columns, sync frequency) for embedding in native-app-plan.md ## Offline Profile section. Read-only — proposes, never mutates. Called by /setup-offline-profile; not invoked directly by users.
 user-invocable: false
 color: teal
-model: sonnet
 tools:
   - Read
   - Write
@@ -46,6 +45,14 @@ Planning grants no mutation approval. Write only
 
 ## Hard Rules
 
+- **Preserve the app-matched release context.** Read
+  [release lifecycle](../shared/references/mobile-release-lifecycle.md) and
+  carry the orchestrator's sanitized resolved context or explicit unresolved
+  status. The newest bundled template is not proof of native offline support.
+  Profile scope planning remains read-only and may continue when native
+  compatibility is unverified; do not claim the installed player/base has
+  passed native validation. Missing release evidence blocks native mutations
+  and deployment, not a read-only schema/profile proposal.
 - **Read-only.** You MUST NOT POST to `/mobileofflineprofiles`, PUT EntityMetadata, or call `pa app add data-source`. Mutation happens later in `/setup-offline-profile` after user approval through 3 gates.
 - **Reuse existing profiles.** Before proposing a new profile, query `/mobileofflineprofiles` — if an existing profile already covers the app's tables with reasonable scope, recommend `extend` not `create new`.
 - **Return a section, not a separate doc.** Output is a markdown `## Offline Profile` section the orchestrator embeds verbatim into `native-app-plan.md`.

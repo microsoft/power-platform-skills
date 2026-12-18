@@ -1,0 +1,554 @@
+{
+  "etag": "W/\"5422\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:12.814Z",
+  "snapshot": {
+    "id": "0b352481-92a5-4f69-bfba-c311caf61838",
+    "name": "Kitchen Sink",
+    "uniqueName": "contoso_kitchensink",
+    "description": "One app that uses every feature.",
+    "siteMap": {
+      "areas": [
+        {
+          "id": "area_0",
+          "title": "Work",
+          "groups": [
+            {
+              "id": "group_0_0",
+              "title": "Records",
+              "subAreas": [
+                {
+                  "id": "sub_0_0_0",
+                  "type": "Entity",
+                  "title": "Projects",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_0"
+                      ],
+                      [
+                        "Entity",
+                        "contoso_project"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Projects"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "entity": "contoso_project"
+                },
+                {
+                  "id": "sub_0_0_1",
+                  "type": "Entity",
+                  "title": "Tasks",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_1"
+                      ],
+                      [
+                        "Entity",
+                        "contoso_task"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Tasks"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "entity": "contoso_task"
+                },
+                {
+                  "id": "sub_0_0_2",
+                  "type": "Entity",
+                  "title": "Tags",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_2"
+                      ],
+                      [
+                        "Entity",
+                        "contoso_tag"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Tags"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "entity": "contoso_tag"
+                },
+                {
+                  "id": "sub_0_0_3",
+                  "type": "DashBoard",
+                  "title": "Overview",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_3"
+                      ],
+                      [
+                        "DefaultDashboard",
+                        "0a96a08b-9897-4850-a983-2f836ae7d887"
+                      ],
+                      [
+                        "Url",
+                        "/workplace/home_dashboards.aspx"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Overview"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "dashboardId": "0a96a08b-9897-4850-a983-2f836ae7d887",
+                  "dashboardUrl": "/workplace/home_dashboards.aspx"
+                },
+                {
+                  "id": "sub_0_0_4",
+                  "type": "URL",
+                  "title": "Help",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_4"
+                      ],
+                      [
+                        "Url",
+                        "https://contoso.example/help"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Help"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "url": "https://contoso.example/help"
+                },
+                {
+                  "id": "sub_0_0_5",
+                  "type": "GenPage",
+                  "title": "Kitchen Page",
+                  "bag": {
+                    "a": [
+                      [
+                        "Id",
+                        "sub_0_0_5"
+                      ],
+                      [
+                        "GenPageId",
+                        "538a150a-fc3e-4804-b5a9-97f0e318f513"
+                      ],
+                      [
+                        "ResourceId",
+                        "SitemapDesigner.NewSubArea"
+                      ],
+                      [
+                        "Client",
+                        "All,Outlook,OutlookLaptopClient,OutlookWorkstationClient,Web"
+                      ],
+                      [
+                        "Sku",
+                        "All,OnPremise,Live,SPLA"
+                      ],
+                      [
+                        "AvailableOffline",
+                        "true"
+                      ],
+                      [
+                        "PassParams",
+                        "false"
+                      ],
+                      [
+                        "VectorIcon",
+                        "/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg"
+                      ]
+                    ],
+                    "c": [
+                      {
+                        "i": 0,
+                        "node": {
+                          "n": "Titles",
+                          "a": [],
+                          "c": [
+                            {
+                              "n": "Title",
+                              "a": [
+                                [
+                                  "LCID",
+                                  "1033"
+                                ],
+                                [
+                                  "Title",
+                                  "Kitchen Page"
+                                ]
+                              ],
+                              "c": []
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "genPageId": "538a150a-fc3e-4804-b5a9-97f0e318f513",
+                  "vectorIcon": "/_imgs/TableIconsFluentV9/document_one_page_sparkle.svg"
+                }
+              ],
+              "bag": {
+                "a": [
+                  [
+                    "Id",
+                    "group_0_0"
+                  ],
+                  [
+                    "ResourceId",
+                    "SitemapDesigner.NewGroup"
+                  ],
+                  [
+                    "DescriptionResourceId",
+                    "SitemapDesigner.NewGroup"
+                  ],
+                  [
+                    "ToolTipResourseId",
+                    "SitemapDesigner.Unknown"
+                  ],
+                  [
+                    "IntroducedVersion",
+                    "7.0.0.0"
+                  ],
+                  [
+                    "IsProfile",
+                    "false"
+                  ]
+                ],
+                "c": [
+                  {
+                    "i": 0,
+                    "node": {
+                      "n": "Titles",
+                      "a": [],
+                      "c": [
+                        {
+                          "n": "Title",
+                          "a": [
+                            [
+                              "LCID",
+                              "1033"
+                            ],
+                            [
+                              "Title",
+                              "Records"
+                            ]
+                          ],
+                          "c": []
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "bag": {
+            "a": [
+              [
+                "Id",
+                "area_0"
+              ],
+              [
+                "ShowGroups",
+                "true"
+              ],
+              [
+                "ResourceId",
+                "SitemapDesigner.NewTitle"
+              ],
+              [
+                "DescriptionResourceId",
+                "SitemapDesigner.NewTitle"
+              ],
+              [
+                "IntroducedVersion",
+                "7.0.0.0"
+              ]
+            ],
+            "c": [
+              {
+                "i": 0,
+                "node": {
+                  "n": "Titles",
+                  "a": [],
+                  "c": [
+                    {
+                      "n": "Title",
+                      "a": [
+                        [
+                          "LCID",
+                          "1033"
+                        ],
+                        [
+                          "Title",
+                          "Work"
+                        ]
+                      ],
+                      "c": []
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "bag": {
+        "a": [
+          [
+            "IntroducedVersion",
+            "7.0.0.0"
+          ]
+        ],
+        "c": []
+      }
+    },
+    "bag": {
+      "a": [
+        [
+          "sitemapId",
+          "d537225e-96f9-4e85-9644-167a6a32c693"
+        ],
+        [
+          "sitemapName",
+          "Kitchen Sink"
+        ],
+        [
+          "sitemapNameUnique",
+          "contoso_kitchensink"
+        ],
+        [
+          "aiDescription",
+          ""
+        ]
+      ],
+      "c": []
+    }
+  },
+  "siblingEtags": {
+    "0b352481-92a5-4f69-bfba-c311caf61838": "W/\"5421\""
+  },
+  "refreshGeneration": 2,
+  "observedGeneration": 1,
+  "refreshReason": "revalidated"
+}

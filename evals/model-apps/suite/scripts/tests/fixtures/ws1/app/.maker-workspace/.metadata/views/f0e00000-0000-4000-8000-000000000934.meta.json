@@ -1,0 +1,246 @@
+{
+  "etag": "W/\"5329\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:02.104Z",
+  "snapshot": {
+    "id": "f0e00000-0000-4000-8000-000000000934",
+    "name": "Inactive Projects",
+    "description": "",
+    "entityLogicalName": "contoso_project",
+    "queryType": 0,
+    "isDefault": false,
+    "columns": [
+      {
+        "name": "contoso_name",
+        "width": 300,
+        "order": 0
+      },
+      {
+        "name": "contoso_email",
+        "width": 150,
+        "order": 1
+      },
+      {
+        "name": "contoso_priority",
+        "width": 150,
+        "order": 2
+      },
+      {
+        "name": "contoso_stage",
+        "width": 150,
+        "order": 3
+      },
+      {
+        "name": "contoso_labels",
+        "width": 150,
+        "order": 4
+      },
+      {
+        "name": "contoso_billable",
+        "width": 150,
+        "order": 5
+      },
+      {
+        "name": "contoso_parentprojectid",
+        "width": 150,
+        "order": 6
+      }
+    ],
+    "filters": {
+      "type": "and",
+      "conditions": [
+        {
+          "attribute": "statecode",
+          "operator": "eq",
+          "value": "1"
+        }
+      ],
+      "groups": []
+    },
+    "sort": [
+      {
+        "attribute": "contoso_name",
+        "descending": false,
+        "entityname": ""
+      }
+    ],
+    "fetchBag": {
+      "a": [
+        [
+          "version",
+          "1.0"
+        ],
+        [
+          "mapping",
+          "logical"
+        ]
+      ],
+      "c": [
+        {
+          "i": 0,
+          "node": {
+            "n": "entity",
+            "a": [
+              [
+                "name",
+                "contoso_project"
+              ]
+            ],
+            "c": [
+              {
+                "n": "attribute",
+                "a": [
+                  [
+                    "name",
+                    "contoso_name"
+                  ]
+                ],
+                "c": []
+              },
+              {
+                "n": "attribute",
+                "a": [
+                  [
+                    "name",
+                    "createdon"
+                  ]
+                ],
+                "c": []
+              },
+              {
+                "n": "order",
+                "a": [
+                  [
+                    "attribute",
+                    "contoso_name"
+                  ],
+                  [
+                    "descending",
+                    "false"
+                  ]
+                ],
+                "c": []
+              },
+              {
+                "n": "filter",
+                "a": [
+                  [
+                    "type",
+                    "and"
+                  ]
+                ],
+                "c": [
+                  {
+                    "n": "condition",
+                    "a": [
+                      [
+                        "attribute",
+                        "statecode"
+                      ],
+                      [
+                        "operator",
+                        "eq"
+                      ],
+                      [
+                        "value",
+                        "1"
+                      ]
+                    ],
+                    "c": []
+                  }
+                ]
+              },
+              {
+                "n": "attribute",
+                "a": [
+                  [
+                    "name",
+                    "contoso_projectid"
+                  ]
+                ],
+                "c": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "layoutBag": {
+      "a": [
+        [
+          "name",
+          "resultset"
+        ],
+        [
+          "object",
+          "10301"
+        ],
+        [
+          "jump",
+          "contoso_name"
+        ],
+        [
+          "select",
+          "1"
+        ],
+        [
+          "icon",
+          "1"
+        ],
+        [
+          "preview",
+          "1"
+        ]
+      ],
+      "c": [
+        {
+          "i": 0,
+          "node": {
+            "n": "row",
+            "a": [
+              [
+                "name",
+                "result"
+              ],
+              [
+                "id",
+                "contoso_projectid"
+              ]
+            ],
+            "c": [
+              {
+                "n": "cell",
+                "a": [
+                  [
+                    "name",
+                    "contoso_name"
+                  ],
+                  [
+                    "width",
+                    "300"
+                  ]
+                ],
+                "c": []
+              },
+              {
+                "n": "cell",
+                "a": [
+                  [
+                    "name",
+                    "createdon"
+                  ],
+                  [
+                    "width",
+                    "125"
+                  ]
+                ],
+                "c": []
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

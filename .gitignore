@@ -1,6 +1,7 @@
 # Eval artifacts (generated during test runs)
 evals/artifacts/
 evals/temp/
+evals/runtime/node_modules/
 
 # Eval reports (aggregated results)
 evals/reports/
@@ -51,3 +52,12 @@ Thumbs.db
 
 # oh-my-claudecode scratch state
 .omc/
+
+# Showcase site build output
+site/dist/
+# The site's video and poster, fetched from the site-media branch (see site/lib/media.js)
+site/media
+
+# The `build/` rule above (from the Python template) would also hide NEW files of the model-apps
+# engine's build tier. Tracked files stay tracked, so a missing new file shows only on a clean checkout.
+!plugins/model-apps/engine/build/

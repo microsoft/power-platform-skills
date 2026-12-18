@@ -1,0 +1,1353 @@
+{
+ "settings": [
+  {
+   "case": "undefined",
+   "value": {
+    "values": [],
+    "connections": []
+   }
+  },
+  {
+   "case": "null",
+   "value": {
+    "values": [],
+    "connections": []
+   }
+  },
+  {
+   "case": "an array",
+   "threw": "The deployment settings must be a JSON object.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The deployment settings must be a JSON object."
+  },
+  {
+   "case": "a string",
+   "threw": "The deployment settings must be a JSON object.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The deployment settings must be a JSON object."
+  },
+  {
+   "case": "an empty object",
+   "value": {
+    "values": [],
+    "connections": []
+   }
+  },
+  {
+   "case": "variables not an array",
+   "threw": "The deployment settings' EnvironmentVariables must be an array.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The deployment settings' EnvironmentVariables must be an array."
+  },
+  {
+   "case": "references not an array",
+   "threw": "The deployment settings' ConnectionReferences must be an array.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The deployment settings' ConnectionReferences must be an array."
+  },
+  {
+   "case": "entries of each kind",
+   "value": {
+    "values": [
+     {
+      "schemaName": "contoso_A",
+      "value": "v"
+     }
+    ],
+    "connections": [
+     {
+      "logicalName": "contoso_sql",
+      "connectionId": "c1"
+     }
+    ]
+   }
+  }
+ ],
+ "input": [
+  {
+   "case": "the least",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "every switch granted",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": true,
+    "publishWorkflows": true,
+    "acknowledgeNonAtomicImport": true,
+    "publishApp": true,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "switches not a real true",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "mode managed",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "mode": "managed",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "mode unmanaged",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "mode": "unmanaged",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "mode empty",
+   "threw": "The mode must be managed or unmanaged.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The mode must be managed or unmanaged."
+  },
+  {
+   "case": "mode both",
+   "threw": "The mode must be managed or unmanaged.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The mode must be managed or unmanaged."
+  },
+  {
+   "case": "requirements",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [
+     {
+      "id": "r1",
+      "kind": "connection"
+     }
+    ],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "requirements not an array",
+   "threw": "The requirements must be an array.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The requirements must be an array."
+  },
+  {
+   "case": "limits",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "limits": {
+     "maxPackageBytes": 10
+    },
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "settings",
+   "value": {
+    "packageBase64": "UEsDBHppcA==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [
+     {
+      "schemaName": "contoso_A",
+      "value": "v"
+     }
+    ],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "settings bad",
+   "threw": "The deployment settings must be a JSON object.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The deployment settings must be a JSON object."
+  },
+  {
+   "case": "package empty",
+   "threw": "The solution package must be a non-empty file.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The solution package must be a non-empty file."
+  },
+  {
+   "case": "package a string",
+   "threw": "The solution package must be a non-empty file.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The solution package must be a non-empty file."
+  },
+  {
+   "case": "package missing",
+   "threw": "The solution package must be a non-empty file.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The solution package must be a non-empty file."
+  },
+  {
+   "case": "package an array",
+   "threw": "The solution package must be a non-empty file.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The solution package must be a non-empty file."
+  },
+  {
+   "case": "package one byte",
+   "value": {
+    "packageBase64": "eg==",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "package two bytes",
+   "value": {
+    "packageBase64": "emk=",
+    "appUniqueName": "contoso_Tickets",
+    "values": [],
+    "connections": [],
+    "requirements": [],
+    "overwriteUnmanagedCustomizations": false,
+    "publishWorkflows": false,
+    "acknowledgeNonAtomicImport": false,
+    "publishApp": false,
+    "codec": [
+     "inflateRaw",
+     "sha256"
+    ]
+   }
+  },
+  {
+   "case": "app missing",
+   "threw": "The app unique name is required.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The app unique name is required."
+  },
+  {
+   "case": "app blank",
+   "threw": "The app unique name is required.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The app unique name is required."
+  },
+  {
+   "case": "app a number",
+   "threw": "The app unique name is required.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The app unique name is required."
+  },
+  {
+   "case": "package empty and mode bad",
+   "threw": "The solution package must be a non-empty file.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The solution package must be a non-empty file."
+  }
+ ],
+ "describe": [
+  {
+   "case": "refused",
+   "value": {
+    "outcome": "refused",
+    "ready": false,
+    "importKind": "undetermined",
+    "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "package": {
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "solutionUniqueName": "ContosoTickets",
+     "version": "1.0.0.0",
+     "managed": true
+    },
+    "intent": {
+     "appUniqueName": "contoso_Tickets",
+     "mode": "managed",
+     "values": 1,
+     "connections": 1,
+     "settingOverrides": 0,
+     "overwriteUnmanagedCustomizations": false,
+     "publishWorkflows": false,
+     "acknowledgeNonAtomicImport": true,
+     "publishApp": false
+    },
+    "refusals": [
+     {
+      "code": "PROMOTION_COVERAGE_GAP",
+      "phase": "preflight",
+      "blocking": true,
+      "message": "A table cannot be promoted.",
+      "subject": {
+       "kind": "table"
+      },
+      "stepId": "s1",
+      "httpStatus": 0
+     },
+     {
+      "code": "PROMOTION_NOTE",
+      "phase": "plan",
+      "blocking": false,
+      "message": "A note."
+     }
+    ],
+    "warnings": [],
+    "requirements": [
+     {
+      "id": "r1",
+      "kind": "connection",
+      "requiredBefore": "import"
+     }
+    ],
+    "coverage": {
+     "byDelivery": {
+      "refused": 1,
+      "solution": 3
+     },
+     "refused": [
+      {
+       "kind": "table",
+       "logicalName": "contoso_ticket"
+      }
+     ],
+     "incomplete": 2
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "kind": "import"
+     }
+    ],
+    "reads": {
+     "getAttempts": 7,
+     "complete": true
+    }
+   }
+  },
+  {
+   "case": "ready",
+   "value": {
+    "outcome": "ready",
+    "ready": true,
+    "importKind": "upgrade",
+    "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "package": {
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "solutionUniqueName": "ContosoTickets",
+     "version": "1.0.0.0",
+     "managed": true
+    },
+    "intent": {
+     "appUniqueName": "contoso_Tickets",
+     "mode": "managed",
+     "values": 1,
+     "connections": 1,
+     "settingOverrides": 0,
+     "overwriteUnmanagedCustomizations": false,
+     "publishWorkflows": false,
+     "acknowledgeNonAtomicImport": true,
+     "publishApp": false
+    },
+    "refusals": [
+     {
+      "code": "PROMOTION_COVERAGE_GAP",
+      "phase": "preflight",
+      "blocking": true,
+      "message": "A table cannot be promoted.",
+      "subject": {
+       "kind": "table"
+      },
+      "stepId": "s1",
+      "httpStatus": 0
+     },
+     {
+      "code": "PROMOTION_NOTE",
+      "phase": "plan",
+      "blocking": false,
+      "message": "A note."
+     }
+    ],
+    "warnings": [],
+    "requirements": [
+     {
+      "id": "r1",
+      "kind": "connection",
+      "requiredBefore": "import"
+     }
+    ],
+    "coverage": {
+     "byDelivery": {
+      "refused": 1,
+      "solution": 3
+     },
+     "refused": [
+      {
+       "kind": "table",
+       "logicalName": "contoso_ticket"
+      }
+     ],
+     "incomplete": 2
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "kind": "import"
+     }
+    ],
+    "reads": {
+     "getAttempts": 7,
+     "complete": true
+    }
+   }
+  },
+  {
+   "case": "unknown",
+   "value": {
+    "outcome": "unknown",
+    "ready": false,
+    "importKind": "undetermined",
+    "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "package": {
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "solutionUniqueName": "ContosoTickets",
+     "version": "1.0.0.0",
+     "managed": true
+    },
+    "intent": {
+     "appUniqueName": "contoso_Tickets",
+     "mode": "managed",
+     "values": 1,
+     "connections": 1,
+     "settingOverrides": 0,
+     "overwriteUnmanagedCustomizations": false,
+     "publishWorkflows": false,
+     "acknowledgeNonAtomicImport": true,
+     "publishApp": false
+    },
+    "refusals": [],
+    "warnings": [],
+    "requirements": [
+     {
+      "id": "r1",
+      "kind": "connection",
+      "requiredBefore": "import"
+     }
+    ],
+    "coverage": {
+     "byDelivery": {},
+     "refused": [],
+     "incomplete": 0
+    },
+    "steps": [],
+    "reads": {
+     "getAttempts": 7,
+     "complete": true
+    }
+   }
+  },
+  {
+   "case": "no intent",
+   "value": {
+    "outcome": "refused",
+    "ready": false,
+    "importKind": "undetermined",
+    "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "package": {
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "solutionUniqueName": "ContosoTickets",
+     "version": "1.0.0.0",
+     "managed": true
+    },
+    "refusals": [
+     {
+      "code": "PROMOTION_COVERAGE_GAP",
+      "phase": "preflight",
+      "blocking": true,
+      "message": "A table cannot be promoted.",
+      "subject": {
+       "kind": "table"
+      },
+      "stepId": "s1",
+      "httpStatus": 0
+     },
+     {
+      "code": "PROMOTION_NOTE",
+      "phase": "plan",
+      "blocking": false,
+      "message": "A note."
+     }
+    ],
+    "warnings": [],
+    "requirements": [],
+    "coverage": {
+     "byDelivery": {
+      "refused": 1,
+      "solution": 3
+     },
+     "refused": [
+      {
+       "kind": "table",
+       "logicalName": "contoso_ticket"
+      }
+     ],
+     "incomplete": 2
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "kind": "import"
+     }
+    ],
+    "reads": {
+     "getAttempts": 7,
+     "complete": true
+    }
+   }
+  },
+  {
+   "case": "intent without lists",
+   "threw": "Cannot read properties of undefined (reading 'length')",
+   "name": "TypeError"
+  }
+ ],
+ "plan": [
+  {
+   "case": "refused",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "plan": {
+     "outcome": "refused",
+     "ready": false,
+     "importKind": "undetermined",
+     "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "package": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "solutionUniqueName": "ContosoTickets",
+      "version": "1.0.0.0",
+      "managed": true
+     },
+     "intent": {
+      "appUniqueName": "contoso_Tickets",
+      "mode": "managed",
+      "values": 1,
+      "connections": 1,
+      "settingOverrides": 0,
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": true,
+      "publishApp": false
+     },
+     "refusals": [
+      {
+       "code": "PROMOTION_COVERAGE_GAP",
+       "phase": "preflight",
+       "blocking": true,
+       "message": "A table cannot be promoted.",
+       "subject": {
+        "kind": "table"
+       },
+       "stepId": "s1",
+       "httpStatus": 0
+      },
+      {
+       "code": "PROMOTION_NOTE",
+       "phase": "plan",
+       "blocking": false,
+       "message": "A note."
+      }
+     ],
+     "warnings": [],
+     "requirements": [
+      {
+       "id": "r1",
+       "kind": "connection",
+       "requiredBefore": "import"
+      }
+     ],
+     "coverage": {
+      "byDelivery": {
+       "refused": 1,
+       "solution": 3
+      },
+      "refused": [
+       {
+        "kind": "table",
+        "logicalName": "contoso_ticket"
+       }
+      ],
+      "incomplete": 2
+     },
+     "steps": [
+      {
+       "id": "s1",
+       "kind": "import"
+      }
+     ],
+     "reads": {
+      "getAttempts": 7,
+      "complete": true
+     }
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "ready",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": true,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "plan": {
+     "outcome": "ready",
+     "ready": true,
+     "importKind": "upgrade",
+     "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "package": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "solutionUniqueName": "ContosoTickets",
+      "version": "1.0.0.0",
+      "managed": true
+     },
+     "intent": {
+      "appUniqueName": "contoso_Tickets",
+      "mode": "managed",
+      "values": 1,
+      "connections": 1,
+      "settingOverrides": 0,
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": true,
+      "publishApp": false
+     },
+     "refusals": [
+      {
+       "code": "PROMOTION_COVERAGE_GAP",
+       "phase": "preflight",
+       "blocking": true,
+       "message": "A table cannot be promoted.",
+       "subject": {
+        "kind": "table"
+       },
+       "stepId": "s1",
+       "httpStatus": 0
+      },
+      {
+       "code": "PROMOTION_NOTE",
+       "phase": "plan",
+       "blocking": false,
+       "message": "A note."
+      }
+     ],
+     "warnings": [],
+     "requirements": [
+      {
+       "id": "r1",
+       "kind": "connection",
+       "requiredBefore": "import"
+      }
+     ],
+     "coverage": {
+      "byDelivery": {
+       "refused": 1,
+       "solution": 3
+      },
+      "refused": [
+       {
+        "kind": "table",
+        "logicalName": "contoso_ticket"
+       }
+      ],
+      "incomplete": 2
+     },
+     "steps": [
+      {
+       "id": "s1",
+       "kind": "import"
+      }
+     ],
+     "reads": {
+      "getAttempts": 7,
+      "complete": true
+     }
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "ready after a refused write",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "write refused",
+     "a read-only operation attempted a POST request; nothing was sent"
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "plan": {
+     "outcome": "ready",
+     "ready": true,
+     "importKind": "upgrade",
+     "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "package": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "solutionUniqueName": "ContosoTickets",
+      "version": "1.0.0.0",
+      "managed": true
+     },
+     "intent": {
+      "appUniqueName": "contoso_Tickets",
+      "mode": "managed",
+      "values": 1,
+      "connections": 1,
+      "settingOverrides": 0,
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": true,
+      "publishApp": false
+     },
+     "refusals": [
+      {
+       "code": "PROMOTION_COVERAGE_GAP",
+       "phase": "preflight",
+       "blocking": true,
+       "message": "A table cannot be promoted.",
+       "subject": {
+        "kind": "table"
+       },
+       "stepId": "s1",
+       "httpStatus": 0
+      },
+      {
+       "code": "PROMOTION_NOTE",
+       "phase": "plan",
+       "blocking": false,
+       "message": "A note."
+      }
+     ],
+     "warnings": [],
+     "requirements": [
+      {
+       "id": "r1",
+       "kind": "connection",
+       "requiredBefore": "import"
+      }
+     ],
+     "coverage": {
+      "byDelivery": {
+       "refused": 1,
+       "solution": 3
+      },
+      "refused": [
+       {
+        "kind": "table",
+        "logicalName": "contoso_ticket"
+       }
+      ],
+      "incomplete": 2
+     },
+     "steps": [
+      {
+       "id": "s1",
+       "kind": "import"
+      }
+     ],
+     "reads": {
+      "getAttempts": 7,
+      "complete": true
+     }
+    },
+    "gets": 1,
+    "writeAttempts": 1
+   }
+  },
+  {
+   "case": "a promotion error",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "error": {
+     "code": "PROMOTION_REFUSED",
+     "problem": {
+      "code": "P",
+      "phase": "preflight",
+      "blocking": true,
+      "message": "Fixed text."
+     }
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "an error with a code",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "error": {
+     "code": "ECONNRESET",
+     "message": "The promotion could not be planned."
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "an error without a code",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "error": {
+     "code": "PROMOTION_PLAN_FAILED",
+     "message": "The promotion could not be planned."
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "a throw of nothing",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ],
+    [
+     "makeSdk",
+     "source"
+    ],
+    [
+     "planPromotion",
+     true,
+     {
+      "packageBase64": "UEsDBHppcA==",
+      "appUniqueName": "contoso_Tickets",
+      "values": [],
+      "connections": [],
+      "requirements": [],
+      "overwriteUnmanagedCustomizations": false,
+      "publishWorkflows": false,
+      "acknowledgeNonAtomicImport": false,
+      "publishApp": false,
+      "codec": [
+       "inflateRaw",
+       "sha256"
+      ]
+     }
+    ],
+    [
+     "target",
+     "GET",
+     "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "error": {
+     "code": "PROMOTION_PLAN_FAILED",
+     "message": "The promotion could not be planned."
+    },
+    "gets": 1,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "the SDK cannot be made",
+   "calls": [
+    [
+     "makeSdk",
+     "target"
+    ]
+   ],
+   "value": {
+    "ok": false,
+    "applied": false,
+    "applyAvailable": false,
+    "fallbackImport": false,
+    "error": {
+     "code": "PROMOTION_PLAN_FAILED",
+     "message": "The promotion could not be planned."
+    },
+    "gets": 0,
+    "writeAttempts": 0
+   }
+  },
+  {
+   "case": "a bad input",
+   "calls": [],
+   "threw": "The app unique name is required.",
+   "name": "PromotionPlanInputError",
+   "code": "PROMOTION_PLAN_INPUT_INVALID",
+   "publicMessage": "The app unique name is required."
+  }
+ ],
+ "edges": {
+  "settings": [
+   {
+    "case": "whitespace values and ids",
+    "value": {
+     "values": [
+      {
+       "schemaName": "contoso_Space",
+       "value": "   "
+      },
+      {
+       "schemaName": "contoso_Tab",
+       "value": "\t"
+      }
+     ],
+     "connections": [
+      {
+       "logicalName": "contoso_ok",
+       "connectionId": " c3 "
+      }
+     ]
+    }
+   }
+  ],
+  "plan": [
+   {
+    "case": "ready after a refused source write",
+    "calls": [
+     [
+      "makeSdk",
+      "target"
+     ],
+     [
+      "makeSdk",
+      "source"
+     ],
+     [
+      "planPromotion",
+      true,
+      {
+       "packageBase64": "UEsDBHppcA==",
+       "appUniqueName": "contoso_Tickets",
+       "values": [],
+       "connections": [],
+       "requirements": [],
+       "overwriteUnmanagedCustomizations": false,
+       "publishWorkflows": false,
+       "acknowledgeNonAtomicImport": false,
+       "publishApp": false,
+       "codec": [
+        "inflateRaw",
+        "sha256"
+       ]
+      }
+     ],
+     [
+      "source write refused",
+      "a read-only operation attempted a POST request; nothing was sent"
+     ],
+     [
+      "target",
+      "GET",
+      "https://contoso-test.crm.dynamics.com/api/data/v9.2/WhoAmI"
+     ]
+    ],
+    "value": {
+     "ok": false,
+     "applied": false,
+     "applyAvailable": false,
+     "fallbackImport": false,
+     "plan": {
+      "outcome": "ready",
+      "ready": true,
+      "importKind": "upgrade",
+      "planDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "package": {
+       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "solutionUniqueName": "ContosoTickets",
+       "version": "1.0.0.0",
+       "managed": true
+      },
+      "intent": {
+       "appUniqueName": "contoso_Tickets",
+       "mode": "managed",
+       "values": 1,
+       "connections": 1,
+       "settingOverrides": 0,
+       "overwriteUnmanagedCustomizations": false,
+       "publishWorkflows": false,
+       "acknowledgeNonAtomicImport": true,
+       "publishApp": false
+      },
+      "refusals": [
+       {
+        "code": "PROMOTION_COVERAGE_GAP",
+        "phase": "preflight",
+        "blocking": true,
+        "message": "A table cannot be promoted.",
+        "subject": {
+         "kind": "table"
+        },
+        "stepId": "s1",
+        "httpStatus": 0
+       },
+       {
+        "code": "PROMOTION_NOTE",
+        "phase": "plan",
+        "blocking": false,
+        "message": "A note."
+       }
+      ],
+      "warnings": [],
+      "requirements": [
+       {
+        "id": "r1",
+        "kind": "connection",
+        "requiredBefore": "import"
+       }
+      ],
+      "coverage": {
+       "byDelivery": {
+        "refused": 1,
+        "solution": 3
+       },
+       "refused": [
+        {
+         "kind": "table",
+         "logicalName": "contoso_ticket"
+        }
+       ],
+       "incomplete": 2
+      },
+      "steps": [
+       {
+        "id": "s1",
+        "kind": "import"
+       }
+      ],
+      "reads": {
+       "getAttempts": 7,
+       "complete": true
+      }
+     },
+     "gets": 1,
+     "writeAttempts": 1
+    }
+   }
+  ]
+ }
+}

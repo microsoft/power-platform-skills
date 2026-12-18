@@ -1,0 +1,3 @@
+# The apply pins' scenario module and recorded answers are LF in the repository, and stay LF on every checkout: a run recorded or checked
+# on Windows reads the same bytes as one anywhere else.
+* text eol=lf

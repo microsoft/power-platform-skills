@@ -1,0 +1,17 @@
+{
+  "id": "ai.preflight",
+  "order": 140,
+  "module": "ai-preflight.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "ai.preflight": "on"
+  },
+  "hosting": {
+    "ai.preflight": "on"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {}
+  }
+}

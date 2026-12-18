@@ -1,0 +1,2182 @@
+{
+  "runtime:401": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body 803db0c2a02e6f35",
+      "first": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "78ae5f43960c4da8"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body 35bbfaf0a04c86ec",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "bd3eb6a9de031d4f"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body bcfe859140262eb0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "7040185390da1c38"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body bff855c1f1f5e1dc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "6d3f3b1e8408af28"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 2626b088ed058cfe",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "41eb2b93255881bb"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body 5c4ef856f7d56cf0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "af1f37ee39bcbbd6"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /customapirequestparameters body 569c30ad7471c833",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "d4079853400693b6"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /customapirequestparameters body aaa4dd0936454149",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "801dde74b5ef6847"
+    },
+    {
+      "at": 9,
+      "faulted": "POST /customapiresponseproperties body f4eccfbd3cc4fd14",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "fd3c7f9ac382e355"
+    },
+    {
+      "at": 10,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e0eb2a22683758f8"
+    },
+    {
+      "at": 11,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "13f24bfa165a044a"
+    },
+    {
+      "at": 12,
+      "faulted": "POST /AddSolutionComponent body d7c8f9f937e589bc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "8eb71db4f6de63ac"
+    },
+    {
+      "at": 13,
+      "faulted": "POST /duplicaterules body 1461b5c4d594ccfb",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "a4128270383409b1"
+    },
+    {
+      "at": 14,
+      "faulted": "POST /duplicateruleconditions body bdabda1500097069",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "c12b128b587be6b8"
+    },
+    {
+      "at": 15,
+      "faulted": "POST /AddSolutionComponent body dceab1468e9e2f95",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "590fad2207e33103"
+    },
+    {
+      "at": 16,
+      "faulted": "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-publication-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "b23e76fc2682b42f"
+    }
+  ],
+  "runtime:412": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body 803db0c2a02e6f35",
+      "first": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e34245f96d9c462e"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body 35bbfaf0a04c86ec",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "94974eccdc9fbece"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body bcfe859140262eb0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "05ff65f957e89ca9"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body bff855c1f1f5e1dc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "1c4ce50a18fd5bdb"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 2626b088ed058cfe",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "af829d97bcb1d40e"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body 5c4ef856f7d56cf0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "7ce9c49dec608300"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /customapirequestparameters body 569c30ad7471c833",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "ef46db2f54964aaa"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /customapirequestparameters body aaa4dd0936454149",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "5c7221b673457c6c"
+    },
+    {
+      "at": 9,
+      "faulted": "POST /customapiresponseproperties body f4eccfbd3cc4fd14",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "83130d33e4e64815"
+    },
+    {
+      "at": 10,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e0eb2a22683758f8"
+    },
+    {
+      "at": 11,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "13f24bfa165a044a"
+    },
+    {
+      "at": 12,
+      "faulted": "POST /AddSolutionComponent body d7c8f9f937e589bc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "8eb71db4f6de63ac"
+    },
+    {
+      "at": 13,
+      "faulted": "POST /duplicaterules body 1461b5c4d594ccfb",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "2c970b65c83ea7c2"
+    },
+    {
+      "at": 14,
+      "faulted": "POST /duplicateruleconditions body bdabda1500097069",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "76cc64aa8d695180"
+    },
+    {
+      "at": 15,
+      "faulted": "POST /AddSolutionComponent body dceab1468e9e2f95",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "590fad2207e33103"
+    },
+    {
+      "at": 16,
+      "faulted": "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-publication-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "9a87d2029b2d1fec"
+    }
+  ],
+  "runtime:429": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body 803db0c2a02e6f35",
+      "first": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "7ba33183fc859ce3"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body 35bbfaf0a04c86ec",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "2231177f9b683375"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body bcfe859140262eb0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "8d033189cfb25aa1"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body bff855c1f1f5e1dc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "6fb924f5b4e493b2"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 2626b088ed058cfe",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "168393fe9d71d68e"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body 5c4ef856f7d56cf0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "1359af4f3a8f54f1"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /customapirequestparameters body 569c30ad7471c833",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "58202bcf2879c9cb"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /customapirequestparameters body aaa4dd0936454149",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "ffcfde862b7788f5"
+    },
+    {
+      "at": 9,
+      "faulted": "POST /customapiresponseproperties body f4eccfbd3cc4fd14",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "b0af74d8de3025ea"
+    },
+    {
+      "at": 10,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e0eb2a22683758f8"
+    },
+    {
+      "at": 11,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "13f24bfa165a044a"
+    },
+    {
+      "at": 12,
+      "faulted": "POST /AddSolutionComponent body d7c8f9f937e589bc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "8eb71db4f6de63ac"
+    },
+    {
+      "at": 13,
+      "faulted": "POST /duplicaterules body 1461b5c4d594ccfb",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "2ed3c98301a5ab29"
+    },
+    {
+      "at": 14,
+      "faulted": "POST /duplicateruleconditions body bdabda1500097069",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "5da0f8f72b6ef3fb"
+    },
+    {
+      "at": 15,
+      "faulted": "POST /AddSolutionComponent body dceab1468e9e2f95",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "590fad2207e33103"
+    },
+    {
+      "at": 16,
+      "faulted": "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-publication-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "2b37f2d5a85bfd10"
+    }
+  ],
+  "runtime:500": [
+    {
+      "at": 1,
+      "faulted": "POST /environmentvariabledefinitions body 803db0c2a02e6f35",
+      "first": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e7a592b51b0eea36"
+    },
+    {
+      "at": 2,
+      "faulted": "POST /environmentvariabledefinitions body 35bbfaf0a04c86ec",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "4a4be257dc89242f"
+    },
+    {
+      "at": 3,
+      "faulted": "POST /environmentvariabledefinitions body bcfe859140262eb0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "ca02f3afe3f1605c"
+    },
+    {
+      "at": 4,
+      "faulted": "POST /environmentvariablevalues body bff855c1f1f5e1dc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "268db601ea08c665"
+    },
+    {
+      "at": 5,
+      "faulted": "POST /connectionreferences body 2626b088ed058cfe",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "114fe4dc4e81a065"
+    },
+    {
+      "at": 6,
+      "faulted": "POST /customapis body 5c4ef856f7d56cf0",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "19f54d986fea1e66"
+    },
+    {
+      "at": 7,
+      "faulted": "POST /customapirequestparameters body 569c30ad7471c833",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "d6d439cd0a430523"
+    },
+    {
+      "at": 8,
+      "faulted": "POST /customapirequestparameters body aaa4dd0936454149",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "6a197cbc723efe24"
+    },
+    {
+      "at": 9,
+      "faulted": "POST /customapiresponseproperties body f4eccfbd3cc4fd14",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "a4684310c47135db"
+    },
+    {
+      "at": 10,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "e0eb2a22683758f8"
+    },
+    {
+      "at": 11,
+      "faulted": "POST /AddSolutionComponent body 208c6ab5de14071a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "13f24bfa165a044a"
+    },
+    {
+      "at": 12,
+      "faulted": "POST /AddSolutionComponent body d7c8f9f937e589bc",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g14>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "8eb71db4f6de63ac"
+    },
+    {
+      "at": 13,
+      "faulted": "POST /duplicaterules body 1461b5c4d594ccfb",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "ea301205e1b82c49"
+    },
+    {
+      "at": 14,
+      "faulted": "POST /duplicateruleconditions body bdabda1500097069",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": {
+          "code": "configuration-create-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "345a3df81ea049d0"
+    },
+    {
+      "at": 15,
+      "faulted": "POST /AddSolutionComponent body dceab1468e9e2f95",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "halt": {
+          "code": "configuration-create-membership-incomplete",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "590fad2207e33103"
+    },
+    {
+      "at": 16,
+      "faulted": "POST /duplicaterules(<g6>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body 44136fa355b3678a",
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "halt": {
+          "code": "configuration-create-publication-pending",
+          "retry": "never"
+        },
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "halt": null,
+        "files": [
+          "configuration-create-state.v1.json"
+        ]
+      },
+      "sha": "52561369a443dd55"
+    }
+  ]
+}

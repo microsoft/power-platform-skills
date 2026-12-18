@@ -1,0 +1,5509 @@
+{
+  "shapes": {
+    "declared-form-io": [
+      {
+        "name": "readVerifyManifest",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "readVerifyManifest",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "readManagedFormFile",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "readManagedFormFile",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "readLiveForm",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "readLiveForm",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "restoreManagedForms",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedForms",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "committedUnits",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "committedUnits",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ],
+    "declared-view-io": [
+      {
+        "name": "restoreManagedViews",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedViews",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "viewDeclarationFromLive",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "viewDeclarationFromLive",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ],
+    "declared-chart-io": [
+      {
+        "name": "restoreManagedCharts",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedCharts",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "chartDeclarationFromLive",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "chartDeclarationFromLive",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ],
+    "declared-dashboard-io": [
+      {
+        "name": "readLiveDashboard",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "readLiveDashboard",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "dashboardProofIssues",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 3,
+        "fnName": "dashboardProofIssues",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "verifyDeclaredDashboard",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "verifyDeclaredDashboard",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "restoreManagedDashboards",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedDashboards",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      }
+    ],
+    "declared-rule-io": [
+      {
+        "name": "readLiveRule",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "readLiveRule",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "ruleProofIssues",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "ruleProofIssues",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "verifyDeclaredRule",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "verifyDeclaredRule",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "restoreManagedRules",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedRules",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "declaredRulesByKey",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "declaredRulesByKey",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ],
+    "declared-bpf-io": [
+      {
+        "name": "readLiveBpf",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "readLiveBpf",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "bpfProofIssues",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "bpfProofIssues",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "verifyDeclaredBpf",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "verifyDeclaredBpf",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "restoreManagedBpfs",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "restoreManagedBpfs",
+        "kind": "AsyncFunction",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "declaredBpfsByKey",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "declaredBpfsByKey",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ],
+    "persona-restore": [
+      {
+        "name": "createPersonaProver",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "createPersonaProver",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "JOB_NAME",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "string",
+        "value": "Privileges read from the environment"
+      }
+    ],
+    "managed-fragments": [
+      {
+        "name": "FRAGMENTS_KIND",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "string",
+        "value": "model-apps.managed-download-fragments"
+      },
+      {
+        "name": "FRAGMENTS_FORMAT",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "number",
+        "value": 1
+      },
+      {
+        "name": "settleFragments",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "settleFragments",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "fragmentsText",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "fragmentsText",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "stubWebResource",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "stubWebResource",
+        "kind": "Function",
+        "constructible": false,
+        "ownPrototype": false
+      },
+      {
+        "name": "stubPersona",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "stubPersona",
+        "kind": "Function",
+        "constructible": false,
+        "ownPrototype": false
+      }
+    ],
+    "managed-restore-report": [
+      {
+        "name": "REASONS",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "object",
+        "value": {
+          "pending": "its last build did not finish proving it (an attempt is still pending in the binding store)",
+          "invalid": "its record in the binding store is not usable",
+          "not-created": "its build adopted it rather than created it, and an adopted row is not one the app authored",
+          "publication-unsettled": "its last publish was not confirmed, so the published layer may not be what the build saved",
+          "unpublished-changes": "its saved layer differs from its published layer (a change was saved and not published)",
+          "unread": "it could not be read from the service",
+          "missing": "the row the build created is no longer in the service",
+          "wrong-table": "the row the build created is on a different table now",
+          "changed": "it was changed since its last build proved it",
+          "unsupported": "it uses a shape the App Spec cannot declare exactly",
+          "not-equivalent": "the declaration rebuilt from it does not compile back to the row as it is",
+          "key-mismatch": "its current table and name no longer give the key its build bound it under (it was renamed)",
+          "would-change": "a rebuild from the declaration would change it",
+          "invalid-in-spec": "the declaration rebuilt from it does not validate in the downloaded spec",
+          "ownership-unproven": "no binding store record proves this app authored it, so it is not declared",
+          "not-in-solution": "the solution of the app does not hold it now (no component row of its own, and its table is not held with all its subcomponents)",
+          "membership-unknown": "whether the solution of the app holds it now could not be read from the service",
+          "secret-withheld": "it is a secret variable: its Key Vault reference is never downloaded, and a secret is not round-tripped",
+          "parent-unproven": "the parent variable it names is not one this download restores at exactly that row",
+          "multiple-values": "it has more than one current value row, and a download never picks one",
+          "required-value-missing": "it is required but has neither a default nor a value, so a rebuild of it would stop as incomplete; a download never fills one in",
+          "unsupported-dependency": "it depends on a custom connector, which a download cannot prove is the same one wherever the spec is rebuilt",
+          "page-unready": "a page of the app names it and it is not ready for one (no connection this download could prove is among the connections of the environment and of its connector, or no registered implementation), so declaring it would stop a rebuild before that page",
+          "implemented": "it has an implementation (a plug-in type) registered in this environment, which an App Spec never declares and a rebuild elsewhere would not have",
+          "state-unproven": "the binding store records its fields and conditions but not the publication state its build left it in, so a state changed outside the plugin cannot be told apart, and a download never states one it cannot prove",
+          "fields-withheld": "the named parts are never written by a download (they can hold a private or environment-specific value); a rebuild leaves them as they are in the service"
+        }
+      },
+      {
+        "name": "omission",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "omission",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "subtractRestored",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "subtractRestored",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "storeRevision",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "storeRevision",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "assertStoreUnchanged",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 2,
+        "fnName": "assertStoreUnchanged",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      },
+      {
+        "name": "solutionMembershipCheck",
+        "writable": true,
+        "enumerable": true,
+        "configurable": true,
+        "type": "function",
+        "length": 1,
+        "fnName": "solutionMembershipCheck",
+        "kind": "Function",
+        "constructible": true,
+        "ownPrototype": true
+      }
+    ]
+  },
+  "viewDeclarationFromLive": {
+    "plain": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Active accounts",
+          "reconcile": "declared",
+          "key": "account/other",
+          "columns": [
+            {
+              "name": "name",
+              "width": 300
+            },
+            {
+              "name": "accountnumber",
+              "width": 100
+            }
+          ],
+          "activeOnly": false
+        }
+      }
+    },
+    "noName": {
+      "value": {
+        "unsupported": "no table or name"
+      }
+    },
+    "notPublic": {
+      "value": {
+        "unsupported": "not a public view (queryType is not 0)"
+      }
+    },
+    "nonAscii": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Comptes actifs — été 東京",
+          "reconcile": "declared",
+          "columns": [
+            {
+              "name": "name",
+              "width": 300
+            },
+            {
+              "name": "accountnumber",
+              "width": 100
+            }
+          ],
+          "description": "Ligne 1\r\nLigne 2 <&> \"q\"",
+          "activeOnly": false
+        }
+      }
+    },
+    "extraColumnKey": {
+      "value": {
+        "unsupported": "a column the declaration cannot say"
+      }
+    },
+    "undefinedExtraKey": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Active accounts",
+          "reconcile": "declared",
+          "columns": [
+            {
+              "name": "name",
+              "width": 300
+            },
+            {
+              "name": "accountnumber",
+              "width": 100
+            }
+          ],
+          "activeOnly": false
+        }
+      }
+    },
+    "noColumns": {
+      "value": {
+        "unsupported": "no columns"
+      }
+    },
+    "reorderedColumns": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Active accounts",
+          "reconcile": "declared",
+          "columns": [
+            {
+              "name": "a",
+              "width": 20
+            },
+            {
+              "name": "b",
+              "width": 10
+            }
+          ],
+          "activeOnly": false
+        }
+      }
+    },
+    "aggregate": {
+      "value": {
+        "unsupported": "an aggregate, distinct or limited query"
+      }
+    },
+    "top": {
+      "value": {
+        "unsupported": "an aggregate, distinct or limited query"
+      }
+    },
+    "noBag": {
+      "value": {
+        "unsupported": "no readable query"
+      }
+    },
+    "unknownNode": {
+      "value": {
+        "unsupported": "a query node the typed tree does not show"
+      }
+    },
+    "quickFind": {
+      "value": {
+        "unsupported": "a quick-find filter"
+      }
+    },
+    "conditions": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Active accounts",
+          "reconcile": "declared",
+          "columns": [
+            {
+              "name": "name",
+              "width": 300
+            },
+            {
+              "name": "accountnumber",
+              "width": 100
+            }
+          ],
+          "activeOnly": false,
+          "filters": [
+            {
+              "attr": "statecode",
+              "op": "eq",
+              "value": 0
+            },
+            {
+              "attr": "name",
+              "op": "like",
+              "value": "%é&amp;%"
+            },
+            {
+              "attr": "industrycode",
+              "op": "in",
+              "values": [
+                1,
+                "007"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "orFilter": {
+      "value": {
+        "unsupported": "a filter that is not a plain AND"
+      }
+    },
+    "singleIn": {
+      "value": {
+        "unsupported": "a filter the typed tree does not show"
+      }
+    },
+    "mixedGroup": {
+      "value": {
+        "unsupported": "a filter the typed tree does not show"
+      }
+    },
+    "sortExtra": {
+      "value": {
+        "unsupported": "an order the sort list does not show"
+      }
+    },
+    "sortOk": {
+      "value": {
+        "declaration": {
+          "entity": "account",
+          "name": "Active accounts",
+          "reconcile": "declared",
+          "columns": [
+            {
+              "name": "name",
+              "width": 300
+            },
+            {
+              "name": "accountnumber",
+              "width": 100
+            }
+          ],
+          "sort": [
+            {
+              "attr": "name",
+              "dir": "desc"
+            }
+          ],
+          "activeOnly": false
+        }
+      }
+    },
+    "joinMismatch": {
+      "value": {
+        "unsupported": "a join the typed tree does not show"
+      }
+    },
+    "notObject": {
+      "value": {
+        "unsupported": "no table or name"
+      }
+    }
+  },
+  "chartDeclarationFromLive": {
+    "plain": {
+      "value": {
+        "unsupported": "several series or categories, or a measure on a joined table"
+      }
+    },
+    "noName": {
+      "value": {
+        "unsupported": "no table or name"
+      }
+    },
+    "notObject": {
+      "value": {
+        "unsupported": "no table or name"
+      }
+    },
+    "noTable": {
+      "value": {
+        "unsupported": "no table or name"
+      }
+    },
+    "nonAscii": {
+      "value": {
+        "unsupported": "several series or categories, or a measure on a joined table"
+      }
+    }
+  },
+  "fragmentsText": {
+    "kind": "model-apps.managed-download-fragments",
+    "format": 1,
+    "text": "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"bpf\",\n      \"key\": \"z\",\n      \"reason\": \"y\",\n      \"needs\": [\n        {\n          \"persona\": \"P\"\n        }\n      ],\n      \"paste\": {\n        \"businessProcessFlows\": [\n          {}\n        ]\n      }\n    },\n    {\n      \"family\": \"form\",\n      \"key\": \"a\",\n      \"reason\": \"x\",\n      \"needs\": [],\n      \"paste\": {\n        \"forms\": []\n      }\n    },\n    {\n      \"family\": \"form\",\n      \"key\": \"b\",\n      \"reason\": \"r/r/n\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"Été <&>\"\n          }\n        ]\n      }\n    }\n  ]\n}\n",
+    "noApp": "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": []\n}\n",
+    "stubs": [
+      {
+        "name": "x_/a.js",
+        "type": "js",
+        "content": ""
+      },
+      {
+        "persona": "P",
+        "jobs": [
+          {
+            "name": "stub",
+            "privileges": [
+              {
+                "entity": "account",
+                "access": [
+                  "read"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "persona": "Q",
+        "jobs": [
+          {
+            "name": "stub",
+            "privileges": [
+              {
+                "entity": "contact",
+                "access": [
+                  "read"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "persona": "R",
+        "jobs": [
+          {
+            "name": "stub",
+            "privileges": [
+              {
+                "entity": "account",
+                "access": [
+                  "read"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "job": "Privileges read from the environment"
+  },
+  "committedUnits": {
+    "none": {
+      "value": {
+        "groups": {
+          "map": []
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "form": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "f1",
+              {
+                "family": "form",
+                "root": {
+                  "id": "1"
+                }
+              }
+            ]
+          ]
+        },
+        "pending": [
+          {
+            "key": "f2",
+            "code": "managed-settlement-pending"
+          }
+        ],
+        "invalid": [
+          {
+            "key": "f3",
+            "reason": "bad envelope"
+          }
+        ]
+      }
+    },
+    "view": {
+      "value": {
+        "groups": {
+          "map": [
+            [
+              "v1",
+              {
+                "family": "view"
+              }
+            ]
+          ]
+        },
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "rules": {
+      "value": {
+        "map": [
+          [
+            "account/R",
+            {
+              "entity": "Account",
+              "name": "R",
+              "reconcile": "declared"
+            }
+          ],
+          [
+            "k",
+            {
+              "key": "k",
+              "entity": "a",
+              "name": "T",
+              "reconcile": "declared"
+            }
+          ]
+        ]
+      }
+    },
+    "rulesNotArray": {
+      "value": {
+        "map": []
+      }
+    },
+    "bpfs": {
+      "value": {
+        "map": [
+          [
+            "account/F",
+            {
+              "entity": "Account",
+              "name": "F",
+              "reconcile": "declared"
+            }
+          ]
+        ]
+      }
+    }
+  },
+  "proofIssues": {
+    "rule": {
+      "value": [
+        {
+          "code": "rule-shape-unsupported",
+          "message": "the rule now has a shape the build does not manage (the rule has no readable condition tree)"
+        }
+      ]
+    },
+    "ruleEmpty": {
+      "value": [
+        {
+          "code": "rule-shape-unsupported",
+          "message": "the rule now has a shape the build does not manage (the rule has no readable condition tree)"
+        }
+      ]
+    },
+    "verifyRule": {
+      "value": [
+        {
+          "code": "rule-shape-unsupported",
+          "message": "the rule now has a shape the build does not manage (the rule has no readable condition tree)"
+        },
+        {
+          "code": "rule-declaration-changed",
+          "message": "the spec names this rule account/R2 and its last build settled account/R; a build does not rename or move a managed rule"
+        },
+        {
+          "code": "rule-declaration-changed",
+          "message": "the spec's declaration the group records no declaration, which is not on the rule yet. A declared rule can be created and adopted read-only; editing one that already exists stays off until conditional writes are enabled, because a local lock cannot stop another session changing the rule between the read and the write. Change the rule in the maker, then re-adopt it with a declaration that names its whole body."
+        }
+      ]
+    },
+    "bpf": {
+      "value": [
+        {
+          "code": "bpf-shape-unsupported",
+          "message": "the flow now has a shape the build does not manage (its XAML could not be read as a linear flow)"
+        }
+      ]
+    },
+    "verifyBpf": {
+      "value": [
+        {
+          "code": "bpf-shape-unsupported",
+          "message": "the flow now has a shape the build does not manage (its XAML could not be read as a linear flow)"
+        }
+      ]
+    },
+    "dashboard": {
+      "value": [
+        {
+          "code": "dashboard-interactive-unsupported",
+          "message": "the dashboard is no longer a Standard dashboard"
+        },
+        {
+          "code": "dashboard-changed",
+          "message": "the dashboard's name, description or managed tiles are not what its last build proved"
+        },
+        {
+          "code": "dashboard-kept-content-changed",
+          "message": "what the declaration does not own (another tile, a tab, a section, the layout, or a managed tile's other settings) is not what its last build proved"
+        }
+      ]
+    },
+    "dashboardNotObject": {
+      "value": [
+        {
+          "code": "dashboard-interactive-unsupported",
+          "message": "the dashboard is no longer a Standard dashboard"
+        },
+        {
+          "code": "dashboard-scope-unsupported",
+          "message": "the dashboard now belongs to a table"
+        },
+        {
+          "code": "dashboard-changed",
+          "message": "the dashboard's name, description or managed tiles are not what its last build proved"
+        },
+        {
+          "code": "dashboard-kept-content-changed",
+          "message": "what the declaration does not own (another tile, a tab, a section, the layout, or a managed tile's other settings) is not what its last build proved"
+        }
+      ]
+    },
+    "verifyDashboard": {
+      "value": [
+        {
+          "code": "dashboard-interactive-unsupported",
+          "message": "the dashboard is no longer a Standard dashboard"
+        },
+        {
+          "code": "dashboard-changed",
+          "message": "the dashboard's name, description or managed tiles are not what its last build proved"
+        },
+        {
+          "code": "dashboard-kept-content-changed",
+          "message": "what the declaration does not own (another tile, a tab, a section, the layout, or a managed tile's other settings) is not what its last build proved"
+        },
+        {
+          "code": "dashboard-declaration-changed",
+          "message": "the spec declares this dashboard differently from the declaration its last build settled; build again to apply it"
+        }
+      ]
+    }
+  },
+  "restoreViewsCharts": {
+    "views": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "key": "p/1",
+              "code": "pending",
+              "reason": "its last build did not finish proving it (an attempt is still pending in the binding store)"
+            },
+            {
+              "kind": "view",
+              "key": "i/1",
+              "code": "invalid",
+              "reason": "its record in the binding store is not usable"
+            },
+            {
+              "kind": "view",
+              "id": "00000001-0000-0000-0000-000000000000",
+              "key": "account/a",
+              "name": "Active accounts",
+              "code": "membership-unknown",
+              "reason": "whether the solution of the app holds it now could not be read from the service"
+            },
+            {
+              "kind": "view",
+              "id": "00000002-0000-0000-0000-000000000000",
+              "key": "account/b",
+              "code": "invalid",
+              "reason": "its record in the binding store is not usable"
+            },
+            {
+              "kind": "view",
+              "id": "00000003-0000-0000-0000-000000000000",
+              "key": "account/c",
+              "code": "not-created",
+              "reason": "its build adopted it rather than created it, and an adopted row is not one the app authored"
+            },
+            {
+              "kind": "view",
+              "id": "00000004-0000-0000-0000-000000000000",
+              "key": "account/d",
+              "code": "publication-unsettled",
+              "reason": "its last publish was not confirmed, so the published layer may not be what the build saved"
+            },
+            {
+              "kind": "view",
+              "id": "00000005-0000-0000-0000-000000000000",
+              "key": "account/e",
+              "code": "missing",
+              "reason": "the row the build created is no longer in the service"
+            },
+            {
+              "kind": "view",
+              "id": "00000006-0000-0000-0000-000000000000",
+              "key": "account/f",
+              "code": "missing",
+              "reason": "the row the build created is no longer in the service"
+            },
+            {
+              "kind": "view",
+              "id": "00000007-0000-0000-0000-000000000000",
+              "key": "account/g",
+              "name": "Active accounts",
+              "code": "wrong-table",
+              "reason": "the row the build created is on a different table now"
+            },
+            {
+              "kind": "view",
+              "id": "00000008-0000-0000-0000-000000000000",
+              "key": "account/h",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "views": [
+          {
+            "entity": "account",
+            "name": "kept"
+          }
+        ]
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "00000001-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "00000001-0000-0000-0000-000000000000"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "00000005-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "00000006-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "00000006-0000-0000-0000-000000000000"
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "00000007-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "00000007-0000-0000-0000-000000000000"
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "00000008-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "viewsEmpty": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": []
+        }
+      },
+      "spec": {},
+      "sdk": [],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "charts": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "key": "p/1",
+              "code": "pending",
+              "reason": "its last build did not finish proving it (an attempt is still pending in the binding store)"
+            },
+            {
+              "kind": "chart",
+              "key": "i/1",
+              "code": "invalid",
+              "reason": "its record in the binding store is not usable"
+            },
+            {
+              "kind": "chart",
+              "id": "00000001-0000-0000-0000-000000000000",
+              "key": "account/x",
+              "name": "C",
+              "code": "membership-unknown",
+              "reason": "whether the solution of the app holds it now could not be read from the service"
+            },
+            {
+              "kind": "chart",
+              "id": "00000002-0000-0000-0000-000000000000",
+              "key": "account/y",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            },
+            {
+              "kind": "chart",
+              "id": "00000003-0000-0000-0000-000000000000",
+              "key": "account/z",
+              "code": "invalid",
+              "reason": "its record in the binding store is not usable"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "00000001-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "00000001-0000-0000-0000-000000000000"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "00000002-0000-0000-0000-000000000000",
+          {
+            "overwrite": true
+          }
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    }
+  },
+  "restoreDashboardRuleBpf": {
+    "dashboard": {
+      "run": {
+        "family": "dashboard",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "dashboard/a",
+                "reason": "dashboard 00000001-0000-0000-0000-000000000000 is not what its last build proved (dashboard-interactive-unsupported, dashboard-changed, dashboard-kept-content-changed); build again to prove it"
+              },
+              {
+                "key": "dashboard/b",
+                "reason": "the store keeps no original declaration for it; build again to record one"
+              },
+              {
+                "key": "dashboard/c",
+                "reason": "dashboard 00000003-0000-0000-0000-000000000000 could not be read (Connection reset — été)"
+              },
+              {
+                "key": "dashboard/d",
+                "reason": "dashboard 00000004-0000-0000-0000-000000000000 could not be read (Not found)"
+              },
+              {
+                "key": "dashboard/e",
+                "reason": "dashboard 00000005-0000-0000-0000-000000000000 is not what its last build proved (dashboard-interactive-unsupported, dashboard-changed, dashboard-kept-content-changed); build again to prove it"
+              },
+              {
+                "key": "i/1",
+                "reason": "its stored record is not usable (bad envelope)"
+              },
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": [
+            {
+              "dashboardId": "00000001-0000-0000-0000-000000000000",
+              "name": "plain"
+            }
+          ]
+        },
+        "sdk": [
+          [
+            "fetchArtifact",
+            "dashboard",
+            "00000001-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "getArtifact",
+            "dashboard",
+            "00000001-0000-0000-0000-000000000000"
+          ],
+          [
+            "fetchArtifact",
+            "dashboard",
+            "00000003-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "fetchArtifact",
+            "dashboard",
+            "00000004-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "fetchArtifact",
+            "dashboard",
+            "00000005-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "getArtifact",
+            "dashboard",
+            "00000005-0000-0000-0000-000000000000"
+          ]
+        ],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "dashboard"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "baseInvalid": {
+        "family": "dashboard",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "dashboard/a",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/b",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/c",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/d",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/e",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": []
+        },
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "dashboard"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "silent": {
+        "family": "dashboard",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "dashboard/a",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/b",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/c",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/d",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              },
+              {
+                "key": "dashboard/e",
+                "reason": "the downloaded spec does not validate on its own, so no dashboard is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": []
+        },
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "dashboard"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "empty": {
+        "family": "dashboard",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": []
+        },
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "dashboard"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      }
+    },
+    "rule": {
+      "run": {
+        "family": "rule",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "i/1",
+                "reason": "its stored record is not usable (bad envelope)"
+              },
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              },
+              {
+                "key": "rule/a",
+                "reason": "rule 00000001-0000-0000-0000-000000000000 is not what its last build proved (rule-shape-unsupported); build again to prove it"
+              },
+              {
+                "key": "rule/b",
+                "reason": "the store keeps no original declaration for it; build again to record one"
+              },
+              {
+                "key": "rule/c",
+                "reason": "rule 00000003-0000-0000-0000-000000000000 could not be read (Connection reset — été)"
+              },
+              {
+                "key": "rule/d",
+                "reason": "rule 00000004-0000-0000-0000-000000000000 could not be read (Not found)"
+              },
+              {
+                "key": "rule/e",
+                "reason": "rule 00000005-0000-0000-0000-000000000000 is not what its last build proved (rule-shape-unsupported); build again to prove it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": [
+            {
+              "dashboardId": "00000001-0000-0000-0000-000000000000",
+              "name": "plain"
+            }
+          ]
+        },
+        "sdk": [
+          [
+            "fetchArtifact",
+            "businessRule",
+            "00000001-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "getArtifact",
+            "businessRule",
+            "00000001-0000-0000-0000-000000000000"
+          ],
+          [
+            "fetchArtifact",
+            "businessRule",
+            "00000003-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "fetchArtifact",
+            "businessRule",
+            "00000004-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "fetchArtifact",
+            "businessRule",
+            "00000005-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "getArtifact",
+            "businessRule",
+            "00000005-0000-0000-0000-000000000000"
+          ]
+        ],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "rule"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "baseInvalid": {
+        "family": "rule",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "rule/a",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/b",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/c",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/d",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/e",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {},
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "rule"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "silent": {
+        "family": "rule",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "rule/a",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/b",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/c",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/d",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              },
+              {
+                "key": "rule/e",
+                "reason": "the downloaded spec does not validate on its own, so no rule is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {},
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "rule"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "empty": {
+        "family": "rule",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": "x"
+        },
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "rule"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      }
+    },
+    "bpf": {
+      "run": {
+        "family": "bpf",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "bpf/a",
+                "reason": "process flow 00000001-0000-0000-0000-000000000000 is not what its last build proved (bpf-shape-unsupported); build again to prove it"
+              },
+              {
+                "key": "bpf/b",
+                "reason": "the store keeps no original declaration for it; build again to record one"
+              },
+              {
+                "key": "bpf/c",
+                "reason": "process flow 00000003-0000-0000-0000-000000000000 could not be read (Connection reset — été)"
+              },
+              {
+                "key": "bpf/d",
+                "reason": "process flow 00000004-0000-0000-0000-000000000000 could not be read (Not found)"
+              },
+              {
+                "key": "bpf/e",
+                "reason": "the store keeps no settled declaration for it; build again to record one"
+              },
+              {
+                "key": "i/1",
+                "reason": "its stored record is not usable (bad envelope)"
+              },
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": [
+            {
+              "dashboardId": "00000001-0000-0000-0000-000000000000",
+              "name": "plain"
+            }
+          ]
+        },
+        "sdk": [
+          [
+            "fetchArtifact",
+            "bpf",
+            "00000001-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "getArtifact",
+            "bpf",
+            "00000001-0000-0000-0000-000000000000"
+          ],
+          [
+            "fetchArtifact",
+            "bpf",
+            "00000003-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ],
+          [
+            "fetchArtifact",
+            "bpf",
+            "00000004-0000-0000-0000-000000000000",
+            {
+              "overwrite": true
+            }
+          ]
+        ],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "bpf"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": []
+      },
+      "baseInvalid": {
+        "family": "bpf",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "bpf/a",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/b",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/c",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/d",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/e",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {},
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "bpf"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "silent": {
+        "family": "bpf",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "bpf/a",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/b",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/c",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/d",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              },
+              {
+                "key": "bpf/e",
+                "reason": "the downloaded spec does not validate on its own, so no process flow is restored into it"
+              }
+            ]
+          }
+        },
+        "spec": {},
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "bpf"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      },
+      "empty": {
+        "family": "bpf",
+        "answer": {
+          "value": {
+            "restored": [],
+            "stale": [
+              {
+                "key": "p/1",
+                "reason": "its last attempt is not settled (managed-pending); build again to settle it"
+              }
+            ]
+          }
+        },
+        "spec": {
+          "dashboards": "x"
+        },
+        "sdk": [],
+        "reader": [
+          {
+            "args": [
+              {
+                "file": "out/.maker-workspace/store.json",
+                "environment": "https://contoso.crm.dynamics.com",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contoso_sol"
+              },
+              "bpf"
+            ],
+            "bare": true
+          }
+        ],
+        "fragments": null
+      }
+    }
+  },
+  "layers": {
+    "chart.xml.plain": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.entities": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count",
+            "title": "R&D <all>"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.cdata": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unsupported",
+              "reason": "it uses a shape the App Spec cannot declare exactly"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.comments": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unsupported",
+              "reason": "it uses a shape the App Spec cannot declare exactly"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.attributeOrder": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.nonAscii": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count",
+            "title": "Résumé — 日本"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.xml.crlf": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.missingPublished": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.missingPublishedText": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.publishedOtherFault": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.unpublishedCrlf": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.unpublishedComment": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedMissing": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedThrows": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedOtherRow": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedNoXml": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.savedExtraKeys": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/By industry",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "charts": [
+          {
+            "entity": "account",
+            "name": "By industry",
+            "reconcile": "declared",
+            "chartType": "Column",
+            "groupBy": "industrycode",
+            "measure": "count"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "chart.desiredChanged": {
+      "family": "chart",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "chart",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/By industry",
+              "name": "By industry",
+              "code": "changed",
+              "reason": "it was changed since its last build proved it"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "chart",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 59 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueryvisualizations(22222222-2222-4222-8222-222222222222)?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "chart"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.equal": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [
+            {
+              "key": "account/Active accounts",
+              "id": "22222222-2222-4222-8222-222222222222"
+            }
+          ],
+          "omitted": []
+        }
+      },
+      "spec": {
+        "views": [
+          {
+            "entity": "account",
+            "name": "Active accounts",
+            "reconcile": "declared",
+            "columns": [
+              {
+                "name": "name",
+                "width": 300
+              },
+              {
+                "name": "accountnumber",
+                "width": 100
+              }
+            ],
+            "activeOnly": false,
+            "viewId": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "createIdentity": "stable-v1",
+        "minimumPluginVersion": "2.21.0"
+      },
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          null
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.missingPublished": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.unpublishedAttributeOrder": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.unpublishedEntity": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unpublished-changes",
+              "reason": "its saved layer differs from its published layer (a change was saved and not published)"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.publishedFails": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    },
+    "view.missingLayoutxml": {
+      "family": "view",
+      "answer": {
+        "value": {
+          "restored": [],
+          "omitted": [
+            {
+              "kind": "view",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "key": "account/Active accounts",
+              "name": "Active accounts",
+              "code": "unread",
+              "reason": "it could not be read from the service"
+            }
+          ]
+        }
+      },
+      "spec": {},
+      "sdk": [
+        [
+          "fetchArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222",
+          {
+            "overwrite": true
+          }
+        ],
+        [
+          "getArtifact",
+          "view",
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq 33333333-3333-4333-8333-333333333333 and (componenttype eq 26 or componenttype eq 1)",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse",
+          "get",
+          "/savedqueries(22222222-2222-4222-8222-222222222222)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml"
+        ]
+      ],
+      "reader": [
+        {
+          "args": [
+            {
+              "file": "out/.maker-workspace/store.json",
+              "environment": "https://contoso.crm.dynamics.com",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contoso_sol"
+            },
+            "view"
+          ],
+          "bare": true
+        }
+      ],
+      "fragments": null
+    }
+  },
+  "personaProver": {
+    "proved": {
+      "proof": {
+        "value": {
+          "ok": true,
+          "name": "Agent",
+          "persona": {
+            "persona": "Agent",
+            "appAccess": false,
+            "jobs": [
+              {
+                "name": "Privileges read from the environment",
+                "privileges": [
+                  {
+                    "entity": "account",
+                    "access": [
+                      "create",
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "scope": "organization"
+                  }
+                ]
+              }
+            ]
+          },
+          "roleId": "bbbbbbbb-0000-4000-8000-000000000001",
+          "held": {
+            "map": [
+              [
+                "aaaaaaaa-0000-4000-8000-000000000001",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000002",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000003",
+                "Global"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000004",
+                "Global"
+              ]
+            ]
+          }
+        }
+      },
+      "memoised": true,
+      "grantsAccount": {
+        "value": null
+      },
+      "grantsContact": {
+        "value": "its role does not hold prvCreateContact, prvReadContact, prvWriteContact and 1 more at organization scope on the flow's backing table 'contact', which a build would grant"
+      },
+      "grantsUnknown": {
+        "value": "the backing table of the flow is not known"
+      },
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ],
+        [
+          "getEntityPrivileges",
+          "contact"
+        ]
+      ]
+    },
+    "managedRole": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a role named 'Agent' in the root business unit is managed or was not made by a build, and a build refuses to change it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "noRole": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "no role named 'Agent' is in the root business unit"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "twoRoles": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a role named 'Agent' in the root business unit is managed or was not made by a build, and a build refuses to change it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "roleReadFails": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role could not be read (HTTP 503 — été)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ]
+      ]
+    },
+    "noBusinessUnit": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "the root business unit could not be read"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ]
+      ]
+    },
+    "notInSolution": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role is not in solution 'contoso_sol', so a build would add it"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ]
+      ]
+    },
+    "appUnread": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "whether the app is associated with its role could not be read (the association rows: HTTP 500 from /appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ]
+      ]
+    },
+    "appAccess": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a persona read from its role would not rebuild it exactly (a build would add prvReadAppModule at Global)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "appmodule"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ]
+      ]
+    },
+    "unmappedPrivilege": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "its role holds 1 privilege(s) no table carries (prvExportToExcel); a persona declares table privileges only, so a build would remove them"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "queryRecords",
+          "privilege",
+          {
+            "select": [
+              "privilegeid",
+              "name"
+            ],
+            "filter": "privilegeid eq aaaaaaaa-0000-4000-8000-000000000099"
+          }
+        ]
+      ]
+    },
+    "badDepth": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "a privilege row of its role could not be read"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ]
+      ]
+    },
+    "localDepth": {
+      "proof": {
+        "value": {
+          "ok": true,
+          "name": "Agent",
+          "persona": {
+            "persona": "Agent",
+            "appAccess": false,
+            "jobs": [
+              {
+                "name": "Privileges read from the environment",
+                "privileges": [
+                  {
+                    "entity": "account",
+                    "access": [
+                      "create"
+                    ],
+                    "scope": "user"
+                  },
+                  {
+                    "entity": "account",
+                    "access": [
+                      "read"
+                    ],
+                    "scope": "parentChild"
+                  }
+                ]
+              }
+            ]
+          },
+          "roleId": "bbbbbbbb-0000-4000-8000-000000000001",
+          "held": {
+            "map": [
+              [
+                "aaaaaaaa-0000-4000-8000-000000000001",
+                "Basic"
+              ],
+              [
+                "aaaaaaaa-0000-4000-8000-000000000002",
+                "Deep"
+              ]
+            ]
+          }
+        }
+      },
+      "memoised": true,
+      "grantsAccount": {
+        "value": "its role does not hold prvCreateAccount, prvReadAccount, prvWriteAccount and 1 more at organization scope on the flow's backing table 'account', which a build would grant"
+      },
+      "grantsContact": {
+        "value": "its role does not hold prvCreateContact, prvReadContact, prvWriteContact and 1 more at organization scope on the flow's backing table 'contact', which a build would grant"
+      },
+      "grantsUnknown": {
+        "value": "the backing table of the flow is not known"
+      },
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ],
+        [
+          "getEntityPrivileges",
+          "contact"
+        ]
+      ]
+    },
+    "tablesCut": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "which table each privilege of its role belongs to could not be read (the answer says more tables exist)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ]
+      ]
+    },
+    "tablePrivsFail": {
+      "proof": {
+        "value": {
+          "ok": false,
+          "why": "the privileges of table 'account' could not be read (no privileges were answered)"
+        }
+      },
+      "memoised": true,
+      "grantsAccount": null,
+      "grantsContact": null,
+      "grantsUnknown": null,
+      "calls": [
+        [
+          "queryRecords",
+          "businessunit",
+          {
+            "select": [
+              "businessunitid"
+            ],
+            "filter": "_parentbusinessunitid_value eq null",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "role",
+          {
+            "select": [
+              "roleid",
+              "name",
+              "description",
+              "ismanaged"
+            ],
+            "filter": "name eq 'Agent' and _businessunitid_value eq cccccccc-0000-4000-8000-000000000001",
+            "top": 5
+          }
+        ],
+        [
+          "queryRecords",
+          "solution",
+          {
+            "select": [
+              "solutionid"
+            ],
+            "filter": "uniquename eq 'contoso_sol'",
+            "top": 1
+          }
+        ],
+        [
+          "queryRecords",
+          "solutioncomponent",
+          {
+            "select": [
+              "objectid",
+              "componenttype",
+              "rootcomponentbehavior"
+            ],
+            "filter": "_solutionid_value eq dddddddd-0000-4000-8000-000000000001 and (componenttype eq 20)",
+            "paginate": true
+          }
+        ],
+        [
+          "queryRecords",
+          "appmodule",
+          {
+            "select": [
+              "appmoduleid"
+            ],
+            "filter": "uniquename eq 'contoso_app'",
+            "top": 1
+          }
+        ],
+        [
+          "dataverse.get",
+          "/appmodules(eeeeeeee-0000-4000-8000-000000000001)/appmoduleroles_association?$select=roleid"
+        ],
+        [
+          "queryRecords",
+          "roleprivileges",
+          {
+            "select": [
+              "privilegeid",
+              "privilegedepthmask"
+            ],
+            "filter": "roleid eq bbbbbbbb-0000-4000-8000-000000000001",
+            "paginate": true
+          }
+        ],
+        [
+          "dataverse.get",
+          "/EntityDefinitions?$select=LogicalName,Privileges"
+        ],
+        [
+          "getEntityPrivileges",
+          "account"
+        ]
+      ]
+    }
+  },
+  "storeFile": {
+    "notString": {
+      "threw": {
+        "message": "--managed-manifest needs the path of the managed binding store file",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "notStoreEnv": {
+      "threw": {
+        "message": "no managed binding store is kept for not a url",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "noApp": {
+      "threw": {
+        "message": "the app and its solution must be known to read its managed binding store",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "wrongName": {
+      "threw": {
+        "message": "other.json is not the managed binding store of app contoso_app in solution contoso_sol on this environment (that file is named managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json, in the build's .maker-workspace folder)",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "absent": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json was not found",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "absentUpper": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/MANAGED-BINDINGS.1AA567FB57AE9BD14F663062ACF1FFE6563E7F120B095FE55FAE4604B4514D42.JSON was not found",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "garbage": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json could not be read: the managed binding store is not valid JSON (Unexpected token 'o', \"not json\" is not valid JSON)",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "garbageVerify": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "crlf": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json could not be read: the managed binding store: has an unexpected key \"a\"",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "crlfVerify": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "bom": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json could not be read: the managed binding store: has schema version undefined, not 1 or 2",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "bomVerify": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "empty": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json could not be read: the managed binding store is not valid JSON (Unexpected end of JSON input)",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "emptyVerify": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "verifyAbsent": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "verifyNotStoreEnv": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "verifyNoArgs": {
+      "value": {
+        "revision": 0,
+        "groups": [],
+        "pending": [],
+        "invalid": []
+      }
+    },
+    "formRestoreAbsent": {
+      "threw": {
+        "message": "the managed binding store <tmp>/ws/.maker-workspace/managed-bindings.1aa567fb57ae9bd14f663062acf1ffe6563e7f120b095fe55fae4604b4514d42.json was not found",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "formRestoreBadArgs": {
+      "threw": {
+        "message": "--managed-manifest needs the path of the managed binding store file",
+        "code": "managed-manifest-unusable"
+      }
+    },
+    "readLiveForm": {
+      "value": [
+        {
+          "tabs": []
+        },
+        null
+      ]
+    }
+  },
+  "settleFragments": {
+    "none": {
+      "value": null
+    },
+    "noneFiles": null,
+    "noOptions": {
+      "value": null
+    },
+    "noOptionsFiles": null,
+    "first": {
+      "value": {
+        "file": "<tmp>/frag-a/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "firstCalls": [
+      [
+        "lstatSync",
+        ".maker-workspace"
+      ],
+      [
+        "mkdirSync",
+        ".maker-workspace",
+        {
+          "recursive": true
+        }
+      ],
+      [
+        "lstatSync",
+        ".maker-workspace"
+      ],
+      [
+        "lstatSync",
+        ".maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json"
+      ],
+      [
+        "openSync",
+        ".maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json",
+        "wx"
+      ],
+      [
+        "fstatSync",
+        "number",
+        {
+          "bigint": true
+        }
+      ],
+      [
+        "lstatSync",
+        ".maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json",
+        {
+          "bigint": true
+        }
+      ],
+      [
+        "writeFileSync",
+        "number",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ],
+      [
+        "fsyncSync",
+        "number"
+      ],
+      [
+        "closeSync",
+        "number"
+      ]
+    ],
+    "firstFiles": [
+      [
+        "managed-fragments-20261103T171412Z-3fa9c2.json",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ]
+    ],
+    "second": {
+      "value": {
+        "file": "<tmp>/frag-a/.maker-workspace/managed-fragments-20261103T171412Z-abcdef.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "secondFiles": [
+      [
+        "managed-fragments-20261103T171412Z-3fa9c2.json",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ],
+      [
+        "managed-fragments-20261103T171412Z-abcdef.json",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ]
+    ],
+    "allTaken": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/frag-a/.maker-workspace (every name tried (8) was taken). No other output was written.",
+        "code": "managed-fragments-unwritable"
+      }
+    },
+    "allTakenFiles": [
+      [
+        "managed-fragments-20261103T171412Z-3fa9c2.json",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ],
+      [
+        "managed-fragments-20261103T171412Z-abcdef.json",
+        "{\n  \"kind\": \"model-apps.managed-download-fragments\",\n  \"formatVersion\": 1,\n  \"app\": \"contoso_app\",\n  \"note\": \"Managed items the download proved but left out of app-spec.json for what it could not bring. Add each /\"paste/\" entry to the same array in app-spec.json, together with what its /\"needs/\" lists (from the spec it was built from), then build.\",\n  \"items\": [\n    {\n      \"family\": \"form\",\n      \"key\": \"k\",\n      \"reason\": \"r\",\n      \"needs\": [\n        {\n          \"webResource\": \"x_/a.js\"\n        }\n      ],\n      \"paste\": {\n        \"forms\": [\n          {\n            \"name\": \"F\"\n          }\n        ]\n      }\n    }\n  ]\n}\n"
+      ]
+    ],
+    "workspaceIsFile": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/frag-b/.maker-workspace (refusing to use <tmp>/frag-b/.maker-workspace as an output directory: it is not a directory). No other output was written.",
+        "code": "managed-fragments-unwritable"
+      }
+    },
+    "workspaceIsFileFiles": null,
+    "defaults": {
+      "value": {
+        "file": "<tmp>/frag-c/.maker-workspace/managed-fragments-20270201T080910Z-0abcde.json",
+        "keys": [
+          {
+            "family": "form",
+            "key": "k"
+          }
+        ]
+      }
+    },
+    "defaultsRandom": [
+      3
+    ],
+    "defaultsFiles": [
+      "managed-fragments-20270201T080910Z-0abcde.json"
+    ],
+    "partial": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/frag-d/.maker-workspace (disk full). A partial file was left at <tmp>/frag-d/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json; delete it. No other output was written.",
+        "code": "managed-fragments-unwritable"
+      }
+    },
+    "moved": {
+      "threw": {
+        "message": "the managed fragments file could not be made at <tmp>/frag-e/.maker-workspace/managed-fragments-20261103T171412Z-3fa9c2.json: a link or another file took the name while it was made, so nothing was written to it (if it was a link, an empty file may have been made where it points). No other output was written.",
+        "code": "managed-fragments-unwritable"
+      }
+    },
+    "openFails": {
+      "threw": {
+        "message": "the managed fragments file could not be written in <tmp>/frag-f/.maker-workspace (access denied). No other output was written.",
+        "code": "managed-fragments-unwritable"
+      }
+    }
+  }
+}

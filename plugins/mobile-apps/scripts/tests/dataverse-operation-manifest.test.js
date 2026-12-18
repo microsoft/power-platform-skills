@@ -16,9 +16,12 @@ const {
   rollForwardPublishCheckpoint,
   sha256,
   stableJson,
+  validateContract,
   validateManifest,
 } = require('../build-dataverse-operation-manifest');
 const { operationFingerprint } = require('../dataverse-request');
+const { createSkillDataModelFirst, createSkillWorkflow } = require('./helpers/create-skill');
+const { loadDetailedEntity } = require('../create-dataverse-snapshot');
 
 const NOW = '2026-08-19T00:00:00.000Z';
 const SNAPSHOT_AT = '2026-08-18T23:55:00.000Z';
@@ -495,6 +498,51 @@ function fullyAppliedSnapshot() {
     proposedCollisions: ['cr1_category', 'cr1_item'],
     exactUnavailable: ['cr1_deferred'],
   });
+}
+
+async function systemUserDetail(sourceEvidence = { SourceType: null }, attributeOverrides = {}) {
+  const attributes = ['systemuserid', 'azureactivedirectoryobjectid'].map((logicalName) => ({
+    LogicalName: logicalName,
+    SchemaName: logicalName,
+    AttributeType: 'Uniqueidentifier',
+    AttributeTypeName: { Value: 'UniqueidentifierType' },
+    RequiredLevel: { Value: logicalName === 'systemuserid' ? 'SystemRequired' : 'None' },
+    IsPrimaryId: logicalName === 'systemuserid',
+    ...sourceEvidence,
+    ...attributeOverrides,
+  }));
+  return loadDetailedEntity(async (method, apiPath) => {
+    assert.equal(method, 'GET');
+    return {
+      status: 200,
+      data: { value: apiPath.includes('/Attributes?$select=') ? attributes : [] },
+    };
+  }, {
+    LogicalName: 'systemuser',
+    SchemaName: 'SystemUser',
+    EntitySetName: 'systemusers',
+    PrimaryIdAttribute: 'systemuserid',
+    PrimaryNameAttribute: 'fullname',
+    OwnershipType: 'BusinessOwned',
+    IsCustomEntity: false,
+    IsCustomizable: { Value: true },
+    CanCreateAttributes: { Value: true },
+    CanBePrimaryEntityInRelationship: { Value: true },
+    CanBeRelatedEntityInRelationship: { Value: true },
+  });
+}
+
+function systemUserContract(type = 'uniqueidentifier') {
+  return {
+    schemaVersion: 1,
+    publisherPrefix: 'cr1',
+    tables: [
+      contractTable('systemuser', 'reuse', 0, [
+        contractColumn('systemuserid', type, 'reuse', { requiredLevel: 'SystemRequired' }),
+        contractColumn('azureactivedirectoryobjectid', type, 'reuse'),
+      ], { ownershipType: 'BusinessOwned' }),
+    ],
+  };
 }
 
 test('manifest output is deterministic with complete coverage and dependency order', () => {
@@ -1317,6 +1365,200 @@ test('semantic validation rejects recomputed-hash tampering across executable co
   }
 });
 
+test('ordinary type aliases use the same validated creation payloads', () => {
+  for (const [canonical, alias] of [
+    ['string', 'text'],
+    ['memo', 'multiline'],
+    ['integer', 'whole number'],
+    ['double', 'float'],
+    ['money', 'currency'],
+    ['choice', 'picklist'],
+    ['choice', 'Pick List'],
+  ]) {
+    const phases = (type) => {
+      const contract = {
+        schemaVersion: 1, publisherPrefix: 'cr1',
+        tables: [contractTable('cr1_item', 'create', 0, [
+          contractColumn('cr1_name', 'string', 'create', { primaryName: true }),
+          contractColumn('cr1_value', type, 'create', canonical === 'choice'
+            ? { options: [{ value: 1, label: 'Open' }, { value: 2, label: 'Closed' }] }
+            : {}),
+        ])],
+      };
+      const manifest = buildManifest(buildInputs(contract, snapshot({ proposedMissing: ['cr1_item'] })));
+      assert.equal(manifest.executable, true, type);
+      return manifest.execution.phases;
+    };
+    assert.deepEqual(phases(alias), phases(canonical), alias);
+  }
+});
+
+test('picklist aliases require and verify the same options as choice', () => {
+  const options = [{ value: 1, label: 'Open' }, { value: 2, label: 'Closed' }];
+  for (const type of ['choice', 'picklist', 'Pick List']) {
+    const contract = {
+      schemaVersion: 1, publisherPrefix: 'cr1',
+      tables: [contractTable('cr1_item', 'reuse', 0, [
+        contractColumn('cr1_status', type, 'reuse', { options }),
+      ])],
+    };
+    for (const { choices, liveType = 'Picklist', expected } of [
+      { choices: options, expected: true },
+      { choices: [...options, { value: 3, label: 'Archived' }], expected: true },
+      { choices: [], expected: false },
+      { choices: [options[0]], expected: false },
+      { choices: [options[0], { value: 2, label: 'Renamed' }], expected: false },
+      { choices: options, liveType: 'State', expected: false },
+      { choices: options, liveType: 'Status', expected: false },
+    ]) {
+      const manifest = buildManifest(buildInputs(contract, snapshot({
+        tables: [table('cr1_item', [column('cr1_status', liveType, { choices })])],
+      })));
+      assert.equal(manifest.executable, expected, `${type}: ${liveType} ${JSON.stringify(choices)}`);
+      assert.equal(manifest.summary.metadataOperationCount, 0);
+    }
+    for (const invalidOptions of [undefined, [], [options[0], options[0]]]) {
+      const invalid = structuredClone(contract);
+      invalid.tables[0].columns[0].options = invalidOptions;
+      const validation = validateContract(invalid);
+      assert.equal(validation.valid, false, `${type}: ${JSON.stringify(invalidOptions)}`);
+      assert.match(validation.errors.join('; '), /options.*non-empty|duplicated/);
+    }
+  }
+});
+
+async function computedColumnDetail(typedEvidence, commonEvidence = {}) {
+  return loadDetailedEntity(async (method, apiPath) => {
+    assert.equal(method, 'GET');
+    if (apiPath.includes('/Attributes?$select=')) {
+      return { status: 200, data: { value: [{
+        MetadataId: 'computed-id', LogicalName: 'cr1_total', SchemaName: 'cr1_total',
+        AttributeType: 'Decimal', AttributeTypeName: { Value: 'DecimalType' },
+        RequiredLevel: { Value: 'None' }, SourceType: 1,
+        ...commonEvidence,
+      }] } };
+    }
+    if (apiPath.includes('/Attributes(computed-id)')) {
+      return { status: 200, data: JSON.parse(JSON.stringify({
+        LogicalName: 'cr1_total', SourceType: 1,
+        FormulaDefinition: 'cr1_amount * 2', ...typedEvidence,
+      })) };
+    }
+    return { status: 200, data: { value: [] } };
+  }, {
+    LogicalName: 'cr1_order', SchemaName: 'cr1_order', EntitySetName: 'cr1_orders',
+    PrimaryIdAttribute: 'cr1_orderid', PrimaryNameAttribute: 'cr1_name',
+    OwnershipType: 'UserOwned', IsCustomEntity: true,
+    IsCustomizable: { Value: true }, CanCreateAttributes: { Value: true },
+  });
+}
+
+function computedColumnContract(sourceTypeMask) {
+  return {
+    schemaVersion: 1, publisherPrefix: 'cr1',
+    tables: [contractTable('cr1_order', 'reuse', 0, [
+      contractColumn('cr1_total', 'computed', 'reuse', {
+        attributeType: 'Decimal', sourceType: 1, sourceTypeMask,
+        formulaDefinition: 'cr1_amount * 2',
+      }),
+    ])],
+  };
+}
+
+test('computed reuse uses verified typed metadata rather than an absent common mask', async () => {
+  for (const mask of [0, 4, '4']) {
+    const live = await computedColumnDetail({ SourceTypeMask: mask });
+    assert.equal(live.columns[0].sourceTypeMask, null);
+    assert.equal(live.columns[0].computed.metadataStatus, 'available');
+    const manifest = buildManifest(buildInputs(computedColumnContract(Number(mask)), snapshot({
+      tables: [live],
+    })));
+    assert.equal(manifest.executable, true, `mask ${mask}`);
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+  }
+});
+
+test('computed reuse cannot replace explicit typed nulls with common attribute evidence', async () => {
+  for (const { typed, common, sourceType, sourceTypeMask } of [
+    { typed: { SourceType: null, SourceTypeMask: 4 }, sourceType: null, sourceTypeMask: 4 },
+    { typed: { SourceTypeMask: null }, common: { SourceTypeMask: 4 }, sourceType: 1, sourceTypeMask: null },
+  ]) {
+    const live = await computedColumnDetail(typed, common);
+    const inputs = buildInputs(computedColumnContract(4), snapshot({ tables: [live] }));
+    const manifest = buildManifest(inputs);
+    assert.equal(manifest.executable, false, JSON.stringify(typed));
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+    const computed = live.columns[0].computed;
+    assert.equal(computed.sourceType, sourceType);
+    assert.equal(computed.sourceTypeMask, sourceTypeMask);
+    assert.equal(computed.metadataStatus, 'unavailable');
+    assert.equal(
+      manifest.decisions.find((decision) => decision.itemType === 'column').verificationStatus,
+      'conflict',
+    );
+    assert.equal(validateManifest(manifest, { ...inputs, requireExecutable: true }).valid, false);
+  }
+});
+
+test('computed reuse retains common evidence fallback only for absent typed properties', async () => {
+  for (const { typed, common } of [
+    { typed: { SourceType: undefined, SourceTypeMask: 4 } },
+    { typed: { SourceTypeMask: undefined }, common: { SourceTypeMask: 4 } },
+  ]) {
+    const live = await computedColumnDetail(typed, common);
+    assert.equal(live.columns[0].computed.metadataStatus, 'available');
+    assert.equal(live.columns[0].computed.sourceType, 1);
+    assert.equal(live.columns[0].computed.sourceTypeMask, 4);
+    const inputs = buildInputs(computedColumnContract(4), snapshot({ tables: [live] }));
+    const manifest = buildManifest(inputs);
+    assert.equal(manifest.executable, true);
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+    const validation = validateManifest(manifest, { ...inputs, requireExecutable: true });
+    assert.equal(validation.valid, true, validation.errors.join('; '));
+  }
+});
+
+test('computed reuse rejects malformed expected source types and masks without coercion', async () => {
+  for (const { field, mask, values } of [
+    { field: 'sourceType', mask: 4, values: ['1', [1], true, null, undefined, '', false, [], {}, 1.5] },
+    { field: 'sourceTypeMask', mask: 4, values: [[4], '4'] },
+    { field: 'sourceTypeMask', mask: 0, values: [null, undefined, '', '0', false, [], {}, 0.5, -1] },
+  ]) {
+    const live = await computedColumnDetail({ SourceTypeMask: mask });
+    for (const value of values) {
+      const contract = computedColumnContract(mask);
+      contract.tables[0].columns[0][field] = value;
+      const inputs = buildInputs(contract, snapshot({ tables: [live] }));
+      const manifest = buildManifest(inputs);
+      const label = `${field}=${JSON.stringify(value)}`;
+      assert.equal(manifest.executable, false, label);
+      assert.equal(manifest.summary.metadataOperationCount, 0, label);
+      assert.equal(
+        manifest.decisions.find((decision) => decision.itemType === 'column').verificationStatus,
+        'conflict',
+        label,
+      );
+      assert.equal(validateManifest(manifest, { ...inputs, requireExecutable: true }).valid, false, label);
+    }
+  }
+});
+
+test('computed reuse rejects unavailable or malformed typed evidence after fresh reconciliation', async () => {
+  for (const typedEvidence of [
+    {},
+    ...[null, '', false, true, [], {}, -64, 32].map((SourceTypeMask) => ({ SourceTypeMask })),
+    { SourceType: 2, SourceTypeMask: 0 },
+    { SourceTypeMask: 0, FormulaDefinition: 'cr1_amount + 2' },
+  ]) {
+    const manifest = buildManifest(buildInputs(computedColumnContract(0), snapshot({
+      tables: [await computedColumnDetail(typedEvidence)],
+    })));
+    assert.equal(manifest.executable, false, JSON.stringify(typedEvidence));
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+    assert.equal(manifest.decisions.find((decision) => decision.itemType === 'column').verificationStatus, 'conflict');
+  }
+});
+
 test('ordinary-column reuse requires complete compatible behavior evidence', () => {
   const contract = {
     schemaVersion: 1,
@@ -1366,6 +1608,122 @@ test('ordinary-column reuse requires complete compatible behavior evidence', () 
       manifest.decisions.find((item) => item.itemType === 'column').verificationStatus,
       'unverified',
     );
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+  }
+});
+
+test('standard GUID columns verify reuse without blocking 14 dependent relationships', async () => {
+  const contract = systemUserContract();
+  const relationships = Array.from({ length: 14 }, (_, index) => ({
+    kind: 'many-to-one',
+    schemaName: `cr1_item_user${index}`,
+    plannedDecision: 'reuse',
+    parentTable: 'systemuser',
+    childTable: 'cr1_item',
+    lookup: {
+      logicalName: `cr1_user${index}id`,
+      schemaName: `cr1_user${index}id`,
+      displayName: `User ${index}`,
+      requiredLevel: 'None',
+    },
+  }));
+  contract.tables.push(contractTable('cr1_item', 'reuse', 1, [
+    contractColumn('cr1_name', 'string', 'reuse', { primaryName: true }),
+    ...relationships.map((relationship) => contractColumn(
+      relationship.lookup.logicalName,
+      'lookup',
+      'reuse',
+      { lookupTarget: 'systemuser' },
+    )),
+  ], { relationships }));
+  const item = table('cr1_item', [
+    column('cr1_name', 'String', { primaryName: true }),
+    ...relationships.map((relationship) => column(relationship.lookup.logicalName, 'Lookup', {
+      lookupTargets: ['systemuser'],
+    })),
+  ], {
+    manyToOneRelationships: relationships.map((relationship) => ({
+      schemaName: relationship.schemaName,
+      lookupColumn: relationship.lookup.logicalName,
+      targetTable: 'systemuser',
+      targetColumn: 'systemuserid',
+      cascadeConfiguration: {
+        Assign: 'NoCascade',
+        Delete: 'RemoveLink',
+        Merge: 'NoCascade',
+        Reparent: 'NoCascade',
+        Share: 'NoCascade',
+        Unshare: 'NoCascade',
+        RollupView: 'NoCascade',
+      },
+    })),
+  });
+  const inputs = buildInputs(contract, snapshot({
+    tables: [await systemUserDetail(), item],
+  }));
+  const manifest = buildManifest(inputs);
+
+  assert.equal(manifest.executable, true, JSON.stringify(manifest.summary));
+  assert.equal(manifest.decisions.filter((decision) => decision.itemType === 'relationship').length, 14);
+  assert.ok(manifest.decisions.every((decision) => (
+    decision.decision === 'reuse'
+    && decision.verificationStatus === 'verified'
+    && decision.operation === 'none'
+  )));
+  assert.equal(manifest.summary.metadataOperationCount, 0);
+  const validation = validateManifest(manifest, { ...inputs, requireExecutable: true });
+  assert.equal(validation.valid, true, validation.errors.join('; '));
+});
+
+test('GUID plan spellings accept explicit null or zero SourceType from raw metadata', async () => {
+  for (const sourceType of [null, 0]) {
+    const user = await systemUserDetail({ SourceType: sourceType });
+    for (const type of ['uniqueidentifier', 'Uniqueidentifier', 'UNIQUEIDENTIFIER', 'Unique identifier']) {
+      const manifest = buildManifest(buildInputs(systemUserContract(type), snapshot({ tables: [user] })));
+      assert.equal(manifest.executable, true, `${type}, SourceType=${sourceType}`);
+      assert.equal(manifest.summary.metadataOperationCount, 0);
+    }
+  }
+});
+
+test('GUID reuse blocks missing or malformed raw SourceType instead of treating it as null', async () => {
+  const sourceEvidence = [
+    {},
+    ...[undefined, '', '0', 'invalid', false, true, {}, [], 0.5]
+      .map((SourceType) => ({ SourceType })),
+  ];
+  for (const evidence of sourceEvidence) {
+    const manifest = buildManifest(buildInputs(systemUserContract(), snapshot({
+      tables: [await systemUserDetail(evidence)],
+    })));
+    assert.equal(manifest.executable, false, JSON.stringify(evidence));
+    for (const decision of manifest.decisions.filter((item) => item.itemType === 'column')) {
+      assert.equal(decision.verificationStatus, 'unverified');
+      assert.match(decision.reason, /SourceType evidence is missing/);
+    }
+    assert.equal(manifest.summary.metadataOperationCount, 0);
+  }
+});
+
+test('GUID reuse still rejects specialized source types and incompatible column metadata', async () => {
+  const cases = [
+    ...[1, 2, 3, 4].map((SourceType) => ({
+      sourceEvidence: { SourceType },
+      reason: /ordinary column has SourceType/,
+    })),
+    { attributeOverrides: { AttributeType: 'String' }, reason: /type mismatch/ },
+    { attributeOverrides: { AttributeTypeName: { Value: 'StringType' } }, reason: /type-name mismatch/ },
+    { attributeOverrides: { AttributeTypeName: undefined }, reason: /type-name evidence is missing/ },
+    { attributeOverrides: { RequiredLevel: undefined }, reason: /RequiredLevel evidence is missing/ },
+  ];
+  for (const { sourceEvidence, attributeOverrides, reason } of cases) {
+    const manifest = buildManifest(buildInputs(systemUserContract(), snapshot({
+      tables: [await systemUserDetail(sourceEvidence, attributeOverrides)],
+    })));
+    assert.equal(manifest.executable, false);
+    assert.ok(manifest.decisions
+      .filter((decision) => decision.itemType === 'column')
+      .every((decision) => decision.verificationStatus !== 'verified' && reason.test(decision.reason)));
     assert.equal(manifest.summary.metadataOperationCount, 0);
   }
 });
@@ -1624,37 +1982,39 @@ test('supplied fast-path failures fail closed while absent handoffs retain Step 
     /structured schema[\s\S]*regenerate the complete aliases[\s\S]*service-required names/,
   );
   assert.match(skill, /--approval-receipt <working_dir>\/\.tmp\/mobile-plan-status\.json/);
-  const createSkill = fs.readFileSync(path.join(
-    __dirname,
-    '../../skills/create-mobile-app/SKILL.md',
-  ), 'utf8');
-  assert.match(
-    createSkill,
-    /foreground planning snapshot[\s\S]*never authorizes a write/,
-  );
-  assert.match(createSkill, /--reconcile-exact/);
-  assert.match(
-    createSkill,
-    /one fresh bounded reconciliation[\s\S]*ordinary typed columns[\s\S]*relationships[\s\S]*alternate keys/,
-  );
-  assert.match(createSkill, /--bind-plan "\$SCHEMA_CONTRACT"/);
-  assert.match(createSkill, /--approval-receipt "\$APPROVAL_RECEIPT"/);
-  assert.match(
-    createSkill,
-    /receipt is missing, STOP as `BLOCKED`[\s\S]*must not synthesize it/,
-  );
-  const planner = fs.readFileSync(path.join(
-    __dirname,
-    '../../agents/native-app-planner.md',
-  ), 'utf8');
-  assert.match(
-    planner,
-    /Approved:[\s\S]*mobile-plan-status\.json[\s\S]*dataModel.*approval record/,
-  );
-  assert.match(
-    planner,
-    /Do not call the manifest builder to create or restamp this receipt/,
-  );
+  // Each build order owns its planner; both must hand the receipt through unchanged.
+  for (const [createSkill, plannerFile] of [
+    [createSkillWorkflow(), 'architecture-planner.md'],
+    [createSkillDataModelFirst(), 'native-app-planner.md'],
+  ]) {
+    assert.match(
+      createSkill,
+      /foreground planning snapshot[\s\S]*never authorizes a write/,
+    );
+    assert.match(createSkill, /--reconcile-exact/);
+    assert.match(
+      createSkill,
+      /one fresh bounded reconciliation[\s\S]*ordinary typed columns[\s\S]*relationships[\s\S]*alternate keys/,
+    );
+    assert.match(createSkill, /--bind-plan "\$SCHEMA_CONTRACT"/);
+    assert.match(createSkill, /--approval-receipt "\$APPROVAL_RECEIPT"/);
+    assert.match(
+      createSkill,
+      /receipt is missing, STOP as `BLOCKED`[\s\S]*must not synthesize it/,
+    );
+    const planner = fs.readFileSync(path.join(
+      __dirname,
+      `../../agents/${plannerFile}`,
+    ), 'utf8');
+    assert.match(
+      planner,
+      /Approved:[\s\S]*mobile-plan-status\.json[\s\S]*dataModel.*approval record/,
+    );
+    assert.match(
+      planner,
+      /Do not call the manifest builder to create or restamp this receipt/,
+    );
+  }
 });
 
 test('publish checkpoint retries PublishXml after schema writes become idempotent', () => {

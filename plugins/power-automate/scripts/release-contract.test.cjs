@@ -18,6 +18,26 @@ test("debug workflows allow bounded action content and describe the public repet
   }
 });
 
+test("backup restores describe the exact target and use the confirmation form as approval", () => {
+  const skill = fs.readFileSync(path.join(root, "skills", "manage-flows", "SKILL.md"), "utf8");
+  assert.ok(skill.includes("inspect the selected snapshot with `get_backup`, and compare it with `get_flow`"));
+  assert.ok(skill.includes("Tell the user the exact flow, environment, backup and resulting change"));
+  assert.ok(skill.includes("its confirmation form is the user's confirmation"));
+  const server = fs.readFileSync(path.join(root, "server", "mcp.mjs"), "utf8");
+  assert.ok(server.includes("DESTRUCTIVE: this overwrites the flow with a backup."));
+  assert.ok(server.includes("the user's confirmation is the form"));
+});
+
+test("diagnosis separates target selection from approval of a repair", () => {
+  for (const name of ["debug-flow", "diagnose-flow"]) {
+    const skill = fs.readFileSync(path.join(root, "skills", name, "SKILL.md"), "utf8");
+    assert.ok(skill.includes('A request to "diagnose and fix" is not approval of an unseen repair.'));
+    assert.ok(skill.includes("until a later user reply approves"));
+    assert.ok(skill.includes("does not approve a repair that has not yet been shown."));
+    assert.match(skill, /current trigger\s+schema and recorded inputs/);
+  }
+});
+
 test("the telemetry guide is portable in a plugin-only installation", () => {
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   assert.ok(readme.includes("(references/telemetry.md)"));

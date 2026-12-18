@@ -52,7 +52,7 @@ services, server schema/data, or the live plan before its owning approval.
 ## 2. Obtain the canonical compact evidence
 
 Read and execute only
-[Foreground Dataverse planning snapshot and evidence](../../skills/create-mobile-app/SKILL.md#foreground-dataverse-planning-snapshot-and-evidence),
+[Foreground Dataverse planning snapshot and evidence](../../skills/create-mobile-app/references/make-it-real.md#foreground-dataverse-planning-snapshot-and-evidence),
 ending before **Planner completion dispatch**. This is the shared helper recipe,
 not permission to run the create wizard, its planner, scaffolding, or gates.
 Bind its inputs as follows:
@@ -80,6 +80,15 @@ The outputs are the owner's absolute `SNAPSHOT_PATH` and
 snapshot with `render-dataverse-architect-evidence.js --validate-only` as the
 recipe requires. Never dispatch on failed/stale output. Agents read only the
 compact sidecar; the full snapshot is an opaque validator input.
+
+For existing GUID columns, use `uniqueidentifier` in the approved contract.
+The verifier maps it to Dataverse's `Uniqueidentifier` / `UniqueidentifierType`;
+standard `systemuser` GUID columns can remain `reuse`, without aliases or schema
+writes. An explicitly present `SourceType: null` is valid for these columns
+because they cannot be specialized ([SourceType metadata](https://learn.microsoft.com/en-us/dotnet/api/microsoft.xrm.sdk.metadata.attributemetadata.sourcetype)).
+Missing or malformed `SourceType` is not that evidence and must remain unverified.
+After updating a verifier, regenerate the bounded execution-reconciliation
+snapshot; do not repair cached metadata by inserting nulls or changing types.
 
 ## 3. Produce a proposal on every path
 
@@ -140,7 +149,7 @@ at the owner's existing approval gate. Surface `Adapt`/`Defer` and other
 concerns there; a deferred required dependency cannot be described as complete.
 
 Handle structured signals before generic agent retry limits, using
-[Dataverse planning recovery](../../skills/create-mobile-app/SKILL.md#dataverse-planning-recovery):
+[Dataverse planning recovery](../../skills/create-mobile-app/references/make-it-real.md#dataverse-planning-recovery):
 
 | Result | Owner action |
 |---|---|
@@ -196,3 +205,23 @@ Keep both upstream publish/cache-invalidation recovery paths intact. Successful
 publication plus failed cache cleanup is unfinished work, not permission to
 replay writes. Preserve pending offline-retirement outcomes independently of
 addition checks; this workflow never authorizes profile deletion.
+
+### Preserve typed compatibility evidence
+
+Use `choice` for Picklist columns. The `picklist` alias follows the same option
+validation, live value/label comparison, and creation payload; it cannot bypass
+those checks or accept State/Status metadata as a generic choice.
+
+Computed reuse requires available typed metadata, including the exact source
+type, non-negative integer source-type mask, and formula definition. Use the
+snapshot's `computed` evidence, not an absent mask on the common attribute row.
+Preserve `sourceType` and `sourceTypeMask` from the approved contract without
+numeric coercion; arrays such as `[4]` and numeric strings are not integer
+contract evidence, even when their converted value would match live metadata.
+The normalized derived-metadata verifier rejects undefined, blank, Boolean, and
+array values rather than coercing them to zero. An explicitly reported null
+`SourceType` remains distinct from missing evidence; a null `SourceTypeMask`
+cannot prove a computed column's mask.
+An explicitly returned null in a computed column's typed response makes that
+metadata unavailable. Only an absent typed property may fall back to common
+attribute evidence; never fill an explicit typed null from the common row.

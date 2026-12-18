@@ -1,0 +1,3925 @@
+{
+ "outcome": [
+  [
+   "namespaced 0 hangup sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "namespaced 0 timeout sent=false",
+   null
+  ],
+  [
+   "namespaced 0 timedOutWords sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "namespaced 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "namespaced 0 refused sent=false",
+   null
+  ],
+  [
+   "namespaced 0 tls sent=false",
+   null
+  ],
+  [
+   "namespaced 0 unnamed sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 cutOff sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 begunDns sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 notSent sent=false",
+   null
+  ],
+  [
+   "namespaced 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "namespaced 400 sent=false",
+   null
+  ],
+  [
+   "namespaced 401 sent=false",
+   null
+  ],
+  [
+   "namespaced 403 sent=false",
+   null
+  ],
+  [
+   "namespaced 404 sent=false",
+   null
+  ],
+  [
+   "namespaced 408 sent=false",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "namespaced 409 sent=false",
+   null
+  ],
+  [
+   "namespaced 412 sent=false",
+   null
+  ],
+  [
+   "namespaced 425 sent=false",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "namespaced 500 sent=false",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "namespaced 502 sent=false",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "namespaced 503 sent=false",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "namespaced 504 sent=false",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "namespaced 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "namespaced 429 protection history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 protection history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "namespaced 0 timeout sent=true",
+   null
+  ],
+  [
+   "namespaced 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 dnsAgain sent=true",
+   null
+  ],
+  [
+   "namespaced 0 dnsNotFound sent=true",
+   null
+  ],
+  [
+   "namespaced 0 refused sent=true",
+   null
+  ],
+  [
+   "namespaced 0 tls sent=true",
+   null
+  ],
+  [
+   "namespaced 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "namespaced 0 notSent sent=true",
+   null
+  ],
+  [
+   "namespaced 0 notSentUnnamed sent=true",
+   null
+  ],
+  [
+   "namespaced 400 sent=true",
+   null
+  ],
+  [
+   "namespaced 401 sent=true",
+   null
+  ],
+  [
+   "namespaced 403 sent=true",
+   null
+  ],
+  [
+   "namespaced 404 sent=true",
+   null
+  ],
+  [
+   "namespaced 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "namespaced 409 sent=true",
+   null
+  ],
+  [
+   "namespaced 412 sent=true",
+   null
+  ],
+  [
+   "namespaced 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "namespaced 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "namespaced 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "namespaced 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "namespaced 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "namespaced 429 protection history=false sent=true",
+   null
+  ],
+  [
+   "namespaced 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "namespaced 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 0 hangup sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "bare 0 timeout sent=false",
+   null
+  ],
+  [
+   "bare 0 timedOutWords sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "bare 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "bare 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "bare 0 refused sent=false",
+   null
+  ],
+  [
+   "bare 0 tls sent=false",
+   null
+  ],
+  [
+   "bare 0 unnamed sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 cutOff sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 begunDns sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 notSent sent=false",
+   null
+  ],
+  [
+   "bare 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "bare 400 sent=false",
+   null
+  ],
+  [
+   "bare 401 sent=false",
+   null
+  ],
+  [
+   "bare 403 sent=false",
+   null
+  ],
+  [
+   "bare 404 sent=false",
+   null
+  ],
+  [
+   "bare 408 sent=false",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "bare 409 sent=false",
+   null
+  ],
+  [
+   "bare 412 sent=false",
+   null
+  ],
+  [
+   "bare 425 sent=false",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "bare 500 sent=false",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "bare 502 sent=false",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "bare 503 sent=false",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "bare 504 sent=false",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "bare 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "bare 429 protection history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 protection history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "bare 0 timeout sent=true",
+   null
+  ],
+  [
+   "bare 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "bare 0 dnsAgain sent=true",
+   null
+  ],
+  [
+   "bare 0 dnsNotFound sent=true",
+   null
+  ],
+  [
+   "bare 0 refused sent=true",
+   null
+  ],
+  [
+   "bare 0 tls sent=true",
+   null
+  ],
+  [
+   "bare 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "bare 0 notSent sent=true",
+   null
+  ],
+  [
+   "bare 0 notSentUnnamed sent=true",
+   null
+  ],
+  [
+   "bare 400 sent=true",
+   null
+  ],
+  [
+   "bare 401 sent=true",
+   null
+  ],
+  [
+   "bare 403 sent=true",
+   null
+  ],
+  [
+   "bare 404 sent=true",
+   null
+  ],
+  [
+   "bare 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "bare 409 sent=true",
+   null
+  ],
+  [
+   "bare 412 sent=true",
+   null
+  ],
+  [
+   "bare 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "bare 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "bare 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "bare 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "bare 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "bare 429 protection history=false sent=true",
+   null
+  ],
+  [
+   "bare 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "bare 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 0 hangup sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "query 0 timeout sent=false",
+   null
+  ],
+  [
+   "query 0 timedOutWords sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "query 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "query 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "query 0 refused sent=false",
+   null
+  ],
+  [
+   "query 0 tls sent=false",
+   null
+  ],
+  [
+   "query 0 unnamed sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 cutOff sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 begunDns sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 notSent sent=false",
+   null
+  ],
+  [
+   "query 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "query 400 sent=false",
+   null
+  ],
+  [
+   "query 401 sent=false",
+   null
+  ],
+  [
+   "query 403 sent=false",
+   null
+  ],
+  [
+   "query 404 sent=false",
+   null
+  ],
+  [
+   "query 408 sent=false",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "query 409 sent=false",
+   null
+  ],
+  [
+   "query 412 sent=false",
+   null
+  ],
+  [
+   "query 425 sent=false",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "query 500 sent=false",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "query 502 sent=false",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "query 503 sent=false",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "query 504 sent=false",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "query 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "query 429 protection history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 protection history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "query 0 timeout sent=true",
+   null
+  ],
+  [
+   "query 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "query 0 dnsAgain sent=true",
+   null
+  ],
+  [
+   "query 0 dnsNotFound sent=true",
+   null
+  ],
+  [
+   "query 0 refused sent=true",
+   null
+  ],
+  [
+   "query 0 tls sent=true",
+   null
+  ],
+  [
+   "query 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "query 0 notSent sent=true",
+   null
+  ],
+  [
+   "query 0 notSentUnnamed sent=true",
+   null
+  ],
+  [
+   "query 400 sent=true",
+   null
+  ],
+  [
+   "query 401 sent=true",
+   null
+  ],
+  [
+   "query 403 sent=true",
+   null
+  ],
+  [
+   "query 404 sent=true",
+   null
+  ],
+  [
+   "query 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "query 409 sent=true",
+   null
+  ],
+  [
+   "query 412 sent=true",
+   null
+  ],
+  [
+   "query 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "query 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "query 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "query 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "query 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "query 429 protection history=false sent=true",
+   null
+  ],
+  [
+   "query 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "query 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 0 hangup sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "slash 0 timeout sent=false",
+   null
+  ],
+  [
+   "slash 0 timedOutWords sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "slash 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "slash 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "slash 0 refused sent=false",
+   null
+  ],
+  [
+   "slash 0 tls sent=false",
+   null
+  ],
+  [
+   "slash 0 unnamed sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 cutOff sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 begunDns sent=false",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 notSent sent=false",
+   null
+  ],
+  [
+   "slash 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "slash 400 sent=false",
+   null
+  ],
+  [
+   "slash 401 sent=false",
+   null
+  ],
+  [
+   "slash 403 sent=false",
+   null
+  ],
+  [
+   "slash 404 sent=false",
+   null
+  ],
+  [
+   "slash 408 sent=false",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "slash 409 sent=false",
+   null
+  ],
+  [
+   "slash 412 sent=false",
+   null
+  ],
+  [
+   "slash 425 sent=false",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "slash 500 sent=false",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "slash 502 sent=false",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "slash 503 sent=false",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "slash 504 sent=false",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "slash 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "slash 429 protection history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 protection history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=false sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=true sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=undefined sent=false",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "slash 0 timeout sent=true",
+   null
+  ],
+  [
+   "slash 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "slash 0 dnsAgain sent=true",
+   null
+  ],
+  [
+   "slash 0 dnsNotFound sent=true",
+   null
+  ],
+  [
+   "slash 0 refused sent=true",
+   null
+  ],
+  [
+   "slash 0 tls sent=true",
+   null
+  ],
+  [
+   "slash 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "slash 0 notSent sent=true",
+   null
+  ],
+  [
+   "slash 0 notSentUnnamed sent=true",
+   null
+  ],
+  [
+   "slash 400 sent=true",
+   null
+  ],
+  [
+   "slash 401 sent=true",
+   null
+  ],
+  [
+   "slash 403 sent=true",
+   null
+  ],
+  [
+   "slash 404 sent=true",
+   null
+  ],
+  [
+   "slash 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "slash 409 sent=true",
+   null
+  ],
+  [
+   "slash 412 sent=true",
+   null
+  ],
+  [
+   "slash 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "slash 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "slash 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "slash 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "slash 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "slash 429 protection history=false sent=true",
+   null
+  ],
+  [
+   "slash 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "slash 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 0 hangup sent=false",
+   null
+  ],
+  [
+   "entitySet 0 timeout sent=false",
+   null
+  ],
+  [
+   "entitySet 0 timedOutWords sent=false",
+   null
+  ],
+  [
+   "entitySet 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "entitySet 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "entitySet 0 refused sent=false",
+   null
+  ],
+  [
+   "entitySet 0 tls sent=false",
+   null
+  ],
+  [
+   "entitySet 0 unnamed sent=false",
+   null
+  ],
+  [
+   "entitySet 0 cutOff sent=false",
+   null
+  ],
+  [
+   "entitySet 0 begunDns sent=false",
+   null
+  ],
+  [
+   "entitySet 0 notSent sent=false",
+   null
+  ],
+  [
+   "entitySet 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "entitySet 400 sent=false",
+   null
+  ],
+  [
+   "entitySet 401 sent=false",
+   null
+  ],
+  [
+   "entitySet 403 sent=false",
+   null
+  ],
+  [
+   "entitySet 404 sent=false",
+   null
+  ],
+  [
+   "entitySet 408 sent=false",
+   null
+  ],
+  [
+   "entitySet 409 sent=false",
+   null
+  ],
+  [
+   "entitySet 412 sent=false",
+   null
+  ],
+  [
+   "entitySet 425 sent=false",
+   null
+  ],
+  [
+   "entitySet 500 sent=false",
+   null
+  ],
+  [
+   "entitySet 502 sent=false",
+   null
+  ],
+  [
+   "entitySet 503 sent=false",
+   null
+  ],
+  [
+   "entitySet 504 sent=false",
+   null
+  ],
+  [
+   "entitySet 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "entitySet 429 protection history=true sent=false",
+   null
+  ],
+  [
+   "entitySet 429 protection history=undefined sent=false",
+   null
+  ],
+  [
+   "entitySet 429 lock history=false sent=false",
+   null
+  ],
+  [
+   "entitySet 429 lock history=true sent=false",
+   null
+  ],
+  [
+   "entitySet 429 lock history=undefined sent=false",
+   null
+  ],
+  [
+   "entitySet 429 text history=false sent=false",
+   null
+  ],
+  [
+   "entitySet 429 text history=true sent=false",
+   null
+  ],
+  [
+   "entitySet 429 text history=undefined sent=false",
+   null
+  ],
+  [
+   "entitySet 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "entitySet 0 timeout sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "entitySet 0 dnsAgain sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 dnsNotFound sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 refused sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 tls sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 notSent sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 0 notSentUnnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "entitySet 400 sent=true",
+   {
+    "status": 400
+   }
+  ],
+  [
+   "entitySet 401 sent=true",
+   {
+    "status": 401
+   }
+  ],
+  [
+   "entitySet 403 sent=true",
+   {
+    "status": 403
+   }
+  ],
+  [
+   "entitySet 404 sent=true",
+   {
+    "status": 404
+   }
+  ],
+  [
+   "entitySet 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "entitySet 409 sent=true",
+   {
+    "status": 409
+   }
+  ],
+  [
+   "entitySet 412 sent=true",
+   {
+    "status": 412
+   }
+  ],
+  [
+   "entitySet 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "entitySet 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "entitySet 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "entitySet 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "entitySet 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "entitySet 429 protection history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "entitySet 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 0 hangup sent=false",
+   null
+  ],
+  [
+   "lookalike 0 timeout sent=false",
+   null
+  ],
+  [
+   "lookalike 0 timedOutWords sent=false",
+   null
+  ],
+  [
+   "lookalike 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "lookalike 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "lookalike 0 refused sent=false",
+   null
+  ],
+  [
+   "lookalike 0 tls sent=false",
+   null
+  ],
+  [
+   "lookalike 0 unnamed sent=false",
+   null
+  ],
+  [
+   "lookalike 0 cutOff sent=false",
+   null
+  ],
+  [
+   "lookalike 0 begunDns sent=false",
+   null
+  ],
+  [
+   "lookalike 0 notSent sent=false",
+   null
+  ],
+  [
+   "lookalike 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "lookalike 400 sent=false",
+   null
+  ],
+  [
+   "lookalike 401 sent=false",
+   null
+  ],
+  [
+   "lookalike 403 sent=false",
+   null
+  ],
+  [
+   "lookalike 404 sent=false",
+   null
+  ],
+  [
+   "lookalike 408 sent=false",
+   null
+  ],
+  [
+   "lookalike 409 sent=false",
+   null
+  ],
+  [
+   "lookalike 412 sent=false",
+   null
+  ],
+  [
+   "lookalike 425 sent=false",
+   null
+  ],
+  [
+   "lookalike 500 sent=false",
+   null
+  ],
+  [
+   "lookalike 502 sent=false",
+   null
+  ],
+  [
+   "lookalike 503 sent=false",
+   null
+  ],
+  [
+   "lookalike 504 sent=false",
+   null
+  ],
+  [
+   "lookalike 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "lookalike 429 protection history=true sent=false",
+   null
+  ],
+  [
+   "lookalike 429 protection history=undefined sent=false",
+   null
+  ],
+  [
+   "lookalike 429 lock history=false sent=false",
+   null
+  ],
+  [
+   "lookalike 429 lock history=true sent=false",
+   null
+  ],
+  [
+   "lookalike 429 lock history=undefined sent=false",
+   null
+  ],
+  [
+   "lookalike 429 text history=false sent=false",
+   null
+  ],
+  [
+   "lookalike 429 text history=true sent=false",
+   null
+  ],
+  [
+   "lookalike 429 text history=undefined sent=false",
+   null
+  ],
+  [
+   "lookalike 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "lookalike 0 timeout sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "lookalike 0 dnsAgain sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 dnsNotFound sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 refused sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 tls sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 notSent sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 0 notSentUnnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "lookalike 400 sent=true",
+   {
+    "status": 400
+   }
+  ],
+  [
+   "lookalike 401 sent=true",
+   {
+    "status": 401
+   }
+  ],
+  [
+   "lookalike 403 sent=true",
+   {
+    "status": 403
+   }
+  ],
+  [
+   "lookalike 404 sent=true",
+   {
+    "status": 404
+   }
+  ],
+  [
+   "lookalike 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "lookalike 409 sent=true",
+   {
+    "status": 409
+   }
+  ],
+  [
+   "lookalike 412 sent=true",
+   {
+    "status": 412
+   }
+  ],
+  [
+   "lookalike 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "lookalike 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "lookalike 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "lookalike 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "lookalike 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "lookalike 429 protection history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "lookalike 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 0 hangup sent=false",
+   null
+  ],
+  [
+   "none 0 timeout sent=false",
+   null
+  ],
+  [
+   "none 0 timedOutWords sent=false",
+   null
+  ],
+  [
+   "none 0 dnsAgain sent=false",
+   null
+  ],
+  [
+   "none 0 dnsNotFound sent=false",
+   null
+  ],
+  [
+   "none 0 refused sent=false",
+   null
+  ],
+  [
+   "none 0 tls sent=false",
+   null
+  ],
+  [
+   "none 0 unnamed sent=false",
+   null
+  ],
+  [
+   "none 0 cutOff sent=false",
+   null
+  ],
+  [
+   "none 0 begunDns sent=false",
+   null
+  ],
+  [
+   "none 0 notSent sent=false",
+   null
+  ],
+  [
+   "none 0 notSentUnnamed sent=false",
+   null
+  ],
+  [
+   "none 400 sent=false",
+   null
+  ],
+  [
+   "none 401 sent=false",
+   null
+  ],
+  [
+   "none 403 sent=false",
+   null
+  ],
+  [
+   "none 404 sent=false",
+   null
+  ],
+  [
+   "none 408 sent=false",
+   null
+  ],
+  [
+   "none 409 sent=false",
+   null
+  ],
+  [
+   "none 412 sent=false",
+   null
+  ],
+  [
+   "none 425 sent=false",
+   null
+  ],
+  [
+   "none 500 sent=false",
+   null
+  ],
+  [
+   "none 502 sent=false",
+   null
+  ],
+  [
+   "none 503 sent=false",
+   null
+  ],
+  [
+   "none 504 sent=false",
+   null
+  ],
+  [
+   "none 429 protection history=false sent=false",
+   null
+  ],
+  [
+   "none 429 protection history=true sent=false",
+   null
+  ],
+  [
+   "none 429 protection history=undefined sent=false",
+   null
+  ],
+  [
+   "none 429 lock history=false sent=false",
+   null
+  ],
+  [
+   "none 429 lock history=true sent=false",
+   null
+  ],
+  [
+   "none 429 lock history=undefined sent=false",
+   null
+  ],
+  [
+   "none 429 text history=false sent=false",
+   null
+  ],
+  [
+   "none 429 text history=true sent=false",
+   null
+  ],
+  [
+   "none 429 text history=undefined sent=false",
+   null
+  ],
+  [
+   "none 0 hangup sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "none 0 timeout sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 timedOutWords sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "none 0 dnsAgain sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 dnsNotFound sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 refused sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 tls sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 unnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 cutOff sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 begunDns sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 notSent sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 0 notSentUnnamed sent=true",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "none 400 sent=true",
+   {
+    "status": 400
+   }
+  ],
+  [
+   "none 401 sent=true",
+   {
+    "status": 401
+   }
+  ],
+  [
+   "none 403 sent=true",
+   {
+    "status": 403
+   }
+  ],
+  [
+   "none 404 sent=true",
+   {
+    "status": 404
+   }
+  ],
+  [
+   "none 408 sent=true",
+   {
+    "status": 408
+   }
+  ],
+  [
+   "none 409 sent=true",
+   {
+    "status": 409
+   }
+  ],
+  [
+   "none 412 sent=true",
+   {
+    "status": 412
+   }
+  ],
+  [
+   "none 425 sent=true",
+   {
+    "status": 425
+   }
+  ],
+  [
+   "none 500 sent=true",
+   {
+    "status": 500
+   }
+  ],
+  [
+   "none 502 sent=true",
+   {
+    "status": 502
+   }
+  ],
+  [
+   "none 503 sent=true",
+   {
+    "status": 503
+   }
+  ],
+  [
+   "none 504 sent=true",
+   {
+    "status": 504
+   }
+  ],
+  [
+   "none 429 protection history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 protection history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 protection history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 lock history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 lock history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 lock history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 text history=false sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 text history=true sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "none 429 text history=undefined sent=true",
+   {
+    "status": 429
+   }
+  ],
+  [
+   "ids missing",
+   {
+    "idsMissing": true
+   }
+  ],
+  [
+   "ids missing sent",
+   {
+    "idsMissing": true
+   }
+  ],
+  [
+   "typed not found at the insert",
+   null
+  ],
+  [
+   "no status at the insert",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "no status sent",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "null",
+   null
+  ],
+  [
+   "null sent",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "string sent",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "status as text",
+   {
+    "unread": true
+   }
+  ],
+  [
+   "empty options",
+   null
+  ],
+  [
+   "isBulkInsertUrl namespaced",
+   true
+  ],
+  [
+   "isBulkInsertUrl bare",
+   true
+  ],
+  [
+   "isBulkInsertUrl query",
+   true
+  ],
+  [
+   "isBulkInsertUrl slash",
+   true
+  ],
+  [
+   "isBulkInsertUrl entitySet",
+   false
+  ],
+  [
+   "isBulkInsertUrl lookalike",
+   false
+  ],
+  [
+   "isBulkInsertUrl none",
+   false
+  ],
+  [
+   "isBulkInsertUrl number",
+   false
+  ],
+  [
+   "SAMPLE_DATA_OUTCOME_UNKNOWN",
+   "SAMPLE_DATA_OUTCOME_UNKNOWN"
+  ]
+ ],
+ "steps": [
+  [
+   "keyless ok",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2",
+         "00000003-aaaa-4bbb-8ccc-ddddddddddd3",
+         "00000004-aaaa-4bbb-8ccc-ddddddddddd4"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 4
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless ok upper-case ids",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-AAAA-4BBB-8CCC-DDDDDDDDDDD1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless empty guid",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless repeated id",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless short",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless nulls",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless no createdIds",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless null answer",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 4
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset no view",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 4
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless dns not sent",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "ConnectionError",
+       "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com",
+       "code": "CONNECTION_ERROR",
+       "keys": [
+        "name",
+        "code",
+        "statusCode",
+        "url",
+        "cause"
+       ],
+       "causeIsSent": false,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless 400",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "ConnectionError",
+       "message": "HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.",
+       "code": "CONNECTION_ERROR",
+       "keys": [
+        "name",
+        "code",
+        "statusCode",
+        "url"
+       ],
+       "causeIsSent": false,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless read 503 before send",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "ConnectionError",
+       "message": "HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_thing')?$select=EntitySetName: Busy.",
+       "code": "CONNECTION_ERROR",
+       "keys": [
+        "name",
+        "code",
+        "statusCode",
+        "url"
+       ],
+       "causeIsSent": false,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless read 503 after send",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (HTTP 503), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second dns",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second reset",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves repeat across",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless seeded others",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key, including contoso_other, contoso_more, whose inserts this build already made. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": [
+     "[\"https://contoso.crm.dynamics.com\",\"contoso_other\"]",
+     "[\"https://contoso.crm.dynamics.com\",\"contoso_more\"]",
+     "[\"https://contoso.crm.dynamics.com\",\"contoso_thing\"]"
+    ]
+   }
+  ],
+  [
+   "keyless seeded one other",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key, including contoso_other, whose insert this build already made. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": [
+     "[\"https://contoso.crm.dynamics.com\",\"contoso_other\"]"
+    ]
+   }
+  ],
+  [
+   "keyless records seeded",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2",
+         "00000003-aaaa-4bbb-8ccc-ddddddddddd3",
+         "00000004-aaaa-4bbb-8ccc-ddddddddddd4"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 4
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": [
+     "[\"https://contoso.crm.dynamics.com\",\"contoso_thing\"]"
+    ]
+   }
+  ],
+  [
+   "keyed found nothing sent",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed sent ok",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed sent empty",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed loose",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "row-1",
+         "row-2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed loose empty",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed reset",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed waves found then reset",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert found 2 row(s) of contoso_thing already there). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed waves sent then dns",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "ConnectionError",
+       "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com",
+       "code": "CONNECTION_ERROR",
+       "keys": [
+        "name",
+        "code",
+        "statusCode",
+        "url",
+        "cause"
+       ],
+       "causeIsSent": false,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "reuse hit",
+   {
+    "reused": true,
+    "skips": [
+     [
+      "sample-data",
+      "Sample rows for Thing (already inserted by an earlier run of this build, which then stopped on a later step and ran again: not inserted again)"
+     ]
+    ],
+    "createdIds": {
+     "contoso_thing": [
+      "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+     ]
+    },
+    "records": {
+     "Contoso_Thing": [
+      "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+     ]
+    }
+   }
+  ],
+  [
+   "reuse other environment",
+   {
+    "reused": false,
+    "skips": [],
+    "createdIds": {},
+    "records": {}
+   }
+  ],
+  [
+   "reuse miss",
+   {
+    "reused": false,
+    "skips": [],
+    "createdIds": {},
+    "records": {}
+   }
+  ],
+  [
+   "reuse none",
+   {
+    "reused": false,
+    "skips": [],
+    "createdIds": {},
+    "records": {}
+   }
+  ]
+ ],
+ "edges": [
+  [
+   "namespaced 0 headersTimeout sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 headersTimeout sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 bodyTimeout sent=false",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 bodyTimeout sent=true",
+   {
+    "timedOut": true
+   }
+  ],
+  [
+   "namespaced 0 socketUndici sent=false",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "namespaced 0 socketUndici sent=true",
+   {
+    "timedOut": false
+   }
+  ],
+  [
+   "keyless reset twelve names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 12
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset eleven of twelve named",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 12
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset all blank names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 3 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named '  ' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 3
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless reset no names",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and count its rows. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent short",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent blank",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "",
+         null
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found nothing sent no createdIds",
+   {
+    "waves": [
+     {
+      "ok": {}
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second 400",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless waves second 400 not counted",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": true
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ]
+ ]
+}

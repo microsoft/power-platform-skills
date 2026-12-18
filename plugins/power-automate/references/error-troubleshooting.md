@@ -51,7 +51,7 @@ Connectivity preference, not the Azure CLI account.
 | `reconnect` | After `az login` / `az account set` switched accounts, or when a stale token is causing 401/403. Clears cached tokens and re-acquires. |
 | `doctor` | Full checklist, including effective Connectivity username and tenant versus `az`. Different users within one tenant fail this check; inactive cache entries alone do not. |
 | `list_accounts` | Lists cached accounts separately from `effectiveConnectivityIdentity`, plus the stored preference and effective `nextSignIn` settings. Acquires no token. |
-| `switch_account` | Clears the cached sign-in and saves a username preference; omit `username` to clear it. Check `preferencePersisted` and `nextSignIn` before assuming the requested account will be targeted. |
+| `switch_account` | Clears the cached sign-in and saves the username preference the user chose; with no `username` it changes nothing and returns the cached accounts to choose from (ask the user). `reset:true` clears the preference. Check `preferencePersisted` and `nextSignIn` before assuming the requested account will be targeted. |
 
 Interactive selection follows `PA_LOGIN_HINT`, then the stored preference,
 then `PA_NO_ACCOUNT_PICKER`, then the default picker. Environment overrides
@@ -61,6 +61,61 @@ Reset is awaited before reacquisition. `reconnect` clears all Azure CLI resource
 tokens, including Graph, API Hub and Dataverse, rather than only the Flow token.
 The returned counts describe files actually removed. Failed credential removal
 is reported as an error and must not be interpreted as a completed account switch.
+
+## Saving and publishing flows
+
+Every failed save reports whether it changed anything: `outcome` is
+`not_applied`, `partially_applied` or `unknown`. Read it before retrying.
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `FlowWriteConflict` | The solution flow's workflow row changed after the preview (or since it was read). Nothing was written. | Re-read the flow, run `preview_update` again, and re-apply only if the change is still intended. |
+| `FlowWritePreconditionRejected` | Dataverse rejected the exact `If-Match` ETag, but readback still reports that same version. An intervening edit is not confirmed. No retry was sent. | Do not remove `If-Match` or retry automatically. Investigate workflow-table concurrency with the environment administrator or Microsoft support; retain `clientRequestId` for correlation. |
+| `ConcurrencyNotEnforced` | A previewed write was refused because the workflow table does not enforce optimistic concurrency, so the preview's row binding cannot be honoured. Nothing was written. | Re-run `update_flow` **without** a `previewToken` (an unconditional write, reported with a warning), after confirming no one else is editing the flow. |
+| `ConnectionReferenceUpdateUnsupported` | A solution flow stores its connection references in the saved definition. The edit uses a connector the stored flow does not bind, or rebinds one (`unboundKeys` lists them). Nothing was written. | Add or rebind the connection in the flow designer, then edit the rest. `allowMixedConnectionMode` saves the definition but cannot write the mapping, and says so in `warnings`. |
+| `FlowWriteRejectedReferenceDrift` | The service rejected the save, but the flow's connection references differ from before (`referenceDrift` lists `removed`, `added`, `changed`). Outcome is `partially_applied`. The client does not restore them. | Use `list_backups` and `restore_backup` to recover the earlier definition, then re-check the connections. |
+| `FlowWriteOutcomeUnknown` | The request may or may not have been applied (timeout, dropped connection, failed readback). `route` is `dataverse` or `power-automate`; `clientRequestId` correlates the attempt. The write is never replayed through another route. | `get_flow` to compare against what you sent before retrying. |
+| `PreviewConcurrencyConflict` | The flow changed after `preview_update`, or the previewed row is not the row being written. | Call `preview_update` again against the current flow. |
+| `EditIntroducesValidationErrors` | `edit_flow` would add structural validation errors the flow did not have before (`validationErrors` lists them). Nothing was written (`outcome: not_applied`). Only newly introduced errors block; existing ones do not. | Fix the operation (a `dryRun` shows the same list under `validation.introducedErrors`). If the finding is a false positive, confirm with `validate_flow` and save through `update_flow`. |
+
+`ConfirmationRequired`, `ConfirmationUnavailable`, and `ConfirmationDeclined`
+mean a high-impact operation (removing flow steps, cancelling every run, deleting
+a flow or connection, restoring a backup, running a desktop flow, or switching
+account) was not approved through the MCP client's confirmation form. Nothing
+was changed. Stop rather than using another tool or shell command to perform the
+same operation. For `ConfirmationDeclined` the user said no: tell them nothing
+changed and ask what they want instead; don't re-call the tool, re-run a preview
+or dry run of the same change, or ask them to approve it again. For
+`ConfirmationRequired` and `ConfirmationUnavailable`, an interactive client with
+form-elicitation support is required;
+tool arguments cannot substitute for approval, and neither can chat approval. Tell the user nothing changed and that a client with confirmation forms is needed; do not ask them to confirm in chat and retry. Other writes rely on the host's
+own tool approval and do not ask for a form. Read-only previews and diagnosis
+remain available. See [the confirmation contract](mcp-confirmation.md) for exact
+coverage and the operator setting `PA_CONSENT_MODE=host`.
+
+`publish_flow` returns an `outcome` too: `started`, `not_started` or
+`unverified` (the state could not be read back). The service accepting the
+request is not proof the flow is running; trust `started` only, and in the CLI a
+non-started result exits non-zero. A failed Dataverse activation fallback is
+reported together with the original error rather than replacing it.
+
+`edit_flow` paths follow RFC 6901: write `~1` for a literal `/` and `~0` for a
+literal `~` in a key (for example `actions/Post/inputs/parameters/body~1messageBody`).
+An unescaped `body/messageBody` addresses the nested object `body` →
+`messageBody`; the error for a missing path says when a flattened key would
+have matched.
+
+## Dataverse row trigger registration
+
+The Dataverse "When a row is added, modified or deleted" trigger registers a
+callback when the flow is saved or turned on. Typical problems:
+
+| Symptom | Cause | What to do |
+|---------|-------|------------|
+| `validate_flow` reports `webhook-trigger-type-mismatch` | The trigger type is `OpenApiConnection` or `OpenApiConnectionNotification`. | Use `OpenApiConnectionWebhook`. |
+| `dataverse-trigger-missing-parameter` or `dataverse-trigger-nested-request` | `subscriptionRequest` message, entityname or scope is absent, or is nested instead of flattened. | Use flat `subscriptionRequest/message`, `/entityname` and `/scope` keys. |
+| Save or enable fails with an authorization error on the callback registration | The connection's user lacks create, read, write and delete rights on the Callback Registration table (and act-on-behalf-of when `runas` is set). | Ask an admin to grant the privilege, or use a connection owned by a user who has it. |
+| Flow is enabled but never runs | A `filteringattributes` or `filterexpression` that never matches, a lookup column in `filteringattributes`, or a 1:N/N:N relationship change. | Loosen the filter and make a real row change; do not report the trigger as working until a run appears. |
 
 ## Dataverse discovery and complete responses
 

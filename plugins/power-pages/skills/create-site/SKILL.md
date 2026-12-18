@@ -1,11 +1,10 @@
 ---
 name: create-site
 description: >-
-  Creates a new Power Pages code site (SPA) from a curated template or from scratch using React,
-  Angular, Vue, or Astro. Guides through the full process from initial concept to deployed site:
-  requirements discovery, template selection or scaffolding, component planning, design,
-  implementation, validation, and deployment. Use when the user wants to create, build, use a
-  template for, or scaffold a new Power Pages website or portal.
+  Creates a new Power Pages site from an SPA or non-SPA template, or scaffolds an SPA from scratch
+  using React, Angular, Vue, or Astro. Guides requirements discovery, template selection,
+  provisioning, design, validation, and deployment. Use when the user wants to create, build, use
+  a template for, or scaffold a new Power Pages website or portal.
 user-invocable: true
 argument-hint: Optional site description
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, AskUserQuestion, Task, TaskCreate, TaskUpdate, TaskList, Skill, mcp__plugin_power-pages_playwright__browser_navigate, mcp__plugin_power-pages_playwright__browser_snapshot, mcp__plugin_power-pages_playwright__browser_click, mcp__plugin_power-pages_playwright__browser_take_screenshot, mcp__plugin_power-pages_playwright__browser_evaluate
@@ -14,9 +13,10 @@ model: opus
 
 > **Plugin check**: Run `node "${PLUGIN_ROOT}/scripts/check-version.js"` — if it outputs a message, show it to the user before proceeding.
 
-# Create Power Pages Code Site
+# Create Power Pages Site
 
-Guide the user through creating a complete, production-quality Power Pages code site from initial concept to deployed site. Follow a systematic approach: discover requirements, scaffold and launch immediately, plan components and design, implement with design applied, validate, review, and deploy.
+Guide the user through creating a complete Power Pages site. Keep discovery and template browsing
+path-agnostic, then route the selected SPA or non-SPA creation path to its own provisioning steps.
 
 ## Core Principles
 
@@ -30,8 +30,10 @@ Guide the user through creating a complete, production-quality Power Pages code 
 - **Site content language is independent of Dataverse language**: Generate every user-visible SPA string in the approved content language. Dataverse and Power Pages platform-managed messages remain English (`en-US`, LCID `1033`) in this workflow.
 - **Bidirectional by default**: Read `${PLUGIN_ROOT}/references/bidirectional-design.md`. Every site must use direction-neutral layout, mixed-content boundaries, and script-capable typography even when its initial language has only one direction. A later LTR/RTL locale must not require a general redesign.
 - **Lifecycle-ready output**: Follow `${PLUGIN_ROOT}/references/site-modification-integrity.md` so later pages and components can preserve localization, direction, and content-expansion behavior through the shared post-modification validator.
+- **Path-specific design rules**: Read `${PLUGIN_ROOT}/references/site-design-quality.md`. SPA paths use the live scaffold workflow below. Non-SPA sites need no dev server or live preview and follow their dedicated workflow.
+- **Non-SPA route**: When the user selects **Non-SPA (Liquid + Web Template)** or a non-SPA template, read and follow `${PLUGIN_ROOT}/skills/create-site/workflows/non-spa-site.md`. Do not continue into the SPA scaffold phases.
 
-**Constraint**: Only static SPA frameworks are supported (React, Vue, Angular, Astro). NOT supported: Next.js, Nuxt.js, Remix, SvelteKit, Liquid.
+**Supported paths**: static SPA frameworks (React, Vue, Angular, Astro) and Enhanced-model non-SPA sites using Liquid + Web Templates. Next.js, Nuxt.js, Remix, and SvelteKit are not supported.
 
 **Initial request:** $ARGUMENTS
 
@@ -122,26 +124,39 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
 
 **Goal**: Route the user into the appropriate creation path after path-agnostic Discovery.
 
-> **Current implementation state:** Template discovery, selection, supporting-solution import, packaged SPA cloning/upload, optional seed data, activation, live-site preview, and terminal telemetry are implemented for `kind: "spa"`. Traditional catalog entries are accepted but not shown until their solution-only provisioning flow is implemented. The user can always choose **Start from scratch** to continue into the existing scaffold flow.
-
 **Actions**:
 
 1. Mark **Select template or choose from-scratch** as `in_progress`.
 
-2. Fetch the template catalog:
+2. Fetch the shared template catalog:
 
    ```bash
    node "${PLUGIN_ROOT}/scripts/fetch-template-catalog.js"
    ```
    Use the returned immutable commit SHA for every template artifact request in this run. Pass `--ref <tag-or-branch>` only for a deliberate test or rollback.
 
-   Evaluate the JSON result:
-   - **If `ok: false`**: tell the user templates are temporarily unavailable and continue with the from-scratch path. This is additive; a catalog failure must never block `create-site`.
-   - **If `ok: true` but `selectableCatalog.templates` is empty**: tell the user no supported SPA templates are currently available and continue with the from-scratch path. Do not offer entries from `catalog.templates` whose `kind` is `traditional`.
-   - **If supported SPA templates are available**: use `selectableCatalog.templates` for every matching, preview, browse, and selection step below. Keep `catalog.templates` only as the complete downloaded manifest.
+   Also load the supported non-SPA entries from the same pinned catalog:
 
-3. Semantically match the template families against the Phase 1 context (`$ARGUMENTS`, site name, purpose, audience, and any framework mentioned by the user):
-   - Use each family template's `displayName`, `description`, `keywords`, `audience`, available variant frameworks, and any variant-specific previews.
+   ```bash
+   node "${PLUGIN_ROOT}/skills/create-site/scripts/list-site-templates.js" \
+     --modelVersion Enhanced --bootstrapVersion 5
+   ```
+
+   Build one `SELECTABLE_TEMPLATES` collection:
+   - Add every SPA family from `selectableCatalog.templates` with category `SPA`.
+   - Add every entry from the non-SPA result's `catalog.templates` with `kind: "non-spa"`,
+     category `Non-SPA`, its `previews`, and its exact `name` provisioning identifier.
+   - Keep the pinned owner, repository, and commit SHA returned by the non-SPA result with those
+     entries.
+
+   If one catalog path fails, continue with the other path and explain which category is
+   temporarily unavailable. Continue from scratch only when no templates remain.
+
+3. Semantically match `SELECTABLE_TEMPLATES` against the Phase 1 context (`$ARGUMENTS`, site name, purpose, audience, and any framework mentioned by the user):
+   - Use each template's category, `displayName`, `description`, keywords, audience, capabilities,
+     available SPA variants, and previews.
+   - For non-SPA templates, treat the template as data-model/domain context and requirements
+     guidance, not a visual constraint. Carry explicit preservation preferences into customization.
    - Do **not** compute a numeric score or invent a ranking script. Keywords guide agent judgement; they are not counted.
    - Treat a template family as the user-facing template and a framework variant as the installable package. A family can have multiple variants (`react`, `vue`, `angular`, `astro`).
 
@@ -156,17 +171,27 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
 
    Branch on the answer:
    - **Show matching templates**: set `TEMPLATE_PREVIEW_FAMILIES` to the matched family or families and continue to browser preview.
-   - **Browse all templates**: set `TEMPLATE_PREVIEW_FAMILIES` to all entries in `selectableCatalog.templates` and continue to browser preview.
+   - **Browse all templates**: set `TEMPLATE_PREVIEW_FAMILIES` to every SPA and non-SPA entry in
+     `SELECTABLE_TEMPLATES` and continue to browser preview.
    - **Create from scratch**: set `CREATION_PATH = "from-scratch"` and continue to the deferred framework/location questions.
 
 5. Render `TEMPLATE_PREVIEW_FAMILIES` for browser preview:
 
-   - Download each `previewImages` artifact into the SHA-keyed cache before rendering:
+   - For each SPA family and variant, prefer `responsivePreviews` when present, including an empty array.
+     Each page has `{ id, displayName, desktop, mobile }`; download both device artifacts into the SHA-keyed cache before rendering:
      ```bash
      node "${PLUGIN_ROOT}/scripts/fetch-template-artifact.js" --sha "<catalog-sha>" --artifactPath "<preview-image-path>"
      ```
-     Replace each preview image path with the returned `localUrl`. If a preview download returns `ok: false`, omit that one image from the gallery and continue; a missing preview should not block using an otherwise-valid template.
-   - Write a temporary JSON file containing a `TEMPLATES_JSON` array with the template families the user should preview and the cached preview image URLs. Include each family's available variants so the browser can show framework badges/tabs, but keep the browser read-only.
+     Replace each device path with the returned `localUrl`, preserving the page's `id` and `displayName`.
+     If either download returns `ok: false`, explain the unavailable preview and omit that page from the gallery; previews must not block an otherwise-valid template.
+     Use legacy `previewImages` only when `responsivePreviews` is absent, replacing each path with its downloaded `localUrl` and omitting failed images.
+     A variant's own preview definition overrides the family's, even if the variant uses legacy `previewImages`.
+     Inherit family previews only when the variant defines neither field.
+     Reuse cached downloads for inherited paths.
+   - Write a temporary JSON file containing a `TEMPLATES_JSON` array with the templates the user
+     should preview. Preserve `kind` so the HTML shows `SPA` or `Non-SPA` beside every template
+     name. Include SPA variants with their effective cached `responsivePreviews` or legacy `previewImages`; include non-SPA responsive `previews`
+     unchanged. Keep the browser read-only.
    - Run:
      ```bash
      node "${PLUGIN_ROOT}/scripts/render-template-browser.js" --templatesJsonPath "<temp-json>" --outputPath "<temp-html>" --open
@@ -186,11 +211,18 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
    | One strong family + framework match | Use `<displayName>` - `<framework>` (Recommended), Choose another framework, See all templates, Start from scratch |
    | One strong family but no framework match | One option per available framework, See all templates, Start from scratch |
    | Several plausible family matches | One option per shortlisted family, See all templates, Start from scratch |
-   | Full catalog browse | One option per family, Start from scratch |
+   | Full catalog browse | One option per template formatted as `<displayName> (<SPA|Non-SPA>)`, Start from scratch |
 
-   When the user chooses **See all templates** from a matching-template branch, set `TEMPLATE_PREVIEW_FAMILIES` to all entries in `selectableCatalog.templates`, render the family-first SPA template gallery, and ask again with the **Full catalog browse** options. If the selected family has multiple variants, ask a second terminal question for the framework.
+   When the user chooses **See all templates** from a matching-template branch, set
+   `TEMPLATE_PREVIEW_FAMILIES` to all entries in `SELECTABLE_TEMPLATES`, render the combined
+   gallery, and ask again with the **Full catalog browse** options. If the selected SPA family has
+   multiple variants, ask a second terminal question for the framework.
 
 7. Branch on the user's selection:
+   - **Non-SPA template selected**: set `PRESELECTED_NON_SPA_TEMPLATE_NAME` to its exact `name`,
+     retain its pinned catalog coordinates, read
+     `${PLUGIN_ROOT}/skills/create-site/workflows/non-spa-site.md`, and follow that workflow.
+     Do not continue into the SPA template or from-scratch phases.
    - **Template family and framework variant selected**:
      1. Set `SELECTED_TEMPLATE` to the family entry and `SELECTED_TEMPLATE_VARIANT` to the exact framework variant. Resolve the selected template assets once from the pinned catalog SHA. The result combines the family's supporting solutions with the selected variant's website code:
         ```bash
@@ -235,7 +267,12 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
 
 8. For the template path only:
 
-   1. Mark **Resolve target environment** as `in_progress`.
+   1. Mark **Resolve target environment** as `in_progress`. Before invoking any template authentication or provisioning helper, verify PAC command availability:
+      - On Windows, run `Get-Command pac -All -CommandType Application` in PowerShell to discover the installed launcher, then check `Get-Command pac.exe -CommandType Application`. A working `pac.cmd` launcher means PAC is installed; failure to find `pac.exe` on PATH alone is not evidence that PAC is missing or that authentication is wrong. The bundled Node.js helpers invoke `pac.exe`, so a shim-only PATH needs resolution before continuing.
+      - If only `pac.cmd` is available, inspect that installed launcher's target and resolve its actual `pac.exe` (including paths relative to the launcher directory). Do not execute the shim's contents as discovery code, guess a versioned installation directory, search the project for an executable, or install another PAC copy. If the target cannot be resolved and verified, explain that the launcher was found but its native executable could not be located, and stop with the specific discovery error.
+      - Prepend the verified native executable's parent directory to the process-local PATH only. In PowerShell, use `$env:PATH = "<verified PAC directory>;" + $env:PATH`, then run `pac.exe help` to verify it. Do not change the user/machine PATH or modify the installed launcher. Preserve this PATH for **every** subsequent template helper and PAC command, including background tasks. When tool calls use fresh shells, apply the same process-local PATH prefix in each call before launching the command; an earlier shell's environment does not persist.
+      - On macOS/Linux, verify `pac help` using the existing PATH; do not require a `.exe`.
+      - If the executable is genuinely unavailable, report the discovery failure and point to the [PAC CLI installation instructions](https://learn.microsoft.com/power-platform/developer/howto/install-cli). Keep command discovery failures separate from authentication failures; do not ask the user to reinstall a working CLI or switch tenants to fix PATH.
    2. Resolve the target environment via the shared auth helpers:
       ```bash
       node "${PLUGIN_ROOT}/scripts/resolve-template-import-context.js"
@@ -265,7 +302,7 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
       node "${PLUGIN_ROOT}/scripts/validate-cli-tenant-alignment.js" --envUrl "<environmentUrl>"
       ```
       - **`ok: true`**: mark **Validate CLI tenant alignment** as `completed`.
-      - **`ok: false`**: surface the error and the `pacTenantId`, `azTenantId`, and `tokenTenantId` fields when present. Stop before import and tell the user to switch either PAC auth or Azure CLI to the same tenant, then rerun the skill. Do not emit `template_import_failure` because no import was attempted.
+      - **`ok: false`**: surface the error and the `pacTenantId`, `azTenantId`, and `tokenTenantId` fields when present. Stop before import. If PAC could not be launched, recheck command discovery and the inherited process-local PATH above, then rerun this read-only check after correction. If authentication details could not be determined, report which CLI needs authentication; missing values do not prove a tenant mismatch. Only when the returned `mismatches` identifies a tenant or environment mismatch, tell the user to select the intended PAC environment/auth profile or Azure CLI tenant, then rerun validation. Do not skip tenant validation, change authentication automatically, or emit `template_import_failure` because no import was attempted.
    5. Mark both **Validate JavaScript unblock requirement** and **Validate Dataverse language requirements** as `in_progress`. Run the `.js` blocked-attachment dry run and the Dataverse language check in parallel because both are read-only preflights against the confirmed target environment:
       ```bash
       node "${PLUGIN_ROOT}/scripts/lib/fix-blocked-attachments.js" --envUrl "<environmentUrl>" --extensions js --dry-run --quiet
@@ -323,13 +360,13 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
 
    7. If the language preflight passed but `.js` was blocked and the user approved/verification passed, mark **Validate JavaScript unblock requirement** as `completed`. Then mark **Confirm template install** as `in_progress`, present the template and environment, and ask:
 
-      List any supporting solution whose manifest metadata has `publishChanges: true`.
+      List every application in `SELECTED_TEMPLATE.prerequisiteApplications` (if present); installing or updating these applications changes the target environment and may take time. List any supporting solution whose manifest metadata has `publishChanges: true`.
       Explain that those solutions use `pac solution import --publish-changes` so imported forms, views, and other customizations become visible immediately after import.
       Disclose that PAC's publication step can also publish other pending customizations in the target environment.
 
       | Question | Header | Options |
       |----------|--------|---------|
-      | Install **`<SELECTED_TEMPLATE.displayName>`** into **`<environmentUrl>`**? This imports any required unmanaged supporting solutions, runs PAC's publish-changes step for solutions that declare it in the template manifest, clones and builds the website code, and uploads the new code site. The publication step can include other pending customizations in this environment. Seed data is applied before activation when available. | Install Template | Yes, install this template (Recommended), No, start from scratch, Cancel |
+      | Install **`<SELECTED_TEMPLATE.displayName>`** into **`<environmentUrl>`**? This installs the listed prerequisite applications, imports any required unmanaged supporting solutions, runs PAC's publish-changes step for solutions that declare it in the template manifest, clones and builds the website code, and uploads the new code site. The publication step can include other pending customizations in this environment. Seed data is applied before activation when available. | Install Template | Yes, install this template (Recommended), No, start from scratch, Cancel |
 
       - **No, start from scratch**: set `CREATION_PATH = "from-scratch"` and continue to the deferred framework/location questions.
       - **Cancel**: stop; no org mutation has happened. Do not emit `template_import_failure` because no import was attempted; `template_used` was already emitted when the template path was selected.
@@ -413,15 +450,29 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
       # { "state": "running", "phase": "site", "message": "Preparing template site" }
       node "${PLUGIN_ROOT}/scripts/render-template-import-status.js" \
         --templateName "<SELECTED_TEMPLATE.displayName>" \
+        --templateDescription "<SELECTED_TEMPLATE.description>" \
         --statusPath "<temp-import-status-dir>/status.json" \
-        --previewImagesJson '<JSON array of SELECTED_TEMPLATE.previewImages localUrl values from the template browser step>' \
+        --responsivePreviewsJson '<JSON array of SELECTED_TEMPLATE_VARIANT.responsivePreviews with cached desktop/mobile localUrl values from the template browser step>' \
         --solutionCount "<TEMPLATE_SOLUTIONS_TO_IMPORT.length, or SELECTED_TEMPLATE_SOLUTIONS.length when imports are skipped>" \
         --outputPath "<temp-import-status-dir>/index.html"
       node "${PLUGIN_ROOT}/scripts/serve-static-dir.js" --root "<temp-import-status-dir>" --urlFile "<temp-import-status-dir>/url.txt" --cleanupRoot
       node "${PLUGIN_ROOT}/scripts/open-url.js" --url "<url from <temp-import-status-dir>/url.txt>"
       ```
+      When the selected variant has only legacy `previewImages`, replace `--responsivePreviewsJson` with `--previewImagesJson` and pass that variant's cached URL array.
+      Use the selected variant's effective previews, including inherited family previews resolved in the browser step.
       Reuse the already-downloaded local preview image URLs from the browser step; do not fetch preview images again for this page.
+      Structured previews use explicit page/device fields regardless of filenames.
+      For legacy `previewImages` only, name device-specific captures `desktop-<page>.<ext>` and `mobile-<page>.<ext>` so the status page can pair them.
+      Unprefixed legacy images count as desktop previews; the Mobile control appears when the selected page has a mobile image.
       The server command returns only after the listener is ready. It removes the temporary status directory after a successful redirect, after the browser stops polling, or when the maximum lifetime expires.
+
+      Before importing solutions or creating the site, install each entry of `SELECTED_TEMPLATE.prerequisiteApplications` in manifest order. If the field is absent or empty, skip this step. Otherwise append **Install prerequisite applications** (active form **Installing prerequisite applications**), mark it `in_progress`, update the status JSON to `{ "state": "running", "phase": "solution", "message": "Installing prerequisite application <name>" }`, and show the application name in the conversation. For each name, run against the confirmed environment:
+      ```bash
+      pac application install --environment "<environmentUrl>" --application-name "<name>"
+      ```
+      For example, a Partner Portal template declares `"prerequisiteApplications": ["PowerPages_PartnerPortal_V2"]`. The identifiers must come from the pinned catalog, not the user's free text. `pac application install` can install or update an application; do not assume an already-installed application needs an update without the consent above.
+
+      Wait for each command to finish and verify its installed state in the same environment with `pac application list --environment "<environmentUrl>" --installState Installed`. Continue only when the exact application is reported installed. After a successful install command, if it is not yet listed, recheck every 30 seconds for up to 10 minutes, showing progress; do not rerun the install. If a command fails or times out, or the installed state cannot be confirmed within that limit, surface the output, write `{ "state": "error", "phase": "solution", "message": "Prerequisite application <name> could not be verified; see the conversation" }` to the status JSON, and stop before solution import, site creation, or seed data. A timeout does not prove that the server-side operation stopped; do not automatically retry or undo it. Tell the user that earlier applications or a partial installation may remain in the environment. Mark **Install prerequisite applications** as `completed` only after all applications are verified.
    7. Unless `SKIP_TEMPLATE_SOLUTION_IMPORT = true`, mark **Import template supporting solutions** as `in_progress`. Process `TEMPLATE_SOLUTIONS_TO_IMPORT` sequentially in its existing case-insensitive lexical unique-name order. For each entry, set `CURRENT_TEMPLATE_SOLUTION` and prepare its unmanaged solution for import:
       ```bash
       # Update the status JSON:
@@ -431,7 +482,7 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
       ```
       Set `PACKED_TEMPLATE_SOLUTION_ZIP = <result.zipPath>`, `PACKED_TEMPLATE_SOLUTION_WORK_DIRECTORY = <result.workDirectory>`, `PACKED_TEMPLATE_SOLUTION_CLEANUP_MARKER = <result.cleanupMarker>`, and `PACKED_TEMPLATE_SOLUTION_CLEANUP_TOKEN = <result.cleanupToken>` for the current solution. The packer creates the ZIP only in a token-owned OS temporary directory. Never write a packed ZIP into the downloaded template cache or another repository path.
 
-      If packing fails, do not call Dataverse and do not emit `template_import_failure` because no import was attempted. The packer removes partial output automatically.
+      If packing fails, do not import the current solution or emit `template_import_failure` for it because its import was not attempted. The packer removes partial output automatically. Tell the user about any prerequisite applications and earlier supporting solutions already installed in this run.
 
       <!-- gate: create-site:1.5.pack-failed | category=progress | cancel-leaves=template-cache -->
 
@@ -439,8 +490,8 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
       >
       > **Trigger:** Phase 1.5 when local validation or `pac solution pack` fails for one discovered solution.
       > **Loop behavior:** Fires per failed iteration of `TEMPLATE_SOLUTIONS_TO_IMPORT`; an answer applies only to `CURRENT_TEMPLATE_SOLUTION`.
-      > **Why we ask:** No environment mutation has happened, but template installation cannot continue without a valid temporary solution ZIP.
-      > **Cancel leaves:** `template-cache` — downloaded template source remains in the private SHA-keyed template cache; partial pack output has been removed.
+      > **Why we ask:** Template installation cannot continue without a valid temporary solution ZIP.
+      > **Cancel leaves:** `template-cache` — downloaded template source remains in the private SHA-keyed template cache; partial pack output has been removed. Any prerequisite applications and earlier imported solutions remain in the environment.
 
       Use `AskUserQuestion`:
 
@@ -652,18 +703,21 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
        The activate-site skill owns subdomain selection, the waiting-for-input toast, final activation confirmation, provisioning-status polling, and recovery. Its foreground activation script is the only poll required by this flow.
        If activation fails, tell the user the cloned site exists but is not live and can be activated later by rerunning `/activate-site` with this identity. Do not treat activation failure as a failed supporting-solution import or site upload.
    16. When `/activate-site` returns a `siteUrl`, mark **Activate template site** as `completed` and **Show live template site** as `in_progress`.
-   17. Redirect the already-open status page to the live site:
+   17. Complete the already-open status page without redirecting it:
        ```json
        {
          "state": "succeeded",
-         "message": "Template site is live. Opening it now...",
-         "redirectUrl": "<siteUrl>",
-         "shutdownServer": true
+         "message": "Template site is live.",
+         "siteUrl": "<siteUrl>"
        }
        ```
-       Do not open a second browser page for the template path. The status page polls this file and redirects the same tab to `redirectUrl` when the URL is `http` or `https`. `shutdownServer: true` tells the local server to remove the temporary status directory after a short redirect grace period. If the user closed the status page, show the `siteUrl` for manual opening.
+       The shared provisioning page shows an **Open website** button, matching the non-SPA
+       workflow. Do not redirect the status tab or open the live site automatically. If the user
+       closed the status page, show the `siteUrl` for manual opening.
 
-       Always surface the activate-site DNS propagation caveat: the site may take a few minutes to load even after activation succeeds. Do not start a separate background command or Task to wait for the live URL to return HTTP 200. The status-page redirect and DNS note handle that delay without leaving work that can resume the conversation after the completion summary. If a reachability poll was started accidentally, stop it before marking **Show live template site** as `completed`.
+       Always surface the activate-site DNS propagation caveat: the site may take a few minutes to
+       load even after activation succeeds. Do not start a separate background command or Task to
+       wait for the live URL to return HTTP 200.
    18. Mark **Show live template site** as `completed`, then present the template-path summary:
        - Template name and framework
        - Cloned site name and Website Record ID
@@ -741,8 +795,11 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
 
    | Question | Header | Options |
    |----------|--------|---------|
-   | Which frontend framework? | Framework | React (Recommended), Vue, Angular, Astro |
+   | Which frontend framework? | Framework | React (Recommended), Vue, Angular, Astro, Non-SPA (Liquid + Web Template) |
    | Where should the project be created? | Location | Current directory, New folder in current directory (Recommended), Any other directory |
+
+   If the user selects **Non-SPA (Liquid + Web Template)**, read and follow
+   `${PLUGIN_ROOT}/skills/create-site/workflows/non-spa-site.md` and stop the SPA workflow.
 
 10. Determine the site's single content language independently of whether the
    purpose was supplied in `$ARGUMENTS`.
@@ -2068,7 +2125,7 @@ When `TEMPLATE_SOLUTIONS_TO_IMPORT` contains exactly one entry, use the task sub
 | Apply template seed data | Applying seed data | After read-only planning and any financial currency decision, insert optional template seed records in parallel with site creation; failures do not block activation |
 | Show inactive template site | Showing template site | After site creation and seeding join, use the Website Record ID written by `pac pages clone` to `.powerpages-site/website.yml` and tell the user the uploaded site is not activated yet |
 | Activate template site | Activating template site | Invoke activate-site with the resolved site name and Website Record ID |
-| Show live template site | Showing live site | Open the activated site URL in the browser and invite the user to continue customizing |
+| Show live template site | Showing live site | Show the activated site URL in the shared provisioning page and invite the user to continue customizing |
 
 If the user chooses to customize the live template, append:
 

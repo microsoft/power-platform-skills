@@ -1,0 +1,197 @@
+{
+  "contract/features-without-value": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--features"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: --features requires a comma-separated value\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": "Usage: generate-page-manifest.js <working-dir> <page-slug> [options]\n\nOptions:\n  --features <list>  Comma-separated feature flags (charts, datepicker, timepicker)\n  --force            Overwrite existing package.json / genpage.d.ts\n  --help             Show this message\n\nWrites package.json and genpage.d.ts into <working-dir>.\n\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/help-short": {
+    "argv": [
+      "-h"
+    ],
+    "exit": 0,
+    "stdout": "Usage: generate-page-manifest.js <working-dir> <page-slug> [options]\n\nOptions:\n  --features <list>  Comma-separated feature flags (charts, datepicker, timepicker)\n  --force            Overwrite existing package.json / genpage.d.ts\n  --help             Show this message\n\nWrites package.json and genpage.d.ts into <working-dir>.\n\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: expected <working-dir> <page-slug> as positional arguments\n",
+    "files": {}
+  },
+  "contract/one-positional": {
+    "argv": [
+      "wd"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: expected <working-dir> <page-slug> as positional arguments\n",
+    "files": {}
+  },
+  "contract/slug-not-kebab": {
+    "argv": [
+      "wd",
+      "My Page"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: page-slug must be kebab-case (got: My Page)\n",
+    "files": {}
+  },
+  "contract/three-positionals": {
+    "argv": [
+      "wd",
+      "my-page",
+      "extra"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: expected <working-dir> <page-slug> as positional arguments\n",
+    "files": {}
+  },
+  "contract/unknown-feature": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--features",
+      "charts,nope"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: Unknown feature 'nope'. Valid: charts, datepicker, timepicker\n",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "error: Unknown flag: --bogus\n",
+    "files": {}
+  },
+  "contract/working-dir-is-a-file": {
+    "argv": [
+      "wd",
+      "my-page"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: not a directory: <RUN>/wd\n",
+    "files": {}
+  },
+  "contract/working-dir-not-found": {
+    "argv": [
+      "nowhere",
+      "my-page"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: working directory does not exist: <RUN>/nowhere\n",
+    "files": {}
+  },
+  "write/existing-kept": {
+    "argv": [
+      "wd",
+      "my-page"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"workingDir\": \"<RUN>/wd\",\n  \"slug\": \"my-page\",\n  \"features\": [],\n  \"files\": {\n    \"package.json\": {\n      \"wrote\": true\n    },\n    \"genpage.d.ts\": {\n      \"wrote\": false,\n      \"reason\": \"exists (use --force to overwrite)\"\n    }\n  }\n}\n",
+    "stderr": "",
+    "files": {
+      "wd/package.json": "06b5a110b95ea94c06baa52ade045adaefd0275b6170774283d219e25a940782"
+    }
+  },
+  "write/existing-package-missing-dependency": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--features",
+      "charts"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: existing package.json is missing requested generated-page dependencies: dependencies.react=17.0.2, dependencies.react-dom=17.0.2, dependencies.@fluentui/react-components=^9.54.0, dependencies.@fluentui/react-icons=2.0.326, dependencies.d3=^7.8.5, devDependencies.typescript=^5.4.0, devDependencies.@types/react=^17.0.80, devDependencies.@types/react-dom=^17.0.25, devDependencies.@types/d3=^7.4.3. Rerun with --force to regenerate it, or merge these dependencies by hand and rerun.\n",
+    "files": {}
+  },
+  "write/existing-package-unparseable": {
+    "argv": [
+      "wd",
+      "my-page"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: existing package.json could not be parsed, so its dependencies cannot be verified (<JSON.parse error>); fix it or rerun with --force\n",
+    "files": {}
+  },
+  "write/existing-package-with-bom": {
+    "argv": [
+      "wd",
+      "my-page"
+    ],
+    "exit": 2,
+    "stdout": "",
+    "stderr": "error: existing package.json is missing requested generated-page dependencies: dependencies.react=17.0.2, dependencies.react-dom=17.0.2, dependencies.@fluentui/react-components=^9.54.0, dependencies.@fluentui/react-icons=2.0.326, devDependencies.typescript=^5.4.0, devDependencies.@types/react=^17.0.80, devDependencies.@types/react-dom=^17.0.25. Rerun with --force to regenerate it, or merge these dependencies by hand and rerun.\n",
+    "files": {}
+  },
+  "write/force": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--force"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"workingDir\": \"<RUN>/wd\",\n  \"slug\": \"my-page\",\n  \"features\": [],\n  \"files\": {\n    \"package.json\": {\n      \"wrote\": true\n    },\n    \"genpage.d.ts\": {\n      \"wrote\": true\n    }\n  }\n}\n",
+    "stderr": "",
+    "files": {
+      "wd/genpage.d.ts": "b6e0a5f43f9bfeae718b70a8021706f96dab3e2ca816f03308ee11fc2ec57b28",
+      "wd/package.json": "06b5a110b95ea94c06baa52ade045adaefd0275b6170774283d219e25a940782"
+    }
+  },
+  "write/fresh": {
+    "argv": [
+      "wd",
+      "my-page"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"workingDir\": \"<RUN>/wd\",\n  \"slug\": \"my-page\",\n  \"features\": [],\n  \"files\": {\n    \"package.json\": {\n      \"wrote\": true\n    },\n    \"genpage.d.ts\": {\n      \"wrote\": true\n    }\n  }\n}\n",
+    "stderr": "",
+    "files": {
+      "wd/genpage.d.ts": "b6e0a5f43f9bfeae718b70a8021706f96dab3e2ca816f03308ee11fc2ec57b28",
+      "wd/package.json": "06b5a110b95ea94c06baa52ade045adaefd0275b6170774283d219e25a940782"
+    }
+  },
+  "write/fresh-all-features": {
+    "argv": [
+      "wd",
+      "my-page",
+      "--features",
+      "charts,datepicker,timepicker"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"workingDir\": \"<RUN>/wd\",\n  \"slug\": \"my-page\",\n  \"features\": [\n    \"charts\",\n    \"datepicker\",\n    \"timepicker\"\n  ],\n  \"files\": {\n    \"package.json\": {\n      \"wrote\": true\n    },\n    \"genpage.d.ts\": {\n      \"wrote\": true\n    }\n  }\n}\n",
+    "stderr": "",
+    "files": {
+      "wd/genpage.d.ts": "b6e0a5f43f9bfeae718b70a8021706f96dab3e2ca816f03308ee11fc2ec57b28",
+      "wd/package.json": "a5e141804aea2450aa8b08def697d6f0130e433e7eca06317efe40bb1f6b4d6c"
+    }
+  }
+}

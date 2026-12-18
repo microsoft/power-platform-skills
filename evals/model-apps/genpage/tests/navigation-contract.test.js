@@ -6,6 +6,11 @@ const path = require('node:path');
 const { ASSERTIONS } = require('../lib/assertions-layer-2.js');
 const { PHASE_EXPECTATIONS } = require('../lib/assertions-layer-1.js');
 const { loadFixtures } = require('../lib/fixture-loader.js');
+const { setParserCheck } = require('../../../../plugins/model-apps/scripts/host/typescript-views.js');
+
+// What a guess of the page lexer costs a fixture where the TypeScript parser does not settle it (typescript-views.js in the plugin): the tests that pin it read
+// the page with the lexer alone. With the parser asked, as the build asks it, the same pages are read as TypeScript parses them (the tests after each).
+const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 const NAV = 'For multi-page builds, cross-page navigation uses quoted `"PAGEREF_<filename>"` placeholders that the orchestrator\'s Phase 6.5 resolves to real GUIDs';
 const FIXUP = 'Phase 6.5: Every effective navigation target resolves against the deployed page map; exact substitutions preserve non-navigation bytes and only affected pages reupload';
@@ -169,8 +174,9 @@ test('a PAGEREF_ token no navigation rewrite resolves fails the contract in eith
 // The misread pages (tests/helpers/misread-page.js): JavaScript makes the calls, and each page is a way the lexer hides one or reads
 // text as one. A fixture holding one is not a page the build would accept, so it fails the contract, the first guess named; with the
 // object literal in parentheses the first is read right and passes.
-test('a page the lexer could misread fails the contract, naming the guess, and the parenthesised page passes', () => {
-  const { OBJECT_DIVISION_PAGE, MISREAD_PAGES } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+test('a page the lexer could misread fails the contract, naming the guess, and the parenthesised page passes', (t) => {
+  lexerAlone(t);
+  const { OBJECT_DIVISION_PAGE, MISREAD_PAGES } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code) => ({
     contractVersion: 2,
     manifest: { navigationPhase: 'authored', pageMap: IDS },
@@ -201,8 +207,9 @@ test('a page the lexer could misread fails the contract, naming the guess, and t
 // A resolved page is judged on the same view of the source as the build and verification. An id that lies in a call at or after the first place
 // the lexer guessed — or in a call that runs through it — is no evidence of navigation, though it is a deployed id from the page map: the
 // source there is not read for certain, and what the call does is not known.
-test('a resolved page whose page id lies in a call the lexer reads only by guess is refused, as verification refuses it', () => {
-  const { MISREAD_PAGES } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+test('a resolved page whose page id lies in a call the lexer reads only by guess is refused, as verification refuses it', (t) => {
+  lexerAlone(t);
+  const { MISREAD_PAGES } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code) => ({
     contractVersion: 2,
     manifest: { navigationPhase: 'resolved', pageMap: IDS },
@@ -227,11 +234,26 @@ test('a resolved page whose page id lies in a call the lexer reads only by guess
   assert.equal(score(make(`${call}\n`)).status, 'pass');
 });
 
+// The same pages with the parser asked where the lexer guessed, as the build asks it: the misread page is read as TypeScript parses it, its every call
+// resolves, and an id in a call after a place the lexer guessed at is evidence, as verification counts it.
+test('with the parser asked, a page the lexer misreads passes the contract, and an id in a call after a guess is evidence', () => {
+  const { OBJECT_DIVISION_PAGE } = require('../../suite/scripts/tests/helpers/misread-page.js');
+  const make = (code, phase) => ({
+    contractVersion: 2,
+    manifest: { navigationPhase: phase, pageMap: IDS },
+    files: [{ name: 'overview.tsx', content: code }, { name: 'pet.tsx', content: '' }, { name: 'pet-gallery.tsx', content: '' }],
+  });
+  assert.equal(score(make(OBJECT_DIVISION_PAGE.replaceAll('PAGEREF_detail', 'PAGEREF_pet'), 'authored')).status, 'pass');
+  const call = `navigateTo({pageType:"generative", pageId:"${IDS.pet}"});`;
+  assert.equal(score(make(`const count = {valueOf(){return 12;}}/2; const half = total / 2;\n${call}\n`, 'resolved')).status, 'pass');
+  assert.equal(score(make(`navigateTo({pageType:"generative", pageId:"${IDS.pet}", data: type/2}); const re = /x/;\n`, 'resolved')).status, 'pass');
+});
+
 // Pages the lexer reads right after a line break (ASI): the text of a call in a regex after a prefix `++` is a token no rewrite resolves, so a
 // fixture holding it fails the contract, wherever the token sits and with no guess named; a call in a template line that starts with `//` runs,
 // so it passes in both phases.
 test('a regex after a prefix "++" holds a token the contract refuses, and a call in a template line that starts with // passes', () => {
-  const { PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+  const { PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code, phase) => ({
     contractVersion: 2,
     manifest: { navigationPhase: phase, pageMap: IDS },
@@ -248,7 +270,7 @@ test('a regex after a prefix "++" holds a token the contract refuses, and a call
 // JSX text that looks like a parameter list is text: the scorer judges the page on the same view of the source as the build, so the regex after
 // the next arrow is data and the token in it is a token no rewrite resolves, in the authored phase, with no guess named.
 test('JSX text that looks like parameters leaves a token in a regex that the contract refuses', () => {
-  const { JSX_TEXT_PAGE } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+  const { JSX_TEXT_PAGE } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code, phase) => ({
     contractVersion: 2,
     manifest: { navigationPhase: phase, pageMap: IDS },
@@ -266,7 +288,7 @@ test('JSX text that looks like parameters leaves a token in a regex that the con
 // After a unary or binary operator a `<` opens an element whatever follows its name (`a === <T extends X>text</T>`), so the regex after it is data: the scorer judges
 // the page on the same view of the source as the build, and the token in the regex is a token no rewrite resolves, in both phases, with no guess named.
 test('an element after a unary or binary operator leaves a token in a regex that the contract refuses', () => {
-  const { ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_PAGE_TOKEN_LINE } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+  const { ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_PAGE_TOKEN_LINE } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code, phase) => ({
     contractVersion: 2,
     manifest: { navigationPhase: phase, pageMap: IDS },
@@ -287,7 +309,7 @@ test('an element after a unary or binary operator leaves a token in a regex that
 // JSX that holds what looks like a function type's parameter list compiles as an element, so the regex after it is data: the scorer judges the page on the same view of the
 // source as the build, and the token in the regex is a token no rewrite resolves, in both phases, with no guess named.
 test('an element whose text looks like a parameter list leaves a token in a regex that the contract refuses', () => {
-  const { ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+  const { ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code, phase) => ({
     contractVersion: 2,
     manifest: { navigationPhase: phase, pageMap: IDS },
@@ -307,7 +329,7 @@ test('an element whose text looks like a parameter list leaves a token in a rege
 // A generic function type whose parameter list holds a type argument or an object type is a type, for certain: the scorer reads the page as the build does, so the call after it is
 // navigation evidence in both phases, and a fixture holding one is a page the build accepts.
 test('a generic function type with a type argument or an object type in its parameter list is a type: the contract passes the page in both phases', () => {
-  const { FUNCTION_TYPE_PAGES } = require('../../../../plugins/model-apps/scripts/tests/helpers/misread-page.js');
+  const { FUNCTION_TYPE_PAGES } = require('../../suite/scripts/tests/helpers/misread-page.js');
   const make = (code, phase) => ({
     contractVersion: 2,
     manifest: { navigationPhase: phase, pageMap: IDS },

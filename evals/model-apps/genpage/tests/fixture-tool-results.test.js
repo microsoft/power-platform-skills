@@ -2,7 +2,8 @@
 // Corpus consistency for recorded feature-flag probes.
 //
 // Contract-2 fixtures record each command a run made in tool-results.json, including the
-// feature-gate probes `node .../scripts/lib/feature-flags.js <flag>`, which print `enabled` /
+// feature-gate probes `node .../scripts/feature-flags.js <flag>` (runs recorded before that entry existed hold the older
+// `.../scripts/lib/feature-flags.js`, which still answers the same way), which print `enabled` /
 // `disabled`. A synthetic trace once recorded `disabled` with exit code 0, contradicting the
 // script — and nothing noticed, because no check compares the two. Recorded evidence that the real
 // tool could never produce teaches the graders the wrong contract, so pin every recorded probe to
@@ -14,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
-const FLAGS_SCRIPT = path.join(REPO, 'plugins', 'model-apps', 'scripts', 'lib', 'feature-flags.js');
+const FLAGS_SCRIPT = path.join(REPO, 'plugins', 'model-apps', 'scripts', 'feature-flags.js');
 const FIXTURES = path.join(__dirname, '..', 'fixtures');
 
 /** Exit code the real script returns for a flag forced on/off through its env override. */
@@ -44,8 +45,11 @@ function recordedProbes() {
 }
 
 test('feature-flags.js exits 0 for enabled and 1 for disabled (the contract the fixtures record)', () => {
-  assert.deepEqual(measuredExit('custom-api', true), { code: 0, out: 'enabled' });
-  assert.deepEqual(measuredExit('custom-api', false), { code: 1, out: 'disabled' });
+  // Measured with a flag the script still knows. The fixtures' custom-api probes are older runs' history: that flag was removed, and an
+  // unknown flag reads as disabled whatever its variable says, but the output/exit-code pairing they recorded is the same contract.
+  assert.deepEqual(measuredExit('dataverse-operations', true), { code: 0, out: 'enabled' });
+  assert.deepEqual(measuredExit('dataverse-operations', false), { code: 1, out: 'disabled' });
+  assert.deepEqual(measuredExit('custom-api', true), { code: 1, out: 'disabled' });
 });
 
 test('every recorded feature-flag probe pairs its output with the exit code the script returns', () => {

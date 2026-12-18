@@ -1,0 +1,155 @@
+{
+  "about": "Recorded by running preview-app.js, preview-form.js and lint-app-spec.js, as they were before spec.render and spec.lint moved into the engine, on every App Spec in the contract corpus that crashed them; one case per distinct report. See scripts/tests/cli-crash-stderr.test.js.",
+  "cases": {
+    "preview-app/corpus-55": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:16\n  for (const e of spec.entities || []) {\n                       ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-56": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/_graph.js:55\n  return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);\n                                                        ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+    },
+    "preview-app/corpus-58": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/_graph.js:55\n  return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);\n                                                        ^\n\nTypeError: e.schemaName.toLowerCase is not a function\n\n"
+    },
+    "preview-app/corpus-65": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:424\n      cells.push(autoCell(entity.primaryAttribute.schemaName.toLowerCase(), { isRequired: true }));\n                                                  ^\n\nTypeError: Cannot read properties of undefined (reading 'schemaName')\n\n"
+    },
+    "preview-app/corpus-67": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:424\n      cells.push(autoCell(entity.primaryAttribute.schemaName.toLowerCase(), { isRequired: true }));\n                                                             ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+    },
+    "preview-app/corpus-70": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:19\n    const cols = (e.columns || []).map((c) => `${c.schemaName} (${c.type || 'Text'})`);\n                                   ^\n\nTypeError: (e.columns || []).map is not a function\n\n"
+    },
+    "preview-app/corpus-73": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:22\n  for (const r of spec.relationships || []) {\n                       ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-103": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/form-subgrid-placement.js:161\n  (subgrids || []).forEach((sg, index) => {\n                   ^\n\nTypeError: (subgrids || []).forEach is not a function\n\n"
+    },
+    "preview-app/corpus-106": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:60\n  for (const v of views) out.push(`  ▦ view \"${v.name}\" (${lc(v.entity)}): ${(v.columns || []).join(', ')}`);\n                  ^\n\nTypeError: views is not iterable\n\n"
+    },
+    "preview-app/corpus-115": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:60\n  for (const v of views) out.push(`  ▦ view \"${v.name}\" (${lc(v.entity)}): ${(v.columns || []).join(', ')}`);\n                                                                                               ^\n\nTypeError: (v.columns || []).join is not a function\n\n"
+    },
+    "preview-app/corpus-124": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:61\n  for (const c of charts) out.push(`  ◫ chart \"${c.name}\" (${c.chartType}) on ${lc(c.entity)} — ${c.measure || 'count'} by ${c.groupBy}`);\n                  ^\n\nTypeError: charts is not iterable\n\n"
+    },
+    "preview-app/corpus-145": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:45\n  for (const a of areas) {\n                  ^\n\nTypeError: areas is not iterable\n\n"
+    },
+    "preview-app/corpus-911": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:385\n            sections: (c.sections || []).map(function (s, si) {\n                                         ^\n\nTypeError: (c.sections || []).map is not a function\n\n"
+    },
+    "preview-app/corpus-912": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:373\n        name: t.name || generatedTabName(ti),\n                ^\n\nTypeError: Cannot read properties of null (reading 'name')\n\n"
+    },
+    "preview-app/corpus-914": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:386\n              const cells = (s.fields || []).map(function (fl) {\n                               ^\n\nTypeError: Cannot read properties of null (reading 'fields')\n\n"
+    },
+    "preview-app/corpus-915": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:384\n            width: c.width || defaultWidths[ci],\n                     ^\n\nTypeError: Cannot read properties of null (reading 'width')\n\n"
+    },
+    "preview-app/corpus-963": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:386\n              const cells = (s.fields || []).map(function (fl) {\n                                             ^\n\nTypeError: (s.fields || []).map is not a function\n\n"
+    },
+    "preview-app/corpus-1021": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:101\n    const appOpens = p.appAccess !== false;\n                       ^\n\nTypeError: Cannot read properties of null (reading 'appAccess')\n\n"
+    },
+    "preview-app/corpus-1022": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:104\n      out.push(`     • job: ${j.name || '(unnamed)'}`);\n                                ^\n\nTypeError: Cannot read properties of null (reading 'name')\n\n"
+    },
+    "preview-app/corpus-1184": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:19\n    const cols = (e.columns || []).map((c) => `${c.schemaName} (${c.type || 'Text'})`);\n                                                   ^\n\nTypeError: Cannot read properties of null (reading 'schemaName')\n\n"
+    },
+    "preview-app/corpus-1186": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:47\n    for (const g of a.groups || []) {\n                      ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-1187": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:49\n      for (const sa of g.subAreas || []) out.push(`        - ${sa.title || subAreaTarget(sa)}  →  ${subAreaTarget(sa)}`);\n                         ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-1188": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:46\n    out.push(`  ▸ ${a.label || '(area)'}`);\n                      ^\n\nTypeError: Cannot read properties of null (reading 'label')\n\n"
+    },
+    "preview-app/corpus-1189": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:103\n    for (const j of p.jobs || []) {\n                      ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-1190": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:105\n      for (const pr of j.privileges || []) out.push(`         - ${lc(pr.entity)}: ${accessText(pr.access)} @ ${pr.scope || 'user'}`);\n                         ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-1197": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:82\n    for (const nav of p.navigatesTo || []) out.push(`      → navigates to ${nav.targetKey}${nav.data ? ` (data: ${Object.keys(nav.data).join(', ')})` : ''}`);\n                        ^\n\nTypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))\n\n"
+    },
+    "preview-app/corpus-1414": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:17\n    out.push(`  • ${labelText(e.displayName, spec && spec.languageCode) || e.schemaName} [${lc(e.schemaName)}]${e.hasNotes ? '  (notes/timeline)' : ''}`);\n                                ^\n\nTypeError: Cannot read properties of null (reading 'displayName')\n\n"
+    },
+    "preview-app/corpus-1415": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/app/preview.js:105\n      for (const pr of j.privileges || []) out.push(`         - ${lc(pr.entity)}: ${accessText(pr.access)} @ ${pr.scope || 'user'}`);\n                                                                        ^\n\nTypeError: Cannot read properties of null (reading 'entity')\n\n"
+    },
+    "preview-app/corpus-1713": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/features/forms/preview.js:121\n  const entity = entityByLogical(spec, f.entity || '');\n                                         ^\n\nTypeError: Cannot read properties of null (reading 'entity')\n\n"
+    },
+    "preview-app/corpus-1763": {
+      "exit": 1,
+      "stdout": "",
+      "stderr": "<PLUGIN>/engine/contract/artifact-intent.js:433\n        cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));\n                                         ^\n\nTypeError: Cannot read properties of undefined (reading 'toLowerCase')\n\n"
+    }
+  }
+}

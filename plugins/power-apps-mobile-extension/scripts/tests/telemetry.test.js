@@ -14,7 +14,7 @@ const { run: control } = require("../telemetry-config");
 const { spawnSync } = require("node:child_process");
 const https = require("node:https");
 const { EventEmitter } = require("node:events");
-const { appendLocal, pruneOldSessions, ROTATE_BYTES } = require("../lib/telemetry/lib/local-log");
+const { appendLocal, pruneOldSessions, ROTATE_BYTES, PRUNE_STATE_FILE } = require("../lib/telemetry/lib/local-log");
 
 function fixture(context, disabled = false) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pam-telemetry-test-"));
@@ -511,6 +511,8 @@ test("mirror cleanup prunes stale sessions and rollover preserves old contents",
   const old = path.join(sessions, "test-session", "events.jsonl");
   const staleTime = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
   fs.utimesSync(old, staleTime, staleTime);
+  // The first session already ran this interval's sweep; forget it so the next is due.
+  fs.rmSync(path.join(sessions, PRUNE_STATE_FILE), { force: true });
   appendLocal({ data: { ...sample(), sessionId: "new-session" } }, options);
   assert.ok(!fs.existsSync(old));
   const recent = path.join(sessions, "new-session", "events.jsonl");
@@ -528,14 +530,31 @@ test("registered hook commands honor hard-disable even with spaces in plugin roo
   fs.writeFileSync(path.join(copiedRoot, "scripts/lib/telemetry/ikey.json"), JSON.stringify({ ...fixtureData.config, disabled: true }));
   const hooks = require("../../hooks/hooks.json").hooks;
   assert.deepEqual(Object.keys(hooks), ["PreToolUse", "UserPromptSubmit"]);
+  // Restrict PATH to exclude PAC, but preserve the host environment PowerShell
+  // needs to start. An empty environment can hang Windows PowerShell before Node.
+  const shell = process.platform === "win32"
+    ? path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe")
+    : "/bin/sh";
   for (const name of Object.keys(hooks)) {
     const command = hooks[name][0].hooks[0].command;
     for (const rootVariable of ["PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT"]) {
-      const result = spawnSync(command, {
-        shell: true, input: JSON.stringify({ prompt: `/${PLUGIN_NAME}:generate-ppmplugin`, tool_input: { skill: `${PLUGIN_NAME}:generate-ppmplugin` } }),
-        env: { PATH: path.dirname(process.execPath), [rootVariable]: copiedRoot, ...fixtureData.env },
-        timeout: 3000, encoding: "utf8",
+      const args = process.platform === "win32"
+        ? ["-NoLogo", "-NoProfile", "-Command", command]
+        : ["-c", command];
+      const result = spawnSync(shell, args, {
+        input: JSON.stringify({ prompt: `/${PLUGIN_NAME}:generate-ppmplugin`, tool_input: { skill: `${PLUGIN_NAME}:generate-ppmplugin` } }),
+        env: {
+          ...process.env,
+          PATH: path.dirname(process.execPath),
+          PLUGIN_ROOT: "",
+          CLAUDE_PLUGIN_ROOT: "",
+          [rootVariable]: copiedRoot,
+          ...fixtureData.env,
+        },
+        // Include PowerShell cold-start time, as the shared hook-command suite does.
+        timeout: 15000, encoding: "utf8",
       });
+      assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stdout, "");
       assert.equal(result.stderr, "");

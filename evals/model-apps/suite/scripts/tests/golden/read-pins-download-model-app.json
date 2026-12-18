@@ -1,0 +1,174 @@
+{
+  "contract/app-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--out",
+      "out",
+      "--app"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --app requires a value\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"refusing to authenticate against 'contoso': the environment must be a Dataverse https:// ORIGIN (scheme + host only, no path, query or fragment). A bearer token is attached to this request, so a non-HTTPS, path-bearing or malformed target is rejected before any token is acquired.\"}\n",
+    "stderr": "refusing to authenticate against 'contoso': the environment must be a Dataverse https:// ORIGIN (scheme + host only, no path, query or fragment). A bearer token is attached to this request, so a non-HTTPS, path-bearing or malformed target is rejected before any token is acquired.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/bad-language-code": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out",
+      "--language-code",
+      "fr"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'fr')\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/include-managed-without-manifest": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out",
+      "--include-managed"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --include-managed and --managed-manifest <file> are given together: --include-managed names what to restore, --managed-manifest the binding store it is restored from\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/manifest-without-include-managed": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out",
+      "--managed-manifest",
+      "m.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --include-managed and --managed-manifest <file> are given together: --include-managed names what to restore, --managed-manifest the binding store it is restored from\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/out-and-output": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out",
+      "--output",
+      "other"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support",
+      "--out",
+      "out",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-app": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--out",
+      "out"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node download-model-app.js --env <url> --app <appId|uniqueName|displayName> --out <dir> [--allow-lossy-download] [--reset-page-keys] [--language-code <lcid>] [--include-capabilities] [--include-managed --managed-manifest <managed binding store file>]\n",
+    "files": {},
+    "requests": []
+  },
+  "contract/without-out": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--app",
+      "contoso_support"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\"}\n",
+    "stderr": "Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {},
+    "requests": []
+  }
+}

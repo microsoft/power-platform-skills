@@ -1,0 +1,955 @@
+{
+  "exports": {
+    "PREPARE_VERSION": {
+      "type": "string",
+      "json": "\"genpage-prepare/1\""
+    },
+    "prepareGenpage": {
+      "type": "function",
+      "name": "prepareGenpage",
+      "length": 1,
+      "constructible": true
+    }
+  },
+  "cases": {
+    "ready": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "af27be673f60c80ae86bc106894721e02c204ae174a219b9ddf46ae523c9e082",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "everyField": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "3bd2570400321e4f897966a161184131314558f03e878a72bc94e67cd90974ff",
+          "config": "2476ecc6b397fd5455f33bf47d23b64845500c9851e705f57e4d2b0d1779f1d0",
+          "bindings": "7ef184003132847aa48ec2ed1b4075fbf8a78e0d58b4a25da64745c3bdc78332",
+          "navigation": "264ee2bb2f034650404b84df3183f32c65da472ad091889e00a891ea69d9756c",
+          "runtimeTypes": "d342e597d89af17ba126a4a19f37ccc35ecead2d671d2b95f115e72fcf5b3f81"
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "bytesSource": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "injectedCompiler": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "injected",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "d5c566932b4ba1072a1f7ccfd2cfa1dbdac6db67270c4d1b7e09485ac4451038",
+          "config": "94bf09328584878871b6d146d9259f34f3bfb7860be777658060828b4ca75410",
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": "d342e597d89af17ba126a4a19f37ccc35ecead2d671d2b95f115e72fcf5b3f81"
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "injectedCompilerFunction": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "injected",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "injectedHash": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": "90d175537a250d0511e0e776ac40782f0d08192d74dd13aa56e0892af599e82f",
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "injectedBoth": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "injected",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "61353653e200948ee9d4104bdbb754ef73f5aaafc7659fbb72f61778458d5452",
+          "config": null,
+          "bindings": "8006782aa0043671043c600d263521569815e57d2c0c827b84e3ae8fe857ccf5",
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "nullDeps": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "tablesWithoutTypes": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "d5c566932b4ba1072a1f7ccfd2cfa1dbdac6db67270c4d1b7e09485ac4451038",
+          "config": "94bf09328584878871b6d146d9259f34f3bfb7860be777658060828b4ca75410",
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "warning",
+            "code": "PREPARE_RUNTIME_TYPES_NOT_SUPPLIED",
+            "message": "no RuntimeTypes were supplied for account, so the page's use of those tables is not checked here — the write reads their metadata when it runs"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "configNotObject": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "config must be an object with dataSources and model"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "configArray": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "config must be an object with dataSources and model"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "configExtraKey": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "d5c566932b4ba1072a1f7ccfd2cfa1dbdac6db67270c4d1b7e09485ac4451038",
+          "config": "94bf09328584878871b6d146d9259f34f3bfb7860be777658060828b4ca75410",
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "config does not take 'other': it takes dataSources and model"
+          },
+          {
+            "severity": "warning",
+            "code": "PREPARE_RUNTIME_TYPES_NOT_SUPPLIED",
+            "message": "no RuntimeTypes were supplied for account, so the page's use of those tables is not checked here — the write reads their metadata when it runs"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "bindingsExtraKey": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "25ae97ea24356ad95185a3c84ebc9636c95251f8d049a88adb41f472874fa235",
+          "config": null,
+          "bindings": "82540a38252412aa299eac62ad741f2263cfa39667275455f6d2f92ab6acab3f",
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "bindings does not take 'extra', 'more': it takes connectorBindings and actionBindings"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "bindingsNotJson": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "2617feff9a825376a17101fc33c5f607f718685ad1784326f2a64e1b68bbc2ba",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "bindings must hold only JSON values (objects, arrays, text, finite numbers, true, false, null)"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "bindingsNotList": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "GENPAGE_BINDING_INVALID",
+            "message": "connectorBindings must be a JSON array"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "sourceMissing": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "GENPAGE_SOURCE_INVALID",
+            "message": "the page source must be text or the bytes of a file"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "sourceNumber": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "GENPAGE_SOURCE_INVALID",
+            "message": "the page source must be text or the bytes of a file"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "sourceBadUtf8": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": null,
+          "content": null,
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "GENPAGE_SOURCE_NOT_UTF8",
+            "message": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again."
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "navigationText": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "navigation must be a JSON object or list"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "navigationNotJson": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_INPUT_INVALID",
+            "message": "navigation must be a JSON object or list"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "runtimeTypesNotText": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_RUNTIME_TYPES_INVALID",
+            "message": "runtimeTypes must be the text of the RuntimeTypes declarations"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "runtimeTypesBroken": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": "0c4020f322e00b591e61ac46e42c8bec00adc3fbfaeccb43cb4359d7f4fe5afa"
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PREPARE_RUNTIME_TYPES_INVALID",
+            "message": "RuntimeTypes: Type expected.",
+            "line": 1,
+            "column": 60
+          },
+          {
+            "severity": "error",
+            "code": "PREPARE_RUNTIME_TYPES_INVALID",
+            "message": "RuntimeTypes: '}' expected.",
+            "line": 2,
+            "column": 1
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "runtimeTypesNull": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "parseError": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "3e52a915e38522c47818c558b56e44f7c5203a0c6bfd6c9547d522ef0bdc42b3",
+          "content": "973a483b384ff85b1ac15788916718416b0e7c35bbbc1fe6521e137afdcaeb77",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_PARSE_FAILED",
+            "message": "Expected corresponding JSX closing tag for 'div'.",
+            "line": 1,
+            "column": 53
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "structureProblem": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "bc58ec66996ffd798921e3e532f9c2cefcfb13a54a6d03a8489cecc691de7de3",
+          "content": "b5a20c8ed75123fd744dd647c1e89de625a8ddfdd722b4e810aba937d62a0f55",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_STRUCTURE_INVALID",
+            "message": "no complete default export — no real `export default` (or `export { X as default }`), or the file ends inside it, so the host cannot mount the page"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "tooDeep": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "ef538c7383694dcd2217998fd1c420ab930c0cb3c79de0bd24fa61b65dbbe0b2",
+          "content": "3a5078f44551c6533550b9516b3bdfc98e48429a2a39ef088243859b522935dc",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_NESTING_TOO_DEEP",
+            "message": "the elements of the page nest too deeply to compile (the compiler ran out of stack space) — split the page into components, so that no element sits inside hundreds of others"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "refusedNull": {
+      "threw": {
+        "name": "Error",
+        "code": "PREPARE_INPUT_INVALID",
+        "outcome": "nothing",
+        "message": "prepareGenpage takes an object: { source, name?, config?, bindings?, navigation?, runtimeTypes? }",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "refusedArray": {
+      "threw": {
+        "name": "Error",
+        "code": "PREPARE_INPUT_INVALID",
+        "outcome": "nothing",
+        "message": "prepareGenpage takes an object: { source, name?, config?, bindings?, navigation?, runtimeTypes? }",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "refusedText": {
+      "threw": {
+        "name": "Error",
+        "code": "PREPARE_INPUT_INVALID",
+        "outcome": "nothing",
+        "message": "prepareGenpage takes an object: { source, name?, config?, bindings?, navigation?, runtimeTypes? }",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "refusedUnknownKey": {
+      "threw": {
+        "name": "Error",
+        "code": "PREPARE_INPUT_INVALID",
+        "outcome": "nothing",
+        "message": "prepareGenpage does not take 'title', 'extra': it takes source, name, config, bindings, navigation and runtimeTypes",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "refusedHashNotFunction": {
+      "threw": {
+        "name": "Error",
+        "code": "PREPARE_INPUT_INVALID",
+        "outcome": "nothing",
+        "message": "prepareGenpage's `hash` must be a function that answers the SHA-256 of a text as lower-case hex",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "refusedCompiler": {
+      "threw": {
+        "name": "Error",
+        "code": "TYPESCRIPT_PROVIDER_INVALID",
+        "outcome": "nothing",
+        "message": "the TypeScript provider is not a TypeScript compiler: it must be the compiler's namespace, or a function that answers it, with createSourceFile, transpileModule, ScriptTarget and ScriptKind",
+        "keys": [
+          "code",
+          "outcome",
+          "transient"
+        ]
+      }
+    },
+    "depsNull": {
+      "value": {
+        "ok": true,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "parseThrows": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "injected",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": "d342e597d89af17ba126a4a19f37ccc35ecead2d671d2b95f115e72fcf5b3f81"
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_PARSE_UNREADABLE",
+            "message": "the compiler could not parse the page: parser broke"
+          },
+          {
+            "severity": "error",
+            "code": "PREPARE_RUNTIME_TYPES_INVALID",
+            "message": "the compiler could not parse the RuntimeTypes: parser broke"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "parseOverflows": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "injected",
+          "version": "5.8.3"
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": null
+        },
+        "runtimeTypes": {
+          "state": "not-supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_NESTING_TOO_DEEP",
+            "message": "the elements of the page nest too deeply to compile (the compiler ran out of stack space) — split the page into components, so that no element sits inside hundreds of others"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    },
+    "compilerUnavailable": {
+      "value": {
+        "ok": false,
+        "version": "genpage-prepare/1",
+        "compiler": {
+          "source": "vendored",
+          "version": null
+        },
+        "hashes": {
+          "source": "aaac0056d5fc1bb2d8031d3450622c9bb9a8a1b08afd195348a1cafd8f074cd9",
+          "content": "745dda3b4b6d59eacceab453be38d5d91cf2b08bf2f5bf5841f8d92ead125bca",
+          "config": null,
+          "bindings": null,
+          "navigation": null,
+          "runtimeTypes": "d342e597d89af17ba126a4a19f37ccc35ecead2d671d2b95f115e72fcf5b3f81"
+        },
+        "runtimeTypes": {
+          "state": "supplied"
+        },
+        "diagnostics": [
+          {
+            "severity": "error",
+            "code": "PAGE_COMPILER_UNAVAILABLE",
+            "message": "the TypeScript compiler could not be loaded, so the page could not be checked: provenance check failed"
+          }
+        ],
+        "writes": 0
+      },
+      "frozen": true
+    }
+  }
+}

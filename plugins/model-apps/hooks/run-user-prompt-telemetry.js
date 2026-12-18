@@ -30,7 +30,7 @@ if (process.env.MODEL_APPS_DISABLE_HOOKS === "1" || process.env.MODEL_APPS_DISAB
 let emitFromPrompt, hookUtils, sessionLib, pacAuthLib;
 try {
   emitFromPrompt = require(path.join(TELEMETRY_DIR, "lib", "emit-from-prompt"));
-  hookUtils = require(path.join(PLUGIN_ROOT, "scripts", "lib", "modelapps-hook-utils"));
+  hookUtils = require(path.join(PLUGIN_ROOT, "scripts", "host", "modelapps-hook-utils"));
   sessionLib = require(path.join(TELEMETRY_DIR, "lib", "session"));
   pacAuthLib = require(path.join(TELEMETRY_DIR, "lib", "pac-auth"));
 } catch {

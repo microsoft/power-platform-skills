@@ -13,6 +13,7 @@ const VALIDATOR = path.join(REPO_ROOT, 'scripts', 'validate-plugin-copies.js');
 
 const {
   COPY_SETS,
+  copySetPaths,
   checkCopySets,
   topLevelFunctions,
 } = require(VALIDATOR);
@@ -362,7 +363,16 @@ test('the function finder reads every exported function of the real dataverse-au
     const found = topLevelFunctions(fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n'));
     // Every export the module writes as a function declaration. Keeping only what the finder found would drop exactly the ones it missed
     // — an `async function`, say — and a helper the finder misses is never required of pcf's copy.
-    const declared = Object.entries(require(full)).filter(([, fn]) => typeof fn === 'function' && /^(?:async\s+)?function\b/.test(String(fn)));
+    // The origin helpers are re-exported from host/dataverse-origin.js rather than declared here, so there is nothing in this file for the
+    // finder to read. They are left out by identity (not by name) so a helper redeclared here later is compared again, and only while
+    // that module stays a verbatim copy — which is what checks those functions byte for byte instead.
+    assert.ok(
+      COPY_SETS[0].verbatim.some((pair) => pair.source === 'plugins/model-apps/scripts/host/dataverse-origin.js'),
+      'host/dataverse-origin.js is no longer copied verbatim, so its re-exports need their own comparison',
+    );
+    const reExported = new Set(Object.values(require(path.join(path.dirname(full), 'dataverse-origin.js'))));
+    const declared = Object.entries(require(full))
+      .filter(([, fn]) => typeof fn === 'function' && !reExported.has(fn) && /^(?:async\s+)?function\b/.test(String(fn)));
     assert.ok(declared.length > 0, `${rel}: no exported function declaration to read`);
     assert.deepEqual(declared.map(([name]) => name).filter((name) => !found.has(name)), [], `${rel}: exported functions the finder did not find`);
     for (const [name, fn] of declared) assert.equal(found.get(name), String(fn).replace(/\r\n/g, '\n'), `${rel} ${name}`);
@@ -376,6 +386,58 @@ test('pcf emitResult must not match the source and must keep JSON error contract
   assert.equal(result.ok, false);
   assert.ok(result.findings.some((finding) => finding.kind === 'emitResult-contract'));
 }));
+
+// The test workflow of each plugin a copy set joins. Each is path-filtered to its own plugin, so it runs the drift check for a
+// one-sided edit only if it also lists the other plugin's side of every pair: a pair missing from a filter is checked in the next
+// unrelated PR instead of the one that broke it. A new copy set adds its row here.
+const COPY_SET_WORKFLOWS = {
+  'pcf-from-model-apps': ['model-apps-script-tests.yml', 'pcf-script-tests.yml'],
+};
+
+// The pull-request path filter of a workflow, as its globs:
+//   on:
+//       pull_request:
+//           paths:
+//               - "plugins/pcf/**"
+//               # a comment or a blank line may sit between entries
+//               - "scripts/validate-plugin-copies.js"
+// The list ends at the first line that is neither an entry, a comment nor blank.
+function workflowPathFilter(name) {
+  const text = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', name), 'utf8');
+  const globs = [];
+  for (const line of text.slice(text.indexOf('paths:')).split(/\r?\n/).slice(1)) {
+    const entry = /^\s+-\s+"?([^"\s]+)"?\s*$/.exec(line);
+    if (entry) { globs.push(entry[1]); continue; }
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    break;
+  }
+  return globs;
+}
+
+// The two glob forms these filters use: an exact file, or a folder and everything under it (`folder/**`).
+const filterCovers = (globs, file) => globs.some((glob) => glob === file || (glob.endsWith('/**') && file.startsWith(glob.slice(0, -2))));
+
+test('every source and copy of a copy set, and this validator, triggers the test workflow of each plugin the set joins', () => {
+  assert.deepEqual(Object.keys(COPY_SET_WORKFLOWS).sort(), COPY_SETS.map((set) => set.name).sort(), 'every copy set names the workflows that enforce it');
+  for (const set of COPY_SETS) {
+    const { sources, copies } = copySetPaths(set);
+    assert.ok(sources.length > 0 && copies.length >= sources.length, `${set.name} names its paths`);
+    for (const name of COPY_SET_WORKFLOWS[set.name]) {
+      const globs = workflowPathFilter(name);
+      assert.ok(globs.length > 0, `${name} declares a path filter`);
+      const unwatched = ['scripts/validate-plugin-copies.js', ...sources, ...copies].filter((file) => !filterCovers(globs, file));
+      assert.deepEqual(unwatched, [], `${name} must run when any of these changes`);
+    }
+  }
+});
+
+test('the path filter check sees an exact file and a folder glob, and nothing a filter does not name', () => {
+  assert.equal(filterCovers(['plugins/pcf/**'], 'plugins/pcf/scripts/lib/odata.js'), true);
+  assert.equal(filterCovers(['plugins/pcf/scripts/lib/odata.js'], 'plugins/pcf/scripts/lib/odata.js'), true);
+  assert.equal(filterCovers(['plugins/pcf/scripts/lib/odata.js'], 'plugins/pcf/scripts/lib/odata.json'), false);
+  assert.equal(filterCovers(['plugins/pcf/**'], 'plugins/pcf-more/a.js'), false);
+  assert.equal(filterCovers([], 'plugins/pcf/a.js'), false);
+});
 
 test('real repository copies are in sync', () => {
   const result = checkCopySets({ repoRoot: REPO_ROOT, sets: COPY_SETS });

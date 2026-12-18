@@ -1,0 +1,19 @@
+{
+  "id": "spec.writeDoc",
+  "order": 250,
+  "module": "spec-write-doc.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "spec.writeDoc": "on"
+  },
+  "hosting": {
+    "spec.writeDoc": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "spec.writeDoc": "it reads an App Spec file and writes a document at paths the caller names; a sandboxed engine has no such folder and must not write one a caller chooses (spec.render answers the document's text)"
+    }
+  }
+}

@@ -139,6 +139,16 @@ full build     (engine, run 2)  build --apply (FULL, idempotent) → ui + app + 
   data-model *discovery* (a few metadata reads, no writes) — acceptable and DRY.
 - **LLM code-gen stays in the main loop, between the two engine runs** (invariant §4). The engine
   never awaits an agent.
+- **One apply of an app at a time per workspace.** Each engine run that applies — run 1, run 2, or a
+  `--changed-only` apply — holds the app's build lease (`<workspace>/app-build.<hash>.lock`,
+  `host/app-operation-lease.js`) for all of its work, from before its auth check to its result, so a
+  second run of the same app cannot interleave its discovery and creates with this one's: the generated
+  app icon, the app, a web resource or a page would otherwise be found missing by both and created twice.
+  The second run stops at once (`build-locked`) and is re-run after the first finishes. The lease is
+  released between run 1 and run 2 (page generation holds none); run 2 rediscovers state, as above. It
+  is a local courtesy between cooperating runs of this version — not a server transaction, not across
+  workspaces or machines, and a build of an earlier release takes none (the legacy pages lock still keeps
+  such a build out of the pages phase when it spells the app the same way).
 
 Stages are therefore a **vocabulary and orchestration layer**, not independent write
 invocations. `data` executes in run 1; `generate-pages` in the main loop; `ui`/`app`/`publish`/
@@ -348,6 +358,9 @@ the model-driven shell today. Scope honestly:
   token conformance (§13). We do **not** claim to write the app theme.
 - **Future (optional):** a supported `appDef` theme read/write mapping — deferred until the SDK
   exposes it; called out as an extension point, not v1 scope.
+- **Since 2.21.0 (Preview):** the app theme and header logo are written separately from `appDef`,
+  by the optional `app.theme` key (an explicit branding request only), through the SDK's theme
+  methods. `spec.design` still drives pages only; see `app-builder-capabilities.md` for the theme.
 
 ---
 
@@ -594,8 +607,9 @@ silently **bless edits that never deployed**. The whole design is therefore **fa
 ## Core invariant (replaces the blanket partial-apply refusal)
 A partial `--apply` is allowed ONLY via `--changed-only`, and ONLY when: an identity-validated snapshot
 exists with `eligible:true` and **empty debt**; every consumed id re-resolves live by semantic identity;
-the diff is a subset of the four PROVEN-CONVERGENT shapes; no sitemap drift; and — after the apply — an
-EXACT projection verifier proves each touched artifact's deployed state equals the spec. **Every**
+the diff is a subset of the four PROVEN-CONVERGENT shapes; no sitemap drift; and — after the apply — the
+build's mandatory page verify passes for the pages it wrote (v1 fast-applies pages only; the form and sitemap
+projections below are not run by any build). **Every**
 state-changing op (full apply, fast apply, teardown) first atomically writes `eligible:false`
 (write-before-mutate) and aborts if that guard write fails. `eligible:true` is reached again ONLY via a
 verified fast run or a proven-fresh/rebaseline full build with empty debt. Anything not provably safe ⇒
@@ -611,6 +625,11 @@ full build / HALT.
 4. **app-shell sitemap** — structural sitemap change only (app.description/icon excluded).
 Additions of NEW top-level artifacts, removals, and charts/commands/dashboards/web-resource-content/AI ⇒
 full build, and they incur sticky **debt**.
+A spec that declares `commandStates[]` (2.24.0) is never fast-applied and never a no-op: a full build reads
+every declared command row and asks for approval of what it finds, which an unchanged snapshot cannot stand
+in for (`COMMAND_STATES_FULL`, `host/changed-only-flow.js`). A change to them (added, changed or no longer
+declared, matched by row id) is a full-build reason with **no** debt: the full build applies it, and an entry
+no longer declared leaves its row as it is, which no later build could close either.
 
 ## Snapshot envelope (`<workspace>/apply-snapshot.json`, schema 3, atomic)
 `{ schema, orgId (live WhoAmI), envUrl, appUniqueName, appId, solutionUniqueName, generation (uuid),
@@ -670,11 +689,14 @@ ONLY after effective success (apply+verify).
   marker is only ever created or deleted, never moved or rewritten, so a concurrent reader always sees
   every other run's.
 
-## Projection/verifier framework (`scripts/lib/projection.js` — deliverable #1, DONE)
-Pure, id-free, normalized projections that serve as the EXACT post-apply verifiers (static classification
-alone is not trusted): `formProjection` (placement-exact), `sitemapProjection` (GUID/env-url normalized),
-and page source-vs-deployed dual hashing. Adversarial tests: form-placement collision, page dual-hash,
-sitemap normalization (`scripts/tests/projection.test.js`).
+## Projection framework (`engine/build/changed-only/projection.js` — deliverable #1, test-only today)
+Pure, id-free, normalized projections meant for the form and sitemap fast shapes: `formProjection`
+(placement-exact) and `sitemapProjection` (GUID/env-url normalized). **No build runs them** — the v1 fast path is
+pages-only and is checked after the apply by the build's mandatory page verify, with the pages' source and deployed
+hashes recorded in the snapshot (`snapshot-index.js`). Before a build relies on `sitemapProjection`, its URL rule
+must change: it drops every URL host, not only the environment's, and lowercases case-sensitive paths. Tests:
+form-placement collision, page dual-hash, sitemap normalization, and that no product module loads the file
+(`scripts/tests/projection.test.js`).
 
 ## Phase submodes + phase-local publish
 On `--changed-only`, phases run in restricted submodes — forms `fieldReconcileOnly` (no promote/
@@ -684,6 +706,15 @@ changed keys uploaded), views append-only. NO whole-spec publish (`PublishAllXml
 of the touched artifacts only. A pre-mutation live-projection equality check refuses to overwrite a
 Maker-drifted artifact (a page write is checked against the page's version only between its own read and its write — the residual concurrent-edit race is documented as
 unsupported).
+
+The pages-only fast apply checks the bindings of the pages it WRITES before it writes anything: its changed
+keys, and a navigation target only when the target is absent (the pages phase creates it from its spec entry,
+bindings and all, and leaves an existing one as it is). Whether a target exists the pages phase learns only
+after that check, so the flow passes the page keys the snapshot records as deployed (`changedOnly.deployedKeys`):
+a listed target is not read, an unlisted one is checked (fail closed), and a listed one the pages phase finds
+absent (deleted in Maker since the last apply) is checked there before it is created — still before any write,
+because the fast apply runs the pages phase alone. The two checks share what the attempt has read, so a name is
+read once per attempt and a later read can never undo what an earlier one proved.
 
 **CONFIRMED landmine (validated against `sdk-build.js`) — the pages-only fast path MUST skip the sitemap
 finalize.** The pages phase's finalize (`sdk-build.js:1428-1437`) rebuilds the WHOLE sitemap via
@@ -697,7 +728,7 @@ publishes just the page. Two sdk-build seams (flag-gated, full-build path byte-i
 `result.created.app` from `opts.resolvedAppId`, and skip `:1428-1437` under the changed-only page submode.
 
 ## Sequenced deliverables
-1. ✅ Projection/verifier framework + 3 adversarial tests. 2. ✅ Content hashing + fix the shipped
+1. ✅ Projection framework + 3 adversarial tests (not wired into any build; see above). 2. ✅ Content hashing + fix the shipped
 `phase-diff` foundation (`.tsx`/`contentPath` edits visible to the diff, fail-closed). 3. ✅ Envelope —
 pure state machine (`apply-snapshot.js`) + I/O store (`apply-snapshot-store.js`) + `indexArtifacts`
 (`apply-snapshot-index.js`), wired into the live build (persist/invalidate) + teardown (tombstone/delete).

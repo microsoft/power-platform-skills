@@ -12,7 +12,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // A minimal 1x1 transparent PNG (base64) for the nav-icon web resource.
 const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -22,7 +22,7 @@ const SVG_SQUARE = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdC
 
 // A canonical smoke spec exercising the shipped features: an entity with columns (so default views
 // enrich), raster + SVG web resources, and two subareas that pin BOTH directions of the entity
-// `vectorIcon` contract (see appDef in lib/sdk-build.js):
+// `vectorIcon` contract (see appDef in host/sdk-build.js):
 //   1. a PLATFORM REF (`/WebResources/<name>.svg`) — emitted verbatim, so a custom nav glyph and the
 //      download->build round-trip survive. This is the shape a real app carries.
 //   2. a BARE Fluent TOKEN ("Grid") — deliberately DROPPED on an entity subarea, because that shape
@@ -169,7 +169,7 @@ function dvGet(env, apiPath) {
 async function main(env, prefix) {
   // This run forwards each step's output (spawnSync, which leaves this process's event loop idle meanwhile) and ends in the
   // caller's `process.exit`: a write a pipe could not take at once would wait for a loop turn that never comes. So every write
-  // is blocking from the start (lib/output-redaction.js makeWritesBlocking) — a maintainer's run, read to its end.
+  // is blocking from the start (host/output-redaction.js makeWritesBlocking) — a maintainer's run, read to its end.
   makeWritesBlocking(process.stdout, process.stderr);
   const spec = buildSmokeSpec(prefix);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-eval-'));

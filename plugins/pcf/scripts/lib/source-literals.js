@@ -121,8 +121,8 @@ function prevSignificant(src, i) {
 //                         const n = {valueOf(){return 12;}}/2; const re = /x/;
 //   paren               `)` ends an if/for/while head (a regex follows) or an operand (a division), and its `(` is out of reach
 //                         if (true /* …2,100 characters… */) /navigateTo({…})/.test(text);
-//   keyword             a word that is a keyword in some places and a name in others
-//                         const of = 12; const n = of/2; const re = /\/*$/;
+//   keyword             a word that is a keyword in some places and a name in others (`of` only in a `for` head: ofTakesOperand)
+//                         const of = 12; for (const x of of/2 + "") {} const re = /\/*$/;
 //   angle               a `>` may close type arguments, a JSX tag or a comparison; the `>` of `=>`, the closer of a cast the lexer proves is one (castKeywordIsCertain) and the end of an element
 //                       or a regex it read are certain
 //                         const half = total as Types . Alias<number> / 2; const re = /x/;
@@ -331,6 +331,11 @@ function positionAfter(src, prev, ends = null, depth = 0) {
     // short by an escape, `#` or a non-ASCII letter, which is not the word it spells (`identifier`), and `throw` before a line break — an
     // error in JavaScript, `throw;` to TypeScript's `parseThrowStatement` — where what follows is unknowable (`newline`).
     if (cutsWord(src, s)) return { expression, ambiguity: 'identifier' };
+    // `of` takes an operand only as the keyword of a `for (… of …)` head; anywhere else it is a name (ofTakesOperand).
+    if (keyword && word === 'of') {
+      const of = ofTakesOperand(src, index);
+      return { expression: of.operand, ambiguity: of.ambiguity };
+    }
     if (keyword && word === 'throw' && prev.newline) return { expression, ambiguity: 'newline' };
     return { expression, ambiguity: !property && CONTEXTUAL_WORDS.has(word) ? 'keyword' : null };
   }
@@ -676,6 +681,46 @@ function wordBefore(src, j) {
   let word = '';
   for (let k = s + 1; k <= e; k += 1) word += src[k];
   return { word, start: s };
+}
+
+// Whether the word `of` whose last character is at `index` takes an operand — a `/` after it starts a regex and a `<` an element — and whether
+// that answer is certain: { operand, ambiguity }. TypeScript's parser takes `of` as the keyword in one place only, right after what the head of a
+// `for (… of …)` or `for await (… of …)` statement binds (parseForOrForInOrForOfStatement,
+// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts); everywhere else `of` is an identifier, so a `/` after it divides
+// and a `<` compares or opens type arguments:
+//   type of<T> = T;  const x = fn<of<List<Row>>>();     a type's name, twice: no element
+//   const half = of / 2;                                  a division
+//   for (const x of <A />.props.items) {}                 the keyword: an element
+// The word is a name for CERTAIN only where the scan PROVES that no for head can enclose it. The scan counts back over the lexer's output (where the
+// brackets of strings, comments, regexes and JSX text are blank) to the nearest bracket left open before the word, as statementHead does, and
+// a name is proven in three cases only, each the return of NAME below:
+//   (a) that bracket is a `[` or a `{` — an array, a pattern, a block, an object, an attribute's or a child's braces: the keyword stands in the
+//       parentheses of its head and nowhere deeper, so `for (const [a = of / 2] of xs)` holds a name;
+//   (b) it is a `(` whose preceding token, read across white space and blanked comments, is read whole and is neither the word `for` nor the word
+//       `await` — a punctuator, a quote, a regex's flag, any other ASCII word (`f(of / 2)`, `if (of / 2)`);
+//   (c) the scan reaches the start of the source with no bracket left open.
+// Nothing else proves it, and no exception to a head may: a `(` after the word `for` or `await` is always a possible head, whatever stands before
+// that word — `a.for(…)` looks like a property, but the dot may be a decimal's that ends the statement before (`const n = 1.⏎for (…)`). Inside a
+// for head nothing is proven either, whatever stands before the `of`: a binding can end in a name the scan does not read (`π`), a non-null `!`, or
+// any type (`x as enum`). There, before a word cut by an escape, a `#` or a character beyond ASCII (which may be a `for` or an `await` spelled
+// otherwise), and where the bracket lies beyond LOOKAHEAD, the reading is the table's, as it always was: the keyword, and a GUESS (`keyword`).
+function ofTakesOperand(src, index) {
+  const keyword = { operand: true, ambiguity: 'keyword' };
+  const NAME = { operand: false, ambiguity: null };
+  let depth = 0;
+  for (let j = index - 2; j >= 0; j -= 1) {
+    if (index - 1 - j > LOOKAHEAD) return keyword;
+    const c = src[j];
+    if (c === ')' || c === ']' || c === '}') depth += 1;
+    else if (c === '(' || c === '[' || c === '{') {
+      if (depth > 0) { depth -= 1; continue; }
+      if (c !== '(') return NAME;
+      const head = wordBefore(src, j);
+      if (head.word === 'for' || head.word === 'await' || cutsWord(src, head.start)) return keyword;
+      return NAME;
+    }
+  }
+  return NAME;
 }
 
 // The window for the scans that look back or ahead over a bounded stretch of source: the `(` of a statement head (statementHead), the `<` of
@@ -4063,9 +4108,10 @@ function blankNonCodePreservingTemplateExpressions(code, opts) {
  * Both spellings count:
  *   export default <expr|function|class|async function>
  *   export { P as default }   /   export { default } from './x'
+ * and the expression may be a generic arrow, `export default <T,>(props: P<T>) => …` (genericArrowIsComplete).
  */
 // Identifiers may be non-ASCII (`Página`), so every name below is matched by Unicode property. White space is TypeScript's (WS, WS_SINGLE_LINE: see isTrivia), as everywhere in this file.
-const DEFAULT_EXPORT = new RegExp(String.raw`(?:^${WS_SINGLE_LINE}*|[;}]${WS_SINGLE_LINE}*)export${WS_SINGLE_LINE}+default${WS}+[\p{ID_Continue}$({[*]`, 'gmu');
+const DEFAULT_EXPORT = new RegExp(String.raw`(?:^${WS_SINGLE_LINE}*|[;}]${WS_SINGLE_LINE}*)export${WS_SINGLE_LINE}+default${WS}+[\p{ID_Continue}$({[*<]`, 'gmu');
 const NAMED_DEFAULT_EXPORT = new RegExp(String.raw`(?:^${WS_SINGLE_LINE}*|[;}]${WS_SINGLE_LINE}*)export${WS_SINGLE_LINE}*\{[^}]*\bdefault\b[^}]*\}`, 'm');
 const EXPORT_MODIFIER = new RegExp(String.raw`^(async|abstract)\b${WS_SINGLE_LINE}*`);
 const ARROW_CUT_OFF = new RegExp(String.raw`=>${WS}*$`);
@@ -4076,8 +4122,10 @@ const EXPORTED_MEMBER_CHAIN = new RegExp(String.raw`^([\p{ID_Start}$_][\p{ID_Con
 const PARENTHESISED_FUNCTION_OR_CLASS = new RegExp(String.raw`^\(${WS}*(?:async${WS}+)?(?:function|class)\b`);
 const RETURN_TYPE_COLON = new RegExp(String.raw`^${WS}*:`);
 const DANGLING_CAST = new RegExp(String.raw`(?<![\p{ID_Continue}$])(?:as|satisfies|keyof)${WS}*$`, 'u');
-function hasDefaultExport(code) {
-  const bare = blankLiterals(code);
+function hasDefaultExport(code, views = null) {
+  // `views`, when given, are a parser's views of the page in this file's format (typescript-views.js in model-apps: page-structure.js passes them where the lexer
+  // guessed): its literal view stands for blankLiterals(code).
+  const bare = views && typeof views.literal === 'string' ? views.literal : blankLiterals(code);
   if (NAMED_DEFAULT_EXPORT.test(bare)) return true;
   // Any complete one will do: TypeScript overloads declare the signature(s) before the body —
   //   export default function f(x: string): string;
@@ -4096,6 +4144,8 @@ function hasDefaultExport(code) {
 // `at` is where the exported thing starts in `bare` (blanked code, so strings and comments are gone).
 function defaultExportIsComplete(bare, at) {
   const rest = bare.slice(at);
+  // A `<` is a generic arrow's type parameters or an element, by TypeScript's rule; only a complete arrow is an export the host can mount.
+  if (rest[0] === '<') return genericArrowIsComplete(rest);
   // `async` and `abstract` only modify what follows. Cut right after one, or inside the keyword it
   // modifies (`export default abstract clas`), the export is incomplete. Followed by `;` or a line
   // break instead, the word is a plain exported name (it is a legal identifier), handled below.
@@ -4104,6 +4154,9 @@ function defaultExportIsComplete(bare, at) {
     const after = rest.slice(mod[0].length);
     if (!trimTrivia(after)) return false;
     if (!/^(?:function|class)\b/.test(after) && !/^(?:;|[\r\n\u2028\u2029])/.test(after)) {
+      // After `async` on its line TypeScript asks the same rule of a `<` (isParenthesizedArrowFunctionExpressionWorker steps over the `async`), so an async generic
+      // arrow is read as a plain one is. A head the rule reads as an element makes no arrow (TypeScript reads `async<T>(x: T)` as a call), and is judged below, as it always was.
+      if (mod[1] === 'async' && after[0] === '<' && opensTypeParameters(after, 0, null, true).generic) return genericArrowIsComplete(after);
       // Only an async ARROW is left — `async (x) => …`, `async x => …` — and it needs its `=>` and body.
       return mod[1] === 'async' && /=>/.test(after) && !ARROW_CUT_OFF.test(after);
     }
@@ -4173,6 +4226,623 @@ function defaultExportIsComplete(bare, at) {
   }
   // `export default GeneratedComponent;` — the module must declare or import the name.
   return declaresName(bare, name[1]);
+}
+
+// `export default <T,>(props: Props<T>) => { … }`: a generic arrow, from its `<` (`rest` is blanked code), with or without `async` before it. In a .tsx file TypeScript reads a
+// `<` where an assignment expression starts by one rule (parser.ts, isParenthesizedArrowFunctionExpressionWorker, the JSX branch,
+// https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts), which opensTypeParameters reads: type parameters when, after an optional `const`, the first name is
+// followed by a `,`, an `=`, or `extends` and a token that is not `=`, `>` or `/` —
+//   <T,>(props: P<T>) => …      <T extends object>(p: T) => …      <const T,>(p: T) => …      <T = string>(p: T) => …
+// and an element for any other head: `<div/>`, `<></>`, and `<T>(x) => x`, which in .tsx is the element `<T>` and does not parse. An element is no component the host can
+// mount, so it is refused, as it always was. What follows `export default` is an expression (parseExportAssignment), so the rule is asked as it is where an expression is known
+// to start (`inExpression`): a head it reads as an element is no function type here. The type parameters must then close, a parameter list must follow them (an arrow with
+// type parameters always has one), the arrow's `=>` must follow the list — at once, or right after a return type, read to its end as TypeScript reads one
+// (returnTypeEnd) — and a body must follow the arrow. A write cut off anywhere before the body balances its brackets when it stops between them, so only this sees it:
+//   export default <T,>(props: P<T>)      export default <T,>(props: P<T>): JSX.Element      export default <T,>(p: T): (x: T) => T      export default <T extends (a: A) => void
+function genericArrowIsComplete(rest) {
+  if (!opensTypeParameters(rest, 0, null, true).generic) return false;
+  const typeParametersEnd = typeAnglesEnd(rest, 0);
+  if (typeParametersEnd === -1) return false;
+  const open = typeTokenAt(rest, typeParametersEnd);
+  if (open.kind !== '(') return false;
+  const parametersEnd = typeGroupEnd(rest, open.start);
+  if (parametersEnd === -1) return false;
+  // Where reading a generic call's type arguments in a default value changes the reading (returnTypeEnd, defaultValueEnd), the page must be complete both ways: that
+  // reading finds the cut right after a function type with such a parameter (`({ a = f<T, U>() }) => T`), and only ever refuses more — a value that TypeScript reads
+  // and Babel refuses (`await f<T, U>()` in a parameter, `f<T, U>(010)`) cannot make a page pass that the reading to the first `,` refused.
+  const options = { typeArgumentsInDefaults: true };
+  if (!arrowFollows(rest, parametersEnd, options)) return false;
+  if (options.typeArgumentsRead && !arrowFollows(rest, parametersEnd, { typeArgumentsInDefaults: false })) return false;
+  // The body is taken as written, as any exported expression is (its brackets are checked separately), unless the file stops at a token that needs more: `p +`, `p as`.
+  return !DANGLING_TAIL.test(rest) && !DANGLING_CAST.test(rest);
+}
+
+// Whether the arrow's `=>` and a body follow the parameter list that ends at `parametersEnd` in `rest` — at once, or after a return type read to its end (returnTypeEnd,
+// with `options`).
+function arrowFollows(rest, parametersEnd, options) {
+  let arrow = typeTokenAt(rest, parametersEnd);
+  if (arrow.kind === ':') {
+    const returnEnd = returnTypeEnd(rest, arrow.end, options);
+    if (returnEnd === -1) return false;
+    arrow = typeTokenAt(rest, returnEnd);
+  }
+  return arrow.kind === '=>' && startsArrowBody(typeTokenAt(rest, arrow.end));
+}
+
+// What begins an arrow's body: a block, or what begins an expression — a name, any word but those that only begin a statement (a keyword that begins an expression, `this`,
+// `new`, `typeof`, `class`, `function`, `import`, …, and a word that is a keyword elsewhere, `module`, `let`, `async`), a literal, a bracket, a prefix operator, `<` (an element
+// or a generic arrow), `/` (a regex: a comment is blank) or `#` (`#x in y`). Anything else — `;`, a closing bracket, a binary operator, `.`, `...`, `=>`, `@` — is
+// `Expression expected` to TypeScript, as is a statement's word after the arrow: `export default <T,>() =>` and `const x = 1;` on the next line has no body.
+const EXPRESSION_KEYWORDS = new Set(['class', 'delete', 'false', 'function', 'import', 'new', 'null', 'super', 'this', 'true', 'typeof', 'void']);
+const BODY_START_TOKENS = new Set(['{', '(', '[', '!', '~', '+', '-', '++', '--', '<', '/', '#', 'string', 'template', 'number']);
+function startsArrowBody(token) {
+  if (token.kind === 'word') return EXPRESSION_KEYWORDS.has(token.text) || !(RESERVED_WORDS.has(token.text) || token.text === 'const');
+  return BODY_START_TOKENS.has(token.kind);
+}
+
+// A token, for the reading of a type and an arrow above and below: the token of `src` (blanked code, where a string or a template is its quotes around blank and a comment is
+// blank) at or after `k`, as { kind, text, start, end, newline }. `kind` is 'word' — a name or a keyword; `text` is its characters, or '' for a word written with an escape,
+// which is a name and no keyword here — 'string', 'template', 'number', 'eof' (a string the text does not close ends it too), or the punctuator: the longest of
+// TYPE_PUNCTUATORS that stands there, as TypeScript's scanner reads one (scanner.ts, https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/scanner.ts: `||` is no `|`, and
+// `?.` before a digit is a `?`), or else one character — a `>` always, which the parser only joins to what follows it where an operator is expected. `newline` says a line
+// terminator stands before the token: TypeScript's parser reads no type arguments, `[`, `extends`, `is` or name of an assertion on a line after what they continue.
+const TYPE_PUNCTUATORS = ['===', '!==', '...', '=>', '==', '!=', '||', '&&', '??', '?.', '*=', '|=', '&=', '++', '--'];
+function typeTokenAt(src, k) {
+  let j = k;
+  let newline = false;
+  while (j < src.length && isTrivia(src[j])) {
+    if (isLineTerminator(src[j])) newline = true;
+    j += 1;
+  }
+  const token = (kind, end, text = src.slice(j, end)) => ({ kind, text, start: j, end, newline });
+  if (j >= src.length) return token('eof', j, '');
+  const c = src[j];
+  if (c === '"' || c === "'" || c === '`') {
+    const close = src.indexOf(c, j + 1);
+    return close === -1 ? token('eof', src.length, '') : token(c === '`' ? 'template' : 'string', close + 1);
+  }
+  // A number: digits, letters (hex digits, an exponent, `n`, `_`), points, and a sign right after the `e` of a decimal exponent (`1e+5`).
+  if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[j + 1] || ''))) {
+    const hex = c === '0' && /[xX]/.test(src[j + 1] || '');
+    let e = j + 1;
+    while (e < src.length && (/[0-9A-Za-z_.]/.test(src[e]) || (!hex && (src[e] === '+' || src[e] === '-') && /[eE]/.test(src[e - 1])))) e += 1;
+    return token('number', e);
+  }
+  if (c === '\\' || /[\p{ID_Start}$_]/u.test(String.fromCodePoint(src.codePointAt(j)))) {
+    const word = readRuleToken(src, j);
+    if (word.kind === 'word') return token('word', word.end, word.escaped ? '' : word.text);
+  }
+  const punctuator = TYPE_PUNCTUATORS.find((p) => src.startsWith(p, j) && !(p === '?.' && /[0-9]/.test(src[j + 2] || '')));
+  return punctuator ? token(punctuator, j + punctuator.length) : token(c, j + 1);
+}
+
+// The index just past the bracket that closes the `(`, `[` or `{` at `open` in `src` (blanked code), or -1 where none does or another kind closes first. Brackets of every kind
+// are matched, and a string's or a template's quote, which the blanking keeps, is passed to its pair: what is between them is blank.
+function typeGroupEnd(src, open) {
+  const closers = [];
+  for (let k = open; k < src.length; k += 1) {
+    const c = src[k];
+    if (c === '"' || c === "'" || c === '`') {
+      const close = src.indexOf(c, k + 1);
+      if (close === -1) return -1;
+      k = close;
+    } else if (c === '(') closers.push(')');
+    else if (c === '[') closers.push(']');
+    else if (c === '{') closers.push('}');
+    else if (c === ')' || c === ']' || c === '}') {
+      if (closers.pop() !== c) return -1;
+      if (closers.length === 0) return k + 1;
+    }
+  }
+  return -1;
+}
+
+// The index just past the `>` that closes the type parameters or type arguments whose `<` is at `open` in `src` (blanked code), or -1 where none does. A group in brackets is
+// passed over whole (typeGroupEnd), so no angle in it is counted, and the `>` of an `=>` closes nothing: `<T extends (a: A) => void>`, `Map<string, (x: T) => T>`.
+function typeAnglesEnd(src, open) {
+  let depth = 0;
+  for (let k = open; k < src.length; k += 1) {
+    const c = src[k];
+    if (c === '"' || c === "'" || c === '`' || c === '(' || c === '[' || c === '{') {
+      const end = c === '(' || c === '[' || c === '{' ? typeGroupEnd(src, k) : src.indexOf(c, k + 1) + 1;
+      if (end <= 0) return -1;
+      k = end - 1;
+    } else if (c === ')' || c === ']' || c === '}') return -1;
+    else if (c === '<') depth += 1;
+    else if (c === '>' && src[k - 1] !== '=') {
+      depth -= 1;
+      if (depth === 0) return k + 1;
+    }
+  }
+  return -1;
+}
+
+// The words isStartOfType takes besides a name (and which a name cannot be: a reserved word among them is a type's keyword there).
+const TYPE_START_KEYWORDS = new Set([...PRIMITIVE_TYPES, 'readonly', 'unique', 'typeof', 'new', 'infer', 'import', 'asserts', 'function']);
+// How deep the reading of a return type goes — a level per function type in a return type, conditional type in a branch or prefix operator — before it refuses the return type
+// rather than recurse further: far deeper than any page, and far short of the stack.
+const RETURN_TYPE_DEPTH = 200;
+
+// Where a return type ends: the index just past it in `src` (blanked code) when it starts after the colon at `from`, or -1 where TypeScript's parser reports an error before it
+// ends, or the text ends first. The arrow's `=>` is the first token after its return type, and a return type may hold an `=>` of its own at its own level — `(p): (x: T) => T => …`,
+// `(p): new () => T => …` — so only a reading of the type tells the two apart, and a write cut right after such a type has no arrow. The type is read as TypeScript 5.8 reads it
+// (parser.ts, https://github.com/microsoft/TypeScript/blob/v5.8.3/src/compiler/parser.ts: parseTypeOrTypePredicate, parseType and what they call; each function below names its
+// own), one level at a time: what a group in brackets, a list in angle brackets, a string or a template holds is passed over whole, since nothing in it can end the type, and
+// is not read. Where an author and a guess would part, it reads as TypeScript does:
+//   - any word names a type, a keyword too (parseEntityNameOfTypeReference reads an identifier NAME): `module<T>`, `namespace` and `declare` are names, and so are `if` and
+//     `const`, which only the checker refuses. A statement after the return type is not seen by its first word: the type ends before it, and the missing arrow refuses it;
+//   - a `(` begins a function type only where isUnambiguouslyStartOfFunctionType says so — `()`, `(...`, or a parameter's start (modifiers, then a name, `this` or a binding
+//     pattern that parses with no error) followed by `:`, `,`, `?` or `=`, or by `)` and `=>` — and a parenthesised type otherwise: `(p): (A) => T => …` holds a function
+//     type, `(p): (A | B) => …` a parenthesised type and then the arrow, and `(p): ({ a: T }) => p` a function type that takes the arrow's `=>` (an error);
+//   - type arguments, `[`, `extends`, `is` and an assertion's name continue a type only on its line; a function or constructor type after `|` or `&` is an error (TS1385, TS1388);
+//   - the JSDoc forms TypeScript's parser takes in a .tsx file and only its checker refuses (`?T`, `T?`, `!T`, `T!`, `*`, `function(…): T`) are read too.
+// `options.typeArgumentsInDefaults` (true unless false) says whether a generic call's type arguments in a default value are passed over (defaultValueEnd), and
+// `options.typeArgumentsRead` is set where that changed what a default value holds.
+function returnTypeEnd(src, from, options = {}) {
+  if (options.typeArgumentsInDefaults === undefined) options.typeArgumentsInDefaults = true;
+  let depth = 0;
+  // Above zero while a type is read STRICTLY (typeArgumentsInExpressionEnd): a group in it — parentheses, brackets, braces, angle brackets — is read, not passed over
+  // whole; what this reading does not read through (a function type's parameters, an object type with members, a template, an import type) ends it with -1.
+  let strictly = 0;
+  const at = (k) => typeTokenAt(src, k);
+  const isWord = (token, text) => token.kind === 'word' && token.text === text;
+  // isIdentifier: a word that is no reserved word, nor `await`, which parseExportAssignment makes a keyword in an export.
+  const identifier = (token) => token.kind === 'word' && (token.text === '' || !(RESERVED_WORDS.has(token.text) || token.text === 'const' || token.text === 'await'));
+  // isBindingIdentifier: a word that is no reserved word.
+  const bindingIdentifier = (token) => token.kind === 'word' && (token.text === '' || !(RESERVED_WORDS.has(token.text) || token.text === 'const'));
+  // A reading that nests one level deeper; past RETURN_TYPE_DEPTH the type is refused.
+  const nested = (read) => {
+    if (depth >= RETURN_TYPE_DEPTH) return -1;
+    depth += 1;
+    try {
+      return read();
+    } finally {
+      depth -= 1;
+    }
+  };
+
+  // parseTypeOrTypePredicate: a name and `is` on its line make a predicate, whose type follows.
+  const typeOrPredicate = (k) => {
+    const name = at(k);
+    if (identifier(name)) {
+      const is = at(name.end);
+      if (isWord(is, 'is') && !is.newline) return type(is.end, false);
+    }
+    return type(k, false);
+  };
+  // parseType: a function or constructor type, or a union and, on its line, `extends` and the rest of a conditional type — where conditional types are allowed: not in the
+  // `extends` clause of one (`noConditional`).
+  const type = (k, noConditional) => nested(() => {
+    if (startsFunctionType(k)) return strictly ? -1 : functionType(k);
+    const end = unionOrIntersection(k, '|', noConditional);
+    if (end === -1 || noConditional) return end;
+    const ext = at(end);
+    if (!isWord(ext, 'extends') || ext.newline) return end;
+    const extendsEnd = type(ext.end, true);
+    if (extendsEnd === -1 || at(extendsEnd).kind !== '?') return -1;
+    const trueEnd = type(at(extendsEnd).end, false);
+    if (trueEnd === -1 || at(trueEnd).kind !== ':') return -1;
+    return type(at(trueEnd).end, false);
+  });
+  // isStartOfFunctionTypeOrConstructorType.
+  const startsFunctionType = (k) => {
+    const token = at(k);
+    if (token.kind === '<' || isWord(token, 'new')) return true;
+    if (isWord(token, 'abstract')) return isWord(at(token.end), 'new');
+    return token.kind === '(' && unambiguousFunctionType(token.end);
+  };
+  // isUnambiguouslyStartOfFunctionType and skipParameterStart, after the `(`. The modifiers before a parameter's name (PARAMETER_MODIFIERS) are stepped over as parseModifiers
+  // takes them (nextTokenCanFollowModifier): each where what follows can follow a modifier — on its line, but after `static` and `export` on any (and no `*`, `{` or `as`
+  // after `export`).
+  const unambiguousFunctionType = (k) => {
+    let token = at(k);
+    if (token.kind === ')' || token.kind === '...') return true;
+    while (token.kind === 'word' && PARAMETER_MODIFIERS.has(token.text)) {
+      const next = at(token.end);
+      const follows = next.kind === 'word' || ['[', '{', '*', '...', 'string', 'number'].includes(next.kind);
+      const exported = token.text !== 'export' || (next.kind !== '*' && next.kind !== '{' && !isWord(next, 'as') && !isWord(next, 'default'));
+      if (!follows || !exported || (next.newline && token.text !== 'static' && token.text !== 'export')) break;
+      token = next;
+    }
+    let end;
+    if (identifier(token) || isWord(token, 'this')) end = token.end;
+    else if (token.kind === '[' || token.kind === '{') end = bindingPatternEnd(token.start);
+    else return false;
+    if (end === -1) return false;
+    const after = at(end);
+    if (after.kind === ':' || after.kind === ',' || after.kind === '?' || after.kind === '=') return true;
+    return after.kind === ')' && at(after.end).kind === '=>';
+  };
+  // parseObjectBindingPattern and parseArrayBindingPattern, whose `{` or `[` is at `open`: the index just past the pattern, or -1 where it does not parse with no error. A
+  // default value is passed over to the `,` or the bracket that ends it (defaultValueEnd), a generic call's type arguments included: the comma in `{ a = f<T, U>() }` is
+  // the call's, the pattern is read, and a write cut right after a function type with such a parameter has no arrow.
+  const bindingPatternEnd = (open) => nested(() => {
+    const object = src[open] === '{';
+    const closer = object ? '}' : ']';
+    let k = open + 1;
+    for (;;) {
+      let token = at(k);
+      if (token.kind === closer) return token.end;
+      if (!object && token.kind === ',') {
+        k = token.end;
+        continue;
+      }
+      if (token.kind === '...') token = at(token.end);
+      let end;
+      if (object) {
+        // A property name — a word, a string, a number or a computed `[…]` that holds an expression — then `:` and the element; or a binding name alone.
+        if (token.kind === 'word' || token.kind === 'string' || token.kind === 'number') end = token.end;
+        else if (token.kind === '[' && computedKeyIsExpression(token.start)) end = typeGroupEnd(src, token.start);
+        else return -1;
+        if (end === -1) return -1;
+        const colon = at(end);
+        if (colon.kind === ':') end = bindingElementEnd(colon.end);
+        else if (!bindingIdentifier(token)) return -1;
+      } else {
+        end = bindingElementEnd(token.start);
+      }
+      if (end === -1) return -1;
+      let next = at(end);
+      if (next.kind === '=') {
+        end = defaultValueEnd(next.end, closer);
+        if (end === -1) return -1;
+        next = at(end);
+      }
+      if (next.kind === closer) return next.end;
+      if (next.kind !== ',') return -1;
+      k = next.end;
+    }
+  });
+  const bindingElementEnd = (k) => {
+    const token = at(k);
+    if (token.kind === '[' || token.kind === '{') return bindingPatternEnd(token.start);
+    return bindingIdentifier(token) ? token.end : -1;
+  };
+  // Whether the `[` at `open` holds an expression, as a binding pattern's computed key must (parseComputedPropertyName: parseExpression, `in` allowed). The same brackets hold
+  // an index signature's key, `[key: string]`, and a mapped type's, `[K in keyof T]`, `[K in keyof T as …]`, in an object type — and neither is an expression: a `:` that no `?`
+  // opened, or a word right after an operand (`keyof` is a name in an expression, and `T` follows it), ends the reading. So `({ [key: string]: T }) => …` holds a
+  // parenthesised type and the arrow, where `({ [key]: v }) => …` and `({ [K in T]: v }) => …` (`K in T` is an expression) hold a function type's parameters. The
+  // expression is read only as far as that needs — operands, prefix and binary operators, `?` and `:`, member access, calls, indexes, `!`, type arguments where they close and
+  // what follows can follow them (canFollowTypeArgumentsInExpression), and a type after `as` or `satisfies` — and what it does not know (an arrow, `function`, a regex, JSX)
+  // is taken for no expression: a type then, never a function type's parameters.
+  // Two readings here part from TypeScript's on purpose, rare known limits (AGENTS.md, "TSX source lexer — known limits"; pinned in source-literals.test.js): a group
+  // counts as an operand whatever it holds, so `K in (keyof T)` reads as an expression and `({ [K in (keyof T)]: boolean })` as a function type's parameters, where
+  // TypeScript reads a parenthesised mapped type; and a key that starts with a regular expression (`[/key/.source]`) is taken for no expression, where TypeScript reads
+  // one. Reading either as TypeScript does would turn a refusal into an acceptance on the strength of tokens this reading does not check as the parsers do — an escaped
+  // keyword, a legacy octal number or a string escape in the mapped type, a regular expression's flags (Babel refuses an unknown or repeated one that TypeScript's parser
+  // takes) — and a page either parser refuses would pass.
+  const computedKeyIsExpression = (open) => {
+    const close = typeGroupEnd(src, open);
+    if (close === -1) return false;
+    const groupEnd = (token) => {
+      const end = typeGroupEnd(src, token.start);
+      return end !== -1 && end < close ? end : -1;
+    };
+    let k = open + 1;
+    let operand = false;
+    let questions = 0;
+    for (;;) {
+      const token = at(k);
+      if (token.start >= close - 1) return token.start === close - 1 && operand && questions === 0;
+      const word = token.kind === 'word' ? token.text : null;
+      if (!operand) {
+        // A prefix operator, then an operand: a name or a keyword that is a value, a literal, or a group (a parenthesised expression, an array, an object).
+        if (['!', '~', '+', '-', '++', '--'].includes(token.kind) || ['typeof', 'void', 'delete', 'await', 'new'].includes(word)) k = token.end;
+        else if (word !== null && (!(RESERVED_WORDS.has(word) || word === 'const') || ['this', 'null', 'true', 'false', 'super'].includes(word))) { operand = true; k = token.end; }
+        else if (token.kind === 'number' || token.kind === 'string' || token.kind === 'template') { operand = true; k = token.end; }
+        else if (token.kind === '(' || token.kind === '[' || token.kind === '{') { k = groupEnd(token); operand = true; if (k === -1) return false; }
+        else return false;
+      } else if (token.kind === '.' || token.kind === '?.') {
+        // A member, or after `?.` a call or an index (read next).
+        const name = at(token.end);
+        if (name.kind === 'word') k = name.end;
+        else if (token.kind === '?.' && (name.kind === '(' || name.kind === '[')) k = token.end;
+        else return false;
+      } else if (token.kind === '(' || token.kind === '[') {
+        // A call, or an index — which holds an argument: `T[]` is no expression.
+        k = groupEnd(token);
+        if (k === -1 || (token.kind === '[' && at(token.end).start === k - 1)) return false;
+      } else if (token.kind === '!' || token.kind === '++' || token.kind === '--' || token.kind === 'template') {
+        k = token.end;
+      } else if (token.kind === '<') {
+        // Type arguments where they close and what follows can follow them — `(`, a template, the end, or a binary operator; a comparison otherwise.
+        const end = typeAnglesEnd(src, token.start);
+        const next = end === -1 || end >= close ? null : at(end);
+        if (next !== null && (next.start === close - 1 || ['(', 'template', ',', '?', ':', '==', '===', '!=', '!==', '&&', '||', '??', '|', '&', '^', '*', '/', '%'].includes(next.kind) || ['in', 'instanceof', 'as', 'satisfies'].includes(next.kind === 'word' ? next.text : null))) k = end;
+        else {
+          operand = false;
+          k = token.end;
+        }
+      } else if ((word === 'as' || word === 'satisfies') && !token.newline) {
+        const end = type(token.end, false);
+        if (end === -1 || end >= close) return false;
+        k = end;
+      } else if (token.kind === '?' || token.kind === ':' || word === 'in' || word === 'instanceof'
+        || ['+', '-', '*', '/', '%', '<', '>', '&', '|', '^', '=', ',', '==', '===', '!=', '!==', '&&', '||', '??', '*=', '|=', '&='].includes(token.kind)) {
+        if (token.kind === '?') questions += 1;
+        if (token.kind === ':' && --questions < 0) return false;
+        operand = false;
+        k = token.end;
+      } else {
+        // An operand right after an operand (`keyof T`), or what this reading does not know.
+        return false;
+      }
+    }
+  };
+  // A default value, from right after its `=` at `k`: the index of the `,` or the `closer` that ends it at its own level, or -1. A group in brackets, a string and a
+  // template are passed over whole, and so is a list of type arguments after an operand where TypeScript's parser takes one — `{ a = f<T, U>() }` holds one default, whose
+  // `,` is no element's (typeArgumentsInExpressionEnd) — unless `options.typeArgumentsInDefaults` is false: the value then ends at its first `,`, as JavaScript reads it.
+  // Where the two readings part, `options.typeArgumentsRead` says so (genericArrowIsComplete).
+  const defaultValueEnd = (k, closer) => {
+    const plain = defaultValueEndReading(k, closer, false);
+    if (!options.typeArgumentsInDefaults) return plain;
+    const read = defaultValueEndReading(k, closer, true);
+    if (read !== plain) options.typeArgumentsRead = true;
+    return read;
+  };
+  const defaultValueEndReading = (k, closer, typeArguments) => {
+    for (let j = k; j < src.length; j += 1) {
+      const c = src[j];
+      if (c === ',' || c === closer) return j;
+      if (c === '"' || c === "'" || c === '`') {
+        const close = src.indexOf(c, j + 1);
+        if (close === -1) return -1;
+        j = close;
+      } else if (c === '(' || c === '[' || c === '{') {
+        const end = typeGroupEnd(src, j);
+        if (end === -1) return -1;
+        j = end - 1;
+      } else if (c === ')' || c === ']' || c === '}') return -1;
+      else if (typeArguments && c === '<' && operandEndsBefore(k, j)) {
+        const end = typeArgumentsInExpressionEnd(j, closer);
+        if (end !== -1) j = end - 1;
+      }
+    }
+    return -1;
+  };
+  // Whether the text of a default value from `from` to the `<` at `at` ends in an operand that type arguments may follow (parseMemberExpressionRest and
+  // parseCallExpressionRest try them after one): a name — or a keyword read as a property name after a `.`, or one that is a value — a number, a string, a template, or a
+  // `)` or `]`. After an operator, `as`, `satisfies`, `await` or `yield` a `<` begins an element, a generic arrow or a type, and nothing is passed over.
+  const operandEndsBefore = (from, at) => {
+    let p = at - 1;
+    while (p >= from && isTrivia(src[p])) p -= 1;
+    if (p < from) return false;
+    const c = src[p];
+    if (c === ')' || c === ']' || c === '"' || c === "'" || c === '`') return true;
+    if (!/[\p{ID_Continue}$\u200c\u200d]/u.test(c)) return false;
+    let w = p;
+    while (w > from && /[\p{ID_Continue}$\u200c\u200d]/u.test(src[w - 1])) w -= 1;
+    const word = src.slice(w, p + 1);
+    let q = w - 1;
+    while (q >= from && isTrivia(src[q])) q -= 1;
+    if (q >= from && src[q] === '.') return true;
+    if (/^[0-9]/.test(word)) return true;
+    if ((RESERVED_WORDS.has(word) || word === 'const') && !['this', 'null', 'true', 'false', 'super'].includes(word)) return false;
+    return !['as', 'satisfies', 'await', 'yield'].includes(word);
+  };
+  // parseTypeArgumentsInExpression, from the `<` at `open` in a default value that `closer` ends: types with a `,` between them and maybe after the last, each read
+  // strictly to its end (TypeScript keeps a list whose types hold an error, and the pattern then fails: only a list it parses whole is passed over), the `>`, then what
+  // lets the list stand — a `(` (a call), a template (a tagged one), or the `,` or the `closer` that ends the value (an instantiation expression:
+  // canFollowTypeArgumentsInExpression takes a token that starts no expression). The index just past the `>`, or -1 where the parser would read a comparison, or this
+  // reading cannot say: the value is then read as before, to the first `,` at its level.
+  const typeArgumentsInExpressionEnd = (open, closer) => {
+    strictly += 1;
+    try {
+      let next = at(open + 1);
+      for (;;) {
+        const end = type(next.start, false);
+        if (end === -1) return -1;
+        next = at(end);
+        if (next.kind === ',') {
+          next = at(next.end);
+          if (next.kind !== '>') continue;
+        }
+        if (next.kind !== '>') return -1;
+        const after = at(next.end);
+        return after.kind === '(' || after.kind === 'template' || after.kind === ',' || after.kind === closer ? next.end : -1;
+      }
+    } finally {
+      strictly -= 1;
+    }
+  };
+  // parseFunctionOrConstructorType: [`abstract`] [`new`] [type parameters] parameters `=>` and a return type.
+  const functionType = (k) => {
+    let token = at(k);
+    if (isWord(token, 'abstract')) token = at(token.end);
+    if (isWord(token, 'new')) token = at(token.end);
+    if (token.kind === '<') {
+      const end = typeAnglesEnd(src, token.start);
+      if (end === -1) return -1;
+      token = at(end);
+    }
+    if (token.kind !== '(') return -1;
+    const parametersEnd = typeGroupEnd(src, token.start);
+    if (parametersEnd === -1 || at(parametersEnd).kind !== '=>') return -1;
+    return typeOrPredicate(at(parametersEnd).end);
+  };
+  // parseUnionOrIntersectionType: an optional leading operator, then constituents with the operator between them; a function or constructor type where a constituent
+  // follows an operator is an error (parseFunctionOrConstructorTypeToError). A union's constituents are intersections, an intersection's prefix-operator types.
+  const unionOrIntersection = (k, operator, noConditional) => {
+    const constituent = (j) => (startsFunctionType(j) ? -1 : operator === '|' ? unionOrIntersection(j, '&', noConditional) : typeOperator(j, noConditional));
+    const lead = at(k);
+    let end = lead.kind === operator ? constituent(lead.end) : operator === '|' ? unionOrIntersection(k, '&', noConditional) : typeOperator(k, noConditional);
+    while (end !== -1 && at(end).kind === operator) end = constituent(at(end).end);
+    return end;
+  };
+  // parseTypeOperatorOrHigher: `keyof`, `unique` and `readonly` take the type after them; `infer` a name and maybe a constraint, which it keeps unless a `?` follows it where
+  // conditional types are allowed (tryParseConstraintOfInferType: the `extends` then begins a conditional type); anything else is a postfix type.
+  const typeOperator = (k, noConditional) => nested(() => {
+    const token = at(k);
+    if (isWord(token, 'keyof') || isWord(token, 'unique') || isWord(token, 'readonly')) return typeOperator(token.end, noConditional);
+    if (!isWord(token, 'infer')) return postfix(k);
+    const name = at(token.end);
+    if (!identifier(name)) return -1;
+    const ext = at(name.end);
+    if (!isWord(ext, 'extends')) return name.end;
+    const constraint = type(ext.end, true);
+    return constraint !== -1 && (noConditional || at(constraint).kind !== '?') ? constraint : name.end;
+  });
+  // parsePostfixTypeOrHigher: on the type's line, `[…]` (an array or an indexed access) and the JSDoc `!` and `?` — a `?` before what can start a type is a conditional's,
+  // and ends the type.
+  const postfix = (k) => {
+    let end = nonArray(k);
+    while (end !== -1) {
+      const token = at(end);
+      if (token.newline) return end;
+      if (token.kind === '!') end = token.end;
+      else if (token.kind === '?' && !startsType(token.end, 0)) end = token.end;
+      else if (token.kind === '[') end = strictly ? strictBracketEnd(token, true) : typeGroupEnd(src, token.start);
+      else return end;
+    }
+    return -1;
+  };
+  // isStartOfType, for the token at `k` (`nesting` bounds the look into parentheses).
+  const startsType = (k, nesting) => {
+    const token = at(k);
+    if (token.kind === 'word') return TYPE_START_KEYWORDS.has(token.text) || identifier(token);
+    if (['{', '[', '<', '|', '&', '*', '?', '!', '...', 'string', 'number', 'template'].includes(token.kind)) return true;
+    if (token.kind === '-') return at(token.end).kind === 'number';
+    if (token.kind !== '(' || nesting > 4) return false;
+    // isStartOfParenthesizedOrFunctionType: `)`, a parameter's start or a type's after the `(`.
+    const next = at(token.end);
+    return next.kind === ')' || next.kind === '...' || next.kind === '[' || next.kind === '{' || next.kind === '#' || next.kind === '@' || bindingIdentifier(next)
+      || startsType(token.end, nesting + 1);
+  };
+  // parseNonArrayType.
+  const nonArray = (k) => nested(() => {
+    const token = at(k);
+    switch (token.kind) {
+      case 'word': return wordType(token, k);
+      case 'string': case 'number': case '*': return token.end;
+      // A template's substitutions are blank here, so a strict reading cannot say what they hold.
+      case 'template': return strictly ? -1 : token.end;
+      case '{': case '[': case '(': return strictly ? strictGroupEnd(token) : typeGroupEnd(src, token.start);
+      // reScanAsteriskEqualsToken and reScanQuestionToken: `*=` is a `*` and then `=`, `??` two `?`.
+      case '*=': return token.start + 1;
+      case '??': return jsdocNullable(token.start + 1);
+      case '?': return jsdocNullable(token.end);
+      case '!': return nonArray(token.end);
+      case '-': {
+        const number = at(token.end);
+        return number.kind === 'number' ? number.end : -1;
+      }
+      default: return -1;
+    }
+  });
+  // parseJSDocUnknownOrNullableType, after its `?`: a `?` alone before `,`, `}`, `)`, `>`, `=` or `|`, and a prefix to a type otherwise.
+  const jsdocNullable = (k) => ([',', '}', ')', '>', '=', '|'].includes(at(k).kind) ? k : type(k, false));
+  const wordType = (token, k) => {
+    const word = token.text;
+    if (word === 'this') {
+      // parseThisTypePredicate: `this is` on one line.
+      const is = at(token.end);
+      return isWord(is, 'is') && !is.newline ? type(is.end, false) : token.end;
+    }
+    if (word === 'void' || word === 'true' || word === 'false' || word === 'null') return token.end;
+    // A keyword type (`string`, `number`, …) is a type of its own unless a `.` follows, which makes it the first name of a dotted one (parseKeywordAndNoDot).
+    if (PRIMITIVE_TYPES.has(word)) return at(token.end).kind === '.' ? typeReference(k) : token.end;
+    if (word === 'typeof') return isWord(at(token.end), 'import') ? importType(token.end) : typeQuery(token.end);
+    if (word === 'import') return importType(k);
+    if (word === 'function') {
+      // parseJSDocFunctionType: `function(…)` and maybe `: type`; `function` alone is a name.
+      const open = at(token.end);
+      if (open.kind !== '(') return token.end;
+      if (strictly) return -1;
+      const end = typeGroupEnd(src, open.start);
+      return end !== -1 && at(end).kind === ':' ? typeOrPredicate(at(end).end) : end;
+    }
+    if (word === 'asserts') {
+      // parseAssertsTypePredicate, where a word follows on the line: `asserts this` or `asserts name`, then maybe `is` and a type (on any line).
+      const name = at(token.end);
+      if (name.kind === 'word' && !name.newline) {
+        if (!isWord(name, 'this') && !identifier(name)) return -1;
+        const is = at(name.end);
+        return isWord(is, 'is') ? type(is.end, false) : name.end;
+      }
+    }
+    return typeReference(k);
+  };
+  // parseTypeReference: a name — any word, dotted (parseEntityName) — and type arguments on its line.
+  const typeReference = (k) => {
+    const end = entityName(k);
+    return end === -1 ? -1 : typeArgumentsOnLine(end, true);
+  };
+  const entityName = (k) => {
+    const first = at(k);
+    if (first.kind !== 'word') return -1;
+    let end = first.end;
+    for (;;) {
+      const dot = at(end);
+      if (dot.kind !== '.') return end;
+      const name = at(dot.end);
+      // `A.<T>`: the dot ends the name (a JSDoc-style list of type arguments, which the checker refuses).
+      if (name.kind === '<') return dot.end;
+      // parseRightSideOfDot: a word on the next line with another word after it on that line begins a declaration, and the name is missing.
+      if (name.kind !== 'word' || (name.newline && at(name.end).kind === 'word' && !at(name.end).newline)) return -1;
+      end = name.end;
+    }
+  };
+  // Type arguments where they may stand: on the line of what they follow (parseTypeArgumentsOfTypeReference). Those of `typeof x<T>` are tried, and dropped where they do not
+  // close (tryParseTypeArguments): `required` is false there.
+  const typeArgumentsOnLine = (end, required) => {
+    const open = at(end);
+    if (open.kind !== '<' || open.newline) return end;
+    const close = strictly ? strictTypeArgumentsEnd(open) : typeAnglesEnd(src, open.start);
+    return close !== -1 ? close : required || strictly ? -1 : end;
+  };
+  // parseTypeQuery, after `typeof`: a name, then type arguments on its line.
+  const typeQuery = (k) => {
+    const end = entityName(k);
+    return end === -1 ? -1 : typeArgumentsOnLine(end, false);
+  };
+  // parseImportType, from its `import`: `import(…)`, then maybe `.` and a name, then type arguments on the line.
+  const importType = (k) => {
+    if (strictly) return -1;
+    const open = at(at(k).end);
+    let end = open.kind === '(' ? typeGroupEnd(src, open.start) : -1;
+    if (end !== -1 && at(end).kind === '.') end = entityName(at(end).end);
+    return end === -1 ? -1 : typeArgumentsOnLine(end, true);
+  };
+  // The strict readings of a group (`strictly` above zero), each the index just past it where TypeScript parses the whole of it, or -1. parseParenthesizedType: a type and
+  // the `)`. parseTupleType (`index` false): no element, or types with a `,` between them and maybe after the last (a named or rest element is not read). An array or an
+  // indexed access after a type (`index` true): nothing, or one type. parseTypeLiteral: `{}` alone. parseTypeArgumentsOfTypeReference: types with a `,` between them and
+  // maybe after the last, then the `>` (TypeScript parses `[A, B,]` and `T<U,>`).
+  const strictGroupEnd = (token) => {
+    if (token.kind === '(') {
+      const end = type(token.end, false);
+      return end !== -1 && at(end).kind === ')' ? at(end).end : -1;
+    }
+    if (token.kind === '[') return strictBracketEnd(token, false);
+    const close = at(token.end);
+    return close.kind === '}' ? close.end : -1;
+  };
+  const strictBracketEnd = (token, index) => {
+    let next = at(token.end);
+    if (next.kind === ']') return next.end;
+    for (;;) {
+      const end = type(next.start, false);
+      if (end === -1) return -1;
+      next = at(end);
+      if (next.kind === ']') return next.end;
+      if (index || next.kind !== ',') return -1;
+      next = at(next.end);
+      if (next.kind === ']') return next.end;
+    }
+  };
+  const strictTypeArgumentsEnd = (open) => {
+    let next = at(open.end);
+    for (;;) {
+      const end = type(next.start, false);
+      if (end === -1) return -1;
+      next = at(end);
+      if (next.kind === '>') return next.end;
+      if (next.kind !== ',') return -1;
+      next = at(next.end);
+      if (next.kind === '>') return next.end;
+    }
+  };
+
+  return typeOrPredicate(from);
 }
 
 // True when `name` is a local object binding. This is narrower than declaresName on purpose:
@@ -4337,8 +5007,8 @@ function hasDeclarationBody(rest, from) {
  * and `/\(/` do not count). `<` / `>` are never counted: JSX and TypeScript generics make them
  * legitimately unbalanced.
  */
-function hasUnbalancedBrackets(code) {
-  const bare = blankLiterals(code);
+function hasUnbalancedBrackets(code, views = null) {
+  const bare = views && typeof views.literal === 'string' ? views.literal : blankLiterals(code);
   const stack = [];
   const pairs = { ')': '(', ']': '[', '}': '{' };
   for (const ch of bare) {
@@ -4362,7 +5032,12 @@ const DANGLING_TAIL = new RegExp(String.raw`(?:=>|\?\.|[.,?:=&|^~*%<]|(?<!\+)\+|
  *   export default () => <div>Loading        const note = `unfinished        const total = count *
  * so hasUnbalancedBrackets cannot see these cuts. A complete module ends in plain code.
  */
-function endsMidStatement(code) {
+function endsMidStatement(code, views = null) {
+  // A parser's views (see hasDefaultExport) come from a parse with no diagnostic, which stops inside no string, template, comment or JSX element; what is left to
+  // ask is the token the file ends on, read from its literal view and the ends of its regexes and JSX tags.
+  if (views && typeof views.literal === 'string') {
+    return DANGLING_TAIL.test(views.literal) || hasDanglingFinalOperator(views.literal.split(''), views.regexEnds, views.jsxTagEnds);
+  }
   const src = String(code || '');
   const out = src.split('');
   const regexEnds = new Set();
@@ -4418,9 +5093,11 @@ const BARE_ELLIPSIS_LINE = new RegExp(String.raw`^${WS_SINGLE_LINE}*(\.\.\.|…)
  * @param {string} code
  * @returns {string|null}
  */
-function findElisionMarker(code) {
+function findElisionMarker(code, views = null) {
   const src = String(code || '');
-  for (const { text } of commentRanges(src)) {
+  // A parser's views (see hasDefaultExport) carry the page's comments and its executable view.
+  const parsed = views && typeof views.keep === 'string' && Array.isArray(views.comments);
+  for (const { text } of parsed ? views.comments : commentRanges(src)) {
     // The comment without its delimiters, or a JSDoc block's leading `*` on each line — so
     //   /**
     //    * TODO implement save
@@ -4444,7 +5121,7 @@ function findElisionMarker(code) {
   // always fails closed as a placeholder. The text alone cannot reliably distinguish every legal
   // multiline spread/rest from an elided block without a full parser, so generated code must write
   // the spread and operand together: `...rows`, not `...` followed by `rows` on the next line.
-  if (bareEllipsisElidesCode(blankNonCodePreservingTemplateExpressions(src))) return 'a bare `...` line standing in for code';
+  if (bareEllipsisElidesCode(parsed ? views.keep : blankNonCodePreservingTemplateExpressions(src))) return 'a bare `...` line standing in for code';
   return null;
 }
 
@@ -4459,4 +5136,4 @@ function ellipsisFollowedByStatement(mask, k) {
   return STATEMENT_WORDS.has(word) || word === 'import' || word === 'export';
 }
 
-module.exports = { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, scanTemplateExpressionEnd, isLineTerminator, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS, MEMBER_PREFIX_WORDS, OPERATOR_WORD_ENDS_MEMBER_AFTER, OPERATOR_WORDS_THAT_ARE_NAMES, HEAD_NESTING };
+module.exports = { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, scanTemplateExpressionEnd, isLineTerminator, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS, MEMBER_PREFIX_WORDS, OPERATOR_WORD_ENDS_MEMBER_AFTER, OPERATOR_WORDS_THAT_ARE_NAMES, HEAD_NESTING };

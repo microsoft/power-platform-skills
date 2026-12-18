@@ -1242,9 +1242,10 @@ function managedValue(value) {
 }
 
 function normalizeIntegerMetadata(value) {
-  if (value === null || value === undefined || value === '') return null;
+  if ((typeof value !== 'number' && typeof value !== 'string')
+    || (typeof value === 'string' && value.trim() === '')) return null;
   const normalized = Number(value);
-  return Number.isInteger(normalized) ? normalized : null;
+  return Number.isInteger(normalized) && normalized >= 0 ? normalized : null;
 }
 
 function relationshipCount(table) {
@@ -1364,11 +1365,13 @@ async function loadDetailedEntity(request, entity, {
         response.data || {},
         'FormulaDefinition',
       );
+      // Typed nulls are explicit evidence; falling back would hide a conflict
+      // with the common attribute and could incorrectly authorize computed reuse.
       const sourceType = normalizeIntegerMetadata(
-        response.data?.SourceType ?? attribute.SourceType,
+        hasOwn(response.data, 'SourceType') ? response.data.SourceType : attribute.SourceType,
       );
       const sourceTypeMask = normalizeIntegerMetadata(
-        response.data?.SourceTypeMask ?? attribute.SourceTypeMask,
+        hasOwn(response.data, 'SourceTypeMask') ? response.data.SourceTypeMask : attribute.SourceTypeMask,
       );
       const baseSourceType = normalizeIntegerMetadata(attribute.SourceType);
       const compatible = sourceType !== null
@@ -1479,7 +1482,12 @@ async function loadDetailedEntity(request, entity, {
         validForCreate: Boolean(attribute.IsValidForCreate),
         validForRead: Boolean(attribute.IsValidForRead),
         validForUpdate: Boolean(attribute.IsValidForUpdate),
-        sourceType: normalizeIntegerMetadata(attribute.SourceType),
+        // { SourceType: null } is valid for non-specializable columns. Missing
+        // or malformed evidence must not become null and authorize reuse.
+        ...(hasOwn(attribute, 'SourceType')
+          && (attribute.SourceType === null || Number.isInteger(attribute.SourceType))
+          ? { sourceType: attribute.SourceType }
+          : {}),
         sourceTypeMask: normalizeIntegerMetadata(attribute.SourceTypeMask),
         attributeOf: attribute.AttributeOf || null,
         logical: Boolean(attribute.IsLogical),

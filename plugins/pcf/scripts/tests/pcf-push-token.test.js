@@ -1,7 +1,7 @@
 'use strict';
 // pcf-push.js writes a receipt, `pcf-receipt.json`, after a push — and what it says about the registration is the service's own words: when the read that confirms the push is refused, the reason is the refusal's text, which a
 // service may fill with the access token it was sent (whole, or by a part, folded onto several lines the way a gateway wraps a long header, or spelled with a JSON escape). The token is kept out of everything the process
-// writes by lib/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
+// writes by host/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
 // and the production client — together with the list of every other write of file content in this plugin and why none of them can carry a token.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { TOKEN, SECRETS, leaksIn } = require('./helpers/push-token.js');
+const { TOKEN, SECRETS, PARTS, leaksIn, base64Of } = require('./helpers/push-token.js');
 
 const SCRIPTS = path.resolve(__dirname, '..');
 const CHILD = path.join(__dirname, 'helpers', 'push-token-child.js');
@@ -25,7 +25,7 @@ function filesUnder(root, out = new Map()) {
 }
 
 // The push, in a real process, against a service that refuses the confirming read with a diagnostic that says the token as `how` spells it. Returns what reached stdout and stderr, how the process ended, and every file it
-// left in the project folder and the SDK's workspace.
+// left in the project folder (which would hold any SDK workspace a push wrote).
 function pushWith(how) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-push-token-'));
   try {
@@ -68,6 +68,28 @@ test('a refusal that does not repeat the token is written to the receipt as the 
   assert.deepEqual(leaksIn(ran.stdout), []);
 });
 
+// The base64 of one part of the token — the signature — in the diagnostic: the characters made of its own bits are taken out; a complete encoding keeps the character that also holds the padding's bits, and the padding.
+test('a refusal that repeats the BASE64 of a part of the token writes a receipt without it: exactly its own characters become the marker, and a complete encoding keeps only its fringe and padding — JSON still', () => {
+  const own = base64Of(PARTS[2]);
+  const spellings = [...own, ...base64Of(PARTS[2], 'base64url')];
+  const windows = (secret) => Array.from({ length: Math.max(0, secret.length - 23) }, (_, i) => secret.slice(i, i + 24));
+  const left = (text) => spellings.flatMap(windows).filter((window) => text.includes(window));
+  const complete = Buffer.from(PARTS[2]).toString('base64');
+  const fringe = complete.slice(own[0].length);
+  assert.ok(complete.startsWith(own[0]) && fringe.length > 0, 'the complete encoding is the signature\'s own characters, a fringe character and padding');
+  for (const [how, ending] of [['part-base64', MARK], ['part-base64-complete', `${MARK}${fringe}`]]) {
+    const ran = pushWith(how);
+    assert.equal(ran.status, 1, `${how}: ${ran.stderr.slice(0, 500)}`);
+    const receipt = JSON.parse(ran.files.get('pcf-receipt.json'));
+    assert.ok(receipt.registered.reason.startsWith('HTTP 403 from '), receipt.registered.reason);
+    assert.ok(receipt.registered.reason.endsWith(`: Header check failed for value ${ending}`), `${how}: ${receipt.registered.reason}`);
+    assert.deepEqual(left(ran.files.get('pcf-receipt.json')), [], `${how}: the receipt holds a piece of 24 characters of the signature's base64`);
+    assert.deepEqual(left(ran.stdout), [], `${how}: stdout`);
+    assert.deepEqual(left(ran.stderr), [], `${how}: stderr`);
+    assert.equal(JSON.parse(ran.stdout).registered.reason, receipt.registered.reason, 'the receipt says what the result says');
+  }
+});
+
 test('the receipt is the one file this plugin writes that carries a service\'s words, and it is written through the guard — every other write of file content is listed, with the reason it cannot carry a token', () => {
   const files = (dir, out = []) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -94,15 +116,15 @@ test('the receipt is the one file this plugin writes that carries a service\'s w
   // The receipt is cleaned by the one function that cleans what a process writes.
   const push = withoutComments(fs.readFileSync(path.join(SCRIPTS, 'pcf-push.js'), 'utf8'));
   assert.match(push, /redactOutput\(/, 'pcf-push.js cleans the text of its receipt');
-  assert.match(push, /require\('\.\/lib\/output-redaction\.js'\)/);
+  assert.match(push, /require\('\.\/host\/output-redaction\.js'\)/);
   // The others run in processes that obtain no token: none of them calls anything that does.
   const OBTAINS = /\b(?:getAuthToken|getAuthTokenAsync|getPowerAppsToken|dataverseRequest|preflightAuth|createMakerSdk|createAzHttpClient|makePcfSdk|noteToken)\b/;
   for (const label of Object.keys(OTHER)) assert.doesNotMatch(withoutComments(fs.readFileSync(path.join(SCRIPTS, label), 'utf8')), OBTAINS, `${label} obtains no token`);
 });
 
-test('the SDK\'s workspace the push makes is guarded like the receipt — what the SDK writes into it holds no token — and the reads of this plugin write nothing into it but the manifest', async () => {
+test('the SDK reads of this plugin open no workspace, so nothing a read returns — the token included — is written to a file', async () => {
   const { makePcfSdk, findCustomControl, listCustomControls } = require('../lib/pcf-dataverse.js');
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-workspace-token-'));
   try {
     noteToken(TOKEN);
@@ -117,15 +139,13 @@ test('the SDK\'s workspace the push makes is guarded like the receipt — what t
       },
       post: async () => answer({}), patch: async () => answer({}), put: async () => answer({}), delete: async () => answer({}),
     };
-    // The manifest the SDK writes names the instance it works on: here an address that holds the token, which is the one place a text the process knows can reach the workspace of a read.
+    // A folder passed as the factory's second argument (the callers named one before pcf stopped opening an SDK workspace) is never
+    // created: the reads keep no state.
     const workspace = path.join(dir, 'workspace');
-    const sdk = await makePcfSdk(`https://contoso.crm.dynamics.com/${TOKEN}`, workspace, http);
+    const sdk = await makePcfSdk('https://contoso.crm.dynamics.com', workspace, http);
     assert.equal((await findCustomControl(sdk, 'new_Contoso.Controls.StarRating')).name, `Contoso ${TOKEN}`, 'the data a read returns is the caller\'s, as it came');
     assert.equal((await listCustomControls(sdk)).length, 1);
-    const written = filesUnder(workspace);
-    assert.deepEqual([...written.keys()], ['manifest.json'], 'a read writes nothing into the workspace but the manifest');
-    for (const [name, text] of written) assert.deepEqual(leaksIn(text), [], `${name} holds the token`);
-    assert.equal(JSON.parse(written.get('manifest.json')).instanceUrl, `https://contoso.crm.dynamics.com/${MARK}`, 'the marker stands where the token was');
+    assert.deepEqual([...filesUnder(dir).keys()], [], 'a read writes no file');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

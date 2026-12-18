@@ -24,7 +24,8 @@ hook (~5ms when disabled, ~3-5s otherwise — incl. when the user opted out)
   │
   └─ fireAndForget(event, opts)         ← shared/telemetry/lib/emit-spawn.js
        │
-       └─ spawn(emit-dispatcher.js, detached)   ← runs in background
+       └─ spawn(emit-dispatcher.js, detached)   ← runs in background, in the root of its own drive
+                                                   (never the caller's folder, which it would keep locked on Windows)
             ├─ read ikey.json (null/unreadable → HARD OFF)
             ├─ kill switch (cfg.disabled) → exit   ← HARD OFF: no local log, no POST
             ├─ sanitizeData (FIELD_TYPES allowlist)
@@ -52,8 +53,41 @@ diagnostic mirror — so an opted-out run still writes the session's `events.jso
 The mirror is laid out per-plugin, per-session at
 `~/.power-platform-skills/telemetry/<pluginName>/sessions/<sessionId>/events.jsonl`,
 so a user can hand over one self-contained file per problem. Session directories
-older than 14 days are pruned best-effort whenever a new session starts, and an
-individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
+older than 14 days are pruned best-effort: when a new session starts and the last
+sweep is at least 15 minutes old, one sweep runs. A sweep that starts a new pass reads
+the next part of the sessions folder's listing (up to 100,000 entries), first skipping,
+by name only, the entries earlier passes already read; when the listing reaches its end,
+the next pass starts again from the top. Each sweep checks up to 2,000 directories, and
+whatever it does not reach is saved to `.prune-queue`, so the next sweep resumes there
+without reading the folder again. The queue holds folder names only (about 4 MB for
+100,000 typical session ids), is written only when a pass needs more than one sweep, and is
+deleted when the pass finishes; a queue that could not be deleted is removed by the
+next sweep. Everything one sweep does, listing and skipping included, stops after
+about 250 ms; the budget is checked between file operations, so one slow operation
+(for example removing a large folder) can overrun it. When no sweep is due, retention
+adds one small file read to a new session. A session directory is removed only when
+its `events.jsonl` is older than 14 days, or, if it has none, the directory itself is;
+a directory whose `events.jsonl` is a link, a folder or anything else that is not a
+regular file is kept. On a machine with more session directories than one sweep
+covers, an expired directory can remain past 14 days until a pass reaches it. Every
+directory is reached within one trip through the listing only if the listing order
+stays the same between passes; if the order changes, coverage is best-effort. A
+sessions folder so large or slow that a sweep cannot even skip to where the last pass
+stopped within its budget is cleaned only as far as one sweep reads. Besides the queue,
+the sweep keeps `.prune-state.json` (time of the last sweep and where to continue) and
+`.prune.lock`. The lock only avoids duplicate work: a run releases only its own lock,
+though a run paused for more than five minutes between checking and removing it can
+remove a newer run's lock. Two sweeps that overlap are harmless; neither removes
+anything a single sweep would keep. A lock left by a run that stopped, a state file or
+lock dated in the future after a clock change, or a state file that cannot be parsed
+does not hold clean-up off. These files are written complete under a temporary name
+and then renamed (the lock: linked) into place, and are checked without following links
+just before each use (a check another process could race; this clean-up does not
+defend against that). If something other
+than a regular file (a folder, a link) is at one of their names, clean-up is skipped
+and that object is left alone. A session entry that is a link or junction is never
+followed or removed.
+An individual session log is rotated to `events.<stamp>.old` if it ever exceeds 10 MB.
 
 ### Current adopters
 
@@ -63,10 +97,10 @@ choice cannot override `disabled: true`.
 
 | Plugin | Committed state | Current behavior | Plugin-specific fields |
 |---|---|---|---|
-| Power Pages | `disabled: false` | Enabled and default-on for transmission. Organization-based geo routing selects a regional collector; without an organization ID, the configured US default is used. Events are written to the local mirror even after a user transmission opt-out. | `eventInfo.aadObjectId` when PAC exposes the signed-in user's Entra object ID; `eventInfo.framework` when the Power Pages code-site framework can be determined; `eventInfo.auditPermissions` (aggregate, identity-free) on the `audit-permissions` completion event. |
+| Power Pages | `disabled: false` | Enabled and default-on for transmission. Organization-based geo routing selects a regional collector; without an organization ID, the configured US default is used. Events are written to the local mirror even after a user transmission opt-out. | `eventInfo.aadObjectId` when PAC exposes the signed-in user's Entra object ID; `eventInfo.framework` when the Power Pages code-site framework can be determined; `eventInfo.auditPermissions` (aggregate, identity-free) on the `audit-permissions` completion event; `eventInfo.auditPermissionsFeedback` (user-submitted issue answers, identity-free, sent from the audit report in the browser) on the `audit-permissions` feedback event. |
 | Mobile Apps | `disabled: false` | Enabled and default-on for transmission. Its project environment selects the regional collector. Until that cluster is resolved, events remain in the local mirror and are not transmitted. | `eventInfo.invocationSource`; random per-project `eventInfo.appInstanceId` (or `null` outside a prepared project); optional validated checkpoint `eventInfo.additionalInfo`; and `eventInfo.appInsightsSelection`. |
-| Model Apps | `disabled: false` | Enabled and default-on for transmission. A public-cloud organization is geo-routed to the US or EU collector (US default only without an organization ID; an organization whose geo cannot be determined is not transmitted); a sovereign or internal PAC cloud is routed from the cloud stamp alone, never to a public collector; an unrecognized cloud, or a signed-in organization with no cloud, is not transmitted. Events are written to the local mirror even after a user transmission opt-out. | No signed-in user object ID. The base event can include `orgId` and `tenantId` when PAC is signed in. |
-| PCF | `disabled: false` | Enabled and default-on for transmission. Shares Model Apps' tenant and keys through a byte-identical config; routes as model-apps does. Uses `clientType: "PcfAIPlugin"` with `pluginName: "pcf"` in the shared Power Apps client `event` stream; keeps its local mirror after transmission opt-out. | Base fields only (`skill_started`, including `orgId`/`tenantId` when PAC is signed in); no signed-in user object ID or `eventInfo` payload. |
+| Model Apps | `disabled: false` | Enabled and default-on for transmission. A public-cloud organization is geo-routed to the US or EU collector (US default only without an organization ID; an organization whose geo cannot be determined is not transmitted); a sovereign or internal PAC cloud is routed from the cloud stamp alone, never to a public collector; an unrecognized cloud, or a signed-in organization with no cloud, is not transmitted. Events are written to the local mirror even after a user transmission opt-out. | No signed-in user object ID. `skill_started` can include `orgId` and `tenantId` when PAC is signed in. `skill_completed` (app build and page upload) adds `outcome`, `durationMs`, `errorClass` and the approved `eventInfo` below, with the target environment's `orgId`/`tenantId`. |
+| PCF | `disabled: false` | Enabled and default-on for transmission. Shares Model Apps' tenant and keys through a byte-identical config; routes as model-apps does. Uses `clientType: "PcfAIPlugin"` with `pluginName: "pcf"` in the shared Power Apps client `event` stream; keeps its local mirror after transmission opt-out. | No signed-in user object ID. `skill_started` carries base fields only (including `orgId`/`tenantId` when PAC is signed in). `skill_completed` (control push) adds `outcome`, `durationMs`, `errorClass` and the approved `eventInfo` below. |
 | Power Automate | `disabled: false` | Enabled and default-on for transmission. Its resolver returns a destination only for public cloud, so sovereign-cloud events stay in the local mirror. Organization-based geo routing selects the US or EU collector; without an organization ID, the configured US default is used. Events are written to the local mirror even after a user transmission opt-out. | `eventInfo.aadObjectId` when PAC exposes the signed-in user's Entra object ID. The plugin's bundled MCP server and CLI emit on the same stream and additionally record `outcome`, `durationMs`, `errorClass`, and `errorCode`, a random per-invocation `correlationId` and per-process `sessionId`, and `envId`/`envLocation`/`envRegion`. Error messages are never recorded. |
 | Power Apps Mobile Extension | `disabled: false` | Enabled and default-on for transmission. Records starts for 12 workflow skills, not the telemetry control or generated native controls/PCFs. Public-cloud organizations resolve to US or EU; unknown authenticated regions and unsupported clouds remain local-only. Without usable PAC identity, the US default is used. User transmission opt-out retains the local mirror. | `eventInfo.aadObjectId` when available from PAC, with optional `orgId` and `tenantId`. No other nested `eventInfo` fields. Uses fixed `clientType: "power-apps-mobile-extension"` and `pluginName` in the shared `event` stream. |
 
@@ -140,6 +174,12 @@ Every event carries a fixed allowlist enforced by `lib/events.js`. Field names m
     - Failure (`outcome: failure`, `reportGenerated: false`): `failureStage` only, one of `site_verification`, `configuration_gathering`, `schema_validation`, `relationship_discovery`, `audit_checks`, `scoring`, `root_cause_attribution`, `report_rendering`, `report_validation`, `metrics_validation`, or `unknown_controlled_failure`.
 
     The completion event also carries the top-level `outcome` and `durationMs` fields. It deliberately omits `orgId`, `tenantId`, `aadObjectId`, and `framework`, so it routes to the configured default region, and it never includes site, environment, table, role, permission, path, finding, or report text.
+  - `auditPermissionsFeedback` — present only on the `audit_permissions_feedback_submitted` event. It is user-initiated and **sent directly from the audit HTML report in the user's browser**, not through the Node dispatcher, so it has no local mirror. For each issue the user can answer **Useful? Yes / No** and select **Fix this**, then select **Submit**; the page POSTs one event to the plugin's default-region collector as a CORS simple request (`?cors=true&content-type=application/x-json-stream&client-id=NO_AUTH&apikey=<public instrumentation key>`, `text/plain` body). The render script (`plugins/power-pages/scripts/render-audit-report.js`) enables the **Useful?** question and the collector settings only when the report has an audit run id, the repo kill switch is off, a key is provisioned, and the user has not opted out of transmission (env var or `config.json`); otherwise the report cannot send (the **Fix this** selection still works locally and is never sent). Immediately before sending, the page validates the whole event against a closed schema (`validateFeedbackEvent` in the report template, mirrored by `plugins/power-pages/scripts/lib/audit-feedback.js`; tests prove both accept and reject the same events) and sends nothing on any mismatch.
+    - Event fields: only `eventName`, `eventType` (`Trace`), `severity` (`Info`), `pluginName`, `pluginVersion`, `skillName` (`audit-permissions`), random `sessionId` and `correlationId`, and `eventInfo`. No OS, Node, agent, PAC, organization, tenant, or user fields; join to the run's completion event on `auditRunId` for those.
+    - `schemaVersion` (`2`), `auditRunId` (the same random run UUID v4 as the run's completion event), `totalIssueCount` (1–999), `answeredIssueCount`, `usefulYesCount`, `usefulNoCount`, `wantsFixCount`.
+    - `issues` — 0 to 100 answered issues, sorted by `issueId`, each exactly `{ issueId, category, dimension, severity, useful, wantsFix }`: `issueId` is a 64-character lowercase SHA-256 hex digest of a fixed prefix, the report's random `REPORT_ID` (generated by the renderer for every report), and the finding's canonical code (for example `AH1`), dimension, and severity — never of titles, tables, or other site content; it is identical on every submission of the same report and unique to that report; `category` is `over-exposure`, `under-exposure`, or `correctness` and must be the one category of the given `dimension` (one of the nine audit dimensions in kebab-case, for example `anonymous-access-hygiene`); `severity` is `major` or `minor`; `useful` is `yes`, `no`, or `null` (not answered); `wantsFix` is a boolean. An issue with `useful: null` and `wantsFix: false` is never sent. An event with an empty `issues` list (`answeredIssueCount: 0`) is sent only after an earlier submission for the same report, when the user clears every answer, so the latest event per `auditRunId` always reflects the user's current answers; a report that was never answered sends nothing. When more than 100 issues are answered, no answers event is sent.
+
+    The answers event never includes site, environment, table, role, permission, path, finding, or report text. Every explicit **Submit** sends the current answers, even if they are unchanged (another tab of the same report may have sent different ones), so a run can have several identical events; use the latest event per `auditRunId`. `eventInfo` arrives as a JSON string: query it with `parse_json(eventInfo).auditPermissionsFeedback` and `mv-expand` its `issues` array. Early test events used `schemaVersion` `1` (`vote` instead of `useful`/`wantsFix`); filter on `schemaVersion == 2`.
 
   Each key is omitted independently when its source is unavailable; `eventInfo` itself is omitted only when every key would be absent.
 
@@ -162,9 +202,21 @@ Every event carries a fixed allowlist enforced by `lib/events.js`. Field names m
 
   Mobile Apps does not add Dataverse organization or tenant IDs, or an Entra user object ID.
 
+  **Model Apps and PCF** (`skill_completed` only)
+
+  Sent by the scripts that change an environment when they finish: the model-apps app build (`app-builder`) and page upload (`genpage`), and the pcf control push (`pcf`). Built by `scripts/lib/telemetry/skill-completed.js` (pcf carries a verbatim copy), whose allowlist drops every key and value not listed here:
+
+  - `schemaVersion` (`1`) and `operation` — `app-build`, `page-upload` or `control-push`.
+  - App build: `scope` (`full`, `staged` for a `--stage`/`--only`/`--skip`/`--from`/`--to` run, `changed-only`), `publish` (boolean), `verify` (`passed`, `failed`, `not-run`), and `steps` — for each build phase that ran, `{ ok, skip, error }` step counts (`ok` created or changed, `skip` already present). Phase names are the engine's fixed set (`solution`, `data-model`, `views`, `forms`, `app-shell`, `pages`, `publish`, …), never a table, form, view or app name.
+  - Page upload: `page` (`created`, `updated`, `unchanged`), `placedInApp` and `addedToSolution` (booleans).
+  - Control push: `incremental` (boolean), `registration` (`verified`, `not-verified`, `skipped`) and `steps.push`.
+  - On a failure, `haltPhase` (one of the phase names above, or `preflight`/`push`), with the top-level `errorClass` one of `auth`, `invalid-input`, `locked`, `halted`, `verify-failed`, `deploy-failed`, `timeout` or `unexpected`.
+
+  The completion event also carries the top-level `outcome` and `durationMs`. Its `orgId` and `tenantId` are those of the environment the script targeted — the organization from one `WhoAmI` request (three-second budget) and the tenant from the `tid` claim of the Azure CLI token that request was accepted with — not PAC's active profile; no user claim is read. If the `WhoAmI` is refused, fails or times out, neither ID is sent. A user who opted out of transmission gets no lookup, so their local mirror records the event without those two IDs. The event's routing cloud is read from the environment's host, and a host outside the known Dataverse families is not transmitted. Scripts run outside the hooks that see the agent's session, so each completion carries its own random `sessionId`.
+
   The shared dispatcher used by Power Pages and Model Apps sends `eventInfo` as a JSON **string** (re-serialized by `emit-dispatcher.js`, not the local mirror) because the tenant-side field mapping flattens `data.<key>` to a single `data_<key>` leaf and does not recurse into nested objects. The Kusto side must `parse_json()` / `todynamic()` it back into a dynamic value. The Mobile Apps custom dispatcher serializes the sanitized event fields into the Power Apps `event` stream's `customDimensions`; its local mirror also keeps the structured object.
 
-  `FIELD_TYPES` enforces only that `eventInfo` is a structured JSON value; it does **not** enforce nested keys. Callers **MUST** restrict it to the documented schemas above. Power Pages `framework` is restricted to its closed set and describes only the scaffold, not a user, project, or site. Mobile Apps `appInstanceId` is randomly generated and is not derived from an app name, environment, tenant, organization, or user. Callers **MUST NOT** add other personal data, prompts, project or site identifiers, paths, URLs, credentials, or arbitrary caller payloads. Any proposed expansion requires review and approval, plus updates to this privacy disclosure, the documented event schema, and tests before code emits the new field.
+  `FIELD_TYPES` enforces only that `eventInfo` is a structured JSON value; it does **not** enforce nested keys. Callers **MUST** restrict it to the documented schemas above. Power Pages `framework` is restricted to its closed set and describes only the scaffold, not a user, project, or site. Mobile Apps `appInstanceId` is randomly generated and is not derived from an app name, environment, tenant, organization, or user. Model Apps and PCF completion fields are enums, booleans and counts only. Callers **MUST NOT** add other personal data, prompts, project or site identifiers, paths, URLs, credentials, or arbitrary caller payloads. Any proposed expansion requires review and approval, plus updates to this privacy disclosure, the documented event schema, and tests before code emits the new field.
 
   `emitSkillStartedFromPrompt(promptText, opts)` accepts an optional `opts.eventInfo` so a plugin can contribute its own approved keys from the `UserPromptSubmit` hook. It takes either a plain object or a **thunk** returning one; the thunk is preferred, and is invoked only *after* the slash-command, `disabled`, and `isProvisioned` gates pass — that hook fires on every user prompt, so any real work (filesystem probing, shellouts) must not run on untracked prompts. A thunk that throws contributes nothing and never blocks the event. Non-object values (including arrays) are ignored.
 
@@ -360,6 +412,7 @@ Every module exposes injectable test seams via `opts._xxx` properties so tests r
 - `agent-info.js` — `opts._exec` swaps `execFileSync`
 - `emit-from-prompt.js` — `opts._emit`, `opts._readPacAuth`, `opts._readAgentInfo`
 - `emit-dispatcher.js` — `POWER_PLATFORM_SKILLS_FAKE_HTTPS` env var captures the would-be POST to a probe file; `POWER_PLATFORM_SKILLS_IKEY` / `POWER_PLATFORM_SKILLS_COLLECTOR` bypass resolver.js / static-key resolution
+- `local-log.js` — `pruneOldSessions(configDir, plugin, now, { _maxEntries, _maxListed, _timeBudgetMs })` runs one sweep at a chosen time and budget
 - `session.js` — `_resetCache()` clears the per-process session-id cache between tests; `getSessionId(override)` accepts an explicit id (no filesystem state to redirect)
 
 Follow this pattern for any new module.

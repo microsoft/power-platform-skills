@@ -1,0 +1,593 @@
+{
+  "AMBIGUOUS_ARTIFACT": {
+    "message": "More than one row matches the name; resolve the artifact by id or alternate key."
+  },
+  "APP_COMPONENTS_NOT_PERSISTED": {
+    "message": "The declared tables are not components of the app after the write reported success."
+  },
+  "APP_COMPONENTS_UNVERIFIED": {
+    "message": "The app components were written, but the write could not be verified."
+  },
+  "APP_DELETE_NOT_ATOMIC": {
+    "message": "The app owns a site map, and the injected HttpClient cannot send one atomic change set."
+  },
+  "APP_DRAFT_HEADER_NOT_WRITABLE": {
+    "message": "The app row is unpublished, and a draft header cannot be written."
+  },
+  "APP_ENTITY_COMPONENT_UNRESOLVED": {
+    "message": "A table of the app could not be resolved to its metadata."
+  },
+  "APP_ICON_UNRESOLVED": {
+    "message": "The app needs an icon, and no image web resource is available."
+  },
+  "APP_MAIN_FORM_PUBLISH_CONFLICT": {
+    "message": "The publish change set was refused because another writer changed the app."
+  },
+  "APP_MAIN_FORM_PUBLISH_WITHHELD": {
+    "message": "The publish was withheld and no publish request was sent; the saved change stays unpublished."
+  },
+  "APP_MAIN_FORM_REMOVAL_UNSUPPORTED": {
+    "message": "Exact Main-form reconciliation of the app is not supported here."
+  },
+  "APP_MAIN_FORM_SET_NOT_APPLIED": {
+    "message": "The Main forms of the app do not match the allow-list after the write."
+  },
+  "APP_MAIN_FORM_SET_UNVERIFIED": {
+    "message": "The Main-form allow-list of the app was written, but the write could not be verified."
+  },
+  "APP_NOT_FOUND": {
+    "message": "The app was not found."
+  },
+  "APP_SITEMAP_SHARED": {
+    "message": "The app site map is also used by another app."
+  },
+  "APP_SITEMAP_UNRESOLVED": {
+    "message": "Whether the app has a site map could not be determined."
+  },
+  "APP_THEME_LOGO_INVALID": {
+    "message": "The theme logo is not valid."
+  },
+  "APP_THEME_NAME_TAKEN": {
+    "message": "Another theme already uses this name."
+  },
+  "APP_THEME_NOT_IN_SOLUTION": {
+    "message": "The theme was saved, but it could not be added to the solution."
+  },
+  "APP_THEME_NOT_RESOLVED": {
+    "message": "The theme setting was saved, but after the publish another writer changed it, or the call stopped before its result was confirmed."
+  },
+  "APP_THEME_NOT_SAVED": {
+    "message": "The theme was not saved."
+  },
+  "APP_THEME_PUBLISH_BLOCKED": {
+    "message": "The requested publication would be refused."
+  },
+  "APP_THEME_PUBLISH_FAILED": {
+    "message": "The theme was saved, but the app publication failed."
+  },
+  "APP_THEME_UNAVAILABLE": {
+    "message": "The modern theme is not available in this environment."
+  },
+  "APP_UPDATE_NO_ETAG": {
+    "message": "No concurrency token is held for the app row, so the write cannot be conditional."
+  },
+  "APP_UPDATE_OUTCOME_UNKNOWN": {
+    "message": "The app write was sent, but whether it committed is not known.",
+    "unknown": true
+  },
+  "ARTIFACT_ALREADY_EXISTS": {
+    "message": "An artifact with this identity already exists."
+  },
+  "ARTIFACT_CREATE_OUTCOME_UNKNOWN": {
+    "message": "A create was sent and its answer was lost; the row it may have made is not recorded here.",
+    "unknown": true
+  },
+  "ARTIFACT_DELETE_NO_ETAG": {
+    "message": "No concurrency token is held for the artifact, so the delete cannot be conditional."
+  },
+  "ARTIFACT_DELETE_REFUSED": {
+    "message": "The remote delete was refused."
+  },
+  "ARTIFACT_DELETE_UNKNOWN": {
+    "message": "The remote delete was sent, but whether the artifact was deleted is not known.",
+    "unknown": true
+  },
+  "ARTIFACT_DELETE_UNVERIFIABLE": {
+    "message": "The delete could only be made atomic and conditional through a change set the injected HttpClient cannot send, so the SDK refused it before any request."
+  },
+  "ARTIFACT_IN_USE": {
+    "message": "The artifact is still used by other components."
+  },
+  "ARTIFACT_LANGUAGE_MISMATCH": {
+    "message": "The artifact was fetched in another language than this SDK is configured with."
+  },
+  "ARTIFACT_NOT_FOUND": {
+    "message": "The artifact was not found in the workspace."
+  },
+  "ARTIFACT_PROJECTION_STALE": {
+    "message": "The workspace copy of the artifact was produced by another projection version; fetch it again before pushing."
+  },
+  "ARTIFACT_UPDATE_NO_ETAG": {
+    "message": "No concurrency token is held for the artifact, so the write cannot be conditional."
+  },
+  "BPF_CREATE_NOT_ROLLED_BACK": {
+    "message": "The create failed part-way, and the rollback could not remove the process; it still exists."
+  },
+  "BPF_CREATE_NO_TOKEN": {
+    "message": "The process was created, but the server returned no concurrency token for it."
+  },
+  "BPF_CREATE_REMOVED_AFTER_CONFLICT": {
+    "message": "Another writer changed the process right after it was created, and the create was rolled back."
+  },
+  "BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN": {
+    "message": "The create failed part-way, and whether the rollback removed the process is not known.",
+    "unknown": true
+  },
+  "BPF_DEACTIVATE_OUTCOME_UNKNOWN": {
+    "message": "Whether deactivating the process committed is not known.",
+    "unknown": true
+  },
+  "BPF_LEFT_DEACTIVATED": {
+    "message": "The process was deactivated and could not be reactivated; it is left disabled."
+  },
+  "BPF_REACTIVATE_OUTCOME_UNKNOWN": {
+    "message": "The process was deactivated, and whether it was reactivated is not known.",
+    "unknown": true
+  },
+  "BPF_STATE_UNREADABLE": {
+    "message": "The state of the process could not be read."
+  },
+  "BPF_WRITE_NOT_ECHOED": {
+    "message": "The operation was applied, but the server returned no concurrency token for it."
+  },
+  "BUSINESS_RULE_ACTIVATIONS_LEFT": {
+    "message": "The business-rule definition is gone, but some of its activations could not be deleted (they are named), or could not be read again to prove none remains."
+  },
+  "BUSINESS_RULE_ACTIVATIONS_UNREADABLE": {
+    "message": "The activations of the business rule could not be read, so the rule was not deleted."
+  },
+  "BUSINESS_RULE_API_UNAVAILABLE": {
+    "message": "Business-rule authoring is not available in this environment."
+  },
+  "BUSINESS_RULE_CHANGED_BEFORE_DELETE": {
+    "message": "Another writer changed the business rule after it was checked, so it was not deleted."
+  },
+  "BUSINESS_RULE_LEFT_DEACTIVATED": {
+    "message": "The business-rule write failed, and the rule could not be reactivated; it is left deactivated."
+  },
+  "CHANGE_SET_OUTCOME_UNKNOWN": {
+    "message": "The change set was sent, but whether it was written is not known.",
+    "unknown": true
+  },
+  "CHANGE_SET_REJECTED": {
+    "message": "The change set was refused by the service as a whole.",
+    "unknown": false
+  },
+  "COLLECTION_READ_LIMIT_EXCEEDED": {
+    "message": "The collection read exceeded its configured limit."
+  },
+  "COLUMN_VISUALIZATION_BIND_FAILED": {
+    "message": "The column was created, but binding its visualization failed."
+  },
+  "COMMAND_CHILD_LOCATION_MISMATCH": {
+    "message": "A new command is at another location than its parent."
+  },
+  "COMMAND_CONTEXT_ENTITY_UNRESOLVED": {
+    "message": "The table of a new command could not be resolved."
+  },
+  "COMMAND_DUPLICATE_ROW": {
+    "message": "A command row appears twice."
+  },
+  "COMMAND_IMMUTABLE_COLUMN_CHANGED": {
+    "message": "The push would change a column of a command row that cannot change."
+  },
+  "COMMAND_PARENT_LOCATION_UNREADABLE": {
+    "message": "The location of the parent of a new command could not be read."
+  },
+  "COMMAND_ROW_NOT_IN_BAR": {
+    "message": "A command row would be placed under a row that is not in this command."
+  },
+  "COMMAND_TABLE_MISMATCH": {
+    "message": "The command names another table than its id."
+  },
+  "CONNECTION_DISPOSED": {
+    "message": "The connection was disposed; create a new connection."
+  },
+  "CONNECTION_ERROR": {
+    "message": "The request failed."
+  },
+  "CONNECTIVITY_CLOUD_UNSUPPORTED": {
+    "message": "The org is not in a cloud this read supports."
+  },
+  "CONNECTIVITY_ENVIRONMENT_UNVERIFIED": {
+    "message": "The environment of this org could not be verified."
+  },
+  "CONNECTIVITY_NOT_CONFIGURED": {
+    "message": "This SDK has no client for the connectivity service."
+  },
+  "CONNECTIVITY_RESPONSE_UNREADABLE": {
+    "message": "The connectivity response could not be read."
+  },
+  "CONNECTIVITY_ROUTE_DECOMMISSIONED": {
+    "message": "The connectivity route is decommissioned for this environment."
+  },
+  "CONNECTIVITY_UNAUTHORIZED": {
+    "message": "The connectivity request was refused."
+  },
+  "CONNECTOR_NOT_TABULAR": {
+    "message": "The connector has no tables."
+  },
+  "CONNECTOR_OPERATION_NOT_FOUND": {
+    "message": "The connector has no operation with this id."
+  },
+  "CONNECTOR_RUNTIME_UNSUPPORTED": {
+    "message": "The connector runs where this SDK does not send a token."
+  },
+  "CONNECTOR_SCHEMA_TOO_LARGE": {
+    "message": "The response schema is larger than the limit allows."
+  },
+  "CONNECTOR_SWAGGER_UNSUPPORTED": {
+    "message": "The connector definition is outside the supported contract."
+  },
+  "CUSTOM_API_DELETE_UNVERIFIABLE": {
+    "message": "The SDK cannot establish that the delete is safe."
+  },
+  "CUSTOM_API_LABELS_UNSUPPORTED": {
+    "message": "The push changes localized labels the SDK does not write."
+  },
+  "CUSTOM_API_NOT_ATOMIC": {
+    "message": "The injected HttpClient cannot delete the custom API atomically."
+  },
+  "CUSTOM_API_OPTION_UNRECOGNIZED": {
+    "message": "The custom API has an option value the SDK does not know."
+  },
+  "DATA_FIX_COLUMNS_INVALID": {
+    "message": "The data fix cannot write one or more columns."
+  },
+  "DATA_FIX_CONCURRENCY_UNSUPPORTED": {
+    "message": "The table does not have optimistic concurrency, so a data fix refuses it."
+  },
+  "DATA_FIX_PLAN_INVALID": {
+    "message": "The data fix plan is not valid."
+  },
+  "DATA_FIX_PLAN_OTHER_ORG": {
+    "message": "The data fix plan was made on another org; plan again on this one."
+  },
+  "DATA_FIX_READ_FAILED": {
+    "message": "A read for the data fix failed."
+  },
+  "DATA_FIX_TABLE_NOT_FOUND": {
+    "message": "The table was not found."
+  },
+  "DATA_FIX_TOO_MANY_ROWS": {
+    "message": "The filter selects more rows than the limit allows."
+  },
+  "DATETIME_BEHAVIOR_MISSING": {
+    "message": "The table has date and time columns without a behavior, so the platform refused the new column."
+  },
+  "DEFAULT_VIEW_COPY_UNSENT_EDITS": {
+    "message": "The local copy of a default view names another table and holds a local change, so the copy was kept as it is."
+  },
+  "DEFAULT_VIEW_TABLE_UNRESOLVED": {
+    "message": "The server answered a default view without its table, so the view was not edited or sent."
+  },
+  "DUPLICATE_RULE_IDENTITY_MISMATCH": {
+    "message": "The push targets another duplicate rule than the one it guarded."
+  },
+  "DUPLICATE_RULE_PUBLISH_FAILED": {
+    "message": "The duplicate rule was saved, but publishing it was refused."
+  },
+  "DUPLICATE_RULE_READ_INCOMPLETE": {
+    "message": "The conditions of the duplicate rule could not be read completely."
+  },
+  "DUPLICATE_RULE_UPDATE_NOT_ATOMIC": {
+    "message": "The injected HttpClient cannot send the change atomically."
+  },
+  "ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED": {
+    "message": "One or more views were saved, but their publication failed or could not be confirmed."
+  },
+  "ENVIRONMENT_LANGUAGES_UNREADABLE": {
+    "message": "The org languages, the base language a schema call selected, or the language of a form control label defaulted from its column, could not be read."
+  },
+  "ENVIRONMENT_VARIABLE_DELETE_NOT_ATOMIC": {
+    "message": "The injected HttpClient cannot delete the variable and its value atomically."
+  },
+  "ENVIRONMENT_VARIABLE_DELETE_UNGUARDED": {
+    "message": "The delete of the Secret variable cannot be guarded."
+  },
+  "ENVIRONMENT_VARIABLE_SECRET_UNRECOGNIZED": {
+    "message": "The Secret variable does not hold a secret reference the SDK manages."
+  },
+  "ENVIRONMENT_VARIABLE_TYPE_UNRECOGNIZED": {
+    "message": "The environment variable has a type the SDK does not know."
+  },
+  "ENVIRONMENT_VARIABLE_VALUE_UNSETTLED": {
+    "message": "The outcome of the last value write is not known, so no request can be conditioned on it; fetch the variable again."
+  },
+  "FIELD_PERMISSION_UNRECOGNIZED": {
+    "message": "A field permission has a value the SDK cannot represent."
+  },
+  "FIELD_SECURITY_COLUMN_NOT_SECURED": {
+    "message": "A field permission names a column that is not secured."
+  },
+  "FIELD_SECURITY_PROFILE_PLATFORM_MANAGED": {
+    "message": "The profile is platform-managed and cannot be written."
+  },
+  "FIELD_SECURITY_PROFILE_PUSH_NOT_ATOMIC": {
+    "message": "The injected HttpClient cannot change the permissions atomically."
+  },
+  "FORM_GENPAGE_TARGET_NOT_FOUND": {
+    "message": "The form embeds one or more generative pages that do not exist."
+  },
+  "FORM_GENPAGE_TARGET_UNVERIFIABLE": {
+    "message": "The form XML could not be parsed, so its generative pages cannot be verified."
+  },
+  "FORM_TYPE_IMMUTABLE": {
+    "message": "The push would change the type of an existing form."
+  },
+  "GENPAGE_COMPILER_INVALID": {
+    "message": "The supplied TypeScript compiler is not the typescript module."
+  },
+  "GENPAGE_COMPILER_UNAVAILABLE": {
+    "message": "This push must compile a generative page, and no TypeScript compiler was supplied."
+  },
+  "GENPAGE_COMPILER_VERSION": {
+    "message": "The supplied TypeScript compiler is not the version generative pages are compiled with."
+  },
+  "GENPAGE_COMPILE_DEPTH_EXCEEDED": {
+    "message": "The generative page is nested too deeply to compile."
+  },
+  "GENPAGE_CONTENT_NOT_TEXT": {
+    "message": "A generative-page file is not UTF-8 text."
+  },
+  "GENPAGE_CONTENT_UNREADABLE": {
+    "message": "The content of a generative-page file could not be read."
+  },
+  "GENPAGE_CONTENT_WRITE_UNSUPPORTED": {
+    "message": "The injected HttpClient cannot write generative-page file content."
+  },
+  "GENPAGE_DATA_SOURCE_INCOMPLETE": {
+    "message": "The column metadata of a data source could not be read completely."
+  },
+  "GENPAGE_FILES_REQUIRED": {
+    "message": "The generative-page update has no files list."
+  },
+  "GENPAGE_HISTORY_NOT_DELETED": {
+    "message": "The generative page was deleted, but its conversation history was not fully removed."
+  },
+  "GENPAGE_PUBLISHED_READ_MOVED": {
+    "message": "The published generative page changed while it was read."
+  },
+  "GENPAGE_PUBLISHED_READ_UNVERSIONED": {
+    "message": "The published generative page answered without version tokens."
+  },
+  "GENPAGE_RETAINED_ROW_MISSING": {
+    "message": "A generative-page file to keep is not on the server; fetch the page again."
+  },
+  "GENPAGE_RETAIN_ON_CREATE": {
+    "message": "A new generative page asked to keep content it does not have. This is an SDK defect."
+  },
+  "GENPAGE_RUNTIME_TYPES_INVALID": {
+    "message": "The generated runtime types do not compile. This is an SDK defect."
+  },
+  "GENPAGE_TURN_CONFLICT": {
+    "message": "The pending turn of the generative page is already recorded as another message."
+  },
+  "GENPAGE_TURN_NOT_ATOMIC": {
+    "message": "The injected HttpClient cannot record the turn atomically."
+  },
+  "GENPAGE_WRITE_UNKNOWN": {
+    "message": "The generative-page write is of an unknown kind. This is an SDK defect."
+  },
+  "INCOMPATIBLE_WORKSPACE": {
+    "message": "The workspace schema version is newer than this SDK supports."
+  },
+  "INSPECTION_NOT_SUPPORTED": {
+    "message": "Inspection supports the command and dashboard types only."
+  },
+  "INSPECTION_UNREADABLE": {
+    "message": "The artifact could not be read completely."
+  },
+  "INVALID_ARGUMENT": {
+    "message": "An argument or an observed value is invalid. A security role refused this way is not the caller's own (no SDK marker, managed, or created or last modified by another identity): use another name, or remove that role by hand."
+  },
+  "INVALID_JSON_POINTER": {
+    "message": "The JSON pointer is not valid."
+  },
+  "LOCAL_EDITS_WOULD_BE_LOST": {
+    "message": "The local copy has unpushed edits and the server copy has moved."
+  },
+  "NOT_IMPLEMENTED": {
+    "message": "The operation is not implemented."
+  },
+  "PATH_NOT_FOUND": {
+    "message": "The path was not found in the artifact."
+  },
+  "PATH_TRAVERSAL": {
+    "message": "A path outside the workspace root was refused."
+  },
+  "PREVIEW_PLAN_INCOMPLETE": {
+    "message": "A pre-push check ended before the first write of its write path. This is an SDK defect."
+  },
+  "PREVIEW_WRITE_REFUSED": {
+    "message": "A read-only operation attempted a write, and the write was refused. This is an SDK defect."
+  },
+  "PRIMARY_COLUMN_REQUIRED_NOT_APPLIED": {
+    "message": "The table was created, but the requested primary-column level could not be established; do not run the create again."
+  },
+  "PROMOTION_CODEC_REQUIRED": {
+    "message": "A host codec with callable inflateRaw and sha256 is required."
+  },
+  "PROMOTION_DESTRUCTIVE_SCHEMA_CHANGE": {
+    "message": "The import would change existing schema destructively."
+  },
+  "PROMOTION_ENVIRONMENT_MISMATCH": {
+    "message": "The receiving environment is not the one the plan or receipt is bound to."
+  },
+  "PROMOTION_JOURNAL_FAILED": {
+    "message": "The attempt journal could not record this step."
+  },
+  "PROMOTION_JOURNAL_REQUIRED": {
+    "message": "A trusted atomic journal (begin, read, replace, release) is required to apply a plan."
+  },
+  "PROMOTION_PACKAGE_UNREADABLE": {
+    "message": "The package is not a solution package this SDK reads safely."
+  },
+  "PROMOTION_PLAN_INVALID": {
+    "message": "The plan is not a valid, unaltered plan for these package bytes."
+  },
+  "PROMOTION_READ_BUDGET_EXCEEDED": {
+    "message": "A configured read budget was exhausted."
+  },
+  "PROMOTION_RECEIPT_UNVERIFIED": {
+    "message": "The attempt to resume cannot be authenticated against the journal."
+  },
+  "PROMOTION_STEP_FAILED": {
+    "message": "A planned step was refused or failed."
+  },
+  "PROMOTION_UPGRADE_NOT_SUPPORTED": {
+    "message": "Upgrade, holding import and solution deletion are not supported."
+  },
+  "PROMOTION_VERIFICATION_UNAVAILABLE": {
+    "message": "A required reader, condition or certified protocol is unavailable."
+  },
+  "PUBLISH_SCOPE_INCOMPLETE": {
+    "message": "The publication of the scope stopped at a part that did not succeed; each part and its outcome are on the error."
+  },
+  "PUSH_NOT_ATTEMPTED": {
+    "message": "This push was not attempted because an artifact in the batch could not be prepared."
+  },
+  "PUSH_PREPARATION_REMOTE_CHANGED": {
+    "message": "The server copy changed since the local copy was last synced, as read when the push was prepared; the push was refused before its write. Re-fetch, or accept the verdict to send it still conditioned on the held version."
+  },
+  "PUSH_PREPARATION_REMOTE_UNKNOWN": {
+    "message": "Whether the server copy changed since the local copy was last synced could not be determined when the push was prepared; the push was refused before its write. Prepare it again, or accept the verdict to send it still conditioned on the held version."
+  },
+  "PUSH_PREPARATION_STALE": {
+    "message": "The local artifact or its version changed after the push was prepared; prepare it again."
+  },
+  "PUSH_PREPARATION_UNGUARDED": {
+    "message": "Preparing this push must store an identity the SDK assigned, and the workspace store has no conditional write (replaceTextIf) to store it without risking a save made meanwhile."
+  },
+  "PUSH_PREPARATION_USED": {
+    "message": "This push preparation was already sent; prepare the push again to send another."
+  },
+  "PUSH_SAVED_NOT_RECORDED": {
+    "message": "The write was saved, but the workspace could not record it; fetch the artifact again before the next push."
+  },
+  "READ_RESOURCE_INCOMPLETE": {
+    "message": "A Discovery read stopped before its last page; no partial list was returned."
+  },
+  "READ_RESOURCE_UNREADABLE": {
+    "message": "A Discovery read answered something it cannot establish; no value was returned."
+  },
+  "RECORD_CLIENT_IDS_UNSUPPORTED": {
+    "message": "The table does not take caller-chosen row ids; create the rows without them."
+  },
+  "RECORD_EXISTS_UNPROVEN": {
+    "message": "The service refused the create as a duplicate of the chosen id; this call wrote nothing, and a read did not show the row at that id is the one sent."
+  },
+  "RECORD_WRITE_UNKNOWN": {
+    "message": "The record write was answered as a success, but the answer did not show which rows were written.",
+    "unknown": true
+  },
+  "ROW_SUMMARY_MODEL_NAME_TAKEN": {
+    "message": "The row-summary AI model name is held by a model this call may not replace."
+  },
+  "ROW_SUMMARY_MODEL_NOT_DELETED": {
+    "message": "The row summary was removed, but its AI model was not deleted."
+  },
+  "ROW_SUMMARY_REMOVAL_UNCONFIRMED": {
+    "message": "Whether the row summary was removed could not be confirmed.",
+    "unknown": true
+  },
+  "ROW_SUMMARY_TEMPLATE_NOT_FOUND": {
+    "message": "This org has no AI template for a row summary."
+  },
+  "SCHEMA_WRITE_REFUSED": {
+    "message": "The schema write was refused."
+  },
+  "SCHEMA_WRITE_UNKNOWN": {
+    "message": "The schema write was sent, but whether it was applied is not known.",
+    "unknown": true
+  },
+  "SDK_OPERATION_STOPPED": {
+    "message": "The host stopped further SDK work."
+  },
+  "SESSION_DISPOSED": {
+    "message": "The authoring session was disposed; create a new session."
+  },
+  "SESSION_IN_USE": {
+    "message": "The authoring session still has work in progress, so it was not disposed."
+  },
+  "SESSION_STORAGE_IN_USE": {
+    "message": "The workspace storage is already used by a live authoring session."
+  },
+  "SITEMAP_TARGET_NOT_FOUND": {
+    "message": "The site map links to one or more generative pages that do not exist."
+  },
+  "SITEMAP_TARGET_UNVERIFIABLE": {
+    "message": "The site map could not be parsed, so its generative-page links cannot be verified."
+  },
+  "SOLUTION_COMPONENT_UNCLASSIFIED": {
+    "message": "A solution component answered without a readable type, so it could not be classified."
+  },
+  "SOLUTION_STAGING_FAILED": {
+    "message": "The package did not pass staging in this environment."
+  },
+  "SOLUTION_STAGING_UNREADABLE": {
+    "message": "The staging reply could not be read."
+  },
+  "STALE_ARTIFACT": {
+    "message": "The edit was made against a copy that has since been replaced, by a revalidation or by a push; read the artifact again and re-apply the edit."
+  },
+  "SYSTEMFORM_KIND_MISMATCH": {
+    "message": "The form row is of another kind than requested."
+  },
+  "TABLE_BUSINESS_RULES_UNREADABLE": {
+    "message": "The business rules of the table could not be read, so the table was not deleted."
+  },
+  "TABLE_HAS_BUSINESS_RULES": {
+    "message": "The table still has business rules, so it was not deleted; remove each definition, then each activation, first."
+  },
+  "TABLE_METADATA_MALFORMED": {
+    "message": "The table metadata answered a name or a choice value that is not well formed, so it was not used."
+  },
+  "TABLE_METADATA_NOT_VISIBLE": {
+    "message": "The table was created, but its metadata was not readable after repeated attempts; do not run the create again."
+  },
+  "TABLE_SEARCH_NOT_ALLOWED": {
+    "message": "The table cannot be included in Dataverse search."
+  },
+  "UPSERT_OUTCOME_UNKNOWN": {
+    "message": "The upsert was sent, but whether it created or updated a row is not known.",
+    "unknown": true
+  },
+  "VALIDATION_ERROR": {
+    "message": "The artifact failed validation."
+  },
+  "VERSION_CONFLICT": {
+    "message": "Another writer changed the artifact since it was read, or the copy names a child row the artifact on the server does not hold. Fetch it again and re-apply the change. A security role delete refused this way found the role changed after its ownership read: call it again, and it checks ownership on the current row."
+  },
+  "WEB_RESOURCE_UNVERIFIED": {
+    "message": "The web resource was written, but the write could not be verified."
+  },
+  "WORKFLOW_DELETE_UNSETTLED": {
+    "message": "The delete failed, and the process it deactivated could not be reactivated."
+  },
+  "WORKFLOW_KIND_MISMATCH": {
+    "message": "The workflow is of another kind than requested."
+  },
+  "WORKSPACE_BASELINE_CORRUPT": {
+    "message": "The workspace baseline record is missing or corrupt; preserve local edits and refetch with overwrite, or clean the workspace."
+  },
+  "WORKSPACE_MANIFEST_NOT_RECORDED": {
+    "message": "Workspace files changed, but their manifest update could not be confirmed."
+  },
+  "WORKSPACE_NOT_INITIALIZED": {
+    "message": "The workspace is not initialized; call initWorkspace first."
+  },
+  "WORKSPACE_ORG_MISMATCH": {
+    "message": "The workspace belongs to another org."
+  }
+}

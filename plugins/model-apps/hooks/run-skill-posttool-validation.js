@@ -22,8 +22,8 @@ const {
   getTrackedSkillFromToolInput,
   getValidatorScript,
   readUtf8Stream,
-} = require('../scripts/lib/modelapps-hook-utils');
-const { makeWritesBlocking } = require('../scripts/lib/output-redaction.js');
+} = require('../scripts/host/modelapps-hook-utils');
+const { makeWritesBlocking } = require('../scripts/host/output-redaction.js');
 
 const DEBUG = process.env.DEBUG === '1' || process.env.DEBUG === 'true';
 

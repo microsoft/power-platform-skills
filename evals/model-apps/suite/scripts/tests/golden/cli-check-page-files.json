@@ -1,0 +1,429 @@
+{
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--plan is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/plan-not-found": {
+    "argv": [
+      "--plan",
+      "missing/genpage-plan.md"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--plan could not be read: ENOENT: no such file or directory, open '<RUN>/missing/genpage-plan.md'\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/plan-with-bom": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/plan-without-value": {
+    "argv": [
+      "--plan"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--plan is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--bogus"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"--plan is required\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/working-dir-not-found": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md",
+      "--working-dir",
+      "nowhere"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/nowhere\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-card-gallery": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/1-account-cards-verified-columns": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"account-gallery.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-auth-timeout-halt": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"widgets.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-az-signed-out-halt": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"widgets.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-identity-mismatch-proceeds": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"widgets.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/10-whoami-403-halt": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"widgets.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-multi-page": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"candidate-list.tsx\",\"interview-schedule.tsx\",\"hiring-metrics.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/11-recruitment-pages-real": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"candidate-list.tsx\",\"interview-schedule.tsx\",\"hiring-metrics-dashboard.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/12-account-plan-revision": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"account-list.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/13-contact-localization": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/14-account-list-edit-collision": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"account-list.tsx\",\"account-edit.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/15-support-tickets-real": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"support-tickets.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/16-account-list": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"account-list.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/17-weather-mock-data": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"weather-dashboard.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/18-sharepoint-connectors": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"sharepoint-docs.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"dashboard.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/2-mock-dashboard-real": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"sales-dashboard.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/20-upload-preservation": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"revenue.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/22-navigation-contract": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"overview.tsx\",\"pet.tsx\",\"pet-gallery.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/23-worker-completeness": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/24-custom-api-lifecycle": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/25-solution-package": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"list.tsx\",\"schedule.tsx\",\"metrics.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/26-customer-lookup": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"customer-lookup.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/27-page-error-helper": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"order-approvals.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/4-case-wizard": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/5-kanban-task-board": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"task-board.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/6-traffic-analytics-mock": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"traffic-dashboard.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-new-entities": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/7-job-candidates-verified-columns": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"job-candidates.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/8-account-metrics-new-app": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"account-metrics.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "fixture/9-project-tracker-new-entities": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"workingDir\":\"<RUN>/wd\",\"files\":[\"project-tracker.tsx\"],\"problems\":[]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/absolute-path": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"workingDir\":\"<RUN>/wd\",\"files\":[\"/etc/page.tsx\"],\"problems\":[{\"file\":\"/etc/page.tsx\",\"code\":\"absolute\",\"message\":\"\\\"/etc/page.tsx\\\" is an absolute path; page files are relative to the working directory\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/case-collision": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"workingDir\":\"<RUN>/wd\",\"files\":[\"page.tsx\",\"Page.tsx\"],\"problems\":[{\"file\":\"Page.tsx\",\"code\":\"collision\",\"message\":\"\\\"page.tsx\\\" and \\\"Page.tsx\\\" collide on a case-insensitive filesystem\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/empty-pages-table": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"<RUN>/wd/genpage-plan.md lists no pages\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/no-pages-table": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"<RUN>/wd/genpage-plan.md has no ## Pages table with a File column\"}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/traversal": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 3,
+    "stdout": "{\"ok\":false,\"workingDir\":\"<RUN>/wd\",\"files\":[\"../outside.tsx\"],\"problems\":[{\"file\":\"../outside.tsx\",\"code\":\"traversal\",\"message\":\"\\\"../outside.tsx\\\" contains a \\\"..\\\" traversal segment\"}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "mutation/two-tables": {
+    "argv": [
+      "--plan",
+      "wd/genpage-plan.md"
+    ],
+    "exit": 1,
+    "stdout": "{\"ok\":false,\"error\":\"<RUN>/wd/genpage-plan.md has 2 Pages tables with a File column, so which one the pages come from is ambiguous (a table quoted in the requirements counts too) — re-plan with exactly one\"}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "configuration.recover",
+  "order": 390,
+  "module": "configuration-recover.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "configuration.recover": "on"
+  },
+  "hosting": {
+    "configuration.recover": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "configuration.recover": "its environment port is the maker's app workspace, create receipt and build lease on the local disk and an az token, which no host binds; offering the recovery of a configuration create to a hosted author is its own reviewed change"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "proto": {
+    "code": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.validate\",\"result\":{\"ok\":true,\"profile\":\"plan\",\"errors\":[],\"warnings\":[]},\"warnings\":[]}\n",
+    "stderr": ""
+  },
+  "deep": {
+    "code": 0,
+    "stdout": "{\"ok\":true,\"op\":\"spec.validate\",\"result\":{\"ok\":true,\"profile\":\"plan\",\"errors\":[],\"warnings\":[]},\"warnings\":[]}\n",
+    "stderr": ""
+  },
+  "plan": {
+    "code": 0,
+    "stdout": "{\"ok\":true,\"op\":\"app.plan\",\"result\":{\"ok\":true,\"payload\":{\"ok\":true,\"dryRun\":true,\"livePlan\":false,\"plan\":[\"solution ContosoProjects (publisher new)\",\"table new_project (\\\"Project\\\")\",\"column new_project.new_budget (Money)\",\"column new_project.new_status (Choice)\",\"view \\\"Active Projects\\\" for new_project\",\"enrich default views for new_project\",\"form for new_project\",\"form order for new_project\",\"app module \\\"Project Tracker\\\" + sitemap\",\"app icon (generated) new_projecttracker_icon\",\"finalize sitemap (genpage subareas)\"],\"planItems\":[{\"phase\":\"solution\",\"label\":\"solution ContosoProjects (publisher new)\"},{\"phase\":\"data-model\",\"label\":\"table new_project (\\\"Project\\\")\"},{\"phase\":\"data-model\",\"label\":\"column new_project.new_budget (Money)\"},{\"phase\":\"data-model\",\"label\":\"column new_project.new_status (Choice)\"},{\"phase\":\"views\",\"label\":\"view \\\"Active Projects\\\" for new_project\"},{\"phase\":\"views\",\"label\":\"enrich default views for new_project\"},{\"phase\":\"forms\",\"label\":\"form for new_project\"},{\"phase\":\"forms\",\"label\":\"form order for new_project\"},{\"phase\":\"app-shell\",\"label\":\"app module \\\"Project Tracker\\\" + sitemap\"},{\"phase\":\"app-shell\",\"label\":\"app icon (generated) new_projecttracker_icon\"},{\"phase\":\"pages\",\"label\":\"finalize sitemap (genpage subareas)\"}]}},\"warnings\":[]}\n",
+    "stderr": "\n▶ solution\n  [1/11] ▢ solution ContosoProjects (publisher new)\n\n▶ data-model\n  [2/11] ▢ table new_project (\"Project\")\n  [3/11] ▢ column new_project.new_budget (Money)\n  [4/11] ▢ column new_project.new_status (Choice)\n\n▶ views\n  [5/11] ▢ view \"Active Projects\" for new_project\n  [6/11] ▢ enrich default views for new_project\n\n▶ forms\n  [7/11] ▢ form for new_project\n  [8/11] ▢ form order for new_project\n\n▶ app-shell\n  [9/11] ▢ app module \"Project Tracker\" + sitemap\n  [10/11] ▢ app icon (generated) new_projecttracker_icon\n\n▶ pages\n  [11/11] ▢ finalize sitemap (genpage subareas)\n\n▢ dry run — 11 steps, spec-only (no live probe; --no-live-plan). Re-run with --apply to execute.\n"
+  }
+}

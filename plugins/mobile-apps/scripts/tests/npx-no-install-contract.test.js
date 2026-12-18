@@ -18,14 +18,11 @@ const test = require('node:test');
 const pluginRoot = path.resolve(__dirname, '..', '..');
 const testsDir = path.join(pluginRoot, 'scripts', 'tests');
 
-// Commands the developer types by hand; no skill runs them. The degit scaffold creates the project
-// before it has any dependencies, and the native-host upgrade deliberately runs the newest
-// `upgrade-template` (`/check-updates` says "Do not run `upgrade-template`").
+// Explicit developer-run template quickstarts only.
+// Operational skills keep their verified acquisition and approval workflow.
 const USER_RUN = [
-  ['README.md', 'npx degit microsoft/power-platform-skills/plugins/mobile-apps/template#main'],
-  ['template/README.md', 'npx degit microsoft/power-platform-skills/plugins/mobile-apps/template#main'],
-  ['template/README.md', 'npx --package @microsoft/power-apps-native-host@latest'],
-  ['template/CUSTOMIZATION.md', 'npx --package @microsoft/power-apps-native-host@latest'],
+  ['README.md', 'npx @microsoft/power-apps-native-template@latest ./my-mobile-app && npm ci --prefix ./my-mobile-app'],
+  ['README.md', 'npx @microsoft/power-apps-native-template@0.1.4 ./my-mobile-app && npm ci --prefix ./my-mobile-app'],
 ];
 
 const BARE_NPX = /\bnpx\s+(?!--no-install\b)/g;

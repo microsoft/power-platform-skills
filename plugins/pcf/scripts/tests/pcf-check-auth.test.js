@@ -5,7 +5,7 @@
 // pcf verification or inventory run — which names no connection and builds no table. These tests pin the words
 // pcf's runs now get: the one rule that holds in every plugin (only a step that runs `pac` needs the login), and the
 // hard blocks pcf's push and package paths rely on, unchanged. The same words are pinned in
-// plugins/model-apps/scripts/tests/check-auth.test.js.
+// evals/model-apps/suite/scripts/tests/check-auth.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -39,12 +39,12 @@ function execFileAsync({ pacOrg = null, slowPac = false }) {
 }
 
 async function run({ argv = ['--env', ENVURL], ...exec } = {}) {
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv,
     requires: {
-      './lib/process-runner': { execFileAsync: execFileAsync(exec), runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
-      './lib/dataverse-auth': {
+      './host/process-runner': { execFileAsync: execFileAsync(exec), runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
