@@ -102,7 +102,9 @@ function reportPackaged(projectRoot) {
         ? { level: 'log', message: `✓ ${platform} Firebase client file packaged for push notifications (${pushNotificationsConfig.path})` }
         : {
             level: 'warn',
-            message: `⚠ ${file} was not packaged for ${platform}: push notifications need @microsoft/power-apps-native-host 0.6.0 or later (then rerun npm run bundle:${platform}), or the file uploaded in the wrap wizard.`,
+            // Host 1.0.1 is the first published Host whose build-codegen-package publishes the
+            // file (scripts/codegen/pushNotifications.js); 0.6.0 and earlier never do.
+            message: `⚠ ${file} was not packaged for ${platform}: push notifications need @microsoft/power-apps-native-host 1.0.1 or later (/check-updates, then rerun npm run bundle:${platform}), or the file uploaded in the wrap wizard.`,
           },
     );
   }

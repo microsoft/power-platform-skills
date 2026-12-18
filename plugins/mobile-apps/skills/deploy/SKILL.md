@@ -234,10 +234,11 @@ staged files; file presence alone is not an integrity check.
 
 If a native packaging step fails, surface the error and STOP. If the app renders bundled images/fonts, also confirm each `manifest.json` `assets` array is non-empty (an empty array means the app doesn't `require()` any static asset yet).
 
-**Push notifications.** When the app has its own Firebase client files in `firebase/` (added by `/add-native push-notifications`), the packaging step publishes each one in its platform's asset package and pins it in `manifest.json` as `pushNotificationsConfig`, and fails on an incomplete file. The template's placeholder files are never published. The wrap injects the file when push notifications are turned on for that platform in the wrap wizard; makers can upload the file there instead. Report what was packaged — this check only warns and never blocks the deploy:
+**Push notifications.** When the app has its own Firebase client files in `firebase/` (added by `/add-native push-notifications`), the packaging step publishes each one in its platform's asset package and pins it in `manifest.json` as `pushNotificationsConfig`, and fails on an incomplete file. The template's placeholder files are never published. The wrap injects the file when push notifications are turned on for that platform in the wrap wizard; makers can upload the file there instead. Report what was packaged from the app root, which reads the native producer's manifests under `dist/` (Step 1.3) — this check only warns and never blocks the deploy:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/firebase-client-files.js" report-packaged
+cd -- '<working_dir>' || exit $?
+node "${PLUGIN_ROOT}/scripts/firebase-client-files.js" report-packaged --project-root '<working_dir>'
 ```
 
 ### Step 2.5 — Offline profile coverage gate
