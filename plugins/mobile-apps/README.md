@@ -417,6 +417,7 @@ separate approval. Cloud-flow integration is not supported.
 > /deploy                        # build, stage web/native artifacts, then confirm and push
 > /open-wrap-url --app-id <id> --env-id <env-id>   # open make.powerapps.com Wrap page for this app
 > /preview-screens               # browser preview of generated screens (no Metro needed)
+> /design-eval                   # grade the design of the sample-data preview and fix what you pick
 > /list-connections              # diagnostic when a service call returns 401
 > /check-updates                 # ordered dependency updates
 > /report-issue                  # copy-paste-ready GitHub issue body
@@ -522,6 +523,7 @@ metadata alone never means the app is healthy.
 | `/telemetry` | ✅ v0 | Enable, disable, or show the per-user Mobile Apps telemetry transmission preference. |
 | `/design-system` | ✅ v0 | End-to-end design system — collects brand inputs (logo, brand doc, website, free text, canvas app, code app, Figma), runs a 3-style visual picker, writes `brand/design-system.md` + `brand/tokens.ts`, renders branded screen previews (skipped inside `/create-mobile-app`, whose live preview restyles instead). Auto-invoked at Step 9 of `/create-mobile-app`; also standalone. |
 | `/preview-screens` | ✅ v0 | Renders generated TSX screens as a browser-viewable HTML preview (no Metro needed). Uses Tamagui → HTML mapping. |
+| `/design-eval` | 🟡 v0.1 | Grades the app's design while it runs on sample data: captures every screen of the web preview on a phone in light and dark mode, measures accessibility, touch targets, layout, type, and color, walks the main journeys, has an independent `design-judge` agent answer a fixed checklist, and computes 1-5 scores for Clarity & Task Flow, Usability & Accessibility, and Visual Craft & Brand with critical gates and a verdict. Writes an HTML report under `docs/design-eval/`, then fixes the issues you pick and offers a re-run. See [`docs/design-eval.md`](docs/design-eval.md). |
 | `/add-datasource` | ✅ v0 | Intent-aware entry point for data/action integrations; asks full `/edit-app` integration vs implementation-only, then uses the approved Dataverse/SharePoint/connector leaf. |
 | `/add-sharepoint`, `/add-teams`, `/add-office365`, `/add-excel`, `/add-onedrive`, `/add-azuredevops` | 🟡 v1 | Pre-filled wrappers around `/add-connector` |
 | `/setup-offline-profile` | 🟡 v0.1 | Create a Dataverse Mobile Offline Profile for the app's tables. One consolidated configuration questionnaire (no per-step approval clicks), schema+screen-aware architect proposal, single `accept` confirm. Writes `offline-profile.json`; never mutates `power.config.json`. The bundled offline package is consumed by the native host for local storage, queued synchronization, reconnect handling, and status UX, so the skill configures the host runtime instead of generating duplicate app-owned offline infrastructure. Offered explicitly by `/create-mobile-app` after Dataverse materialization; connectivity wording in the initial prompt does not auto-enable it. Also runs standalone on existing apps. |
@@ -541,6 +543,7 @@ metadata alone never means the app is healthy.
 | `preview-screen-builder` | Mutation — writes ONE preview screen from the approved screen graph, fast, runs N in parallel |
 | `screen-builder` | Mutation — writes or upgrades ONE TSX file per assigned screen to the full design and accessibility checklist, runs N in parallel |
 | `offline-profile-architect` | Read-only — proposes per-table row scope, relationships, selected columns, sync frequency; returns `_offline_section.md` for `/setup-offline-profile` to embed in `native-app-plan.md` |
+| `design-judge` | Read-only — judges one `/design-eval` run's screenshots against the closed design checklist in a fresh context; writes only its answers into the run folder |
 
 ## Telemetry and privacy
 

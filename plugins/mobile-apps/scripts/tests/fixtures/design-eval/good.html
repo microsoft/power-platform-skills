@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Good</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body, #root { height: 100%; }
+  body { font-family: -apple-system, system-ui, sans-serif; background: #fafafa; color: #141414; }
+  @media (prefers-color-scheme: dark) { body, .screen { background: #141414 !important; color: #f0f0f0; } .card { background: #222 !important; } .tabbar { background: #1c1c1c !important; } span, h1, h2 { color: #f0f0f0 !important; } .tab-on span { color: #4cc38a !important; } .cta { background: #0b8a52 !important; } }
+  #root { display: flex; flex-direction: column; }
+  .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #fafafa; }
+  .header { padding: 16px; }
+  h1 { font-size: 24px; font-weight: 700; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .scroll > * { flex-shrink: 0; }
+  .card { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: #fff; border-radius: 12px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .card:active { opacity: .7; }
+  .title { font-size: 16px; font-weight: 600; }
+  .meta { font-size: 14px; color: #4a4a4a; }
+  .body { font-size: 16px; line-height: 24px; }
+  .cta { margin: 8px 16px 16px; height: 48px; border-radius: 12px; border: 0; background: #007d48; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .cta:active { opacity: .7; }
+  .tabbar { display: flex; height: 56px; background: #fff; border-top: 1px solid #ddd; }
+  .tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .tabbar span { font-size: 12px; color: #555; }
+  .tab-on span { color: #007d48; }
+</style></head>
+<body><div id="root"><div class="screen">
+  <div class="header"><h1>Today’s inspections</h1><span class="meta">Three due at your sites</span></div>
+  <div class="scroll">
+    <p class="body">Start with the scaffold check at Harbor Point Tower, then the forklift check at the depot.</p>
+    <button class="card" aria-label="Scaffold check, Harbor Point Tower"><span class="title">Scaffold check</span><span class="meta">Harbor Point Tower · 10:30 · Scheduled</span></button>
+    <button class="card" aria-label="Forklift pre-use, North Depot"><span class="title">Forklift pre-use</span><span class="meta">North Depot · 13:00 · In progress</span></button>
+    <button class="card" aria-label="Fire exit audit, Riverside"><span class="title">Fire exit audit</span><span class="meta">Riverside Plant · Friday · Scheduled</span></button>
+    <label for="qty"><span class="meta">Items counted</span></label>
+    <input id="qty" inputmode="numeric" style="height:48px;border:1px solid #767676;border-radius:8px;padding:0 12px;font:inherit">
+  </div>
+  <button class="cta">Start inspection</button>
+  <div class="tabbar" role="tablist">
+    <a role="tab" aria-selected="true" href="/home" class="tab-on"><span>Home</span></a>
+    <a role="tab" aria-selected="false" href="/inspections"><span>Inspections</span></a>
+    <a role="tab" aria-selected="false" href="/profile"><span>Profile</span></a>
+  </div>
+</div></div></body></html>

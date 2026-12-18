@@ -1,0 +1,1721 @@
+{
+ "version": "mobile-1.0.0",
+ "severities": {
+  "major": {
+   "load": 1.0,
+   "definition": "A clear defect people would notice, or one that blocks some people, that a design reviewer would ask to fix before shipping. Examples: text too faint to read, content cut off on the phone, no clear main action, internal ids on screen."
+  },
+  "minor": {
+   "load": 0.25,
+   "definition": "A polish or consistency problem that makes the app feel less finished but does not stop anyone using it. Examples: too many corner styles, a tab bar in library-default blue, a bare spinner while loading."
+  }
+ },
+ "efforts": {
+  "S": "Under 15 minutes, usually one token or one component change.",
+  "M": "Under 2 hours, touches several screens or components.",
+  "L": "Structural change to navigation, layout, or the design system."
+ },
+ "scoring": {
+  "formula": "load = majors + 0.25 * minors; score = 5 - 4 * tanh(0.2 * load), per category, rounded to 2 decimals",
+  "penaltySteepness": 0.2,
+  "verdicts": [
+   {
+    "when": "gate",
+    "verdict": "Not ready",
+    "meaning": "At least one major issue must be fixed before the app ships."
+   },
+   {
+    "when": "major",
+    "verdict": "Not ready",
+    "meaning": "At least one major issue must be fixed before the app ships."
+   },
+   {
+    "when": "incomplete",
+    "verdict": "Incomplete",
+    "meaning": "No major issue was found, but some screens, color schemes, or checks could not be evaluated (see Coverage), so the app cannot be called ready."
+   },
+   {
+    "when": "otherwise",
+    "verdict": "Ready",
+    "meaning": "No major issues were found. Minor issues are optional polish."
+   }
+  ]
+ },
+ "profiles": {
+  "full": {
+   "description": "The complete review: every measured candidate and every judgment item on every screen, with category scores.",
+   "judgments": "all",
+   "measured": "all",
+   "scores": true
+  }
+ },
+ "categories": [
+  {
+   "id": "clarity",
+   "name": "Clarity & Task Flow",
+   "question": "Can people see what each screen is for and finish their work?",
+   "dimensions": [
+    "SC",
+    "AH",
+    "NV",
+    "TF",
+    "CT"
+   ]
+  },
+  {
+   "id": "usability",
+   "name": "Usability & Accessibility",
+   "question": "Can everyone use it comfortably, one-handed, in any light?",
+   "dimensions": [
+    "TE",
+    "AX",
+    "SF",
+    "AD"
+   ]
+  },
+  {
+   "id": "craft",
+   "name": "Visual Craft & Brand",
+   "question": "Does it look deliberate, native, and specific to this organization?",
+   "dimensions": [
+    "DS",
+    "VP",
+    "BR"
+   ]
+  }
+ ],
+ "dimensions": {
+  "SC": {
+   "name": "Screen purpose & primary action",
+   "question": "Within three seconds, can people tell what the screen is for and what to do next?"
+  },
+  "AH": {
+   "name": "Hierarchy & scannability",
+   "question": "Is there one focal point, and can lists and details be scanned quickly?"
+  },
+  "NV": {
+   "name": "Navigation & wayfinding",
+   "question": "Can people reach every screen, know where they are, and get back?"
+  },
+  "TF": {
+   "name": "Task flow & forms",
+   "question": "Do the main journeys finish in few taps, with forms that fit a phone?"
+  },
+  "CT": {
+   "name": "Content & copy",
+   "question": "Is the text real, specific, in the users' words, and free of internal values?"
+  },
+  "TE": {
+   "name": "Touch & ergonomics",
+   "question": "Are targets big enough and frequent actions within thumb reach?"
+  },
+  "AX": {
+   "name": "Accessibility",
+   "question": "Does it work with screen readers, larger text, reduced motion, and without relying on color (WCAG 2.2 AA)?"
+  },
+  "SF": {
+   "name": "States & feedback",
+   "question": "Do screens load cleanly, react to taps, and handle empty, error, and finished states?"
+  },
+  "AD": {
+   "name": "Adaptivity",
+   "question": "Does every screen hold up on narrow phones, in dark mode, and around the notch and home indicator?"
+  },
+  "DS": {
+   "name": "Design system & tokens",
+   "question": "Do colors, spacing, type, and components come from one token system?"
+  },
+  "VP": {
+   "name": "Visual polish & platform feel",
+   "question": "Is it refined and native-feeling, with restrained color and consistent icons?"
+  },
+  "BR": {
+   "name": "Brand fit & distinctiveness",
+   "question": "Does it follow the approved design and look like this organization's app?"
+  }
+ },
+ "issues": [
+  {
+   "id": "SCR-03",
+   "dimension": "SC",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Planned screen is missing",
+   "impact": "A screen the approved plan promises does not exist, so people cannot do that part of their job.",
+   "trigger": "A Screen Map row in native-app-plan.md names a File that does not exist in the app.",
+   "fix": [
+    "Build the missing screen from its spec in native-app-plan.md, or remove the row and every link to it if the plan changed."
+   ]
+  },
+  {
+   "id": "SCR-04",
+   "dimension": "SC",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Screen has no visible title",
+   "impact": "Without a title at the top, people cannot confirm where they landed.",
+   "trigger": "No heading and no text of at least 18px and weight 600 in the top 25% of the light screenshot (the tab bar does not count). Modal sheets with a clear action title are judged the same way.",
+   "fix": [
+    "Add a screen title (H3/H4, 20-23px, weight 700) at the top-left of the screen, or turn on the navigation header title for this route."
+   ]
+  },
+  {
+   "id": "TYP-01",
+   "dimension": "AH",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Weak type hierarchy",
+   "impact": "Titles are barely larger than body text, so nothing guides the eye and screens read as flat.",
+   "trigger": "The largest text on the screen is less than 1.3x the dominant body text size (multi-word text outside controls and the tab bar).",
+   "fix": [
+    "Use the type scale from mobile-design-philosophy.md: screen title 20-23px/700, section header 16px/600, body 16px/400, meta 13px.",
+    "Set sizes through Tamagui font tokens, not literals."
+   ]
+  },
+  {
+   "id": "NAV-01",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Screen cannot be reached by tapping",
+   "impact": "People have no way to get to this screen from the app's tabs or start screen, so the feature is effectively missing.",
+   "trigger": "No chain of router.push/replace/navigate calls, Link hrefs, or tab entries in the screen files leads from a tab root (or the first screen) to this screen. Read from the source, so a link built at run time can be missed: dismiss with the screenshot that shows the tap that opens it.",
+   "fix": [
+    "Add an entry point where people expect it: a row, card, or button on the parent screen, or a tab when it is a top-level destination.",
+    "Follow the Navigation Contracts in native-app-plan.md for the route and intent."
+   ]
+  },
+  {
+   "id": "NAV-02",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Screen is buried deep",
+   "impact": "Reaching this screen takes many taps, so frequent tasks feel slow.",
+   "trigger": "The screen is more than 3 taps from the nearest tab root in the static navigation graph.",
+   "fix": [
+    "Surface the screen higher: a shortcut on Home, a tab, or a direct row on its parent list."
+   ]
+  },
+  {
+   "id": "NAV-03",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "No way back from the screen",
+   "impact": "People can open this screen but see no Back, Close, or Cancel control, so they feel stuck (and the web preview, like iOS, has no hardware back button).",
+   "trigger": "A screen that is not a tab root shows no tab bar and no control in its top 20% named or labelled back, close, cancel, done, or dismiss, and no icon-only control at the top-left.",
+   "fix": [
+    "Show the stack header with its back button for pushed screens (headerShown: true), or add an explicit Back/Close control top-left with aria-label.",
+    "Modal screens need a visible Cancel or Close."
+   ]
+  },
+  {
+   "id": "NAV-04",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Too many tabs",
+   "impact": "More than five tabs crowds the bar and shrinks every target; people struggle to find the right destination.",
+   "trigger": "The bottom tab bar has more than 5 items.",
+   "fix": [
+    "Keep 3 to 5 tabs for top-level destinations; move the rest into Home, a More screen, or the relevant parent screen."
+   ]
+  },
+  {
+   "id": "NAV-05",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Tabs without visible labels",
+   "impact": "Icon-only tabs make people guess what each destination is.",
+   "trigger": "At least one tab bar item has no visible text label.",
+   "fix": [
+    "Show a short label under every tab icon (tabBarShowLabel: true, title set per Tabs.Screen)."
+   ]
+  },
+  {
+   "id": "NAV-06",
+   "dimension": "NV",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Screen title moves between screens",
+   "impact": "The title sits in a different place on different screens, so the app feels inconsistent.",
+   "trigger": "The first heading's left edge or top differs by more than 12px from where most screens place it (at least 3 screens evaluated).",
+   "fix": [
+    "Use one screen-header component (or the navigation header) on every screen so the title always sits in the same place."
+   ]
+  },
+  {
+   "id": "FLOW-01",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Task could not be completed",
+   "impact": "A main journey stops partway: a button, field, or confirmation the person needs is missing or does nothing.",
+   "trigger": "A walked task stopped: a step's button, field, or text was not found, or its confirmation never appeared. A step written with the wrong label is a request mistake, not a finding: fix the request and collect again.",
+   "gate": "G4",
+   "gateWhen": "Gate G4 always: the tasks are the app's main journeys.",
+   "scope": "flow-measured",
+   "fix": [
+    "Open the step screenshots, find where the task stopped, and make that control visible and working on the sample data.",
+    "Make sure the screen confirms the result (a toast, the new record in the list, or an updated status)."
+   ]
+  },
+  {
+   "id": "FLOW-02",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Task takes too many taps",
+   "impact": "Finishing a routine job takes many taps, which adds up for people doing it all day.",
+   "trigger": "A walked task needs more than 8 taps (field entries do not count).",
+   "scope": "flow-measured",
+   "fix": [
+    "Remove confirmation steps that add nothing, pre-fill defaults, and put the next action on the same screen."
+   ]
+  },
+  {
+   "id": "FLOW-03",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Back breaks after a task",
+   "impact": "After finishing a task, going back leaves people on the same screen, a blank screen, or an error.",
+   "trigger": "After a completed task that changed screens, Back stayed put, showed an almost empty screen, or caused a script error.",
+   "scope": "flow-measured",
+   "fix": [
+    "Use router.back() or router.replace() as the Navigation Contracts say, so finished forms are not left on the history stack."
+   ]
+  },
+  {
+   "id": "FRM-01",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Wrong keyboard for the field",
+   "impact": "Fields for numbers, email, phone, web addresses, or search open the full text keyboard, so typing is slower and error-prone.",
+   "trigger": "A text field whose label or placeholder names an email, phone, number, quantity, amount, count, price, URL, website, PIN, or search has no matching type, inputMode, or autoComplete.",
+   "fix": [
+    "Set inputMode (numeric, decimal, tel, email, url, search) and autoComplete on the Tamagui Input, or keyboardType on a React Native TextInput."
+   ]
+  },
+  {
+   "id": "FRM-02",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "One-line field for long text",
+   "impact": "Notes and descriptions in a one-line field hide what people type and make long entries painful.",
+   "trigger": "A single-line input whose label or placeholder names notes, description, comments, details, observations, summary, reason, or explanation.",
+   "fix": [
+    "Use TextArea (or multiline TextInput) with 3-5 visible lines for long text."
+   ]
+  },
+  {
+   "id": "FRM-03",
+   "dimension": "TF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Placeholder used as the only label",
+   "impact": "The hint disappears as soon as people type, so they forget what the field was for.",
+   "trigger": "A text field has a placeholder but no accessible label and no visible text label just above it (within 40px).",
+   "fix": [
+    "Put a visible label above every field (Tamagui Label with htmlFor, or a Text label plus aria-label on the input); keep the placeholder for an example value."
+   ]
+  },
+  {
+   "id": "CON-01",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Placeholder or broken text",
+   "impact": "Text such as 'Lorem ipsum', 'undefined', 'NaN', or 'TODO' makes the app look unfinished or broken.",
+   "trigger": "Visible text contains lorem ipsum, undefined, NaN, null, [object Object], an unrendered {{ }} or ${ } template, or TODO, FIXME, or TBD.",
+   "fix": [
+    "Replace placeholder copy with real wording, and guard formatted values (dates, numbers, names) so a missing value shows a dash or 'Not set'."
+   ]
+  },
+  {
+   "id": "CON-02",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Internal values shown to people",
+   "impact": "People see database ids, raw timestamps, or code names such as 'inProgress', which is confusing and looks broken.",
+   "trigger": "Visible text (outside inputs) contains a GUID, an ISO timestamp (2026-01-31T09:30), a 13-digit epoch number, a whole text that is a camelCase, snake_case, or SCREAMING_CASE code (inProgress, in_progress, IN_PROGRESS), a bare true or false, or a Dataverse-style column name (cr3e9_status).",
+   "fix": [
+    "Map choice values to display labels (a label map in the screen or the data layer), and format dates with the formatters in src/utils.",
+    "Never render ids; show the record's name instead."
+   ]
+  },
+  {
+   "id": "CON-03",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Generic button labels",
+   "impact": "Labels like 'Submit' or 'OK' do not say what will happen, so people hesitate.",
+   "trigger": "A visible button's whole label is Submit, OK, Okay, Click here, Tap here, Press here, Go, or Button.",
+   "fix": [
+    "Name the outcome: 'Save inspection', 'Send for review', 'Approve count'."
+   ]
+  },
+  {
+   "id": "CON-04",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Template or scaffold text left on screen",
+   "impact": "Starter text from the template shows that the screen was never finished.",
+   "trigger": "Visible text contains template or scaffold copy: 'Power Apps Standalone', 'Build your first screen', 'Open up App', 'Edit app/', 'Welcome to Expo', 'Coming soon', 'Screen name', 'Sample screen', 'My App', or 'Your app'.",
+   "fix": [
+    "Replace the starter view with the planned screen, or remove the screen and its links."
+   ]
+  },
+  {
+   "id": "CON-05",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Placeholder image services",
+   "impact": "Images from placeholder services look fake and fail when the device is offline.",
+   "trigger": "An image loads from placehold.co, picsum.photos, placeholder.com, dummyimage.com, loremflickr.com, or a similar placeholder service.",
+   "fix": [
+    "Use real assets bundled in assets/ or images from the data layer; show an initials avatar or icon when there is none."
+   ]
+  },
+  {
+   "id": "CON-06",
+   "dimension": "CT",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Repeated words",
+   "impact": "A word printed twice ('Zone Zone A') looks like a bug and makes people doubt the data.",
+   "trigger": "Visible text repeats the same word of 3 or more letters back to back (case-insensitive), for example a label prefix added to a value that already contains it.",
+   "fix": [
+    "Render either the label or the value's own prefix, not both (for example `Zone ${zone}` when zone is already 'Zone A')."
+   ]
+  },
+  {
+   "id": "TCH-01",
+   "dimension": "TE",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Touch targets too small",
+   "impact": "Small controls are easy to miss with a thumb, especially on the move or with gloves.",
+   "trigger": "A visible button, link, or tappable element outside the tab bar is smaller than 44x44 on either side, counting any hitSlop area react-native-web renders. Text fields are excluded.",
+   "escalation": "major when any control is smaller than 32px on either side.",
+   "fix": [
+    "Give icon buttons a 44x44 hit area (padding or hitSlop) without changing the icon size.",
+    "Use the shared IconButton pattern from tamagui-component-recipes.md."
+   ]
+  },
+  {
+   "id": "TCH-02",
+   "dimension": "TE",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Primary action only in the top bar",
+   "impact": "The main action sits in the top corner, out of thumb reach on a phone held in one hand.",
+   "trigger": "Every primary action on the first screen (a filled accent button or link, or one named Add, New, Create, or +) is a compact control in the fixed bar above the content (top 15% of the screen, narrower than 60% of it), and none sits in the content or lower down.",
+   "fix": [
+    "Move the primary action to a bottom CTA or a floating action button; keep a top-bar shortcut only as a duplicate."
+   ]
+  },
+  {
+   "id": "TCH-03",
+   "dimension": "TE",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Nested touch targets",
+   "impact": "A tappable element sits inside another one, so a tap can trigger the wrong action and screen readers announce it twice.",
+   "trigger": "A button, link, or tappable element is inside another tappable element (or axe reports nested-interactive).",
+   "fix": [
+    "Make the row tappable and the inner element decorative (pointerEvents='none'), or split them so they do not overlap."
+   ]
+  },
+  {
+   "id": "ACC-01",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Text contrast below WCAG AA",
+   "impact": "Some text is too faint against its background, so many people, especially outdoors or with low vision, cannot read it.",
+   "trigger": "axe color-contrast reports at least one text element in the light color scheme.",
+   "refs": [
+    "WCAG 1.4.3"
+   ],
+   "gate": "G2",
+   "gateWhen": "Gate G2 when any failing text is below 2.5:1.",
+   "fix": [
+    "Use readable tokens ($color10 or stronger, or the brand's text tokens) for any text people need; keep faint tokens for decoration only.",
+    "Do not put white text on yellow or orange; use a light tint with dark text (see accessibility-checklist.md)."
+   ]
+  },
+  {
+   "id": "ACC-02",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Images or icons without a text alternative",
+   "impact": "Screen reader users hear nothing, or a file name, for meaningful images.",
+   "trigger": "axe reports image-alt, role-img-alt, or svg-img-alt.",
+   "refs": [
+    "WCAG 1.1.1"
+   ],
+   "fix": [
+    "Give meaningful images an accessibilityLabel/alt; mark decorative ones as hidden (aria-hidden or accessible={false})."
+   ]
+  },
+  {
+   "id": "ACC-03",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Form fields without labels",
+   "impact": "Screen reader users cannot tell what a field is for.",
+   "trigger": "axe reports label, aria-input-field-name, or select-name.",
+   "refs": [
+    "WCAG 1.3.1",
+    "WCAG 4.1.2"
+   ],
+   "gate": "G2",
+   "gateWhen": "Gate G2 always.",
+   "fix": [
+    "Give every Input an aria-label, or link a Label with htmlFor/id."
+   ]
+  },
+  {
+   "id": "ACC-04",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Controls without an accessible name",
+   "impact": "Screen reader users hear only 'button', so they cannot use icon buttons such as add, filter, or close.",
+   "trigger": "axe reports button-name, link-name, or aria-command-name, or a measured tappable element has no accessible name (typically an icon-only Pressable without aria-label).",
+   "refs": [
+    "WCAG 4.1.2"
+   ],
+   "fix": [
+    "Add aria-label to every icon-only Tamagui Button or Pressable (accessibilityLabel on raw React Native components)."
+   ]
+  },
+  {
+   "id": "ACC-05",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Tappable elements without a role",
+   "impact": "Screen readers do not announce these elements as buttons, so people do not know they can be activated.",
+   "trigger": "A focusable element styled as tappable (pointer cursor) has no button, link, or other interactive role and is not a native button or link.",
+   "refs": [
+    "WCAG 4.1.2"
+   ],
+   "fix": [
+    "Add role='button' (accessibilityRole on raw React Native components) to every custom tappable element."
+   ]
+  },
+  {
+   "id": "ACC-06",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Screen has no heading",
+   "impact": "Screen reader users cannot jump to the screen's title or sections.",
+   "trigger": "The screen has no heading element or role='heading' outside the tab bar.",
+   "refs": [
+    "WCAG 1.3.1",
+    "WCAG 2.4.6"
+   ],
+   "fix": [
+    "Render the screen title with an H-component or role='heading' (accessibilityRole='header')."
+   ]
+  },
+  {
+   "id": "ACC-07",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Text too small to read",
+   "impact": "Very small text is unreadable for many people on a phone.",
+   "trigger": "Visible text outside the tab bar is smaller than 11px.",
+   "fix": [
+    "Use at least 13px for captions and 16px for body text, through font tokens."
+   ]
+  },
+  {
+   "id": "ACC-08",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Body text below 14px",
+   "impact": "Body text is smaller than phone reading comfort, so people strain or zoom.",
+   "trigger": "The most common size of multi-word text (outside headings, controls, and the tab bar) is below 14px.",
+   "fix": [
+    "Set body text to 16px ($5) and secondary text to 14px."
+   ]
+  },
+  {
+   "id": "ACC-09",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Text scaling turned off",
+   "impact": "People who enlarge text in their phone settings get no benefit, so the app is unreadable for them.",
+   "trigger": "The screen source sets allowFontScaling={false} or maxFontSizeMultiplier below 1.3 (plugin screen-quality validator, rule dynamic-type-disabled).",
+   "refs": [
+    "WCAG 1.4.4"
+   ],
+   "fix": [
+    "Remove allowFontScaling={false}; let layouts wrap at large text sizes instead."
+   ]
+  },
+  {
+   "id": "ACC-10",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Animations ignore reduced motion",
+   "impact": "Looping animations keep moving for people who asked their phone to reduce motion.",
+   "trigger": "With reduced motion requested, a looping animation still runs on the screen.",
+   "refs": [
+    "WCAG 2.3.3"
+   ],
+   "fix": [
+    "Check useReducedMotion() (react-native-reanimated) or AccessibilityInfo and skip or shorten the animation."
+   ]
+  },
+  {
+   "id": "ACC-11",
+   "dimension": "AX",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Other WCAG violations",
+   "impact": "Other accessibility failures stop some people from using the screen.",
+   "trigger": "axe reports another WCAG 2.x A or AA rule not covered by a more specific item. Findings about how the web preview writes the page rather than about the app (a header role without a level, a scroll view that is not keyboard-focusable) are left out.",
+   "fix": [
+    "Follow the axe help link for each rule and fix it in the shared component."
+   ]
+  },
+  {
+   "id": "SCR-01",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Screen shows an error instead of content",
+   "impact": "The screen crashes or shows an error, so people cannot use it at all.",
+   "trigger": "The screen shows a React Native or Expo error overlay or an error boundary ('Something went wrong', 'Render Error', 'Unable to resolve module'), or threw an uncaught error while rendering.",
+   "gate": "G4",
+   "gateWhen": "Gate G4 always.",
+   "fix": [
+    "Open the screen in the web preview, read the error, and fix the screen or its data hook; run check-web-preview.js afterwards."
+   ]
+  },
+  {
+   "id": "SCR-02",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Blank screen",
+   "impact": "The screen renders almost nothing, so people do not know whether it is loading, empty, or broken.",
+   "trigger": "After loading settles, the screen shows fewer than 4 words outside the tab bar and no image or input.",
+   "fix": [
+    "Render the screen's content from the data layer, and give empty data an empty state (icon, title, explanation, action)."
+   ]
+  },
+  {
+   "id": "STA-01",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Script errors while running",
+   "impact": "Errors in the background can break features unpredictably.",
+   "trigger": "A page error or console error was logged while the screen loaded (React development warnings and browser policy messages are ignored).",
+   "fix": [
+    "Read the error in the web preview console and fix its cause."
+   ]
+  },
+  {
+   "id": "STA-02",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Broken images",
+   "impact": "Missing images leave empty boxes, so the screen looks broken.",
+   "trigger": "A visible image failed to load (no pixels).",
+   "fix": [
+    "Fix the image path or URI; show a placeholder icon or initials when an image is missing."
+   ]
+  },
+  {
+   "id": "STA-03",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Screen stuck loading",
+   "impact": "The screen never gets past its loading indicator.",
+   "trigger": "A loading indicator is still visible after the layout settled (about 8 seconds) and the screen shows fewer than 10 words.",
+   "fix": [
+    "Make the data hook resolve on sample data, and show an error state with Retry when it fails."
+   ]
+  },
+  {
+   "id": "STA-04",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Loading shows a bare spinner",
+   "impact": "A centered spinner on an empty screen feels slower than a skeleton of the content to come.",
+   "trigger": "While the screen loads, a centered loading indicator is the only content for at least 300ms.",
+   "fix": [
+    "Show skeleton rows or cards that match the loaded layout (mobile-design-philosophy.md, Loading states)."
+   ]
+  },
+  {
+   "id": "STA-05",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "No pressed feedback",
+   "impact": "Buttons do not react while pressed, so people are unsure their tap registered and tap again.",
+   "trigger": "At least 2 controls above the fold were pressed and more than half showed no visible change (color, opacity, scale, or shadow).",
+   "fix": [
+    "Use Tamagui pressStyle (opacity or background change) on buttons and rows, or Pressable's pressed state."
+   ]
+  },
+  {
+   "id": "STA-06",
+   "dimension": "SF",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Failed resource requests",
+   "impact": "Fonts, images, or data files fail to load, so parts of the screen are missing or fall back.",
+   "trigger": "A request for an app resource answered 4xx/5xx or failed (development-server noise such as favicon and source maps is ignored).",
+   "fix": [
+    "Fix the asset path or remove the reference."
+   ]
+  },
+  {
+   "id": "LAY-01",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "M",
+   "title": "Content cut off at the screen edge",
+   "impact": "Part of the content is wider than the phone and gets cut off, so people miss information or controls.",
+   "trigger": "An element is partly beyond the right edge of the 390px screen and is not inside a horizontal scroller.",
+   "gate": "G3",
+   "gateWhen": "Gate G3 always.",
+   "fix": [
+    "Let rows wrap or shrink (flexShrink: 1, flexWrap: 'wrap', numberOfLines with ellipsis), and avoid fixed widths wider than the screen."
+   ]
+  },
+  {
+   "id": "LAY-02",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Text overlaps",
+   "impact": "Overlapping text is unreadable and looks broken.",
+   "trigger": "Two unrelated text elements overlap by at least 30% of the smaller one.",
+   "gate": "G3",
+   "gateWhen": "Gate G3 always.",
+   "fix": [
+    "Remove absolute positioning or fixed heights that make elements collide; let containers grow with their text."
+   ]
+  },
+  {
+   "id": "LAY-03",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Text clipped by its container",
+   "impact": "Text is cut off mid-line without an ellipsis, so part of the meaning is lost.",
+   "trigger": "Text is cut off by its own or an ancestor container (not by a scroller) without an ellipsis or a line clamp.",
+   "fix": [
+    "Use numberOfLines with an ellipsis for intentional truncation, or let the container grow."
+   ]
+  },
+  {
+   "id": "LAY-04",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Content hidden behind a bottom bar",
+   "impact": "At the end of the list, the last items sit under a pinned button bar, so people cannot read or tap them.",
+   "trigger": "Scrolled to the end, text or a control in the scrolling content lies under a bar or button pinned to the bottom of the screen.",
+   "gate": "G3",
+   "gateWhen": "Gate G3 always.",
+   "fix": [
+    "Add bottom padding to the ScrollView/FlatList content equal to the bar's height plus the bottom safe-area inset."
+   ]
+  },
+  {
+   "id": "LAY-05",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Header takes too much of the screen",
+   "impact": "A tall fixed header leaves little room for content on a phone.",
+   "trigger": "The fixed area above the scrolling content is taller than 25% of the screen height.",
+   "fix": [
+    "Shrink the header to the title and one row of actions; move summaries into the scrolling content."
+   ]
+  },
+  {
+   "id": "LAY-06",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Breaks on narrow phones",
+   "impact": "On small phones (320px wide) content is cut off or overlaps.",
+   "trigger": "At 320px wide, an element is cut off at the right edge or text overlaps.",
+   "refs": [
+    "WCAG 1.4.10"
+   ],
+   "fix": [
+    "Test at 320px: let rows wrap, use flex instead of fixed widths, and stack side-by-side stats."
+   ]
+  },
+  {
+   "id": "DRK-01",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Dark mode ignored",
+   "impact": "With the phone in dark mode, the app stays bright, which is glaring at night and inconsistent with the system.",
+   "trigger": "With dark mode requested, the screen background is the same as in light mode. Not applicable when brand/design-system.md says the app is light only.",
+   "fix": [
+    "Pass the system color scheme to the theme (defaultTheme from useColorScheme) and use theme tokens instead of fixed colors."
+   ]
+  },
+  {
+   "id": "DRK-02",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Text contrast below AA in dark mode",
+   "impact": "In dark mode some text is too faint to read.",
+   "trigger": "axe color-contrast reports at least one text element in the dark color scheme.",
+   "refs": [
+    "WCAG 1.4.3"
+   ],
+   "fix": [
+    "Use the dark theme's readable text tokens; never fixed dark grays for text."
+   ]
+  },
+  {
+   "id": "DRK-03",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Bright panels in dark mode",
+   "impact": "Large white panels glare in dark mode and look unfinished.",
+   "trigger": "In the dark color scheme, near-white fills (lightness above 85%) cover at least 5% of the visible first screen (sampled on a grid, so only the topmost layer counts), for example a tab bar or card that stays white.",
+   "fix": [
+    "Replace fixed light backgrounds with theme surface tokens ($background, $color2)."
+   ]
+  },
+  {
+   "id": "SAF-01",
+   "dimension": "AD",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Safe areas not handled",
+   "impact": "On phones with a notch or home indicator, content and buttons can sit under the status bar or the gesture bar, where they cannot be read or tapped. The web preview cannot show this, so it is read from the source.",
+   "trigger": "The plugin screen-quality validator reports missing-safe-area-chrome, loading-branch-missing-safe-area, error-branch-missing-safe-area, or absolute-bottom-without-inset for the screen's file.",
+   "fix": [
+    "Wrap each state of the screen in SafeAreaView with the edges the navigation chrome does not already cover, and add the bottom inset to pinned bars."
+   ]
+  },
+  {
+   "id": "SYS-01",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Spacing does not follow the 4px grid",
+   "impact": "Gaps follow no scale, so spacing looks uneven.",
+   "trigger": "More than 30% of the distinct margin, padding, and gap values up to 96px are not multiples of 4 (values of 1-2px are ignored). Found on at least 60% of screens (and at least 3), it counts as major.",
+   "siteWide": {
+    "minShare": 0.6,
+    "minPages": 3,
+    "severity": "major"
+   },
+   "fix": [
+    "Make the space tokens themselves a 4px scale: Tamagui's default space tokens include 7, 13, 18, and 39px, so override every key the components use (tamagui.config.ts merges brand/tokens.ts over the defaults).",
+    "Then use the space tokens ($1-$10) for every margin, padding, and gap."
+   ]
+  },
+  {
+   "id": "SYS-02",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Too many corner radii",
+   "impact": "Corners are rounded inconsistently, so components look unrelated.",
+   "trigger": "More than 4 distinct corner radii (pills and fully round shapes excluded) on one screen.",
+   "fix": [
+    "Use the radius tokens ($2, $4, $6, round) and one radius per component type."
+   ]
+  },
+  {
+   "id": "SYS-03",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Too many shadow styles",
+   "impact": "Shadows of different strengths make depth inconsistent.",
+   "trigger": "More than 3 distinct box shadows on one screen.",
+   "fix": [
+    "Define one or two elevation styles (cards, sheets) and reuse them."
+   ]
+  },
+  {
+   "id": "SYS-04",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Font-size sprawl",
+   "impact": "Many slightly different text sizes make the screen look unplanned.",
+   "trigger": "More than 8 distinct font sizes on one screen (icons excluded).",
+   "fix": [
+    "Stick to the type scale: title, section header, body, secondary, caption."
+   ]
+  },
+  {
+   "id": "SYS-05",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Too many font families",
+   "impact": "Mixing several typefaces looks inconsistent.",
+   "trigger": "More than 2 font families on one screen (icon fonts excluded).",
+   "fix": [
+    "Use one family for body and at most one display family for titles, set in the Tamagui font config."
+   ]
+  },
+  {
+   "id": "SYS-06",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Color palette sprawl",
+   "impact": "Many unrelated colors make the app look unplanned.",
+   "trigger": "More than 6 distinct accent color groups (saturation 30% or more, lightness 15-85%) on one screen.",
+   "fix": [
+    "Reduce to the brand accent, the status colors, and neutrals from the theme tokens."
+   ]
+  },
+  {
+   "id": "SYS-07",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Hard-coded colors in screens",
+   "impact": "Colors typed into screen files bypass the theme, so dark mode and brand changes miss them.",
+   "trigger": "The plugin screen-quality validator reports raw-hex in the screen's file.",
+   "fix": [
+    "Replace hex values with theme tokens ($color12, $accentBase, status tokens)."
+   ]
+  },
+  {
+   "id": "SYS-08",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Styles outside the design tokens",
+   "impact": "Inline shadows, vague tokens, or unsupported themes make components drift from the system.",
+   "trigger": "The plugin screen-quality validator reports inline-shadow, vague-token, or unsupported-button-theme in the screen's file.",
+   "fix": [
+    "Use the elevation and theme tokens the design system defines."
+   ]
+  },
+  {
+   "id": "SYS-09",
+   "dimension": "DS",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Colors outside the brand tokens",
+   "impact": "Colors that are not in the brand palette make screens look off-brand.",
+   "trigger": "A chromatic color covering at least 2% of a screen, or used for text at least 3 times, is not close to any color in brand/tokens.ts. Not applicable without brand tokens.",
+   "fix": [
+    "Map the color to the nearest brand token, or add it to the tokens on purpose."
+   ]
+  },
+  {
+   "id": "VIS-01",
+   "dimension": "VP",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Too many accent colors at once",
+   "impact": "More than three non-neutral colors on one screen compete for attention (the 60/30/10 rule).",
+   "trigger": "The first screen shows more than 3 distinct accent colors (saturation 30% or more, lightness 15-85%) across visible fills of at least 1% of the screen and text.",
+   "fix": [
+    "Keep one accent for interactive elements and tinted, desaturated status colors; strip the rest."
+   ]
+  },
+  {
+   "id": "VIS-02",
+   "dimension": "VP",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Emoji used as icons",
+   "impact": "Emoji render differently on every phone and look informal next to the icon set.",
+   "trigger": "A control label or a short text (3 characters or fewer) contains an emoji.",
+   "fix": [
+    "Use icons from the app's icon set (Ionicons or Lucide) with an accessibility label."
+   ]
+  },
+  {
+   "id": "VIS-03",
+   "dimension": "VP",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Loud status styling",
+   "impact": "Saturated status colors shout and pull attention away from content.",
+   "trigger": "The plugin screen-quality validator reports dominant-red-detail-header or redundant-status-cues in the screen's file.",
+   "fix": [
+    "Use tinted status pills (light fill, dark status text) and one status cue per item."
+   ]
+  },
+  {
+   "id": "VIS-04",
+   "dimension": "VP",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Headings drawn in a faked weight",
+   "impact": "The browser fakes bold for a font that was not loaded in that weight, so headings look smeared.",
+   "trigger": "Bold or heading text uses a weight that no loaded face of its family provides.",
+   "gate": "G6",
+   "gateWhen": "Gate G6 always.",
+   "fix": [
+    "Load the weights you use (for example Inter_600SemiBold and Inter_700Bold) and map them in the Tamagui font face config."
+   ]
+  },
+  {
+   "id": "FIT-01",
+   "dimension": "BR",
+   "detection": "auto",
+   "severity": "major",
+   "effort": "S",
+   "title": "Declared font did not load",
+   "impact": "The app imports a brand font that never loads, so every screen falls back to the system font.",
+   "trigger": "A font family the app loads (an @expo-google-fonts import, or a useFonts or loadAsync key) is not rendered as a loaded face on any screen.",
+   "gate": "G6",
+   "gateWhen": "Gate G6 always.",
+   "fix": [
+    "Load the font with useFonts before rendering and register its faces in tamagui.config.ts."
+   ]
+  },
+  {
+   "id": "FIT-02",
+   "dimension": "BR",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Approved fonts not used",
+   "impact": "The design system chose a typeface, but the screens render in another one.",
+   "trigger": "brand/tokens.ts names a font family (or the app loads one), but fewer than half of the text elements on the screen use it, for example because the font was never loaded or never set as the Tamagui body or heading font.",
+   "fix": [
+    "Point the Tamagui body and heading fonts at the declared families."
+   ]
+  },
+  {
+   "id": "FIT-03",
+   "dimension": "BR",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Navigation uses library default colors",
+   "impact": "The tab bar keeps the navigation library's default blue, so the chrome does not match the brand.",
+   "trigger": "The selected tab is drawn in the React Navigation default blue (rgb(0, 122, 255)) while the brand tokens define a different accent.",
+   "fix": [
+    "Set tabBarActiveTintColor, tabBarInactiveTintColor, and the tab bar background from the theme tokens."
+   ]
+  },
+  {
+   "id": "FIT-04",
+   "dimension": "BR",
+   "detection": "auto",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Brand accent never used",
+   "impact": "The brand accent from the design system appears nowhere, so the app does not look like the brand.",
+   "trigger": "brand/tokens.ts defines a chromatic accent or primary color, and no screen renders a color close to it.",
+   "fix": [
+    "Use the accent token for the primary action, the selected tab, and links."
+   ]
+  },
+  {
+   "id": "DS-01",
+   "dimension": "DS",
+   "detection": "derived",
+   "severity": "major",
+   "effort": "L",
+   "title": "No consistent design system",
+   "impact": "Colors, spacing, type sizes, and components do not follow one system, so the app looks assembled rather than designed.",
+   "trigger": "Counted when at least 3 of these consistency checks are found (confirmed measured issues or failed judgment items): SYS-01, SYS-02, SYS-03, SYS-04, SYS-05, SYS-06, SYS-07, SYS-08, SYS-09, VIS-01, J-24, J-25. A judgment item counts only when it fails on at least 2 different screens. It is not added when 2 or more of these checks already count as major because they are app-wide.",
+   "derivedFrom": [
+    "SYS-01",
+    "SYS-02",
+    "SYS-03",
+    "SYS-04",
+    "SYS-05",
+    "SYS-06",
+    "SYS-07",
+    "SYS-08",
+    "SYS-09",
+    "VIS-01",
+    "J-24",
+    "J-25"
+   ],
+   "minCount": 3,
+   "judgedMinPages": 2,
+   "fix": [
+    "Define the tokens once (brand/tokens.ts and tamagui.config.ts): palette, type scale, 4px spacing scale, radii, elevation.",
+    "Build shared components (screen header, list row, card, buttons, inputs) and use them on every screen."
+   ]
+  },
+  {
+   "id": "J-01",
+   "dimension": "SC",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Screen purpose unclear",
+   "impact": "People cannot tell what this screen is for, so they hesitate or leave.",
+   "trigger": "FAIL only if, looking at the light first-screen screenshot for 3 seconds, you cannot say what this screen is for and whose or which records it shows: no title or only a generic one ('Screen', 'Details', 'Page') AND the content does not make the purpose obvious. A 'Home' or 'Today' title with clearly relevant content passes.",
+   "gate": "G1",
+   "gateWhen": "Gate G1 always.",
+   "pass_anchor": "The title and the first content make the purpose obvious: 'Today's inspections - 3 due', 'Visit with Maria Lopez'.",
+   "fail_example": "A screen titled 'Details' shows a column of label-value pairs with no name of the record.",
+   "fix": [
+    "Give the screen a specific title and a one-line context (whose, which date, which site) above the content."
+   ]
+  },
+  {
+   "id": "J-02",
+   "dimension": "SC",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "No clear primary action",
+   "impact": "On a screen where people are meant to act, nothing stands out as the next step, or several actions compete.",
+   "trigger": "FAIL only on screens whose job includes an action (create, start, save, submit, approve, record) if the first screen shows no visually dominant action, or two or more actions with equal filled, accent weight. Read-only screens (a profile, a report) are n/a.",
+   "gate": "G1",
+   "gateWhen": "Gate G1 always.",
+   "applies": "Screens where people create, change, or decide something. n/a for read-only screens.",
+   "pass_anchor": "One filled accent button ('Start inspection') at the bottom; 'Edit' and 'Share' are outline or text buttons.",
+   "fail_example": "'Approve', 'Reject', and 'Recount' are three identical filled blue buttons in a row.",
+   "fix": [
+    "Make one action the filled accent button (bottom CTA or FAB) and demote the rest to secondary or text buttons."
+   ]
+  },
+  {
+   "id": "J-03",
+   "dimension": "SC",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Home does not show what needs attention",
+   "impact": "The start screen does not answer 'what should I do now?', so people dig through tabs to find their work.",
+   "trigger": "FAIL only on the app's start or home screen if it shows a static welcome, a menu of features, or generic totals instead of the user's own current work (items due today, next visit, pending approvals, counts that lead somewhere).",
+   "applies": "The app's start or home screen only; n/a elsewhere.",
+   "pass_anchor": "Home shows 'Next visit: 10:30 Maria Lopez' and '3 visits today', each tappable.",
+   "fail_example": "Home shows the app name, a welcome paragraph, and four large tiles that just repeat the tabs.",
+   "fix": [
+    "Lead Home with the user's next task or today's queue, then short counts that open the matching filtered list."
+   ]
+  },
+  {
+   "id": "J-04",
+   "dimension": "AH",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "No focal point",
+   "impact": "Everything has the same weight, so the eye does not know where to start.",
+   "trigger": "FAIL only if, in the light first screen, you cannot name the single element people see first: titles, cards, and numbers are all similar in size, weight, and color, or a secondary element is visually stronger than the title.",
+   "pass_anchor": "The screen title (or the hero number) is clearly dominant; rows and meta text step down in size and color.",
+   "fail_example": "Six cards of identical size, weight, and color fill the first screen; the title is smaller than the card text.",
+   "fix": [
+    "Make the title or the key number clearly largest and darkest; reduce the weight of meta text and decorations."
+   ]
+  },
+  {
+   "id": "J-05",
+   "dimension": "AH",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "List rows hard to scan",
+   "impact": "People cannot pick out the right item quickly, so finding records is slow.",
+   "trigger": "FAIL only on screens with a list if rows lack a clear primary line (the record's name) with secondary meta below, if status or date (when the data has one) is missing from the row, or if every row is a heavy card with several equal-weight text lines.",
+   "applies": "Screens that show a list of records.",
+   "pass_anchor": "Each row: bold title, grey meta line ('Harbor Point · 10:30'), and a tinted status pill.",
+   "fail_example": "Each row is a bordered card with five label: value lines of the same size and color.",
+   "fix": [
+    "Use the row style from the plan's Shared Conventions: bold title line, one meta line, status pill or stripe on the right."
+   ]
+  },
+  {
+   "id": "J-06",
+   "dimension": "AH",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Detail screen buries the key facts",
+   "impact": "On a record's screen, the facts people need first (name, status, when, where) are below the fold or scattered.",
+   "trigger": "FAIL only on a record detail screen if the record's name, status, and main date or place are not all visible in the first screen, or are mixed into a long uniform field list.",
+   "applies": "Screens that show one record.",
+   "pass_anchor": "A header shows 'Forklift pre-use · In progress · North Depot · Today 13:00' above sectioned details.",
+   "fail_example": "The status is the twelfth row of an alphabetical field list.",
+   "fix": [
+    "Add a summary header (name, status pill, key date and place), then group the remaining fields into sections."
+   ]
+  },
+  {
+   "id": "J-07",
+   "dimension": "AH",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Content overload",
+   "impact": "The screen crams in too much at once, so people cannot find what matters.",
+   "trigger": "FAIL only if the first screen is visibly crowded: more than about 4 distinct sections or card groups, dense text blocks with little spacing, or several charts and stat blocks competing.",
+   "pass_anchor": "Two summary numbers, one 'Up next' list of three rows, one action.",
+   "fail_example": "The first screen has six stat tiles, a chart, two lists, and a banner, all with 4px gaps.",
+   "fix": [
+    "Show the top 2-3 things; move the rest behind 'See all' or into the relevant tab."
+   ]
+  },
+  {
+   "id": "J-08",
+   "dimension": "NV",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Navigation is confusing",
+   "impact": "People cannot predict where things live, so they get lost or miss features.",
+   "trigger": "FAIL only if the navigation visible on this screen is confusing: tab labels that are vague or overlapping ('Main', 'Stuff', 'Items' and 'Records'), primary destinations hidden in a menu, or two different ways to reach the same place that look like different places.",
+   "pass_anchor": "Tabs 'Today', 'Inspections', 'Sites', 'Profile' with clear icons.",
+   "fail_example": "Tabs 'Home', 'Main', 'Data', 'More'; inspections live under 'Data' and also under 'More > Records'.",
+   "fix": [
+    "Name tabs after the user's objects or jobs ('Visits', 'Patients', 'Follow-ups') and keep 3-5 top-level destinations."
+   ]
+  },
+  {
+   "id": "J-09",
+   "dimension": "NV",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "No sense of place",
+   "impact": "People cannot tell where they are in the app.",
+   "trigger": "FAIL only if the screen has no title (or the header shows only a back arrow) AND no tab is shown as selected, so nothing tells people where they are.",
+   "pass_anchor": "Header 'Inspection' with a back arrow labelled 'Inspections'.",
+   "fail_example": "A pushed screen with an empty header, no title, and no selected tab.",
+   "fix": [
+    "Show a title on every screen and keep the current tab highlighted on its child screens."
+   ]
+  },
+  {
+   "id": "J-10",
+   "dimension": "TF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "M",
+   "title": "Form demands unnecessary effort",
+   "impact": "People type what the app could pick, default, or scan, so forms are slow on a phone.",
+   "trigger": "FAIL only on a form if it asks for free text where a choice list, toggle, stepper, date picker, default value, or scan would do, or if a long form (more than about 8 fields) shows no grouping, progress, or save-for-later.",
+   "applies": "Screens with form fields.",
+   "pass_anchor": "Severity is a segmented control, date defaults to today, the asset is scanned or picked from a list.",
+   "fail_example": "Severity, date, and site are all empty one-line text fields.",
+   "fix": [
+    "Use pickers, segmented controls, steppers, and defaults (input-ergonomics in mobile-design-philosophy.md); split long forms into titled sections."
+   ]
+  },
+  {
+   "id": "J-11",
+   "dimension": "TF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Form's main action unclear or misplaced",
+   "impact": "People finish a form and cannot find how to save, or the save button looks like a secondary action.",
+   "trigger": "FAIL only on a form if the save/submit action is not visible as the strongest control at the bottom of the form (or pinned above the keyboard area), or is labelled vaguely.",
+   "applies": "Screens with form fields.",
+   "pass_anchor": "A full-width 'Save inspection' button pinned at the bottom.",
+   "fail_example": "A small grey 'Done' text button in the top-right is the only way to save.",
+   "fix": [
+    "Pin a full-width filled button ('Save visit') at the bottom; put Cancel in the header."
+   ]
+  },
+  {
+   "id": "J-12",
+   "dimension": "TF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Destructive action not safeguarded",
+   "impact": "Delete or discard is easy to hit by mistake.",
+   "trigger": "FAIL only if a destructive action (delete, remove, discard, reject) is styled like or placed right beside the primary action, or sits in the thumb zone without being visually distinct.",
+   "applies": "Screens with destructive actions.",
+   "pass_anchor": "'Delete inspection' is a red text button at the very end of the screen.",
+   "fail_example": "'Delete' and 'Save' are side by side, same size and color.",
+   "fix": [
+    "Put destructive actions in an overflow menu or at the end of the screen, in red text style, and confirm them."
+   ]
+  },
+  {
+   "id": "J-13",
+   "dimension": "CT",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Copy in the wrong voice or internal wording",
+   "impact": "Technical or system wording makes the app feel like a database, not a tool for the job.",
+   "trigger": "FAIL only if visible copy uses internal or technical terms (record, entity, table, lookup, GUID, status code, 'Submit form'), developer-style messages, or a tone clearly mismatched to the users and the plan's copy tone.",
+   "pass_anchor": "'3 visits today', 'Record vitals', 'Follow-up needed'.",
+   "fail_example": "'Entity list (visit_record)', 'Create record', 'Lookup: patientid'.",
+   "fix": [
+    "Write in the users' words (typography-and-tone.md): 'Visits', 'Start visit', 'No visits today'."
+   ]
+  },
+  {
+   "id": "J-14",
+   "dimension": "CT",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Sample data does not read like real records",
+   "impact": "Unrealistic sample records make the preview hard to judge and hide layout problems (long names, empty fields).",
+   "trigger": "FAIL only if the sample records on this screen are visibly fake or repetitive ('Item 1', 'Test', 'Lorem', identical rows), do not match the app's domain, or all share one status where the screen styles several.",
+   "applies": "Screens that show sample records.",
+   "pass_anchor": "'Scaffold check - Tower B, Harbor Point, Today 10:30, Scheduled'; rows cover scheduled, in progress, and complete.",
+   "fail_example": "'Inspection 1', 'Inspection 2', 'Inspection 3', all 'Open'.",
+   "fix": [
+    "Write fixtures that read like the real app (preview-data-layer.md): domain names, plausible values, every status, an overdue item, a long title."
+   ]
+  },
+  {
+   "id": "J-15",
+   "dimension": "CT",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Same thing named differently",
+   "impact": "The same object or action has different names on different screens, so people doubt they are the same.",
+   "trigger": "FAIL only if, comparing this screen with the others you have seen, the same object or action is named differently ('Visit' vs 'Appointment', 'Add' vs 'Create' vs 'New' for the same job).",
+   "pass_anchor": "'Visit' everywhere: tab 'Visits', button 'Start visit', empty state 'No visits today'.",
+   "fail_example": "Tab 'Appointments', list title 'Visits', button 'New booking'.",
+   "fix": [
+    "Pick one term per object and action and use it in titles, tabs, buttons, and empty states."
+   ]
+  },
+  {
+   "id": "J-16",
+   "dimension": "TE",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Frequent actions out of thumb reach",
+   "impact": "Actions people use constantly sit at the top of the screen, out of thumb reach.",
+   "trigger": "FAIL only if the screen's most frequent action (add, start, scan, save) can be reached only in the top third of the screen, with nothing in the lower half.",
+   "coveredBy": [
+    "TCH-02"
+   ],
+   "pass_anchor": "'Scan item' is a floating button at bottom-right.",
+   "fail_example": "The only 'Scan' control is a small icon in the top-right corner.",
+   "fix": [
+    "Move frequent actions to a bottom bar, FAB, or bottom CTA."
+   ]
+  },
+  {
+   "id": "J-17",
+   "dimension": "TE",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Controls crowded together",
+   "impact": "Small controls packed closely cause mis-taps.",
+   "trigger": "FAIL only if tappable elements visibly sit closer than about 8px apart with small hit areas (icon rows, chip rows, inline links in text).",
+   "pass_anchor": "Filter chips are 36px tall with 8px gaps.",
+   "fail_example": "Edit, share, and delete icons are 16px glyphs 4px apart.",
+   "fix": [
+    "Space controls at least 8px apart and give each a 44px hit area."
+   ]
+  },
+  {
+   "id": "J-18",
+   "dimension": "AX",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "S",
+   "title": "Status shown by color alone",
+   "impact": "People with color blindness, or outdoors in glare, cannot tell statuses apart.",
+   "trigger": "FAIL only if a status, severity, or priority is shown only by color (a colored dot, stripe, or tint) with no text label or distinct icon.",
+   "pass_anchor": "Rows show a tinted pill reading 'Overdue' with a warning icon.",
+   "fail_example": "Rows show only a red, amber, or green dot.",
+   "fix": [
+    "Pair every status color with a text label or icon (accessibility-checklist.md)."
+   ]
+  },
+  {
+   "id": "J-19",
+   "dimension": "SF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Generic empty or zero state",
+   "impact": "An empty list that only says 'No items' leaves people unsure what to do.",
+   "trigger": "FAIL only if the screen shows an empty list or section with bare text and no icon, explanation, or next action.",
+   "applies": "Screens that show an empty list or section; n/a otherwise.",
+   "pass_anchor": "Calendar icon, 'No visits today', 'New visits assigned to you appear here', button 'View tomorrow'.",
+   "fail_example": "Grey text 'No data' in the middle of a blank screen.",
+   "fix": [
+    "Use the empty-state pattern: icon, specific title ('No visits today'), one line of guidance, and a primary action."
+   ]
+  },
+  {
+   "id": "J-20",
+   "dimension": "SF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Controls do not show their state",
+   "impact": "People cannot tell which filter, tab, or option is selected, or that a button is disabled.",
+   "trigger": "FAIL only if selected chips, segments, or options look the same as unselected ones, or a disabled control looks active.",
+   "pass_anchor": "The selected filter chip is filled with the accent; others are outlined.",
+   "fail_example": "Three filter chips look identical; nothing shows which one is applied.",
+   "fix": [
+    "Give selected states a filled or accent style and disabled states reduced opacity, through the component variants."
+   ]
+  },
+  {
+   "id": "J-21",
+   "dimension": "AD",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "S",
+   "title": "Dark mode visibly broken",
+   "impact": "In dark mode text, icons, or controls disappear or glare.",
+   "trigger": "FAIL only if the dark screenshot shows unreadable text, icons or borders that vanish into the background, white panels, or controls that look disabled, beyond what measured checks report.",
+   "coveredBy": [
+    "DRK-02",
+    "DRK-03"
+   ],
+   "applies": "n/a when the app does not support dark mode (DRK-01) or the design is light only.",
+   "pass_anchor": "The dark screenshot reads as easily as the light one, with tinted near-black surfaces.",
+   "fail_example": "Dark mode shows black icons on a near-black header and a pure-white card.",
+   "fix": [
+    "Use theme tokens for every color; test each screen in dark mode."
+   ]
+  },
+  {
+   "id": "J-22",
+   "dimension": "AD",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Phone layout visibly broken",
+   "impact": "On the phone the layout is visibly broken: content cut off, overlapping, or squeezed.",
+   "trigger": "FAIL only for concrete breakage in the screenshots that measured checks did not report: content pushed off-screen, elements overlapping, glyphs cut off by their line box, words breaking mid-word, or a control or value truncated so far that a person can no longer tell what it is (a segmented option reading 'Me...', a button reading 'Sub...'). A long title or name truncated with an ellipsis that still identifies the item, and cramped but readable layouts, are J-23, not this item.",
+   "gate": "G3",
+   "gateWhen": "Gate G3 always.",
+   "coveredBy": [
+    "LAY-01",
+    "LAY-02",
+    "LAY-04"
+   ],
+   "pass_anchor": "Everything is fully visible and readable, even where it looks tight.",
+   "fail_example": "A row's status pill overlaps the title and the date is cut off at the right edge.",
+   "fix": [
+    "Let rows wrap, stack side-by-side groups, and remove fixed widths and heights."
+   ]
+  },
+  {
+   "id": "J-23",
+   "dimension": "AD",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Cramped layout",
+   "impact": "Content hugs the edges or packs tightly, so screens feel cheap and hard to read.",
+   "trigger": "FAIL only if content runs to within about 8px of the screen edges, cards and rows have almost no padding, or text wraps or truncates awkwardly because columns are too narrow while it can still be read (truncation that hides what a control or value is belongs to J-22).",
+   "pass_anchor": "16px margins, 12px row padding, single-line labels.",
+   "fail_example": "Text starts 4px from the screen edge and stat labels wrap to three lines.",
+   "fix": [
+    "Use 16px screen margins and 12-16px card padding from the space tokens."
+   ]
+  },
+  {
+   "id": "J-24",
+   "dimension": "DS",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Same component styled inconsistently",
+   "impact": "Buttons, cards, or rows look different from screen to screen, so the app looks assembled.",
+   "trigger": "FAIL only if, compared with the other screens you have seen, the same kind of component (primary button, list row, card, header, input) clearly differs in shape, color, size, or padding without a reason.",
+   "pass_anchor": "Every list in the app uses the same row: same padding, title size, and status pill.",
+   "fail_example": "Inspections rows are flat with dividers; Sites rows are shadowed cards with blue titles.",
+   "fix": [
+    "Build one shared component per pattern and use it everywhere."
+   ]
+  },
+  {
+   "id": "J-25",
+   "dimension": "DS",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Wireframe look",
+   "impact": "Borders on every surface and raw greys make the app look like a wireframe.",
+   "trigger": "FAIL only if most surfaces are separated by 1px borders instead of fill differences, or the palette is plain grey with no hue (mobile-design-philosophy.md, Surfaces and No raw grays).",
+   "pass_anchor": "Cards are a slightly tinted fill on the background, no borders.",
+   "fail_example": "Every card, row, and section has a 1px grey border on white.",
+   "fix": [
+    "Separate surfaces with fill ($color2 on $background); keep borders for inputs and dividers."
+   ]
+  },
+  {
+   "id": "J-26",
+   "dimension": "VP",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Feels like a web page, not an app",
+   "impact": "Web-page patterns make the app feel like a website in a frame rather than a native app.",
+   "trigger": "FAIL only if the screen uses clearly web-style patterns: underlined text links as the main navigation or actions, desktop-style data tables, hover-dependent controls, a footer, breadcrumbs, or tiny text buttons in place of rows and buttons.",
+   "pass_anchor": "Tappable list rows with chevrons, a bottom tab bar, and a full-width primary button.",
+   "fail_example": "A table with six columns, underlined 'View' links, and a page footer.",
+   "fix": [
+    "Use native patterns: tappable rows with chevrons, bottom tabs, sheets, full-width buttons, swipe or overflow actions."
+   ]
+  },
+  {
+   "id": "J-27",
+   "dimension": "VP",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Misaligned edges or uneven rhythm",
+   "impact": "Content that does not line up looks sloppy.",
+   "trigger": "FAIL only if left edges of titles, rows, and cards visibly do not line up, or vertical gaps between similar sections clearly vary.",
+   "pass_anchor": "Title, rows, and cards share one 16px left edge; sections are 24px apart.",
+   "fail_example": "The title starts at 12px, cards at 16px, and the list at 20px.",
+   "fix": [
+    "Use one screen margin and one gap token between sections."
+   ]
+  },
+  {
+   "id": "J-28",
+   "dimension": "VP",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Inconsistent icons",
+   "impact": "Icons from different sets, sizes, or styles look careless.",
+   "trigger": "FAIL only if icons in the same role visibly mix styles on one screen or across screens: outline and filled glyphs in one set (for example severity pills where one level uses a filled triangle and the others outline icons), icons from different sets, different sizes for the same role, or emoji. Different glyphs for different meanings in one consistent style are fine.",
+   "coveredBy": [
+    "VIS-02"
+   ],
+   "pass_anchor": "All icons are Ionicons outline at 20px in rows and 24px in the tab bar.",
+   "fail_example": "A filled home icon next to outline icons, and an emoji in the empty state.",
+   "fix": [
+    "Use one icon set and style; set sizes by role (20 in rows, 24 in bars)."
+   ]
+  },
+  {
+   "id": "J-29",
+   "dimension": "BR",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Generic template look",
+   "impact": "The app looks like any default template, not like this organization's tool.",
+   "trigger": "FAIL only if the screens show default library styling with no brand decisions: stock blue accent, plain system font with default sizes, grey cards, and nothing tied to the organization or domain (no brand color, logo, domain imagery or iconography).",
+   "gate": "G7",
+   "gateWhen": "Gate G7 always.",
+   "pass_anchor": "Warm off-white surfaces, a safety-orange accent used for primary actions, a domain icon in the header.",
+   "fail_example": "Default iOS blue buttons on grey cards, system font, no color tied to the brand.",
+   "fix": [
+    "Apply the brand tokens from /design-system: accent, surfaces, type pairing, and one signature element (header band, illustration style, or domain icons)."
+   ]
+  },
+  {
+   "id": "J-30",
+   "dimension": "BR",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Ignores the approved design direction",
+   "impact": "The screens do not follow the design direction the user approved, so the result is not what was agreed.",
+   "trigger": "FAIL only if the screens clearly contradict the approved design in the brief (brand/design-system.md or the plan's Design section): a different accent color, density, surface style, or type pairing than specified.",
+   "gate": "G7",
+   "gateWhen": "Gate G7 always.",
+   "applies": "When the brief includes an approved design direction; n/a otherwise.",
+   "pass_anchor": "The brief specifies a warm, type-led look with a coral accent; the screens use the coral accent, warm surfaces, and the chosen fonts.",
+   "fail_example": "The brief specifies a compact, utilitarian look with an amber accent; the screens are airy cards with a purple accent.",
+   "fix": [
+    "Re-apply the design system (make-it-real Step 9.2) and bring each screen to the checklist (Step 9.3)."
+   ]
+  },
+  {
+   "id": "J-31",
+   "dimension": "BR",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "M",
+   "title": "No memorable detail",
+   "impact": "Nothing on the screen is distinctive, so the app is forgettable.",
+   "trigger": "FAIL only if the screen has no considered detail at all: no tailored empty state, header treatment, progress visual, illustration, or domain-specific touch (for example a status stripe, a progress ring, a timeline).",
+   "pass_anchor": "Home shows a progress ring for today's inspections and an illustrated empty state.",
+   "fail_example": "Plain lists and plain cards on every screen, nothing tailored.",
+   "fix": [
+    "Add one signature element suited to the domain (universal-patterns.md): a progress ring on Home, a status stripe on rows, an illustrated empty state."
+   ]
+  },
+  {
+   "id": "J-32",
+   "dimension": "TF",
+   "detection": "judgment",
+   "severity": "minor",
+   "effort": "S",
+   "title": "Next step unclear during a task",
+   "impact": "During a task, people cannot see what to do next on some screen.",
+   "trigger": "FAIL only if, in a task's step screenshots, some screen does not make the next step visible (the control the next step uses is hidden, unlabelled, or looks secondary).",
+   "scope": "flow",
+   "pass_anchor": "Each step screenshot shows the next control as the strongest element.",
+   "fail_example": "After 'Start inspection', the checklist screen hides 'Next' below six unlabelled toggles.",
+   "fix": [
+    "Make the next step the primary control on each screen of the journey."
+   ]
+  },
+  {
+   "id": "J-33",
+   "dimension": "SF",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "S",
+   "title": "No clear confirmation when a task finishes",
+   "impact": "When the task ends, people cannot tell whether it worked, so they repeat it or give up.",
+   "trigger": "FAIL only if the screenshot after a task's last step shows no visible confirmation (a toast, a success message, the new record in the list, or an updated status), or shows an error without a way to fix it.",
+   "scope": "flow",
+   "pass_anchor": "Toast 'Inspection saved' and the new inspection at the top of the list.",
+   "fail_example": "After 'Save', the form simply closes; the list looks the same.",
+   "fix": [
+    "Confirm with a toast naming the result and show the updated record; for errors, say what to fix next to the field."
+   ]
+  },
+  {
+   "id": "J-34",
+   "dimension": "TF",
+   "detection": "judgment",
+   "severity": "major",
+   "effort": "M",
+   "title": "Task flow broken or split up",
+   "impact": "The journey jumps around or is split across unrelated screens, so people lose their place.",
+   "trigger": "FAIL only if, in the task's screenshots, a step leaves the journey for an unrelated screen, a multi-step form has no way back to the previous step, or one job is split across separate buttons and screens that should be one flow.",
+   "scope": "flow",
+   "pass_anchor": "Start -> checklist -> findings -> review -> saved, each with Back.",
+   "fail_example": "Adding a finding jumps to the Sites tab, and the inspection must be reopened from Home.",
+   "fix": [
+    "Keep a journey in one stack (or one sheet) with Back on every step and a clear finish."
+   ]
+  }
+ ],
+ "gates": {
+  "G1": {
+   "title": "Unclear screen purpose or primary action",
+   "definition": "On some screen's first view, people cannot tell what the screen is for or what to do next."
+  },
+  "G2": {
+   "title": "Inaccessible primary flow",
+   "definition": "Form fields are unlabeled or text contrast is severely low, so the main journey fails for some people."
+  },
+  "G3": {
+   "title": "Broken phone layout",
+   "definition": "Content is cut off at the screen edge, text overlaps, or content is hidden behind a bottom bar on a phone."
+  },
+  "G4": {
+   "title": "Core journey broken",
+   "definition": "A screen crashes or shows an error, or a main task cannot be completed."
+  },
+  "G6": {
+   "title": "Failed font check",
+   "definition": "A declared font did not load, or headings are drawn in a faked weight."
+  },
+  "G7": {
+   "title": "Generic look or ignores the approved design",
+   "definition": "The app looks like a default template, or contradicts the design direction the user approved."
+  }
+ }
+}

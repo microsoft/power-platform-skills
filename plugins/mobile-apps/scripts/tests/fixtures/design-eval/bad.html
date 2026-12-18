@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bad</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body, #root { height: 100%; }
+  body { font-family: -apple-system, system-ui, sans-serif; background: #fafafa; color: #141414; }
+  @media (prefers-color-scheme: dark) { body, .screen { background: #141414 !important; color: #f0f0f0; } span, h1 { color: #f0f0f0; } }
+  #root { display: flex; flex-direction: column; }
+  .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #fafafa; position: relative; }
+  .header { padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-size: 24px; font-weight: 700; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .scroll > * { flex-shrink: 0; }
+  .card { padding: 16px; background: #fff; border-radius: 12px; display: flex; flex-direction: column; gap: 4px; }
+  .wide { width: 520px; white-space: nowrap; font-size: 16px; }
+  .stack { position: relative; height: 24px; }
+  .stack span { position: absolute; left: 0; top: 0; font-size: 16px; }
+  .panel { background: #ffffff; padding: 16px; height: 120px; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 56px; height: 80px; background: #fafafa; padding: 16px; }
+  .bar button { width: 100%; height: 48px; background: #007d48; color: #fff; border: 0; border-radius: 12px; font: inherit; }
+  .tabbar { display: flex; height: 56px; background: #fff; }
+  .tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .tabbar span { font-size: 12px; }
+</style></head>
+<body><div id="root"><div class="screen">
+  <div class="header"><h1>Inspections</h1><div tabindex="0" style="cursor:pointer;width:20px;height:20px;font-family:ionicons" aria-hidden="false">&#xE900;</div></div>
+  <div class="scroll">
+    <div class="card"><span class="wide">Very long site name that does not wrap on a phone screen at all</span></div>
+    <div class="card"><div class="stack"><span>Scaffold check</span><span>Overdue now</span></div></div>
+    <div class="card"><span>Record 7f3c2a10-1b2c-4d5e-8f90-abcdef123456</span><span>inProgress</span></div>
+    <div class="card"><span>🔥</span><span style="font-size:9px">Updated 2 minutes ago by the system</span></div>
+    <div class="panel"><span>A white panel that stays white in dark mode</span></div>
+    <input placeholder="Email address" style="height:40px">
+    <div class="card"><span>Checklist item 10</span></div><div class="card"><span>Checklist item 11</span></div><div class="card"><span>Checklist item 12</span></div>
+    <div class="card"><span>Checklist item 13</span></div><div class="card"><span>Checklist item 14 last row</span></div>
+  </div>
+  <div class="bar"><button>Submit</button></div>
+  <div class="tabbar" role="tablist">
+    <a role="tab" aria-selected="true" href="/home"><span>Home</span></a>
+    <a role="tab" aria-selected="false" href="/x"><span>Inspections</span></a>
+  </div>
+</div></div></body></html>
