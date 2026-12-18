@@ -11,7 +11,7 @@ const { FIELD_TYPES, pick } = require('./telemetry/lib/events');
 const { appendLocal, pluginLogDir } = require('./telemetry/lib/local-log');
 const { findAppInstanceId, readTelemetryCluster } = require('./app-identity');
 const { lifecycle } = require('./mobile-lifecycle');
-const { readProjectTelemetryContext } = require('./mobile-telemetry-context');
+const { readTelemetryOrganizationContext } = require('./mobile-telemetry-context');
 const { resolveClusterEnvironment } = require('./telemetry/region/region-resolver');
 const { loadResolver } = require('./telemetry/lib/resolver-loader');
 const {
@@ -243,26 +243,40 @@ function sanitizeData(data, options = {}) {
       eventInfo.timingStatus = source.timingStatus;
     }
     if (source.timingStatus !== 'measured') delete filtered.durationMs;
+  }
 
-    // GUID shape alone cannot prove organization attribution. Recheck the local
-    // span/ancestor verification before logging and again when replaying to wire.
-    const verified = options.projectRoot && options.configDir
-      ? readProjectTelemetryContext(options.projectRoot, {
+  // Never trust arbitrary or forged organization IDs from stdin. Resolve trusted
+  // organizational GUIDs (tenantId, environmentId, orgId) from the verified span,
+  // resolved project environment, or signed-in PAC auth (never user object IDs).
+  const organizationContext = options.organizationContext ||
+    ((options.projectRoot || options.includePacAuth)
+      ? readTelemetryOrganizationContext(options.projectRoot || '', {
         configDir: options.configDir,
         lifecycle,
         runId: eventInfo.runId,
         spanId: eventInfo.spanId,
+        includePacAuth: Boolean(options.includePacAuth),
+        readPacAuth: options.readPacAuth,
       })
-      : {};
-    for (const name of ['orgId', 'tenantId']) {
-      if (typeof data[name] === 'string' && verified[name] &&
-          data[name].toLowerCase() === verified[name].toLowerCase()) {
-        filtered[name] = verified[name].toLowerCase();
-      }
+      : {});
+  for (const name of ['orgId', 'tenantId']) {
+    const trusted = organizationContext[name];
+    if (!trusted) continue;
+    if (
+      (typeof data[name] === 'string' && data[name].toLowerCase() === trusted.toLowerCase()) ||
+      (options.enrichOrganizationContext && data[name] === undefined)
+    ) {
+      filtered[name] = trusted.toLowerCase();
     }
-    if (typeof source.environmentId === 'string' && verified.environmentId &&
-        source.environmentId.toLowerCase() === verified.environmentId.toLowerCase()) {
-      eventInfo.environmentId = verified.environmentId.toLowerCase();
+  }
+  if (organizationContext.environmentId) {
+    const trustedEnv = organizationContext.environmentId.toLowerCase();
+    if (
+      (typeof source.environmentId === 'string' &&
+        source.environmentId.toLowerCase() === trustedEnv) ||
+      (options.enrichOrganizationContext && source.environmentId === undefined)
+    ) {
+      eventInfo.environmentId = trustedEnv;
     }
   }
 
@@ -346,9 +360,14 @@ async function dispatch(raw, env) {
   const replaying = Array.isArray(event.replay);
   if (replaying && event.data?.pluginName !== 'mobile-app') return;
   const configDir = env.POWER_PLATFORM_SKILLS_CONFIG_DIR || DEFAULT_LOCAL_DIR;
+  const optedOut = isTransmissionOptedOut(configDir, replaying ? 'mobile-app' : event.data?.pluginName, env);
   const context = {
     configDir,
     projectRoot: env.POWER_PLATFORM_SKILLS_PROJECT_ROOT || '',
+    // Skip PAC CLI shellouts when opted out of transmission so local-only runs
+    // and CI stay fast while still reading local project/span metadata.
+    includePacAuth: !optedOut,
+    enrichOrganizationContext: true,
   };
   const data = replaying ? { pluginName: 'mobile-app' } : sanitizeData(event.data, context);
   if (!data.pluginName) return;
@@ -361,6 +380,7 @@ async function dispatch(raw, env) {
   if (isTransmissionOptedOut(configDir, data.pluginName, env)) return;
 
   let records = Array.isArray(event.replay) ? event.replay : [{ data, time }];
+  let isReplayBatch = replaying;
   let iKey = '';
   let collectorUrl = '';
   const resolver = loadResolver(path.dirname(configPath));
@@ -371,7 +391,10 @@ async function dispatch(raw, env) {
         const batch = await prepareTelemetryBatch(env.POWER_PLATFORM_SKILLS_PROJECT_ROOT || '', env);
         cluster = batch.cluster;
         if (!cluster) return;
-        if (!Array.isArray(event.replay) && batch.replay.length) records = batch.replay;
+        if (!Array.isArray(event.replay) && batch.replay.length) {
+          records = batch.replay;
+          isReplayBatch = true;
+        }
       }
       const resolved = await resolver.resolve({
         event,
@@ -391,8 +414,15 @@ async function dispatch(raw, env) {
   }
   if (!iKey || iKey === PLACEHOLDER_IKEY || !collectorUrl) return;
 
+  const wireContext = {
+    ...context,
+    // Replayed records may predate environment resolution, so backfill missing
+    // org GUIDs once on replay; live records already ran pass 1 and must not
+    // resurrect a forged ID that pass 1 stripped.
+    enrichOrganizationContext: isReplayBatch,
+  };
   records = records.flatMap((record) => {
-    const filtered = sanitizeData(record.data, context);
+    const filtered = sanitizeData(record.data, wireContext);
     return filtered.pluginName &&
       typeof record.time === 'string' &&
       Number.isFinite(Date.parse(record.time))

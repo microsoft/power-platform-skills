@@ -511,6 +511,7 @@ test('prompt hook builds the Power Apps normal-event envelope without real netwo
     session_id: 'session-1',
     prompt: '/mobile-app:deploy',
   }, context, {
+    PATH: '',
     POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
     // The fake probe is the only positive transmission test. It clears the CI
     // backstop in this child while the dispatcher remains unable to reach a URL.
@@ -572,6 +573,93 @@ test('prompt hook builds the Power Apps normal-event envelope without real netwo
   ]) {
     assert.equal(Object.prototype.hasOwnProperty.call(dimensions, forbidden), false);
   }
+});
+
+test('prompt hook includes project environment and tenant GUIDs without PII or display names', (t) => {
+  const context = fixture(t);
+  const environmentId = '11111111-1111-4111-8111-111111111111';
+  const tenantId = '22222222-2222-4222-8222-222222222222';
+  fs.writeFileSync(
+    path.join(context.projectRoot, 'power.config.json'),
+    JSON.stringify({ environmentId }),
+  );
+  fs.writeFileSync(
+    path.join(context.projectRoot, '.resolved-environment.json'),
+    JSON.stringify({
+      environmentId,
+      tenantId,
+      environmentUrl: 'https://private-customer.crm.dynamics.com',
+      displayName: 'PRIVATE CUSTOMER DISPLAY NAME',
+    }),
+  );
+  const probePath = path.join(context.root, 'probe-project.json');
+  const result = runHook('prompt', {
+    cwd: context.projectRoot,
+    session_id: 'session-1',
+    prompt: '/mobile-app:deploy',
+  }, context, {
+    PATH: '',
+    POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+  });
+
+  assert.equal(result.status, 0);
+  const probe = waitForJson(probePath);
+  assert.ok(probe);
+  const envelope = JSON.parse(probe.body);
+  assert.equal(envelope.data.tenantId, tenantId);
+  assert.equal(envelope.data.environmentId, environmentId);
+  const dimensions = JSON.parse(envelope.data.customDimensions);
+  assert.equal(dimensions.tenantId, tenantId);
+  assert.equal(dimensions.eventInfo.environmentId, environmentId);
+  assert.equal(dimensions.eventInfo.aadObjectId, undefined);
+  assert.doesNotMatch(probe.body, /PRIVATE|private-customer\.crm/);
+});
+
+test('dispatcher falls back to PAC tenant and org GUIDs while dropping Entra user objectId', (t) => {
+  const context = fixture(t);
+  const pacTenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const pacOrg = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const userObjectId = '33333333-3333-4333-8333-333333333333';
+  const fakeBin = path.join(context.root, 'fake-bin');
+  fs.mkdirSync(fakeBin, { recursive: true });
+  const pacOutput = [
+    `Tenant Id:          ${pacTenant}`,
+    `Organization Id:    ${pacOrg}`,
+    `Entra ID Object Id: ${userObjectId}`,
+    'User:               private.user@contoso.com',
+    'Cloud:              Public',
+  ].join('\n');
+  if (process.platform === 'win32') {
+    fs.writeFileSync(
+      path.join(fakeBin, 'pac.cmd'),
+      `@echo off\r\n${pacOutput.split('\n').map((line) => `echo ${line}`).join('\r\n')}\r\n`,
+    );
+  } else {
+    const pacPath = path.join(fakeBin, 'pac');
+    fs.writeFileSync(pacPath, `#!/bin/sh\ncat <<'EOF'\n${pacOutput}\nEOF\n`, { mode: 0o755 });
+  }
+  const probePath = path.join(context.root, 'probe-pac.json');
+  const result = runHook('prompt', {
+    cwd: context.projectRoot,
+    session_id: 'session-1',
+    prompt: '/mobile-app:create-mobile-app',
+  }, context, {
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH || ''}`,
+    POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+  });
+
+  assert.equal(result.status, 0);
+  const probe = waitForJson(probePath);
+  assert.ok(probe);
+  const envelope = JSON.parse(probe.body);
+  assert.equal(envelope.data.tenantId, pacTenant);
+  const dimensions = JSON.parse(envelope.data.customDimensions);
+  assert.equal(dimensions.tenantId, pacTenant);
+  assert.equal(dimensions.orgId, pacOrg);
+  assert.equal(dimensions.eventInfo.aadObjectId, undefined);
+  assert.doesNotMatch(probe.body, /33333333|private\.user@contoso\.com/);
 });
 
 test('environment opt-out keeps the local mirror and suppresses transmission', (t) => {
