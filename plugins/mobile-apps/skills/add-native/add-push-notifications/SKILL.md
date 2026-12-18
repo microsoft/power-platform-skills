@@ -263,7 +263,7 @@ export default function AppLayout() {
 }
 ```
 
-Keep every other line of the layout unchanged. `/create-mobile-app` writes the layout's navigator before this helper runs (screens first), or later rewrites only its `return` (data model first, Step 10b), so the call stays. When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert.
+Keep every other line of the layout unchanged. In an app with `src/hooks/data/`, this is one of the two native imports `check-data-layer.js` allows the signed-in layout. `/create-mobile-app` writes the layout's navigator before this helper runs (screens first), or later rewrites only its `return` (data model first, Step 10b), so the call stays. When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert.
 
 ## 4a. Add the Firebase client files
 

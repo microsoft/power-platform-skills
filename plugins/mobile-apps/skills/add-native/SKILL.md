@@ -522,7 +522,7 @@ Sample usage:
 
 ## Notes
 
-- This skill never modifies `package.json`, `app.config.js`, `src/playerConfig.ts`, `src/generated/`, or any screen file. The exceptions are the notification helpers: `push-notifications` adds a single `usePushNotifications` call to the signed-in layout `app/(app)/_layout.tsx` and places the app's Firebase client files in `firebase/`, and `scheduled-notifications` adds a single `useScheduledNotificationSession` call there and a `useScheduledNotifications` call to each screen that owns a source of scheduled notifications.
+- This skill never modifies `package.json`, `app.config.js`, `src/playerConfig.ts`, `src/generated/`, or any screen file. The exceptions are the notification helpers: `push-notifications` adds a single `usePushNotifications` call to the signed-in layout `app/(app)/_layout.tsx` and places the app's Firebase client files in `firebase/`, and `scheduled-notifications` adds a single `useScheduledNotificationSession` call there and a `useScheduledNotifications` call to each screen that owns a source of scheduled notifications (in an app with `src/hooks/data/`, those screens call it from `@/hooks/data`, whose device action re-exports the wrapper's hook).
 - For unlisted capabilities, apply the same strict/local capability gate.
   Do NOT install or configure native modules yourself.
 - Pure-JavaScript libraries are out of scope for this skill. `/create-mobile-app` or `/edit-app` selects and installs them through [`shared/references/javascript-dependency-planning.md`](${PLUGIN_ROOT}/shared/references/javascript-dependency-planning.md); no native wrapper or Android/iOS rebuild is needed. The prohibition above applies only to packages with native source/config.

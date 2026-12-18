@@ -694,6 +694,8 @@ useScheduledNotifications(checkInNotifications, 'check-in');
 
 In `/create-mobile-app`'s data model first order, this helper runs before the screens exist: add the layout call now, and return each owner screen's call to the owner, which records it in that screen's spec for the screen builder. Step 10b rewrites only the layout's `return`, so the layout call stays.
 
+**Apps with `src/hooks/data/`** (built screens first): owner screens call the Data Contract's `useScheduledNotifications` device action from `@/hooks/data`, the same hook and signature as above, and never import this wrapper, so do not edit them. The action reaches this wrapper by re-exporting it, as [preview-data-layer.md](${PLUGIN_ROOT}/shared/references/preview-data-layer.md#device-actions) shows (marker `native scheduled-notifications useScheduledNotifications`): `/create-mobile-app`'s wiring step replaces its preview block, and `/edit-app` adds it already wired, together with any owner screen that does not call it yet. The layout call is the same in both shapes; it is one of the two native imports `check-data-layer.js` allows the signed-in layout.
+
 ## 5. Type-check and summary
 
 ```bash
