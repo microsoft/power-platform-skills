@@ -1,6 +1,6 @@
 ---
 name: add-push-notifications
-description: Internal implementation skill invoked by /add-native for push notifications sent with Firebase Cloud Messaging, using the template's @react-native-firebase/messaging and expo-notifications, with the app's Firebase client files in firebase/ for /deploy to publish and the wrap to inject.
+description: Internal implementation skill invoked by /add-native for push notifications sent with Firebase Cloud Messaging, using the @react-native-firebase/messaging and expo-notifications in the app's verified release, with the app's Firebase client files in firebase/ for /deploy to publish and the wrap to inject.
 user-invocable: false
 disable-model-invocation: true
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, AskUserQuestion
@@ -20,27 +20,34 @@ Internal helper for `/add-native push-notifications`, `/add-native push`, `/add-
 
 How push notifications reach a wrapped app:
 
-- The template ships Firebase Cloud Messaging natively, with placeholder Firebase client files in `firebase/`. While a build has only placeholders, Firebase stays off and the app runs normally.
+- Apps whose release includes push notifications (published template 0.1.3 and later) ship Firebase Cloud Messaging natively, with placeholder Firebase client files in `firebase/`. While a build has only placeholders, Firebase stays off and the app runs normally.
 - The app's own `firebase/google-services.json` (Android) and `firebase/GoogleService-Info.plist` (iOS) replace the placeholders. `/deploy` publishes them with the app, and the Power Apps wrap injects them when push notifications are turned on for the platform in the wrap wizard. Makers can upload the files in the wrap wizard instead.
 - Notifications are sent from Firebase, by the Firebase console (Messaging) or by a backend using the Firebase Admin SDK, never by the app. Every signed-in device subscribes to the `allUsers` topic.
 - The OS shows notifications that arrive while the app is in the background. The app shows the ones that arrive while it is open.
 - Push delivers only what a sender sends. A notification at a time the app defines (a due date, an appointment, a daily check-in) is `/add-native scheduled-notifications`, which the device schedules itself with no sender.
 
 Hard rules:
-- Do not install packages or edit `app.config.js` or native config. The template already ships `@react-native-firebase/app`, `@react-native-firebase/messaging`, `expo-notifications`, and the placeholder files, and `@microsoft/power-apps-native-host` configures them.
+- Do not install packages or edit `app.config.js` or native config. The app's release ships `@react-native-firebase/app`, `@react-native-firebase/messaging`, `expo-notifications`, and the placeholder files, and its `@microsoft/power-apps-native-host` configures them.
 - Use Firebase and `expo-notifications` only through `src/native/pushNotifications.ts`, which loads them after checking for a Firebase app. Never import them anywhere else: `expo-notifications` loads its native modules on import, so a static import crashes host apps built without them (for example an older preview app or wrap base) at startup.
 - The Firebase client files are the only Firebase files the app holds. They are not secrets (every app binary embeds them), but never add a service account key, server key, or other Firebase Admin credential to the app.
 - Do not schedule local notifications for push messages, and never call `Notifications.setNotificationHandler` on iOS: there Firebase Messaging owns foreground presentation, so the wrapper shows open-app messages itself. An Android-only handler, such as the one scheduled notifications set, doesn't affect push: on Android, Firebase Messaging's own service handles push messages.
 
-## 1. Verify app and packages
+## 1. Verify the app, its release and packages
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
 test -f app.config.js && test -f power.config.json && test -f package.json && test -d src || { echo "BLOCKED: working_dir is not an initialized app" >&2; exit 1; }
+node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --local-development || exit $?
 node -e "const p=require('./package.json'); const missing=['@react-native-firebase/app','@react-native-firebase/messaging','expo-notifications'].filter(m=>!p.dependencies?.[m]); if (missing.length) { console.error('MISSING: ' + missing.join(', ')); process.exit(1); } console.log('OK: push notification packages present');"
 ```
 
-If a package is missing, stop: the app was created from a template without push notification support. Do not install the packages; tell the user that push notifications need an app created from the current template.
+Read [release lifecycle](../../../shared/references/mobile-release-lifecycle.md)
+and use its local-development policy for installed APIs with unverified
+compatibility. “Present” throughout this helper means verified in the app's
+release, not just listed in `package.json` or available in the newest bundled
+template.
+
+If a package is missing, STOP: the app's release has no push notification support. Do not install packages or edit native config; tell the user that `/check-updates` can move the app to a verified release that includes them.
 
 ## 2. Validate the app's Firebase client files
 
@@ -256,7 +263,7 @@ export default function AppLayout() {
 }
 ```
 
-Keep every other line of the layout unchanged. During `/create-mobile-app`, Step 10b rewrites only the layout's `return`, so the call stays. When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert.
+Keep every other line of the layout unchanged. `/create-mobile-app` writes the layout's navigator before this helper runs (screens first), or later rewrites only its `return` (data model first, Step 10b), so the call stays. When the approved screens need a different foreground presentation (for example an in-app banner from the design system), pass a stable handler as the second argument instead of the default alert.
 
 ## 4a. Add the Firebase client files
 

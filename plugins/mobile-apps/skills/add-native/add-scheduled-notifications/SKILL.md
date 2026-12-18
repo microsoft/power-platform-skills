@@ -1,6 +1,6 @@
 ---
 name: add-scheduled-notifications
-description: Internal implementation skill invoked by /add-native for notifications the device schedules itself at times the app defines (a date-time in its data, such as a due date, appointment or shift start, or a repeating daily or weekly time), using the template's expo-notifications, with no Firebase or backend.
+description: Internal implementation skill invoked by /add-native for notifications the device schedules itself at times the app defines (a date-time in its data, such as a due date, appointment or shift start, or a repeating daily or weekly time), using the expo-notifications in the app's verified release, with no Firebase or backend.
 user-invocable: false
 disable-model-invocation: true
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, AskUserQuestion
@@ -33,20 +33,27 @@ Limits to state in the plan and summary:
 - Android 13 and later show notifications only with the Notifications permission: it must stay selected in the wrap wizard's permissions step.
 
 Hard rules:
-- Do not install packages or edit `app.config.js` or native config. The template already ships `expo-notifications`.
+- Do not install packages or edit `app.config.js` or native config. The app's release ships `expo-notifications`.
 - Use `expo-notifications` only through `src/native/scheduledNotifications.ts`, which loads it lazily. Never import it anywhere else: it loads its native modules on import, so a static import crashes host apps built without them (for example an older preview app or wrap base) at startup.
 - The wrapper sets the app's only notification handler, on Android only: expo-notifications hands a notification it judges to arrive with the app open to the handler instead of posting it, and it can judge a wrapped app open while the app is in the background or the phone is locked. Without the handler, such notifications never reach the lock screen. Never set a handler on iOS, where Firebase Messaging owns foreground presentation: there the wrapper shows notifications that come due with the app open as an in-app alert.
 - Never schedule or cancel a notification from a screen directly; screens pass their source's notifications to `useScheduledNotifications`.
 
-## 1. Verify app and package
+## 1. Verify the app, its release and package
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
 test -f app.config.js && test -f power.config.json && test -f package.json && test -d src || { echo "BLOCKED: working_dir is not an initialized app" >&2; exit 1; }
+node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --local-development || exit $?
 node -e "const p=require('./package.json'); if (!p.dependencies?.['expo-notifications']) { console.error('MISSING: expo-notifications'); process.exit(1); } console.log('OK: expo-notifications present');"
 ```
 
-If the package is missing, stop: the app was created from a template without notification support. Do not install it; tell the user that scheduled notifications need an app created from the current template.
+Read [release lifecycle](../../../shared/references/mobile-release-lifecycle.md)
+and use its local-development policy for installed APIs with unverified
+compatibility. “Present” throughout this helper means verified in the app's
+release, not just listed in `package.json` or available in the newest bundled
+template.
+
+If the package is missing, STOP: the app's release has no notification support. Do not install packages or edit native config; tell the user that `/check-updates` can move the app to a verified release that includes it (published template 0.1.3 and later).
 
 ## 2. Identify what is scheduled
 
@@ -685,7 +692,7 @@ const checkInNotifications = useMemo(
 useScheduledNotifications(checkInNotifications, 'check-in');
 ```
 
-During `/create-mobile-app`, this helper runs before the screens exist: add the layout call now, and return each owner screen's call to the owner, which records it in that screen's spec for the screen builder. Step 10b rewrites only the layout's `return`, so the layout call stays.
+In `/create-mobile-app`'s data model first order, this helper runs before the screens exist: add the layout call now, and return each owner screen's call to the owner, which records it in that screen's spec for the screen builder. Step 10b rewrites only the layout's `return`, so the layout call stays.
 
 ## 5. Type-check and summary
 
