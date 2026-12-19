@@ -136,9 +136,12 @@ function base64() {
     empty: '', plain: 'SGVsbG8=', 'no-padding': 'SGVsbG8', 'url-alphabet': '-_-_', 'mixed-alphabets': '+/-_', whitespace: 'SG Vs\nbG8=',
     'stops-at-first-pad': 'SGk=SGk=', 'junk-characters': 'S*G!V@s#b$G%8', 'wide-code-unit': 'S\u0147Vs', 'lone-surrogate': 'SG\ud800Vs', 'one-char': 'S',
   };
+  // The pinned decoder reads each UTF-16 code unit by its low byte ('\u0147' reads as 'G'), which Buffer.from does not do on every
+  // Node version. Compare only those low bytes and record the original input.
+  const lowBytes = (text) => text.replace(/[\u0100-\uffff]/g, (c) => String.fromCharCode(c.charCodeAt(0) & 0xff));
   const hex = (bytes) => Buffer.from(bytes).toString('hex');
   const decode = {};
-  for (const [name, text] of Object.entries(decodeInputs)) decode[name] = { input: text, hex: hex(Buffer.from(text, 'base64')) };
+  for (const [name, text] of Object.entries(decodeInputs)) decode[name] = { input: text, hex: hex(Buffer.from(lowBytes(text), 'base64')) };
   const encodeInputs = {
     'buffer': () => Buffer.from([0, 1, 2, 250, 255]),
     'uint8array': () => new Uint8Array([104, 105]),
