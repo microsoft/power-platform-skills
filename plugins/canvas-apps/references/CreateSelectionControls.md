@@ -30,5 +30,3 @@ Read live input in the handler or ensure its OnChange actually updates the inten
 - Use `${PLUGIN_ROOT}/references/CreateNavigationState.md`'s canonical derivation rules for shared filters/counts, joins and record scope. Do not introduce global initialization for screen-owned state.
 
 When advanced filters collapse, retain a visible active-criteria summary and a reachable clear action. Each expanded field keeps its own label in the same local layout region; a single combined caption does not label multiple wrapped rows. Recompute the expanded height from the actual number of rows, labels and gaps at each local width.
-
-Use `${PLUGIN_ROOT}/references/CreateConformance.md` for concrete filter/reset inspection and reporting.
