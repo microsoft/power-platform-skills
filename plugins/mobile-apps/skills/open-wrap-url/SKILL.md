@@ -14,9 +14,9 @@ model: haiku
 
 Builds and opens the Wrap URL for a code app:
 
-`https://make.powerapps.com/environments/<envID>/wrap?appID=<appID>` for `--env Prod`
+`https://make.powerapps.com/environments/<envID>/wrap?mobileAppId=<appID>` for `--env Prod`
 
-`https://make.test.powerapps.com/environments/<envID>/wrap?appID=<appID>` for `--env Test`
+`https://make.test.powerapps.com/environments/<envID>/wrap?mobileAppId=<appID>` for `--env Test`
 
 This skill delegates URL construction and browser open behavior to `scripts/open-wrap-url.js`.
 

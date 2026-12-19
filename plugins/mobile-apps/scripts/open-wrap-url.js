@@ -60,9 +60,13 @@ function looksLikeGuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+// The wrap wizard reads the app to wrap from a case-sensitive query parameter: `appId` opens a canvas
+// app, and `mobileAppId` opens a code app (MobileApp) by its app ID, the `appId` in power.config.json.
+// Every app this plugin builds is a code app. Any other parameter, `appID` included, stops the wizard
+// with "App ID or Mobile App ID is undefined in URL query parameter."
 function buildWrapUrl(envId, appId, env) {
   const host = env === 'Prod' ? 'make.powerapps.com' : 'make.test.powerapps.com';
-  return `https://${host}/environments/${encodeURIComponent(envId)}/wrap?appID=${encodeURIComponent(appId)}`;
+  return `https://${host}/environments/${encodeURIComponent(envId)}/wrap?mobileAppId=${encodeURIComponent(appId)}`;
 }
 
 function commandExists(command) {
