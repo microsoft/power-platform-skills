@@ -33,7 +33,7 @@ This skill delegates URL construction and browser open behavior to `scripts/open
 Both arguments are required:
 
 - `--app-id <app-id>`
-- `--env-id <environment-id>`
+- `--env-id <environment-id>`: the environment GUID, or `Default-<tenant GUID>` for a tenant's default environment
 
 Optional host selector:
 
@@ -45,10 +45,8 @@ If either value is missing in `$ARGUMENTS`, ask once for the missing value(s). I
 
 **Telemetry checkpoint: `open_power_apps_wrap`**
 
-Run from the plugin root (or any app root):
-
 ```bash
-node scripts/open-wrap-url.js --app-id "<app-id>" --env-id "<environment-id>" [--env "Prod|Test"]
+node "${PLUGIN_ROOT}/scripts/open-wrap-url.js" --app-id "<app-id>" --env-id "<environment-id>" [--env "Prod|Test"]
 ```
 
 Return the generated URL in the response. If the browser auto-open fails, still print the URL and tell the user to open it manually.
