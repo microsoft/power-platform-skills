@@ -11,7 +11,7 @@ const { canonicalPersonaName } = require('../../contract/app-spec.js');
 //      role that only grants table access still cannot OPEN the generated app for a non-admin. Unless
 //      the persona opts out (`appAccess:false`), add a read privilege on the `appmodule` table so the
 //      role can read the app definition. appmodule is an ORG-owned table, so a valid read depth is
-//      Global (`organization`) — a user/BU-scoped read on an org-owned table is not a real depth. The
+//      Global (`organization`) - a user/BU-scoped read on an org-owned table is not a real depth. The
 //      matching app<->role association (which scopes WHICH app appears) is done separately in the
 //      security phase via ensureAppAvailableToRole. Both are needed for the app to actually appear.
 // The SDK dedupes/unions privileges (max scope wins per entity+access), so an injected appmodule read
@@ -32,7 +32,7 @@ function personaRoleSpecFor(persona) {
     additional.push({ entity: 'appmodule', access: ['read'], scope: 'organization' });
   }
   return {
-    // Canonical (trimmed) name — the SDK trims before its (name, BU) lookup, so teardown/verify (which
+    // Canonical (trimmed) name - the SDK trims before its (name, BU) lookup, so teardown/verify (which
     // key on the same canonical name) and this create call must all agree on the trimmed identity.
     persona: canonicalPersonaName(persona),
     jobs,

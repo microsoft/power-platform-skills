@@ -50,6 +50,8 @@ const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness
 const { redactOutput } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { nodeWriterDefaults: host } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const { withRoles, idOf, ORG_OWNED } = require('./helpers/role-wire.js');
 
 const ROOT = path.resolve(PLUGIN_ROOT);
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -107,11 +109,27 @@ function recording(target, calls, prefix = '') {
   });
 }
 
+// The environment's security roles for a persona: the role wire (helpers/role-wire.js) over the app module and each table the build creates,
+// the plugin's own HTTP client over it, and the REAL vendored SDK over that client, whose transport view the grant boundary sends the
+// persona's role through. Each request that reaches the wire is a call of the service's too. `read` answers `{ status, data }` for a Web
+// API path, as the apply command's admission read does.
+function roleClient(calls) {
+  const wire = { log: [], request: async () => ({ statusCode: 404, headers: {}, body: '' }) };
+  const roles = withRoles(wire);
+  roles.table('appmodule', ORG_OWNED);
+  const served = wire.request;
+  const request = (req) => { calls.push(['role-wire', argText([req.method, req.url, req.body === undefined ? null : String(req.body)])]); return served(req); };
+  const client = createAzHttpClient(ENV, { getToken: () => 'test-token-0123456789-abcdefghij', request, sleep: async () => {} });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('writer-whole-roles-')), instanceUrl: ENV, httpClient: client, languageCode: 1033 });
+  const read = async (apiPath) => { const answer = await client.get(`${ENV}/api/data/v9.0/${apiPath}`); return { status: answer.status, data: answer.body }; };
+  return { sdk, read, roles };
+}
+
 // The fake service: the shared simple mock with GUID ids, plus what the app, sitemap, page, role and theme paths read back, and a
 // dashboard of the spec's name that is already there (so the real dashboard settlement reuses it: its create journal is a host half
 // that refuses a create through this ungated service). The theme is stored as a draft by setAppTheme and goes live when the app is
 // published, as the service does.
-function fakeService(calls) {
+function fakeService(calls, roleEnv) {
   const { sdk: base } = makeSimpleMockSdk({ guids: true });
   const apps = [];
   const members = [];
@@ -133,7 +151,17 @@ function fakeService(calls) {
       theme = { row: { state: 'draft', latestValue: 'new_theme' }, afterPublish: { source: 'app', exact: true, theme: declared }, resolved: null, pendingPublish: true };
       return { appId, outcome: 'created', webResource: { id: THEME_RESOURCE, name: 'new_theme' }, published: false, resolved: null, rowState: 'draft', pendingPublish: true, pendingReasons: [], superseded: [], solutionComponentsAdded: [], warnings: [] };
     },
-    createPersonaRole: async (role) => ({ roleId: id('a1'), name: role.name, reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] }),
+    // A table the build creates exists on the role wire from then on (admission found it absent), and is acknowledged with its
+    // MetadataId, as the service does: the one the wire's table reads answer, so the grant boundary finds the table it is about to grant
+    // on to be the one this run created.
+    createTable: async (o) => {
+      const made = await base.createTable(o);
+      roleEnv.roles.table(made.logicalName);
+      return { ...made, metadataId: idOf(`table:${made.logicalName}`) };
+    },
+    // The persona's role is made through a view of the SDK's own HTTP client (engine/build/writer/grant-boundary.js): the REAL vendored
+    // SDK's view, over the role wire (helpers/role-wire.js), as the compat SDK hands one. Every request it sends is a call of the service.
+    withTransport: (wrap) => roleEnv.sdk.withTransport(wrap),
     // A form made at a stable identity keeps the id it was created with, as the service does (the shared mock mints its own).
     createArtifact: async (type, def) => {
       if (type === 'form' && def && def.id) {
@@ -190,12 +218,13 @@ function counted(defaults, events) {
 // names defaults the host leaves out (`group` or `group.member`); `phases` limits an apply to those.
 async function run(engine, spec, Bytes, { declared = false, omit = [], phases, approvals } = {}) {
   const memory = createMemoryWriterPorts();
+  const calls = [];
+  const roles = roleClient(calls);
   const ports = Object.freeze({
     ...memory.ports,
     files: Object.freeze({ ...memory.ports.files, readBytes: (p) => { const read = memory.ports.files.readBytes(p); const out = new Bytes(read.length); out.set(read); return out; } }),
   });
-  const calls = [];
-  const sdk = fakeService(calls);
+  const sdk = fakeService(calls, roles);
   const events = [];
   // A declared case's barrier is made here, once: the attempt's (the maker below answers it) and the one its binding groups open over.
   const barrier = declared ? host.publicationBarrier() : null;
@@ -230,7 +259,10 @@ async function run(engine, spec, Bytes, { declared = false, omit = [], phases, a
       return work({ definitions: new Map([['CustomThemeDefinition', THEME_DEFINITION]]), incomplete: false, writes: 0 }, client);
     },
   }));
-  const pair = engine.pair.entriesOver(engine.body.runSdkBuild, { portsOf: () => ports, defaults }).createEngineEntry();
+  // A spec that grants opens its pair over the role wire's reads, as the apply command opens it over the environment it writes to
+  // (engine/build/apply-run.js): the pair admits over that, and never over what a call hands it.
+  const binding = (spec.personas || []).length ? { environment: ENV, read: roles.read, callerId: async () => (await roles.read('WhoAmI')).data.UserId, approved: [] } : undefined;
+  const pair = engine.pair.entriesOver(engine.body.runSdkBuild, { portsOf: () => ports, defaults }).createEngineEntry(binding);
   const creates = Object.freeze({ run: engine.creates.createPassthroughCreates({ newId: memory.ports.entropy.uuid }).run });
   const ops = Object.freeze({
     configuration: lease.configuration,
@@ -260,8 +292,16 @@ async function run(engine, spec, Bytes, { declared = false, omit = [], phases, a
   const warn = [];
   let result;
   let approvalDisplay;
+  // A spec that grants is admitted first, through the pair's own admission over the role wire's reads, as the apply command admits it
+  // (engine/build/apply-run.js): the build is handed only the pair's handle.
+  let admission = {};
+  if ((spec.personas || []).length) {
+    const answer = await pair.admit(spec, { brand: {} });
+    assert.ok(answer.handle, JSON.stringify(answer.refusal));
+    admission = { grantAdmission: answer.handle };
+  }
   try {
-    result = await pair.run(spec, { apply: true, publish: true, env: ENV, workspaceDir, appDir: '/memory/app', genpage: fakeGenpage(), commandStateClient, warn: (m) => warn.push(String(m)), ...(phases ? { phases } : {}), ...(declared ? { bindingGroups } : {}), ...(approvals ? { commandStateApprovals: approvals } : {}) }, sealed);
+    result = await pair.run(spec, { ...admission, apply: true, publish: true, env: ENV, workspaceDir, appDir: '/memory/app', genpage: fakeGenpage(), commandStateClient, warn: (m) => warn.push(String(m)), ...(phases ? { phases } : {}), ...(declared ? { bindingGroups } : {}), ...(approvals ? { commandStateApprovals: approvals } : {}) }, sealed);
   } catch (error) {
     // Stacks differ between realms; the name and message are the answer.
     result = { thrown: `${error && error.name}: ${error && error.message}` };
@@ -305,6 +345,8 @@ function fullSpec() {
   // A new command bar on a table other than the command state's: a build does not create one where it edits an existing button.
   spec.commands = [{ entity: 'new_comment', label: 'Escalate' }];
   spec.commandStates = [HIDE];
+  // A persona: admitted first, and its role sent through the real SDK's view of its own HTTP client (roleClient). Its table is made in the
+  // same run, so its grant needs no key.
   spec.personas = [{ persona: 'Agent', jobs: [{ name: 'Work tickets', privileges: [{ entity: 'new_ticket', access: ['read', 'write'], scope: 'user' }] }] }];
   spec.pages = [{ key: 'overview', name: 'Overview', source: { kind: 'tsx', codeFile: 'overview.tsx' } }];
   spec.appShell.areas[0].groups[0].subAreas.push({ page: 'overview', title: 'Overview' });
@@ -328,10 +370,14 @@ test('the whole writer builds a full spec on Node and in a bare V8 context with 
   const onNode = await run(nodeEngine(), spec, Uint8Array, extra);
   assert.equal(onNode.result.ok, true, JSON.stringify(onNode.result).slice(0, 800));
   const sent = new Set(onNode.calls.map(([method]) => method));
-  for (const method of ['createSolution', 'createTable', 'createColumn', 'createRelationship', 'createArtifact', 'pushArtifact', 'addElement', 'setFormSecurityRoles', 'createWebResource', 'setAppTheme', 'publishArtifact', 'createPersonaRole', 'resolveArtifact', 'dataverse.get', 'command-rows']) {
+  for (const method of ['createSolution', 'createTable', 'createColumn', 'createRelationship', 'createArtifact', 'pushArtifact', 'addElement', 'setFormSecurityRoles', 'createWebResource', 'setAppTheme', 'publishArtifact', 'withTransport', 'resolveArtifact', 'dataverse.get', 'command-rows']) {
     assert.ok(sent.has(method), `the full spec sends ${method}`);
   }
   assert.ok(onNode.result.created.pages.overview, 'the page was created');
+  // The persona's role was created and given its privileges, through the view the grant boundary checked.
+  const roleWrites = onNode.calls.filter(([what, text]) => what === 'role-wire' && !text.startsWith('["GET"')).map(([, text]) => JSON.parse(text).slice(0, 2).join(' ').replace(ENV, ''));
+  assert.deepEqual(roleWrites.map((w) => w.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>')), ['POST /api/data/v9.0/roles', 'POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
+  assert.ok(onNode.result.created.roles && Object.keys(onNode.result.created.roles).length, JSON.stringify(onNode.result.created.roles));
   for (const member of ['configuration.assertCreatesClear', 'configuration.sweepPendingConfiguration', 'stableCreates.createStableCreates', 'managedContract.createManagedTablePublisher', 'dashboardSettlement.openPlainDashboardPublication']) {
     assert.ok(onNode.reached.includes(member), `the run reached ${member}: ${onNode.reached}`);
   }

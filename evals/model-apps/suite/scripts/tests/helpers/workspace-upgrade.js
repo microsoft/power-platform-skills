@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./lifecycle-harness.js');
 const { withVendoredCompiler, createMakerSdk } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { requirePrevious } = require('./previous-bundle.js');
 
@@ -82,8 +82,25 @@ async function makerAddsResidualFilter(org) {
   if (res.statusCode >= 300) throw new Error(`the maker's edit answered ${res.statusCode}: ${res.body}`);
 }
 
+// The previous release's bundle predates `withTransport`, which this release requires: its sample-data phase seeds through a view
+// (features/tables/sample-key-answers.js sampleSeedingView), and every security-role write is sent through a checked view of the
+// provisioning SDK (engine/build/writer/grant-boundary.js) — a role write that cannot be is withheld. That bundle's SDK sends every
+// request through its own `dataverse` client, which does have `withTransport`, so a child of the SDK over a view of that client is
+// exactly the view this release asks for: the same SDK, each request handed through `wrap`.
+const seedsThroughView = (factory) => (options) => {
+  const sdk = factory(options);
+  if (typeof sdk.withTransport !== 'function') {
+    sdk.withTransport = function view(wrap) {
+      const child = Object.create(this);
+      child.dataverse = this.dataverse.withTransport(wrap);
+      return child;
+    };
+  }
+  return sdk;
+};
+
 const SDKS = {
-  previous: () => withVendoredCompiler(requirePrevious().createMakerSdk),
+  previous: () => seedsThroughView(withVendoredCompiler(requirePrevious().createMakerSdk)),
   current: () => createMakerSdk,
 };
 
@@ -100,7 +117,8 @@ async function startFrom(which, { residualFilter = false, staleProjection = fals
   out.build = await first.measure(() => first.build(kitchenSinkSpec()));
   if (residualFilter && !out.build.error) {
     await makerAddsResidualFilter(org);
-    out.reread = await first.measure(() => first.build(kitchenSinkSpec()));
+    // This second build grants on tables the first created, so it carries the maker's approval of each grant.
+    out.reread = await first.measure(() => first.build(kitchenSinkSpec(), { authorize: KITCHEN_SINK_GRANT_KEYS }));
   }
   if (staleProjection) stampOlderProjection(first.workspaceDir);
   out.firstProjections = projections(first.workspaceDir);

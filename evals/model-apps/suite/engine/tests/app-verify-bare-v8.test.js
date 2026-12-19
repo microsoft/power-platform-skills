@@ -17,6 +17,7 @@ const { verifyDeployment } = require('../../../../../plugins/model-apps/engine/v
 const { VERIFY_RUN_PORTS, READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { caseEnvironment } = require('./helpers/verify-case-environment.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 // A spec verification accepts: one existing table, its form and a sitemap entry.
@@ -30,45 +31,6 @@ const SPEC = {
 const INPUT = { spec: SPEC, env: ENV, specPath: '/apps/orders/app-spec.json', workspaceDir: '/apps/orders/.maker-workspace' };
 const MATCHED = { ok: true, checks: [{ kind: 'app', name: 'contoso_orders', present: true }], missing: [] };
 const DRIFTED = { ok: false, checks: [{ kind: 'app', name: 'contoso_orders', present: true }, { kind: 'view', name: 'Active Orders', present: false, detail: 'not found' }], missing: [{ kind: 'view', name: 'Active Orders', detail: 'not found' }] };
-
-// The in-memory environment of one case, as source evaluated on Node and in the realm alike. Every member call is noted with the JSON-safe
-// part of its arguments; the reader the run builds and the clients it opens are the run's own and are noted by name only.
-function caseEnvironment(c, calls) {
-  const note = (...entry) => { calls.push(entry); };
-  const host = {};
-  for (const name of ['readTranslationLabels', 'readLiveForm', 'readLiveDashboard', 'readLiveRule', 'readLiveBpf', 'configurationCheck', 'parseUrlFacts', 'ambientThemeRunFor', 'setTimer', 'clearTimer']) {
-    host[name] = () => { note('reader.' + name); };
-  }
-  return {
-    checkWorkspace: (dir) => {
-      note('checkWorkspace', dir);
-      if (c.workspace === 'link') throw Object.assign(new Error('refusing to use the workspace: it is a link'), { reason: 'link' });
-      if (c.workspace === 'missing') throw Object.assign(new Error('the workspace could not be inspected'), { reason: 'uninspectable' });
-    },
-    workspaceRefusal: (err) => { note('workspaceRefusal', err.message); return err; },
-    clientAuth: (auth) => { note('clientAuth', Object.keys(auth)); return auth; },
-    openClient: (env, auth) => { note('openClient', env, Object.keys(auth)); return { client: 'run' }; },
-    openSession: (env, client, prefix) => {
-      note('openSession', env, client, prefix);
-      return Promise.resolve({ sdk: { session: 'run' }, dispose() { note('session.dispose'); } });
-    },
-    openPageBackend: (env, options) => {
-      note('openPageBackend', env, Object.keys(options));
-      return { dispose(o) { note('genpage.dispose', o); return Promise.resolve(c.leftOnDisk ? { left: ['/temp/genpage-1'] } : {}); } };
-    },
-    environmentOrigin: (env) => { note('environmentOrigin', env); return env; },
-    readBaseline: (dir, key) => { note('readBaseline', dir, key); return null; },
-    readVerifyManifest: (key) => { note('readVerifyManifest', key); return { revision: 0, groups: [], pending: [], invalid: [] }; },
-    specFolder: (specPath) => { note('specFolder', specPath); return '/apps/orders'; },
-    isolatedReader: (env, options) => { note('isolatedReader', env, Object.keys(options)); return () => Promise.reject(new Error('not read')); },
-    readerHost: () => { note('readerHost'); return host; },
-    verifySpec: (spec, reader, options) => {
-      note('verifySpec', spec.app.name, typeof reader, options);
-      if (c.fault) return Promise.reject(Object.assign(new Error(c.fault), { statusCode: 500 }));
-      return Promise.resolve(c.report);
-    },
-  };
-}
 
 // Evaluated in the engine realm, `caseEnvironment` evaluated there beside it; the url service is Node's WHATWG parser behind the bridge.
 function composeVerify(engineApi, caseEnvironment, outer) {

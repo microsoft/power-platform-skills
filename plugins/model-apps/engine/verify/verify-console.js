@@ -1,6 +1,6 @@
 'use strict';
 // What verify-model-app.js says about a verification: its usage line, the flags it takes, and the lines and result JSON it prints for a
-// finished run. Pure — the command hands in how a line is written (`emit`), and each line is formatted only when that writer asks for it,
+// finished run. Pure - the command hands in how a line is written (`emit`), and each line is formatted only when that writer asks for it,
 // one line at a time, so the command selects its stream for a line before the line is made, as when it wrote them inline; nothing here
 // reads a stream, the clock or the file system.
 
@@ -16,27 +16,27 @@ const VERIFY_FLAGS = Object.freeze({
 
 // The command's lines for a finished run (`report` and `components` are app.verify's answer; `warnings` the envelope's), and its result.
 // `emit(line)` is called once per line, in order, with a function that formats that line: the writer selects its stream, then calls it, then
-// writes — and only then is the next line's turn, so a line reads the answer as it is when it is written. Returns { ok, result }: `result`
+// writes - and only then is the next line's turn, so a line reads the answer as it is when it is written. Returns { ok, result }: `result`
 // is the JSON emitResult prints with `ok`, made after the last line.
 function renderVerification({ report: r, components, warnings }, emit) {
   // `detail` on a failing check: without it a READ that failed (throttling, auth expiry, a 5xx) is indistinguishable from an artifact that is
   // genuinely absent. A passing check's `note` qualifies what it proves (a same-named declared view present only as a distinct row: #845).
-  for (const c of r.checks) emit(() => `  ${c.present ? '✓' : '✗'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` — ${c.detail}` : ''}${c.present && c.note ? ` — ${c.note}` : ''}\n`);
+  for (const c of r.checks) emit(() => `  ${c.present ? '\u2713' : '\u2717'} ${c.kind}: ${c.name}${!c.present && c.detail ? ` \u2014 ${c.detail}` : ''}${c.present && c.note ? ` \u2014 ${c.note}` : ''}\n`);
   // `--inspect-components` adds its own requested checks: one that did not pass fails the run like a missing artifact. Without the flag
   // `components` is undefined and every line and field below is what it was.
   const ok = r.ok && (!components || components.ok);
   if (components) {
-    emit(() => `\n${components.ok ? '✓' : '✗'} component inspection (--inspect-components)${components.summary ? `: ${components.summary.pass} passed, ${components.summary.fail} failed, ${components.summary.unverified} unverified` : ''}${components.note ? ` — ${components.note}` : ''}\n`);
-    for (const p of components.problems) emit(() => `  ✗ ${p}\n`);
+    emit(() => `\n${components.ok ? '\u2713' : '\u2717'} component inspection (--inspect-components)${components.summary ? `: ${components.summary.pass} passed, ${components.summary.fail} failed, ${components.summary.unverified} unverified` : ''}${components.note ? ` \u2014 ${components.note}` : ''}\n`);
+    for (const p of components.problems) emit(() => `  \u2717 ${p}\n`);
   }
   const componentFailure = components && !components.ok ? `, ${components.problems.length} component check${components.problems.length === 1 ? '' : 's'} not passed` : '';
-  emit(() => `\n${ok ? '✓ verify PASS' : `✗ verify FAIL — ${r.missing.length} missing${componentFailure}`} (${r.checks.length - r.missing.length}/${r.checks.length} present)\n`);
+  emit(() => `\n${ok ? '\u2713 verify PASS' : `\u2717 verify FAIL \u2014 ${r.missing.length} missing${componentFailure}`} (${r.checks.length - r.missing.length}/${r.checks.length} present)\n`);
   // What verify could not DECIDE is neither a pass nor a failure: listed beside the verdict, with its reason, so a green run never reads as
   // "everything the spec declares is deployed" while a label was not compared. It changes neither `ok` nor the exit status.
   const unverified = r.unverified || [];
   if (unverified.length) {
-    emit(() => `⊘ ${unverified.length} check${unverified.length === 1 ? '' : 's'} could not be verified — ${unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:\n`);
-    for (const u of unverified) emit(() => `  ⊘ ${u}\n`);
+    emit(() => `\u2298 ${unverified.length} check${unverified.length === 1 ? '' : 's'} could not be verified \u2014 ${unverified.length === 1 ? 'it is' : 'they are'} neither passed nor failed:\n`);
+    for (const u of unverified) emit(() => `  \u2298 ${u}\n`);
   }
   // `errors` (alias of missing) lets emitResult's failure note report an accurate count; the inspection's lines join it.
   const missing = r.missing.map((m) => `${m.kind}:${m.name}${m.detail ? ` (${m.detail})` : ''}`);

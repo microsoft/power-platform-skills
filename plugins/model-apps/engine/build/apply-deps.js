@@ -38,7 +38,7 @@ const take = portsOnUse('createApplyDeps', host, HOST);
 
 // The inline verify's readers on this route beyond the lease's own:
 //   themeRunFor              the lease's own (build-root-leases.js): one fresh verification state per post lease, over the reads port of
-//                            the root's 'provision' run, carrying over only the apps whose theme set the build left `unknown` — never the
+//                            the root's 'provision' run, carrying over only the apps whose theme set the build left `unknown` - never the
 //                            memberships the build proved, since the verify must prove them again after the apply (a record taken out of
 //                            the solution since would otherwise read as live). It answers only the lease's own provision SDK and the
 //                            live theme readers the lease handed the verify; a lease without it (not a post lease) hands none, so the
@@ -78,7 +78,7 @@ async function leasedGenpage(lease) {
 // The page backend is disposed however the work ends. A disposal that fails after the work failed is recorded on the work's error
 // (`disposeFailure`), never in its place; after a success it is the error.
 // `handOver`: the work is handed a backend whose dispose() is this disposal, so the work may dispose of it earlier (an attempt's pages
-// phase does), with what it left reported then; it is one disposal either way, never asked again — a rejection included, which the work
+// phase does), with what it left reported then; it is one disposal either way, never asked again - a rejection included, which the work
 // that saw it answers for.
 async function withGenpage(keepPrimary, lease, wanted, disposed, fn, { handOver = false } = {}) {
   const leased = wanted ? await leasedGenpage(lease) : undefined;
@@ -143,9 +143,9 @@ function engineBuildDeps(built, run, given) {
     // The changed-only flow's live identity (build-model-app.js resolveLiveIdentity): read(provisionSdk) over the lease it is handed (a Before
     // runs in the root's own), else in a 'pre' lease of its own.
     inLease: (read, lease) => (lease ? read(lease.provisionSdk) : leased('pre', (opened) => read(opened.provisionSdk))),
-    // A final halt's settlement, once, after the last attempt and before the root ends: the command's own steps, in today's order —
+    // A final halt's settlement, once, after the last attempt and before the root ends: the command's own steps, in today's order -
     // `publish(provisionSdk)` the owed publishes and saved-layer reads, `withheld()` what the barrier withheld, `lengths(sdk,
-    // provisionSdk)` the owed name column lengths — in one post lease whose SDKs they are handed and do not keep. No lease is asked when
+    // provisionSdk)` the owed name column lengths - in one post lease whose SDKs they are handed and do not keep. No lease is asked when
     // `due` owes nothing (owes, above), or when `halt` is a lease the root refused to open, since that root refuses every later lease. A
     // root that refuses this one (its end begun, or it is closed or failed) runs none of it and is not asked again: `halted` stays the
     // error the command throws, carrying the refusal as `settlementFailure`, and what was owed stays for the next build, which publishes

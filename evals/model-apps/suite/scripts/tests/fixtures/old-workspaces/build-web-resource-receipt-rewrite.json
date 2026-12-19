@@ -2,8 +2,7 @@
   "description": "The folder build web-resource-receipt-rewrite starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/web-resource-receipt-rewrite.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "bf97c1b207d91e64f2e1a806990d4058cd6a390eeae261bcf08c78fe81a0900d"
   },
   "cwd": "<run>/app",
   "files": [

@@ -1,5 +1,5 @@
 'use strict';
-// dashboard-create-journal.js — the workspace record of the plain dashboards a build creates, and the maker's decisions on it.
+// dashboard-create-journal.js - the workspace record of the plain dashboards a build creates, and the maker's decisions on it.
 //
 // One file per environment, app and solution (the same key as dashboard-creation-records.js), written before a create is sent:
 //   dashboard-publication.<sha256 of [environment fingerprint, app, solution]>.json
@@ -20,7 +20,7 @@
 //     byte, and no plain dashboard of that solution is created, adopted, published or added until the maker sets it aside
 //     (`relinquish:dashboard-record:<sha256 of its bytes>`);
 //   - every change is one compare-and-swap under the record's lease (record-lease.js): read, compare the WHOLE entry this run holds (decision
-//     included), write atomically, read back. Anything else — a different entry, a failed or unverifiable write, a file over BOUND — answers
+//     included), write atomically, read back. Anything else - a different entry, a failed or unverifiable write, a file over BOUND - answers
 //     not-ok and the caller revokes its authority for the rest of the invocation; `uncertain` says the file may hold the old OR the new entry;
 //   - nothing is ever evicted: a write that would cross BOUND is refused, so the create it would have guarded is not sent.
 // Every writer runs inside the build lease of the app (app-operation-lease.js withAppBuildLease), which a decision invocation takes too.
@@ -37,7 +37,7 @@ const { withRecordLease } = require('./record-lease.js');
 
 const PREFIX = 'dashboard-publication.';
 const SCHEMA = 2;
-// 256 KiB: an entry is ~450 bytes and a veto ~90, so ~500 open entries or ~2,800 vetoes — far beyond any spec — and a quarter of what the shared
+// 256 KiB: an entry is ~450 bytes and a veto ~90, so ~500 open entries or ~2,800 vetoes - far beyond any spec - and a quarter of what the shared
 // record reader accepts (dashboard-creation-records.js MAX_BYTES).
 const BOUND = 256 * 1024;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -267,8 +267,8 @@ function admits(entry, action) {
 }
 
 // Records one decision and sends nothing. Runs inside the app's build lease (the caller's), on the one record of the environment, app and solution
-// of THIS invocation — its file name recomputed here, never taken from the key — so a key can touch no other app's or environment's record.
-// Answers { ok, message } — ok false on any refusal.
+// of THIS invocation - its file name recomputed here, never taken from the key - so a key can touch no other app's or environment's record.
+// Answers { ok, message } - ok false on any refusal.
 function applyDashboardDecision({ workspaceDir, environment, appUniqueName, solutionUniqueName, leaseOk = () => false, recordLease } = {}, key) {
   const refuse = (why) => ({ ok: false, message: `--authorize ${key.token} was not used: ${why}. Nothing was recorded or sent.` });
   const unsure = (why) => ({ ok: false, message: `--authorize ${key.token} may or may not have been recorded (${why}). No service writes were made; run the build again without the key to see where it stands.` });
@@ -296,7 +296,7 @@ function applyDashboardDecision({ workspaceDir, environment, appUniqueName, solu
     } catch (e) {
       return unsure((e && e.message) || e);
     }
-    return { ok: true, message: `Set the unreadable record aside as ${aside}, unchanged. Every protection it held — its dashboards, the ids given up in it and any create or publish an earlier build sent — no longer applies: a later build may create those dashboards again.${EARLIER} Nothing was sent; run the build again.` };
+    return { ok: true, message: `Set the unreadable record aside as ${aside}, unchanged. Every protection it held \u2014 its dashboards, the ids given up in it and any create or publish an earlier build sent \u2014 no longer applies: a later build may create those dashboards again.${EARLIER} Nothing was sent; run the build again.` };
   }
   const journal = file && openDashboardJournal({ workspaceDir, environment, appUniqueName, solutionUniqueName, leaseOk, recordLease });
   const entry = journal && journal.entries().find((e) => e.id === key.id || e.reported === key.id);

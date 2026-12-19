@@ -5,7 +5,7 @@
 //               code NAMES of it, followed through the requires (read-reach.js): the read steps (engine/read), the feature helpers
 //               they call (engine/features), the theme capture (gates/theme-read.js, features/app/app-theme.js's download half) —
 //               not the write halves of the same modules (the theme membership work, the app-components writes);
-//   the SDK     the vendored SDK core (scripts/vendor/cds-maker-sdk.v2.core.cjs, one minified line), from the members the read
+//   the SDK     the vendored SDK core (scripts/vendor/cds-maker-sdk.core.cjs, one minified line), from the members the read
 //               facade exposes (read-only-session.js READ_MODEL_APP_SURFACE and THEMED_READ_SURFACE): queryRecords, getSolution,
 //               getAppTheme, fetchEntityMetadata, and fetchArtifact/fetchArtifactList for the artifact types the engine names —
 //               found by the SDK's own wiring of each member (FACADE_WIRING), then every top-level declaration those reach.
@@ -27,7 +27,7 @@ const { reachedRanges } = require('./read-reach.js');
 
 const PLUGIN = path.join(PLUGIN_ROOT);
 const ENGINE = path.join(PLUGIN_ROOT, 'engine');
-const SDK_CORE = path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 const ENGINE_ENTRIES = Object.freeze(['operations/app-read.js', 'gates/session-root.js', 'gates/theme-read.js']);
 // A literal is a candidate request path when its leading text is a resource path: an optional '/', a name, then '(' '/' '?' or
 // the end — and it is not a file path (an extension) or prose (a space before the query).

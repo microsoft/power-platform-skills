@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { recordDownload, hostAnswering, runInNode, stagedBytes } = require('./helpers/app-read-replay.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 
 let recorded = null;
 const recording = async () => (recorded ||= await recordDownload({ root: makeTempDir('app-read-fault-commit-'), guessedPage: false }));
@@ -91,3 +91,26 @@ for (const diagnostics of ['safe', 'full']) {
     assert.deepEqual(answer.error.publication, { state: 'published', baseline: 'written' });
   });
 }
+
+// A failure the operation answers after its commit is settled with the publication's facts, and its `outcome` is read for that in
+// one look: a getter that throws there is the embedding run's reading's failure (REDACTOR_CONTRACT under full diagnostics), not a
+// throw outside the operation.
+test('a failure answered after the commit whose outcome cannot be read is the reading\'s failure (full)', async () => {
+  const { sent, app } = await recording();
+  const answering = hostAnswering(sent);
+  const op = Object.values(OPERATIONS).find((candidate) => candidate.id === 'app.read');
+  const original = op.run;
+  op.run = async function failingAfterCommit(context) {
+    await original.call(this, context);
+    const made = context.failure(context.CODES.OPERATION_FAILED, 'failed after the commit');
+    const [key] = Object.getOwnPropertySymbols(made);
+    Object.defineProperty(made[key], 'outcome', { enumerable: true, get() { throw new Error('the outcome cannot be read'); } });
+    return made;
+  };
+  try {
+    await assert.rejects(runInNode(answering, app, { diagnostics: 'full' }), (error) => error.code === 'REDACTOR_CONTRACT');
+    assert.ok(stagedBytes(answering.host).spec, 'the commit was made');
+  } finally {
+    op.run = original;
+  }
+});

@@ -1310,6 +1310,32 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   (`GENPAGE_TURN_ID_REUSED`); a changed edit needs a new id once the old one's outcome is known. `GENPAGE_APP_PUBLISH_UNPROVEN`
   under a turn means the placement is not finished: run the same command again with the same turn id. Never delete the marker
   or the turn record, or drop the turn id, to get past an error. A retry from another folder or machine is not supported.
+
+  **Refused under an earlier page compiler.** Exit 1, `GENPAGE_TURN_STATE_INCOMPLETE`, and `error` starts with
+  `the record of turn <turn-id> is not a complete turn record (it was bound when an earlier build of the SDK core compiled
+  pages, and this build does not compile them the same way)` with returned turn ID matching submitted ID.
+  Follow other refusals. This retry did not resend the edit; earlier/competing runs may have written.
+  `"outcome": "nothing"`: this retry only; override generic retry. Never resend, replace the turn ID,
+  or change, move or delete the record or marker.
+  Inspect automatically with refused `--env` and `--app-id`; no app/original-folder writes.
+  1. Read `operation` and `pageId` from `<app-dir>/.maker-workspace/turns/<turn-id>.json`: GUID only; unreadable means unknown target.
+     Read `.<complete code-file basename>.genpage-base.json` beside source, if present.
+  2. Before listing, require a private Node temp root resolving outside both trees; otherwise skip and report.
+     Environment: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>'`.
+     With app, published: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>' --app-id '<app-id>'`.
+     Saved: `node "${PLUGIN_ROOT}/scripts/genpage.js" list --env '<org-url>' --app-id '<app-id>' --include-unpublished`.
+  3. If environment-listed, create a fresh temp folder (`mkdtemp`). Verify before downloading: the created
+     folder is private (including inherited Windows permissions) and resolves outside both trees; otherwise skip download
+     and report why. Download there: `node "${PLUGIN_ROOT}/scripts/genpage.js" download --env '<org-url>' --page-id '<page-id>' --output-directory '<inspect-dir>'`.
+     Compare `page.tsx` with local source (ignore leading BOM, line endings, trailing blank lines).
+
+  Report environment presence, published/saved navigation, saved-source match separately; unknown if unread.
+  Navigation needs an app. Name download folder; disclose SDK scratch. Absence or matching source alone settles nothing.
+  Not checked: authorship, settings, bindings, published content, running compile, solution membership. No compiler refresh.
+  If downloaded, in saved navigation and old outcome is resolved, ask "Review a new edit from the saved page"
+  or "Leave it unchanged". Only on consent to review, follow `edit-flow.md` Phase 2 from fresh base/new folder with
+  normal review and shared-page safeguards. Otherwise "Check again" or "Leave it unchanged".
+  **Unattended:** report and stop; no approval assumed.
 - **`pages-locked`** or **`build-locked`** (exit 1, nothing written) from `add-to-app`, `remove-from-app` or `genpage-upload.js --app-id`: a build or
   another edit of the same app is running from that folder. Wait for it and run again; pass `--app-dir '<folder>'` when the
   command is not run from the app's build folder. The lock covers one machine and one folder only.

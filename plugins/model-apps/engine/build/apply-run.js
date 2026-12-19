@@ -14,6 +14,16 @@ const { makeThrottleBudget } = require('../transport/throttle-budget.js');
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { engineInput, engineBootstrap, settleNet } = require('./host-select.js');
 const { ENGINE_MADE } = require('./apply-deps.js');
+const { forwardedHeaders } = require('./privilege-map.js');
+
+// The answer of a refused grant admission: the command line prints `payload` and exits 1, as it does an identity refusal. `admission`
+// carries the refusal itself (with the brand its caller minted), never printed, so the native operation can tell this refusal (which
+// sent only reads and wrote nothing a later run trusts) from every other failure by identity.
+const admissionRefused = (refusal) => ({
+  ok: false,
+  payload: { ok: false, code: refusal.code, error: refusal.message },
+  admission: refusal,
+});
 
 // What the run takes of its ports: every method of `files` and `environment` bound to its port, except the build and its preflight
 // read, which are held as the host gave them: the build's dependencies and the changed-only flow are handed those very functions, as
@@ -41,11 +51,28 @@ async function runApplyCommand(input, ports) {
   const signing = tokens ? Object.freeze({ tokens }) : undefined;
   const { buildModelApp, discoverOpDiffState } = environment;
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
-  // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(…)`
+  // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(...)`
   // read the writer before it evaluated its argument.
   const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
-  const engineEntry = environment.openEntry();
+  // It is opened with what its admission reads and decides over - THIS invocation's GET-only reader and caller, the maker's approval keys
+  // and the environment this apply writes to - and admits over nothing else (entry-pair.js createEngineEntry). The reader and caller are
+  // made below, before the admission is asked; they are called only from it.
+  const engineEntry = environment.openEntry({
+    environment: env,
+    // The only caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request.
+    read: (apiPath, options) => { const headers = forwardedHeaders(apiPath, options); return dataverseRead(env, 'GET', apiPath, null, headers ? { extraHeaders: headers } : {}); },
+    callerId: async () => { const who = await boot.bootstrap.whoAmI(); return who && who.data ? who.data.UserId : undefined; },
+    approved: opts.authorizedRoleGrants || new Set(),
+  });
+  // The writer's ports and default makers this invocation will use, as far as the spec and the options show them now, checked before
+  // the sign-in check, the first read or request, the journal or the snapshot's invalidation (engine/build/entry-pair.js check): a host
+  // that left one out is refused by name (PORT_MISSING, never retried). The pair takes them here, once, and its runs use what was taken.
+  // What the start cannot show (the binding store's members, which the apply's own opener asks for; a composition with no check of its
+  // own) is refused where it is called, as before. Either refusal is earlier than the first request, not proof that nothing changed:
+  // the run is already inside the host's lease. A changed-only apply is not checked here: it may end in a no-op that never calls the
+  // writer, and the build checks what it calls itself when it runs.
+  if (!changedOnly && typeof engineEntry.check === 'function') engineEntry.check(spec, opts);
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
   // apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
   const transport = signing ? environment.transport(env, signing) : environment.transport(env);
@@ -53,15 +80,15 @@ async function runApplyCommand(input, ports) {
   const dataverseRead = (u, method, apiPath, body, options) => environment.dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = engineBootstrap(dataverseRequest, () => environment.readProvisionedLanguages(env, dataverseRead));
   // #455: the App, Form and Dashboard adapters bake the authoring LCID in at CONSTRUCTION, so it has to be resolved before the SDK
-  // exists — which is why this reads over the transport hatch rather than through `provision.queryRecords`. Resolving here also means
+  // exists - which is why this reads over the transport hatch rather than through `provision.queryRecords`. Resolving here also means
   // the provisioned-language halt fires once, before anything is constructed or written.
   //
   // Resolution never guesses: an organization language it cannot read, or a missing value, stops the build before anything is written
   // (LANGUAGE_UNRESOLVED; no 1033 default), and only a failed probe is best-effort (it skips the check). It is deliberately NOT
-  // best-effort in one direction — an EXPLICIT `--language-code` / spec `languageCode` that the organization has not provisioned halts
+  // best-effort in one direction - an EXPLICIT `--language-code` / spec `languageCode` that the organization has not provisioned halts
   // here (#456), before the SDK is constructed and before any label is written: Dataverse would otherwise accept some labels under the
   // wrong language and reject others mid-build, phases away from the flag that caused it.
-  // AB#6686427 — prove the ambient Azure CLI identity can reach this org BEFORE anything else on an apply. Everything below (the
+  // AB#6686427 - prove the ambient Azure CLI identity can reach this org BEFORE anything else on an apply. Everything below (the
   // language read, the destructive-apply safety probe, every phase) authenticates through that identity, and when it is wrong they each
   // fail in their own vocabulary, none of which names the actual cause. An INCONCLUSIVE verdict never blocks; see preflightAuth.
   {
@@ -71,9 +98,9 @@ async function runApplyCommand(input, ports) {
     // genuine PARTIAL failure and summarises it as a COUNT, which would replace a message written to tell the operator which identity
     // to sign in as (the download command reports the identical failure the same way).
     if (!auth.ok && !auth.inconclusive) return { ok: false, payload: { ok: false, error: auth.error } };
-    if (auth.inconclusive) report(() => `⚠ ${auth.error}\n`);
+    if (auth.inconclusive) report(() => `\u26a0 ${auth.error}\n`);
   }
-  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `⚠ ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
+  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `\u26a0 ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the provisioned-languages probe: a
   // disagreement between the two would label columns in one language and FormXML / sitemap titles in another.
   opts.preResolvedLanguageCode = authoringLanguageCode;
@@ -91,24 +118,82 @@ async function runApplyCommand(input, ports) {
   // journal or any shortcut: a dirty, malformed or orphaned pair stops an apply with WORKSPACE_LEGACY_CONFIGURATION_COPY (nothing sent,
   // the files kept as they are); a proven-clean pair changes nothing.
   await files.assertLegacyConfigurationCopiesClean(workspaceDir);
-  // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does — relative to the
-  // app folder (opts.appDir) — confined to it.
+  // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does - relative to the
+  // app folder (opts.appDir) - confined to it.
   const appDirAbs = files.resolvePath(() => opts.appDir || '.');
   const readContent = files.confinedReader(appDirAbs);
   // The environment and app a baseline must describe to count.
   const baselineIdentity = { environment: environment.dataverseOrigin(env), appUniqueName: environment.appUniqueName(spec) };
   // The run's budget for waiting out a throttled service (../transport/throttle-budget.js), made before anything that sends so that
   // every layer draws from the one: the HTTP client the SDK is made over, the page backend and the build's own retry loop
-  // (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
-  const throttle = makeThrottleBudget({ warn: (m) => report(() => `⚠ ${m}\n`) });
+  // (`deps.throttle`). A wait of more than a few seconds is announced on stderr - stdout carries the JSON result.
+  const throttle = makeThrottleBudget({ warn: (m) => report(() => `\u26a0 ${m}\n`) });
   const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}) });
+  // Grant admission (./grant-admission.js): every privilege this build would grant on a table it cannot show it created in THIS
+  // invocation needs the maker's exact `--authorize grant:role:...` key. It is decided here, before the workspace is opened or upgraded
+  // (environment.make), before the journal, the baseline, the snapshot or any write, from GET requests alone: discovery is handed a
+  // read and nothing else, so a refusal leaves Dataverse and every file a later run trusts as they were. A refusal is answered here, on
+  // every branch; no branch keeps it and goes on.
+  //   Which runs are admitted is decided by what the WRITER will execute. A plain or protected (managed) apply passes its own phases: the
+  // full list is admitted, and anything else (exactly the data stage, or a partial list the build refuses before its writer) is not. The
+  // ordinary changed-only flow decides no-op, pages-only or full from its snapshot, so it is CLASSIFIED first, read-only (changed-only/
+  // flow.js classifyChangedOnlyHeld: the same content hashes, snapshot, markers, teardowns, live identity and overrides it executes on), and
+  // only a full build - which drops the phases it was handed - is admitted. The classification is handed to the flow, which stops rather
+  // than switch branches when anything it was decided on has moved. A spec that declares no grant is not classified and runs as before.
+  const { declaresGrants, admittedBuild } = require('../support/stages.js');
+  let classified = null;
+  let observed = null;
+  if (declaresGrants(spec) && changedOnly && !engineIn.managed) {
+    // An invalid spec builds nothing (it is refused below, as before), so it is neither classified nor admitted.
+    if (environment.validateForBuild(spec, opts).ok) {
+      // The live identity the classification decides on, read as the flow reads it (changed-only/flow.js resolveLiveIdentity) but over the
+      // GET-only transport, before any client exists: the cached WhoAmI and the SDK's own app lookup, sent as the SDK sends it, e.g.
+      //   appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_app%27&$top=1
+      // An answer that is not a 200 with a `value` array throws, which resolveLiveIdentity records as `appIdKnown: false` - a lookup that
+      // did not answer is not a proven absence.
+      const appLookup = Object.freeze({
+        queryRecords: async (entity, { select, filter, top }) => {
+          if (entity !== 'appmodule') throw new Error(`the classification reads only the app lookup, not ${entity}`);
+          const answer = await dataverseRead(env, 'GET', `appmodules?$select=${select.join(',')}&$filter=${encodeURIComponent(filter).replace(/'/g, '%27')}&$top=${top}`, null, {});
+          if (!answer || answer.status !== 200 || !answer.data || !Array.isArray(answer.data.value)) throw new Error('the app lookup did not answer');
+          return answer.data.value;
+        },
+      });
+      classified = await environment.runChangedOnlyApply({
+        spec, opts, classifyOnly: true,
+        deps: {
+          warn: (m) => report(() => `\u26a0 ${m}\n`),
+          readContent,
+          resolveLiveIdentity: () => environment.resolveLiveIdentity({ sdk: appLookup, envUrl: env, appUniqueName: environment.appUniqueName(spec), whoAmI: engineIn.bootstrap.whoAmI }),
+        },
+      });
+    }
+  } else if (declaresGrants(spec) && changedOnly) {
+    // The protected branch builds in full with its own phases and decides nothing from the snapshot; what it observed there fences the
+    // invalidation it makes before it builds (below), inside the store's own operation.
+    observed = await environment.runChangedOnlyApply({ spec, opts, classifyOnly: true, managed: true, deps: { warn: (m) => report(() => `\u26a0 ${m}\n`) } });
+  }
+  // A snapshot file the run could not read when it first looked is refused here, on both branches, before admission and anything behind
+  // it: what it says the last apply did is unknown, so no decision, claim or invalidation may rest on it.
+  if ((classified || observed || {}).observedState === 'unreadable') return admissionRefused({ code: 'changed-only-snapshot-unreadable', message: `${require('./grant-admission.js').GUARD_HEADLINE}\nThe changed-only snapshot file in this workspace could not be read, so this run cannot tell what the last apply changed. Delete it to re-baseline, then re-run.`, brand: input.admissionBrand });
+  const admitted = changedOnly && !engineIn.managed ? !!classified && classified.decision === 'full' : admittedBuild(spec, opts.phases);
+  // Admission is loaded only for a build that grants, so one that grants nothing loads exactly the modules it always did.
+  if (admitted) {
+    // Through this invocation's own entry pair (engine/build/entry-pair.js admit): the decision stays in the pair's private record, and
+    // the build is handed only a handle its run resolves, so a decision cannot reach another invocation's build or this one's from
+    // elsewhere. A host entry with no admission cannot run a build that grants.
+    if (typeof engineEntry.admit !== 'function') throw new TypeError('the build was not run: this host\'s build entry cannot admit the grants this apply makes');
+    const answer = await engineEntry.admit(spec, { brand: input.admissionBrand });
+    if (!answer.handle) return admissionRefused(answer.refusal);
+    opts.grantAdmission = answer.handle;
+  }
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
   const net = settleNet(built, { report: (line) => report(() => line) });
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
-  if (folderNote) report(() => `⚠ ${folderNote}\n`);
+  if (folderNote) report(() => `\u26a0 ${folderNote}\n`);
   let r;
   try {
     // Durable build journal (apply runs only): a per-run record of steps + where a run halted, written to
@@ -118,7 +203,7 @@ async function runApplyCommand(input, ports) {
     // Surface the live-progress files so a long build is observable even if this process's stdout is buffered by the launching
     // shell: `build-status.json` holds the current step; `build-log.jsonl` is the full trace.
     if (journal && journal.statusPath) {
-      report(() => `▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
+      report(() => `\u25b8 live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
     }
     // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which replaces it on success; a missing
     // or mismatched one just means the spec wins and the build says so. Only what the build reads of it is held.
@@ -127,7 +212,7 @@ async function runApplyCommand(input, ports) {
     // successfully. Constructed here (not in the build) so the core stays free of SDK-reader wiring and fully injectable for tests.
     const deps = {
       log: (m) => report(() => m + '\n'),
-      warn: (m) => report(() => `⚠ ${m}\n`),
+      warn: (m) => report(() => `\u26a0 ${m}\n`),
       sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
       ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
@@ -137,8 +222,8 @@ async function runApplyCommand(input, ports) {
       // are present, and omitting them once degraded silently, so `--apply --verify` reported a clean PASS having never checked what
       // any persona's role grants. The reader takes its privilege read off the SDK, so there is nothing left to forget.
       verify: async (s, verifyOpts) => {
-        // The page reads go through a backend of their own, in a throwaway workspace — not the app folder's `.maker-workspace`, which
-        // would be left holding a copy of every page read — removed as soon as this verify ends.
+        // The page reads go through a backend of their own, in a throwaway workspace - not the app folder's `.maker-workspace`, which
+        // would be left holding a copy of every page read - removed as soon as this verify ends.
         const genpage = environment.makeGenpageSdk(env, { throttle, ...transport });
         try {
           return await environment.verifySpec(s, environment.inlineVerifyReader(made, s, { genpage, workspaceDir }), verifyOpts);
@@ -155,7 +240,7 @@ async function runApplyCommand(input, ports) {
       provisionedLanguages: () => environment.readProvisionedLanguages(env, dataverseRead),
       // The socket the pages phase's own page backend sends on.
       transport,
-      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(() => `⚠ ${w}\n`); },
+      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(() => `\u26a0 ${w}\n`); },
         verifyOver: (s, lease, genpage, verifyOpts, { isolateOnly, ...readers }) => environment.verifySpec(s, isolateOnly(environment.inlineVerifyReader(lease, s, { genpage, workspaceDir, ...readers })), verifyOpts) }),
     };
     // Protected configuration in play (the managed-create gate exists) takes no changed-only shortcut: its debt sweep, its
@@ -173,6 +258,7 @@ async function runApplyCommand(input, ports) {
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await environment.runChangedOnlyApply({
         spec, opts,
+        ...(classified ? { classified } : {}),
         deps: {
           ...deps,
           buildModelApp,
@@ -191,12 +277,17 @@ async function runApplyCommand(input, ports) {
       // `--stage data --apply`) mutates the app outside the changed-only flow, so a stale eligible snapshot would otherwise describe
       // pre-apply state.
       //
-      // FAIL CLOSED (#587 item 3): "the snapshot could not be invalidated" is not cosmetic — the snapshot is exactly what a later
+      // FAIL CLOSED (#587 item 3): "the snapshot could not be invalidated" is not cosmetic - the snapshot is exactly what a later
       // `--changed-only` run trusts to decide what it may SKIP. If a full apply mutates the environment while an ELIGIBLE snapshot
       // survives (lease contention from a concurrent run, an unwritable workspace), that later run certifies pre-apply state and can
       // skip work this apply just made necessary.
-      files.invalidateSnapshot(workspaceDir);
-      if (changedOnly) deps.log(`▸ changed-only: FULL — ${files.protectedConfigurationFull()}`);
+      //
+      // A protected changed-only apply of a spec that grants observed the snapshot before admission (above) as absent, readable with its
+      // generation, or unreadable, and invalidates only that state, compared inside the store's own operation (`expectObserved`). A
+      // snapshot that moved since, or one this run could not read when it looked, stops it here, before it builds.
+      if (observed) files.invalidateSnapshot(workspaceDir, { expectObserved: { state: observed.observedState, generation: observed.observedGeneration } });
+      else files.invalidateSnapshot(workspaceDir);
+      if (changedOnly) deps.log(`\u25b8 changed-only: FULL \u2014 ${files.protectedConfigurationFull()}`);
       r = await buildModelApp(spec, opts, deps);
       if (changedOnly && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: files.protectedConfigurationFull() } };
     }

@@ -12,7 +12,7 @@
 // no decision. (The checks this replaces read the claim and the value row at each call; nothing changes either between
 // the factory call and the run.)
 //
-// The rules are made over a host (createConfigurationValueEntrance), whose one member is taken when the instance is made — the
+// The rules are made over a host (createConfigurationValueEntrance), whose one member is taken when the instance is made - the
 // moment the module took it when it loaded:
 //   bindings   the configuration create bindings module, held whole: createSetClassifier is read off it at each call, so the
 //              classifier is always that module's current export

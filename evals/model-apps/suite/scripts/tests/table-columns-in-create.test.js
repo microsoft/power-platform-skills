@@ -15,10 +15,46 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeRunner, provisionDataModel, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+let { makeRunner, provisionDataModel, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { hash } = require('./helpers/read-probe.js');
+// A stop on an uncertain create is marked on the error or one of its causes, so nothing resends that create in this run.
+let { causeChain, lostWriteStopped } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+const stoppedMarked = (error) => causeChain(error).some(lostWriteStopped);
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
+
+// --- decision controls -----------------------------------------------------------------------------------------------------------------------------------
+// The phase is driven here directly, over an SDK of the bundle and a fake, so it holds no write permission (engine/transport/write-outcome.js):
+// only a stock apply composition mints one, and without it every failed change set is settled by reading its columns by key. A test that pins
+// what the build decides once it MAY create the columns one at a time is a decision control: its body runs over the authorized graph
+// (helpers/authorized-decision-graph.js), a fresh copy of the plugin in which only that verdict says yes. Every other test runs over the plugin as
+// it is. That the stock routes do fall back is shown through them (metadata-create-settlement.test.js, "through each stock apply root").
+const { authorizedDecisionGraph } = require('./helpers/authorized-decision-graph.js');
+const GRAPH = authorizedDecisionGraph();
+const ownModule = (...rel) => path.join(path.resolve(PLUGIN_ROOT), ...rel);
+async function authorized(body) {
+  const normal = { makeRunner, provisionDataModel, BuildHalt, causeChain, lostWriteStopped };
+  return GRAPH.run(async (load) => {
+    ({ makeRunner, provisionDataModel, BuildHalt } = load(ownModule('scripts', 'host', 'entity-provision.js')));
+    ({ causeChain, lostWriteStopped } = load(ownModule('engine', 'transport', 'write-outcome.js')));
+    try {
+      return await body();
+    } finally {
+      ({ makeRunner, provisionDataModel, BuildHalt, causeChain, lostWriteStopped } = normal);
+    }
+  });
+}
+const decision = (name, ...rest) => { const body = rest.pop(); return test(name, ...rest, (...args) => authorized(() => body(...args))); };
+// A decision control pins what the phase decides once it MAY fall back, so a phase that stops instead - its columns settled by key - is that
+// decision failing: an assertion, in the phase's own words. Anything else it throws is thrown as it came.
+const completes = async (running, what = 'the phase') => {
+  try {
+    return await running;
+  } catch (err) {
+    if (err && err.name === 'BuildHalt') assert.fail(`${what} runs to its end, but stopped: ${err.message}`);
+    throw err;
+  }
+};
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
@@ -109,6 +145,12 @@ const parseChangeSet = (text) => {
     return { contentId: /^Content-ID:\s*(\S+)/im.exec(mime)[1], method, path: decodeURIComponent(url.replace(API, '')), headers, body: payload ? JSON.parse(payload) : undefined };
   });
 };
+// The account of a request's sends the plugin's HTTP client keeps on the answer it gives (http-client.js HTTP_SEND_HISTORY): here one send,
+// none of it in doubt. Only the plugin's own client tells the session that account (send-hooks.js told), so a refusal the fake answers as a
+// host's client, with this account or without, gives no fallback: its columns are read by key. The tests of the fallback send through the
+// plugin's own client over the fake (provisionOver's `own`).
+const { HTTP_SEND_HISTORY } = require('../../../../../plugins/model-apps/engine/transport/http-client.js');
+const oneSend = (answer) => Object.defineProperty(answer, HTTP_SEND_HISTORY, { value: { sends: 1, earlierAmbiguous: false }, enumerable: false });
 // The envelope's Content-Type, which declares that boundary. The SDK reads no part of a change-set answer without it (a reply that
 // declares no boundary is never read), and Dataverse always sends it.
 const CHANGE_SET_HEADERS = Object.freeze({ 'content-type': 'multipart/mixed; boundary=batchresponse_x' });
@@ -165,6 +207,7 @@ function fakeDataverse({
   let levelReadCount = 0;
   let columnListReadCount = 0;
   let identityReadCount = 0;
+  let keyedReadCount = 0;
   const reply = (status, body, headers = {}) => ({ status, headers, body });
   const refuse = (path, response) => { refusals.push({ path, message: response.body && response.body.error && response.body.error.message }); return response; };
   const created = (location) => reply(204, null, { 'odata-entityid': `${API}/${location}` });
@@ -278,6 +321,25 @@ function fakeDataverse({
         const t = tableAt(m[1]);
         const column = t && columnAt(t, m[2]);
         return column ? reply(200, { LogicalName: column.row.LogicalName, AttributeType: 'String', MetadataId: column.row.MetadataId }) : reply(404, { error: { message: `no table or column ${m[1]} / ${m[2]}` } });
+      }
+      // The read of one column by its key after a create whose answer was uncertain (lost-table-read-back.js), and a text column's own cast,
+      // which states whether it numbers itself. The type name is the platform's: StringAttributeMetadata -> StringType.
+      if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\(LogicalName='([^']+)'\)\?\$select=MetadataId,LogicalName,SchemaName,AttributeTypeName(?:,SourceType)?$/.exec(p))) {
+        keyedReadCount += 1;
+        const t = tables.get(m[1]);
+        const column = t && t.columns.get(m[2]);
+        const typeName = column && `${String(column.body['@odata.type'] || '').replace(/^Microsoft\.Dynamics\.CRM\./, '').replace(/AttributeMetadata$/, '')}Type`;
+        return column ? reply(200, { MetadataId: column.row.MetadataId, LogicalName: column.row.LogicalName, SchemaName: column.body.SchemaName, AttributeTypeName: { Value: typeName }, SourceType: 0 }) : reply(404, { error: { message: `no column ${m[2]}` } });
+      }
+      // A column's own typed cast, with the fields its create stated (an auto-number format not stated is null). A cast that is not the
+      // column's type reads as missing, as on the platform.
+      if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\(LogicalName='([^']+)'\)\/(Microsoft\.Dynamics\.CRM\.\w+AttributeMetadata)\?\$select=MetadataId,?([\w,]*)(&\$expand=OptionSet\(\$select=IsGlobal\))?$/.exec(p))) {
+        const t = tables.get(m[1]);
+        const column = t && t.columns.get(m[2]);
+        if (!column || column.body['@odata.type'] !== m[3]) return reply(404, { error: { message: `no column ${m[2]} of that type` } });
+        const fields = Object.fromEntries(m[4].split(',').filter(Boolean).map((f) => [f, column.body[f] === undefined ? null : column.body[f]]));
+        // A choice's or a yes / no column's option set, expanded: its own unless the create bound a global one.
+        return reply(200, { MetadataId: column.row.MetadataId, ...fields, ...(m[5] ? { OptionSet: { IsGlobal: !!column.body['GlobalOptionSet@odata.bind'] } } : {}) });
       }
       // The two reads of the SDK's updateColumn: the column's id and type by name, then its whole typed definition by id.
       if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\(LogicalName='([^']+)'\)\?\$select=MetadataId,AttributeType$/.exec(p))) {
@@ -451,7 +513,7 @@ function fakeDataverse({
       return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))), { ...CHANGE_SET_HEADERS });
     };
   }
-  return { httpClient, log, refusals, tables, attributeReadCount: () => attributeReadCount, lengthReadCount: () => lengthReadCount, identityReadCount: () => identityReadCount, levelReadCount: () => levelReadCount };
+  return { httpClient, log, refusals, tables, attributeReadCount: () => attributeReadCount, lengthReadCount: () => lengthReadCount, identityReadCount: () => identityReadCount, levelReadCount: () => levelReadCount, keyedReadCount: () => keyedReadCount };
 }
 
 // What another maker does while the build waits to retry: deletes a table and makes it again. The same logical names then answer for a
@@ -478,9 +540,11 @@ async function realSdk(httpClient, { solutionUniqueName, bundle = BUNDLE } = {})
 const HONOURING = { keepsAskedLength: true };
 const OVERRIDING = {};
 
-async function provisionOver(spec, { dataverse = {}, sdkOptions = {}, capture = false, ...options } = {}) {
+// `own` sends through the plugin's own HTTP client over the fake (throughAzHttpClient), as the command line does; otherwise the fake is
+// the SDK's client itself, as a host's would be.
+async function provisionOver(spec, { dataverse = {}, sdkOptions = {}, capture = false, own = false, ...options } = {}) {
   const dv = fakeDataverse(dataverse);
-  const sdk = await realSdk(dv.httpClient, sdkOptions);
+  const sdk = await realSdk(own ? throughAzHttpClient(dv).httpClient : dv.httpClient, sdkOptions);
   const events = [];
   const warnings = [];
   const runner = makeRunner({ emit: (event) => events.push(event), total: 99 });
@@ -707,11 +771,11 @@ test('a table that already exists, an SDK without createColumns, or inlineColumn
 // --- when the change set cannot be trusted, the per-column path takes over -------------------------------
 
 // A change set the platform refuses is rolled back as a whole, so nothing was created and the build goes on as it always did: one
-// request per column. It costs one refused request and a warning that says why.
-test('a change set the platform refuses creates nothing — the build falls back to one request per column and still completes, with a warning that says why', async () => {
+// request per column. It costs one refused request and a warning that says why. That fallback is the plugin's own HTTP client's.
+decision('a change set the platform refuses creates nothing — the build falls back to one request per column and still completes, with a warning that says why', async () => {
   const refuse = () => ({ status: 400, headers: {}, body: '{"error":{"code":"0x80048d19","message":"The attribute metadata is not valid for this table"}}' });
   const before = await provisionOver(ticketSpec(), { inlineColumns: false });
-  const after = await provisionOver(ticketSpec(), { dataverse: { batchFails: refuse } });
+  const after = await completes(provisionOver(ticketSpec(), { own: true, dataverse: { batchFails: refuse } }));
   assert.deepStrictEqual(after.result, before.result, 'the same data model');
   assert.deepStrictEqual(after.events, before.events, 'and the same steps');
   assert.deepStrictEqual(tablePosts(after).map((r) => r.body), tablePosts(before).map((r) => r.body), 'the tables are created as ever, once each');
@@ -722,40 +786,58 @@ test('a change set the platform refuses creates nothing — the build falls back
   assert.match(after.warnings[0], new RegExp(`^could not create the ${ORDINARY.length} ordinary column\\(s\\) of table new_ticket in one request \\(HTTP 400: The attribute metadata is not valid for this table\\) — creating them one by one$`));
 });
 
+// The same call over the plugin as it is: driven directly, the phase holds no write permission, so the same refusal through the plugin's own
+// client is settled by key - each column read by its key, none found, the build stopped - and no column is created on its own.
+test('a change set the platform refuses, in a phase driven directly with no write permission, is read by key: no column is created on its own', async () => {
+  const refuse = () => ({ status: 400, headers: {}, body: '{"error":{"code":"0x80048d19","message":"The attribute metadata is not valid for this table"}}' });
+  const spec = oneTable([{ schemaName: 'new_a', type: 'Text' }, { schemaName: 'new_b', type: 'Text' }]);
+  const after = await provisionOver(spec, { own: true, capture: true, dataverse: { batchFails: refuse } });
+  assert.strictEqual(batchPosts(after).length, 1, 'the change set is sent once');
+  assert.ok(after.error && stoppedMarked(after.error), 'the build stops, marked');
+  assert.deepStrictEqual(columnPosts(after), [], 'no column was sent on its own');
+  assert.ok(after.dv.keyedReadCount() > 0, 'its columns were read by key');
+  assert.ok(!after.warnings.some((w) => /creating them one by one/.test(w)), 'no fallback is said');
+});
+
 // The platform refusing to START a change set (HTTP 429) is not a defect of the request — the table's customization lock is held, or a
 // service protection limit was reached — so the warning says the table was throttled instead of "could not create".
 const TABLE_LOCKED_BODY = '{"error":{"code":"0x80072322","message":"Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment."}}';
 const LOCKED_REASON = 'HTTP 429: Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment.';
 
-test('a change set refused because the table is locked (HTTP 429) falls back to one request per column, each of which retries its own 429s — with a warning that says the table was throttled, not that the request failed', async () => {
-  const locked = () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY });
-  const spec = oneTable([{ schemaName: 'new_a', type: 'Text' }, { schemaName: 'new_b', type: 'Text' }]);
-  const before = await provisionOver(spec, { inlineColumns: false });
-  const after = await provisionOver(spec, { dataverse: { batchFails: locked } });
-  assert.strictEqual(batchPosts(after).length, 1, 'a transport that does not retry sends the change set once (the plugin\'s HTTP client sends it again: see below)');
-  assert.deepStrictEqual(after.result, before.result);
-  assert.deepStrictEqual(after.events, before.events);
-  assert.deepStrictEqual(after.warnings, [`table new_ticket was throttled (${LOCKED_REASON}), so its 2 ordinary column(s) are created one by one instead of in one request`]);
+// A host's transport that does not retry gives the session no account of the change set's sends it can take, even one it puts on its answer,
+// so an earlier send may have run and there is no fallback: the columns are read by key, the build goes on when every one is found as
+// declared, and otherwise it stops without creating any of them on its own. (The plugin's own client: see the tests through it below.)
+test('a change set refused because the table is locked (HTTP 429), answered by a host\'s transport with a clean account of one send or with none, is read by key: none of its columns is created on its own', async () => {
+  for (const [what, locked] of [['a clean account', () => oneSend({ status: 429, headers: {}, body: TABLE_LOCKED_BODY })], ['no account', () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY })]]) {
+    const spec = oneTable([{ schemaName: 'new_a', type: 'Text' }, { schemaName: 'new_b', type: 'Text' }]);
+    const after = await provisionOver(spec, { capture: true, dataverse: { batchFails: locked } });
+    assert.strictEqual(batchPosts(after).length, 1, what);
+    assert.ok(after.error && stoppedMarked(after.error), `${what}: the build stops, marked`);
+    assert.deepStrictEqual(columnPosts(after), [], `${what}: no column was sent on its own`);
+    assert.strictEqual(after.dv.keyedReadCount(), 6, `${what}: each column was read by its key, three rounds`);
+  }
 });
 
-test('a 429 reported by the operations inside a change set is the same throttling: the same warning', async () => {
-  // A complete answer that reports every operation of the change set as refused with a 429, under an outer status that is a success.
+decision('a 429 reported by the operations inside a change set is the same throttling: the same warning', async () => {
+  // A complete answer that reports every operation of the change set as refused with a 429, under an outer status that is a success,
+  // through the plugin's own HTTP client.
   const refusedInside = (operations) => ({ status: 200, headers: { ...CHANGE_SET_HEADERS }, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
-  const run = await provisionOver(oneTable([textColumn('new_a'), textColumn('new_b')]), { dataverse: { batchFails: refusedInside } });
+  const run = await completes(provisionOver(oneTable([textColumn('new_a'), textColumn('new_b')]), { own: true, dataverse: { batchFails: refusedInside } }));
   assert.deepStrictEqual(run.warnings, [`table new_ticket was throttled (HTTP 429 from ${API}/$batch: atomic write of 2 column(s) on 'new_ticket' was rolled back: the change set reported HTTP 429), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   assert.ok(run.result.columns.new_ticket.some((c) => c.schemaName === 'new_b'), 'and the columns were created one by one');
 });
 
-test('only a 429 is reported as throttling: any other refusal keeps the "could not create ... in one request" warning', async () => {
-  for (const status of [400, 409, 500, 503]) {
-    const run = await provisionOver(oneTable([textColumn('new_a')]), { dataverse: { batchFails: () => ({ status, headers: {}, body: '{"error":{"message":"refused"}}' }) } });
+// A 5xx answer leaves the outcome unknown and is read by key instead (metadata-create-settlement.test.js), so only refusals are here.
+decision('only a 429 is reported as throttling: any other refusal keeps the "could not create ... in one request" warning', async () => {
+  for (const status of [400, 409]) {
+    const run = await completes(provisionOver(oneTable([textColumn('new_a')]), { own: true, dataverse: { batchFails: () => ({ status, headers: {}, body: '{"error":{"message":"refused"}}' }) } }), String(status));
     assert.deepStrictEqual(run.warnings, [`could not create the 1 ordinary column(s) of table new_ticket in one request (HTTP ${status}: refused) — creating them one by one`], String(status));
   }
 });
 
-test('an SDK whose transport cannot send a change set (no postRaw) falls back to one request per column, with a warning that says so — nothing is sent', async () => {
+decision('an SDK whose transport cannot send a change set (no postRaw) falls back to one request per column, with a warning that says so — nothing is sent', async () => {
   const before = await provisionOver(ticketSpec(), { inlineColumns: false });
-  const after = await provisionOver(ticketSpec(), { dataverse: { noPostRaw: true } });
+  const after = await completes(provisionOver(ticketSpec(), { dataverse: { noPostRaw: true } }));
   assert.deepStrictEqual(batchPosts(after), [], 'no change set was sent');
   assert.deepStrictEqual(after.result, before.result);
   assert.deepStrictEqual(after.events, before.events);
@@ -765,10 +847,10 @@ test('an SDK whose transport cannot send a change set (no postRaw) falls back to
 });
 
 // A change set whose answer was lost or could not be read — a transport failure, a server error, or a success status over a body that
-// is not a change-set answer — may have committed. The table is read before anything is assumed: when it has every column the change
-// set committed, and each column is answered as it would have been had the answer arrived — created, with its id — instead of being
-// asked for again and skipped as existing.
-test('a change set that was committed but whose answer was lost or unreadable is recognised by reading the table: every column is narrated as created, with its id, and none is asked for twice', async () => {
+// is not a change-set answer — may have committed. Each of its columns is read by its key before anything is assumed: when the table
+// has every one as declared, the change set committed, and each column is answered as it would have been had the answer arrived —
+// created, with its id — instead of being asked for again and skipped as existing.
+test('a change set that was committed but whose answer was lost or unreadable is recognised by reading each column by its key: every column is narrated as created, with its id, and none is asked for twice', async () => {
   for (const [what, lost, reason] of [
     ['an unreadable answer under a success status', () => ({ status: 200, headers: {}, body: 'this is not a batch answer' }), /^HTTP 200 from \S+\/\$batch: atomic write of 15 column\(s\) on 'new_ticket' cannot be confirmed/],
     ['a server error', () => ({ status: 502, headers: {}, body: null }), /^HTTP 502 from \S+\/\$batch/],
@@ -787,14 +869,15 @@ test('a change set that was committed but whose answer was lost or unreadable is
     const suffix = '), but the table has every one of them';
     assert.ok(after.warnings[0].startsWith(prefix) && after.warnings[0].endsWith(suffix), `${what}: ${after.warnings[0]}`);
     assert.match(after.warnings[0].slice(prefix.length, -suffix.length), reason, `${what}: and the warning says why`);
-    assert.strictEqual(after.dv.attributeReadCount(), 2, `${what}: the table was read once for each change set`);
+    assert.strictEqual(after.dv.keyedReadCount(), ORDINARY.length + 3, `${what}: each column of each change set was read once, by its key`);
+    assert.strictEqual(after.dv.attributeReadCount(), 0, `${what}: and the column list was not read`);
   }
 });
 
 // The platform's own success answer with its envelope's Content-Type left off. Since SDK commit 4e3a1001250e the SDK cannot read a
-// boundary it was not told and reports the write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a
-// success. So it is confirmed exactly as a success is — the same reads, no warning, no column asked for twice — not as a lost answer.
-test('a committed change set whose success answer lost its Content-Type is confirmed exactly as a success: the same reads, no warning, nothing asked for twice', async () => {
+// boundary it was not told and reports the write as unknown (SCHEMA_WRITE_UNKNOWN). An answer that cannot be read is not proof, so
+// each column is read by its key, as after any other lost answer; found in full, the build ends as a success does, with no warning.
+test('a committed change set whose success answer lost its Content-Type is confirmed by reading each column by its key: the same result, steps and warnings as a success, nothing asked for twice', async () => {
   const noType = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))) });
   const success = await provisionOver(ticketSpec());
   const unknown = await provisionOver(ticketSpec(), { dataverse: { batchCommitsThenFails: noType } });
@@ -804,46 +887,52 @@ test('a committed change set whose success answer lost its Content-Type is confi
   assert.deepStrictEqual(unknown.warnings, success.warnings, 'with no warning a success does not give');
   assert.deepStrictEqual(columnPosts(unknown).map((r) => r.body.SchemaName), columnPosts(success).map((r) => r.body.SchemaName), 'only the columns that take their own request were posted');
   assert.deepStrictEqual(unknown.dv.refusals.filter((r) => /already exists/.test(r.message)), [], 'no column was asked for twice');
-  assert.strictEqual(unknown.dv.attributeReadCount(), success.dv.attributeReadCount(), 'and the table was read as often as after a success');
+  assert.strictEqual(unknown.dv.keyedReadCount(), ORDINARY.length + 3, 'each column was read once, by its key');
 });
 
-// What the read finds decides: nothing, or only part of it, is a refusal and takes the per-column path as it always did.
-test('after a lost answer the per-column path takes over unless the table has EVERY column — a server error that created nothing, a platform that left a column out, a name the platform makes itself', async () => {
+// A read that finds nothing, or only part of the change set, is not proof that it did not commit: a column missing from a read-back can
+// still appear. So the build stops there and creates none of the columns one by one; a later run reads the table afresh.
+test('after an uncertain answer the build stops unless the table has EVERY column — a server error that created nothing, a platform that left a column out — and nothing is created column by column', async () => {
   const unavailable = () => ({ status: 503, headers: {}, body: '{"error":{"message":"The service is unavailable"}}' });
   const spec = oneTable([textColumn('new_a'), { schemaName: 'new_b', type: 'Integer' }]);
-  const baseline = await provisionOver(spec, { inlineColumns: false });
   // Nothing was created: the answer was a gateway error that never reached the platform.
-  const refused = await provisionOver(spec, { dataverse: { batchFails: unavailable } });
-  assert.strictEqual(refused.dv.attributeReadCount(), 1, 'the table was read once, with no second attempt');
-  assert.deepStrictEqual(refused.result, baseline.result);
-  assert.deepStrictEqual(refused.events, baseline.events);
-  assert.deepStrictEqual(refused.warnings, ['could not create the 2 ordinary column(s) of table new_ticket in one request (HTTP 503: The service is unavailable) — creating them one by one']);
-  // The platform committed the change set and then did not list one of its columns: the rest are skipped as existing.
-  const partial = await provisionOver(spec, { dataverse: { batchCommitsThenFails: () => ({ status: 502, headers: {}, body: null }), dropInline: ['new_b'] } });
-  assert.deepStrictEqual([...partial.dv.tables.get('new_ticket').columns.keys()].sort(), [...baseline.dv.tables.get('new_ticket').columns.keys()].sort(), 'the table still ends up with both columns');
-  assert.deepStrictEqual(partial.events.filter((e) => e.status === 'skip').map((e) => e.label), ['column new_ticket.new_a (Text) (exists)'], 'the column that is there was not created twice');
-  assert.match(partial.warnings[0], /^could not create the 2 ordinary column\(s\) of table new_ticket in one request \(HTTP 502/);
-  // A column the platform makes itself is there whatever the change set did, so it does not show that the change set committed.
-  const platformMade = oneTable([{ schemaName: 'createdon', displayName: 'Created', type: 'DateTime' }, textColumn('new_a')]);
-  const doomed = await provisionOver(platformMade, { dataverse: { batchFails: unavailable } });
-  const doomedBaseline = await provisionOver(platformMade, { inlineColumns: false });
-  assert.deepStrictEqual(doomed.result, doomedBaseline.result);
-  assert.deepStrictEqual(doomed.events, doomedBaseline.events, 'createdon is a skip, as one by one');
-  assert.match(doomed.warnings[0], /^could not create the 2 ordinary column\(s\)/);
+  const refused = await provisionOver(spec, { capture: true, dataverse: { batchFails: unavailable } });
+  assert.match(refused.error.message, /HTTP 503/);
+  assert.ok(stoppedMarked(refused.error), 'the stop is marked, so nothing resends the change set in this run');
+  assert.strictEqual(batchPosts(refused).length, 1, 'the change set was sent once');
+  assert.deepStrictEqual(columnPosts(refused), [], 'and no column was sent on its own');
+  assert.strictEqual(refused.dv.keyedReadCount(), 6, 'each column was read by its key, three rounds');
+  assert.strictEqual(refused.dv.attributeReadCount(), 0);
+  assert.deepStrictEqual(refused.warnings, [`the answer to the request that creates the 2 ordinary column(s) of table new_ticket was uncertain (HTTP 503), and GET /EntityDefinitions(LogicalName='new_ticket')/Attributes(LogicalName='new_a'), GET /EntityDefinitions(LogicalName='new_ticket')/Attributes(LogicalName='new_b') still read(s) as missing after 3 reads a second apart, so the build stops here and does not create those columns again in this run`]);
+  // The platform committed the change set and then did not list one of its columns: the build stops, and the one it lists is not sent again.
+  const partial = await provisionOver(spec, { capture: true, dataverse: { batchCommitsThenFails: () => ({ status: 502, headers: {}, body: null }), dropInline: ['new_b'] } });
+  assert.ok(stoppedMarked(partial.error));
+  assert.deepStrictEqual(columnPosts(partial), [], 'no column was sent on its own');
+  assert.match(partial.warnings[0], /^the answer to the request that creates the 2 ordinary column\(s\) of table new_ticket was uncertain \(HTTP 502\), and GET \S+Attributes\(LogicalName='new_b'\) still read\(s\) as missing/);
 });
 
-test('only an answer that leaves the outcome unknown is followed by a read of the table: a refusal (any 4xx) and a request the SDK never sent are not', async () => {
+// A proved refusal can use the existing fallback. A status alone, an unavailable reader, or a missing sibling does not prove rollback. A missing
+// column in a read-back is not proof that its create did not run.
+decision('only an answer that leaves the outcome open is followed by a read of its columns: a proved refusal (a 4xx with the platform error) and a request the SDK never sent are not', async () => {
   const spec = oneTable([textColumn('new_a'), textColumn('new_b')]);
-  for (const [what, dataverse, reads] of [
-    ['HTTP 400', { batchFails: () => ({ status: 400, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 0],
-    ['HTTP 409', { batchFails: () => ({ status: 409, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 0],
-    ['HTTP 429', { batchFails: () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY }) }, 0],
+  for (const [what, dataverse, reads, own = false] of [
+    // Through the plugin's own HTTP client, which tells the session its account of the change set's one send.
+    ['HTTP 400', { batchFails: () => ({ status: 400, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 0, true],
+    ['HTTP 409', { batchFails: () => ({ status: 409, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 0, true],
+    // The same refusal from a host's client, with no account of the change set's sends or with a clean one on its answer: read by key.
+    ['HTTP 400, no account of its sends', { batchFails: () => ({ status: 400, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 6],
+    ['HTTP 400, a host client\'s clean account of its sends', { batchFails: () => oneSend({ status: 400, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 6],
+    ['HTTP 409, a host client\'s clean account of its sends', { batchFails: () => oneSend({ status: 409, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 6],
+    // A service protection 429 with no account of the change set's earlier sends: read by key.
+    ['HTTP 429', { batchFails: () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY }) }, 6],
     ['no postRaw on the transport (the SDK refuses before sending)', { noPostRaw: true }, 0],
-    ['HTTP 500', { batchFails: () => ({ status: 500, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 1],
-    ['HTTP 503', { batchFails: () => ({ status: 503, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 1],
+    // Each column read by its key, three rounds, before the build stops.
+    ['HTTP 500', { batchFails: () => ({ status: 500, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 6],
+    ['HTTP 503', { batchFails: () => ({ status: 503, headers: {}, body: '{"error":{"message":"refused"}}' }) }, 6],
   ]) {
-    const run = await provisionOver(spec, { dataverse });
-    assert.strictEqual(run.dv.attributeReadCount(), reads, what);
+    const run = await provisionOver(spec, { capture: true, own, dataverse });
+    assert.strictEqual(run.dv.keyedReadCount(), reads, what);
+    assert.strictEqual(run.dv.attributeReadCount(), 0, `${what}: the column list is not read`);
   }
 });
 
@@ -894,15 +983,17 @@ test('through the plugin\'s own HTTP client the change set goes out once, as a m
   assert.deepStrictEqual(events, baseline.events);
 });
 
-test('a change set the platform answers with a transient error (503) is sent once — it may have committed behind that answer, so the HTTP client does not send it again — and the build falls back to one request per column', async () => {
+test('a change set the platform answers with a transient error (503) is sent once — it may have committed behind that answer, so the HTTP client does not send it again — and, its columns not found, the build stops without creating them one by one', async () => {
   const dv = fakeDataverse({ batchFails: () => ({ status: 503, headers: {}, body: '{"error":{"message":"The service is unavailable"}}' }) });
   const { httpClient, sent } = throughAzHttpClient(dv);
   const sdk = await realSdk(httpClient);
   const warnings = [];
-  await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: () => {}, total: 9 }), spec: oneTable([textColumn('new_a'), textColumn('new_b')]), apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) });
+  const error = await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: () => {}, total: 9 }), spec: oneTable([textColumn('new_a'), textColumn('new_b')]), apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) })
+    .then(() => null, (err) => err);
   assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 1, 'one attempt: a change set that may have committed behind a lost answer is not re-sent');
-  assert.strictEqual(sent.filter((s) => /\/Attributes$/.test(s.url) && s.method === 'POST').length, 2, 'then each column by its own request');
-  assert.match(warnings[0], /^could not create the 2 ordinary column\(s\) of table new_ticket in one request \(HTTP 503: The service is unavailable\) — creating them one by one$/);
+  assert.strictEqual(sent.filter((s) => /\/Attributes$/.test(s.url) && s.method === 'POST').length, 0, 'nor is any of its columns sent on its own');
+  assert.ok(error && stoppedMarked(error), 'the build stops, marked so nothing resends it in this run');
+  assert.match(warnings[0], /^the answer to the request that creates the 2 ordinary column\(s\) of table new_ticket was uncertain \(HTTP 503\), and .* still read\(s\) as missing after 3 reads a second apart/);
 });
 
 // The table was created a moment ago, and its customization lock can still be held when the change set arrives. The platform then
@@ -932,14 +1023,14 @@ test('a change set refused with HTTP 429 (the table is still locked) is sent aga
 // rule of a typed SDK's write): a 429 that asks for no wait is not the service protection limits' answer to a request it did not
 // run, so nothing proves the change set did not start, and the client hands the refusal back after the one send instead of
 // spending its attempts. The build then falls back to one request per column, as it does after any other refusal of the change set.
-test('a table still locked, its 429 asking no wait: the change set is sent once, then the columns are created one by one, and the warning says the table was throttled', async () => {
+decision('a table still locked, its 429 asking no wait: the change set is sent once, then the columns are created one by one, and the warning says the table was throttled', async () => {
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY }) });
   const { httpClient, sent, slept } = throughAzHttpClient(dv);
   const sdk = await realSdk(httpClient);
   const events = [];
   const warnings = [];
   const spec = oneTable([textColumn('new_a'), textColumn('new_b')]);
-  const result = await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) });
+  const result = await completes(provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) }));
   assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 1, 'one attempt: a lock refusal that asks no wait does not prove the change set never started');
   assert.deepStrictEqual(slept, [], 'so no wait either');
   assert.strictEqual(sent.filter((s) => /\/Attributes$/.test(s.url) && s.method === 'POST').length, 2, 'then each column by its own request');
@@ -985,7 +1076,7 @@ test('a change set the budget has no room to wait for (HTTP 429, Retry-After ten
   assert.deepStrictEqual(lengthEvents({ events }).map((e) => [e.status, e.label]), [['ok', 'primary column length new_ticket.new_name -> 120']]);
 });
 
-test('a change set the budget had room to wait for and the client\'s sends ran out on is not the budget\'s refusal — the columns are created one by one, as before, with the table-was-throttled warning', async () => {
+decision('a change set the budget had room to wait for and the client\'s sends ran out on is not the budget\'s refusal — the columns are created one by one, as before, with the table-was-throttled warning', async () => {
   const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: { 'retry-after': '1' }, body: TABLE_LOCKED_BODY }) });
   const throttle = makeThrottleBudget();
@@ -994,7 +1085,7 @@ test('a change set the budget had room to wait for and the client\'s sends ran o
   const events = [];
   const warnings = [];
   const spec = oneTable([textColumn('new_a'), textColumn('new_b')]);
-  const result = await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99, throttle }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) });
+  const result = await completes(provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99, throttle }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) }));
   assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 6, 'six attempts in all');
   assert.deepStrictEqual(slept, [1000, 2000, 4000, 8000, 8000], 'each wait fit what was left');
   assert.strictEqual(throttle.declined().count, 0, 'so the budget refused nothing');
@@ -1576,10 +1667,10 @@ test('generated specs: the table, its columns, their ids and the steps are those
   assert.ok(withChangeSet > 30, `most generated specs (${withChangeSet} of 60) have columns that go in a change set`);
 });
 
-test('a collision the change set could not foresee (a column named like a column the platform makes) is refused as a whole — the build falls back to one request per column, completes, and warns with the platform\'s own reason', async () => {
+decision('a collision the change set could not foresee (a column named like a column the platform makes) is refused as a whole — the build falls back to one request per column, completes, and warns with the platform\'s own reason', async () => {
   const columns = [{ schemaName: 'createdon', displayName: 'Created', type: 'DateTime' }, { schemaName: 'new_a', type: 'Text' }];
   const spec = oneTable(columns);
-  const run = await provisionOver(spec);
+  const run = await completes(provisionOver(spec, { own: true }));
   const baseline = await provisionOver(spec, { inlineColumns: false });
   assert.strictEqual(tablePosts(run).length, 1, 'the table is created once, as ever');
   assert.strictEqual(batchPosts(run).length, 1, 'and the change set was sent once');
@@ -1869,18 +1960,17 @@ test('a table found after its create (the answer was lost) is not reported as ha
   assert.deepStrictEqual(requiredSteps(third.events), ['skip: required new_ticket.new_name (already None)']);
 });
 
-test('a reused table whose columns could not be read is not reported as having required:false applied either: nothing is written, and the re-run sets the level', async () => {
+// If the build cannot read a table's existing columns, it stops instead of treating every declared column as new.
+test('a reused table whose columns could not be read stops the build before any write: nothing is "applied on create", and the re-run sets the level', async () => {
   let down = true;
   const dv = await existingTicket({ columnListRead: () => (down ? { status: 503, headers: {}, body: { error: { message: 'metadata collection unavailable' } } } : undefined) });
   const spec = oneTable([], requiredName({ required: false }));
   const first = await buildOn(dv, spec);
-  assert.strictEqual(first.error, null);
+  assert.ok(first.error, 'the build stops');
+  assert.match(first.error.message, /could not read the existing columns of table new_ticket \(GET \/EntityDefinitions\(LogicalName='new_ticket'\)\/Attributes\?\$select=LogicalName,RequiredLevel: HTTP 503(: [^)]*)?\), so the build stops before creating any of its columns/);
   assert.strictEqual(tablePosts({ dv }).length, 0, 'the table is found before the create, so no create is tried');
-  assert.deepStrictEqual(requiredSteps(first.events), ['error: required new_ticket.new_name -> None'], 'nothing is "applied on create" on a table this build did not create');
-  assert.strictEqual(first.warnings.length, 2);
-  assert.match(first.warnings[0], /^could not read existing columns for new_ticket \(HTTP 503\)/);
-  assert.strictEqual(first.warnings[1], 'could not confirm the required level of new_ticket.new_name (None) — a re-run sets it, and the rest of the build continues: the table exists but its columns could not be read, so its current level is unknown');
-  assert.deepStrictEqual(dv.log.filter((r) => r.method !== 'GET'), [], 'no write of any kind on a level that is not known');
+  assert.ok(!requiredSteps(first.events).some((s) => /applied on create/.test(s)), 'nothing is "applied on create" on a table this build did not create');
+  assert.deepStrictEqual(dv.log.filter((r) => r.method !== 'GET'), [], 'no write of any kind');
   assert.strictEqual(levelOf(dv), 'ApplicationRequired', 'the column holds what it held');
 
   down = false;
@@ -1924,7 +2014,20 @@ function orderDoubles({ failOn, existing = [] } = {}) {
     createTable: async (o) => { record(`createTable ${o.schemaName}`); return { logicalName: o.schemaName.toLowerCase(), entitySetName: 'x', metadataId: tableId(o.schemaName) }; },
     updateTable: async (l, o) => { record(`updateTable ${l} ${JSON.stringify(o)}`); },
     updateColumn: async (l, c, o) => { record(`updateColumn ${l}.${c} ${JSON.stringify(o)}`); },
-    createColumns: async (l, options) => { record(`createColumns ${l} ${options.map((c) => c.schemaName).join(',')}`); },
+    // A refused change set fails as the SDK reports one: the HTTP 400 and the platform's own refusal of its operation, which proves none of it ran.
+    // The session's transport view, stood in for: the call's recorder (the third argument, which the session takes off before the SDK sees the
+    // call) is bound, and its one write completes with that answer, as the plugin's own HTTP client tells the dispatch's receipt of it: one
+    // answer, with its account of one send.
+    createColumns: async (l, options, tap) => {
+      try { record(`createColumns ${l} ${options.map((c) => c.schemaName).join(',')}`); } catch (e) {
+        const body = changeSetAnswer([{ contentId: '1', status: 400, body: { error: { code: '0x80048d19', message: e.message } } }]);
+        const bind = tap && tap[Symbol.for('power-platform-skills.model-apps.write-recorder')];
+        const done = typeof bind === 'function' ? bind() : null;
+        const answer = { status: 400, headers: { 'content-type': `multipart/mixed; boundary=${/^\s*--(\S+)/.exec(body)[1]}` }, body };
+        if (done) done(true)('res', answer, { count: 1, last: { kind: 'answer', answer, res: { headers: answer.headers, body }, history: { sends: 1, earlierAmbiguous: false } } });
+        throw Object.assign(new Error(e.message), { code: 'CONNECTION_ERROR', statusCode: 400, url: `${API}/$batch`, cause: body });
+      }
+    },
     createColumn: async (l, o) => { record(`createColumn ${l}.${o.schemaName}`); return { logicalName: o.schemaName.toLowerCase(), metadataId: attributeId(l, o.schemaName) }; },
     createCustomerColumn: async (l, o) => { record(`createCustomerColumn ${l}.${o.schemaName}`); return { logicalName: o.schemaName.toLowerCase(), metadataId: '' }; },
     insertStatusValue: async (l, o) => { record(`insertStatusValue ${l}: ${o.label}`); return o.value; },
@@ -2045,7 +2148,7 @@ const FIRST_TABLE_CALLS = ['createTable new_a', 'updateTable new_a {"quickCreate
 const SET_FIRST_LENGTH = 'updateColumn new_a.new_n {"maxLength":120}';
 const SET_SECOND_LENGTH = 'updateColumn new_b.new_m {"maxLength":90}';
 
-test('a phase that halts after creating tables still sets the name column lengths of the tables it created, and the halt is the error that is thrown', async (t) => {
+decision('a phase that halts after creating tables still sets the name column lengths of the tables it created, and the halt is the error that is thrown', async (t) => {
   for (const [what, failOn, existing, expected] of [
     // The change set is refused too, so the second table's column is created by its own request, which fails.
     ['a column of the second table is refused', (call) => /^createColumns? new_b[ .]new_y$/.test(call), [], [
@@ -2105,14 +2208,15 @@ test('after a transient halt that follows a sized table\'s create, the length is
     }],
   };
   const dv = fakeDataverse(OVERRIDING); // the environment that makes the name column 850 whatever length the create asks for
-  // The File column's own request is answered 503 once: what a lock that outlasts the HTTP client's attempts looks like to the phase.
+  // The File column's own request is refused with a 429 once: what a lock that outlasts the HTTP client's attempts looks like to the phase.
+  // (A 503 would leave the create's outcome unknown, and the build would read the column instead of creating it again.)
   const post = dv.httpClient.post;
   let refused = false;
   dv.httpClient.post = async (url, body, options) => {
     if (!refused && /\/Attributes$/.test(String(url)) && body && body.SchemaName === 'new_attachment') {
       refused = true;
-      dv.log.push({ method: 'POST', path: `(503) ${String(url).replace(API, '')}`, body });
-      return { status: 503, headers: {}, body: { error: { message: 'Service Unavailable' } } };
+      dv.log.push({ method: 'POST', path: `(429) ${String(url).replace(API, '')}`, body });
+      return { status: 429, headers: {}, body: { error: { code: '0x80072322', message: 'Cannot start another [EntityCustomization] because there is a previous [EntityCustomization] running.' } } };
     }
     return post(url, body, options);
   };
@@ -2157,20 +2261,21 @@ test('after a transient halt that follows a sized table\'s create, the length is
   // What the claim leaves out, and why it is made for one attempt: the retry creates the column the halt kept the first attempt from, AFTER that attempt's label-bearing read.
   const labelBearingRead = dv.log.findIndex((r) => r.method === 'GET' && /\/Attributes\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata$/.test(r.path));
   assert.ok(labelBearingRead >= attempts[0].from && labelBearingRead < attempts[0].to, 'the label-bearing read is the first attempt\'s');
-  assert.ok(dv.log.slice(labelBearingRead + 1).some((r) => r.method === 'POST' && r.body && r.body.SchemaName === 'new_attachment' && !/^\(503\)/.test(r.path)), 'and the retry still creates a column after it');
+  assert.ok(dv.log.slice(labelBearingRead + 1).some((r) => r.method === 'POST' && r.body && r.body.SchemaName === 'new_attachment' && !/^\(429\)/.test(r.path)), 'and the retry still creates a column after it');
 });
 
-test('when the new columns cannot be read back, every one is created the per-column way (already-exists answers are skips) and the build says so', async () => {
+// A change set answered as committed is not replayed column by column when its columns cannot be read back: a column missing from a
+// read-back is not proof that its create did not run. The build stops; a later run reads the table afresh.
+test('when the new columns cannot be read back, none is created the per-column way: the build stops and says which were not confirmed', async () => {
   const unreadable = () => ({ status: 503, headers: {}, body: null });
-  const run = await provisionOver(ticketSpec(), { dataverse: { attributeReads: unreadable } });
-  assert.strictEqual(run.dv.attributeReadCount(), 6, 'three attempts per table');
-  assert.strictEqual(columnPosts(run).filter((r) => r.body.SchemaName === 'new_title').length, 1, 'the column is asked for once more, one at a time');
-  assert.strictEqual(run.events.filter((e) => e.status === 'skip' && /^column \w+\.\w+ \(.*\) \(exists\)$/.test(e.label)).length, ORDINARY.length + 3, 'every column of the change set is a skip: the platform already has it');
-  assert.strictEqual(run.warnings.filter((w) => /could be read back/.test(w)).length, 2);
-  assert.strictEqual(run.warnings[0], `${ORDINARY.length} column(s) were created in one request, but 0 could be read back — creating the other ${ORDINARY.length} one by one`);
+  const run = await provisionOver(ticketSpec(), { capture: true, dataverse: { attributeReads: unreadable } });
+  assert.strictEqual(run.dv.attributeReadCount(), 3, 'three reads of the first table, then the stop');
+  assert.deepStrictEqual(columnPosts(run), [], 'no column is asked for again');
+  assert.ok(stoppedMarked(run.error));
+  assert.match(run.error.message, new RegExp(`the request that creates the ${ORDINARY.length} ordinary column\\(s\\) of table new_ticket was answered as committed, columns not confirmed: new_title, `));
 });
 
-test('a column list that lags the create is read again; one the platform silently left out is created by its own request', async () => {
+test('a column list that lags the create is read again; one the platform silently left out stops the build, and is not created by its own request', async () => {
   const lagging = (n, rows) => (n === 1 ? { status: 200, headers: {}, body: { value: rows.slice(0, 2) } } : undefined);
   const lagged = await provisionOver(ticketSpec(), { dataverse: { attributeReads: lagging } });
   const baseline = await provisionOver(ticketSpec(), { inlineColumns: false });
@@ -2178,10 +2283,10 @@ test('a column list that lags the create is read again; one the platform silentl
   assert.strictEqual(columnPosts(lagged).filter((r) => r.path.includes("'new_ticket'")).length, 2, 'the second read showed every column: only file and calculated by request');
   assert.deepStrictEqual(lagged.warnings, []);
 
-  const dropped = await provisionOver(ticketSpec(), { dataverse: { dropInline: ['new_flag'] } });
-  assert.deepStrictEqual(dropped.result, baseline.result, 'the left-out column is created and captured like any other');
-  assert.ok(columnPosts(dropped).some((r) => r.body.SchemaName === 'new_flag'), 'created by its own request');
-  assert.match(dropped.warnings.join('\n'), new RegExp(`${ORDINARY.length} column\\(s\\) were created in one request, but ${ORDINARY.length - 1} could be read back`));
+  const dropped = await provisionOver(ticketSpec(), { capture: true, dataverse: { dropInline: ['new_flag'] } });
+  assert.ok(stoppedMarked(dropped.error), 'the build stops');
+  assert.match(dropped.error.message, /columns not confirmed: new_flag did not read back after 3 reads a second apart/);
+  assert.ok(!columnPosts(dropped).some((r) => r.body.SchemaName === 'new_flag'), 'and the left-out column is not sent on its own');
 });
 
 // A confirmation belongs to the column that went in the change set, never to another column that shares its name: one by one a second
@@ -2360,18 +2465,19 @@ const CREATE_ROUTES = [
   ['a table with no columns', [], {}, { aligned: true, changeSets: 0 }],
   ['a table whose ordinary columns follow in one change set', [textColumn('new_a'), { schemaName: 'new_b', type: 'Integer' }], {}, { aligned: true, changeSets: 1 }],
   ['a table whose only columns take their own request', [{ schemaName: 'new_owner', type: 'Customer' }], {}, { aligned: true, changeSets: 0 }],
-  ['a table whose change set the platform refuses, then one request per column', [textColumn('new_a')], { batchFails: refusedChangeSet }, { aligned: true, changeSets: 1 }],
+  // The fallback after a refused change set is the plugin's own HTTP client's.
+  ['a table whose change set the platform refuses, then one request per column', [textColumn('new_a')], { batchFails: refusedChangeSet }, { aligned: true, changeSets: 1, own: true }],
   ['a table found after the answer to its create was lost', [textColumn('new_a')], { createCommitsThenFails: lostCreateAnswer }, { aligned: false, changeSets: 0 }],
 ];
 
-test('every route that creates a table asks the previous release\'s length for the name column — 100 unless the spec gives one — and ends with it where the environment keeps it, and with what the previous release got where it does not', async (t) => {
-  for (const [route, columns, faults, { aligned, changeSets }] of CREATE_ROUTES) {
+decision('every route that creates a table asks the previous release\'s length for the name column — 100 unless the spec gives one — and ends with it where the environment keeps it, and with what the previous release got where it does not', async (t) => {
+  for (const [route, columns, faults, { aligned, changeSets, own = false }] of CREATE_ROUTES) {
     for (const [model, behaviour, keeps] of [['honouring', HONOURING, true], ['overriding', OVERRIDING, false]]) {
       for (const [kind, numbering] of [['a plain name column', {}], ['an auto-numbered name column', { autoNumberFormat: 'WO-{SEQNUM:5}' }]]) {
         for (const asked of [undefined, 120]) {
           await t.test(`${route}; ${model} environment; ${kind}; ${asked === undefined ? 'no length given' : `length ${asked}`}`, async () => {
             const primaryAttribute = { schemaName: 'new_name', displayName: 'Name', ...numbering, ...(asked === undefined ? {} : { maxLength: asked }) };
-            const run = await provisionOver(oneTable(columns, primaryAttribute), { dataverse: { ...behaviour, ...faults } });
+            const run = await completes(provisionOver(oneTable(columns, primaryAttribute), { own, dataverse: { ...behaviour, ...faults } }));
             // The request: the previous release's — one attribute, asking for the length the spec gave or else 100.
             assert.strictEqual(tablePosts(run).length, 1);
             assert.deepStrictEqual(tablePosts(run)[0].body.Attributes, [{ ...primaryNameBody(asked === undefined ? 100 : asked), ...(numbering.autoNumberFormat ? { AutoNumberFormat: numbering.autoNumberFormat } : {}) }]);
@@ -2513,8 +2619,8 @@ test('an auto-numbered name column: the length asked is read back after the crea
   assert.deepStrictEqual(lengthEvents(run).map((e) => [e.status, e.label]), [['skip', 'primary column length new_ticket.new_name (already 120)']]);
 });
 
-test('a change set the platform refuses leaves the length alone: the columns are then created one by one, and the length is set after them', async () => {
-  const run = await provisionOver(oneTable([{ schemaName: 'new_a', type: 'Text' }], asksFor(120)), { dataverse: { batchFails: refusedChangeSet } });
+decision('a change set the platform refuses leaves the length alone: the columns are then created one by one, and the length is set after them', async () => {
+  const run = await completes(provisionOver(oneTable([{ schemaName: 'new_a', type: 'Text' }], asksFor(120)), { own: true, dataverse: { batchFails: refusedChangeSet } }));
   assert.deepStrictEqual(tablePosts(run).map((r) => [r.body.Attributes.length, r.body.Attributes[0].MaxLength]), [[1, 120]], 'one create, asking for 120');
   assert.strictEqual(run.dv.refusals.length, 1);
   assert.strictEqual(lengthReads(run).length, 1);
@@ -2615,19 +2721,19 @@ test('a table found after its create is not read when the spec asks for no lengt
   assert.strictEqual(withColumns.warnings.length, 1, 'with the one warning, and none about columns created together');
 });
 
-test('the primary column length step is planned exactly when the spec asks for a length, and narrated once however the table was made, so [n/total] holds', async () => {
+decision('the primary column length step is planned exactly when the spec asks for a length, and narrated once however the table was made, so [n/total] holds', async () => {
   const { planFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const scenarios = [
     ['only the primary name column, platform ignores the length', oneTable([], asksFor(120)), {}],
     ['only the primary name column, already the length', oneTable([], asksFor(120)), HONOURING],
     ['with columns', oneTable([{ schemaName: 'new_a', type: 'Text' }], asksFor(120)), {}],
-    ['after a refused change set', oneTable([{ schemaName: 'new_a', type: 'Text' }], asksFor(120)), { batchFails: refusedChangeSet }],
+    ['after a refused change set', oneTable([{ schemaName: 'new_a', type: 'Text' }], asksFor(120)), { batchFails: refusedChangeSet }, true],
     ['an update that fails', oneTable([], asksFor(120)), { updateFails: () => ({ status: 400, headers: {}, body: { error: { message: 'no' } } }) }],
     ['a table found after the answer to its create was lost', oneTable([], asksFor(120)), { createCommitsThenFails: lostAnswer }],
     ['no length asked', oneTable([{ schemaName: 'new_a', type: 'Text' }], { schemaName: 'new_name', displayName: 'Name' }), {}],
   ];
-  for (const [what, spec, dataverse] of scenarios) {
-    const run = await provisionOver(spec, { dataverse });
+  for (const [what, spec, dataverse, own = false] of scenarios) {
+    const run = await completes(provisionOver(spec, { own, dataverse }), what);
     const planned = planFor(spec, { phases: ['data-model'] });
     const asked = spec.entities[0].primaryAttribute.maxLength !== undefined;
     assert.strictEqual(planned.filter((i) => /^primary column length /.test(i.label)).length, asked ? 1 : 0, `${what}: planned`);
@@ -2866,7 +2972,8 @@ test('a key labelled in several languages, made ahead of the length step and ref
 // saved is (`owedLengths`, sdk-build.js runSdkBuild), and paid at the end of that attempt's data-model phase.
 //
 // These run the real retry loop over the real engine (runSdkBuild, data-model phase), the real SDK and the stub. `faults` says how the
-// stub misbehaves: the first N requests of a kind answer 503 — and, for the writes of the table, change nothing. `arrange(dv)` is a
+// stub misbehaves: the first N requests of a kind are refused — a create with a 429, an update with a 503 — and change nothing. (A 503 on a
+// create leaves its outcome unknown, and the build reads the create's target instead of creating it again; that has its own tests.) `arrange(dv)` is a
 // last word on the stub, made after the faults are in place: a test wraps the transport in it (swapAfterIdentityRead).
 async function buildWithRetries(spec, { dataverse = OVERRIDING, faults = {}, arrange, halts = false } = {}) {
   const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
@@ -2876,15 +2983,16 @@ async function buildWithRetries(spec, { dataverse = OVERRIDING, faults = {}, arr
   const dv = fakeDataverse(dataverse);
   const left = { createTable: faults.createTable || 0, createFile: faults.createFile || 0, setLength: faults.setLength || 0 };
   const refuse503 = (what, path, body) => { dv.log.push({ method: what, path: `(503) ${path}`, body }); return { status: 503, headers: {}, body: { error: { message: 'Service Unavailable' } } }; };
+  const refuse429 = (what, path, body) => { dv.log.push({ method: what, path: `(429) ${path}`, body }); return { status: 429, headers: {}, body: { error: { code: '0x80072322', message: 'Cannot start another [EntityCustomization] because there is a previous [EntityCustomization] running.' } } }; };
   // `failWrite(n)` refuses the n-th write of the whole build (a POST or a PUT, counted across the attempts) when it answers true.
   let writes = 0;
   const failThisWrite = () => { writes += 1; return !!(faults.failWrite && faults.failWrite(writes)); };
   const post = dv.httpClient.post;
   dv.httpClient.post = async (url, body, options) => {
     const p = String(url).replace(API, '');
-    if (failThisWrite()) return refuse503('POST', p, body);
-    if (left.createTable > 0 && p === '/EntityDefinitions') { left.createTable -= 1; return refuse503('POST', p, body); }
-    if (left.createFile > 0 && /\/Attributes$/.test(p) && body && body.SchemaName === 'new_attachment') { left.createFile -= 1; return refuse503('POST', p, body); }
+    if (failThisWrite()) return refuse429('POST', p, body);
+    if (left.createTable > 0 && p === '/EntityDefinitions') { left.createTable -= 1; return refuse429('POST', p, body); }
+    if (left.createFile > 0 && /\/Attributes$/.test(p) && body && body.SchemaName === 'new_attachment') { left.createFile -= 1; return refuse429('POST', p, body); }
     return post(url, body, options);
   };
   const put = dv.httpClient.put;
@@ -3096,7 +3204,7 @@ test('a 404 on the read of which table answers to the name is still "no table" �
   assert.ok(run.warnings.some((w) => w.attempt === 2 && /the table new_ticket this build created is no longer there/.test(w.text)), 'and it says so');
 });
 
-test('whichever write of the build is refused with a 503, the build converges: the table has the length the spec asks for and the key exists', async () => {
+test('whichever write of the build is refused (a create with a 429, an update with a 503), the build converges: the table has the length the spec asks for and the key exists', async () => {
   const clean = await buildWithRetries(retriedTicket());
   const writes = clean.dv.log.filter((r) => (r.method === 'POST' || r.method === 'PUT') && r.path !== '/$batch').length;
   assert.ok(writes >= 4, `a clean build writes the table, the File column, the length and the key (the other column goes in a change set): ${writes}`);
@@ -3115,7 +3223,7 @@ test('whichever write of the build is refused with a 503, the build converges: t
       assert.strictEqual(table.primaryLength, 120, `${label}: the name column's length`);
       assert.deepStrictEqual([...table.keys.keys()], ['new_namekey'], `${label}: the key`);
       assert.deepStrictEqual([...table.columns.keys()].filter((c) => c.startsWith('new_')).sort(), ['new_attachment', 'new_name', 'new_title'], `${label}: the columns`);
-      assert.strictEqual(run.dv.log.filter((r) => /\/Keys$/.test(r.path) && !/^\(503\)/.test(r.path)).length, 1, `${label}: the key is asked for once`);
+      assert.strictEqual(run.dv.log.filter((r) => /\/Keys$/.test(r.path) && !/^\((503|429)\)/.test(r.path)).length, 1, `${label}: the key is asked for once`);
     }
   }
 });
@@ -3490,7 +3598,7 @@ test('the final settle of a build that stops for good, after a retry that never 
   const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : null) });
   const post = dv.httpClient.post;
   dv.httpClient.post = async (url, body, options) => {
-    if (refuseFile && body && body.SchemaName === 'new_attachment') { refuseFile = false; return unavailable(); }
+    if (refuseFile && body && body.SchemaName === 'new_attachment') { refuseFile = false; return { status: 429, headers: {}, body: { error: { code: '0x80072322', message: 'Cannot start another [EntityCustomization] because there is a previous [EntityCustomization] running.' } } }; }
     return post(url, body, options);
   };
   const sdk = await realSdk(dv.httpClient);
@@ -4583,7 +4691,7 @@ test('the SDK refuses to create an autonumber column that has no format — befo
   assert.strictEqual(batchColumns(run).find((a) => a.SchemaName === 'new_ref').AutoNumberFormat, 'C-{SEQNUM:5}');
 });
 
-test('a spec that got past the gate with an AutoNumber column and no format stops the build at that column — the table is already made — whichever way the columns are created', async () => {
+decision('a spec that got past the gate with an AutoNumber column and no format stops the build at that column — the table is already made — whichever way the columns are created', async () => {
   for (const inlineColumns of [true, false]) {
     const run = await provisionOver(oneTable([textColumn('new_a'), autoNumberColumn(), textColumn('new_b')]), { capture: true, inlineColumns });
     assert.ok(run.error instanceof BuildHalt, `inlineColumns ${inlineColumns}: ${run.error && run.error.message}`);

@@ -4,7 +4,7 @@
 // reads the records by the rules its apply reads them by:
 //   listRefusal(prefix)  a listing of the page-ownership prefix only;
 //   listing(answer)      the answer the port contract accepts (ports/records.js takeRecordList), bounded by the host's `limits.matches`
-//                        — an overflow says which bound it met — and every listed name under the prefix; it carries the limits in
+//                        - an overflow says which bound it met - and every listed name under the prefix; it carries the limits in
 //                        force and, when the host named it, the records folder's own name, so a refusal can say the number and where;
 //   readRefusal(name)    a read of a record's exact name only;
 //   record(answer)       the answer the port contract accepts (takeRecordRead).

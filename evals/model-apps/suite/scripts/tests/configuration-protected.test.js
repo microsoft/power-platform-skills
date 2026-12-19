@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { carryToViews } = require('./helpers/sdk-views.js');
+const { carryToViews, standIn } = require('./helpers/sdk-views.js');
 const { skipWithoutDowngrade, requireDowngrade } = require('./helpers/downgrade-release.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
@@ -950,10 +950,10 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   // (host/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
   // could never clear it; only the maker's removal of the two files does.
   const diff = h.sdk.diffArtifact.bind(h.sdk);
-  h.sdk.diffArtifact = async (kind, ...rest) => {
+  standIn(h.sdk, { diffArtifact: async (kind, ...rest) => {
     if (kind === 'customApi') throw new bundle.SdkError(LEGACY_COPY_CODE, 'customApis/<id>.json and its metadata were left by an earlier version; delete those two files');
     return diff(kind, ...rest);
-  };
+  } });
   const out = await pass(reopen(h), spec);
   assert.equal(out.halt && out.halt.code, LEGACY_COPY_CODE, out.halt && `${out.halt.code}: ${out.halt.message}`);
   assert.ok(out.halt.message.includes('delete those two files'), out.halt.message);
@@ -1045,14 +1045,14 @@ test('a local edit made after a failed protected send, while a build compares th
     };
     // The maker's edit lands just after the first comparison of the copy that follows the failed send — the
     // diff is not locked, so nothing a comparison answered can be relied on once it has returned.
-    h.sdk.diffArtifact = async (...args) => {
+    standIn(h.sdk, { diffArtifact: async (...args) => {
       const diff = await sdk.diff(...args);
       if (state.failed && !state.injected && args[0] === 'customApi') {
         await sdk.update('customApi', id, '/displayName', 'Maker draft after comparison');
         state.injected = true;
       }
       return diff;
-    };
+    } });
   });
   assert.ok(out.halt);
   assertCopyStop(await pass(reopen(h), edited), 'customApi', 'contoso_calc');
@@ -1073,10 +1073,10 @@ test('a failed protected send never removes its copy, and an approved replacemen
   const spec = apiSpec();
   const fetch = h.sdk.fetchArtifact.bind(h.sdk);
   // Every read of the Custom API into the workspace is refused, as a denied or failed read would be.
-  h.sdk.fetchArtifact = async (kind, ...rest) => {
+  standIn(h.sdk, { fetchArtifact: async (kind, ...rest) => {
     if (kind === 'customApi') { const e = new Error('read denied'); e.code = 'HTTP_403'; throw e; }
     return fetch(kind, ...rest);
-  };
+  } });
   const out = await pass(h, spec);
   assert.ok(out.halt);
   const listed = async () => (await h.sdk.listArtifacts('customApi')).map((s) => s.id);

@@ -1,0 +1,52 @@
+{
+  "builds": [
+    "91e5124e714a784608f0589fa61571df224e3bcb"
+  ],
+  "traces": {
+    "retry-other-source": [
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /organizations?$select=languagecode",
+      "GET /RetrieveProvisionedLanguages()",
+      "GET /RetrieveAvailableLanguages()"
+    ],
+    "race-other": [
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /organizations?$select=languagecode",
+      "GET /RetrieveProvisionedLanguages()",
+      "GET /RetrieveAvailableLanguages()",
+      "GET /appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2033333333-3333-4333-8333-333333333333%20and%20componenttype%20eq%2062",
+      "GET /sitemaps(44444444-4444-4444-8444-444444444444)?$select=sitemapid",
+      "GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%2044444444-4444-4444-8444-444444444444&$top=1",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2033333333-3333-4333-8333-333333333333%20and%20componenttype%20eq%2062"
+    ],
+    "race-update-other": [
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /uxagentprojects(55555555-5555-4555-8555-555555555555)?$select=uxagentprojectid%2Cname",
+      "GET /appmodules(22222222-2222-4222-8222-222222222222)?$select=appmoduleid",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cuniquename%2Cdescription%2Caiappdescription&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222&$top=1",
+      "GET /uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%2055555555-5555-4555-8555-555555555555",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000002)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000004)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000006)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000008)/filecontent/$value",
+      "GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2033333333-3333-4333-8333-333333333333%20and%20componenttype%20eq%2062",
+      "GET /agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%2055555555-5555-4555-8555-555555555555&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "GET /sitemaps(44444444-4444-4444-8444-444444444444)?$select=sitemapid",
+      "GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid%2Csitemapname%2Csitemapnameunique%2Csitemapxml&$filter=sitemapid%20eq%2044444444-4444-4444-8444-444444444444&$top=1",
+      "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%2022222222-2222-4222-8222-222222222222",
+      "GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%2033333333-3333-4333-8333-333333333333%20and%20componenttype%20eq%2062",
+      "GET /uxagentprojects(55555555-5555-4555-8555-555555555555)?$select=uxagentprojectid%2Cname",
+      "GET /uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%2055555555-5555-4555-8555-555555555555",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000002)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000004)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000006)/filecontent/$value",
+      "GET /uxagentprojectfiles(f0000000-0000-4000-8000-000000000008)/filecontent/$value",
+      "GET /agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%2055555555-5555-4555-8555-555555555555&$orderby=createdon%20asc%2Cversionnumber%20asc"
+    ]
+  }
+}

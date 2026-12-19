@@ -1,7 +1,7 @@
 'use strict';
 
 // Plain words for the SDK's refusal to author a persona's security role, so a maker whose build stops on a role reads what
-// happened and what to do — not the SDK's wording, which speaks of markers and identities.
+// happened and what to do - not the SDK's wording, which speaks of markers and identities.
 //
 // The SDK reuses a same-name role only when it is the SDK's own and nobody else touched it; otherwise createPersonaRole refuses
 // before it writes anything, with an InvalidArgumentError (code INVALID_ARGUMENT, no HTTP status: no request was sent) worded:

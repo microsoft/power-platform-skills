@@ -12,15 +12,15 @@ const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // The identity evidence of one answer to a create, in the three places the Web API may put it:
 //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/customapis(5e4a0b1c-0000-4000-8000-000000000001)
 //   Location:       the same URL (some gateways send it instead, or as well)
-//   the body, under Prefer: return=representation: { "customapiid": "5e4a…", "CustomAPIRequestParameters": [{ … }] }
+//   the body, under Prefer: return=representation: { "customapiid": "5e4a...", "CustomAPIRequestParameters": [{ ... }] }
 // EVERY value supplied must agree with the row the request prepared, never just the first one found. A header is read
 // from any spelling of its name; Node folds a repeated header into one value joined by ", ", and some transports hand
 // an array instead, so a comma or a second value is two identities, which cannot be told apart: unknown. An alternate-key
-// URL — customapis(uniquename='contoso_api') — names no GUID, so it proves nothing about the id that was saved: unknown.
+// URL - customapis(uniquename='contoso_api') - names no GUID, so it proves nothing about the id that was saved: unknown.
 // A body is read only for the expected primary-key field and the children the descriptor names (never for any GUID in
 // it: a lookup carries another row's id). A body that is not JSON, not an object or an OData error envelope is unknown,
-// and so is one in which an object the identity is read from — the body itself, or an element of a child array the
-// descriptor names — has two members of one name (see memberNameRepeats).
+// and so is one in which an object the identity is read from - the body itself, or an element of a child array the
+// descriptor names - has two members of one name (see memberNameRepeats).
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api
 const IDENTITY_HEADERS = Object.freeze(['odata-entityid', 'location']);
 const KEYED_URL = /^([A-Za-z_][A-Za-z0-9_]*)\(([^()]*)\)$/;
@@ -70,7 +70,7 @@ function answerRule(take) {
    *                 request prepared, and it is never taken as a receipt. It wins over anything unknown in the same answer;
    *   unknown       no status, a transport error (the request may still have been applied), any non-2xx or 202 answer, or
    *                 identity evidence that is malformed, duplicated, ambiguous or incomplete.
-   * `expect`: null for a completion effect (only its status is read); otherwise { id, table?, key?, children? } — the
+   * `expect`: null for a completion effect (only its status is read); otherwise { id, table?, key?, children? } - the
    * row the request prepared, its entity set and primary-key field, and [{ id, at, key, match }] for each deep-insert
    * child to find in the body's `at` array by its `match` fields. A string is taken as { id }.
    * A non-2xx answer is never an outcome but `unknown` here. Only one kind of rejection is used at all, and not as an

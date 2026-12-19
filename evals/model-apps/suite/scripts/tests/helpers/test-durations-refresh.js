@@ -12,13 +12,13 @@
 // The output is the same for the same logs and the same test files: keys sorted, seconds to one decimal, LF line ends, and no
 // runner, machine or job name in it.
 
-const { PLUGIN_ROOT: MODEL_APPS_PLUGIN_ROOT, TESTS_ROOT } = require('./plugin-root.js');
+const { TESTS_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const { partsOf, weightsOf, checkedRecord, RECORD_NAME } = require('./test-shard.js');
 
-const PLUGIN_ROOT = path.join(MODEL_APPS_PLUGIN_ROOT);
-const RECORD_FILE = path.join(PLUGIN_ROOT, ...RECORD_NAME.split('/'));
+// The record and the test files it names are the suite's: both are read under TESTS_ROOT, where the runner finds its test files.
+const RECORD_FILE = path.join(TESTS_ROOT, ...RECORD_NAME.split('/'));
 
 // When the record is due. The CI job runs one of four parts in 30 minutes, of which set-up takes up to 4; a part runs its files a
 // few at a time on the runner's cores. The record's seconds are on the common scale of the six cells; the slowest cell measured,
@@ -222,7 +222,7 @@ const round = (seconds) => Math.round(seconds * 10) / 10 || 0;
 // mean over the cells. A file's seconds are then the mean of its scaled times over the cells that timed it.
 function rebuild(files, logs, previous) {
   const keys = files.map((file) => file.replace(/\\/g, '/'));
-  const titlesOf = titleIndex(keys, (key) => fs.readFileSync(path.join(PLUGIN_ROOT, key), 'utf8'));
+  const titlesOf = titleIndex(keys, (key) => fs.readFileSync(path.join(TESTS_ROOT, key), 'utf8'));
   const timed = new Map();
   const notes = [];
   for (const [index, log] of logs.entries()) {

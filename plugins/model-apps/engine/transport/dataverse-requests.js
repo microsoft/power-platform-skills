@@ -3,10 +3,10 @@
 //
 // `requestClientOf(sdk)` answers the client the engine sends a plain Dataverse request through: the members the SDK's raw client had
 // (get, getAbsolute, post, patch, put, delete, withoutSolution, apiUrl, instanceUrl, solutionUniqueName, readConcurrency, httpClient),
-// each request made with the SDK's request call — `sendRequest(view, { method, path, body, headers })` on the SDK's request
+// each request made with the SDK's request call - `sendRequest(view, { method, path, body, headers })` on the SDK's request
 // connection, the solution view of it for a client with a solution, the plain one after `withoutSolution()`. The request connection is
-// the facade's own (engine/transport/sdk-facade.js createRequestPort): over the same transport the raw client sent through, so what
-// leaves is the same request — the same URL (`<instance>/api/data/v9.0<path>`), the caller's headers in their order, `Consistency:
+// the facade's own (engine/transport/sdk-session.js createRequestPort): over the same transport the raw client sent through, so what
+// leaves is the same request - the same URL (`<instance>/api/data/v9.0<path>`), the caller's headers in their order, `Consistency:
 // Strong` on a metadata read that names none, the solution header last on every write of a solution view, the same body handed to
 // the same transport in the same turn, and the same errors. engine/tests/dataverse-request-wire.test.js holds the two to one trail.
 //
@@ -14,7 +14,7 @@
 //   - a request scope (engine/context/request-scope.js) rides on the caller's options object, which the SDK copies: a request whose
 //     options carry one, carry an option other than `headers`, or carry no `headers` (`{}`: the raw client handed the transport that
 //     object where the request call hands it none), is sent through a transport view (the port's `carry`) that hands the transport the
-//     caller's options with the SDK's headers over them, in the caller's scope — what the raw client handed it;
+//     caller's options with the SDK's headers over them, in the caller's scope - what the raw client handed it;
 //   - a path written without its leading '/' is given one, as the raw client's URL builder gave it;
 //   - a request the request call refuses before sending it (its own rules for a path, a header or a body are stricter than the
 //     raw client's: a '#' or a line break in a path, '//', a '.' segment, a header it sets itself, a body that is not one JSON
@@ -28,7 +28,7 @@
 // state PATCH is sent on the client's `httpClient` (the transport) to an absolute `/api/data/v9.2/` URL, which the request call never writes to and whose
 // version it does not build (build/apply-lease-ports.js createLeaseWorkflow, features/process-flows/workflow-drive.js).
 //
-// A holder made without a request port — a test double, or a narrowed client a composition built — answers its own `dataverse`.
+// A holder made without a request port - a test double, or a narrowed client a composition built - answers its own `dataverse`.
 const { scopeOf } = require('../context/request-scope.js');
 
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
@@ -44,8 +44,8 @@ function requestClientOf(holder) {
 
 /**
  * The request client of `holder` when it holds its OWN request port as a data property (every facade and view the compat factory
- * makes), else undefined. For a reader that takes what it is handed as own data only — a read-only session's facade, a port set
- * read once (read/lookup-metadata.js) — and falls back to the holder's own raw client itself: no getter and no inherited value is
+ * makes), else undefined. For a reader that takes what it is handed as own data only - a read-only session's facade, a port set
+ * read once (read/lookup-metadata.js) - and falls back to the holder's own raw client itself: no getter and no inherited value is
  * read here. A read-only session binds its reader's `get`, `getAbsolute` and `apiUrl` from it: `get` sends a GET whichever way it
  * goes (the request call, or the raw client's `get` for a request that call refuses), `getAbsolute` is the raw client's own.
  */
@@ -106,4 +106,379 @@ function clientOver(port, withSolution) {
   return Object.freeze(client);
 }
 
-module.exports = { requestClientOf, ownRequestClientOf };
+// ---- Reading what a request client answers, as own data -----------------------------------------------------------------------------------------
+//
+// The one strict reading of an answer `{ status, body }` that a reader of identities shares (read/natural-key.js; the read-back of an uncertain
+// metadata create, features/tables/lost-table-read-back.js): everything is read ONCE from its own property descriptor, so a getter is never run,
+// an iterator never called and an inherited value never taken for the answer's; a field that cannot be read is never taken for "nothing there".
+// Each helper answers a fact or a fault; the caller words the fault. Kept here, beside the client whose answers it reads: both readers load it.
+// What an answer holds at `key`: `{ kind: 'data', value }` for an own data property, else ABSENT (no own property), ACCESSOR (a getter: not
+// run) or UNINSPECTABLE (the holder throws when asked - a revoked Proxy, a trap that throws).
+const ABSENT = Object.freeze({ kind: 'absent' });
+const ACCESSOR = Object.freeze({ kind: 'accessor' });
+const UNINSPECTABLE = Object.freeze({ kind: 'uninspectable' });
+function inspect(holder, key) {
+  let own;
+  try { own = Reflect.getOwnPropertyDescriptor(holder, key); } catch { return UNINSPECTABLE; }
+  if (own === undefined) return ABSENT;
+  // The descriptor Reflect returns is a plain object it made (FromPropertyDescriptor), even for a Proxy: `in` reads nothing of the answer.
+  return 'value' in own ? { kind: 'data', value: own.value } : ACCESSOR;
+}
+const isList = (value) => { try { return Array.isArray(value); } catch { return false; } };
+// A record an answer can be: an object that is not a list (a function, a string or a number is no envelope and no body).
+const isRecord = (value) => value !== null && typeof value === 'object' && !isList(value);
+// An own data string at `key`, else undefined.
+function ownString(holder, key) {
+  const field = isRecord(holder) ? inspect(holder, key) : ABSENT;
+  return field.kind === 'data' && typeof field.value === 'string' ? field.value : undefined;
+}
+// The answer's own integer HTTP status from 100 to 599 (not "200", not a fraction, not a getter), else undefined.
+function answerStatus(answer) {
+  const status = isRecord(answer) ? inspect(answer, 'status') : ABSENT;
+  return status.kind === 'data' && Number.isInteger(status.value) && status.value >= 100 && status.value <= 599 ? status.value : undefined;
+}
+// The answer's own data record body, else undefined.
+function answerBody(answer) {
+  const body = isRecord(answer) ? inspect(answer, 'body') : ABSENT;
+  return body.kind === 'data' && isRecord(body.value) ? body.value : undefined;
+}
+// The platform's OData error of a failed answer, `{ "error": { "code": "0x80060888", "message": "..." } }`, as a record of the reader's own
+// holding `code` and `message` where each is an own data string, else undefined.
+function answerFailure(answer) {
+  const body = answerBody(answer);
+  const error = body === undefined ? ABSENT : inspect(body, 'error');
+  if (error.kind !== 'data' || !isRecord(error.value)) return undefined;
+  const answered = {};
+  for (const key of ['code', 'message']) {
+    const field = ownString(error.value, key);
+    if (field !== undefined) answered[key] = field;
+  }
+  return answered;
+}
+// A bare GUID, as the platform writes an id: no braces, no padding (the same rule as contract/app-spec-data.js FORM_GUID_RE, without
+// loading the app-spec contract).
+const BARE_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The id a record states at `field`: `{ id }`, or `{ fault }` - 'unreadable', 'missing' (no own data string) or 'malformed' (not a bare GUID).
+function idIn(record, field) {
+  const id = inspect(record, field);
+  if (id === UNINSPECTABLE) return { fault: 'unreadable' };
+  if (id.kind !== 'data' || typeof id.value !== 'string') return { fault: 'missing' };
+  return BARE_GUID.test(id.value) ? { id: id.value } : { fault: 'malformed' };
+}
+// One pass over `count` rows as they came: each an object with an id at `idField`, and no id twice (in any case). `{ first }`, the first row
+// as judged, or `{ fault, row, earlier? }` with the 1-based row it stopped at - 'unreadable', 'not-row', 'missing', 'malformed', or 'repeated'
+// (`earlier` the row that named the id first).
+function judgeIds(rows, count, idField) {
+  const seen = new Map();
+  let first;
+  for (let i = 0; i < count; i += 1) {
+    const row = inspect(rows, String(i));
+    if (row === UNINSPECTABLE) return { fault: 'unreadable', row: i + 1 };
+    if (row.kind !== 'data' || row.value === null || typeof row.value !== 'object') return { fault: 'not-row', row: i + 1 };
+    const id = idIn(row.value, idField);
+    if (id.fault) return { fault: id.fault, row: i + 1 };
+    const key = id.id.toLowerCase();
+    if (seen.has(key)) return { fault: 'repeated', row: i + 1, earlier: seen.get(key) + 1, id: key };
+    seen.set(key, i);
+    if (i === 0) first = row.value;
+  }
+  return { first };
+}
+
+// ---- Allow-lists: what an identity is stated as ----------------------------------------------------------------------------------------------------
+//
+// Each reader below states the complete form it accepts and answers "not stated" for everything else; nothing is rejected by listing what is wrong.
+const NIL_GUID = '00000000-0000-0000-0000-000000000000';
+// The MetadataId a record states as its own: a bare GUID, and not the nil one; else null.
+const idOf = (record) => { const id = idIn(record, 'MetadataId'); return id.id && id.id !== NIL_GUID ? id.id : null; };
+const plain = (value) => typeof value === 'string' && value !== '' && value.trim() === value;
+const ownValue = (holder, key) => { const field = isRecord(holder) ? inspect(holder, key) : ABSENT; return field.kind === 'data' ? field.value : undefined; };
+// A usable name - a logical, schema or entity set name, an intersect table's or link column's name - is a letter or '_', then letters, digits or
+// '_', 128 characters at most - the form those names take on the platform - so a name with a space, a dash, padding or a path is no name.
+// See: https://learn.microsoft.com/power-apps/developer/data-platform/entity-metadata
+const USABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+// The name `holder` states at `key`: undefined when it has no OWN property there (an inherited one is not its own), the name when that property
+// is own data and a usable name, else null (a getter, which is never run; text that is no name; anything not text).
+function nameIn(holder, key) {
+  const field = isRecord(holder) ? inspect(holder, key) : ABSENT;
+  if (field === ABSENT) return undefined;
+  return field.kind === 'data' && typeof field.value === 'string' && USABLE_NAME.test(field.value) ? field.value : null;
+}
+// A list of rows, each named by the first of `keys` it states (nameIn): `[{ name, row }]` with the name in lower case, or null unless the list is
+// own data to its last index, every row an own record that states at least one usable name, the names it states agree (in any case), and no name
+// is stated by two rows. A hole, a row behind a getter or on the prototype, or a row with no name, is not a row.
+function nameRows(list, keys) {
+  const count = isList(list) ? inspect(list, 'length') : ABSENT;
+  if (count.kind !== 'data' || !Number.isInteger(count.value)) return null;
+  const rows = [];
+  const seen = new Set();
+  for (let i = 0; i < count.value; i += 1) {
+    const row = inspect(list, String(i));
+    const names = row.kind === 'data' && isRecord(row.value) ? keys.map((key) => nameIn(row.value, key)).filter((n) => n !== undefined) : [null];
+    const name = names.length && !names.includes(null) ? names[0].toLowerCase() : null;
+    if (!name || names.some((n) => n.toLowerCase() !== name) || seen.has(name)) return null;
+    seen.add(name);
+    rows.push({ name, row: row.value });
+  }
+  return rows;
+}
+// The platform's OData error `{ "error": { "code": "0x80040203", "message": "Invalid argument." } }` as own data: a non-blank message, and a
+// code absent or plain text. Answers `{ code, message }` (the code in lower case, or null), else null.
+function errorRecord(body) {
+  const error = ownValue(body, 'error');
+  const message = ownString(error, 'message');
+  const code = isRecord(error) ? inspect(error, 'code') : ABSENT;
+  if (!message || !message.trim() || !(code === ABSENT || (code.kind === 'data' && plain(code.value)))) return null;
+  return { code: code === ABSENT ? null : code.value.toLowerCase(), message };
+}
+const jsonOf = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(errorRecord, jsonOf);
+// The HTTP client's account of the sends of the request an answer came from (http-client.js HTTP_SEND_HISTORY, `{ sends, earlierAmbiguous }`
+// on the answer, or on a failure's body; accountOf reads one as the client told it to a receipt): 'clean' (sends a whole number from 1, no
+// earlier send of it left in doubt), 'doubt', 'absent' (no account at all), or 'malformed' (anything else, a getter's included - never run).
+const SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
+function accountOf(value) {
+  const [sends, doubt] = [ownValue(value, 'sends'), ownValue(value, 'earlierAmbiguous')];
+  if (!Number.isInteger(sends) || sends < 1 || typeof doubt !== 'boolean') return 'malformed';
+  return doubt ? 'doubt' : 'clean';
+}
+function historyOf(holder) {
+  const field = holder !== null && typeof holder === 'object' ? inspect(holder, SEND_HISTORY) : ABSENT;
+  return field === ABSENT ? 'absent' : accountOf(field.kind === 'data' ? field.value : undefined);
+}
+// An answer's identity fields, each inspected ONCE into a frozen copy of its own (no prototype): an own data value as it is, an absent one left
+// out, and a getter (never run) or a field that cannot be inspected as UNREAD, a private symbol no reader takes for a name, an id, a text or a
+// record. Every later reading - nameIn, idOf, ownValue - reads the copy, so the answer is asked for each field one time and nothing a later
+// read sees can differ from the first.
+const UNREAD = Symbol('unread');
+function snapshotOwn(holder, fields) {
+  const copy = Object.create(null);
+  for (const key of isRecord(holder) ? fields : []) {
+    const field = inspect(holder, key);
+    if (field !== ABSENT) copy[key] = field.kind === 'data' ? field.value : UNREAD;
+  }
+  return Object.freeze(copy);
+}
+// A failure and the errors under it, each link a copy of its own data taken once (snapshotOwn) - `{ code, message, statusCode, url, cause }` -
+// with the error itself as `err`, so no getter is run and no inherited field is read as the error's. It follows each own `cause` that is a
+// record, as write-outcome.js causeChain does, and stops at an SDK ConnectionError with a status (its `cause` is its answer's body): at most
+// 8 links, none twice.
+function failureChain(err) {
+  const chain = [];
+  for (let e = err; isRecord(e) && chain.length < 8 && !chain.some((link) => link.err === e);) {
+    const link = { ...snapshotOwn(e, ['code', 'message', 'statusCode', 'url', 'cause']), err: e };
+    chain.push(link);
+    e = link.code === 'CONNECTION_ERROR' && Number.isInteger(link.statusCode) && link.statusCode > 0 ? null : link.cause;
+  }
+  return chain;
+}
+// A failure said in a settlement's own diagnostic, by a closed set of forms - none of its words, its request's address, or its answer's body:
+// `HTTP <status>` (the status of the SDK's or the HTTP client's ConnectionError in its chain, own data `cause` links), with ` (0x<8 hex>)` when that
+// error's answer states the platform's code (errorRecord); else the first code in the chain that is a code (`ABORT_ERR`); else `no HTTP status`.
+// The failure itself stays the stop's cause, so a caller that needs it has it whole.
+function summaryOf(err) {
+  const chain = failureChain(err);
+  const sent = chain.find((l) => l.code === 'CONNECTION_ERROR' && answerStatus({ status: l.statusCode }) !== undefined);
+  if (sent) {
+    const said = errorRecord(typeof sent.cause === 'string' ? jsonOf(sent.cause) : sent.cause);
+    return `HTTP ${sent.statusCode}${said && /^0x[0-9a-f]{8}$/.test(said.code || '') ? ` (${said.code})` : ''}`;
+  }
+  const code = chain.map((l) => l.code).find((c) => typeof c === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(c) && c !== 'CONNECTION_ERROR');
+  return code || 'no HTTP status';
+}
+// A table's columns for the writer (lost-table-read-back.js readColumnInventory and discoveryRows): each row of nameRows projected ONCE into a
+// fresh `{ logicalName, <level key>? }`, its level read from its own `RequiredLevel` / `requiredLevel` - text, or a record whose own `Value`
+// or `value` (or both, when they agree) is text - and one of the platform's levels, kept in the spelling the row used (the key, and text or a
+// fresh one-field record) so a reader of levels sees what it saw before. A level absent or own `undefined` is none. A level on the
+// prototype, behind a getter (never run), of another shape, not one of the levels, or stated two ways that disagree, makes the list unusable:
+// null, as for an unusable name.
+// See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/attributerequiredlevel
+const REQUIRED_LEVELS = new Set(['None', 'SystemRequired', 'ApplicationRequired', 'Recommended']);
+function inherits(holder, key) {
+  try { return Reflect.has(holder, key); } catch { return true; }
+}
+function stated(holder, keys, read, once, spelt) {
+  const said = [];
+  for (const key of keys) {
+    const field = inspect(holder, key);
+    if (field === ABSENT ? inherits(holder, key) : field.kind !== 'data') return null;
+    if (field === ABSENT || field.value === undefined) continue;
+    const value = read(field.value);
+    if (value === null || (said.length && (once || flatLevel(value) !== flatLevel(said[0])))) return null;
+    if (spelt && !said.length) spelt.key = key;
+    said.push(value);
+  }
+  return said.length ? said[0] : undefined;
+}
+// Two spellings of one level agree when they state the same text: a fresh record is compared by the one field it holds.
+const flatLevel = (v) => (isRecord(v) ? Object.values(v)[0] : v);
+const levelOf = (v) => (typeof v === 'string' && REQUIRED_LEVELS.has(v) ? v : null);
+function levelText(value) {
+  if (!isRecord(value)) return levelOf(value);
+  const spelt = {};
+  const level = stated(value, ['Value', 'value'], levelOf, false, spelt) || null;
+  return level && Object.freeze({ [spelt.key]: level });
+}
+function inventoryRows(list, keys) {
+  const named = nameRows(list, keys);
+  const rows = [];
+  // Each distinct level record is inspected once, however many spellings or rows name it: a second spelling of one record agrees with the first.
+  const seen = new Map();
+  const once = (value) => { if (!isRecord(value)) return levelText(value); if (!seen.has(value)) seen.set(value, levelText(value)); return seen.get(value); };
+  for (const { name, row } of named || []) {
+    const spelt = {};
+    const level = stated(row, ['RequiredLevel', 'requiredLevel'], once, false, spelt);
+    if (level === null) return null;
+    rows.push(level === undefined ? { logicalName: name } : { logicalName: name, [spelt.key]: level });
+  }
+  return named && rows;
+}
+// The writer's one reading of a table's column list (lost-table-read-back.js readColumnInventory and discoveryRows, entity-provision.js
+// readAttributeRequiredLevels), every input of a create or a level update taken from it: the answer's status and body read ONCE as own data
+// (snapshotOwn) - a getter is never run - into `{ status, failure, isObject, rows }`: `status` the own integer status or undefined, `failure` the
+// platform's error of an answer that is not a success (answerFailure), `isObject` whether the body is a record, and `rows` inventoryRows of its own
+// `value` for a success, else null.
+function inventoryAnswer(res, keys) {
+  const copy = snapshotOwn(res, ['status', 'body', 'headers']);
+  const status = answerStatus(copy);
+  const ok = status >= 200 && status < 300;
+  const isObject = isRecord(copy.body);
+  return Object.freeze({ status, failure: ok ? undefined : answerFailure(copy), isObject, rows: ok && isObject ? inventoryRows(ownValue(copy.body, 'value'), keys) : null });
+}
+// A failed read said by its error's own code only - its words can hold a local path, a token or a raw body.
+function readFailed(e) {
+  const said = inspect(e, 'code'); // own data only: a code behind a getter is not asked for
+  return `the read failed${said.kind === 'data' && typeof said.value === 'string' && /^[A-Z][A-Z0-9_]+$/.test(said.value) ? ` (${said.value})` : ''}`;
+}
+
+// One keyed GET for a read-back (features/tables/lost-table-read-back.js): `{ state: 'found', get, body }`, 'absent' (a 404), 'unproved' or
+// 'failed', each with `get` (the path, no query) and, but for found and absent, `why`. The request client answers `{ status, body }` for any
+// status and throws only when the transport failed. A thrown read is said by its error code only, a refused one by its status and the
+// platform's code: their words can hold a local path, a token or a raw body.
+async function keyedRead(raw, url) {
+  const get = url.split('?')[0];
+  if (!raw) return { state: 'failed', get, why: 'no request client to read with' };
+  let res;
+  try { res = await raw.get(url); } catch (e) {
+    return { state: 'failed', get, why: readFailed(e), error: e };
+  }
+  const status = answerStatus(res);
+  if (status === undefined) return { state: 'unproved', get, why: 'the answer states no status' };
+  if (status === 404) return { state: 'absent', get };
+  if (status < 200 || status >= 300) {
+    const failure = answerFailure(res);
+    return { state: 'failed', get, why: `HTTP ${status}${failure && /^0x[0-9a-f]{8}$/i.test(failure.code || '') ? ` (${failure.code})` : ''}` };
+  }
+  const body = answerBody(res);
+  return body === undefined ? { state: 'unproved', get, why: 'the answer is not an object' } : { state: 'found', get, body };
+}
+
+// ---- A change set's own dispatch, recorded ---------------------------------------------------------------------------------------------------------
+// The SDK keeps only the text of a failed request's body, and a value it throws can be any caller's, so what a change set's failure proves is read
+// from what its OWN dispatch recorded, and from nothing else. openRecorder is opened by the caller before the call and handed to it twice: `hand`
+// wraps the options list (answered unchanged; it records that they were handed over), and `tap` - a frozen holder of a registered symbol - goes as
+// a third argument the session's createColumns takes off before the SDK sees the call (transport/sdk-session.js hearing). The session binds it
+// ONCE (`bound`), with its write permission, and makes that one call through a transport of its own, which reserves a slot for each write when
+// it is dispatched and completes it, once, with its own response or rejection and what the plugin's HTTP client told that dispatch's receipt
+// (toldOf) - nothing is matched by what it sends. `seal`, once, after the call settled, issues the call's WriteEvidence `{ handed, bound, refused,
+// granted, writes }`, each write `{ exact, thrown, ... }` (`exact` for a `$batch` `postRaw`), or `{ pending: true }`: own data copied when it completed.
+// `refused`: a call never bound whose value thrown at `seal(thrown)` bears the caller's `unsent` mark - a lease that refused it before the transport.
+// `granted`: the write permission the session bound with, or the refusing lease marked, is a stock apply composition's (write-outcome.js).
+// Deeply frozen, holding no response, body or thrown value; the private field brands it (WriteEvidence.is), and only the recorder issues it.
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+const ISSUE = Symbol('issue');
+const deepFreeze = (value) => (value !== null && typeof value === 'object' ? (Reflect.ownKeys(value).forEach((key) => deepFreeze(value[key])), Object.freeze(value)) : value);
+class WriteEvidence {
+  #issued = true;
+  constructor(issue, fields) {
+    if (issue !== ISSUE) throw new TypeError('write evidence is issued by its recorder only');
+    Object.assign(this, fields);
+    deepFreeze(this);
+  }
+  static is(value) { return value !== null && typeof value === 'object' && #issued in value; }
+}
+// What the plugin's HTTP client told this dispatch's receipt (send-hooks.js told; sdk-session.js ownTransport): null for nothing told (a session
+// without a write permission hands no receipt); for ONE answer that is the value the call answered, the client's account and the port's answer
+// it was made of - its headers as received, before any merge (answer-evidence.js RAW_ANSWER, required when a receipt was told: by then the
+// client that told it has loaded it), and its bytes (`bytes`, when the port received them); anything else `{ history: 'doubt' }`.
+const heardOf = (heard) => (isRecord(heard) && Number.isInteger(heard.count) ? heard : { count: 0, last: null });
+function toldOf(res, heard) {
+  if (!heard.count) return null;
+  const said = heard.count === 1 ? snapshotOwn(heard.last, ['kind', 'answer', 'res', 'history']) : null;
+  if (!said || said.kind !== 'answer' || said.answer !== res || !isRecord(said.res)) return { history: 'doubt' };
+  const { RAW_ANSWER } = require('./answer-evidence.js');
+  const port = snapshotOwn(said.res, ['headers', 'body', RAW_ANSWER]);
+  const raw = isRecord(port[RAW_ANSWER]) ? snapshotOwn(port[RAW_ANSWER], ['headers', 'bytes']) : null;
+  const bytes = raw && raw.bytes instanceof Uint8Array ? raw.bytes : null;
+  const length = bytes ? bytes.byteLength : raw ? -1 : undefined;
+  return { history: accountOf(said.history), headers: raw ? raw.headers : port.headers, text: port.body, length, bytes };
+}
+// Whether each operation's body - its error message - is UTF-8 in the bytes the port received. The text the client hands on is decoded with
+// replacement (an `FF` reads as U+FFFD), so an octet that is not UTF-8 there cannot be told from a U+FFFD the peer encoded but in the bytes: a
+// change set whose answer has one in an operation's body proves no refusal. Only the bodies are held to it: a header value may carry any octet
+// (obs-text, RFC 9110 section 5.5). `bodies` are the [from, to) lines of `text` (split after each \n) that hold them (change-set-answer.js); a
+// line feed is never inside a UTF-8 sequence nor taken into a replacement, so the bytes split at each 0x0A line for line as the text does, and a
+// body's bytes must decode, in the engine's fatal mode (engine/support/utf8.js, already loaded by the client that told the bytes), to its text.
+function bodiesUtf8(bytes, text, bodies) {
+  const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
+  const { bytesView } = require('../support/bytes.js');
+  const { view, length } = bytesView(bytes);
+  const starts = [0];
+  for (let i = 0; i < length; i += 1) if (view[i] === 0x0a) starts.push(i + 1);
+  const lines = text.split(/(?<=\n)/);
+  const at = ([from, to]) => new Uint8Array(view.buffer, view.byteOffset + starts[from], starts[to] - starts[from]);
+  return bodies.every((span) => span[1] < starts.length && decodeUtf8(at(span), UTF8_MODES.FATAL_KEEP_BOM) === lines.slice(span[0], span[1]).join(''));
+}
+function answered(res, exact, heard) {
+  const copy = snapshotOwn(res, ['status', 'body', 'headers']);
+  const told = exact ? toldOf(res, heard) : null;
+  const [headers, body] = told ? [told.headers, told.text] : [copy.headers, copy.body];
+  const frame = framingOf(headers, body, told ? told.length : undefined);
+  const multipart = (typeof body === 'string' && /^\s*--/.test(body)) || (!!frame && frame.type === 'multipart/mixed');
+  const status = answerStatus(copy);
+  const read = exact && multipart ? changeSetOf(body, frame) : null;
+  return {
+    exact, thrown: false, status: status === undefined ? null : status, history: told ? told.history : 'absent', multipart,
+    parts: read && read.framed && (!told || !told.bytes || bodiesUtf8(told.bytes, body, read.bodies)) ? read.parts : null, succeeded: !!read && read.parts.every((p) => p.status >= 200 && p.status < 300),
+    error: multipart || !frame || (frame.type !== null && frame.type !== 'application/json') ? null : errorRecord(typeof body === 'string' ? jsonOf(body) : body),
+  };
+}
+// A rejection: `ended` and a code as the caller's `rejection` reads them (the veto and the words), and `unsent` or `unauthorized` ONLY from what
+// the plugin's HTTP client told this dispatch's receipt, alone, with a clean account - a send proved never dispatched, or a 401 refused before
+// it ran whose fresh credential could not be had. The value thrown, and any mark on it, is not read for either.
+function rejected(e, exact, rejection, heard) {
+  let said;
+  try { said = snapshotOwn(rejection(e), ['ended', 'code']); } catch { said = {}; }
+  const told = heard.count === 1 ? snapshotOwn(heard.last, ['kind', 'history']) : {};
+  const clean = accountOf(told.history) === 'clean';
+  return { exact, thrown: true, unsent: clean && told.kind === 'unsent', unauthorized: clean && told.kind === 'unauthorized', ended: said.ended === true, code: typeof said.code === 'string' ? said.code : null };
+}
+function openRecorder({ rejection, unsent = () => false }) {
+  let [handed, bound, sealed, held] = [false, false, null, null];
+  const writes = [];
+  const dispatch = (exact) => {
+    const at = writes.push(null) - 1;
+    let open = true;
+    return (kind, value, heard) => {
+      if (!open || sealed) return;
+      open = false;
+      const told = heardOf(heard);
+      writes[at] = kind === 'res' ? answered(value, exact === true, told) : rejected(value, exact === true, rejection, told);
+    };
+  };
+  const bind = (authority) => (bound || sealed ? null : ((bound = true), (held = authority), dispatch));
+  // The caller's `unsent` answers true or `{ authority }` (answer-evidence.js takeRefusedUnsent) for a refusal; asked of a call never bound only.
+  const evidence = (refusal) => ({ handed, bound, refused: refusal === true || isRecord(refusal), granted: require('./write-outcome.js').writeAuthorized(bound ? held : isRecord(refusal) ? refusal.authority : null) });
+  return Object.freeze({
+    hand: (options) => { handed = true; return options; },
+    tap: Object.freeze({ [WRITE_TAP]: bind }),
+    seal: (thrown) => sealed || (sealed = new WriteEvidence(ISSUE, { ...evidence(handed && !bound && unsent(thrown)), writes: writes.map((w) => w || { pending: true }) })),
+  });
+}
+
+module.exports = {
+  requestClientOf, ownRequestClientOf,
+  ABSENT, ACCESSOR, UNINSPECTABLE, inspect, isList, isRecord, ownString, answerStatus, answerBody, answerFailure, BARE_GUID, idIn, judgeIds,
+  idOf, plain, ownValue, USABLE_NAME, nameIn, nameRows, errorRecord, jsonOf, changeSetOf, historyOf, snapshotOwn, failureChain, summaryOf, inventoryAnswer,
+  keyedRead, readFailed, WRITE_TAP, WriteEvidence, openRecorder,
+};

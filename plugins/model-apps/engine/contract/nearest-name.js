@@ -9,7 +9,7 @@
  * name it already accepts and to suggest a correction for one it does not.
  *
  * The distance bound is a single edit, deliberately, and not full Levenshtein. The only suggestion
- * worth making is a one-character slip — `--stagee` for `--stage`, `eq-businesid` for
+ * worth making is a one-character slip - `--stagee` for `--stage`, `eq-businesid` for
  * `eq-businessid`. At two edits the nearest entry is about as likely to be the wrong one as the
  * right one, and a wrong suggestion is worse than none: it sends the reader to a flag or operator
  * that silently does something else.

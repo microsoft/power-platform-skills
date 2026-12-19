@@ -5,7 +5,7 @@
 // GETs; a filter plan needs an explicit maxRows; the approval binds the digest, the organization and the user; business
 // values reach only the private files, never what the runner returns or the CLI prints; another writer's change is a
 // conflict and is kept; a deleted row is gone; an unanswered request is unknown and stops the run; a crash between the
-// journal entries refuses any further write; resume sends only notAttempted rows; revert needs its own consent and
+// journal entries is settled from the batch journal, never by sending again; resume sends only notAttempted rows; revert needs its own consent and
 // restores only rows nobody changed since.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
@@ -19,6 +19,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../p
 const runner = require('../../../../../plugins/model-apps/scripts/host/data-fix-runner.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
+const { dataFixCli, planArgs } = require('./helpers/data-fix-cli.js');
 
 const TOKEN = 'x'.repeat(48);
 
@@ -122,10 +123,10 @@ test('an unanswered request is unknown and stops the run; resume sends only the 
   assert.deepEqual(sent.sort(), ids.slice(1).sort());
 });
 
-test('a crash between the send and the result entries refuses every later write: the maker plans afresh', async () => {
+test('a crash between the send and the result entries is settled from the batch journal: nothing is sent again, and the maker can plan afresh', async () => {
   const { org, base, ids } = setup();
   const planned = await runner.planDataFix({ ...base, request: filterFix });
-  // The process dies after the SDK wrote the rows and before the result was recorded.
+  // The process dies after the SDK wrote the rows (each batch's outcome recorded in the batch journal) and before the result was recorded.
   const crashing = (client) => {
     const sdk = base.makeSdk(client);
     return { applyDataFix: async (...a) => { await sdk.applyDataFix(...a); throw new Error('process died'); } };
@@ -133,15 +134,23 @@ test('a crash between the send and the result entries refuses every later write:
   await assert.rejects(runner.applyApprovedPlan({ ...base, makeSdk: crashing, planId: planned.planId, approve: planned.planDigest }), /process died/);
   assert.equal(org.tickets.get(ids[0]).contoso_note, 'fixed');
   const mark = org.requests.length;
-  for (const run of [runner.resumeRemaining, runner.applyApprovedPlan, runner.revertApplied]) {
-    // eslint-disable-next-line no-await-in-loop
-    await assert.rejects(run({ ...base, planId: planned.planId, approve: planned.planDigest }), { code: 'DATA_FIX_OUTCOME_UNKNOWN' });
-  }
+  const resumed = await runner.resumeRemaining({ ...base, planId: planned.planId, approve: planned.planDigest });
+  assert.equal(resumed.nothingRemaining, true);
+  assert.deepEqual(resumed.operation.counts, { applied: 4, conflict: 0, gone: 0, failed: 0, unknown: 0, notAttempted: 0 });
+  await assert.rejects(runner.applyApprovedPlan({ ...base, planId: planned.planId, approve: planned.planDigest }), { code: 'DATA_FIX_ALREADY_APPLIED' });
+  // The settled result keeps each acknowledged row's inverse (its outcome carries the values read back and the token its write produced),
+  // so the rows written before the crash can be reverted - with the maker's consent, as any revert.
+  const revert = await runner.revertApplied({ ...base, planId: planned.planId });
+  assert.equal(revert.approvalNeeded, true);
+  assert.equal(revert.rows, 4);
   assert.deepEqual(nonGets(org, mark), []);
   // A fresh plan reads the rows as they are now: the rows written before the crash are unchanged, not written again.
   const again = await runner.planDataFix({ ...base, request: filterFix });
   assert.equal(again.summary.counts.write, 0);
   assert.equal(again.summary.counts.unchanged, 4);
+  const reverted = await runner.revertApplied({ ...base, planId: planned.planId, approve: revert.revertDigest });
+  assert.equal(reverted.operation.status, 'reverted');
+  assert.equal(org.tickets.get(ids[0]).contoso_note, `${SENTINEL}-0`);
 });
 
 test('revert needs its own consent, restores the rows our write produced, and leaves a row another maker changed since', async () => {
@@ -417,38 +426,7 @@ test('an SDK refusal is reported by its code only when it is a code: free text i
 
 // --- the command line, end to end ---------------------------------------------------------------------------------
 
-// The real scripts/data-fix.js in a child process over the fake (helpers/data-fix-org-preload.js); `mutate` changes the
-// fake's rows between runs as another maker (or the service) would.
-function dataFixCli(org) {
-  const appDir = makeTempDir('data-fix-cli-app-');
-  const stateFile = path.join(makeTempDir('data-fix-cli-org-'), 'org.json');
-  fs.writeFileSync(stateFile, JSON.stringify(org.snapshot()));
-  const env = { ...process.env, FAKE_DATA_FIX_ORG: stateFile };
-  delete env.NODE_TEST_CONTEXT;
-  const read = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  return {
-    appDir,
-    read,
-    mutate(change) {
-      const state = read();
-      const fake = createDataFixOrg({ seed: state });
-      change(fake, state);
-      fs.writeFileSync(stateFile, JSON.stringify({ ...state, ...fake.snapshot() }));
-    },
-    run(verb, args) {
-      const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(PLUGIN_ROOT, 'scripts', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8' });
-      // data-fix.js exits 0 or 1 and nothing else: a process that could not start, was killed, or crashed is the run's own failure,
-      // named here, never a reading of the command's result (a CI run once read `out` as null, with nothing to say why).
-      if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {
-        throw new Error(`data-fix.js ${verb} did not run to its end: status ${r.status}, signal ${r.signal}, ${r.error ? r.error.message : 'no spawn error'}; stderr: ${String(r.stderr).slice(-1000)}`);
-      }
-      let out = null;
-      try { out = JSON.parse(r.stdout); } catch { /* a usage error prints no JSON */ }
-      return { status: r.status, out, text: r.stdout + r.stderr };
-    },
-  };
-}
-const planArgs = ['--table', 'contoso_ticket', '--filter', "contoso_status eq 'open'", '--set', JSON.stringify({ contoso_note: 'fixed' }), '--max-rows', '10'];
+// The real scripts/data-fix.js in a child process: helpers/data-fix-cli.js.
 
 test('CLI: a repair that did not make every planned change exits non-zero — a conflict is not success; a clean one exits 0', () => {
   const org = createDataFixOrg({ rows: 2 });

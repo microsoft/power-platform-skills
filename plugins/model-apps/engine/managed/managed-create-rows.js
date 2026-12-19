@@ -128,7 +128,7 @@ function classifyRecovery(attempt, observation, opts) {
 }
 
 /**
- * Rows 3-8 of the recovery table (classifyRecovery), for an attempt rows 1-2 did not settle — or, `readOnly: true`, for
+ * Rows 3-8 of the recovery table (classifyRecovery), for an attempt rows 1-2 did not settle - or, `readOnly: true`, for
  * a plan of existing rows a read-only acceptance (acceptReadOnly) never sent: then no answer or receipt counts, so every
  * row is either already bound (its origin kept) or adopted under its own exact approval.
  */
@@ -206,8 +206,8 @@ function judgeRows(attempt, observation, { approvals = new Set(), boundRecords =
 
 /**
  * The `acceptResult` of a run (createManagedCreateContext run) for the SDK's pushArtifact: the result proves a checked
- * save only when it says `saved: true` for exactly the artifact the run pushed — the expected `type` and `id` (a GUID in
- * any spelling; a command bar's id is its table name, compared exactly) — and carries no error. A refused
+ * save only when it says `saved: true` for exactly the artifact the run pushed - the expected `type` and `id` (a GUID in
+ * any spelling; a command bar's id is its table name, compared exactly) - and carries no error. A refused
  * ({ saved: false, error }), adopted-existing, no-op, malformed or missing result proves nothing.
  *   { type, id, saved: true, shipped, publish, ... }                         a save: accepted
  *   { type, id, saved: false, adoptedExisting: true, ... }                   an existing artifact taken over: not a create

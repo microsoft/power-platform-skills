@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { seeded, int, randomBytes, corpusBytes, bareSupport } = require('./helpers/support-corpus.js');
-const { isBytes, concatBytes, bytesEqual, ownedCopy } = require('../../../../../plugins/model-apps/engine/support/bytes.js');
+const { isBytes, concatBytes, bytesEqual, ownedCopy, anyBytesView } = require('../../../../../plugins/model-apps/engine/support/bytes.js');
 
 function parts(next) {
   const out = [];
@@ -95,4 +95,81 @@ test('the bytes helpers run in a bare V8 context with no Node global', () => {
   assert.deepEqual([...joined], [1, 2, 3]);
   assert.equal(module.bytesEqual(joined, Uint8Array.of(1, 2, 3)), true);
   assert.equal(module.isBytes(module.ownedCopy(a)), true);
+});
+
+// What anyBytesView answers, in plain numbers: the bytes it reads, whether they are shared memory, or that they cannot be reached.
+const readOf = (answer) => (answer === null ? null : answer.invalid ? 'invalid' : { bytes: [...answer.view], length: answer.length, shared: answer.shared });
+
+test('anyBytesView reads the bytes of any typed array, DataView or ArrayBuffer by its slots, in bytes, whatever its element type or realm', () => {
+  const words = Uint16Array.of(0x4241, 0x4443);
+  const wide = [
+    [words, [0x41, 0x42, 0x43, 0x44]],
+    [new Uint16Array(words.buffer, 2, 1), [0x43, 0x44]],
+    [Int32Array.of(-1), [0xff, 0xff, 0xff, 0xff]],
+    [new Float64Array(1), [0, 0, 0, 0, 0, 0, 0, 0]],
+    [BigInt64Array.of(1n), [1, 0, 0, 0, 0, 0, 0, 0]],
+    [new BigInt64Array(0), []],
+    [new Uint8ClampedArray([7]), [7]],
+    [new DataView(words.buffer, 1, 2), [0x42, 0x43]],
+    [words.buffer, [0x41, 0x42, 0x43, 0x44]],
+    [Buffer.from('AB'), [0x41, 0x42]],
+    [vm.runInNewContext('Uint16Array.of(0x4241)'), [0x41, 0x42]],
+    [vm.runInNewContext('new DataView(Uint8Array.of(1, 2, 3).buffer, 1)'), [2, 3]],
+    [vm.runInNewContext('Uint8Array.of(9).buffer'), [9]],
+  ];
+  for (const [value, expected] of wide) {
+    const answer = anyBytesView(value);
+    assert.deepEqual(readOf(answer), { bytes: expected, length: expected.length, shared: false });
+    assert.equal(Object.getPrototypeOf(answer.view), Uint8Array.prototype, 'a plain Uint8Array of this realm');
+  }
+  // The same memory, not a copy.
+  const source = new Uint8Array(2);
+  anyBytesView(source).view[1] = 5;
+  assert.equal(source[1], 5);
+});
+
+test('anyBytesView tells shared memory, unreachable bytes and values that hold no bytes apart, and runs none of a value\'s code', () => {
+  const shared = new SharedArrayBuffer(2);
+  new Uint8Array(shared).set([1, 2]);
+  assert.deepEqual(readOf(anyBytesView(new Uint8Array(shared))), { bytes: [1, 2], length: 2, shared: true });
+  assert.deepEqual(readOf(anyBytesView(new DataView(shared, 1))), { bytes: [2], length: 1, shared: true });
+  assert.deepEqual(readOf(anyBytesView(Buffer.from(shared))), { bytes: [1, 2], length: 2, shared: true });
+  assert.equal(anyBytesView(shared), null, 'a bare SharedArrayBuffer is not read');
+
+  const detached = (view) => { structuredClone(view.buffer, { transfer: [view.buffer] }); return view; };
+  const shrinking = new ArrayBuffer(8, { maxByteLength: 8 });
+  const past = new Uint8Array(shrinking, 4, 4);
+  const pastView = new DataView(shrinking, 4, 4);
+  const tracking = new Uint8Array(shrinking, 2);
+  shrinking.resize(3);
+  const unreachable = [
+    detached(Uint8Array.of(1)), detached(Uint8Array.of(1)).buffer, detached(new DataView(new ArrayBuffer(2))),
+    detached(new Uint8Array(new ArrayBuffer(4), 4)), detached(Buffer.from(new ArrayBuffer(2))), past, pastView,
+  ];
+  unreachable.forEach((value, i) => assert.equal(readOf(anyBytesView(value)), 'invalid', `unreachable #${i}`));
+  assert.deepEqual(readOf(anyBytesView(tracking)), { bytes: [0], length: 1, shared: false }, 'a length-tracking view keeps what is left');
+  assert.deepEqual(readOf(anyBytesView(new Uint8Array(0))), { bytes: [], length: 0, shared: false }, 'a genuinely empty view is empty, not invalid');
+
+  let traps = 0;
+  const trap = () => { traps += 1; throw new Error('trapped'); };
+  const counted = new Proxy(Uint8Array.of(1), Object.fromEntries(['get', 'has', 'getPrototypeOf', 'ownKeys', 'getOwnPropertyDescriptor'].map((k) => [k, trap])));
+  const forged = [
+    counted,
+    { [Symbol.toStringTag]: 'Uint8Array', buffer: new ArrayBuffer(1), byteOffset: 0, byteLength: 1, length: 1 },
+    Object.create(Uint8Array.prototype),
+    Object.create(DataView.prototype),
+    Object.create(ArrayBuffer.prototype),
+    [1, 2],
+    null, undefined, 'AB', 1, () => {},
+  ];
+  forged.forEach((value, i) => assert.equal(anyBytesView(value), null, `forged #${i}`));
+  assert.equal(traps, 0, 'no trap of a Proxy ran');
+});
+
+test('anyBytesView reads in a bare V8 context with no Node global', () => {
+  const { module, context } = bareSupport('bytes');
+  const answer = module.anyBytesView(vm.runInContext('new DataView(Uint16Array.of(0x4241).buffer)', context));
+  assert.deepEqual([...answer.view], [0x41, 0x42]);
+  assert.equal(answer.shared, false);
+  assert.equal(module.anyBytesView(vm.runInContext('({ byteLength: 1 })', context)), null);
 });

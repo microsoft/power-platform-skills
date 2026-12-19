@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
+const { standIn } = require('./helpers/sdk-views.js'); // a stand-in for an SDK member, where the plugin reads it
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PAGE_TYPE_PATH, withPageType } = require('./helpers/page-component-type.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
@@ -211,7 +212,7 @@ async function placementBuild(t, { exact = false, drift = false, held = false } 
   };
   await server.sdk.initWorkspace();
   const query = server.sdk.queryRecords.bind(server.sdk);
-  server.sdk.queryRecords = async (type, options = {}) => (type === 'webresource' && /_pagemanifest/.test(options.filter || '') ? [] : query(type, options));
+  standIn(server.sdk, { queryRecords: async (type, options = {}) => (type === 'webresource' && /_pagemanifest/.test(options.filter || '') ? [] : query(type, options)) });
   server.sdk.createWebResource = async () => ({ id: '88888888-0000-4000-8000-000000000022' });
   server.sdk.updateWebResource = async () => ({});
   // The page table's component type, answered on the fake's transport: the build reads it through the SDK's request call, which sends there.

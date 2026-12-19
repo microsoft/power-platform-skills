@@ -156,6 +156,12 @@ function createDataFixOrg({ rows = 4, seed } = {}) {
       }
       return batch(String(body), headers);
     }
+    // A row's PATCH sent on its own (an SDK given a client with no `postRaw` writes each row this way), through the same seam.
+    if (method === 'PATCH' && /^\/contoso_tickets\(/.test(where)) {
+      const parsed = typeof body === 'string' && body ? JSON.parse(body) : body;
+      const injected = org.onPatch && org.onPatch({ method, where, headers, body: parsed, id: (/\(([0-9a-f-]{36})\)/i.exec(where) || [])[1] });
+      return injected || patchRow(where, headers, parsed);
+    }
     return odataError(501, '0x80040265', `the data fix fake does not model ${method} ${where}`);
   };
   return org;

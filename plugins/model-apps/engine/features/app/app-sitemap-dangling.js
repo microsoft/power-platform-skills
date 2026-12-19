@@ -4,12 +4,12 @@
 // WHY. An app is two rows, the appmodule and its sitemap, and the bundled SDK deletes them together (one change set) once it has resolved the sitemap
 // from the app's current layer: an app deleted on its own while its sitemap exists strands that row and keeps its unique name taken for good
 // (AGENTS.md, "An app is TWO rows"). When the sitemap row is gone, that resolution cannot finish and the SDK refuses. Refusing is right while it
-// cannot tell, but the row can be gone for good: before 2.18.0, the teardown of one app deleted a sitemap that another app shared, and — measured
-// live — the other app's SiteMap component outlives the row it names. 2.17.0's delete looked an app's sitemap up by the app's unique name and, when
+// cannot tell, but the row can be gone for good: before 2.18.0, the teardown of one app deleted a sitemap that another app shared, and - measured
+// live - the other app's SiteMap component outlives the row it names. 2.17.0's delete looked an app's sitemap up by the app's unique name and, when
 // no sitemap had that name, deleted such an app alone; the component-aware delete of the 2.18.0 SDK refuses it on every run, and its "Retry." can never get past that.
 //
 // SCOPE. This is the app step of a teardown. A teardown that stops before it never gets here: an app with live generative pages has them proven from
-// its navigation first (sdk-teardown.js, the pages' resolve), and with that navigation gone the proof stops the teardown, as it always did — the maker
+// its navigation first (sdk-teardown.js, the pages' resolve), and with that navigation gone the proof stops the teardown, as it always did - the maker
 // deletes such an app in Power Apps, then runs the teardown again. So is an app that was never published refused here (step 0 below).
 //
 // THE SDK'S REFUSAL, the one this module acts on (the vendored bundle's app delete: deleteAppCascade, and the sitemap resolution it starts with):
@@ -21,7 +21,7 @@
 //   }
 // The SDK raises it when it found ONE SiteMap component on the app's current layer, and its read of that sitemap in the saved layer
 //   GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq <id>&$top=1
-// answered no row — or an answer with no list in it, which it does not tell apart. It raises the same code for every other way that resolution fails (a
+// answered no row - or an answer with no list in it, which it does not tell apart. It raises the same code for every other way that resolution fails (a
 // layer or a component it cannot read, two components, a link that changes while it reads, a renamed or malformed row), and nothing in the error
 // says which, so the SENTENCE is matched: anchored on the SDK's own fixed words, both ids GUIDs, and the app the one being deleted. Every other
 // refusal stays exactly as the SDK words it. The match only CHOOSES this path; nothing is deleted on the SDK's word. What decides is the proof below,
@@ -32,21 +32,21 @@
 // collectionRows).
 //   0. FIRST, the app's row version, from its read by id. Everything after it is proven of the app AT this version, and the delete is conditioned on
 //      it: a repair, a relink or a publish of the app while the proof runs moves the version, and the platform then refuses the delete (412), which is
-//      a final refusal here. A version read after the proof would carry such a change in with it — the delete would then act on an app nothing proved.
+//      a final refusal here. A version read after the proof would carry such a change in with it - the delete would then act on an app nothing proved.
 //      (The 2.17.0 SDK's own app delete reads the app's version first, for the same reason.)
 //   1. the link: the app's current layer, and exactly one SiteMap component on it, naming the sitemap the SDK named;
 //   2. that sitemap, by its id, in the PUBLISHED layer (a plain read of the collection) and in the SAVED layer (RetrieveUnpublishedMultiple): no row
 //      in either;
-//   3. no OTHER app's current layer names it — the rule the SDK applies before it deletes a sitemap that two apps use (APP_SITEMAP_SHARED);
+//   3. no OTHER app's current layer names it - the rule the SDK applies before it deletes a sitemap that two apps use (APP_SITEMAP_SHARED);
 //   4. the link again, unchanged: a relink while this module reads is caught, as the SDK's own second read of the link catches one.
-// Then ONE write: DELETE /appmodules(<id>) with If-Match on the version of step 0 — the app alone. No sitemap is written or deleted. Then the app is
+// Then ONE write: DELETE /appmodules(<id>) with If-Match on the version of step 0 - the app alone. No sitemap is written or deleted. Then the app is
 // read in both layers again: it is gone, or the step fails. Anything else refuses and says what was found and what the maker can do; a refusal is final
 // (retry-policy.js `refusal`: `transient: false`) and does not ask for a retry, which could not change what was found.
-// What the version cannot see: a change of OTHER rows after the last read — another app adding a pin to the sitemap, a sitemap of that id made
-// again — moves no version of this app. That is the snapshot the SDK's own reverse-owner check is ("not a cross-app lock").
+// What the version cannot see: a change of OTHER rows after the last read - another app adding a pin to the sitemap, a sitemap of that id made
+// again - moves no version of this app. That is the snapshot the SDK's own reverse-owner check is ("not a cross-app lock").
 //
 // FAIL CLOSED. Every error that leaves this path is marked `failClosed` (sdk-teardown.js passes such an error on before any of deleteStep's
-// shortcuts): its words can be the maker's — the app's display name — or the platform's ("Resource not found …"), and read as words they could pass
+// shortcuts): its words can be the maker's - the app's display name - or the platform's ("Resource not found ..."), and read as words they could pass
 // for a row that is already gone or an artifact that cannot be deleted, and let the steps that depend on a live app run.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 // and https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api#apply-optimistic-concurrency
@@ -61,7 +61,7 @@ const SITEMAP_GONE_REFUSAL = new RegExp(`^Refusing to delete app '(${GUID})': si
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const reasonOf = (error) => String((error && error.message) || error || 'read failed');
 
-// The sitemap the SDK could not find when it refused to delete the app `appId` ({ sitemapId }), or null for any other failure — see the header.
+// The sitemap the SDK could not find when it refused to delete the app `appId` ({ sitemapId }), or null for any other failure - see the header.
 function danglingSitemapOf(error, appId) {
   if (!error || error.code !== 'APP_SITEMAP_UNRESOLVED' || typeof error.message !== 'string') return null;
   const named = SITEMAP_GONE_REFUSAL.exec(error.message);
@@ -69,7 +69,7 @@ function danglingSitemapOf(error, appId) {
   return { sitemapId: guidKey(named[2]) };
 }
 
-// Steps 1 and 4: the app's current layer, and the one sitemap its SiteMap component names there — { ok: true, layer, sitemapId } | { ok: false, why }. The
+// Steps 1 and 4: the app's current layer, and the one sitemap its SiteMap component names there - { ok: true, layer, sitemapId } | { ok: false, why }. The
 // layer is the one the SDK resolves (componentstate 1 when a pending edit makes the platform answer with both layers: app-components.js currentLayerRows).
 //   GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <layer> and componenttype eq 62
 //   { "value": [ { "objectid": "a8252d00-b5c5-4026-bfbf-090a7001cff5", "componenttype": 62 } ] }
@@ -86,7 +86,7 @@ async function readLink(client, appId) {
   return { ok: true, layer: current.appModuleIdUnique, sitemapId: guidKey(rows[0].objectid) };
 }
 
-// Step 2: the sitemap by its id in one layer — { state: 'absent' }, or { state: 'present' | 'unread', why }. A plain read of the collection answers the
+// Step 2: the sitemap by its id in one layer - { state: 'absent' }, or { state: 'present' | 'unread', why }. A plain read of the collection answers the
 // PUBLISHED layer only; RetrieveUnpublishedMultiple answers the SAVED one, a never-published row included (a deleted row is in neither):
 //   GET /sitemaps?$select=sitemapid&$filter=sitemapid eq <id>                                                      { "value": [] }
 //   GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid&$filter=sitemapid eq <id>  { "value": [] }
@@ -108,7 +108,7 @@ async function sitemapIn(client, layer, sitemapId) {
 }
 
 // Step 3: the apps other than `appId` whose CURRENT layer names the sitemap, found as the SDK finds them before it deletes a sitemap: a component names an
-// app LAYER, the layer names its app, and the pin counts only while that layer is the app's current one — an old layer of a re-published app does not.
+// app LAYER, the layer names its app, and the pin counts only while that layer is the app's current one - an old layer of a re-published app does not.
 // `ownLayer` (the app's own current layer) is skipped without a read. Throws when any of it cannot be read.
 //   GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq <sitemap>        { "value": [ { "_appmoduleidunique_value": "<layer>" } ] }
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <layer>  { "value": [ { "appmoduleid": "<app>" } ] }
@@ -139,7 +139,7 @@ async function otherAppsNaming(client, sitemapId, appId, ownLayer) {
   return others;
 }
 
-// Step 0: the app's row version, which its delete is conditioned on — read FIRST, before anything is proven about the app (see the header), as the SDK
+// Step 0: the app's row version, which its delete is conditioned on - read FIRST, before anything is proven about the app (see the header), as the SDK
 // reads it first for its own delete of an app that has no sitemap. An app's read by id is its PUBLISHED projection, so an app that was never published
 // answers 404 (measured; the download tells the maker to publish a new app first):
 //   GET /appmodules(<id>)?$select=appmoduleid  ->  200, ETag: W/"1234567"  (the same version is the body's "@odata.etag")
@@ -158,7 +158,7 @@ async function appRowVersion(client, appId) {
   return { ok: true, version };
 }
 
-// Whether the app is gone from both layers, read by its id — { ok: true, gone } | { ok: false, why }. A row of any id counts as "not gone".
+// Whether the app is gone from both layers, read by its id - { ok: true, gone } | { ok: false, why }. A row of any id counts as "not gone".
 //   GET /appmodules?$select=appmoduleid&$filter=appmoduleid eq <id>                                                      { "value": [] }
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleid eq <id>  { "value": [] }
 async function appGone(client, appId) {
@@ -180,9 +180,9 @@ function answerOf(answer, failure) {
   return `HTTP ${answer && answer.status}${words}`;
 }
 
-// Deletes the app `appId` (named `appName`) on its own, once the sitemap the SDK could not find (`sitemapId`, from danglingSitemapOf) is proven gone — see the
+// Deletes the app `appId` (named `appName`) on its own, once the sitemap the SDK could not find (`sitemapId`, from danglingSitemapOf) is proven gone - see the
 // header. `client` is the SDK's Dataverse client (`sdk.dataverse`), `refused` the SDK's refusal, kept as the cause of a refusal here. Resolves to { warning }
-// (what to tell the maker) once the app is deleted and read back gone from both layers; throws otherwise — every error it throws marked `failClosed`.
+// (what to tell the maker) once the app is deleted and read back gone from both layers; throws otherwise - every error it throws marked `failClosed`.
 // Nothing is written before the proof is complete.
 async function deleteAppWithoutSitemap(client, { appId, appName, sitemapId, refused }) {
   const id = guidKey(appId);
@@ -191,7 +191,7 @@ async function deleteAppWithoutSitemap(client, { appId, appName, sitemapId, refu
   const unproven = (why) => refusal(`${lead} Teardown deletes such an app on its own only once that sitemap is proven gone, and it could not prove it: ${why}. Nothing was deleted. ${ask}`, { cause: refused, failClosed: true });
   if (!client || typeof client.get !== 'function' || typeof client.delete !== 'function') throw unproven('there is no Dataverse client to read it with');
 
-  // Step 0, before anything is proven: the version the delete is conditioned on. Never read again after the proof — see the header.
+  // Step 0, before anything is proven: the version the delete is conditioned on. Never read again after the proof - see the header.
   const row = await appRowVersion(client, id);
   if (!row.ok) throw refusal(`${lead} Teardown deletes such an app on its own only with a delete conditioned on the app's row version, and it could not read one: ${row.why}. Nothing was deleted. ${ask}`, { cause: refused, failClosed: true });
   const link = await readLink(client, id);
@@ -226,7 +226,7 @@ async function deleteAppWithoutSitemap(client, { appId, appName, sitemapId, refu
     throw Object.assign(new Error(`app "${appName}" (${id}): its sitemap ${sitemapId} is gone and the app's delete was sent (${answerOf(answer, failure)}), but whether the app is gone could not be read (${gone.why}), so the steps that depend on it are not attempted. Run the teardown again: it finds the app gone, or proves its sitemap gone again and deletes it.`), { failClosed: true, ...(failure ? { cause: failure } : {}) });
   }
   if (!gone.gone) {
-    // 412: the app's version is no longer the one the proof began at — the app changed while it ran (a repair, a relink, a publish), and nothing proven
+    // 412: the app's version is no longer the one the proof began at - the app changed while it ran (a repair, a relink, a publish), and nothing proven
     // holds for the app as it is now. Final, as every refusal of the proof is: the next teardown proves the app as it is then.
     //   { "error": { "code": "0x80060882", "message": "The version of the existing record doesn't match the RowVersion property provided." } }
     if (!failure && answer && answer.status === 412) {

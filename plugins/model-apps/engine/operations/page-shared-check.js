@@ -1,5 +1,5 @@
 'use strict';
-// page.sharedCheck — before a page edit is uploaded, the OTHER apps whose navigation shows the page, judged against the apps the user
+// page.sharedCheck - before a page edit is uploaded, the OTHER apps whose navigation shows the page, judged against the apps the user
 // confirmed (features/app/page-shared-check.js): { shared, confirmed?, pageId, appId, apps, unconfirmed?, message? }. Read-only. Its
 // one port is the environment's page scan, `pageSharedWith(pageId, appId)`: the command line (scripts/genpage-shared-check.js) binds its
 // page backend's `sharedWith`, and a hosted host binds its own. A host that binds none, or one without that method, is refused

@@ -22,7 +22,7 @@ function bindWorkflowPort(port) {
 
 // A phase's check that its writes are screened asks the port the same bind again: it is idempotent, so a port bound as the
 // build opened answers true and binds nothing new. `false` (the family off) or a throw (a lease that ended meanwhile) is
-// `false` here, which the phase turns into its typed stop before any request — whichever of the two asks comes first.
+// `false` here, which the phase turns into its typed stop before any request - whichever of the two asks comes first.
 function workflowPortBound(port) {
   try {
     return port.bindStore() === true;

@@ -29,12 +29,12 @@ function createWebResourceContent(ports) {
     return o;
   }
 
-  // How the spec's web resource `wr` compares with the content an environment holds for it — `deployed`, the base64 text a read of
+  // How the spec's web resource `wr` compares with the content an environment holds for it - `deployed`, the base64 text a read of
   // `webresourceset` answers in `content` (the published layer, for a plain read):
   //   { state: 'same' }               the bytes the build would write are the deployed bytes
   //   { state: 'differs' }            they are not
   //   { state: 'unknown', reason }    one side cannot be read: the spec's source (a contentPath that is not there), or an answer with no content
-  // The bytes are the ones the SDK sends — `contentBase64` as given, `content` as UTF-8 (webResourceOpts) — and compares when it reads a write back
+  // The bytes are the ones the SDK sends - `contentBase64` as given, `content` as UTF-8 (webResourceOpts) - and compares when it reads a write back
   // to confirm it, so a web resource an earlier build wrote from the same spec compares the same. The ONE comparison behind the build's reuse line
   // and verify's web-resource check, so the two cannot disagree about whether an edit was deployed.
   function webResourceContentState(wr, appDir, deployed) {

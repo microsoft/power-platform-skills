@@ -119,11 +119,11 @@ function pageKeysRefusal(specPath, undecided, nameById) {
 // Assign a STABLE key to every downloaded page + carry the manifest's v2 semantics. A page's key is its identity in a rebuild (a spec
 // deployed to another environment holds no page ids, so that environment binds each key to the page it created there): once a page has
 // one it keeps it, and a key never depends on the order pages are read or written in. It comes from, in this order:
-//   1. the manifest: `keyToId` (from reconcilePageIds — the authority: manifest-confirmed-live id → unique live-name, ambiguous already
+//   1. the manifest: `keyToId` (from reconcilePageIds - the authority: manifest-confirmed-live id -> unique live-name, ambiguous already
 //      HALTed upstream) binds manifest keys to live ids; a page bound there reuses that key + purpose/navigatesTo/pageInput/dataSources;
 //   2. `previousKeys` (Map<lower-cased page id, key>, readPreviousPageKeys): the key an earlier download of this app gave the page,
-//      matched by the page's id — unless the manifest already gave that key to another page;
-//   3. a FRESH unique slug of the page's name, for a page with neither (legacy app / Maker-authored; design §7.3 — NOT the old name
+//      matched by the page's id - unless the manifest already gave that key to another page;
+//   3. a FRESH unique slug of the page's name, for a page with neither (legacy app / Maker-authored; design section 7.3 - NOT the old name
 //      shape, which drifted on rename). Only these are minted, after every key above is taken, and in the order of the pages' IDS: when two
 //      names make one slug, the lower id gets the plain slug and the next `-2`. Never by name, which is not stable, never by the order
 //      the pages arrive in. (It is the order earlier releases minted in on a file system that lists its folders by name.)
@@ -132,7 +132,7 @@ function assignPageKeys(pages, manifest, keyToId, previousKeys) {
   const idToKey = new Map();
   const used = new Set();
   const manifestByKey = new Map(((manifest && manifest.pages) || []).map((m) => [m.key, m]));
-  // Build idToKey (lowercase-id → key) from the reconciled binding so reverseResolveNavIds can
+  // Build idToKey (lowercase-id -> key) from the reconciled binding so reverseResolveNavIds can
   // rewrite nav pageId literals back to their symbolic keys (structural, nav literals only).
   for (const [key, id] of (keyToId || new Map())) { idToKey.set(String(id).toLowerCase(), key); used.add(key); }
   // Slug-minter: converts a display name to a stable lowercase slug. De-dupes with a -N suffix when
@@ -186,17 +186,17 @@ function assignPageKeys(pages, manifest, keyToId, previousKeys) {
 //
 // Download deliberately does not read `languageCode` from Dataverse. An LCID copied out of the source
 // org would be re-applied verbatim when the spec is rebuilt somewhere else, which is exactly how a
-// spec starts failing in an org that has not provisioned that language (#447) — leaving it absent lets
+// spec starts failing in an org that has not provisioned that language (#447) - leaving it absent lets
 // every target org resolve its own base language, which is the right default.
 //
 // But silently dropping a value the author WROTE is its own bug, and a quiet one: the next build
 // resolves the org default, so newly created columns get one language while the ones from the pinned
 // build keep another. A mixed-language app, no error anywhere. So the value is restored from the
-// previous spec at this path — the author's own file — and never synthesized from the environment.
+// previous spec at this path - the author's own file - and never synthesized from the environment.
 //
 // Best-effort by design: a missing, unreadable or malformed previous spec just means there is nothing
 // to preserve. Failing the download over it would be worse than the wart this fixes. Only a value that
-// would itself pass validation is restored — carrying a broken one forward would fail the next build
+// would itself pass validation is restored - carrying a broken one forward would fail the next build
 // for a reason the operator did not cause on this run.
 // It reads the earlier spec only through the readers it is handed ({ existsSync, readFileSync }, each called with `specPath`) and says what it
 // could not read through `warn`; preserveAuthoredLanguageCode (download-model-app.js) hands it node's fs and stderr.
@@ -209,7 +209,7 @@ function preserveAuthoredLanguageCodeFrom(spec, specPath, { existsSync, readFile
     if (!existsSync(specPath)) return spec;
     const prior = JSON.parse(readFileSync(specPath, 'utf8'));
     // Assign the NORMALIZED value, not the raw one. `"1031"` and `" 1031 "` both validate, but a
-    // downloaded spec is a generated artifact and should be canonical — writing the author's
+    // downloaded spec is a generated artifact and should be canonical - writing the author's
     // whitespace or string form back out makes the file's diff noisy and its type inconsistent with
     // every other numeric field the download emits.
     const lcid = prior ? normalizeLanguageCode(prior.languageCode) : null;

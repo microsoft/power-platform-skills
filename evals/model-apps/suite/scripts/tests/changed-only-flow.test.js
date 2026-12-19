@@ -1146,3 +1146,281 @@ test('the flow made over a host that leaves out a port it uses is refused PORT_M
   assert.equal(read, false);
   assert.deepEqual(called, []);
 });
+
+// ---- A classified run (a spec that grants: engine/build/apply-run.js classifies it before admission) ----
+// The apply classifies the flow read-only before it admits it, then hands the classification back. The run re-reads everything it decides
+// on under its lease and stops, before it invalidates, claims or builds, when any of it moved: switching branches would run a writer the
+// admission never saw.
+
+const listing = (dir) => fs.readdirSync(dir).sort().map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]);
+const classify = (dir, content, extra = {}) => flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classifyOnly: true, deps: baseDeps(dir, { readContent: readFor(content), ...extra }) });
+
+test('classify: reads what the run decides on and writes nothing — no claim, invalidation, marker or build', async () => {
+  const dir = ws();
+  try {
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const before = listing(dir);
+    const record = [];
+    const c = await classify(dir, 'v2', { buildModelApp: stubBuild(record) });
+    assert.deepStrictEqual({ decision: c.decision, selectedKeys: c.selectedKeys, observedGeneration: c.observedGeneration }, { decision: 'fast', selectedKeys: ['overview'], observedGeneration: 'g0' });
+    assert.ok(Object.isFrozen(c));
+    assert.deepStrictEqual(listing(dir), before, 'the classification leaves the workspace byte-identical');
+    assert.strictEqual(record.length, 0);
+  } finally { rm(dir); }
+});
+
+test('run: a classified no-op whose snapshot moved since is stopped before its no-op — nothing is built or invalidated', async () => {
+  const dir = ws();
+  try {
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const classified = await classify(dir, 'v1');
+    assert.strictEqual(classified.decision, 'noop');
+    seedEligible(dir, annotate(baseSpec(), 'v1'), 'g1');
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(r.noop, undefined);
+    assert.strictEqual(record.length, 0);
+    const disk = store.readSnapshot(dir);
+    assert.deepStrictEqual([disk.generation, disk.eligible], ['g1', true], 'the snapshot is left as it was found');
+  } finally { rm(dir); }
+});
+
+test('run: a run classified as a no-op whose page content changed since is stopped, not switched to a pages-only apply', async () => {
+  const dir = ws();
+  try {
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const classified = await classify(dir, 'v1');
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v2') }) });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(record.length, 0);
+    assert.deepStrictEqual([store.readSnapshot(dir).generation, store.readSnapshot(dir).eligible], ['g0', true]);
+  } finally { rm(dir); }
+});
+
+test('run: a classified pages-only apply uploads exactly the pages it was classified with', async () => {
+  const dir = ws();
+  try {
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const classified = await classify(dir, 'v2');
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v2'), resolveLiveIdentity: async () => { throw new Error('a classified run does not resolve its identity again'); } }) });
+    assert.strictEqual(r.changedOnly.decision, 'fast');
+    assert.deepStrictEqual(record[0].changedOnly.selectedKeys, ['overview']);
+    assert.notStrictEqual(record[0].changedOnly.selectedKeys, classified.selectedKeys, 'the run hands the build its own copy');
+  } finally { rm(dir); }
+});
+
+test('run: a classified first build does not claim over a snapshot file that appeared since and cannot be parsed', async () => {
+  const dir = ws();
+  try {
+    const classified = await classify(dir, 'v1');
+    assert.deepStrictEqual([classified.decision, classified.observedAbsent], ['full', true]);
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) });
+    assert.strictEqual(r.ok, false);
+    // Stopped where it compares what it observed (absent, now unreadable), before the claim that would also refuse it.
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(record.length, 0);
+    assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), '{ not json', 'the unreadable file is left for the maker, not replaced');
+  } finally { rm(dir); }
+});
+
+test('classify (protected): an unreadable snapshot file is observed as present, not absent', async () => {
+  const dir = ws();
+  try {
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    const seen = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classifyOnly: true, managed: true, deps: baseDeps(dir) });
+    assert.deepStrictEqual({ ...seen }, { observedGeneration: null, observedAbsent: false, observedState: 'unreadable' });
+    const none = ws();
+    try {
+      const absent = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: none, apply: true }, classifyOnly: true, managed: true, deps: baseDeps(none) });
+      assert.deepStrictEqual({ ...absent }, { observedGeneration: null, observedAbsent: true, observedState: 'absent' });
+      assert.deepStrictEqual(fs.readdirSync(none), [], 'observing writes nothing');
+    } finally { rm(none); }
+  } finally { rm(dir); }
+});
+
+test('invalidateSnapshot fenced to an observed absence refuses a snapshot written since, and a file that cannot be read', () => {
+  const dir = ws();
+  try {
+    assert.deepStrictEqual(store.invalidateSnapshot(dir, { expectAbsent: true }), { ok: true, reason: 'no snapshot to invalidate', generation: null });
+    assert.strictEqual(fs.existsSync(store.snapshotPath(dir)), false);
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const moved = store.invalidateSnapshot(dir, { expectAbsent: true });
+    assert.strictEqual(moved.ok, false);
+    assert.strictEqual(store.readSnapshot(dir).eligible, true, 'a refused invalidation leaves the snapshot as it was');
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    assert.strictEqual(store.invalidateSnapshot(dir, { expectAbsent: true }).ok, false);
+    assert.strictEqual(store.invalidateSnapshot(dir, { expectedGeneration: null }).ok, false, 'an unreadable file is not the generation-less snapshot observed');
+  } finally { rm(dir); }
+});
+
+// ---- What a classified run observed of the snapshot: absent, readable (with its generation, which may be none) or unreadable ----
+// The run compares the same three states under its lease, and the store compares them again inside its own operation: a run never claims
+// or invalidates on the strength of a snapshot file it could not read.
+
+const genlessSnapshot = (dir) => {
+  const env = snap.makeEnvelope(LIVE, { generation: 'g-tmp' });
+  delete env.generation;
+  fs.writeFileSync(store.snapshotPath(dir), JSON.stringify(env));
+};
+
+test('run: a run classified over a snapshot file it could not read, which has since been removed, is stopped before it claims or builds', async () => {
+  const dir = ws();
+  try {
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    const classified = await classify(dir, 'v1');
+    fs.rmSync(store.snapshotPath(dir));
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(record.length, 0);
+    assert.deepStrictEqual(fs.readdirSync(dir), [], 'nothing was claimed');
+  } finally { rm(dir); }
+});
+
+test('run: a run without a live identity, classified over a snapshot file it could not read that has since been removed, is stopped before it claims', async () => {
+  const dir = ws();
+  try {
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    const noLive = { resolveLiveIdentity: async () => null };
+    const classified = await classify(dir, 'v1', noLive);
+    assert.strictEqual(classified.decision, 'full');
+    fs.rmSync(store.snapshotPath(dir));
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1'), ...noLive }) });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(record.length, 0);
+    assert.deepStrictEqual(fs.readdirSync(dir), [], 'nothing was claimed');
+  } finally { rm(dir); }
+});
+
+test('run: a run classified over no snapshot, where a readable snapshot without a generation has since appeared, is stopped before it invalidates it', async () => {
+  const dir = ws();
+  try {
+    const classified = await classify(dir, 'v1');
+    assert.strictEqual(classified.decision, 'full');
+    genlessSnapshot(dir);
+    const before = fs.readFileSync(store.snapshotPath(dir), 'utf8');
+    const record = [];
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /changed since this run classified it/);
+    assert.strictEqual(record.length, 0);
+    assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), before, 'the snapshot is left as it was found');
+  } finally { rm(dir); }
+});
+
+test('classify: the snapshot is observed as absent, readable with its generation, or unreadable — on the protected branch too', async () => {
+  const dir = ws();
+  try {
+    const observe = async (managed) => {
+      const seen = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classifyOnly: true, ...(managed ? { managed: true } : {}), deps: baseDeps(dir, { readContent: readFor('v1') }) });
+      return [seen.observedState, seen.observedGeneration];
+    };
+    for (const managed of [false, true]) {
+      if (fs.existsSync(store.snapshotPath(dir))) fs.rmSync(store.snapshotPath(dir));
+      assert.deepStrictEqual(await observe(managed), ['absent', null], `absent (managed ${managed})`);
+      fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+      assert.deepStrictEqual(await observe(managed), ['unreadable', null], `unreadable (managed ${managed})`);
+      genlessSnapshot(dir);
+      assert.deepStrictEqual(await observe(managed), ['readable', null], `readable without a generation (managed ${managed})`);
+      seedEligible(dir, annotate(baseSpec(), 'v1'), 'g7');
+      assert.deepStrictEqual(await observe(managed), ['readable', 'g7'], `readable (managed ${managed})`);
+    }
+  } finally { rm(dir); }
+});
+
+test('invalidateSnapshot fenced to an observation compares absent, readable generation and unreadable inside its own operation, and never invalidates over an unreadable one', () => {
+  const dir = ws();
+  try {
+    const unreadable = { expectObserved: { state: 'unreadable', generation: null } };
+    const absent = { expectObserved: { state: 'absent', generation: null } };
+    const genless = { expectObserved: { state: 'readable', generation: null } };
+    genlessSnapshot(dir);
+    const before = fs.readFileSync(store.snapshotPath(dir), 'utf8');
+    assert.strictEqual(store.invalidateSnapshot(dir, unreadable).ok, false, 'an unreadable observation never invalidates, even a file readable since');
+    assert.strictEqual(store.invalidateSnapshot(dir, absent).ok, false, 'an observed absence does not invalidate a snapshot that appeared since');
+    assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), before, 'a refused invalidation leaves the file as it was');
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    assert.strictEqual(store.invalidateSnapshot(dir, unreadable).ok, false, 'an unreadable observation of a file still unreadable does not invalidate');
+    assert.strictEqual(store.invalidateSnapshot(dir, genless).ok, false, 'a file unreadable since is not the readable snapshot observed');
+    assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), '{ not json');
+    fs.rmSync(store.snapshotPath(dir));
+    assert.strictEqual(store.invalidateSnapshot(dir, unreadable).ok, false, 'an unreadable observation of a file removed since does not count as absent');
+    assert.deepStrictEqual(store.invalidateSnapshot(dir, absent), { ok: true, reason: 'no snapshot to invalidate', generation: null });
+    genlessSnapshot(dir);
+    const inv = store.invalidateSnapshot(dir, genless);
+    assert.strictEqual(inv.ok, true, 'the readable generation-less snapshot observed is the one invalidated');
+    assert.strictEqual(store.readSnapshot(dir).eligible, false);
+    assert.strictEqual(store.invalidateSnapshot(dir, genless).ok, false, 'its generation has rotated, so the observation no longer holds');
+  } finally { rm(dir); }
+});
+
+// ---- A classified run claims a first baseline only over the absence it was classified on ----
+// The claim is the last step before a first full build, and the store proves the absence under its own lease. That proof alone does not
+// tell an absence the run classified from a snapshot file removed just before the claim: the run was decided on that file (or on not
+// being able to read it), so it does not claim the workspace as having none.
+
+// The snapshot file is removed at the final claim: after every comparison the run makes, immediately before the store takes its lease.
+async function removedAtClaim(dir, fn) {
+  const claim = store.claimBaselineSnapshot;
+  const claims = [];
+  store.claimBaselineSnapshot = (...args) => { claims.push(args[0]); fs.rmSync(store.snapshotPath(dir), { force: true }); return claim(...args); };
+  try { return { r: await fn(), claims }; } finally { store.claimBaselineSnapshot = claim; }
+}
+
+test('run: a run classified over a snapshot file it could not read does not claim a first baseline when that file is removed at the claim', async () => {
+  const dir = ws();
+  try {
+    fs.writeFileSync(store.snapshotPath(dir), '{ not json');
+    const classified = await classify(dir, 'v1');
+    assert.strictEqual(classified.observedState, 'unreadable');
+    const record = [];
+    const before = fs.readFileSync(store.snapshotPath(dir), 'utf8');
+    const { r, claims } = await removedAtClaim(dir, () => flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) }));
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /does not claim the workspace as having none/);
+    assert.strictEqual(record.length, 0, 'no build ran');
+    assert.strictEqual(claims.length, 0, 'no first baseline was claimed');
+    if (fs.existsSync(store.snapshotPath(dir))) assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), before, 'the snapshot file is as it was');
+  } finally { rm(dir); }
+});
+
+test('run: a run without a live identity, classified over a readable snapshot without a generation, does not claim a first baseline when that snapshot is removed at the claim', async () => {
+  const dir = ws();
+  try {
+    genlessSnapshot(dir);
+    const noLive = { resolveLiveIdentity: async () => null };
+    const classified = await classify(dir, 'v1', noLive);
+    assert.deepStrictEqual([classified.decision, classified.observedState, classified.observedGeneration], ['full', 'readable', null]);
+    const record = [];
+    const before = fs.readFileSync(store.snapshotPath(dir), 'utf8');
+    const { r, claims } = await removedAtClaim(dir, () => flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1'), ...noLive }) }));
+    assert.strictEqual(r.ok, false);
+    assert.match(r.errors[0], /does not claim the workspace as having none/);
+    assert.strictEqual(record.length, 0, 'no build ran');
+    assert.strictEqual(claims.length, 0, 'no first baseline was claimed');
+    if (fs.existsSync(store.snapshotPath(dir))) assert.strictEqual(fs.readFileSync(store.snapshotPath(dir), 'utf8'), before, 'the snapshot file is as it was');
+  } finally { rm(dir); }
+});
+
+test('run: a run classified over no snapshot still claims its first baseline at the claim, under the store lease', async () => {
+  const dir = ws();
+  try {
+    const classified = await classify(dir, 'v1');
+    assert.deepStrictEqual([classified.decision, classified.observedState], ['full', 'absent']);
+    const record = [];
+    const { r, claims } = await removedAtClaim(dir, () => flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, classified, deps: baseDeps(dir, { record, buildModelApp: stubBuild(record), readContent: readFor('v1') }) }));
+    assert.strictEqual(r.ok, true, JSON.stringify(r.errors));
+    assert.strictEqual(claims.length, 1, 'the absence it was classified on is claimed once');
+    assert.strictEqual(record.length, 1, 'the build ran');
+  } finally { rm(dir); }
+});

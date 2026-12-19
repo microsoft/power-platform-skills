@@ -176,15 +176,146 @@ function redactionCases() {
   ];
 }
 
-// The run's engine. `probeEngineApi` answers an engine API whose hosting profile has dataverse.request ON. The registered hosting
-// profile has it on too (engine/operations/catalog/dataverse.request.json), for a host that supplies the environment port and the url
-// service; the probe sets the cell itself, so the guards stay held under a hosting profile with it on whatever the catalogue says.
+// What a run answers of the response headers. A run under a profile other than `local` never answers a header map: asked for headers
+// (`includeHeaders: true`) it answers `responseMetadata`, the facts the engine read and checked from the port's map - a Dataverse weak
+// ETag as text, and a Retry-After as whole seconds - and nothing else of the map; not asked, it answers the status and the data, and a
+// port that answered headers anyway, or a map that is not plain data of strings, is refused with the fixed OPERATION_FAILED, unread
+// and unechoed. A local run answers what it always did, under every diagnostics level. `answer` is the port's answer, made in the
+// runner: `<jwt>` and `<obtained>` there are the JWT and the token the run obtained; `getters` are header names read through a
+// getter that counts its reads (`'*headers'` is the answer's `headers` member itself), `shape` builds a map JSON cannot carry, `now` is
+// the host's clock, `freeze` freezes the answer whole. The expectation is compared as JSON text, so the order of its keys counts too.
+const HEADER_TEXT = 'header-text-that-must-not-be-echoed';
+const DATA = { value: [{ name: 'Contoso' }] };
+const answering = (headers, extra = {}) => ({ status: 200, data: DATA, ...(headers === undefined ? {} : { headers }), ...extra });
+const READ_BASE = { env: ENV, path: 'appmodules?$select=name' };
+// No token in it, so a local run's answer is the port's own, key for key.
+const PLAIN = { 'content-type': 'application/json', etag: 'W/"12345"', 'retry-after': '5', location: 'https://other.example/x', 'set-cookie': ['a=1', 'b=2'] };
+// The hosting profile's clock, 1.5s into the epoch: a date 10s into the epoch is 8.5s away, answered as 9.
+const DATE_10S = 'Thu, 01 Jan 1970 00:00:10 GMT';
+// A token of digits alone, long enough to be taken out of answers (token-scrub.js MIN_SCRUBBED_TOKEN_LENGTH) and short enough for a
+// safe integer: a Retry-After holding it would read as a number of seconds, and an ETag holding it as a weak tag.
+const DIGIT_TOKEN = '1234567890123456';
+
+/** One header case for `op`: the port answers `answer` to the input asked with `flag` (undefined: not given). */
+function headerCase(label, op, profile, diagnostics, flag, answer, expect, more = {}) {
+  const input = { ...(op === 'dataverse.read' ? READ_BASE : BASE), ...(flag === undefined ? {} : { includeHeaders: flag }) };
+  return { kind: 'headers', label: `${op}: ${label} (${profile}, ${diagnostics})`, op, profile, diagnostics, port: 'answers', answer, expect, input, sourceToken: SOURCE_TOKEN, ...(profile === 'hosting' ? { now: 1500 } : {}), ...more };
+}
+
+function headerCases() {
+  const cases = [];
+  const add = (label, profile, diagnostics, flag, answer, expect, more = {}) => {
+    for (const op of ['dataverse.request', 'dataverse.read']) cases.push(headerCase(label, op, profile, diagnostics, flag, answer, expect, more));
+  };
+  const hosted = (label, flag, answer, expect, more) => add(label, 'hosting', 'safe', flag, answer, expect, more);
+  const refusedHosted = (label, flag, answer, more) => add(label, 'hosting', 'safe', flag, answer, 'refused', more);
+  const meta = (responseMetadata) => ({ status: 200, data: DATA, responseMetadata });
+  const plain = { status: 200, data: DATA };
+
+  hosted('asked, no header map: empty metadata', true, answering(undefined), meta({}));
+  hosted('asked, an empty map: empty metadata', true, answering({}), meta({}));
+  hosted('asked, a weak ETag and a Retry-After in seconds are the only facts kept of the map', true, answering({ 'Content-Type': 'application/json', ETag: 'W/"12345"', location: HEADER_TEXT, 'Retry-After': '5', 'x-ms-ratelimit-burst-remaining-xrm-requests': '5999', 'x-echo': '<obtained>', 'set-cookie': [HEADER_TEXT] }), meta({ etag: 'W/"12345"', retryAfterSeconds: 5 }));
+  hosted('asked, a map with no prototype is read as one', true, answering({ etag: 'W/"7"' }), meta({ etag: 'W/"7"' }), { shape: 'null-prototype' });
+  hosted('asked, the longest weak ETag kept', true, answering({ etag: 'W/"12345678901234567890"' }), meta({ etag: 'W/"12345678901234567890"' }));
+  for (const tag of ['"12345"', 'W/"abc"', 'W/""', 'W/"123456789012345678901"', 'w/"1"', 'W/ "1"', 'W/"1"x', 'W/"\u0661"', '<jwt>']) {
+    hosted(`asked, an ETag that is no Dataverse weak tag is left out: ${JSON.stringify(tag)}`, true, answering({ etag: tag }), meta({}));
+  }
+  hosted('asked, an ETag padded with optional whitespace is read without it', true, answering({ etag: ' W/"9" ' }), meta({ etag: 'W/"9"' }));
+  hosted('asked, a Retry-After of 0 seconds', true, answering({ 'retry-after': '0' }), meta({ retryAfterSeconds: 0 }));
+  hosted('asked, a Retry-After date is the seconds left on the host clock, rounded up', true, answering({ 'retry-after': DATE_10S }), meta({ retryAfterSeconds: 9 }));
+  hosted('asked, a Retry-After date already past is 0 seconds', true, answering({ 'retry-after': DATE_10S }), meta({ retryAfterSeconds: 0 }), { now: 20000 });
+  hosted('asked, a Retry-After date with no host clock is left out', true, answering({ 'retry-after': DATE_10S }), meta({}), { sourceToken: null });
+  hosted('asked, a Retry-After date on a clock that fails once the request is sent is left out', true, answering({ 'retry-after': DATE_10S }), meta({}), { now: 'fails-after-send' });
+  hosted('asked, a Retry-After date on a clock that answers no number is left out', true, answering({ 'retry-after': DATE_10S }), meta({}), { now: 'nan-after-send' });
+  for (const after of ['-1', '1.5', '', ' ', 'soon', '5s', '+5', '0x10', '99999999999999999999', '1970-01-01T00:00:10Z', '\u0665']) {
+    hosted(`asked, a Retry-After that is no delay is left out: ${JSON.stringify(after)}`, true, answering({ 'retry-after': after }), meta({}));
+  }
+  hosted('asked, names in any ASCII case are one name, and the same value twice is that value', true, answering({ ETag: 'W/"1"', etag: 'W/"1"', 'RETRY-AFTER': '3', 'retry-after': ['3'] }), meta({ etag: 'W/"1"', retryAfterSeconds: 3 }));
+  refusedHosted('asked, two different ETags are refused', true, answering({ ETag: 'W/"1"', etag: 'W/"2"' }));
+  refusedHosted('asked, two different Retry-After values in one list are refused', true, answering({ 'retry-after': ['5', '6'] }));
+  refusedHosted('asked, two different Retry-After values under two spellings of its name are refused', true, answering({ 'Retry-After': '5', 'retry-after': DATE_10S }));
+  hosted('asked, an empty list is no value', true, answering({ etag: [], 'set-cookie': [] }), meta({}));
+  refusedHosted('asked, headers that are null are refused', true, answering(null));
+  refusedHosted('asked, headers that are text are refused', true, answering(`location: ${HEADER_TEXT}`));
+  refusedHosted('asked, headers that are an array are refused', true, answering([['location', HEADER_TEXT]]));
+  refusedHosted('asked, a header value that is a number is refused', true, answering({ 'content-length': 42 }));
+  refusedHosted('asked, a header value that is an object is refused', true, answering({ etag: { value: HEADER_TEXT } }));
+  refusedHosted('asked, a list holding a value that is not text is refused', true, answering({ 'set-cookie': [HEADER_TEXT, 1] }));
+  refusedHosted('asked, a map whose prototype is another object is refused', true, answering({ etag: 'W/"1"' }), { shape: 'inherited' });
+  refusedHosted('asked, a map with a symbol key is refused', true, answering({ etag: 'W/"1"' }), { shape: 'symbol' });
+  refusedHosted('asked, a map with a hidden key is refused', true, answering({ etag: 'W/"1"' }), { shape: 'hidden' });
+  refusedHosted('asked, a list with a member besides its items is refused', true, answering({ etag: 'W/"1"' }), { shape: 'list-extra' });
+  refusedHosted('asked, a header read through a getter is refused without running it', true, answering({ etag: 'W/"1"', location: HEADER_TEXT }), { getters: ['location'] });
+  refusedHosted('asked, a header map read through a getter is refused without running it', true, answering({ etag: 'W/"1"' }), { getters: ['*headers'] });
+  hosted('asked, a frozen answer is read without being changed', true, answering({ etag: 'W/"1"', 'retry-after': '2' }), meta({ etag: 'W/"1"', retryAfterSeconds: 2 }), { freeze: true });
+  hosted("asked, the port's own metadata and counts are never the answer's", true, answering({ location: HEADER_TEXT }, { responseMetadata: { etag: 'W/"666"', retryAfterSeconds: 666 }, droppedHeaders: 99 }), meta({}));
+  hosted('not asked, no headers: the status and the data', undefined, answering(undefined), plain);
+  hosted('declined, no headers: the status and the data', false, answering(undefined), plain);
+  hosted("not asked, the port's own metadata is not answered", undefined, answering(undefined, { responseMetadata: { etag: 'W/"666"' } }), plain);
+  refusedHosted('not asked, an empty header map from the port is refused', undefined, answering({}));
+  refusedHosted('not asked, a header map from the port is refused', undefined, answering({ location: HEADER_TEXT }));
+  refusedHosted('declined, a header map from the port is refused', false, answering({ location: HEADER_TEXT }));
+  refusedHosted('not asked, a header map read through a getter is refused without running it', undefined, answering({ location: HEADER_TEXT }), { getters: ['*headers'] });
+  // An own `headers` member is an answer of headers whatever it holds: only one that is not there at all is no map.
+  refusedHosted('asked, an own headers member that is undefined is refused', true, answering(undefined), { shape: 'own-undefined' });
+  refusedHosted('not asked, an own headers member that is undefined is refused', undefined, answering(undefined), { shape: 'own-undefined' });
+  // A list answered in place of the answer object, holding a header map of its own: refused before it is copied as a list.
+  refusedHosted('not asked, a list answer holding a header map is refused', undefined, answering({ location: HEADER_TEXT }), { shape: 'array-answer' });
+  refusedHosted('asked, a list answer holding a header map is refused', true, answering({ etag: 'W/"1"' }), { shape: 'array-answer' });
+  refusedHosted('asked, a list with a hidden item is refused', true, answering({ etag: 'W/"1"' }), { shape: 'hidden-slot' });
+  refusedHosted('asked, a list whose prototype is no list prototype is refused', true, answering({ etag: 'W/"1"' }), { shape: 'list-proto' });
+  // A fact holding the token the run obtained is left out before it is read as an ETag or a number of seconds: never answered
+  // scrubbed, nor as a number made from the token.
+  hosted('asked, an ETag holding the obtained token is left out', true, answering({ etag: 'W/"<obtained>"', 'retry-after': '2' }), meta({ retryAfterSeconds: 2 }), { sourceToken: DIGIT_TOKEN });
+  hosted('asked, a Retry-After holding the obtained token is left out', true, answering({ etag: 'W/"1"', 'retry-after': '<obtained>' }), meta({ etag: 'W/"1"' }), { sourceToken: DIGIT_TOKEN });
+  // Two different texts of one fact are two values, one of them holding the obtained token or not: refused, whichever is met first
+  // and whether the two are two spellings of the name or two slots of a list - neither is chosen, dropped as a credential or echoed.
+  // Agreement is of the texts without optional whitespace (5 and 05 are two values); texts that agree are one value, and one that
+  // holds the token is left out while the other fact is kept.
+  for (const [first, second] of [['W/"<obtained>"', 'W/"24680"'], ['W/"24680"', 'W/"<obtained>"']]) {
+    refusedHosted(`asked, an ETag written twice, ${first} then ${second}, is refused`, true, answering({ ETag: first, etag: second }), { sourceToken: DIGIT_TOKEN, unechoed: ['24680'] });
+    refusedHosted(`asked, an ETag listed as ${first} then ${second} is refused`, true, answering({ etag: [first, second] }), { sourceToken: DIGIT_TOKEN, unechoed: ['24680'] });
+  }
+  for (const [first, second] of [['<obtained>', DATE_10S], [DATE_10S, '<obtained>']]) {
+    refusedHosted(`asked, a Retry-After written twice, ${first} then ${second}, is refused`, true, answering({ 'Retry-After': first, 'retry-after': second }), { sourceToken: DIGIT_TOKEN, unechoed: [DATE_10S] });
+    refusedHosted(`asked, a Retry-After listed as ${first} then ${second} is refused`, true, answering({ 'retry-after': [first, second] }), { sourceToken: DIGIT_TOKEN, unechoed: [DATE_10S] });
+  }
+  refusedHosted('asked, a Retry-After of 5 and of 05 is two values', true, answering({ 'retry-after': ['5', '05'] }));
+  hosted('asked, an ETag holding the obtained token, written twice alike, is left out and a safe Retry-After kept', true, answering({ ETag: ' W/"<obtained>"', etag: ['W/"<obtained>"\t'], 'retry-after': '3' }), meta({ retryAfterSeconds: 3 }), { sourceToken: DIGIT_TOKEN });
+  hosted('asked, a Retry-After holding the obtained token, listed twice alike, is left out and a safe ETag kept', true, answering({ etag: 'W/"5"', 'retry-after': ['<obtained>', ' <obtained>'] }), meta({ etag: 'W/"5"' }), { sourceToken: DIGIT_TOKEN });
+  hosted('asked, the same ETag and Retry-After with and without optional whitespace are one fact each', true, answering({ ETag: 'W/"5"', etag: ' W/"5"\t', 'retry-after': ['3', '3 '] }), meta({ etag: 'W/"5"', retryAfterSeconds: 3 }));
+  // An HTTP-date in exactly one of its three forms (RFC 9110 section 5.6.7); what the local parser tolerates besides is left out.
+  hosted('asked, a Retry-After date in the obsolete RFC 850 form', true, answering({ 'retry-after': 'Thursday, 01-Jan-70 00:00:10 GMT' }), meta({ retryAfterSeconds: 9 }));
+  hosted('asked, a Retry-After date in the asctime form', true, answering({ 'retry-after': 'Thu Jan  1 00:00:10 1970' }), meta({ retryAfterSeconds: 9 }));
+  for (const date of ['Thu, 01 Jan 1970 00:00:10 UTC', 'Thu, 01 Jan 1970 00:00:10 +0000', 'Thu,01 Jan 1970 00:00:10 GMT', 'thu, 01 Jan 1970 00:00:10 GMT', 'Thu, 01 JAN 1970 00:00:10 GMT',
+    'Thu, 01 Jan 1970 00:00:10 gmt', 'Thu, 1 Jan 1970 00:00:10 GMT', 'Thursday, 01 Jan 1970 00:00:10 GMT', 'Thu, 01-Jan-70 00:00:10 GMT', 'Thu Jan 01 00:00:10 1970 GMT', 'Thu,  01 Jan 1970 00:00:10 GMT']) {
+    hosted(`asked, a Retry-After that is no HTTP-date is left out: ${JSON.stringify(date)}`, true, answering({ 'retry-after': date }), meta({}));
+  }
+  // The command line's answers, under each level of diagnostics a local host may choose: unchanged, a getter read as often as before.
+  for (const diagnostics of ['default', 'safe', 'full']) {
+    add('asked, every header the port answered', 'local', diagnostics, true, answering(PLAIN), { status: 200, data: DATA, headers: PLAIN });
+    add('not asked, the headers the port answered anyway', 'local', diagnostics, undefined, answering(PLAIN), { status: 200, data: DATA, headers: PLAIN });
+    add('asked, a map with no prototype', 'local', diagnostics, true, answering({ etag: 'W/"7"' }), { status: 200, data: DATA, headers: { etag: 'W/"7"' } }, { shape: 'null-prototype' });
+    add('asked, headers that are text', 'local', diagnostics, true, answering('location: x'), { status: 200, data: DATA, headers: 'location: x' });
+    add('asked, a header read through a getter is read once', 'local', diagnostics, true, answering({ etag: 'W/"1"' }), { status: 200, data: DATA, headers: { etag: 'W/"1"' } }, { getters: ['etag'], reads: 1 });
+  }
+  add("asked, the port's own metadata", 'local', 'safe', true, answering(PLAIN, { responseMetadata: { etag: 'W/"666"' } }), { status: 200, data: DATA, headers: PLAIN });
+  add("asked, the port's own metadata", 'local', 'full', true, answering(PLAIN, { responseMetadata: { etag: 'W/"666"' } }), { status: 200, data: DATA, headers: PLAIN, responseMetadata: { etag: 'W/"666"' } });
+  return cases;
+}
+
+// The run's engine. `probeEngineApi` answers an engine API whose hosting profile has dataverse.request and dataverse.read ON. The
+// registered hosting profile has the first off ([pro-dev]: engine/operations/catalog/dataverse.request.json) and the second 'later'
+// (pinned by engine/tests/hosted-scope.test.js); the probe sets the cells itself, so the guards stay held under a hosting profile with
+// them on, ready for a host that is given them.
 // Everything else of the profile is the registered one, under its own name, so the engine treats the run as hosted (safe
 // diagnostics, pinned ports). Evaluated as it is in a bare V8 realm, so it reaches nothing outside its arguments.
 function probeEngineApi(engineApi, createEngineWithProfile, profiles) {
   const hosting = JSON.parse(JSON.stringify(profiles.hosting));
-  hosting.operations['dataverse.request'] = 'on';
-  delete hosting.reasons['dataverse.request'];
+  for (const id of ['dataverse.request', 'dataverse.read']) {
+    hosting.operations[id] = 'on';
+    delete hosting.reasons[id];
+  }
   return {
     createEngine: (ports, options) => {
       const { profile, ...rest } = options;
@@ -197,7 +328,7 @@ function probeEngineApi(engineApi, createEngineWithProfile, profiles) {
 // (probeEngineApi's), `makeEnvironment` the in-memory environment port (memory-environment.js), `hostUrl(text, base)` the host's URL
 // parser answering its facts as JSON text. Answers JSON text: the answer's parts a test judges, every text the answer holds however
 // deep (an error's causes and own properties included), what the port was handed, how many requests left, how many tokens were read.
-function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, JWT_TEXT) {
+function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, JWT_TEXT, otherRealm) {
   const c = JSON.parse(caseText, (key, value) => {
     if (value && typeof value === 'object' && typeof value.$number === 'string') return Number(value.$number);
     if (value && typeof value === 'object' && Array.isArray(value.$repeat)) return value.$repeat[0].repeat(value.$repeat[1]);
@@ -207,6 +338,8 @@ function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, J
   const memory = makeEnvironment({ origin: ENV_TEXT, answers: [{ method: 'GET', status: 200, body: { UserId: '22222222-2222-4222-8222-222222222222' } }] });
   let sent = 0;
   let tokenReads = 0;
+  let clockAfterSend = 0;
+  const getterReads = {};
   const received = [];
   const obtained = (tokens) => (tokens ? tokens.get(ENV_TEXT) : JWT_TEXT);
   const words = (tokens) => (c.throwText || '').split('<obtained>').join(obtained(tokens)).split('<jwt>').join(JWT_TEXT);
@@ -246,6 +379,45 @@ function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, J
         return c.returnKind === 'text' ? text : { status: 200, data: new Error(text), headers: {} };
       },
     };
+  } else if (c.port === 'answers') {
+    // The port answers the case's own answer, its `<obtained>` and `<jwt>` made the token the run obtained and the JWT, and its header
+    // map shaped as the case says: with no prototype, another prototype, a symbol key, a key that is not enumerable, a list with a
+    // member besides its items, a list item that is not enumerable, a list with another prototype, an own `headers` that is undefined,
+    // a map made in another realm (`otherRealm`, given only by a Node runner), header values (or the map itself, '*headers') read
+    // through a getter that counts its reads, the answer a list that holds the map, and the whole answer frozen.
+    environment = {
+      origin: () => ENV_TEXT,
+      request: async (request, { tokens } = {}) => {
+        const token = obtained(tokens);
+        sent += 1;
+        const answer = JSON.parse(JSON.stringify(c.answer).split('<obtained>').join(token).split('<jwt>').join(JWT_TEXT));
+        const headers = answer.headers;
+        if (c.shape === 'null-prototype') answer.headers = Object.assign(Object.create(null), headers);
+        if (c.shape === 'inherited') answer.headers = Object.assign(Object.create({ inherited: 'W/"0"' }), headers);
+        if (c.shape === 'symbol') headers[Symbol('etag')] = 'W/"0"';
+        if (c.shape === 'hidden') Object.defineProperty(headers, 'retry-after', { value: '1', enumerable: false });
+        if (c.shape === 'list-extra') headers['set-cookie'] = Object.assign(['a=1'], { extra: 'b=2' });
+        if (c.shape === 'hidden-slot') headers['set-cookie'] = Object.defineProperty(['a=1'], 0, { value: 'a=1', enumerable: false });
+        if (c.shape === 'list-proto') headers['set-cookie'] = Object.setPrototypeOf(['a=1'], Object.create(Object.getPrototypeOf([])));
+        if (c.shape === 'own-undefined') answer.headers = undefined;
+        if (c.shape === 'other-realm') answer.headers = otherRealm(JSON.stringify(headers));
+        if (c.shape === 'other-realm-inherited') answer.headers = otherRealm(`Object.assign(Object.create({ inherited: 'W/"0"' }), ${JSON.stringify(headers)})`);
+        const counted = (holder, name) => {
+          const value = holder[name];
+          Object.defineProperty(holder, name, { get: () => { getterReads[name] = (getterReads[name] || 0) + 1; return value; }, enumerable: true, configurable: true });
+        };
+        for (const name of c.getters || []) {
+          if (name === '*headers') counted(answer, 'headers');
+          else counted(answer.headers, name);
+        }
+        const frozen = (value) => {
+          if (value !== null && typeof value === 'object') Object.values(value).forEach(frozen);
+          return value !== null && typeof value === 'object' ? Object.freeze(value) : value;
+        };
+        if (c.shape === 'array-answer') return Object.assign([answer.data], { headers: answer.headers });
+        return c.freeze ? frozen(answer) : answer;
+      },
+    };
   } else if (c.kind === 'target' || c.kind === 'method') {
     // A naive host: a path is resolved against the Web API root by the URL parser (where a leading space, a single `/` or `\`, or a
     // scheme names another address); a url is sent exactly as given. What it sent is recorded as the request that left.
@@ -264,12 +436,24 @@ function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, J
     environment = { origin: memory.origin, request: memory.request };
   }
   const ports = { environment };
-  // A hostile case is given a token source too, so a refusal that came after a token read would show.
-  const sourceToken = c.sourceToken || (c.kind !== 'redaction' ? 'hostile-case-source-token-0123456789' : null);
+  // A hostile case is given a token source too, so a refusal that came after a token read would show. Its clock is the case's
+  // `now` (0 when it has none); a read of it once the request was sent is counted, and fails, or answers no number, when the case
+  // says so.
+  const sourceToken = c.sourceToken !== undefined ? c.sourceToken : c.kind !== 'redaction' ? 'hostile-case-source-token-0123456789' : null;
+  const now = () => {
+    if (sent > 0) {
+      clockAfterSend += 1;
+      if (c.now === 'fails-after-send') throw new Error('the clock failed');
+      if (c.now === 'nan-after-send') return NaN;
+    }
+    return typeof c.now === 'number' ? c.now : 0;
+  };
   if (sourceToken) {
-    ports.tokens = { read: () => { tokenReads += 1; return { token: sourceToken, expiresOn: null }; }, now: () => 0, identity: () => 'maker' };
+    ports.tokens = { read: () => { tokenReads += 1; return { token: sourceToken, expiresOn: null }; }, now, identity: () => 'maker' };
   }
-  const engine = engineApi.createEngine(ports, { profile: c.profile, capabilities: ['environment'], diagnostics: c.profile === 'hosting' ? 'safe' : 'full', services: { url } });
+  // `diagnostics: 'default'` hands the engine none, so it chooses its own.
+  const diagnostics = c.diagnostics || (c.profile === 'hosting' ? 'safe' : 'full');
+  const engine = engineApi.createEngine(ports, { profile: c.profile, capabilities: ['environment'], ...(diagnostics === 'default' ? {} : { diagnostics }), services: { url } });
   const input = { ...c.input };
   for (const key of Object.keys(input)) if (input[key] === undefined) delete input[key];
   // Every text a value holds, keys included, through own properties of any kind (an Error's message, stack and cause are not
@@ -285,7 +469,7 @@ function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, J
     }
     return out;
   };
-  return engine.run({ op: 'dataverse.request', input }).then((answer) => {
+  return engine.run({ op: c.op || 'dataverse.request', input }).then((answer) => {
     const error = answer.ok ? null : answer.error;
     const cause = error && error.cause ? (typeof error.cause.message === 'string' ? error.cause.message : JSON.stringify(error.cause)) : null;
     return JSON.stringify({
@@ -296,6 +480,8 @@ function runGuardCase(engineApi, makeEnvironment, hostUrl, caseText, ENV_TEXT, J
       received,
       sent: sent + memory.wire().length,
       tokenReads,
+      clockAfterSend,
+      getterReads,
     });
   });
 }
@@ -329,6 +515,31 @@ function judgeGuardCase(assert, c, out) {
     return;
   }
   const text = out.texts.join('\n');
+  if (c.kind === 'headers') {
+    assert.ok(!text.includes(HEADER_TEXT), `a header the port answered reached the answer: ${text}`);
+    assert.ok(!text.includes('eyJ'), `a JWT reached the answer: ${text}`);
+    assert.ok(!text.includes(SOURCE_TOKEN), `the token the run obtained reached the answer: ${text}`);
+    if (typeof c.sourceToken === 'string') assert.ok(!text.includes(c.sourceToken), `the token the run obtained reached the answer: ${text}`);
+    for (const value of c.unechoed || []) assert.ok(!text.includes(value), `a header value reached the answer: ${text}`);
+    if (c.expect === 'refused') {
+      assert.equal(out.ok, false, `the answer was accepted: ${JSON.stringify(out.result)}`);
+      assert.equal(out.error.code, 'OPERATION_FAILED', JSON.stringify(out.error));
+      // The fixed answer that names only the operation (create-with-profile.js projectFailure), never the port's map.
+      const outcome = c.op === 'dataverse.read' ? 'it changed nothing' : 'whether it changed anything is not known';
+      assert.equal(out.error.message, `operation '${c.op}' failed; ${outcome}`, JSON.stringify(out.error));
+      assert.equal(out.sent, 1, 'the request was not sent exactly once');
+      assert.deepEqual(out.getterReads, {}, 'a getter of the answer ran');
+      return;
+    }
+    assert.equal(out.ok, true, JSON.stringify(out.error));
+    assert.equal(out.sent, 1, 'the request was not sent exactly once');
+    // Own-key order included: the answer is these keys, in this order.
+    assert.equal(JSON.stringify(out.result), JSON.stringify(c.expect));
+    const reads = {};
+    for (const name of c.getters || []) reads[name] = c.reads;
+    assert.deepEqual(out.getterReads, c.reads === undefined ? {} : reads, 'a getter of the answer ran other than the case says');
+    return;
+  }
   assert.ok(!text.includes('eyJ'), `a JWT reached the answer: ${text}`);
   assert.ok(!text.includes(SOURCE_TOKEN), `the token the run obtained reached the answer: ${text}`);
   if (c.port === 'echo') {
@@ -337,7 +548,13 @@ function judgeGuardCase(assert, c, out) {
     // The answer is the environment's data, not a flag saying there was some.
     assert.equal(typeof out.result.data, 'object', text);
     assert.equal(typeof out.result.data.echoed, 'string', text);
-    assert.equal(typeof out.result.headers['x-echo'], 'string', text);
+    if (c.profile === 'hosting') {
+      // A hosted run answers only the facts the engine read from the map, of which an echoing map holds none.
+      assert.equal(Object.prototype.hasOwnProperty.call(out.result, 'headers'), false, text);
+      assert.deepEqual(out.result.responseMetadata, {}, text);
+    } else {
+      assert.equal(typeof out.result.headers['x-echo'], 'string', text);
+    }
   } else if (c.port === 'throw') {
     assert.equal(out.ok, false, text);
   }
@@ -353,7 +570,8 @@ function guardCases() {
     ...targetCases().flatMap(perProfile),
     ...methodCases().flatMap(perProfile),
     ...redactionCases().map((c) => ({ ...c, id: `${c.label}` })),
+    ...headerCases().map((c) => ({ ...c, id: `${c.kind}: ${c.label}` })),
   ];
 }
 
-module.exports = { ENV, JWT, SOURCE_TOKEN, guardCases, runGuardCase, judgeGuardCase, probeEngineApi, RUN_GUARD_CASE_SOURCE, PROBE_ENGINE_API_SOURCE };
+module.exports = { ENV, JWT, SOURCE_TOKEN, DATE_10S, DIGIT_TOKEN, guardCases, headerCase, answering, runGuardCase, judgeGuardCase, probeEngineApi, RUN_GUARD_CASE_SOURCE, PROBE_ENGINE_API_SOURCE };

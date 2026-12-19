@@ -7,7 +7,7 @@
 //   - the plan of each group: its rows (ids already reserved), each row's expected semantic hash, completion members,
 //     rule state and effects (buildRowPlan turns that into the store's prepare plan and the expected proof);
 //   - the classifier of its requests (managed-create-transport.js runWithManagedCreateSet `classify`);
-//   - a FRESH read of every prepared row, member and rule state (the observation, below), from an isolated reader —
+//   - a FRESH read of every prepared row, member and rule state (the observation, below), from an isolated reader -
 //     never the SDK's retained local copy;
 //   - the code a bound row found absent halts with (`notFoundCode`), and, if its approval tokens differ from the
 //     default spelling, `approvalTokenOf`.
@@ -83,8 +83,8 @@ function createManagedCreateContextKit(host) {
     const accepts = (check, value) => {
       try { return check(value) === true; } catch { return false; }
     };
-    // The root receipt of a checked run (run): for each attempt of the run whose root THIS run created — a create of a
-    // new root (no base observation), not already receipted, its root row's own fact acknowledged under the root's id —
+    // The root receipt of a checked run (run): for each attempt of the run whose root THIS run created - a create of a
+    // new root (no base observation), not already receipted, its root row's own fact acknowledged under the root's id -
     // one noteSaved at the epoch the run was sent under. The store re-checks the epoch, the root and its create mode.
     function receiptRoots(attempts, rowFacts) {
       store.refresh();
@@ -309,7 +309,7 @@ function createManagedCreateContextKit(host) {
        * only when it answers exactly `true` (a throw is false), `fn` threw nothing, the scope latched no local failure and
        * every row request it sent was acknowledged (none unknown, unanswered or naming another row). No `acceptResult`
        * means no checked run. Only a checked run's acknowledgements are kept as such: in any other run each one is kept as
-       * `unchecked` — a 2xx for one request of an operation that failed, or whose result nobody checked, proves no create —
+       * `unchecked` - a 2xx for one request of an operation that failed, or whose result nobody checked, proves no create -
        * while a conflict or an unknown answer is kept exactly as it was.
        * Right after a checked run, before any read-back or membership request, every root it created is receipted in the
        * store (noteSaved, the attempt staying sending): a root create this run saw acknowledged and checked, of an attempt
@@ -333,8 +333,8 @@ function createManagedCreateContextKit(host) {
         return (facts.get(token) || []).slice();
       },
       /**
-       * Release `attempt` (what begin/resume answered) after its run stopped before anything left — the operation was refused
-       * before its first request — so it does not hold its group for a declaration that is never sent (store
+       * Release `attempt` (what begin/resume answered) after its run stopped before anything left - the operation was refused
+       * before its first request - so it does not hold its group for a declaration that is never sent (store
        * retireProvenUnsentAttempt: only at the epoch this run holds, and only while the attempt's own record proves nothing
        * it may have sent can land). Best effort: answers true when it was released, false when the store kept it (it may
        * have been sent, another run claimed it, or the store could not be written), so it stays on its recovery path and
@@ -421,8 +421,8 @@ function createManagedCreateContextKit(host) {
        * expected proof carrying the base observation it read) and never sent: items [{ token, observation, capture,
        * declarationSha256?, approvalTokenOf? }], `capture` from captureReadOnly before `observation` was read; an item's own
        * `approvalTokenOf` spells its rows' tokens in place of the context's (an adoption names each row's id). Each item must be the
-       * declaration it was prepared for, show nothing dispatched, and read back exactly — rows, parents, content, members,
-       * rule state, and a private input readable and matching — with every row the group does not bind approved by its
+       * declaration it was prepared for, show nothing dispatched, and read back exactly - rows, parents, content, members,
+       * rule state, and a private input readable and matching - with every row the group does not bind approved by its
        * own exact token (rows 3-8 of the recovery table, with no answer or receipt counted). This is not the generic
        * recovery of an unsent attempt (classifyRecovery resumes those), and an attempt that may have sent anything is
        * never accepted here. The items are ONE acceptance: unless every one of them can commit, none is committed and
@@ -450,7 +450,7 @@ function createManagedCreateContextKit(host) {
        * The verdict acceptReadOnly would give each item [{ token, observation, declarationSha256?, approvalTokenOf? }], judged exactly as it
        * judges (the declaration, the zero dispatch, then rows 3-8 with no answer or receipt counted), WITHOUT committing
        * anything: a read-only preflight names the halt before the build sends anything, and a commit here is only a
-       * forecast — the acceptance itself re-reads, re-captures and re-judges. Answers [{ family, key, token, verdict }].
+       * forecast - the acceptance itself re-reads, re-captures and re-judges. Answers [{ family, key, token, verdict }].
        */
       judgeReadOnly(items) {
         store.refresh();

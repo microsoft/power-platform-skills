@@ -13,7 +13,7 @@ function registerCommands(ctx) {
   const { spec, read, opts, plan, ranPhases } = ctx;
   const { contentState: webResourceContentState } = ctx.ports.webResources;
 
-  // Commands (existence) — a spec can declare a command bar that didn't build and still pass verify
+  // Commands (existence) - a spec can declare a command bar that didn't build and still pass verify
   // (commands weren't checked). The SDK models one command bar per entity, so verify per entity. Best-
   // effort: only when the reader can resolve a command bar (`commandBar(entity)` -> truthy when present).
   if (typeof read.commandBar === 'function') {
@@ -29,7 +29,7 @@ function registerCommands(ctx) {
 
   // Command states: each declared commandStates[] entry's row holds the flags it declares (verifyCommandStates, engine/features/commands/command-state-read.js). Unlike
   // the existence check above this is not best-effort: a spec that declares states asked for them to be checked, so a reader that cannot read
-  // command rows, or a read that fails, fails every entry — never a pass and never left out. Only stored flags are checked, not how the button renders.
+  // command rows, or a read that fails, fails every entry - never a pass and never left out. Only stored flags are checked, not how the button renders.
   // A verify of a run that did not run the commands phase (exactly --stage data, which leaves command states alone) reports each entry as
   // phase-skipped and reads no row: that run never applied them. A verify with no phase list is unrestricted and still checks every entry.
   const commandsPhaseRan = !ranPhases || ranPhases.has('commands');
@@ -56,8 +56,8 @@ function registerCommands(ctx) {
     });
   }
 
-  // Web resources: each declared one exists and — unless it is `external`, a shared web resource the build reuses as it finds it and never
-  // writes — holds the content the spec gives it, compared exactly as the build compares it (webResourceContentState, web-resource-content.js). A
+  // Web resources: each declared one exists and - unless it is `external`, a shared web resource the build reuses as it finds it and never
+  // writes - holds the content the spec gives it, compared exactly as the build compares it (webResourceContentState, web-resource-content.js). A
   // rebuild never writes the content of a web resource that exists (references/app-spec-schema-advanced.md), so a content edit that was not
   // recreated would otherwise verify PASS while the old script runs. Best-effort like the command check: only when the reader can read a web
   // resource (`webResource(name)` -> { id, content } or null). A read that fails is a failed check, as there; a spec content this machine
@@ -80,7 +80,7 @@ function registerCommands(ctx) {
       if (wr.external === true) { add('web-resource', wr.name, true); continue; }
       const compared = webResourceContentState(wr, opts.appDir, row.content);
       if (compared.state === 'unknown') { unverified.push(`web-resource:${wr.name} (its content was not compared: ${compared.reason})`); continue; }
-      add('web-resource', wr.name, compared.state === 'same', compared.state === 'same' ? '' : (wr.reconcile === 'declared' ? "its deployed content differs from the spec's — run the build again (with the approval it names if it stops at this web resource)" : "its deployed content differs from the spec's — a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy it"));
+      add('web-resource', wr.name, compared.state === 'same', compared.state === 'same' ? '' : (wr.reconcile === 'declared' ? "its deployed content differs from the spec's \u2014 run the build again (with the approval it names if it stops at this web resource)" : "its deployed content differs from the spec's \u2014 a rebuild does not write the content of a web resource that exists; delete it (or tear the app down) and build again to deploy it"));
     }
     });
   }

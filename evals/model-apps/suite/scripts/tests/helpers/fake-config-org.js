@@ -13,6 +13,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 const { randomUUID } = require('node:crypto');
 const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filter.js');
+const { declareRoutes } = require('./fake-routes.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const lc = (s) => String(s).toLowerCase();
@@ -522,6 +523,7 @@ function createConfigOrg(options = {}) {
       const answer = await options.intercept({ method, path: where, body, headers });
       if (answer) return answer.raw ? answer.raw : json(answer.statusCode, answer.body);
     }
+    if (!ROUTES.admits(pathPart)) throw new Unmodelled('the path');
     if (method === 'POST' && pathPart === '/$batch') return batch(body, apiBase);
     let m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)$/.exec(pathPart);
     if (m && method === 'GET') return entityDefinition(m[1], query);
@@ -714,4 +716,9 @@ function createConfigOrg(options = {}) {
   return { origin, request, requests, unexpected, writes, rows, table, sets, solutionId, publisherId };
 }
 
-module.exports = { createConfigOrg, CONFIG_SETS: SETS };
+// The first resources this org answers (helpers/fake-routes.js), checked after a test's `intercept` and before any route pattern:
+// its actions and functions, `$batch`, table definitions, and the entity set of every table it models (SETS). Any other is refused
+// as unmodelled (501), whatever a pattern would match.
+const ROUTES = declareRoutes({ served: ['$batch', 'EntityDefinitions', 'CompoundUpdateDuplicateDetectionRule', 'AddSolutionComponent', 'RetrieveProvisionedLanguages', 'RetrieveLocLabels', 'SetLocLabels', 'organizations', 'WhoAmI', ...Object.keys(SETS)] });
+
+module.exports = { createConfigOrg, CONFIG_SETS: SETS, ROUTES };

@@ -13,7 +13,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "connectionReference.create": "its environment port is an az token and a maker SDK workspace on the local disk, which no host binds; offering the create of a connection reference to a hosted author is its own reviewed change"
+      "connectionReference.create": "[admin] its environment port is an az token and a maker SDK workspace on the local disk, which no host binds; offering the create of a connection reference to a hosted author is its own reviewed change"
     }
   }
 }

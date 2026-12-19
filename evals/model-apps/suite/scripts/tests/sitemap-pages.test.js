@@ -288,6 +288,19 @@ test('fetchAppsForPages is FAIL-CLOSED when the appmodule enumeration fails (can
   assert.match(r.error, /throttled/);
 });
 
+// The scan's caller reads the failure's own words (a refused scan prints them), so a holder whose records family has no queryRecords
+// fails with the words the call by name always gave, read from the scan as it ran: not a TypeError worded after the families' route.
+test('fetchAppsForPages over a holder with no queryRecords fails closed in the words the call by name always gave', async () => {
+  const FAMILIES = Symbol.for('power-platform-skills.model-apps.sdk-families');
+  const placedNone = Object.defineProperty({ queryRecords: async () => [] }, FAMILIES, { value: { records: {} } });
+  for (const [what, sdk] of [['a stand-in with none', {}], ['one whose records family has none', placedNone]]) {
+    const r = await fetchAppsForPages(sdk, [GP_OVERVIEW]);
+    assert.strictEqual(r.ok, false, what);
+    assert.strictEqual(r.error, 'sdk.queryRecords is not a function', what);
+    assert.ok(r.cause instanceof TypeError, what);
+  }
+});
+
 test('fetchAppsForPages enumerates with paginate:true and NO top — the complete app list, no single-page cap', async () => {
   // The vendored queryRecords now follows @odata.nextLink to completion when paginate:true, so the
   // membership scan verifies EVERY app in the env (no fail-closed-at-5000-cap). It must pass paginate

@@ -11,8 +11,8 @@ const { isDeclaredView, declaredViewKey } = require('../managed/view-reconcile.j
 
 // The entry of a managed manifest's `pending` or `invalid` list that leaves the declared `family` artifact `key` unsettled: its own
 // group's, or the one entry readManagedManifest lists for a binding store it cannot read at all, e.g.
-//   { family: 'store', key: 'managed-bindings', reason: '…', code: 'managed-binding-store-unreadable' }
-// Such a store holds no group, so without this every declared artifact would look unbound and be found by its pin or name — a
+//   { family: 'store', key: 'managed-bindings', reason: '...', code: 'managed-binding-store-unreadable' }
+// Such a store holds no group, so without this every declared artifact would look unbound and be found by its pin or name - a
 // namesake could pass for it. Views, charts, dashboards, business rules and process flows all ask this one helper, so a family cannot
 // miss the store case again. Null when nothing is open for the artifact.
 function openBindingIn(list, family, key) {
@@ -20,7 +20,7 @@ function openBindingIn(list, family, key) {
 }
 // What an artifact openBindingIn found unsettled reports: why, by the entry's code or reason, and that nothing about it is proven.
 function notSettledDetail(key, open) {
-  return `its managed binding (${key}) is not settled (${open.code || open.reason || 'managed-binding-group-invalid'}) — unverified, not proven correct`;
+  return `its managed binding (${key}) is not settled (${open.code || open.reason || 'managed-binding-group-invalid'}) \u2014 unverified, not proven correct`;
 }
 // What a declared form's bound row (formIdentity) that no longer answers on its table reports: it is missing, and a namesake is not it.
 function boundFormAbsent(who) {
@@ -64,10 +64,10 @@ function boundWorkflowOf(manifest, family, key, declared) {
 function registerBindingIdentity(ctx) {
   const { spec, read, opts } = ctx;
 
-  // Views / charts / forms — by (entity, name) identity.
+  // Views / charts / forms - by (entity, name) identity.
   //
   // ADO 6691114: a filter's option LABEL is written as the value the ENVIRONMENT holds for it, so the value
-  // verify expects has to come from there too — against the spec's own 100000000+n numbering, a value the
+  // verify expects has to come from there too - against the spec's own 100000000+n numbering, a value the
   // build resolved live (a global choice that already existed, a column of an existing table) would fail
   // here although it is exactly right. Reader-gated, as the other content checks are: a reader without
   // `choiceAttributes` keeps the spec-only expectation. One read per table for the whole pass.
@@ -106,7 +106,7 @@ function registerBindingIdentity(ctx) {
       const g = m.groups.find((x) => x && x.family === 'view' && x.key === key);
       if (g) {
         const id = viewGuid(g.root && g.root.id);
-        if (!id) return { key, open: `its managed binding (${key}) records no view id — unverified, not proven correct` };
+        if (!id) return { key, open: `its managed binding (${key}) records no view id \u2014 unverified, not proven correct` };
         if (pin && pin !== id) return { key, conflict: `its viewId ${String(v.viewId)} is not the view its managed binding (${key}) is bound to (${id}); correct or remove the viewId`, ids: [pin, id] };
         return { key, id, by: `the view its managed binding (${key}) is bound to (${id})`, source: 'managed binding' };
       }
@@ -133,7 +133,7 @@ function registerBindingIdentity(ctx) {
     const g = m.groups.find((x) => x && x.family === 'form' && x.key === key);
     if (!g) return null;
     const id = viewGuid(g.root && g.root.id);
-    if (!id) return { key, open: `its managed binding (${key}) records no form id — unverified, not proven correct` };
+    if (!id) return { key, open: `its managed binding (${key}) records no form id \u2014 unverified, not proven correct` };
     if (f.formId && viewGuid(f.formId) !== id) return { key, conflict: `its formId ${String(f.formId)} is not the form its managed binding (${key}) is bound to (${id}); correct or remove the formId` };
     return { key, id, by: `the form its managed binding (${key}) is bound to (${id})` };
   };
@@ -141,7 +141,7 @@ function registerBindingIdentity(ctx) {
   // that id, on the form's table, of the form's type; null when nothing answers (the form is not there); and throws, with the reason
   // as its message, when the read fails or its answer cannot identify the row. Its display name is not compared: a bound form a maker
   // renamed is still the form (the build's own oracle checks root, table and type, not the name), which is why this is not
-  // resolveExistingFormId with the bound id as a pin — that holds a pin to its name too. Never followed by a read by name.
+  // resolveExistingFormId with the bound id as a pin - that holds a pin to its name too. Never followed by a read by name.
   // The answer, e.g. [{ formid: '<guid>', objecttypecode: 'contoso_item', type: 2 }]; `type` is the systemform type code
   // (https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform#type-choicesoptions), which a
   // reader may give as a number or a numeric string.

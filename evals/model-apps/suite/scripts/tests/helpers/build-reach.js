@@ -178,7 +178,12 @@ function exchangeOf(lines, marker, { source } = {}) {
   }
   if (w.printed) {
     const { words, text, cause, causeOutcome } = w.printed;
-    if (source && !source(producerFile).split(/\r?\n/)[Number(producerLine) - 1].includes(words)) fail(`${marker.producer} does not print "${words}"`);
+    // The shipped sources are ASCII (ascii-sources.test.js): a character the producer prints beyond ASCII is written in its string
+    // as the escape helpers/ascii-sources.js writes (`\u2014`). So the line must hold `words` as written, or in exactly that
+    // spelling - nothing else in the line is decoded, so an unrelated escape cannot make it match.
+    const escapedWords = words.replace(/[^\x00-\x7f]/gu, (c) => require('./ascii-sources.js').stringEscape(c.codePointAt(0)));
+    const producerText = source && source(producerFile).split(/\r?\n/)[Number(producerLine) - 1];
+    if (source && !producerText.includes(words) && !producerText.includes(escapedWords)) fail(`${marker.producer} does not print "${words}"`);
     const printed = lines.filter((l) => l.ev === 'stderr' && String(l.text).includes(words));
     if (printed.length !== 1) fail(`${printed.length} stderr writes hold "${words}"`);
     const [line] = printed;

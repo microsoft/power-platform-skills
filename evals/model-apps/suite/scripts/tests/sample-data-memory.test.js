@@ -1,7 +1,7 @@
 'use strict'; // @test area=cli layer=unit kind=behaviour
 // Memory: the sample-data operations must not need more memory than the build's sample-data phase called directly, as the command line
 // runs it today. Sample rows can be many, and the engine copies its request once; the Node host (scripts/host/sample-data-run.js) keeps
-// the rows out of that copy and hands them by reference. A plan and an insert of 128,000 keyless rows, through the engine and directly.
+// the rows out of that copy and hands them by reference. A plan and an insert of 128,000 rows (each keyed by a unique name), through the engine and directly.
 //
 // Relative, never a fixed limit (helpers/heap-ladder.js): the direct phase's smallest passing heap is found on THIS Node, and the run
 // through the engine must finish under that limit plus MARGIN_MB, in a fresh process each, and answer the same. The margin is one rung:
@@ -18,7 +18,7 @@ const PLUGIN = path.resolve(PLUGIN_ROOT);
 const ROWS = 128000;
 const MARGIN_MB = 8;
 
-// The child: a spec of ROWS keyless rows, a stand-in SDK that answers one id per row and keeps nothing, and one of the four runs.
+// The child: a spec of ROWS rows, each with a unique primary name (a re-run finds a row by it), a stand-in SDK that answers one id per row and keeps nothing, and one of the four runs.
 const CHILD = `
 const [mode, count] = process.argv.slice(1);
 const root = process.cwd();
@@ -27,12 +27,12 @@ const spec = {
   app: { name: 'Contoso' },
   entities: [{ schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
   relationships: [],
-  sampleData: { contoso_project: Array.from({ length: Number(count) }, (_, i) => ({ contoso_note: 'P' + i })) },
+  sampleData: { contoso_project: Array.from({ length: Number(count) }, (_, i) => ({ contoso_name: 'P' + i })) },
 };
 const dataModel = { entities: { contoso_project: { logicalName: 'contoso_project', entitySetName: 'contoso_projects' } }, globalChoiceIds: {}, statusReasonValues: {}, columns: {}, relationships: [], lookupLabels: {} };
 let sends = 0;
 let n = 0;
-const sdk = { async seedRecordGraph(groups) { sends += 1; return { createdIds: { [groups[0].entityLogical]: groups[0].records.map(() => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')) } }; } };
+const sdk = { withTransport() { return this; }, async seedRecordGraph(groups) { sends += 1; return { createdIds: { [groups[0].entityLogical]: groups[0].records.map(() => '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')) } }; } };
 const provision = {};
 const records = {};
 const quiet = { emit: () => {}, line: () => {} };
@@ -114,7 +114,7 @@ test('the sample-data host strips the rows with the shared helper, and plans ali
     app: { name: 'Contoso' },
     entities: [{ schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
     relationships: [],
-    sampleData: { contoso_project: [{ contoso_note: 'P0' }, { contoso_note: 'P1' }] },
+    sampleData: { contoso_project: [{ contoso_name: 'P0' }, { contoso_name: 'P1' }] },
   });
   const expected = { steps: [{ phase: 'sample-data', label: '2 sample record(s) -> contoso_project' }] };
   assert.deepEqual(await host.planSampleDataOnEngine(JSON.parse(text)), expected);

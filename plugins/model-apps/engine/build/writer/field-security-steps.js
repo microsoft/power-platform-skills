@@ -4,7 +4,7 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { sampleRecordsFor } = require('../../contract/app-spec.js');
-// The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do — RETRY.NEVER, or a policy decided from the failure it wraps — and every failure the engine
+// The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do - RETRY.NEVER, or a policy decided from the failure it wraps - and every failure the engine
 // raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('../../features/tables/field-security.js');
@@ -70,7 +70,7 @@ async function refuseSeedIntoUnsecuredColumns({ runner, spec, provision }) {
 // content is not proven after the create stops the build with its code: nothing is changed on a profile the build did not create as
 // declared, and no row is seeded while a declared profile is not as declared. Only a profile reported saved or unchanged gets an id in
 // `ids`, so an assignment never targets a profile whose permissions are not proven. Profiles need no publish.
-// The binding is recorded in `result.created.fieldSecurityProfiles[key] = { id, origin }` ('created' or 'adopted' — an exact match is
+// The binding is recorded in `result.created.fieldSecurityProfiles[key] = { id, origin }` ('created' or 'adopted' - an exact match is
 // managed, never owned), and only a profile this run created is added to the app's solution (component type 70, Field Security Profile:
 // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent).
 const FIELD_SECURITY_PROFILE_COMPONENT = 70;
@@ -107,7 +107,7 @@ async function provisionFieldSecurityProfiles({ runner, spec, provision, creates
 // Give each profile to the users and teams the spec names (assignFieldSecurity: additive only, a holder the spec does not name is left as
 // it is), one step per profile that names any, at the end of the security phase. The profile's id comes from this run's data-model step
 // when it ran; a run without that phase (`--phases security`) finds the profile read-only by the same plan, and gives it only when the
-// environment already holds it as declared — a profile missing, different or unreadable is refused, never created or changed here.
+// environment already holds it as declared - a profile missing, different or unreadable is refused, never created or changed here.
 async function assignFieldSecurityProfiles({ runner, spec, provision, ids }) {
   const ctx = { sdk: provision, provision };
   for (const p of profilesWithAssignments(spec)) {
@@ -118,7 +118,7 @@ async function assignFieldSecurityProfiles({ runner, spec, provision, ids }) {
         const found = plan.unchanged[0];
         if (!found) {
           const why = plan.refused[0] || plan.unknown[0];
-          throw refusal(`field security profile "${p.name}" was not given to anyone: ${why ? why.reason : 'it does not exist yet — run the data-model phase first, which creates it'}`, { code: why ? why.code : 'FIELD_SECURITY_PROFILE_UNRESOLVED' });
+          throw refusal(`field security profile "${p.name}" was not given to anyone: ${why ? why.reason : 'it does not exist yet \u2014 run the data-model phase first, which creates it'}`, { code: why ? why.code : 'FIELD_SECURITY_PROFILE_UNRESOLVED' });
         }
         id = found.id;
       }

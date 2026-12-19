@@ -199,13 +199,13 @@ const HOST_GLOBALS = new Set([
   'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'TextEncoder', 'TextDecoder', 'fetch',
 ]);
 const EMPTY_COLLECTIONS = new Set(['Map', 'Set', 'WeakMap', 'WeakSet', 'Array', 'Object']);
-// The specifier of node:async_hooks as a string literal, however the module is then loaded: `require('…')`, `module.require`,
-// `import … from '…'`, `import('…')`, `process.getBuiltinModule('…')`, `createRequire(…)('…')`. Reading the literal rather
+// The specifier of node:async_hooks as a string literal, however the module is then loaded: `require('...')`, `module.require`,
+// `import ... from '...'`, `import('...')`, `process.getBuiltinModule('...')`, `createRequire(...)('...')`. Reading the literal rather
 // than one call shape is what lets a scan see every form; a specifier assembled at run time (`'async_' + 'hooks'`) is not seen.
 const ASYNC_HOOKS_SPEC = /^(?:node:)?async_hooks(?:\/|$)/;
 
-// Whether tokens[k], a `require` name token, is the member of a bare `module`: `module.require('…')` loads exactly as
-// `require('…')` does, so every check that follows requires reads it too. `x.module.require` and `loader.require` are
+// Whether tokens[k], a `require` name token, is the member of a bare `module`: `module.require('...')` loads exactly as
+// `require('...')` does, so every check that follows requires reads it too. `x.module.require` and `loader.require` are
 // some other object's method, not a module load these checks can name.
 function isModuleRequire(tokens, k) {
   const punct = (tok, value) => !!tok && tok.type === 'punct' && tok.value === value;
@@ -537,7 +537,7 @@ const sourceKeys = (nodes) => [...nodes.values()].filter((n) => n.kind === 'sour
 // Engine file rule
 
 // The hosted core: the one SDK file engine code may require (the Node adapters beside it require `fs`).
-const VENDORED_SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
+const VENDORED_SDK = 'scripts/vendor/cds-maker-sdk.core.cjs';
 // Which engine folder may require which is not this rule's: it is ENGINE_GRAPH_RULES, checked by checkEngineGraph
 // below, the one table of folder rules. Two tables would let a folder's rule be widened in one and still read narrower
 // in the other. This rule holds each engine FILE to what it may take from outside the engine and from its host: no
@@ -556,17 +556,20 @@ const DYNAMIC_CODE_ALLOWED = new Set(['engine/pages/typescript-script.js']);
 // engine/ may load it. Engine code and engine/tests may: they build the engine, or check profiles no host can name.
 //
 // What this static check covers, exactly: every .js, .cjs and .mjs file of this plugin outside engine/ (tests included; vendor,
-// _vendor-build and node_modules skipped), and — when the plugin sits in a plugins/ folder — every such file of each sibling plugin,
+// _vendor-build and node_modules skipped), and - when the plugin sits in a plugins/ folder - every such file of each sibling plugin,
 // since a first-party plugin is a consumer too. In each, a module specifier written as a string literal (or a template with no
 // substitution) in any of
-//   require('…')   module.require('…')   require.resolve('…')   import('…')   import x from '…'   import '…'   export { x } from '…'
+//   require('...')   module.require('...')   require.resolve('...')   import('...')   import x from '...'   import '...'   export { x } from '...'
 // that is relative or absolute and resolves to this plugin's engine/create-with-profile.js (with or without its extension). On a
-// file system that ignores case (probed: the factory is found under a name that differs only in case — Windows and macOS by
+// file system that ignores case (probed: the factory is found under a name that differs only in case - Windows and macOS by
 // default) the comparison ignores case too, so '../Engine/Create-With-Profile.js', which loads the same file there, is reported.
 // Not covered: a computed specifier (require(name), import(`${dir}/x`)), a file: URL, a require made by module.createRequire, by
 // any other object's .require or by a loader hook, a bare package name, a symlink or junction to the file, and sources in any
 // other language. Those need a reviewer.
 const INTERNAL_FACTORY = 'engine/create-with-profile.js';
+// The one module outside the engine that loads the factory: the command line's host, which hands it the command line's own reading of
+// what a run hands back (scripts/host/command-line-redaction.js). An entry here is a host that is NOT read by the engine's own rule.
+const INTERNAL_FACTORY_HOSTS = Object.freeze(['scripts/host/engine-node-core.js']);
 const OUTSIDE_ENGINE_SKIP_DIRS = new Set(['vendor', '_vendor-build', 'node_modules']);
 
 /** Every literal module specifier in a source, CommonJS and ES module forms alike, with the line it is on. */
@@ -607,7 +610,7 @@ function factoryLoadsIn(dir, factory, skipEngine, label, caseless, extra = []) {
     if (!(caseless ? src.toLowerCase() : src).includes('create-with-profile')) continue;
     for (const { spec, line } of moduleSpecifiers(src)) {
       const target = spec.startsWith('.') || path.isAbsolute(spec) ? resolveRelative(abs, spec) : null;
-      if (same(target, factory)) {
+      if (same(target, factory) && !INTERNAL_FACTORY_HOSTS.includes(label(abs))) {
         found.push({ file: label(abs), line, rule: 'internal-factory',
           message: `loads '${spec}', the engine's internal factory; require engine/index.js and pass the name of a registered profile` });
       }
@@ -683,7 +686,7 @@ function engineFileFindings(src, { file, layer, resolveTarget, inEngine, sdk }) 
       const target = resolveTarget(spec);
       if (!inEngine(target)) {
         const isSdk = path.resolve(target) === sdk;
-        if (!isSdk) add(line, 'outside-engine', `requires '${spec}', outside engine/; only ../scripts/vendor/cds-maker-sdk.v2.core.cjs may be required from outside`);
+        if (!isSdk) add(line, 'outside-engine', `requires '${spec}', outside engine/; only ../scripts/vendor/cds-maker-sdk.core.cjs may be required from outside`);
         else if (SDK_FREE_FOLDERS.has(layer)) add(line, 'vendored-sdk', `${layer} requires the vendored SDK; ${layer} is pure, and only the layers that run an operation take the SDK`);
       }
     }
@@ -691,8 +694,8 @@ function engineFileFindings(src, { file, layer, resolveTarget, inEngine, sdk }) 
     for (const { line } of facts.processRefs) add(line, 'process', 'reads the global `process`; pass what it needs through the per-call context');
     for (const line of facts.asyncLocalStorage) add(line, 'async-context', 'uses AsyncLocalStorage; pass the context explicitly');
     for (const { line, what } of facts.clockOrRandom) add(line, 'clock-or-random', `calls ${what}; take the clock or random source from the per-call context`);
-    for (const { line, kind } of facts.topLevelMutable) add(line, 'module-state', `declares a top-level \`${kind}\`; module-level state leaks between callers of one engine — use a const, or keep the state in the per-call context`);
-    for (const { line, name } of facts.emptyTopLevelCollections) add(line, 'module-state', `declares \`${name}\` as an empty collection at module top level; a cache or registry filled later leaks between callers of one engine — keep it in the per-call context, or write the table with its members`);
+    for (const { line, kind } of facts.topLevelMutable) add(line, 'module-state', `declares a top-level \`${kind}\`; module-level state leaks between callers of one engine \u2014 use a const, or keep the state in the per-call context`);
+    for (const { line, name } of facts.emptyTopLevelCollections) add(line, 'module-state', `declares \`${name}\` as an empty collection at module top level; a cache or registry filled later leaks between callers of one engine \u2014 keep it in the per-call context, or write the table with its members`);
     for (const { line, what } of facts.hostApis) add(line, 'host-api', `uses ${what}, which a bare V8 host does not have; take it from a port in the per-call context, or use the engine's own helper`);
     if (!DYNAMIC_CODE_ALLOWED.has(file)) for (const { line, what } of facts.dynamicCode) add(line, 'dynamic-code', `uses ${what}; engine code is loaded as a fixed set of files and runs no text as code`);
   }
@@ -783,7 +786,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   'safe-envelope.js': { root: true, requires: ['contract', 'errors.js', 'sdk-safe-codes.json', 'tokens.js'], why: 'builds the safe answer from engine-owned parts: the result schemas and registries of the contract, the pinned SDK codes, the error types and the token shapes' },
   'snapshot.js': { root: true, requires: ['support'], why: 'the one owned copy of a request input, made by the support copy and nothing else, and the facts a run is handed from the local host set of owned inputs (support/local-inputs.js)' },
   'sdk-safe-codes.json': { root: true, requires: [], why: 'the pinned SDK error codes the safe answer may name: data, a leaf of the facade' },
-  'redaction.js': { root: true, requires: ['errors.js'], why: 'the redaction patterns over the engine error types, and nothing else' },
+  'redaction.js': { root: true, requires: ['errors.js', 'contract', 'support'], why: 'the reading of what a run hands an embedding host: the engine error types, the closed list of the codes a failure keeps (support/refusal.js), and the contract rule that reads a text for a token in each spelling it names and for a credential known by its shape, so that every answer is read by it whatever the host hands' },
+  'capability-object.js': { root: true, requires: ['create-with-profile.js', 'policy.js', 'profiles', 'support'], why: 'takes the capability object a host hands, each member once: shared by the public entry and by the command line host, which makes its engine through the internal factory' },
   'errors.js': { root: true, requires: [], why: 'the engine error types: a leaf of the facade' },
   'input-shape.js': { root: true, requires: [], why: 'the shape checks of an operation input: a leaf of the facade' },
   'tokens.js': { root: true, requires: [], why: 'the token shapes the redaction recognizes: a leaf of the facade' },
@@ -947,7 +951,7 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
         }
         const chain = [];
         for (let x = w; x !== null; x = prev.get(x)) chain.unshift(x);
-        add('reaches', `${node.key} -> ${w}`, node.key, 1, `${node.key} reaches ${w} through ${chain.join(' -> ')}; ${node.unit} may not require ${wUnit}, directly or through a chain — cut the require in that chain that breaks the rule`);
+        add('reaches', `${node.key} -> ${w}`, node.key, 1, `${node.key} reaches ${w} through ${chain.join(' -> ')}; ${node.unit} may not require ${wUnit}, directly or through a chain \u2014 cut the require in that chain that breaks the rule`);
       }
     }
   }
@@ -1104,7 +1108,7 @@ function aliasUsesIn(src, file, targets) {
     if (!arg.value.startsWith('.')) continue;
     const target = resolveRelative(file, arg.value);
     if (!target || !targets.has(target)) continue;
-    // The expression starts at `module` for `module.require(…)`, so `const a = module.require(…)` reads as a binding.
+    // The expression starts at `module` for `module.require(...)`, so `const a = module.require(...)` reads as a binding.
     out.push({ target, members: membersUsedAt(t, moduleRequire ? k - 2 : k, k + 3) });
   }
   return out;
@@ -1171,10 +1175,10 @@ function measureLeafAliases(pluginRoot, baseline = {}) {
 // libraries run takes its ports from its caller instead, so a hosted runtime without Node can hand it others. engine/ cannot
 // reach outside engine/ anyway (see checkEngineLayers), but engine/tests is not checked there, and the engine's tests must hold
 // to the ports, not to one host's implementation of them.
-// The rule follows relative requires, the suite's into the product included (literal `require('…')` or `module.require('…')`, the only kinds the plugin
+// The rule follows relative requires, the suite's into the product included (literal `require('...')` or `module.require('...')`, the only kinds the plugin
 // and its suite write) transitively, and walks the suite's test trees under the names they had in the plugin: a file outside the
 // allowed ring that requires an adapter directly, or requires a module of the ring (a composition module under scripts/host/,
-// an entry script, a test) from which an adapter is reachable, is reported at that require — the edge where the route leaves
+// an entry script, a test) from which an adapter is reachable, is reported at that require - the edge where the route leaves
 // the ring. A chain of outside files is reported once, at the file whose own require crosses. Skill scripts are outside it.
 // Not seen: a require whose argument is computed, and a module handed in at run time.
 const HOST_NODE_DIR = 'scripts/host/node';
@@ -1187,8 +1191,8 @@ const mayRequireHostNode = (file) => file.startsWith('scripts/host/') || file.st
 const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
 
 // The factory only composes its key modules (docs/architecture/guardrails.md, "Adding a Node port key"): it may require nothing but
-// ./ports/<key>.js, and each line of its KEYS and GIVEN tables is `<key>: … require('./ports/<key>.js').<key>Port(…) …` with that
-// module present. A key written in the old shape — an adapter required or a port built in ports.js itself — is a finding, so a merge
+// ./ports/<key>.js, and each line of its KEYS and GIVEN tables is `<key>: ... require('./ports/<key>.js').<key>Port(...) ...` with that
+// module present. A key written in the old shape - an adapter required or a port built in ports.js itself - is a finding, so a merge
 // that brings one fails here rather than charging the factory's every importer with that adapter. The tables are read from the text:
 //   const KEYS = Object.freeze({
 //     clock: () => require('./ports/clock.js').clockPort(),
@@ -1208,10 +1212,10 @@ function nodePortsFactoryShape(pluginRoot) {
     for (const line of body.split(/\r?\n/)) {
       if (!line.trim() || line.trim().startsWith('//')) continue;
       const entry = /^ {2}([A-Za-z0-9_]+): (.*)$/.exec(line);
-      if (!entry) { findings.push(`${table}: "${line.trim()}" is not one line of <key>: …`); continue; }
+      if (!entry) { findings.push(`${table}: "${line.trim()}" is not one line of <key>: \u2026`); continue; }
       const [, key, made] = entry;
       keys.push(key);
-      if (!made.includes(`require('./ports/${key}.js').${key}Port(`)) findings.push(`${table}.${key} does not make its port with require('./ports/${key}.js').${key}Port(…)`);
+      if (!made.includes(`require('./ports/${key}.js').${key}Port(`)) findings.push(`${table}.${key} does not make its port with require('./ports/${key}.js').${key}Port(\u2026)`);
       if (!fs.existsSync(path.join(pluginRoot, HOST_NODE_DIR, 'ports', `${key}.js`))) findings.push(`${table}.${key} has no module ${HOST_NODE_DIR}/ports/${key}.js`);
     }
   }
@@ -1221,7 +1225,7 @@ function nodePortsFactoryShape(pluginRoot) {
 
 /**
  * Every route to scripts/host/node/ from a file that may not take one: anything outside scripts/host/, scripts/tests/ and
- * the entry scripts directly under scripts/ — a direct require of an adapter, or a require of a module of the allowed ring
+ * the entry scripts directly under scripts/ - a direct require of an adapter, or a require of a module of the allowed ring
  * from which an adapter is reachable through relative requires. Sorted by file, then line.
  * The plugin's tests live in the suite (`testsRoot`, evals/model-apps/suite): its engine/tests and scripts/tests are walked too
  * and named as they were inside the plugin ('engine/tests/x.test.js'), so an engine test stays held to the ports. A temporary
@@ -1293,8 +1297,8 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, testsRoot = pluginRoot =
 // ---------------------------------------------------------------------------------------------------------
 // The built-in socket
 
-// The constructors that fall back to host/dataverse-auth.js makeRequest — the socket the command line used before the
-// Node http adapter (scripts/host/node-transport.js) — when their caller hands them no request function.
+// The constructors that fall back to host/dataverse-auth.js makeRequest - the socket the command line used before the
+// Node http adapter (scripts/host/node-transport.js) - when their caller hands them no request function.
 const SOCKET_DEFAULTING = new Set(['createAzHttpClient', 'dataverseRequest']);
 // The readers that send through dataverseRequest unless their caller hands them a request function as the second argument.
 const REQUEST_DEFAULTING = new Set(['readProvisionedLanguages', 'readOrgLanguageCode']);
@@ -1305,8 +1309,8 @@ const SOCKET_CARRIERS = new Set(['request', 'nodeTransport', 'transport', 'socke
 /**
  * Where one production source still sends on the built-in socket, as { '<callee>': count }:
  *   - a use of `makeRequest` as a value (a call, a default, `|| makeRequest`), not its definition, an import or an export
- *     (`function makeRequest(`, `{ makeRequest } = require(…)`, `module.exports = { makeRequest }`);
- *   - a call of createAzHttpClient or dataverseRequest — `f(…)`, `x.f(…)`, or `(a || f)(…)` — none of whose argument tokens
+ *     (`function makeRequest(`, `{ makeRequest } = require(...)`, `module.exports = { makeRequest }`);
+ *   - a call of createAzHttpClient or dataverseRequest - `f(...)`, `x.f(...)`, or `(a || f)(...)` - none of whose argument tokens
  *     carries a socket (SOCKET_CARRIERS), so the constructor takes its default; or one of them assigned as a default
  *     (`request = dataverseRequest`);
  *   - a call of readProvisionedLanguages or readOrgLanguageCode with one argument, so the reader sends through dataverseRequest.
@@ -1471,18 +1475,18 @@ const measures = {
  * call site, and every `legacy` member it declares. The rule is an allow-list, so a new spelling cannot slip past it: in a file
  * of engine/operations the run context and its ports may appear in exactly three forms (scanOperationModule), and every other
  * reference to them is a form failure that no baseline can record:
- *   1. the operation is the object literal `module.exports = { … }`, every property a plain name, and its one `run` is the
- *      method `async run(…) {` or `run(…) {` in it;
+ *   1. the operation is the object literal `module.exports = { ... }`, every property a plain name, and its one `run` is the
+ *      method `async run(...) {` or `run(...) {` in it;
  *   2. run's parameter list is ONE object pattern of plain view names (CONTEXT_VIEWS, engine/bindings.js), each at most once,
  *      with no rename, nesting, computed or quoted key, rest element or default other than a literal (and none for `ports`);
- *   3. `ports` is otherwise written only as a direct call `ports.<capability>.<method>(…)`, which counts as one crossing
+ *   3. `ports` is otherwise written only as a direct call `ports.<capability>.<method>(...)`, which counts as one crossing
  *      `<capability>.<method>` per call site, wherever it stands (an arrow or inner function that makes that call included).
  * Everything else fails: `ports` renamed, handed on, returned, assigned, spread, read as `ports.x`, `ports[x]`,
  * `ports.x.y.bind`, called optionally or with `new`; a run written any other way; and the names that reach a context with no
- * name — `arguments`, `this`, `eval`, `with`, `Reflect`, `Function`, `.caller`, `.callee`, `.arguments` — and `module` or
+ * name - `arguments`, `this`, `eval`, `with`, `Reflect`, `Function`, `.caller`, `.callee`, `.arguments` - and `module` or
  * `exports` past the one export. A declared legacy member counts once even when it is also called (the call is how the
  * declaration is used). Comments and strings are not code (tokenize), so a header that names a port is not a crossing.
- * A NATIVE operation — one that declares its `views: ['<group>.<member>', …]` (engine/contract/native-views.js) — is handed only those
+ * A NATIVE operation - one that declares its `views: ['<group>.<member>', ...]` (engine/contract/native-views.js) - is handed only those
  * members at run time, so its crossings ARE its declaration: each declared view is one `declared` entry, and a port call that
  * names no declared view, or a declared view no call names, is a form failure; its calls are not counted again as crossings.
  * @returns {{ groups: { crossings: Record<string, number>, declared: Record<string, number> }, forms: string[] }} crossings and
@@ -1515,7 +1519,7 @@ function measureEngineCrossings(root) {
   return { groups: { crossings, declared }, forms };
 }
 
-// The files engine/operations/registry.js loads as operations — `require('./spec-lint.js')` — or null when there is no registry
+// The files engine/operations/registry.js loads as operations - `require('./spec-lint.js')` - or null when there is no registry
 // (a planted tree in the checker's own tests), in which case a file that names `run` at all is taken for an operation. The registry
 // takes its list from the generated index.js (helpers/operations-catalog.js) when there is one.
 function registeredOperations(dir) {
@@ -1574,13 +1578,13 @@ function scanOperationModule(src, { operation } = {}) {
       if (!plain) { fail(k, 'a property of the operation not written as a plain name (a quoted, computed or spread key, an accessor or a generator)'); continue; }
       if (tokens[key].value === 'run') {
         if (is(key + 1, '(')) runs.push(key);
-        else fail(key, '`run` is not written as the method `async run({ … }) {`');
+        else fail(key, '`run` is not written as the method `async run({ \u2026 }) {`');
       }
     }
   }
   if (operation === undefined) operation = tokens.some((t, k) => isName(k, 'run'));
-  if (operation && exportAt === -1) fail(0, 'the operation is not the object literal `module.exports = { … }`');
-  if (operation && exportAt !== -1 && runs.length !== 1) fail(exportAt, `the operation defines run ${runs.length} times; it must define the method \`async run({ … }) {\` once`);
+  if (operation && exportAt === -1) fail(0, 'the operation is not the object literal `module.exports = { \u2026 }`');
+  if (operation && exportAt !== -1 && runs.length !== 1) fail(exportAt, `the operation defines run ${runs.length} times; it must define the method \`async run({ \u2026 }) {\` once`);
   if (!operation) runs = [];
 
   // Form 2: run's parameter list.
@@ -1606,7 +1610,7 @@ function scanOperationModule(src, { operation } = {}) {
       else if (!is(k, '}')) ok = false;
     }
     if (ok && is(k + 1, ')') && is(k + 2, '{')) params = seen;
-    else fail(run, 'run does not take its context as `({ input, ports, … })`: one pattern of plain view names, no rename, nesting, rest or computed default');
+    else fail(run, 'run does not take its context as `({ input, ports, \u2026 })`: one pattern of plain view names, no rename, nesting, rest or computed default');
   }
 
   // Form 3: every other `ports`, and the names that reach the context unnamed.
@@ -1619,14 +1623,14 @@ function scanOperationModule(src, { operation } = {}) {
       continue;
     }
     if (CONTEXT_NAMES.has(t.value)) { fail(k, `names \`${t.value}\`, which reaches the run context without naming it`); continue; }
-    if (t.value === 'module' || t.value === 'exports') { fail(k, `names \`${t.value}\` past the one \`module.exports = { … }\``); continue; }
+    if (t.value === 'module' || t.value === 'exports') { fail(k, `names \`${t.value}\` past the one \`module.exports = { \u2026 }\``); continue; }
     if (t.value === 'run') { fail(k, '`run` used other than as the operation\'s method'); continue; }
-    // `legacy: ['planBuild', ...]` — the members an operation declares it may read from the legacy port.
+    // `legacy: ['planBuild', ...]` - the members an operation declares it may read from the legacy port.
     if (t.value === 'legacy' && is(k + 1, ':') && is(k + 2, '[')) {
       for (let j = k + 3; j < tokens.length && !is(j, ']'); j++) if (tokens[j].type === 'string') legacy.push(tokens[j].value);
       continue;
     }
-    // `views: ['session.read', ...]` — the views a native operation declares (engine/contract/native-views.js).
+    // `views: ['session.read', ...]` - the views a native operation declares (engine/contract/native-views.js).
     if (t.value === 'views' && is(k + 1, ':') && is(k + 2, '[')) {
       views = views || [];
       viewsLine = t.line;
@@ -1636,7 +1640,7 @@ function scanOperationModule(src, { operation } = {}) {
     if (t.value !== 'ports') continue;
     const direct = !isName(k - 1, 'new') && is(k + 1, '.') && isName(k + 2) && is(k + 3, '.') && isName(k + 4) && is(k + 5, '(');
     if (!params || !params.includes('ports')) fail(k, '`ports` is not the one run destructures');
-    else if (!direct) fail(k, '`ports` used other than as the direct call `ports.<capability>.<method>(…)`');
+    else if (!direct) fail(k, '`ports` used other than as the direct call `ports.<capability>.<method>(\u2026)`');
     else {
       const key = `${tokens[k + 2].value}.${tokens[k + 4].value}`;
       calls[key] = (calls[key] || 0) + 1;
@@ -1758,10 +1762,10 @@ const RATCHETS = {
       const stale = [];
       for (const rel of measured.orphans) worse.push(`${rel} has no importer left: delete it with its baseline entries, or name it in "keep" with the reason something still needs the path (a PCF byte-copy pair, a script path a skill tells the maker to run).`);
       for (const [field, entries] of [['keep', measured.keep], ['wrappers', measured.wrappers]]) {
-        for (const [rel, reason] of Object.entries(entries)) if (typeof reason !== 'string' || !reason.trim()) worse.push(`${field} › ${rel}: no reason; say why the path remains.`);
+        for (const [rel, reason] of Object.entries(entries)) if (typeof reason !== 'string' || !reason.trim()) worse.push(`${field} \u203a ${rel}: no reason; say why the path remains.`);
       }
-      for (const rel of measured.staleKeep) stale.push(`keep › ${rel}: no longer needed (it is gone, or has importers again)`);
-      for (const rel of measured.staleWrappers) stale.push(`wrappers › ${rel}: gone, or no longer requires the engine`);
+      for (const rel of measured.staleKeep) stale.push(`keep \u203a ${rel}: no longer needed (it is gone, or has importers again)`);
+      for (const rel of measured.staleWrappers) stale.push(`wrappers \u203a ${rel}: gone, or no longer requires the engine`);
       return { worse, stale };
     },
     prune: (baseline, measured) => {
@@ -1784,9 +1788,9 @@ const RATCHETS = {
       const worse = [];
       const stale = [];
       for (const key of Object.keys(measured.groups.sites)) {
-        if (key in ((baseline.groups || {}).sites || {}) && !(typeof why[key] === 'string' && why[key].trim())) worse.push(`why › ${key}: no reason; say why this site still uses the built-in socket.`);
+        if (key in ((baseline.groups || {}).sites || {}) && !(typeof why[key] === 'string' && why[key].trim())) worse.push(`why \u203a ${key}: no reason; say why this site still uses the built-in socket.`);
       }
-      for (const key of Object.keys(why)) if (!(key in measured.groups.sites)) stale.push(`why › ${key}: the site is gone`);
+      for (const key of Object.keys(why)) if (!(key in measured.groups.sites)) stale.push(`why \u203a ${key}: the site is gone`);
       return { worse, stale };
     },
     prune: (baseline, measured) => ({ ...baseline, why: Object.fromEntries(Object.entries(baseline.why || {}).filter(([key]) => key in measured.groups.sites)) }),
@@ -1811,13 +1815,13 @@ const RATCHETS = {
       const measuredKeys = (group) => Object.keys(measured.groups[group] || {});
       for (const group of ['crossings', 'declared']) {
         for (const key of measuredKeys(group)) {
-          if (key in ((baseline.groups || {})[group] || {}) && (typeof why[key] !== 'string' || !why[key].trim())) worse.push(`why › ${key}: no reason; say why this call still leaves the engine.`);
+          if (key in ((baseline.groups || {})[group] || {}) && (typeof why[key] !== 'string' || !why[key].trim())) worse.push(`why \u203a ${key}: no reason; say why this call still leaves the engine.`);
         }
       }
       const live = new Set([...measuredKeys('crossings'), ...measuredKeys('declared')]);
-      for (const key of Object.keys(why)) if (!live.has(key)) stale.push(`why › ${key}: the crossing is gone`);
+      for (const key of Object.keys(why)) if (!live.has(key)) stale.push(`why \u203a ${key}: the crossing is gone`);
       // A reference outside the allow-list is not a crossing a reason can keep: the baseline has no place for it.
-      for (const form of measured.forms || []) worse.push(`form › ${form}. Write it as one of the allowed forms (measureEngineCrossings); no baseline entry can record it.`);
+      for (const form of measured.forms || []) worse.push(`form \u203a ${form}. Write it as one of the allowed forms (measureEngineCrossings); no baseline entry can record it.`);
       return { worse, stale };
     },
     prune: (baseline, measured) => ({ ...baseline, why: Object.fromEntries(Object.entries(baseline.why || {}).filter(([key]) => key in measured.groups.crossings || key in measured.groups.declared)) }),
@@ -1849,18 +1853,18 @@ function compare(name, measured, baseline) {
       if (!(key in base)) {
         const reason = spec.newKey(group, value);
         const detail = reason && spec.explain ? spec.explain(group, key, measured) : '';
-        if (reason) worse.push(`${group} › ${key}: ${value} — ${reason}.${detail} ${fix}. If this is intended, add "${key}": ${value} to scripts/tests/architecture-baselines/${name}.json by hand, so the reviewer sees it.`);
-        else stale.push(`${group} › ${key}: ${value} (not in the baseline yet)`);
+        if (reason) worse.push(`${group} \u203a ${key}: ${value} \u2014 ${reason}.${detail} ${fix}. If this is intended, add "${key}": ${value} to scripts/tests/architecture-baselines/${name}.json by hand, so the reviewer sees it.`);
+        else stale.push(`${group} \u203a ${key}: ${value} (not in the baseline yet)`);
         continue;
       }
       if (value > base[key] + spec.tolerance) {
         const detail = spec.explain ? spec.explain(group, key, measured) : '';
-        worse.push(`${group} › ${key}: ${base[key]} -> ${value} (+${value - base[key]}) ${what}.${detail} ${fix}.`);
+        worse.push(`${group} \u203a ${key}: ${base[key]} -> ${value} (+${value - base[key]}) ${what}.${detail} ${fix}.`);
       } else if (value < base[key] - spec.tolerance) {
-        stale.push(`${group} › ${key}: ${base[key]} -> ${value}`);
+        stale.push(`${group} \u203a ${key}: ${base[key]} -> ${value}`);
       }
     }
-    for (const key of Object.keys(base)) if (!(key in values)) stale.push(`${group} › ${key}: gone (was ${base[key]})`);
+    for (const key of Object.keys(base)) if (!(key in values)) stale.push(`${group} \u203a ${key}: gone (was ${base[key]})`);
   }
   if (spec.judge) {
     const judged = spec.judge(measured, baseline);
@@ -1904,19 +1908,19 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
       const next = {};
       for (const key of Object.keys({ ...base, ...values }).sort()) {
         const value = values[key];
-        if (value === undefined) { report.push(`${name}: ${group} › ${key} removed (gone)`); continue; }
+        if (value === undefined) { report.push(`${name}: ${group} \u203a ${key} removed (gone)`); continue; }
         if (!(key in base)) {
-          if (spec.newKey(group, value)) { report.push(`${name}: ${group} › ${key} NOT added (${value}): a new entry that is over the rule is a hand edit`); continue; }
+          if (spec.newKey(group, value)) { report.push(`${name}: ${group} \u203a ${key} NOT added (${value}): a new entry that is over the rule is a hand edit`); continue; }
           next[key] = value;
-          report.push(`${name}: ${group} › ${key} recorded at ${value}`);
+          report.push(`${name}: ${group} \u203a ${key} recorded at ${value}`);
           continue;
         }
         if (value < base[key] - spec.tolerance || (spec.tolerance === 0 && value < base[key])) {
           next[key] = value;
-          report.push(`${name}: ${group} › ${key} lowered ${base[key]} -> ${value}`);
+          report.push(`${name}: ${group} \u203a ${key} lowered ${base[key]} -> ${value}`);
         } else {
           next[key] = base[key];
-          if (value > base[key] + spec.tolerance) report.push(`${name}: ${group} › ${key} NOT raised (${base[key]} -> ${value}): raising is a hand edit`);
+          if (value > base[key] + spec.tolerance) report.push(`${name}: ${group} \u203a ${key} NOT raised (${base[key]} -> ${value}): raising is a hand edit`);
         }
       }
       groups[group] = next;
@@ -1924,7 +1928,7 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
     const kept = spec.prune ? spec.prune(baseline, measured) : baseline;
     for (const field of Object.keys(baseline)) {
       if (field === 'groups' || !baseline[field] || typeof baseline[field] !== 'object') continue;
-      for (const key of Object.keys(baseline[field])) if (!(key in (kept[field] || {}))) report.push(`${name}: ${field} › ${key} removed (no longer needed)`);
+      for (const key of Object.keys(baseline[field])) if (!(key in (kept[field] || {}))) report.push(`${name}: ${field} \u203a ${key} removed (no longer needed)`);
     }
     writeGenerated(baselinePath(name, baselineDir), `${JSON.stringify({ ...kept, groups }, null, 2)}\n`);
   }
@@ -1988,7 +1992,7 @@ function spells(tokens, at, words) {
 }
 
 // The selection site, as build-model-app.js writes it inside runBuildCommand:
-//   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => … });
+//   const host = buildHostOf(input, { engine: () => require('./host/engine-build-host.js').engineBuildHost, plan: () => ... });
 function atSelection(tokens, k, spec) {
   const callback = ['engine', ':', '(', ')', '=', '>', 'require', '(', { string: spec }, ')', '.', 'engineBuildHost'];
   const name = k - 6;
@@ -1999,7 +2003,11 @@ function atSelection(tokens, k, spec) {
   if (!isTok(tokens[object], 'punct', '{') || !(isTok(tokens[name - 1], 'punct', '{') || isTok(tokens[name - 1], 'punct', ','))) return false;
   if (!spells(tokens, object - 4, ['buildHostOf', '(', 'input', ',', '{']) || isTok(tokens[object - 5], 'punct', '.')) return false;
   if (!isTok(tokens[closerOf(tokens, object) + 1], 'punct', ')')) return false;
-  return within(tokens, k, ['async', 'function', 'runBuildCommand', '(', 'input', ')', '{']);
+  for (let open = openerOf(tokens, k); open >= 0; open = openerOf(tokens, open)) {
+    const header = open - RUN_BUILD_COMMAND.length + 1;
+    if (header >= 0 && runBuildCommandAt(tokens, header)) return closerOf(tokens, open) > k;
+  }
+  return false;
 }
 
 // The Node engine host's apply site, as build-apply-node.js writes it, a top-level arrow that loads the host only when it is called:
@@ -2014,7 +2022,7 @@ function atNodeApply(tokens, k, spec) {
 // its arity check and its read of the environment:
 //   const engineBuildHost = Object.freeze({
 //     async make(...args) {
-//       if (args.length !== 1) throw refused('…');
+//       if (args.length !== 1) throw refused('...');
 //       const [input] = args;
 //       const env = environmentOf(input);
 //       const { engineBuildParts } = require('./engine-build-parts.js');
@@ -2068,11 +2076,20 @@ const FUNCTION_SITE = Object.freeze({ importer: 'engine/pages/typescript-script.
 // is fine, a body that loads or reaches the loader is not.
 const FUNCTION_BODY_LOADS = /require|import|module|process|eval|Function/;
 const RUN_BUILD_COMMAND = ['async', 'function', 'runBuildCommand', '(', 'input', ')', '{'];
+// The one function runBuildCommand may be made in: a top-level runner over the command line's token (main()'s own) or null (the export).
+const RUN_BUILD_RUNNER = ['function', 'commandRunnerOf', '(', 'commandLine', ')', '{', 'return'];
+// Whether tokens[k] starts `async function runBuildCommand(input) {`, at the top level or as what that runner returns.
+function runBuildCommandAt(tokens, k) {
+  if (!spells(tokens, k, RUN_BUILD_COMMAND)) return false;
+  if (tokens[k].depth === 0) return true;
+  const runner = k - RUN_BUILD_RUNNER.length;
+  return tokens[k].depth === 1 && runner >= 0 && tokens[runner].depth === 0 && spells(tokens, runner, RUN_BUILD_RUNNER);
+}
 const SELECTION_CALL = ['const', 'host', '=', 'buildHostOf', '(', 'input', ','];
 const testsPath = (rel) => /(^|\/)tests\//.test(rel);
 
 // Whether the `require` at tokens[k] is a name some enclosing function declares (a parameter, e.g.
-//   function writtenSemanticsProblems(plan, { require = false } = {}) { … if (require) … }
+//   function writtenSemanticsProblems(plan, { require = false } = {}) { ... if (require) ... }
 // ), not the module loader.
 function declaredRequire(tokens, k) {
   const declares = (open, close) => tokens.slice(open + 1, close).some((tok) => isTok(tok, 'name', 'require'));
@@ -2091,20 +2108,20 @@ function declaredRequire(tokens, k) {
 // What the build command could do to choose the route itself: anything in runBuildCommand before the selection but the destructure of
 // its input (an `input = { ...input, host }`, an `opts.previewPush = true`), and a host in the input main builds for it:
 //   const command = { env, spec, languageCode, changedOnly, workspaceDir, ...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {}) };
-//   … runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }) … planThroughEngine(command, opts)
+//   ... runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally }) ... planThroughEngine(command, opts)
 function buildCommandInputFailures(tokens, importer) {
   const failures = [];
   const at = (tok, what) => failures.push(`${importer}:${tok ? tok.line : 0} ${what}`);
-  const header = tokens.findIndex((tok, k) => tok.depth === 0 && spells(tokens, k, RUN_BUILD_COMMAND));
+  const header = tokens.findIndex((tok, k) => runBuildCommandAt(tokens, k));
   if (header < 0) return [`${importer} has no top-level runBuildCommand(input)`];
-  // The chosen host is used only as chosen: `host.make(…)`. A hook on the host (a flag the entry branches on, as the removed test
+  // The chosen host is used only as chosen: `host.make(...)`. A hook on the host (a flag the entry branches on, as the removed test
   // seam's `host.testSeam` was), or the host handed on whole (to a function, an array, a destructure, a computed member), would be a
   // way to a second construction, so it fails here.
   const bodyOpen = header + RUN_BUILD_COMMAND.length - 1;
   for (let k = bodyOpen + 1; k < closerOf(tokens, bodyOpen); k++) {
     if (!isTok(tokens[k], 'name', 'host') || isTok(tokens[k - 1], 'punct', '.') || isTok(tokens[k - 1], 'punct', '?.')) continue;
     if (spells(tokens, k - 1, ['const', 'host', '=', 'buildHostOf', '(']) || spells(tokens, k, ['host', '.', 'make', '('])) continue;
-    at(tokens[k], 'runBuildCommand uses its host other than host.make(…)');
+    at(tokens[k], 'runBuildCommand uses its host other than host.make(\u2026)');
   }
   let j = header + RUN_BUILD_COMMAND.length;
   const prefix = () => {
@@ -2114,7 +2131,7 @@ function buildCommandInputFailures(tokens, importer) {
     j += 4;
     return spells(tokens, j, SELECTION_CALL);
   };
-  if (!prefix()) at(tokens[j], 'runBuildCommand does more than read its input before the host is chosen: only `const { … } = input;` may come before the selection');
+  if (!prefix()) at(tokens[j], 'runBuildCommand does more than read its input before the host is chosen: only `const { \u2026 } = input;` may come before the selection');
   // A spread of a choice between shorthand properties and nothing, as the command's `...(acknowledgeQuarantined !== undefined ? { acknowledgeQuarantined } : {})`.
   const optional = (k) => {
     if (!isTok(tokens[k + 1], 'punct', '(')) return false;
@@ -2147,7 +2164,7 @@ function buildCommandInputFailures(tokens, importer) {
       if (isTok(tokens[c - 1], 'punct', '...') || spells(tokens, c - 2, ['planThroughEngine', '(', 'command', ',', 'opts', ')'])) continue;
       at(tokens[c], "the build command's input is changed or passed on other than as built");
     }
-    if (built !== 1) at(tok, "the build command's input is not built once as a `const command = { … }` literal");
+    if (built !== 1) at(tok, "the build command's input is not built once as a `const command = { \u2026 }` literal");
   });
   return failures;
 }
@@ -2288,7 +2305,7 @@ function checkBuildRouteEdges(pluginRoot = PLUGIN_ROOT) {
   const failures = occurrences.filter((o) => !o.site).map((o) => `${o.importer}:${o.line} requires ${o.target} as '${o.spec}' outside its one sanctioned site`);
   for (const s of BUILD_ROUTE_SITES) {
     const n = occurrences.filter((o) => o.site === s.site).length;
-    if (n !== 1) failures.push(`the ${s.site} site (${s.importer} → ${s.target}) occurs ${n} times, not once`);
+    if (n !== 1) failures.push(`the ${s.site} site (${s.importer} \u2192 ${s.target}) occurs ${n} times, not once`);
   }
   failures.push(...indirect);
   return { occurrences, failures };
@@ -2327,6 +2344,7 @@ module.exports = {
   engineUnitAllows,
   checkHostNodeImports,
   internalFactoryRequires,
+  INTERNAL_FACTORY_HOSTS,
   suiteSources,
   SUITE_TEST_TREES,
   nodePortsFactoryShape,

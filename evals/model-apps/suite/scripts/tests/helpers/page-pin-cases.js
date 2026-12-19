@@ -14,7 +14,7 @@ const PAGE2 = '33333333-3333-4333-8333-333333333333';
 const REF = '44444444-4444-4444-8444-444444444444';
 
 const typeOf = (logicalName, code) => ({ method: 'GET', pathIncludes: `EntityDefinitions(LogicalName='${logicalName}')`, status: 200, body: { ObjectTypeCode: code } });
-const refRow = { method: 'GET', pathIncludes: "connectionreferencelogicalname eq 'contoso_ref'", status: 200, body: { value: [{ connectionreferenceid: REF }] } };
+const refRow = { method: 'GET', pathIncludes: "connectionreferencelogicalname eq 'contoso_ref'", status: 200, body: { value: [{ connectionreferenceid: REF, connectionreferencelogicalname: 'contoso_ref' }] } };
 const added = { method: 'POST', pathIncludes: 'AddSolutionComponent', status: 200, body: { id: '55555555-5555-4555-8555-555555555555' } };
 const PACKAGED = [typeOf('uxagentproject', 10200), typeOf('connectionreference', 10300), refRow, added];
 
@@ -25,7 +25,7 @@ function addPageCases() {
     { id: 'pin/pages-only', argv: [ENV, 'ContosoCore', '--page-ids', PAGE], answers: PACKAGED },
     { id: 'pin/app-only', argv: [ENV, 'ContosoCore', APP], answers: PACKAGED },
     { id: 'pin/refs-only-not-found', argv: [ENV, 'ContosoCore', '--connection-refs', 'contoso_missing'], answers: PACKAGED },
-    { id: 'pin/ref-id-not-guid', argv: [ENV, 'ContosoCore', '--connection-refs', 'contoso_ref'], answers: [typeOf('connectionreference', 10300), { ...refRow, body: { value: [{ connectionreferenceid: 42 }] } }] },
+    { id: 'pin/ref-id-not-guid', argv: [ENV, 'ContosoCore', '--connection-refs', 'contoso_ref'], answers: [typeOf('connectionreference', 10300), { ...refRow, body: { value: [{ connectionreferenceid: 42, connectionreferencelogicalname: 'contoso_ref' }] } }] },
     { id: 'pin/type-unresolved', argv: [ENV, 'ContosoCore', '--page-ids', PAGE], answers: [{ ...typeOf('uxagentproject', 0), body: { ObjectTypeCode: 'x' } }] },
     { id: 'pin/add-refused-403', argv: [ENV, 'ContosoCore', APP, '--page-ids', PAGE], answers: [typeOf('uxagentproject', 10200), { ...added, status: 403, body: { error: { code: '0x80040220', message: 'Principal user is missing prvWriteSolution privilege.' } } }] },
     { id: 'pin/add-no-answer', argv: [ENV, 'ContosoCore', APP], answers: [{ method: 'POST', pathIncludes: 'AddSolutionComponent', error: 'socket hang up' }] },

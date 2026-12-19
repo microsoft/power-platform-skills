@@ -21,21 +21,20 @@ const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, read
 const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
-//   sdk          — carries solutionUniqueName (metadata + record writes auto-join the
-//                  solution via the MSCRM.SolutionUniqueName header).
-//   provision    — header-less; used for discovery reads (findTables/findColumns/
-//                  fetchEntityMetadata/queryRecords).
-async function makeSdk(env, input) {
+//   sdk          - carries solutionUniqueName (metadata + record writes auto-join the solution via the MSCRM.SolutionUniqueName header).
+//   provision    - header-less; used for discovery reads (findTables/findColumns/fetchEntityMetadata/queryRecords).
+// `apply` (main()'s own --apply): both sessions' write path is this command's stock default, so each holds the write permission minted
+// for this run (engine/transport/write-outcome.js), required once the sessions are made; no other caller's sessions hold one.
+async function makeSdk(env, input, apply = false) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
   // Both instances are ended before their folders go (host/temp-workspace.js sdkWorkspace).
   const { holdSdk, cleanup } = sdkWorkspace([sdkTempDir, provisionTempDir]);
-  let sdk;
-  let provision;
+  let sdk, provision;
   // Everything fallible after the directories exist runs INSIDE this guard, because the caller's
-  // `finally { cleanup() }` only becomes reachable once this function RETURNS — so anything that
+  // `finally { cleanup() }` only becomes reachable once this function RETURNS - so anything that
   // throws before the return strands both temp directories for the life of the machine.
   //
   // That deliberately includes the `createMakerSdk` CONSTRUCTORS, not just `initWorkspace`: the
@@ -53,6 +52,7 @@ async function makeSdk(env, input) {
     await sdk.initWorkspace();
     provision = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(provisionTempDir), instanceUrl: env, httpClient }));
     await provision.initWorkspace();
+    if (apply === true) { const w = require('../engine/transport/write-outcome.js'), held = w.mintWritePermission(); for (const made of [sdk, provision]) if (typeof made[w.INSTALL_WRITE_PERMISSION] === 'function') made[w.INSTALL_WRITE_PERMISSION](held); }
   } catch (err) {
     cleanup();
     throw err;
@@ -61,11 +61,11 @@ async function makeSdk(env, input) {
 }
 
 /**
- * The testable core: validates, plans, or provisions — the engine's entities.provision under the command line's `local` profile
+ * The testable core: validates, plans, or provisions - the engine's entities.provision under the command line's `local` profile
  * (full diagnostics). `deps` injects { sdk, provision, emit, log, warn, provisionedLanguages } so tests never touch the network.
  *
  * Why what it answers cannot change: a refused document is the operation's INVALID_INPUT, whose details carry the validator's errors,
- * answered as the { ok: false, errors } it always was (an input the engine cannot take as data — not JSON — is refused the same way,
+ * answered as the { ok: false, errors } it always was (an input the engine cannot take as data - not JSON - is refused the same way,
  * with the engine's reason); under 'full' diagnostics a throw is kept as the envelope's `cause` (the thrown value itself), so it is
  * thrown again as it was; and this host gives the engine no token source, so no redaction scope rewrites a result (engine-node-core.js).
  * @param {object} input - the provisioning document
@@ -106,7 +106,7 @@ async function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const env = flags.env;
@@ -127,7 +127,7 @@ async function main() {
     languageCode = normalizeLanguageCode(rawLang);
     if (languageCode === null) {
       makeWritesBlocking(process.stdout, process.stderr);
-      process.stderr.write(`✗ --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${rawLang}')\n`);
+      process.stderr.write(`\u2717 --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${rawLang}')\n`);
       process.exit(1);
     }
   }
@@ -139,13 +139,13 @@ async function main() {
   };
   
   // Construct SDK clients (offline until first call)
-  const { sdk, provision, cleanup } = await makeSdk(env, input);
+  const { sdk, provision, cleanup } = await makeSdk(env, input, opts.apply);
 
   let r;
   try {
     const deps = {
       log: (m) => process.stderr.write(m + '\n'),
-      warn: (m) => process.stderr.write(`⚠ ${m}\n`),
+      warn: (m) => process.stderr.write(`\u26a0 ${m}\n`),
       sdk,
       provision,
       // Only consulted for an explicit override, and any failure resolves to null so a build never

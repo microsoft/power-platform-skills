@@ -22,6 +22,7 @@
 // shared client (sdk-http-client.js is a byte copy kept in sync with model-apps) for any other request.
 const { SQL_DEADLOCK_VICTIM, isSqlDeadlockVictim, createAzHttpClient } = require('../host/sdk-http-client.js');
 const { makeRequest } = require('../host/dataverse-auth.js');
+const { composedText } = require('../host/output-redaction.js');
 
 // pac's progress line for its publish step. Only a deadlock reported AFTER it is the publish's own; a 1205 during the import is not retried.
 const PUBLISH_STEP_MARKER = 'Publishing All Customizations';
@@ -101,8 +102,9 @@ async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY
   return done({ published: false, outcome: 'deadlock' });
 }
 
+// A failure's words are read for tokens and shapes WHOLE before they are cut to 300 characters: a JWT cut before its second dot is no longer a shape.
 function errorText(err) {
-  return (err && err.message ? String(err.message) : String(err)).slice(0, 300);
+  return composedText(err && err.message ? String(err.message) : String(err)).slice(0, 300);
 }
 
 // Dataverse errors arrive as { error: { code, message } }; some surfaces capitalize the envelope as { Error: { message } }.
@@ -110,7 +112,7 @@ function answerText(answer) {
   const body = answer.body;
   const envelope = body && (body.error || body.Error);
   const message = envelope && envelope.message ? envelope.message : (typeof body === 'string' ? body : '');
-  return `HTTP ${answer.status}${message ? `: ${String(message).trim().slice(0, 300)}` : ''}`;
+  return `HTTP ${answer.status}${message ? `: ${composedText(String(message).trim()).slice(0, 300)}` : ''}`;
 }
 
 module.exports = { PUBLISH_STEP_MARKER, PUBLISH_RETRY_DELAYS_MS, isPublishStepDeadlock, isPublishAllRequest, publishOnceClient, retryPublishAll };

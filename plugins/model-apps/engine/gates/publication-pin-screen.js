@@ -37,7 +37,7 @@ function unclassified(...failure) {
 }
 
 // The pathname of the parser's answer (`answer()` asks it): the url-facts' text pathname (engine/ports/url.js), or a typed halt
-// (unclassified) for an answer that is not facts with a text pathname — a parser that throws, or reads as a pathname something that
+// (unclassified) for an answer that is not facts with a text pathname - a parser that throws, or reads as a pathname something that
 // is not text, has not classified the address. The parser's null, its own "not a URL", is answered as `null` for the caller to read.
 function pathOfAnswer(answer) {
   let path;
@@ -54,8 +54,8 @@ function pathOfAnswer(answer) {
 
 /**
  * The reader of an address as a pin screens it (see PIN_RESOLVE_AGAINST), over a `url` port whose `parse` is checked and read
- * once, here, as the factories read theirs. An address whose conversion to text throws, or that the parser answers null for — where
- * `new URL` threw — is unreadable (undefined), as before the parser was taken from the caller. A parser that throws, or answers
+ * once, here, as the factories read theirs. An address whose conversion to text throws, or that the parser answers null for - where
+ * `new URL` threw - is unreadable (undefined), as before the parser was taken from the caller. A parser that throws, or answers
  * anything but url-facts with a text pathname, has not classified the address: a typed halt (gate-scope-refused, its error the
  * cause), never an address read as some other. Node's does neither.
  * @param {{ parse(text: string, base?: string): object | null }} url
@@ -101,7 +101,7 @@ function namesPinnedId(pin, text) {
 }
 
 // Whether a parsed JSON value names the pinned id in any key or string at any depth. Parsed first, so a JSON escape
-// (`"\u0061…"`) is read as the character it stands for, never matched as written.
+// (`"\u0061..."`) is read as the character it stands for, never matched as written.
 function jsonNamesPinnedId(pin, value) {
   const stack = [value];
   while (stack.length) {
@@ -142,7 +142,7 @@ function makePublicationPinScreen(ports) {
 
   // The teller of the pin `attempt`'s screens let through: `(answer) =>` its owner's `onAnswer`, told the port's own answer of
   // that attempt's one physical send (the gate hands it over where the send leaves, engine/gates/effect-handle.js attemptReply).
-  // Taken once: a second ask for the same token, or one for a token no pin passed under, answers null — a retry, a local
+  // Taken once: a second ask for the same token, or one for a token no pin passed under, answers null - a retry, a local
   // refusal or a sibling's reply is never told to it. Its owner's callback cannot change the reply it is told: a throw is dropped.
   function answerTo(attempt) {
     const pin = attempt !== null && typeof attempt === 'object' ? passedUnder.get(attempt) : undefined;
@@ -158,7 +158,7 @@ function makePublicationPinScreen(ports) {
   // request the build made).
   //   POST <collection>                 a create: passes when it names another row by a readable id and the pinned one nowhere,
   //                                     or when it is the matching create; refused otherwise (no id, unreadable, other content);
-  //   any write of <collection>(<key>)  the row, or anything addressed below it (`savedqueries(<id>)/…`): refused when the key
+  //   any write of <collection>(<key>)  the row, or anything addressed below it (`savedqueries(<id>)/...`): refused when the key
   //                                     is the pinned id or is not a plain id (an alternate key may name the same row);
   //   any other write                   refused when its address or its body names the pinned id (a JSON body parsed first).
   function screenPinnedWrite(pin, method, path, text, inBatch, attempt) {
@@ -176,7 +176,7 @@ function makePublicationPinScreen(ports) {
       // A pin asked for it (`perAttempt`) is told the token of the physical attempt the explicit gate screens (`attempt`), and
       // may pass that one attempt again: the gate screens one send at its dispatch check and at its handoff, and again for each
       // change of the barrier. Only the token the first pass was given, at the same address with the same body, is asked again;
-      // any other create of the row — a second call, a retry under a new credential, identical bytes included — is refused
+      // any other create of the row - a second call, a retry under a new credential, identical bytes included - is refused
       // here, unasked. No token: the pin is asked exactly as before, once.
       const own = pin.perAttempt === true && attempt !== null && typeof attempt === 'object' ? attempt : undefined;
       const first = attemptOf.get(pin);
@@ -210,7 +210,7 @@ function makePublicationPinScreen(ports) {
   // Why a $batch is refused under `pin`, or null when it is shown not to touch the pinned row: every part is read the way the
   // service reads it (engine/codec/batch.js: the boundary the Content-Type's boundary parameter declares, read quote-aware at the batch and at each change set, change sets opened, each part one request
   // with its body text) and screened as a write of its own. A body that cannot be read as a batch is refused: what it would
-  // write cannot be shown. A part addressed to an earlier part's row by its Content-ID (`$1/…`) touches the row that part
+  // write cannot be shown. A part addressed to an earlier part's row by its Content-ID (`$1/...`) touches the row that part
   // creates, and every create part is screened itself (one that names the pinned row, or no id, is refused), so such a
   // reference needs no rule of its own.
   function screenPinnedBatch(pin, text, contentType) {
@@ -231,8 +231,8 @@ function makePublicationPinScreen(ports) {
   // A request's path and its body as text, as the barrier reads them (scripts/host/publication-barrier.js screenPublish, isPublish).
   // The address is handed to the parser with no base, as the text `new URL(String(url))` read: no address at all as '' (Node's URL
   // rejected every such value's text). A value whose conversion to text throws is converted once more, outside, and that throw is
-  // the caller's, as it was. What the parser answers must be url-facts with a text pathname; anything else — its null included, a
-  // throw, a pathname that is not text — has not classified the address, so the request is halted unsent and typed (unclassified),
+  // the caller's, as it was. What the parser answers must be url-facts with a text pathname; anything else - its null included, a
+  // throw, a pathname that is not text - has not classified the address, so the request is halted unsent and typed (unclassified),
   // never read as an address that names no publication. The base read the raw text where Node's URL threw; that reading is the Node
   // binding's own parser now (scripts/host/publication-pin-screen.js), so the local route reads every address as it did.
   function pathnameOf(address) {
@@ -250,9 +250,10 @@ function makePublicationPinScreen(ports) {
   }
 
   // A string as it is, the host's bytes as UTF-8 (a malformed sequence replaced, a byte order mark kept: hostBytes.text), no body
-  // as '', and anything else — a value the host does not hold as its byte body (on Node a plain Uint8Array) — as null, a body that
+  // as '', and anything else - a value the host does not hold as its byte body (on Node a plain Uint8Array) - as null, a body that
   // cannot be read. A reader that throws on a body halts the request unsent with the gate's refusal code, the reader's error its
-  // cause: reading it as null instead would pass a $batch the publish screen cannot read. Node's reader never throws here.
+  // cause: a broken port is a fault, never a body that could not be read (a $batch of which the barrier's publish screen refuses
+  // 409 publication-withheld). Node's reader never throws here.
   function bodyText(body) {
     if (typeof body === 'string') return body;
     let text;

@@ -83,8 +83,8 @@ test('hard I/O propagates through requires and through the vendored SDK, and the
     'scripts/lib/pure.js': "const path = require('node:path'); module.exports = path.sep;",
     'scripts/lib/reader.js': "require('fs');",
     'scripts/lib/uses-reader.js': "require('./reader');",
-    'scripts/lib/uses-sdk.js': "require('../vendor/cds-maker-sdk.v2.core.cjs');",
-    'scripts/vendor/cds-maker-sdk.v2.core.cjs': "var a=require(\"fs\");var b=require('crypto');",
+    'scripts/lib/uses-sdk.js': "require('../vendor/cds-maker-sdk.core.cjs');",
+    'scripts/vendor/cds-maker-sdk.core.cjs': "var a=require(\"fs\");var b=require('crypto');",
   });
   const nodes = arch.buildGraph(root);
   assert.deepEqual(arch.hardIoOf(nodes, 'scripts/lib/pure.js'), []);
@@ -379,7 +379,7 @@ test('a native operation\'s crossings are its declared views: an undeclared call
   assert.equal(fail(), null);
 });
 test('every registered operation is written in the allowed forms, and destructures only views its context can hold', () => {
-  const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
   const { operationContext } = require('../../../../../plugins/model-apps/engine/bindings.js');
   // The registry takes its list of operation files from the generated index (helpers/operations-catalog.js).
   const registry = fs.readFileSync(path.join(arch.PLUGIN_ROOT, 'engine', 'operations', 'index.js'), 'utf8');

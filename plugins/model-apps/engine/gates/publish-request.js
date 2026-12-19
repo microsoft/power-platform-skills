@@ -12,7 +12,7 @@
 // path, or a body of bytes that is not UTF-8, is a publish whose targets are unknown (null), so a permit refuses it.
 //
 // The publish actions (see https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml):
-//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                            { "ParameterXml": "<importexportxml>…</importexportxml>" }
+//   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                            { "ParameterXml": "<importexportxml>...</importexportxml>" }
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/Microsoft.Dynamics.CRM.PublishAllXml  {}
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/$batch                                 a change set whose text names PublishXml
 
@@ -69,13 +69,13 @@ function parameterTargets(xml) {
   if (!onlySpaceAround(root, top)) return null;
   for (const list of top) {
     const leafName = TARGET_LISTS[list.name.toLowerCase()];
-    // A target leaf straight under the root, outside its list, is not read — in any spelling, empty or not.
+    // A target leaf straight under the root, outside its list, is not read - in any spelling, empty or not.
     if (Object.values(TARGET_LISTS).includes(list.name.toLowerCase())) return null;
     const leaves = childrenOf(list);
     if (selfClosing(list)) continue;
     if (!onlySpaceAround(list, leaves)) return null;
     if (!leaves.length) continue;
-    // A leaf in a container that is not its list (`<appmodules><appmodule>…`), or in the other list.
+    // A leaf in a container that is not its list (`<appmodules><appmodule>...`), or in the other list.
     if (!leafName) return null;
     for (const leaf of leaves) {
       if (leaf.name.toLowerCase() !== leafName || selfClosing(leaf)) return null;
@@ -101,7 +101,7 @@ function parameterTargets(xml) {
 // The path of an absolute URL, cut at its query or fragment:
 //   https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml?x=1  ->  /api/data/v9.2/PublishXml
 // Null for anything this does not read as exactly one path: not text, not absolute (a scheme and an authority), or a path
-// holding a backslash, a percent escape, white space, a control character or a dot segment — each a spelling a URL
+// holding a backslash, a percent escape, white space, a control character or a dot segment - each a spelling a URL
 // parser could resolve to another path than the text shows (`/api/x/../PublishXml`, `/PublishXml%2F`).
 function pathOf(url) {
   if (typeof url !== 'string') return null;
@@ -117,7 +117,7 @@ function pathOf(url) {
 
 // A body as text: text as it is, bytes as UTF-8 (null when they are not UTF-8), no body as '', anything else null. A
 // leading byte order mark is kept (U+FEFF), as the barrier's Buffer#toString keeps it, so a body with one reads as it
-// reads there — not as JSON.
+// reads there - not as JSON.
 function textOf(body) {
   if (typeof body === 'string') return body;
   if (body === null || body === undefined) return '';
@@ -125,13 +125,13 @@ function textOf(body) {
   return null;
 }
 
-// The budget the explicit route reads a PublishXml within, checked on the body's text BEFORE anything parses it — this
+// The budget the explicit route reads a PublishXml within, checked on the body's text BEFORE anything parses it - this
 // module's classify, the barrier's screen (host/publication-barrier.js screenPublish) and a trim (publish-trim.js trimCut)
-// — and again on the ParameterXml it carries, before the barrier is asked. Past it the facets refuse the publish, held or
+// - and again on the ParameterXml it carries, before the barrier is asked. Past it the facets refuse the publish, held or
 // not, nothing sent, rather than let a parser or the barrier's expressions run over input of any size. What counts:
 //   - size: the text's length in UTF-16 code units (JavaScript's String#length), at most 262,144; for bytes, their
-//     UTF-8 reading. The whole body counts — the JSON wrapper, its other keys and white space — not only the XML;
-//   - openings: each case-insensitive match of the prefix `<entity` or `<dashboard`, at most 1,024 — so the list element
+//     UTF-8 reading. The whole body counts - the JSON wrapper, its other keys and white space - not only the XML;
+//   - openings: each case-insensitive match of the prefix `<entity` or `<dashboard`, at most 1,024 - so the list element
 //     `<dashboards>` counts too (`<entities>` does not match), and so does an element whose text is not a name. On the raw
 //     body a JSON escape (`\u003centity>`) is not a match; it is once the ParameterXml is parsed, so it is counted then.
 // These are budgets for the publishes a build generates, not a limit the service sets: the largest PublishXml body in the

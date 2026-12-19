@@ -61,7 +61,7 @@ function makeSpec({ protectedConfiguration = true, version = '1.2.0.0' } = {}) {
     solution: { uniqueName: SOLUTION, displayName: 'Contoso Sol', publisherPrefix: 'contoso', ...(version ? { version } : {}) },
     app: { name: 'Data Probe', uniqueName: APP },
     entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' } }],
-    sampleData: { contact: [{ lastname: 'Probe' }] },
+    sampleData: { contact: [{ fullname: 'Probe', lastname: 'Probe' }] },
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Links', subAreas: [{ url: 'https://contoso.example/help', title: 'Help' }] }] }] },
     ...(protectedConfiguration ? PROTECTED : {}),
   };
@@ -69,7 +69,8 @@ function makeSpec({ protectedConfiguration = true, version = '1.2.0.0' } = {}) {
 
 // ---- The environment ---------------------------------------------------------------------------------------------------------------
 // The org, every request the entry sent, in order, as the transport received it (path with its query), and the sample rows it
-// stored. The fake answers the contact table's column read (the existing table is not modelled column by column) and stores each
+// stored. The fake answers the contact table's column read (the existing table is not modelled column by column), answers the
+// sample phase's lookup of contacts by their key (`$filter=fullname eq '<value>'`) from the rows it stored, and stores each
 // CreateMultiple target under the next id of a fixed series. `lose` commits the first matching write and then answers it 503, as a
 // gateway that dropped the answer does: 'customApi' the Custom API create, 'solutionVersion' the solution version PATCH.
 const CONTACT_ID = (n) => `11111111-2222-3333-4444-${String(n).padStart(12, '0')}`;
@@ -80,13 +81,18 @@ function environment({ lose = null } = {}) {
   let forwarding = false;
   let org = null;
   org = createConfigOrg({
-    tables: [{ logicalName: 'contact', attributes: ['emailaddress1', 'lastname'] }],
+    tables: [{ logicalName: 'contact', attributes: ['emailaddress1', 'fullname', 'lastname'] }],
     solution: { uniqueName: SOLUTION, version: '1.0.0.0', prefix: 'contoso' },
     intercept: async (req) => {
       if (forwarding) return undefined;
       const { method, path: where, body, headers } = req;
       log.push({ method, path: where, headers, body });
       if (/^\/EntityDefinitions\(LogicalName='contact'\)\/Attributes/.test(where)) return { statusCode: 200, body: { value: [] } };
+      if (method === 'GET' && where.startsWith('/contacts?')) {
+        const asked = decodeURIComponent(where);
+        const value = [...contacts].filter(([, row]) => asked.includes(`'${row.fullname}'`)).map(([contactid, row]) => ({ contactid, fullname: row.fullname }));
+        return { statusCode: 200, body: { value } };
+      }
       if (method === 'POST' && where === '/contacts/Microsoft.Dynamics.CRM.CreateMultiple') {
         const ids = body.Targets.map((target) => {
           const id = CONTACT_ID(contacts.size + 1);
@@ -218,8 +224,8 @@ const CUSTOM_API_CREATE = write('POST', '/customapis?$select=customapiid&$expand
   CREATE_HEADERS, { ...CUSTOM_API, CustomAPIRequestParameters: [PARAMETER], CustomAPIResponseProperties: [PROPERTY] });
 // The solution membership of each child (the deep insert's solution header adds only the root).
 const MEMBER = (env, id, table) => write('POST', '/AddSolutionComponent', HEADERS, { ComponentId: id, ComponentType: typeOf(env, table), SolutionUniqueName: SOLUTION, AddRequiredComponents: false });
-const SAMPLE_CREATE = write('POST', '/contacts/Microsoft.Dynamics.CRM.CreateMultiple', HEADERS, { Targets: [{ '@odata.type': 'Microsoft.Dynamics.CRM.contact', lastname: 'Probe' }] });
-const SAMPLE_ROW = { '@odata.type': 'Microsoft.Dynamics.CRM.contact', lastname: 'Probe' };
+const SAMPLE_CREATE = write('POST', '/contacts/Microsoft.Dynamics.CRM.CreateMultiple', HEADERS, { Targets: [{ '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe' }] });
+const SAMPLE_ROW = { '@odata.type': 'Microsoft.Dynamics.CRM.contact', fullname: 'Probe', lastname: 'Probe' };
 
 // The rows a cold protected run leaves: the solution at its new version, both items at their derived ids, all four in the solution.
 const CONFIGURED = (env, { members = 'all' } = {}) => ({
@@ -239,7 +245,7 @@ const CONFIGURED = (env, { members = 'all' } = {}) => ({
 
 // ---- The expected streams ----------------------------------------------------------------------------------------------------------
 const PROGRESS = '▸ live progress: read "<workspace>/build-status.json" for the current step (or tail "<workspace>/build-log.jsonl").\n';
-const succeeded = (steps, lines, created) => `${PROGRESS}${lines.join('')}\n✓ build complete — ${created} created, 2 skipped, 0 failed (${steps} steps)\n`;
+const succeeded = (steps, lines, created, skipped = 2) => `${PROGRESS}${lines.join('')}\n✓ build complete — ${created} created, ${skipped} skipped, 0 failed (${steps} steps)\n`;
 const SOLUTION_PHASE = (n, version = '✓') => `\n▶ solution\n  [1/${n}] ⊘ solution ContosoSol (exists — reuse)\n${version ? `  [2/${n}] ${version} solution version ContosoSol\n` : ''}`;
 const TABLE = (n, i) => `\n▶ data-model\n  [${i}/${n}] ⊘ table contact (exists — reuse)\n`;
 const SAMPLE = (n) => `\n▶ sample-data\n  [${n}/${n}] ✓ 1 record(s) -> contact\n`;
@@ -256,12 +262,8 @@ const outcome = (fields) => ({ saved: [], unchanged: [], pendingPublish: [], ref
 const VERSION_SAVED = outcome({ saved: [{ kind: 'solutionVersion', key: SOLUTION, id: '<solution>', action: 'update', fields: ['/version'] }] });
 const BLOCKING = [{ kind: 'customApi', key: 'contoso_Calc', code: 'CUSTOM_API_IMPLEMENTATION_UNPROVEN', blocksConsumers: true }];
 
-// What the sample-data phase itself prints (host/entity-provision.js, outside the entry's sandbox) before it sends a keyless group.
-const KEYLESS_WARNING = 'WARNING: sample rows for contact have no idempotency key (no single-column alternate key, and not every row has a non-empty fullname) '
-  + '— a re-run or a retried insert will DUPLICATE these 1 row(s). Add a single-column alternate key or give every row a unique fullname value.\n';
-
 // stdout is the one JSON document and nothing else; both stderr channels compare whole; the exit code is the command line's.
-function assertPrinted(env, run, { exitCode, payload, stderr, seeded = Boolean(payload) }) {
+function assertPrinted(env, run, { exitCode, payload, stderr }) {
   if (payload) {
     assert.equal(run.thrown, null, run.thrown && run.thrown.stack);
     assert.equal(run.stdout, `${JSON.stringify(run.payload)}\n`);
@@ -270,7 +272,7 @@ function assertPrinted(env, run, { exitCode, payload, stderr, seeded = Boolean(p
     assert.equal(run.stdout, '');
   }
   assert.equal(run.stderr, stderr);
-  assert.equal(run.processStderr, seeded ? KEYLESS_WARNING : '');
+  assert.equal(run.processStderr, '');
   assert.equal(run.exitCode, exitCode);
 }
 
@@ -300,8 +302,9 @@ test('data stage, cold, with protected configuration: the configuration scope an
   });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE,
     MEMBER(env, PARAMETER_ID, 'customapirequestparameter'), MEMBER(env, PROPERTY_ID, 'customapiresponseproperty'), SAMPLE_CREATE]);
-  // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels.
-  assert.equal(run.reads, 71);
+  // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels,
+  // +1: the sample phase looks the row up by its key (fullname) before it inserts.
+  assert.equal(run.reads, 72);
   assertToken(run);
   // Reach: the configuration write gate answered send-once for the version PATCH and the two creates; the managed create
   // set screened the 4 requests admitted inside its sets.
@@ -311,19 +314,20 @@ test('data stage, cold, with protected configuration: the configuration scope an
   assert.deepEqual(env.org.unexpected, []);
 });
 
-test('data stage, warm: a rerun in the same app folder sends only the sample row, reads every item back at its bound id and opens no create', async () => {
+test('data stage, warm: a rerun in the same app folder writes nothing, finds the sample row by its key, reads every item back at its bound id and opens no create', async () => {
   const env = environment();
   const first = await build(env, makeSpec());
   assert.equal(first.exitCode, 0, first.stderr);
   const store = bindingFile(env);
   const run = await build(env, makeSpec());
-  // The warm run still reports the same tally as the cold one ("3 created"), though it created only the sample row: the solution version and configuration steps count as created even when every item is unchanged.
+  // The warm run reports "2 created" though it created nothing: the solution version and configuration steps count as created even
+  // when every item is unchanged. The sample row is found by its key (fullname) and reused.
   assertPrinted(env, run, {
     exitCode: 0,
-    stderr: succeeded(5, [SOLUTION_PHASE(5), TABLE(5, 3), '  [4/5] ✓ configuration\n', SAMPLE(5)], 3),
+    stderr: succeeded(5, [SOLUTION_PHASE(5), TABLE(5, 3), '  [4/5] ✓ configuration\n', '\n▶ sample-data\n  [5/5] ⊘ 1 record(s) -> contact (exists — reuse)\n'], 2, 3),
     payload: {
       ok: true,
-      created: CREATED(CONTACT_ID(2), { configuration: outcome({
+      created: CREATED(CONTACT_ID(1), { configuration: outcome({
         unchanged: [{ kind: 'environmentVariable', key: 'contoso_ApiBase', id: ENV_VAR_ID }, { kind: 'customApi', key: 'contoso_Calc', id: CUSTOM_API_ID }],
       }) }),
       skipped: SKIPPED,
@@ -331,14 +335,15 @@ test('data stage, warm: a rerun in the same app folder sends only the sample row
       configurationBlocking: BLOCKING,
     },
   });
-  // The sample row has no idempotency key, so today a rerun sends it again and the environment holds it twice.
-  assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
-  // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does.
-  assert.equal(run.reads, 53);
+  // The sample row is keyed by its fullname, so the rerun finds it and sends no insert; the environment holds it once.
+  assert.deepEqual(writesWithoutToken(run), []);
+  // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does,
+  // +1: the sample row's lookup by its key.
+  assert.equal(run.reads, 54);
   assertToken(run);
   // Reach: each item is compared by reads, which neither gate answers; with nothing to create no create set is screened.
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
-  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW, [CONTACT_ID(2)]: SAMPLE_ROW } });
+  assert.deepEqual(inventory(env), { ...CONFIGURED(env), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
   // The binding store is left byte for byte as the cold run wrote it.
   assert.equal(bindingFile(env), store);
   assert.deepEqual(env.org.unexpected, []);
@@ -353,7 +358,7 @@ test('data stage without protected configuration: the version write enters the c
     payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED, configurationVersion: VERSION_SAVED },
   });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE]);
-  assert.equal(run.reads, 9);
+  assert.equal(run.reads, 10);
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
@@ -370,7 +375,7 @@ test('data stage with no configuration at all (control): no gate is entered, and
     payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED },
   });
   assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
-  assert.equal(run.reads, 7);
+  assert.equal(run.reads, 8);
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });

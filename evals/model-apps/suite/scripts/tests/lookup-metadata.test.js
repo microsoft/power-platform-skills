@@ -203,6 +203,40 @@ test('readLookupMetadata composes the SDK metadata with the lookup-details read,
   assert.match(sdk.reads[1], /ManyToOneRelationships\?\$select=SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName$/);
 });
 
+// fetchEntityMetadata is taken as a callable and bound to its owner by the port check's own call (engine/support/required-ports.js), which
+// reads nothing of the function: a callable whose `bind` is absent is still the SDK's member, called once on the object that holds it -
+// by name, or in the authoring session's family. One that is absent is the refusal it always was, with the same fields, and nothing is read.
+test('fetchEntityMetadata is bound without reading anything of it: a callable with no bind is called once, on its owner', async () => {
+  const FAMILIES = Symbol.for('power-platform-skills.model-apps.sdk-families');
+  for (const route of ['by name', 'its family']) {
+    const sdk = fakeSdk();
+    const own = sdk.fetchEntityMetadata;
+    const receivers = [];
+    const bare = function fetchEntityMetadata(table) { receivers.push(this); return own(table); };
+    Object.setPrototypeOf(bare, null);
+    assert.equal(bare.bind, undefined, 'the callable has no bind');
+    let owner = sdk;
+    if (route === 'by name') sdk.fetchEntityMetadata = bare;
+    else {
+      delete sdk.fetchEntityMetadata;
+      owner = { fetchEntityMetadata: bare };
+      Object.defineProperty(sdk, FAMILIES, { value: { session: owner } });
+    }
+    const answer = await readLookupMetadata(sdk, ['opportunity']);
+    assert.equal(answer.ok, true, route);
+    assert.equal(receivers.length, 1, route);
+    assert.equal(receivers[0], owner, route);
+  }
+  const noneByName = fakeSdk();
+  delete noneByName.fetchEntityMetadata;
+  const noneInFamily = Object.defineProperty(fakeSdk(), FAMILIES, { value: { session: {} } });
+  for (const [route, sdk] of [['by name', noneByName], ['its family', noneInFamily]]) {
+    await assert.rejects(readLookupMetadata(sdk, ['opportunity']), (err) => err.code === 'PORT_MISSING' && err.port === 'fetchEntityMetadata' && err.member === null
+      && JSON.stringify(err.ports) === '["fetchEntityMetadata"]', route);
+    assert.deepEqual(sdk.reads, [], `${route}: nothing read`);
+  }
+});
+
 test('any failed or incomplete part fails the whole discovery, with a code', async () => {
   const sdkError = Object.assign(new Error('Could not find entity nosuch'), { code: 'NOT_FOUND' });
   for (const [label, sdk, tables, code] of [

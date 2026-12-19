@@ -7,7 +7,7 @@
 // dispatcher runs in a batch signs with that operation's own tokens instead (`getToken`, host/engine-node-host.js defaultFiles).
 //
 // One ungated session of that transport is opened, and its client is the only HTTP client of the run: both SDK instances
-// (host/build-root-bases.js, made as an apply's root makes them, over a throwaway workspace — a plan never opens or binds the app
+// (host/build-root-bases.js, made as an apply's root makes them, over a throwaway workspace - a plan never opens or binds the app
 // folder's), the folder probe that says whether an --apply would be refused, the command-state reads and, for a preview, the
 // read-only view of it host/push-preview.js reads through. The session's send policy admits a bodyless GET and nothing else: a write
 // reaching it is refused unsent with PLAN_READ_ONLY, whatever asked for it.
@@ -35,8 +35,8 @@ const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require
 const { probeWorkspaceBindingNote } = require('./workspace-binding.js');
 const { usesCommandStates } = require('./command-state-contract.js');
 
-// The host's rules — the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with
-// no root — are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.
+// The host's rules - the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with
+// no root - are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.
 const { PLAN_READ_ONLY, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES } = require('../../engine/build/plan-host-rules.js');
 
 /**
@@ -73,7 +73,7 @@ async function makePlanBuild(input) {
     getToken: typeof getToken === 'function' ? (origin, options) => getToken(origin, options) : (origin, options) => auth.getAuthToken(origin, options),
   });
   // A clean-up step of the session that failed (a cancel listener that threw) is told on stderr; stdout carries the JSON result.
-  const session = transport.openSession({ admitSend: admitPlanSend, report: (e) => process.stderr.write(`⚠ ${e.step} failed: ${e.because}\n`) });
+  const session = transport.openSession({ admitSend: admitPlanSend, report: (e) => process.stderr.write(`\u26a0 ${e.step} failed: ${e.because}\n`) });
   const client = session.client;
   let open = true;
   const close = () => { if (!open) return; open = false; session.close(); };
@@ -86,7 +86,7 @@ async function makePlanBuild(input) {
   }
   let folderNote = null;
   try {
-    // The preview did not open the app folder's workspace, so it cannot be refused by it — but an --apply would be, and the operator is
+    // The preview did not open the app folder's workspace, so it cannot be refused by it - but an --apply would be, and the operator is
     // better told now. The probe reads the folder read-only and answers null on any failure.
     folderNote = await probeWorkspaceBindingNote(makerPorts.sdk, makerPorts.workspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
   } catch (err) {

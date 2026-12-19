@@ -1,6 +1,6 @@
 'use strict';
 // Lexical scopes of a JavaScript file parsed by the vendored TypeScript compiler (scripts/host/typescript-compiler.js), for the
-// two tools that must know whether a name is FREE — declared nowhere around its use, so it reaches the global object or, in a
+// two tools that must know whether a name is FREE - declared nowhere around its use, so it reaches the global object or, in a
 // CommonJS module, the wrapper's parameters: the engine bundler (scripts/host/bundle-engine.js, which finds the loader by its
 // binding, not its spelling) and the strict scan of the bundle (engine/tests/helpers/strict-realm.js).
 //
@@ -10,11 +10,11 @@
 //     expression's own name), and the body, which holds the body's `var`, `let`, `const`, function and class declarations.
 //     A parameter initializer sees only the first: in `function f(x = typeof process) { var process; }` the `process` of the
 //     initializer is the global one. (With simple parameters the split changes nothing a scan can observe.)
-//   - `var` goes to the nearest function body (or the file, or a class static block); `let`, `const`, class and — the engine
-//     is strict code — function declarations go to the nearest block, `for` head, `switch` case block or catch clause.
+//   - `var` goes to the nearest function body (or the file, or a class static block); `let`, `const`, class and - the engine
+//     is strict code - function declarations go to the nearest block, `for` head, `switch` case block or catch clause.
 //   - a class has a scope holding its own name.
 //   - a computed key of a method, getter or setter (`{ [k](p) {} }`, `class { get [k]() {} }`) is evaluated in the scope
-//     around the method — the object literal's, or the class's — not in the method's parameter scope; a class field's key and
+//     around the method - the object literal's, or the class's - not in the method's parameter scope; a class field's key and
 //     a static block are outside any function already.
 // Not modelled, because neither tool accepts the code that needs it: `with`, sloppy-mode block functions (Annex B), and
 // direct `eval` (both tools refuse `eval`).
@@ -52,7 +52,7 @@ function isReference(ts, node) {
 
 /**
  * @param {object} ts  the TypeScript namespace
- * @param {object} sf  a SourceFile parsed with parent pointers (`createSourceFile(…, true, …)`)
+ * @param {object} sf  a SourceFile parsed with parent pointers (`createSourceFile(..., true, ...)`)
  * @returns {{
  *   root: { names: Set<string> },
  *   scopes: Map<object, { parent: object|null, names: Set<string>, node: object }>,
@@ -102,9 +102,9 @@ function analyzeScopes(ts, sf) {
   })(sf, root);
 
   // The scope a node's own text is evaluated in: the nearest scope-making ancestor. (A parameter's initializer: the function's
-  // parameter scope; a body statement: the body scope; a computed key of a method or accessor: the scope AROUND the method —
+  // parameter scope; a body statement: the body scope; a computed key of a method or accessor: the scope AROUND the method -
   // ECMA-262 evaluates a PropertyName before it creates the method's function, https://tc39.es/ecma262/#sec-runtime-semantics-definemethod
-  // — so in `{ [arguments[0]](process) {} }` neither the method's `arguments` nor its `process` covers the key.)
+  // - so in `{ [arguments[0]](process) {} }` neither the method's `arguments` nor its `process` covers the key.)
   const scopeOf = (node) => {
     for (let n = node.parent, from = node; n; from = n, n = n.parent) {
       if (keyScope(n, from)) continue;

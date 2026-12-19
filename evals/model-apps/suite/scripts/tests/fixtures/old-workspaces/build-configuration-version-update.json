@@ -2,8 +2,7 @@
   "description": "The folder build configuration-version-update starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/configuration-version-update.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "942f95b7bea498f28c2b4f91d608455d60ef2b4c46c9d35f6761cbf9c4ead60b"
   },
   "cwd": "<run>/app",
   "files": [

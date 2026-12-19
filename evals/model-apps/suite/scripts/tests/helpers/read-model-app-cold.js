@@ -4,7 +4,7 @@
 // .argv and .cwd. Nothing the process loaded before (the download's own modules, typescript-views' read of its environment flag) is
 // counted: only what readModelApp does while it runs. The page it downloads makes the lexer guess (an object literal divided by a
 // number, read as a regex), so its reverse resolution asks for the parser — which, cold, the vendored loader would read from disk.
-// `node read-model-app-cold.js [no-parser|lazy-parser]` prints one line of JSON: { violations, parserCalls, ensureCalls, ok, code, error,
+// `node read-model-app-cold.js [no-parser|lazy-parser] [engine]` prints one line of JSON: { violations, parserCalls, ensureCalls, ok, code, error,
 // warnings, pageFiles }. `lazy-parser` hands in a parser that is not there until `ensureParser` loads it, as a host that loads it late.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,8 +40,13 @@ for (const name of ['env', 'stderr', 'stdout', 'argv', 'cwd']) {
 const HELD_OUT = 'HELD-OUT-FOLDER'; // as download-read-model-app.test.js names it
 const withoutParser = process.argv.includes('no-parser');
 const lazyParser = process.argv.includes('lazy-parser');
-// Only now is the download loaded, so whatever it reads lazily while it runs is seen.
-const { readModelApp, priorSpecReaders, nodeReadServices } = require('../../../../../../plugins/model-apps/scripts/download-model-app.js');
+const fromEngine = process.argv.includes('engine');
+const PLUGIN = '../../../../../../plugins/model-apps';
+// Only now is the download loaded, so whatever it reads lazily while it runs is seen. `engine` takes readModelApp from the engine's own
+// export, as an engine caller with no command line acquires it.
+const { readModelApp, priorSpecReaders, nodeReadServices } = fromEngine
+  ? { readModelApp: require(`${PLUGIN}/engine/read/model-app.js`).readModelApp, ...require(`${PLUGIN}/engine/read/prior-spec.js`), ...require(`${PLUGIN}/scripts/host/download-read.js`) }
+  : require(`${PLUGIN}/scripts/download-model-app.js`);
 const { pagesApp, SWAP_A, SWAP_B } = require('./page-swap.js');
 const { fakeGenpage } = require('./fake-genpage.js');
 const { loadVendoredTypeScript, VENDOR_DIR } = require('../../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');

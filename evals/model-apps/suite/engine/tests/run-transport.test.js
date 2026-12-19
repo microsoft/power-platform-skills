@@ -33,9 +33,10 @@ async function until(predicate) {
 const sends = (host) => host.events.filter((e) => e.port === 'http' && e.op === 'send');
 const sleeps = (host) => host.events.filter((e) => e.port === 'clock' && e.op === 'sleep');
 
-function transportOver(host, overrides = {}) {
+// `shape` makes the parts the transport is handed of the parts this helper builds (an own, inherited or accessor member, say).
+function transportOver(host, overrides = {}, shape = (parts) => parts) {
   const asked = [];
-  const run = createRunTransport({
+  const run = createRunTransport(shape({
     http: host.ports.http,
     clock: host.ports.clock,
     entropy: host.ports.entropy,
@@ -48,7 +49,7 @@ function transportOver(host, overrides = {}) {
     deadlineMs: host.time.now() + 600_000,
     maxResponseBytes: 1024 * 1024,
     ...overrides,
-  });
+  }));
   return { run, asked };
 }
 // admitSend that records what it was asked, then applies the read policy.
@@ -528,6 +529,32 @@ test('redact takes every token the run sent out of a text, and nothing it did no
   host.assertDone();
 });
 
+// `parts.hosted` is the engine's own (native-views.js sets it on a hosted run): only an own `true` held as data makes each client
+// copy a failure's answer keeping its own keys (http-client.js `ownKeyCopies`). One the parts inherit, or answer through an accessor
+// (which is not run), leaves the copy as it always was: its `__proto__` key sets the copy's prototype.
+test('only an own hosted: true makes a run\'s clients copy a failure keeping its own __proto__ key; an inherited or accessor one does not', async () => {
+  const BODY = '{"error":{"code":"0x80040217"},"__proto__":{"polluted":1}}';
+  let accessorReads = 0;
+  const copied = async (shape) => {
+    const host = createMemoryHost({ credentials: 'engine' });
+    host.http.expect({ method: 'GET', path: APPS, reply: { status: 404, body: BODY } });
+    const { run } = transportOver(host, {}, shape);
+    const session = run.openSession({ admitSend: policy.admitSend, report: stray });
+    const answer = await session.client.get(`${ORIGIN}${APPS}`);
+    await session.close();
+    host.assertDone();
+    return { keys: Object.keys(answer.body), polluted: answer.body.polluted };
+  };
+  assert.deepEqual(await copied((parts) => ({ ...parts, hosted: true })), { keys: ['error', '__proto__'], polluted: undefined });
+  for (const [what, shape] of [
+    ['absent', (parts) => parts],
+    ['inherited', (parts) => Object.assign(Object.create({ hosted: true }), parts)],
+    ['an accessor', (parts) => Object.defineProperty({ ...parts }, 'hosted', { get: () => { accessorReads += 1; return true; }, enumerable: true })],
+    ['not true', (parts) => ({ ...parts, hosted: 'true' })],
+  ]) assert.deepEqual(await copied(shape), { keys: ['error'], polluted: 1 }, what);
+  assert.equal(accessorReads, 0, 'the accessor ran');
+});
+
 test('a Retry-After HTTP date is read against the clock, and the policy waits until it on the clock port', async () => {
   const host = createMemoryHost({ credentials: 'engine' });
   const at = new Date(host.time.now() + 30_000).toUTCString();
@@ -659,4 +686,38 @@ test('a host listener that throws when the session is cancelled, and an unsubscr
     host.assertDone();
   }
   assert.equal(thens.count, 0, 'never assimilated');
+});
+
+// An over-cap answer supplies no usable map; the same valid fixture within the cap admits the grant.
+test('the privilege map over the run\'s transport: an answer larger than the cap refuses the grant with nothing used; one within it admits', async () => {
+  const { admitSecurity } = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
+  const { readOver } = require('../../../../../plugins/model-apps/engine/build/writer/grant-requests.js');
+  const ROOT = '11111111-0000-4000-8000-000000000002';
+  const TICKET = { LogicalName: 'new_ticket', MetadataId: '22222222-0000-4000-8000-000000000001', Privileges: [{ PrivilegeId: '00000000-0000-4000-8000-000000000001', PrivilegeType: 'Read', Name: 'prvReadnew_ticket', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true }] };
+  const others = Array.from({ length: 40 }, (_, i) => ({ LogicalName: `contoso_other${i}`, MetadataId: `22222222-0000-4000-8000-${String(100 + i).padStart(12, '0')}`, Privileges: [] }));
+  const body = { value: [TICKET, ...others] };
+  const size = Buffer.byteLength(JSON.stringify(body), 'utf8');
+  const spec = { schemaVersion: 2, entities: [], roleGrants: [{ role: 'PM', privileges: [{ entity: 'new_ticket', access: ['read'], scope: 'user' }] }] };
+  // Every other read admission makes is answered here; only the map goes over the hosted transport.
+  const local = (apiPath) => {
+    const path = decodeURIComponent(apiPath);
+    if (/^businessunits\?/.test(path)) return { status: 200, data: { value: [{ businessunitid: ROOT }] } };
+    if (/^roles\?/.test(path)) return { status: 200, data: { value: [{ roleid: '11111111-0000-4000-8000-000000000009', name: 'PM', ismanaged: false, _businessunitid_value: ROOT }] } };
+    if (/^EntityDefinitions\(LogicalName='new_ticket'\)\?/.test(path)) return { status: 200, data: TICKET };
+    return { status: 501, data: null };
+  };
+  for (const [cap, admitted] of [[size - 1, false], [size + 1024, true]]) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    host.http.expect({ method: 'GET', path: '/api/data/v9.2/EntityDefinitions?$select=LogicalName%2CPrivileges', headers: { consistency: 'Strong' }, reply: { status: 200, body } });
+    const { run } = transportOver(host, { maxResponseBytes: cap });
+    const session = run.openSession({ admitSend: () => {}, report: stray });
+    const hosted = readOver(session.client, `${ORIGIN}/api/data/v9.2`);
+    const read = (apiPath, options) => (/^EntityDefinitions\?/.test(apiPath) ? hosted(apiPath, options) : local(apiPath));
+    const result = await admitSecurity(spec, { read, callerId: async () => undefined, approved: new Set(['grant:role:pm@root/new_ticket/read=user']), brand: {} });
+    if (admitted) assert.ok(result.verdict, `a cap of ${cap} bytes admits a ${size}-byte map: ${result.refusal && result.refusal.message}`);
+    else assert.match(result.refusal && result.refusal.message, /The tables the privilege 'prvReadnew_ticket' applies to could not be read completely, so this build will not grant it\./, `a cap of ${cap} bytes`);
+    assert.equal(sends(host).length, 1, 'the map is asked for once');
+    await session.close();
+    host.assertDone();
+  }
 });

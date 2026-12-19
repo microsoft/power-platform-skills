@@ -16,12 +16,37 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
-const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
-const { serviceCodeOf, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
+let { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+let { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+let { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+let { serviceCodeOf, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { isTransientHalt, buildModelApp } = require('./helpers/build-host-for-test.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
+
+// --- decision controls -----------------------------------------------------------------------------------------------------------------------------------
+// The phase is driven here directly, so it holds no write permission (engine/transport/write-outcome.js): only a stock apply composition mints one,
+// and without it a refused change set is settled by reading its columns by key — never sent again, never created one by one. A test that pins what
+// the build decides once it MAY do either is a decision control: its body runs over the authorized graph (helpers/authorized-decision-graph.js), a
+// fresh copy of the plugin in which only that verdict says yes. Every other test runs over the plugin as it is.
+const path = require('node:path');
+const { authorizedDecisionGraph } = require('./helpers/authorized-decision-graph.js');
+const GRAPH = authorizedDecisionGraph();
+const HOST = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host');
+async function authorized(body) {
+  const normal = { createAzHttpClient, createMakerSdk, createNodeWorkspaceStorage, makeRunner, provisionDataModel, provisionSolution, BuildHalt, serviceCodeOf, retryPolicyFor };
+  return GRAPH.run(async (load) => {
+    ({ createAzHttpClient } = load(path.join(HOST, 'sdk-http-client.js')));
+    ({ createMakerSdk, createNodeWorkspaceStorage } = load(path.join(HOST, 'maker-sdk.js')));
+    ({ makeRunner, provisionDataModel, provisionSolution, BuildHalt } = load(path.join(HOST, 'entity-provision.js')));
+    ({ serviceCodeOf, retryPolicyFor } = load(path.join(HOST, 'retry-policy.js')));
+    try {
+      return await body();
+    } finally {
+      ({ createAzHttpClient, createMakerSdk, createNodeWorkspaceStorage, makeRunner, provisionDataModel, provisionSolution, BuildHalt, serviceCodeOf, retryPolicyFor } = normal);
+    }
+  });
+}
+const decision = (name, ...rest) => { const body = rest.pop(); return test(name, ...rest, (...args) => authorized(() => body(...args))); };
 
 const SOLUTION = 'ContosoLag';
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
@@ -153,7 +178,7 @@ const changeSetHalt = (run, what) => {
 
 // --- the change set ---------------------------------------------------------------------------------------------------------------------------------------
 
-test('a change set refused with the lag of its new table is sent again once, after a read proves its columns absent — and its columns are the ones that read and the commit give', async () => {
+decision('a change set refused with the lag of its new table is sent again once, after a read proves its columns absent — and its columns are the ones that read and the commit give', async () => {
   const env = await lagEnv();
   env.fault('POST', isBatch, (req, n) => (n === 1 ? batchRefused({ code: '0x80040216', message: UNEXPECTED }) : undefined));
   const run = await phase(env, lagSpec());
@@ -170,7 +195,24 @@ test('a change set refused with the lag of its new table is sent again once, aft
   assert.deepStrictEqual(lagWarnings(run), ['creating the 2 ordinary column(s) of table contoso_ticket in one request was refused just after the table was created (HTTP 400 0x80040216) — checking whether it exists before a bounded retry']);
 });
 
-test('the code of a refused change set is read from its first part: a part that names no code does not qualify, whatever its words quote', async () => {
+// The same call over the plugin as it is: driven directly, the phase holds no write permission, so neither the lag's refusal nor a plain one
+// sends the change set again or a column on its own - each column is read by its key, none is found, and the phase stops.
+test('a change set refused with the lag or outright, in a phase driven directly with no write permission, is read by key: not sent again, no column on its own', async () => {
+  for (const [label, error] of [['the lag', { code: '0x80040216', message: UNEXPECTED }], ['a plain 400', { code: '0x80060304', message: 'Attribute contoso_title already exists for entity contoso_ticket.' }]]) {
+    const env = await lagEnv();
+    env.fault('POST', isBatch, () => batchRefused(error));
+    const run = await phase(env, lagSpec());
+    assert.ok(run.error, `${label}: the phase stops`);
+    assert.strictEqual(posts(run, isBatch).length, 1, `${label}: the change set is sent once`);
+    assert.strictEqual(posts(run, (w) => /\/Attributes$/.test(w)).length, 0, `${label}: no column is sent on its own`);
+    for (const column of ['contoso_title', 'contoso_code']) {
+      assert.ok(run.wire.some((r) => r.method === 'GET' && r.path.startsWith(`/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='${column}')`)), `${label}: ${column} is read by its key`);
+    }
+    assert.deepStrictEqual(lagWarnings(run), [], `${label}: no lag recovery`);
+  }
+});
+
+decision('the code of a refused change set is read from its first part: a part that names no code does not qualify, whatever its words quote', async () => {
   // Control: the code in the part qualifies (the check reads, and sends the change set again).
   const qualified = await lagEnv();
   qualified.fault('POST', isBatch, (req, n) => (n === 1 ? batchRefused({ code: '0x80040216', message: UNEXPECTED }) : undefined));
@@ -190,7 +232,7 @@ test('the code of a refused change set is read from its first part: a part that 
   assert.ok(run.warnings.some((w) => /could not create the 2 ordinary column\(s\) of table contoso_ticket in one request .* — creating them one by one/.test(w)), JSON.stringify(run.warnings));
 });
 
-test('a change set refused with the lag whose reads never prove anything stops the build at the end of its budget — no column is sent on its own, the first missing one stops it, and the halt says the build may be run again', async () => {
+decision('a change set refused with the lag whose reads never prove anything stops the build at the end of its budget — no column is sent on its own, the first missing one stops it, and the halt says the build may be run again', async () => {
   const env = await lagEnv();
   env.fault('POST', isBatch, () => batchRefused({ code: '0x80040216', message: UNEXPECTED }));
   // Every read answers that the table is not there yet; one of them takes time of its own (a slow answer, 33 s), with no wait around it.
@@ -207,7 +249,7 @@ test('a change set refused with the lag whose reads never prove anything stops t
   assert.strictEqual(probes(run).length, 6, 'six reads — the slow one among them — and no seventh: the time, not the reads\' cap, ended it');
 });
 
-test('a read that shows some columns and not the table\'s own name column proves nothing of the others: none of them is sent until a read proves it absent — and only while the budget has room', async () => {
+decision('a read that shows some columns and not the table\'s own name column proves nothing of the others: none of them is sent until a read proves it absent — and only while the budget has room', async () => {
   const A = 'contoso_title';
   const B = 'contoso_code';
   const someId = '11111111-2222-4333-8444-555555555555';
@@ -248,7 +290,7 @@ test('a read that shows some columns and not the table\'s own name column proves
   }
 });
 
-test('a proof of absence that comes when the budget is spent sends nothing: not the change set again, not a column on its own — and the halt is the original refusal', async () => {
+decision('a proof of absence that comes when the budget is spent sends nothing: not the change set again, not a column on its own — and the halt is the original refusal', async () => {
   const sentinel = { LogicalName: 'contoso_name', MetadataId: '22222222-2222-4333-8444-555555555555' };
   const A = 'contoso_title';
   const cases = [
@@ -280,7 +322,7 @@ test('a proof of absence that comes when the budget is spent sends nothing: not 
   }
 });
 
-test('the columns of a refused change set that a read proved absent are created one by one only while the table\'s budget has room: once it is spent — by a read, by the reads\' cap or by those creates themselves — the phase stops at the next column, with the change set\'s refusal, and sends nothing more', async () => {
+decision('the columns of a refused change set that a read proved absent are created one by one only while the table\'s budget has room: once it is spent — by a read, by the reads\' cap or by those creates themselves — the phase stops at the next column, with the change set\'s refusal, and sends nothing more', async () => {
   const titleSteps = (run) => steps(run, 'column contoso_ticket.').map((e) => `${e.label} ${e.status}`);
   const stopped = ['column contoso_ticket.contoso_title (Text) ok', 'column contoso_ticket.contoso_code (Text) error'];
   // (1) The time: the read that finds the first column — its own create committed, and its answer was the lag's refusal — takes what is left.
@@ -470,7 +512,7 @@ test('a read that names the column without its id proves nothing — the column 
   }
 });
 
-test('a change set\'s column that a read names without its id is neither created on its own nor sent again in the change set: a later read with its id adopts it, and a budget spent without one stops the phase at it', async () => {
+decision('a change set\'s column that a read names without its id is neither created on its own nor sent again in the change set: a later read with its id adopts it, and a budget spent without one stops the phase at it', async () => {
   // The change set committed, and its answer was the lag's refusal.
   const committed = (env) => env.fault('POST', isBatch, async (req, n) => (n === 1 ? (await env.through(req), batchRefused({ code: '0x80040216', message: UNEXPECTED })) : undefined));
   // (1) The first read names the first column without an id, and shows the second; the next read shows both.
@@ -627,7 +669,7 @@ test('the status reason taken up again at the end of the phase keeps the number 
 
 // --- one budget per table ----------------------------------------------------------------------------------------------------------------------------------
 
-test('one table\'s budget has room for the recoveries a first build meets on it — its change set\'s and a File column\'s, whose resends take 8 s and 25 s, as measured live — and still reads and recovers its status reason at the end of the phase', async () => {
+decision('one table\'s budget has room for the recoveries a first build meets on it — its change set\'s and a File column\'s, whose resends take 8 s and 25 s, as measured live — and still reads and recovers its status reason at the end of the phase', async () => {
   const env = await lagEnv();
   const clk = clock();
   const fileColumn = { schemaName: 'contoso_doc', displayName: 'Document', type: 'File', maxSizeKb: 1024 };
@@ -647,7 +689,7 @@ test('one table\'s budget has room for the recoveries a first build meets on it 
   assert.ok(run.clk.now() - 1000000 > 35000, `control: the two recoveries spent more than 35 s of the table's budget (${run.clk.now() - 1000000} ms)`);
 });
 
-test('one table\'s change set, its columns on their own and its status reasons share one budget; another table has its own; and a throttle the HTTP client waits out is not one of the check\'s resends', async () => {
+decision('one table\'s change set, its columns on their own and its status reasons share one budget; another table has its own; and a throttle the HTTP client waits out is not one of the check\'s resends', async () => {
   // The change set's check spends 55 seconds: three reads that prove nothing — the first of which takes 40 s — and waits of 1, 2 and 4 s between
   // them, then a proof, a wait of 8 s and the resend that commits it.
   const spendOnBatch = (env, clk) => {
@@ -767,7 +809,7 @@ test('a build the lag never touches sends what it always did: one read of the co
   assert.deepStrictEqual(run.warnings, []);
 });
 
-test('a change set refused with any other 400 is sent once by the HTTP client and created one by one, as before', async () => {
+decision('a change set refused with any other 400 is sent once by the HTTP client and created one by one, as before', async () => {
   const env = await lagEnv();
   env.fault('POST', isBatch, () => batchRefused({ code: '0x80060304', message: 'Attribute contoso_title already exists for entity contoso_ticket.' }));
   const run = await phase(env, lagSpec());

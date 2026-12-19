@@ -11,7 +11,7 @@ const { normalizeGuid } = require('../contract/canonical.js');
 
 const headerOf = (h, name) => { const k = Object.keys(h || {}).find((n) => n.toLowerCase() === name); return k === undefined ? undefined : h[k]; };
 const jsonOf = (text) => { try { return Object(typeof text === 'string' ? JSON.parse(text) : null); } catch { return {}; } };
-// `/api/data/v9.2/workflows(5d3c…)` -> its row; an alternate key or a path past the parentheses is not one row's PATCH.
+// `/api/data/v9.2/workflows(5d3c...)` -> its row; an alternate key or a path past the parentheses is not one row's PATCH.
 const WORKFLOW = /\/workflows\(([^)]*)\)$/i;
 /** The grants of one run: `owner` its private identity, `currentAttempt()` its attempt, `windows` its live windows. */
 function createEpochGrants({ owner, currentAttempt, windows }) {

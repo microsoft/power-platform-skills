@@ -45,7 +45,7 @@ function compareVersions(a, b) {
 
 // Is this option entry the explicit `{ value, label }` form, as opposed to a plain label or a localized label MAP?
 //
-// A localized label map is ALSO a plain object — `{ "1033": "Open", "3082": "Abierto" }` — so "is it an object" cannot tell them
+// A localized label map is ALSO a plain object - `{ "1033": "Open", "3082": "Abierto" }` - so "is it an object" cannot tell them
 // apart (host/app-spec.js isLocalizedLabelMap answers true for both). The discriminator is the own keys: a map's keys are LCIDs, and
 // no LCID is spelled `value` or `label`. An object that carries either name is therefore meant as the explicit form, and is held to
 // it exactly: `{ label: "Open" }` alone, or `{ value: 1, label: "Open", color: "red" }`, is an error, never a map with odd keys.
@@ -54,7 +54,7 @@ function isChoiceOptionObject(entry) {
 }
 
 // Every option entry as `{ value, label, explicit }`, in the author's order. `label` is what the author wrote (a string or a map);
-// `value` is the explicit value, or the build's positional default. Malformed entries are passed through as best it can — the
+// `value` is the explicit value, or the build's positional default. Malformed entries are passed through as best it can - the
 // validator below is what rejects them, so a consumer that runs after validation never sees one.
 //
 // A list that is not an array at all throws the TypeError of `.map` on it, exactly as the build's own option mapping always did:
@@ -85,7 +85,7 @@ function choiceOptionErrors(options, where) {
       const extra = Object.keys(entry).filter((k) => !CHOICE_OPTION_KEYS.includes(k));
       const missing = CHOICE_OPTION_KEYS.filter((k) => !has(entry, k));
       if (extra.length || missing.length) {
-        errors.push(`${at} must have exactly 'value' and 'label'${missing.length ? ` (missing ${missing.join(', ')})` : ''}${extra.length ? ` (unknown ${extra.join(', ')})` : ''} — or be a plain label`);
+        errors.push(`${at} must have exactly 'value' and 'label'${missing.length ? ` (missing ${missing.join(', ')})` : ''}${extra.length ? ` (unknown ${extra.join(', ')})` : ''} \u2014 or be a plain label`);
         return;
       }
       if (!Number.isInteger(entry.value) || entry.value < 0 || entry.value > CHOICE_VALUE_MAX) {
@@ -101,7 +101,7 @@ function choiceOptionErrors(options, where) {
       return;
     }
     const value = isChoiceOptionObject(entry) ? entry.value : CHOICE_VALUE_BASE + i;
-    if (seen.has(value)) errors.push(`${at} has value ${value}, which option ${seen.get(value)} already uses — option values must be unique`);
+    if (seen.has(value)) errors.push(`${at} has value ${value}, which option ${seen.get(value)} already uses \u2014 option values must be unique`);
     else seen.set(value, i);
   });
   return errors;
@@ -135,7 +135,7 @@ function validateColumnFeatures(e, c, where, errors) {
     if (typeof c.isSecured !== 'boolean') errors.push(`${where}.isSecured must be a boolean, got ${JSON.stringify(c.isSecured)}`);
     // createCustomerColumn takes no security option and updateColumn refuses a Customer column, so the build has no way to make
     // one secured. Refuse it here rather than build an unsecured column the spec says is secured.
-    else if (c.type === 'Customer') errors.push(`${where}.isSecured is not supported on a Customer column — the build cannot secure one; secure it in the maker portal`);
+    else if (c.type === 'Customer') errors.push(`${where}.isSecured is not supported on a Customer column \u2014 the build cannot secure one; secure it in the maker portal`);
   }
   if (c.dateTimeBehavior !== undefined) {
     if (!DATE_TIME_BEHAVIORS.includes(c.dateTimeBehavior)) {
@@ -144,7 +144,7 @@ function validateColumnFeatures(e, c, where, errors) {
       errors.push(`${where}.dateTimeBehavior applies only to a DateTime column, not '${c.type || 'Text'}'`);
     } else if (c.dateTimeBehavior === 'DateOnly' && c.dateFormat === 'DateAndTime') {
       // The platform refuses DateOnly behaviour with a DateAndTime format (HTTP 400), and the SDK refuses it before sending.
-      errors.push(`${where}: dateTimeBehavior 'DateOnly' cannot have dateFormat 'DateAndTime' — use dateFormat 'DateOnly' or omit it`);
+      errors.push(`${where}: dateTimeBehavior 'DateOnly' cannot have dateFormat 'DateAndTime' \u2014 use dateFormat 'DateOnly' or omit it`);
     }
   }
   if (c.type === 'Choice' || c.type === 'MultiChoice') errors.push(...choiceOptionErrors(c.options, `${where}.options`));
@@ -157,10 +157,10 @@ function validateEntityFlags(e, where, errors) {
   if (e.changeTrackingEnabled !== undefined && e.changeTrackingEnabled !== true) {
     // Change tracking is one-way on the platform: once on it stays on (a `false` write is answered 204 and changes nothing).
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/use-change-tracking-synchronize-data-external-systems
-    errors.push(`${where}.changeTrackingEnabled can only be true — change tracking cannot be turned off once on; omit it to leave the table as it is`);
+    errors.push(`${where}.changeTrackingEnabled can only be true \u2014 change tracking cannot be turned off once on; omit it to leave the table as it is`);
   }
   if (e.searchEnabled === true && e.changeTrackingEnabled !== true) {
-    errors.push(`${where}: searchEnabled true also turns on change tracking, which can never be turned off — set changeTrackingEnabled: true to confirm`);
+    errors.push(`${where}: searchEnabled true also turns on change tracking, which can never be turned off \u2014 set changeTrackingEnabled: true to confirm`);
   }
 }
 
@@ -188,7 +188,7 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
     if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > PROFILE_NAME_MAX) {
       errors.push(`${at}.name must be a non-empty string of at most ${PROFILE_NAME_MAX} characters`);
     } else if (p.name.trim().toLowerCase() === SYSTEM_ADMIN_PROFILE_NAME.toLowerCase()) {
-      errors.push(`${at}.name '${p.name}' is the platform's own profile — the build never creates or changes it`);
+      errors.push(`${at}.name '${p.name}' is the platform's own profile \u2014 the build never creates or changes it`);
     } else if (names.has(p.name.trim().toLowerCase())) {
       // The platform does not keep profile names unique, but the build finds an existing profile by name, so two in one spec
       // would make the second find the first.
@@ -201,7 +201,7 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
       const pat = `${at}.permissions[${j}]`;
       if (!isPlainObject(perm)) { errors.push(`${pat} must be an object`); return; }
       if (has(perm, 'readUnmasked')) {
-        errors.push(`${pat}.readUnmasked is not supported — unmasked read is an administrator decision; set it in the maker portal`);
+        errors.push(`${pat}.readUnmasked is not supported \u2014 unmasked read is an administrator decision; set it in the maker portal`);
       }
       errors.push(...closedKeyErrors(perm, FIELD_PERMISSION_KEYS, pat).filter((m) => !/'readUnmasked'/.test(m)));
       for (const k of ['read', 'create', 'update']) {
@@ -216,7 +216,7 @@ function validateFieldSecurityProfiles(spec, errors, warnings) {
       perms.add(id);
       const col = declaredColumns.get(id);
       if (col && col.isSecured !== true) {
-        errors.push(`${pat}: ${id} is not secured — set isSecured: true on the column (a permission on an unsecured column is refused)`);
+        errors.push(`${pat}: ${id} is not secured \u2014 set isSecured: true on the column (a permission on an unsecured column is refused)`);
       } else if (!col) {
         warnings.push(`${pat}: ${id} is not declared in this spec; it must already be a secured column in the environment`);
       }
@@ -257,7 +257,7 @@ function validateSchemaFeatures(spec) {
   });
   validateFieldSecurityProfiles(spec, errors, warnings);
   if (usesSchemaFeatures(spec) && compareVersions(spec.minimumPluginVersion, SCHEMA_FEATURES_MIN_VERSION) < 0) {
-    warnings.push(`set minimumPluginVersion to '${SCHEMA_FEATURES_MIN_VERSION}' or newer when using explicit option values, dateTimeBehavior, isSecured, table search/tracking/duplicate-detection flags or fieldSecurityProfiles — older plugins ignore or reject these fields`);
+    warnings.push(`set minimumPluginVersion to '${SCHEMA_FEATURES_MIN_VERSION}' or newer when using explicit option values, dateTimeBehavior, isSecured, table search/tracking/duplicate-detection flags or fieldSecurityProfiles \u2014 older plugins ignore or reject these fields`);
   }
   return { errors, warnings };
 }

@@ -83,6 +83,7 @@ function makeSimpleMockSdk({ dashboardGuids = false, guids = false } = {}) {
     findColumns: async () => [],
     fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: l, entitySetName: `${l}s`, attributes: [], relationships: [] }),
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       calls.push(['seedRecordGraph', groups, opts]);
       const createdIds = {};

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// genpage: the generative-page operations the skills ran through `pac model genpage` — list, download, generate-types, add, and removing or deleting a
-// page — through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
+// genpage: the generative-page operations the skills ran through `pac model genpage` - list, download, generate-types, add, and removing or deleting a
+// page - through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
 // a whole app into an editable spec is download-model-app.js's; this is for one page, or the pages of one app, at a time.
 //
 // WHY. The SDK reads, writes and deletes a page itself, and host/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
 // through pac were the listing, the download, the type generator and the placement of a page in an app. Doing them here means no page operation needs the
-// Power Platform CLI — its sign-in, its time limits, an output to parse — and that the bytes of a page are the ones the environment stores.
+// Power Platform CLI - its sign-in, its time limits, an output to parse - and that the bytes of a page are the ones the environment stores.
 //
 // Usage: node scripts/genpage.js <command> --env <envUrl> [flags]
 //   list             [--app-id <guid>] [--include-unpublished]
@@ -22,21 +22,21 @@
 //
 // What replaces what:
 //   pac model genpage list [--app-id] [--include-unpublished]                  list
-//   pac model genpage download --app-id --page-id … --output-directory         download
-//   pac model genpage generate-types --data-sources … --output-file           types
-//   pac model genpage add --app-id --page-id … --publish                       add-to-app
+//   pac model genpage download --app-id --page-id ... --output-directory         download
+//   pac model genpage generate-types --data-sources ... --output-file           types
+//   pac model genpage add --app-id --page-id ... --publish                       add-to-app
 //   (taking a page out of an app, and deleting a page, were done in Maker)     remove-from-app, delete
 //   (no pac command had the SDK compile an unchanged page again)               prepare-compiler-refresh
 //
-// Output (stdout, one JSON line of pure ASCII — every character beyond ASCII is a \uXXXX escape any JSON parser reads back), exit 0:
-//   list    { "ok": true, "scope": "environment", "count": 2, "pages": [ { "pageId": "<guid>", "name": "Overview" }, … ] }
+// Output (stdout, one JSON line of pure ASCII - every character beyond ASCII is a \uXXXX escape any JSON parser reads back), exit 0:
+//   list    { "ok": true, "scope": "environment", "count": 2, "pages": [ { "pageId": "<guid>", "name": "Overview" }, ... ] }
 //             Every generative page of the environment, drafts included, sorted by name (any letter case) and then id. `name` is the name the page was given: pac stored every `"` of a name as `\"`, the pages it created
 //             exist on every environment that used an earlier release, and the build and the download read that back, so this does too.
 //           { "ok": true, "scope": "app", "appId": "<guid>", "layer": "published", "count": 1,
 //             "pages": [ { "pageId": "<guid>", "name": "Overview", "title": "Overview (nav)" } ] }
 //             The pages an app's navigation names, in navigation order. `layer` is "published" (what runs: the default) or "saved" (--include-unpublished: what the app designer
-//             holds, which has every published page unless a saved edit took one out). `name` is the page's own name — a navigation title is not it, a rename of the page
-//             leaves the title as it was — and null, with "exists": false, for an entry whose page is not in the environment; `title` is the navigation's, when it says one.
+//             holds, which has every published page unless a saved edit took one out). `name` is the page's own name - a navigation title is not it, a rename of the page
+//             leaves the title as it was - and null, with "exists": false, for an entry whose page is not in the environment; `title` is the navigation's, when it says one.
 //   download  { "ok": true, "outputDirectory": "<abs>", "pages": [ { "pageId": "<guid>", "name": "Overview", "directory": "<abs>/<guid>",
 //               "files": ["page.tsx", "config.json", "prompt.txt"], "replaced": ["page.tsx"], "removed": ["prompt.txt"] } ] }
 //             `replaced` names the files that already held other bytes and were overwritten, `removed` a `prompt.txt` that an earlier download left and this page does not have;
@@ -44,17 +44,17 @@
 //   types     { "ok": true, "outputFile": "<abs>", "dataSources": ["account", "contact"], "detail": "none", "bytes": 12345 }
 //   add-to-app
 //             { "ok": true, "appId": "<guid>", "pageId": "<guid>", "added": true, "alreadyPlaced": false, "title": "Overview", "appEdited": true, "published": true,
-//               "pinnedViews": ["<view guid>"], "dataSources": ["account"], "languageCode": 1033, "warnings": [ … ] }
+//               "pinnedViews": ["<view guid>"], "dataSources": ["account"], "languageCode": 1033, "warnings": [ ... ] }
 //             `added` is true when this run put the page in the navigation, `alreadyPlaced` when it was there; `title` is the new entry's. `published` says the app was published by this
 //             run, and the page is then proven to show in the published navigation (a failed or unproven publish is a failure, below). `warnings` is left out when empty.
 //             With --draft: "published": false, "pendingPublish": true | null, "placementState": "saved" | "unchanged" (see --draft below).
 //   remove-from-app
 //             { "ok": true, "appId": "<guid>", "pageId": "<guid>", "wasInNavigation": true, "removed": [ { "area": "Main", "group": "Pages", "count": 1 } ],
-//               "appEdited": true, "published": true, "provedPublished": true, "entriesLeft": 2, "warnings": [ … ] }
+//               "appEdited": true, "published": true, "provedPublished": true, "entriesLeft": 2, "warnings": [ ... ] }
 //             `wasInNavigation` is true when a layer of the app's navigation named the page, false when neither did, and null when the saved navigation does not name it and the published one could not be
 //             read (see remove-from-app below). `published` says this run published the app; `provedPublished` that the page was then seen gone from the published navigation (false: it could not be read back).
 //             With --draft: "published": false, "pendingPublish": true | false | null, "placementState": "saved" | "unchanged", "liveState": "shown" | "not-shown" | "never-published" | "unknown".
-//   delete    { "ok": true, "deleted": { "pageId": "<guid>", "name": "Overview", "fileRows": 4, "conversationMessages": 2 }, "historyRemoved": true, "verified": true, "warnings": [ … ] }
+//   delete    { "ok": true, "deleted": { "pageId": "<guid>", "name": "Overview", "fileRows": 4, "conversationMessages": 2 }, "historyRemoved": true, "verified": true, "warnings": [ ... ] }
 //             Exactly what was deleted: the page, the rows of its folder and the messages of its conversation, counted before the delete. `verified` says the page was read back as gone;
 //             `historyRemoved` is false when some conversation messages could not be deleted (a warning says which and why): the page is gone either way. Without `--allow-destructive` nothing is deleted:
 //             the answer is the failure below, `GENPAGE_DELETE_NOT_CONFIRMED`, with the same counts.
@@ -63,7 +63,7 @@
 //               "diff": "<text>", "proposedSource": "<text>", "writes": 0, "outputFile": "<abs>" }
 //             The reviewed change to make, and nothing else: `writes` is 0 because nothing was written to the environment; `outputFile` is there when --output-file was given and the
 //             proposed source was written to it.
-//   a failure { "ok": false, "error": "<message>", "code": "<SDK or script error code>", … }, with `pageId`, `appId`, `outcome` ("nothing" or "unknown" — what a failed write can have done),
+//   a failure { "ok": false, "error": "<message>", "code": "<SDK or script error code>", ... }, with `pageId`, `appId`, `outcome` ("nothing" or "unknown" - what a failed write can have done),
 //             `apps` (the apps a delete was refused for), `saved` (a placement or removal that was saved and not published), `fileRows` and `conversationMessages` (what a delete that was not confirmed
 //             would remove), `table` (the table `types` found the environment does not have), `baseSha256` (the source a compiler refresh found deployed) and `parseErrors` when they are known; the message is also on stderr. Warnings are on stderr too, and so
 //             is one that names a throwaway workspace that could not be removed (a page's source may still be in the temp directory): it is a warning of any result, success or failure.
@@ -79,33 +79,33 @@
 // stripped (host/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
 // a page itself on every push. pac REQUIRED --app-id; here it is optional, and when it is given the pages are refused unless that app's SAVED navigation names every one (what the designer holds,
 // and what genpage-upload.js proves membership against), before anything is read or written. Every page is read before any file is written, so a page that cannot be read leaves the folder as it was.
-// Files are written by host/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
-// written — and a file is replaced by a temp file and a rename, never written through.
-// An existing file is overwritten — as pac did — and `replaced` says which.
+// Files are written by host/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused - one whose target is missing included, so the refusal still comes before the first page is
+// written - and a file is replaced by a temp file and a rename, never written through.
+// An existing file is overwritten - as pac did - and `replaced` says which.
 //
 // types. The SDK's `generateGenPageRuntimeTypes`, read from the environment now: the maker portal's own generator, so the text is what the page is compiled against. Its bytes differ from pac's file:
-//   - it is a self-contained module — the base declarations a page imports (TableRow, DataColumnValue, QueryTableOptions, ReadableTableRow, ExtractFields, PageInput, BaseUxAgentDataApi …) are in it,
+//   - it is a self-contained module - the base declarations a page imports (TableRow, DataColumnValue, QueryTableOptions, ReadableTableRow, ExtractFields, PageInput, BaseUxAgentDataApi ...) are in it,
 //     and GeneratedComponentProps carries `pageInput`; pac's file held only the table section and left those names to the page runtime;
-//   - it types the columns the maker portal types: the system columns and the derived read-only columns pac added (the `…name` and `…yominame` ones of a lookup — a Web API `$select` of one
+//   - it types the columns the maker portal types: the system columns and the derived read-only columns pac added (the `...name` and `...yominame` ones of a lookup - a Web API `$select` of one
 //     is refused) are left out, and so are choice enums of columns that cannot be read (e.g. account_isprivate, which the SDK still compiles when a page uses it); its column order is the portal's
 //     (the primary id, primary name, primary image, processid, statecode and statuscode first, then logical-name order), where pac's was logical-name order after the primary key;
 //   - the TableRegistrations and EnumRegistrations entries, the row types and the `const enum`s are those of pac's file for the columns both type;
 //   - it is LF with no byte order mark (pac wrote a BOM and CRLF) and starts with a blank line.
 // `--detail colors|descriptions` adds the SDK's comments (option colours and maximum lengths, then table and column descriptions); the default `none` is the text a compiled page is made from.
-// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (host/genpage-sdk.js
-// `missingTableOf`) — and no file is made. The output name is checked before the environment is asked: a link at it, or a linked folder (a dangling one too), is refused.
+// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` - the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (host/genpage-sdk.js
+// `missingTableOf`) - and no file is made. The output name is checked before the environment is asked: a link at it, or a linked folder (a dangling one too), is refused.
 //
 // add-to-app. host/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
 // page reads joins the app's components, so the maker's "/" picker lists the table (pac's upload pinned those views; the SDK's page write does not). The app is then published and the page proven to show in
-// the published navigation. A page the navigation already names is left alone — its entry is not touched — with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
+// the published navigation. A page the navigation already names is left alone - its entry is not touched - with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the
 // app that runs, or the placement is not done). Nothing at all is written when both layers name the page and no view is missing. Publishing publishes everything the app has saved, a draft app included. The
 // navigation's titles are written in the environment's base language, as apps.js writes them: a title in a language the environment has not provisioned does not show.
 //
 // remove-from-app. Takes the page's sub-area out of the app's navigation; the page itself stays, and so do the views add-to-app pinned (another page or table of the app may need them). The app is published
 // and the page proven gone from the published navigation. The publish is not optional: the app's users see the page until it is published, and the platform keeps an app's reference to a page until a sitemap
-// without it is published, so the page cannot be deleted before. That holds for an app that was NEVER published as well — nothing runs from it, but the removal publishes it, which puts everything the app has
-// saved live, and a warning says so. A page the navigation does not name is reported as not in it, and nothing is written — when that is KNOWN: the published navigation was read and does not name it, or the app
+// without it is published, so the page cannot be deleted before. That holds for an app that was NEVER published as well - nothing runs from it, but the removal publishes it, which puts everything the app has
+// saved live, and a warning says so. A page the navigation does not name is reported as not in it, and nothing is written - when that is KNOWN: the published navigation was read and does not name it, or the app
 // has no published form. When the saved navigation does not name the page and the published one cannot be read (a removal whose publish failed looks exactly like that on its re-run), the app is published
 // again, as add-to-app does, `wasInNavigation` is null and `provedPublished` false unless the read-back works; and when the SDK failed before it could tell whether the app has a published form at all the
 // answer is `GENPAGE_APP_UNREADABLE` with nothing changed. Dataverse accepts an app whose navigation has no entry when the
@@ -115,27 +115,27 @@
 // --draft (add-to-app, remove-from-app). The app's navigation is SAVED with the change and nothing is published: the app that runs is unchanged until the app is published (by a
 // build, the app designer, or this command without --draft). The answer keeps what was saved apart from what runs: `published` is false; `pendingPublish` is true when the saved
 // navigation now differs from what runs, false when it is known not to, null when that is not known (an earlier save may be unpublished); `placementState` is "saved" or
-// "unchanged"; and a removal's `liveState` is what the PUBLISHED navigation was read to say of the page — "shown", "not-shown", "never-published" (the app was never published) or
+// "unchanged"; and a removal's `liveState` is what the PUBLISHED navigation was read to say of the page - "shown", "not-shown", "never-published" (the app was never published) or
 // "unknown" (it could not be read). Nothing is said of the app that runs that was not read. A draft placement does not finish a placement saved earlier and never published (that is a
 // publish), and it publishes nothing before its write. While the published navigation still shows a page whose removal is a draft, the platform keeps the app's reference to it, so the
 // page cannot be deleted until the app is published.
 //
 // The lease. add-to-app and remove-from-app write an app's navigation as a build's pages phase does, so they take the same pages lease for the app (host/standalone-page-lease.js)
-// for the whole edit, in the app folder's .maker-workspace — `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses. A build of the app, or another
+// for the whole edit, in the app folder's .maker-workspace - `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses. A build of the app, or another
 // edit of it from that folder, then refuses with `pages-locked` (exit 1, `outcome: "nothing"`) instead of interleaving its writes. It costs one read, the app's unique name, which the lock
 // is named by; an app whose name cannot be read is `GENPAGE_APP_LEASE_UNRESOLVED`, nothing written. It is a single-machine advisory lock in that folder, not a compare-and-swap on the
 // service: an edit run from another folder or machine is not serialised with it, and a host without a shared folder must keep to one writer per app itself.
 //
 // delete. Deletes the page and its conversation history (the SDK deletes the project row, whose file rows go with it, and then the messages that point at it). It is refused while any app's navigation names
-// the page — published or saved, every app of the environment, apps never published included — and the refusal names those apps (`GENPAGE_IN_APP`, with `apps`), so the page is taken out of each first; Dataverse
+// the page - published or saved, every app of the environment, apps never published included - and the refusal names those apps (`GENPAGE_IN_APP`, with `apps`), so the page is taken out of each first; Dataverse
 // would refuse the delete anyway, without saying which app. An app whose navigation cannot be read could hold the page, so that is a refusal too (`GENPAGE_APPS_UNREADABLE`). Nothing is deleted unless
-// `--allow-destructive` says it is meant — the plugin's word for a destructive run, as in the build and teardown. Without it the page and the apps are read all the same, and the answer is the refusal
+// `--allow-destructive` says it is meant - the plugin's word for a destructive run, as in the build and teardown. Without it the page and the apps are read all the same, and the answer is the refusal
 // `GENPAGE_DELETE_NOT_CONFIRMED` (exit 1, one line, `fileRows` and `conversationMessages` in it) that says what a confirmed run would remove: the page's name, its file rows, its conversation messages. A
 // refusal, not a usage error: the command line was a good one. The skill that runs this asks the user between the two runs, and suppressing that question never authorizes a delete.
 //
 // prepare-compiler-refresh. host/compiler-refresh.js `prepareCompilerRefresh`: the EXPLICIT refresh of one page the maker named, for a page compiled by an older SDK whose loops over
 // a Map, a Set or a string misbehave. The SDK keeps a page's compiled output while its source is unchanged, so an ordinary update of the same source compiles nothing; the refresh is a
-// source change a person reviews — one comment line, `// model-apps compiler refresh: iterator-v1`, appended to the local source — which the ordinary upload then writes, so the SDK
+// source change a person reviews - one comment line, `// model-apps compiler refresh: iterator-v1`, appended to the local source - which the ordinary upload then writes, so the SDK
 // compiles the page again with its current settings. This command PREPARES it and writes nothing to the environment: it reads the page once, checks that --file holds the source the page
 // holds (and, with --expected-base-sha256, that the page still holds the source the review was made against), checks that the source parses before and after the line, and prints the
 // diff, the proposed source and both hashes. --output-file writes the proposed source to that file (host/safe-fs.js, its name checked before the environment is asked), never to the page
@@ -221,7 +221,7 @@ const usageFor = (verb) => (Object.prototype.hasOwnProperty.call(VERBS, verb)
   ? `Usage: node scripts/genpage.js ${VERBS[verb].usage}`
   : `Usage: node scripts/genpage.js <command> --env <envUrl> [flags]\n${COMMANDS.map((name) => `  node scripts/genpage.js ${VERBS[name].usage}`).join('\n')}`);
 
-// A mistake in the command line itself — an unknown command or flag, a missing or malformed value — found before any request is made. It is printed on stderr with the usage, stdout stays empty,
+// A mistake in the command line itself - an unknown command or flag, a missing or malformed value - found before any request is made. It is printed on stderr with the usage, stdout stays empty,
 // and the exit status is 1; a refusal or a failure that needs the environment is printed as JSON instead.
 class UsageError extends Error {
   constructor(message, verb) {
@@ -232,7 +232,7 @@ class UsageError extends Error {
 
 function exitWithUsage(message, verb) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${usageFor(verb)}\n`);
+  process.stderr.write(`\u2717 ${message}\n${usageFor(verb)}\n`);
   process.exit(1);
 }
 
@@ -363,7 +363,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   // The managed debt of the app's workspace (host/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
   // saved forms the app holds, so while a build's managed change is unproved or may have been sent unconfirmed, the edit is refused before anything
   // is written. It is read twice: now, so an edit that cannot run builds no backend, and again under the app's leases before the edit's first read
-  // or write (`underLease`) — that second read is the one that decides, and it fills the barrier the backend's transport is gated by. No store in
+  // or write (`underLease`) - that second read is the one that decides, and it fills the barrier the backend's transport is gated by. No store in
   // the workspace changes nothing.
   let fence = null;
   if (LEASED.has(command.verb)) {
@@ -400,7 +400,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   if (leaseWarnings.length) outcome.payload = { ...outcome.payload, warnings: [...leaseWarnings, ...(outcome.payload.warnings || [])] };
   if (leftOnDisk) outcome.payload = { ...outcome.payload, warnings: [...(outcome.payload.warnings || []), leftOnDisk] };
   const stderr = deps.stderr || ((text) => process.stderr.write(text));
-  for (const warning of outcome.payload.warnings || []) stderr(`⚠ ${warning}\n`);
+  for (const warning of outcome.payload.warnings || []) stderr(`\u26a0 ${warning}\n`);
   return emit(outcome.ok, outcome.payload);
 }
 

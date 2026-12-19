@@ -1,12 +1,12 @@
 'use strict';
 // The feature flags' rules: the catalog, the precedence (an environment override, then the
 // committed file, then OFF) and the checks of the file. They need no Node: the environment and the committed file are handed in as
-// ports by scripts/host/feature-flags.js — its header says what the flags are and how they are set — which binds them to process.env and
+// ports by scripts/host/feature-flags.js - its header says what the flags are and how they are set - which binds them to process.env and
 // the plugin root's feature-flags.json; the command line the skills run is scripts/feature-flags.js (`node scripts/feature-flags.js <flag>`).
 //
 // The ports, read only when a decision needs them, as before the split:
 //   env                   the environment variables to read an override from, when the caller gives none (`opts.env`)
-//   readFlags(flagsPath)  the committed flags as an object — {} when the file is missing, unreadable or not JSON (fail-closed);
+//   readFlags(flagsPath)  the committed flags as an object - {} when the file is missing, unreadable or not JSON (fail-closed);
 //                         `flagsPath` is the caller's `opts.flagsPath`, undefined for the committed file
 // Both are checked when a decision is asked for, before anything is read: a host that forgot one must be told so, not answered OFF.
 const { requirePorts } = require('../support/required-ports.js');
@@ -15,26 +15,26 @@ const PORTS = Object.freeze({ env: [], readFlags: null });
 
 // Catalog of every flag the skill knows about, with lifecycle status so makers
 // and devs can see what is experimental / in-progress vs GA. `status` is one of
-// 'experimental' | 'in-progress' | 'ga'. Keep this the single source of truth —
+// 'experimental' | 'in-progress' | 'ga'. Keep this the single source of truth -
 // feature-flags.json only carries the on/off value; this catalog carries the
 // metadata (what it enables, what it depends on, how to turn it on).
 const FLAGS = {
   'custom-telemetry': {
     status: 'in-progress',
     summary:
-      'Custom page telemetry — a generated page reporting its own events, metrics, traces and ' +
+      'Custom page telemetry \u2014 a generated page reporting its own events, metrics, traces and ' +
       "exceptions to the customer's Application Insights resource via an optional props.appInsights " +
       'surface, emitted only when the maker explicitly asks to measure or track something.',
     dependencies:
       'the page telemetry facade in the UCI host runtime, the GenUX authoring control, ' +
       'the AIBuilder CoderAgent telemetry prompt, and the ' +
-      'GenUxEnableCustomTelemetry ECS setting — all live in PROD.',
+      'GenUxEnableCustomTelemetry ECS setting \u2014 all live in PROD.',
     enableEnv: 'GENPAGE_ENABLE_CUSTOM_TELEMETRY=1',
   },
   'dataverse-operations': {
     status: 'experimental',
     summary:
-      'Built-in Dataverse operation authoring — offers exactly WhoAmI and RetrieveVersion, two reviewed unbound Functions with no ' +
+      'Built-in Dataverse operation authoring \u2014 offers exactly WhoAmI and RetrieveVersion, two reviewed unbound Functions with no ' +
       'inputs, as explicitly selected, user-triggered page bindings called with dataApi.executeFunction. The offer comes from a ' +
       'fixed catalogue: it does not check the environment, the player runtime or the signed-in user privileges.',
     dependencies:
@@ -45,7 +45,7 @@ const FLAGS = {
 };
 
 // Flag names the skill knows about, derived from the catalog. Used to validate the
-// committed file (catch typo'd keys that would silently stay OFF — or, after a flip
+// committed file (catch typo'd keys that would silently stay OFF - or, after a flip
 // to true, an unintended key) and to enumerate state via `describe()`.
 const KNOWN_FLAGS = Object.keys(FLAGS);
 
@@ -139,7 +139,7 @@ function validateFlags(flags) {
 }
 
 // The one line list-dataverse-operations.js prints when the built-in operation gate is OFF. Byte-stable: the skill text quotes it, and a test
-// reads it through a pipe. It says what OFF does NOT mean — existing bindings stay, and the platform's own governance still decides a call.
+// reads it through a pipe. It says what OFF does NOT mean - existing bindings stay, and the platform's own governance still decides a call.
 function dataverseOperationsDisabledMessage() {
   return (
     'Dataverse built-in operation authoring is disabled (feature flag "dataverse-operations" is OFF). ' +

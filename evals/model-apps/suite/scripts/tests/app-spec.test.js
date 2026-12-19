@@ -1558,3 +1558,147 @@ test('a web resource of an unknown type, or with no content to upload, is a find
   assert.ok(!errors.some((e) => /new_c\.js/.test(e)), 'a complete entry earns neither');
   assert.ok(!errors.some((e) => /new_a\.xyz: needs content|new_b\.js: type must/.test(e)), 'each entry earns only its own');
 });
+
+// ---- Sample rows against their table's choices --------------------------------------------------------------------------------------
+// The contract itself (not the host facade above), with the facts the host gives it; and its internal validator for app.plan's own copy
+// on the command line's dry run, which builds a table's choice index once per traversal of its rows rather than once per row. That one
+// assumes no caller's code runs while it reads the spec, so on plain data it answers exactly as the general validator does.
+const contract = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'app-spec.js'));
+const { facts: hostFacts } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const ticketTable = (schemaName, columns) => ({ schemaName, displayName: 'Ticket', pluralName: 'Tickets', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns });
+const ticketSpec = (entities, sampleData, extra = {}) => ({
+  schemaVersion: 2,
+  solution: { uniqueName: 'contoso', displayName: 'Contoso', publisherPrefix: 'contoso' },
+  app: { name: 'Tickets' },
+  ...extra,
+  entities,
+  relationships: [],
+  sampleData,
+  appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_ticket', title: 'Tickets' }] }] }] },
+});
+const findings = (validate, spec, options = {}) => {
+  const r = validate(spec, options, hostFacts);
+  return { ok: r.ok, errors: r.errors, warnings: r.warnings };
+};
+
+// Row 1's state is a getter that renames the table's option 'Open' to 'New' as the row is read, and answers 'Open'; row 2 is
+// written 'New'. Each row is checked against the options as they are when it is read, so 'New' is a declared option by then.
+function mutatingRows(prefix = []) {
+  const state = { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open'] };
+  const entity = ticketTable('contoso_ticket', [state]);
+  const row = { contoso_name: 'A' };
+  Object.defineProperty(row, 'contoso_state', { enumerable: true, get() { state.options[0] = 'New'; return 'Open'; } });
+  return { entity, rows: [...prefix, row, { contoso_name: 'B', contoso_state: 'New' }] };
+}
+
+test('the general validator reads each sample row against the options as they are then, whatever else it is handed', () => {
+  const nullRow = "sampleData['contoso_ticket'][0] must be an object mapping column names to values, got null";
+  const attempts = [[{}], [{}, hostFacts], [{ stockBuildCliPlan: true }, hostFacts], [{}, { ...hostFacts, stockBuildCliPlan: true }], [{}, hostFacts, true], [{}, hostFacts, { stockBuildCliPlan: true }]];
+  for (const [i, args] of attempts.entries()) {
+    const { entity, rows } = mutatingRows([null]);
+    const r = contract.validateAppSpec(ticketSpec([entity], { contoso_ticket: rows }), ...args);
+    assert.deepEqual(r.errors, [nullRow], `attempt ${i}`);
+  }
+  const { entity, rows } = mutatingRows([null]);
+  assert.deepEqual(validateAppSpec(ticketSpec([entity], { contoso_ticket: rows })).errors, [nullRow], 'the host facade');
+  assert.equal(contract.validateAppSpec.length, 1);
+});
+
+test('resolving sample rows reads the columns before the rows: with both throwing, the columns throw', () => {
+  const entity = { get columns() { throw new Error('columns'); } };
+  const records = { get map() { throw new Error('map'); } };
+  assert.throws(() => resolveSampleRecords(entity, records, {}), /^Error: columns$/);
+  assert.throws(() => contract.resolveSampleRecords(entity, records, {}), /^Error: columns$/);
+});
+
+test('malformed tables, rows and choice lists: the same findings in the same order, from both validators', () => {
+  const malformed = () => ticketSpec([
+    ticketTable('contoso_ticket', [
+      { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open', 'Closed'] },
+      { schemaName: 'contoso_state', displayName: 'State again', type: 'Choice', options: ['Other'] },
+      { displayName: 'Unnamed', type: 'Choice', options: ['X'] },
+      { schemaName: 'contoso_tags', displayName: 'Tags', type: 'MultiChoice', options: ['Red', 'Red', 42] },
+      { schemaName: 'contoso_level', displayName: 'Level', type: 'Choice', globalChoice: 'contoso_level' },
+      { schemaName: 'contoso_lvl2', displayName: 'Level 2', type: 'MultiChoice', globalChoice: 'contoso_bad' },
+    ]),
+    // The same table again, its name in other case: sample rows are checked against the FIRST table their key names.
+    ticketTable('CONTOSO_TICKET', [{ schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Zed'] }]),
+  ], {
+    contoso_ticket: [null, ['x'], { contoso_name: 'A', contoso_state: 'Open', contoso_tags: 'Red,Blue', contoso_level: 'High' }, { contoso_name: 'B', contoso_state: 'Zed', contoso_tags: 'Nope', contoso_lvl2: 'Low' }],
+    CONTOSO_Ticket: [{ contoso_name: 'C', contoso_state: 'Closed' }, { contoso_name: 'C', contoso_state: 100000001, contoso_level: 'Low,High' }],
+    contoso_other: 'not an array',
+    contoso_none: [{ contoso_name: 'D' }],
+  }, { globalChoices: [{ name: 'contoso_level', displayName: 'Level', options: ['Low', { label: 'High' }, 'Low'] }, { name: 'contoso_bad', displayName: 'Bad', options: 'nope' }] });
+  const unknown = (table, token, column) => `sampleData['${table}']: value '${token}' for choice column '${column}' is not a declared option label`;
+  const errors = [
+    'entities[0] (contoso_ticket).columns[3] (contoso_tags).options[2] must be a label or { value, label }',
+    "globalChoices[0] (contoso_level).options[1] must have exactly 'value' and 'label' (missing value) — or be a plain label",
+    'globalChoices[1] (contoso_bad).options must be an array',
+    'entity contoso_ticket: a column is missing schemaName',
+    'entity contoso_ticket: column contoso_tags: options[2] must be a string, or a localized label keyed by LCID like { "1033": "Baseline", "3082": "Línea base" } (got number)',
+    "sampleData['contoso_ticket'][0] must be an object mapping column names to values, got null",
+    "sampleData['contoso_ticket'][1] must be an object mapping column names to values, got an array",
+    // The second contoso_state's options are the column's: 'Open' and 'Closed' are not among them.
+    unknown('contoso_ticket', 'Open', 'contoso_state'),
+    unknown('contoso_ticket', 'Blue', 'contoso_tags'),
+    unknown('contoso_ticket', 'High', 'contoso_level'),
+    unknown('contoso_ticket', 'Zed', 'contoso_state'),
+    unknown('contoso_ticket', 'Nope', 'contoso_tags'),
+    unknown('contoso_ticket', 'Low', 'contoso_lvl2'),
+    "sampleData['CONTOSO_Ticket']: duplicate contoso_name value 'C' in rows 0 and 1. contoso_name, the primary name, is used as matchOn (no single-column "
+      + 'text alternate key is filled in every row), so Dataverse could resolve or deduplicate the wrong row. Make contoso_name unique across the sample rows.',
+    unknown('CONTOSO_Ticket', 'Closed', 'contoso_state'),
+    unknown('CONTOSO_Ticket', 'Low,High', 'contoso_level'),
+    "sampleData references unknown entity 'contoso_other'",
+    "sampleData['contoso_other'] must be an array of records",
+    "sampleData references unknown entity 'contoso_none'",
+  ];
+  const warnings = [
+    "globalChoice 'contoso_level': the label 'Low' names BOTH options[0] and options[2] — one string cannot select two values, so a sample record or view filter "
+      + 'using it resolves to options[0]. Rename one if they were meant to be different.',
+    "set minimumPluginVersion to '2.21.0' or newer when using explicit option values, dateTimeBehavior, isSecured, table search/tracking/duplicate-detection "
+      + 'flags or fieldSecurityProfiles — older plugins ignore or reject these fields',
+    "entity contoso_ticket: column contoso_tags: the label 'Red' names BOTH options[0] and options[1] — one string cannot select two values, so a sample record "
+      + 'or view filter using it resolves to options[0]. Rename one if they were meant to be different.',
+  ];
+  for (const validate of [contract.validateAppSpec, contract.validateStockBuildCliPlanCopyInternal]) {
+    for (const profile of ['deploy', 'structural']) assert.deepEqual(findings(validate, malformed(), { profile }), { ok: false, errors, warnings }, `${validate.name} ${profile}`);
+    // A column that is not an object is its own finding, before the rest.
+    const nullColumn = malformed();
+    nullColumn.entities[0].columns.push(null);
+    const r = findings(validate, nullColumn);
+    assert.deepEqual(r.errors, ['entities[0].columns[6] must be an object', ...errors.slice(0, 5), 'entity contoso_ticket: a column is missing schemaName', ...errors.slice(5)], validate.name);
+  }
+  // The token check itself still throws on a column that is not an object, as it always did; resolving does not.
+  assert.throws(() => contract.invalidChoiceSampleTokens({}, { columns: [null] }, { a: 'x' }), TypeError);
+  assert.deepEqual(contract.resolveSampleRecords({ columns: [null] }, [{ a: 'x' }], {}), [{ a: 'x' }]);
+});
+
+test('what a validator or sample helper hands back is the caller\'s own: changing it changes nothing a fresh call answers', () => {
+  const spec = () => ticketSpec([ticketTable('contoso_ticket', [
+    { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open', 'Closed'] },
+    { schemaName: 'contoso_tags', displayName: 'Tags', type: 'MultiChoice', options: ['Red', 'Blue'] },
+  ])], { contoso_ticket: [{ contoso_name: 'A', contoso_state: 'Nope', contoso_tags: 'Red,Blue' }, { contoso_name: 'B', contoso_state: 'Open', contoso_tags: 'Green' }] });
+  for (const validate of [contract.validateAppSpec, contract.validateStockBuildCliPlanCopyInternal]) {
+    const s = spec();
+    const first = findings(validate, s);
+    const again = structuredClone(first);
+    first.errors.length = 0;
+    first.warnings.push('x');
+    assert.deepEqual(findings(validate, s), again, validate.name);
+  }
+  const s = spec();
+  const entity = s.entities[0];
+  const tokens = contract.invalidChoiceSampleTokens(s, entity, s.sampleData.contoso_ticket[0]);
+  assert.deepEqual(tokens, [{ field: 'contoso_state', token: 'Nope' }]);
+  tokens[0].token = 'Open';
+  tokens.push({ field: 'contoso_tags', token: 'Red' });
+  assert.deepEqual(contract.invalidChoiceSampleTokens(s, entity, s.sampleData.contoso_ticket[0]), [{ field: 'contoso_state', token: 'Nope' }]);
+  const resolved = contract.sampleRowsResolved(entity, s.sampleData.contoso_ticket, s);
+  const expected = [{ contoso_name: 'A', contoso_state: 'Nope', contoso_tags: '100000000,100000001' }, { contoso_name: 'B', contoso_state: 100000000, contoso_tags: 'Green' }];
+  assert.deepEqual(resolved, expected);
+  resolved[1].contoso_state = 7;
+  resolved.push({});
+  assert.deepEqual(contract.sampleRowsResolved(entity, s.sampleData.contoso_ticket, s), expected);
+  assert.deepEqual(s.sampleData.contoso_ticket[1], { contoso_name: 'B', contoso_state: 'Open', contoso_tags: 'Green' }, 'the rows as written are not changed');
+});

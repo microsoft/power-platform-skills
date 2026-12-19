@@ -2,8 +2,7 @@
   "description": "The folder data stage-warm starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/data/stage-warm.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "fc866abe0aa4a12703af473c73cf2e6b5c74c42d2649d1d847d1dd4a0cc16497"
   },
   "cwd": "<run>/app",
   "files": [

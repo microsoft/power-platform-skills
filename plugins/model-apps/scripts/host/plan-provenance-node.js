@@ -1,7 +1,7 @@
 'use strict';
 // The Node host of the plan-provenance gate (engine/features/pages/plan-provenance.js): the plan's folder through the `fs` and `path`
 // modules, the page-file gate's Pages-table reader (host/page-file-targets.js) and this process's string collation. The modules and the
-// reader are the ones the command line (scripts/genpage-plan-provenance.js) captured when it was loaded and handed here — so one replaced
+// reader are the ones the command line (scripts/genpage-plan-provenance.js) captured when it was loaded and handed here - so one replaced
 // after start-up is not the one the gate uses, as it never was. Each member looks its method up on the module at the call; the reader is
 // called bare, and a parsed path is handed back as the module made it, so the gate reads its fields as it always read them.
 const engine = require('../../engine/features/pages/plan-provenance.js');

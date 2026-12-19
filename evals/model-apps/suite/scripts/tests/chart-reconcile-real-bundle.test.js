@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
 const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
 const { settledPublications } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
@@ -314,10 +315,10 @@ test('a new chart with a declared title reports the title not stored instead of 
 // The queues are drained through the real bundle's publishArtifact, so the count is PublishXml requests
 // on the wire.
 const publishXmlCount = (srv) => srv.writes.filter((w) => /PublishXml/.test(w.url)).length;
-const failingReadBack = (sdk) => new Proxy(sdk, { get(t, p) {
-  if (p === 'fetchArtifact') return async () => { throw new Error('read failed'); };
+const failingReadBack = (sdk) => new Proxy(sdk, ownFamilies({ get(t, p) {
+  if (p === 'fetchArtifact' || p === FAMILIES) { const failing = async () => { throw new Error('read failed'); }; return p === FAMILIES ? familiesWith(t, { fetchArtifact: failing }) : failing; }
   return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
-} });
+} }));
 
 async function createWithQueues(spec) {
   const srv = createRowTableServer({ tables: { savedqueryvisualizations: 'savedqueryvisualizationid' } });

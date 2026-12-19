@@ -36,7 +36,7 @@ async function bundleSdk(t, { duplicateNames = false } = {}) {
         body = parsed.pathname.includes('/sitemaps(') ? sitemapRow() : { value: [sitemapRow()] };
       } else if (url.includes('/systemforms')) {
         body = { value: [FORM_A, FORM_B].map((formid, index) => ({
-          formid, name: duplicateNames || index === 0 ? 'Summary' : 'Alternate', formactivationstate: 1,
+          formid, name: duplicateNames || index === 0 ? 'Summary' : 'Alternate', formactivationstate: 1, objecttypecode: 'contoso_item',
         })) };
       }
       return { status: 200, headers: { ETag: 'W/"1"' }, body };

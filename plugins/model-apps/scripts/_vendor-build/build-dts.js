@@ -28,14 +28,14 @@ const NO_INPUTS = 18003;
 
 /**
  * The SDK package's tsconfig, parsed with the chain it extends. A tsconfig that does not parse whole is refused: an `extends` that
- * cannot be resolved (TS5083, TS6053: a checkout whose packages are not installed) leaves every inherited option out — among them
+ * cannot be resolved (TS5083, TS6053: a checkout whose packages are not installed) leaves every inherited option out - among them
  * strictNullChecks, which changes the emitted types (`x?: T` loses its `| undefined`) without any other sign.
  * @param host the compiler's ts.sys by default; the plugin's vendored compiler has none, so its test passes one
  * @throws {Error} naming the file and each diagnostic
  */
 function readSdkTsconfig(ts, file, host = ts.sys) {
   const fail = (diagnostics) => new Error(`REFUSING the SDK's tsconfig ${file}: ${diagnostics
-    .map((d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('; ')} — install the checkout's packages, or build with --commit, which writes the chain it extends`);
+    .map((d) => `TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`).join('; ')} \u2014 install the checkout's packages, or build with --commit, which writes the chain it extends`);
   const parsed = ts.getParsedCommandLineOfConfigFile(file, {}, {
     ...host, onUnRecoverableConfigFileDiagnostic: (d) => { throw fail([d]); },
   });

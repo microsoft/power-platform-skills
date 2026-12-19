@@ -247,6 +247,9 @@
   "DATA_FIX_CONCURRENCY_UNSUPPORTED": {
     "message": "The table does not have optimistic concurrency, so a data fix refuses it."
   },
+  "DATA_FIX_HOST_CALLBACK_FAILED": {
+    "message": "The apply issued no further write requests."
+  },
   "DATA_FIX_PLAN_INVALID": {
     "message": "The data fix plan is not valid."
   },
@@ -464,7 +467,7 @@
     "message": "Whether the server copy changed since the local copy was last synced could not be determined when the push was prepared; the push was refused before its write. Prepare it again, or accept the verdict to send it still conditioned on the held version."
   },
   "PUSH_PREPARATION_STALE": {
-    "message": "The local artifact or its version changed after the push was prepared; prepare it again."
+    "message": "The local artifact or its version changed while the push was being prepared or after it was prepared; prepare it again."
   },
   "PUSH_PREPARATION_UNGUARDED": {
     "message": "Preparing this push must store an identity the SDK assigned, and the workspace store has no conditional write (replaceTextIf) to store it without risking a save made meanwhile."
