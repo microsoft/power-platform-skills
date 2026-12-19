@@ -122,6 +122,7 @@ You do not need to call MCP tools directly - this section is here for reference 
 | `connect` | Connects to a specific Canvas App and Power Apps environment |
 | `compile_canvas` | Validates and applies the app's local YAML files through the Power Apps authoring service |
 | `sync_canvas` | Downloads the current app state, overwriting matching local YAML files |
+| `get_create_design_context` | Returns the CREATE design seed, catalog version, and guides without writing files |
 | `list_controls` | Lists controls available for Canvas Apps |
 | `describe_control` | Shows the properties and variants of a control |
 | `list_apis` | Lists connectors available in the current app session |

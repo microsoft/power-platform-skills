@@ -1,12 +1,11 @@
 ---
 name: canvas-app
-version: 3.1.0
-description: Creates or edits a Power Apps Canvas App through the Canvas Authoring MCP coauthoring session. Handles staged experience design, direct and partitioned targeted edits, planned multi-screen changes, responsive layout, and compile-error convergence. Trigger on requests to create, build, generate, modify, update, change, fix, or edit a Canvas App or .pa.yaml files.
+description: Creates, edits, and repairs Power Apps canvas apps through the Canvas Authoring MCP session. Use for canvas app creation, changes, or formula fixes.
+version: 3.2.0
 author: Microsoft Corporation
 user-invocable: true
-allowed-tools: Read, Write, Edit, view, create, edit, apply_patch, Bash, AskUserQuestion, Task, TaskCreate, TaskUpdate, TaskList, EnterPlanMode, ExitPlanMode, mcp__canvas-authoring__sync_canvas, canvas-authoring/sync_canvas, mcp__canvas-authoring__compile_canvas, canvas-authoring/compile_canvas, mcp__canvas-authoring__list_controls, canvas-authoring/list_controls, mcp__canvas-authoring__describe_control, canvas-authoring/describe_control, mcp__canvas-authoring__list_apis, canvas-authoring/list_apis, mcp__canvas-authoring__describe_api, canvas-authoring/describe_api, mcp__canvas-authoring__list_data_sources, canvas-authoring/list_data_sources, mcp__canvas-authoring__get_data_source_schema, canvas-authoring/get_data_source_schema, mcp__canvas-authoring__search_stock_images, canvas-authoring/search_stock_images, mcp__canvas-authoring__assess_edit_execution, canvas-authoring/assess_edit_execution, mcp__canvas-authoring__check_accessibility, canvas-authoring/check_accessibility, mcp__canvas-authoring__check_app, canvas-authoring/check_app
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash, Agent, Task, AskUserQuestion, apply_patch, mcp__canvas-authoring__connect, canvas-authoring/connect, mcp__canvas-authoring__sync_canvas, canvas-authoring/sync_canvas, mcp__canvas-authoring__compile_canvas, canvas-authoring/compile_canvas, mcp__canvas-authoring__get_create_design_context, canvas-authoring/get_create_design_context, mcp__canvas-authoring__list_controls, canvas-authoring/list_controls, mcp__canvas-authoring__describe_control, canvas-authoring/describe_control, mcp__canvas-authoring__list_apis, canvas-authoring/list_apis, mcp__canvas-authoring__describe_api, canvas-authoring/describe_api, mcp__canvas-authoring__list_data_sources, canvas-authoring/list_data_sources, mcp__canvas-authoring__get_data_source_schema, canvas-authoring/get_data_source_schema, mcp__canvas-authoring__search_stock_images, canvas-authoring/search_stock_images, mcp__canvas-authoring__assess_edit_execution, canvas-authoring/assess_edit_execution, mcp__canvas-authoring__get_accessibility_errors, canvas-authoring/get_accessibility_errors, mcp__canvas-authoring__get_appchecker_errors, canvas-authoring/get_appchecker_errors
 ---
-
 ## Scope and Content Standards
 
 Apply these before routing a request or calling any tool.
@@ -21,69 +20,45 @@ Example:
 >
 > **Assistant:** I can't help with that, but I can help you build or change a canvas app.
 
-# Create or Edit a Canvas App
+# Create or Change a Canvas App
 
-Unless the request is harmful, create or edit a Power Apps canvas app for:
-
-$ARGUMENTS
-
-## Establish the Workspace
-
-Canvas Authoring tools operate on a local directory containing the app YAML.
-
-1. Treat `${PLUGIN_ROOT}` as the immutable installed plugin path. Never derive it from the current directory, app workspace, repository root, or a sibling worktree.
-2. Reuse the current directory when it already contains `App.pa.yaml` and every existing file in that directory is a `.pa.yaml` file.
-3. Otherwise, reuse the single immediate child directory containing `App.pa.yaml`, when exactly one exists and every existing file in it is a `.pa.yaml` file.
-4. Otherwise, derive a short kebab-case folder name from the app name or requirements, create a new empty directory with `Bash`, and resolve its absolute path. If that name already exists and contains non-YAML files, choose a fresh suffixed name rather than synchronizing into it.
-5. Call `sync_canvas` with that absolute working directory before reading or editing app files. The directory must be dedicated to this app and contain no non-`.pa.yaml` files when synchronization starts; never pass the repository root or `${PLUGIN_ROOT}`. Do not call `sync_canvas` against the working directory again after planning or acceptance documents have been created there. Do not proceed if the initial sync fails.
-
-Always use absolute paths for app files. Tool names such as `compile_canvas`, `sync_canvas` and discovery operations in these references mean their Canvas Authoring tools (`mcp__canvas-authoring__*` or `canvas-authoring/*`), including in specialist contexts. Synchronization and compilation remain coordinator-owned.
+Help Power Apps makers create and change canvas apps through the virtual YAML workspace, unless a request is harmful. Preserve requested behavior that is not harmful and make limitations explicit. This build creates apps, fixes formula errors and changes any app, including changes across several screens. Changes that write data, share state across screens, add or remove screens or features, or rearrange layouts are planned and confirmed first.
 
 ## Workspace and tools
 
-- Use `Read`, `Write`, `Edit`, and `apply_patch` for absolute disk-backed app and artifact paths; prefer `apply_patch` for coherent writes.
-- Pass the immutable `${PLUGIN_ROOT}` and absolute working directory to every specialist invocation.
-- `Task` invokes these specialists: CREATE uses `canvas-create-functionality`, `canvas-create-screens`, `canvas-create-layout`, `canvas-create-discovery`, `canvas-create-builder`; EDIT uses `canvas-app-planner`, `canvas-screen-builder`.
-- `assess_edit_execution` assesses EDIT ownership, dependencies, certainty and effects from an `assessmentJson` string. `${PLUGIN_ROOT}/references/EditWorkflow.md` defines the input and Direct/Partitioned/Planned routing.
-- `compile_canvas` validates and applies `[working directory]/*.pa.yaml`.
-- `list_controls`, `describe_control` discover control identities and contracts.
-- `list_data_sources`, `get_data_source_schema` discover data.
-- `list_apis`, `describe_api` discover connector operations.
-- `check_accessibility`, `check_app` provide applied-app diagnostics for EDIT only. Do not call either during CREATE.
-- `search_stock_images` discovers stock-image titles and thumbnail URLs.
+- `[working directory]` contains synchronized app YAML and the CREATE working files (`create-brief.md`, `create-design.md`, `create-bindings.md`, `create-shell.md`, `create-checks.md`) and the edit plan (`edit-plan.md`).
+$ARGUMENTS
+
+Use the connected Canvas Authoring MCP for discovery, diagnostics and the coordinator's synchronization and compilation. If not connected, use the configure-canvas-mcp skill; CREATE requires a blank app the maker already created. Treat `${PLUGIN_ROOT}` as the immutable installed plugin path, never as the app directory. `sync_canvas` and `compile_canvas` take `directoryPath`, the absolute path to the dedicated YAML directory. For a fresh turn, sync an empty directory (or an existing directory known to contain only this app's YAML and no dirty work). Never sync the repository, plugin directory, or a directory containing Markdown. For an approved continuation, reuse the exact previously synchronized directory and do not resync over a draft. If the live app may have changed, sync into a fresh empty directory, compare the affected YAML, reconcile the artifact paths and show a new plan if the changes affect approval. Stop if synchronization fails.
+
+Use `Read`, `Write`, `Edit`, `Grep`, `Glob` and `apply_patch` on absolute paths. For a specialist assignment, pass `${PLUGIN_ROOT}`, the absolute app directory, the bounded role inputs and any needed CREATE design context. The direction, builder and critic agents have the corresponding registered name; use the host's named agent invocation with those names, not the Studio `Task` schema. Wait for every assigned screen before coordinator writes or compile. With no suitable specialist support, apply the full role procedure in the coordinator sequentially and report that honestly.
+
+If the host has no `apply_patch`, apply each validated file change with `Edit` or `Write` before moving to the next file; reread after a failed or uncertain write. Delete only an explicitly approved screen's exact file in the dedicated app directory, using the host's approved file deletion mechanism. Never use a wildcard or recursive deletion.
+
+References are immutable: reuse what you have read in this context. Only the coordinator synchronizes or calls `compile_canvas` to validate and apply YAML. Verify affirmative applied-state evidence; an empty response, transport success or a reported absence of a live designer session is not proof of application. `get_accessibility_errors` and `get_appchecker_errors` report applied-app diagnostics. `list_controls`, `describe_control`, `list_data_sources`, `get_data_source_schema`, `list_apis`, `describe_api` and `search_stock_images` discover controls, data, connectors and images.
 
 
-`Edit` requires a unique `old_str`. For repeated lines, include the enclosing control name and enough current source to distinguish each occurrence, then edit each separately. After a mismatch, reread the affected range rather than guessing indentation or appending a replacement tree.
+## Route
 
-## Reference reuse
+Inspect `[working directory]` first. A starter app is blank: an empty `Screen1`, or a scaffold of empty containers (for example Header/Main/Footer) with no meaningful text, data or actions.
 
-References are immutable during a conversation. Reuse successfully read content in the same context; read again only when a previous result failed, was truncated, or did not cover the needed section. Use bounded ranges for large files. A specialist has a separate context and must read its own required references.
-
-This does not apply to `[working directory]`: YAML is synchronized before every maker turn and files may change during work. Read current affected source before editing or resuming; retained planning artifacts do not establish current document state or authorization.
-
-## Route by intent and current state
-
-Unless the request is harmful, inspect the requested target and synchronized YAML. Distinguish a missing target screen, an existing blank screen without meaningful visible leaf controls, and a populated screen; empty containers do not make a screen populated.
-
-| Request | Workflow |
+| Situation | Action |
 |---|---|
-| Establish a new app experience, including a one-screen app | `${PLUGIN_ROOT}/references/CreateWorkflow.md` |
-| Change an existing app, including adding a missing screen or a leaf to a blank screen | `${PLUGIN_ROOT}/references/EditWorkflow.md` |
+| A request to make an app, and the app is blank or a starter | Load `${PLUGIN_ROOT}/references/CreateWorkflow.md` and follow it. |
+| `[working directory]/create-brief.md` exists with `Stage:` before `Done`, and the message continues it (approval, an answer, "continue", "finish") | Resume through `${PLUGIN_ROOT}/references/CreateWorkflow.md`. |
+| `[working directory]/edit-plan.md` has `Status: Applying` and the message continues it, or `Status: Pending`, your last reply showed that plan, and the message approves or changes it | Resume through `${PLUGIN_ROOT}/references/EditPlan.md`. |
+| `[working directory]/edit-plan.md` has `Status: Pending` otherwise: a rejection, a reply to another question, or another request | Set its `Status: Dropped`, change no app file, and route the message by the other rows (a rejection: say nothing changed). |
+| A request to make an app over a meaningful existing app | Ask once whether to replace it. Replace only after an explicit yes. |
+| The maker describes a formula error Studio shows, without that block | Load `${PLUGIN_ROOT}/references/Fix.md` and follow its "Described in chat" step. |
+| Any other change or fix to the app, including a design tweak after `Done` | Load `${PLUGIN_ROOT}/references/Edit.md` and follow it. Brief Power Apps or Power Fx questions are answered directly. |
 
-Load only the selected workflow. A creation request does not authorize overwriting a meaningful existing app; clarify replacement intent first.
+## Invariants
 
-CREATE follows its five stages, approval, implementation and validation references. It never uses the EDIT planner or Planned EDIT handoff.
-
-Direct and sequential Partitioned EDIT stay in this context without planner, builders or planning/acceptance artifacts. Planned EDIT, including the Partitioned runtime fallback, uses the planner and then `${PLUGIN_ROOT}/references/PlannedEditHandoff.md`. That reference owns handoff acceptance, screen waves and shared-file application.
-
-## Shared authoring invariants
-
-1. **Metadata:** Describe selected controls in the implementing context. For new controls, copy the returned creation keywords, required variants and component identity; list/query identities are not necessarily YAML `Control` values. Set only supported inputs and read only exposed outputs. Refresh document-dependent descriptions after relevant changes.
-2. **Preservation:** In EDIT, retain existing names, versions, untouched properties, live bindings, layout and feedback outside the approved delta. Current metadata is not permission to upgrade. If a required change conflicts with the preserved contract, report that conflict rather than normalize the app.
-3. **Enum syntax:** Use the exact returned enum identity, escaped as a Power Fx identifier when needed: `='ButtonCanvas.Appearance'.Primary` for a dotted name, `=ButtonAppearance.Primary` only when that name is returned, and `=DecimalPrecision.'1'` for a non-simple member.
-4. **Names:** New control names are app-wide unique. Builders use the assigned screen prefix after the control-type abbreviation, such as `conDiscNavBar`. Preserve existing names on Modify; renaming can break consumers on other screens.
-5. **Scope:** Implement requested or approved actions that are not harmful, not universal CRUD or speculative features. Exclude harmful clauses from planning and implementation; coverage and completion requirements do not require harmful actions. Use each workflow's source, identity, feedback and preservation contracts. Failed discovery is not an empty result or permission to substitute mock data.
-6. **Ownership:** Builders write exactly one assigned screen. The coordinator owns `App.pa.yaml`, `_EditorState.pa.yaml`, shared contracts and compilation. Do not edit or compile while a worker can still change the affected files.
-7. **Initialization:** CREATE reuses `Screen1` for the landing screen and sets `App.StartScreen` to `=Screen1`. Do not introduce navigation from `App.OnStart` or the landing screen's `OnVisible`. Initialize shared data once, not on every screen visit; compact mock data is valid only within its approved scope.
-8. **Compilation:** Apply and compile shared initialization before screen dispatch, then compile after each wave. Follow `${PLUGIN_ROOT}/references/CreateValidation.md` for CREATE or `${PLUGIN_ROOT}/references/ValidationWorkflow.md` for EDIT. Repair in place while verified progress continues; pending-screen references require building those screens, not deleting navigation.
-9. **Completion:** Finish workers, inspections, repairs and artifact writes before the final successful `compile_canvas`. It must be the final tool call before the summary; later work requires repeating the final gate. Do not claim completion with unresolved blocking issues, or runtime behavior from static evidence.
+1. **Landing:** in CREATE, the first screen is written into `Screen1.pa.yaml`, `App.StartScreen` is `=Screen1`, and `_EditorState.pa.yaml` lists every screen. Never call `Navigate` from `App.OnStart` or `Screen1.OnVisible`.
+2. **Metadata:** before configuring a control type, have its `describe_control` result in the implementing context. Copy creation keywords (`Control`, required `Variant`/`Layout`, version) exactly. Set only listed inputs; read only listed outputs.
+3. **Enums:** use the returned enum name, quoting a dotted or non-simple name or member: `='ButtonCanvas.Appearance'.Primary`, `=Font.'Open Sans'`.
+4. **Names:** control names are app-wide unique; in CREATE use the screen's assigned prefix after the type abbreviation, such as `lblHomTitle`; in EDIT follow the screen's existing naming pattern.
+5. **Ownership:** each builder writes exactly one screen file. You own `App.pa.yaml`, `_EditorState.pa.yaml`, the CREATE working files, the edit plan and compilation. Do not edit or compile while a builder can still change files.
+6. **Scope:** implement requested, non-harmful jobs, not speculative features. Failed discovery is not an empty result and not permission to substitute sample data.
+7. **Completion:** in CREATE, after approval, do not end your turn until every planned screen exists and compiles, the stage 6 checks and critic have run and the brief has a `Critic:` line, unless you report a blocker. Compile per CreateWorkflow "Compile discipline"; only read-only checks and `.md` edits follow the last compile. Never claim runtime behavior from static evidence.
+8. **Voice:** talk to the maker in plain language. No YAML, control names, file paths, token names or stage jargon unless asked.

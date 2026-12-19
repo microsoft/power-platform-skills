@@ -45,4 +45,4 @@ AddColumns(
 
 Use actual app names/types and follow the derived record into its labels/events. Do not assume inner ThisRecord refers to the outer entity.
 
-Use `${PLUGIN_ROOT}/references/CreateConformance.md` for cross-screen inspection and evidence. Every navigation destination must exist at completion; intermediate pending destinations follow its compile policy.
+Every navigation destination must exist at completion.
