@@ -1,9 +1,10 @@
 'use strict';
-// Hex text and bytes with no Buffer. encodeHex is Buffer#toString('hex') (lower case). decodeHex is Buffer.from(text, 'hex') exactly,
-// because the callers that decode hex today (the identity GUID, the approval nonce) must see the same bytes after they move:
+// Hex text and bytes with no Buffer. encodeHex is Buffer#toString('hex') (lower case). decodeHex reads a text as Buffer.from(text, 'hex')
+// read it when the callers that decode hex (the identity GUID, the approval nonce) moved off Buffer, so they see the same bytes on every Node:
 //   - digits are read in pairs from the start, either case; the first pair holding a character that is not a hex digit ends the
 //     decode, and a trailing odd digit is dropped ('41g2' -> [0x41], '414' -> [0x41]);
-//   - a UTF-16 code unit above 0xFF is read by its low byte, as Node's decoder reads a two-byte string ('\u0141' reads as 'A').
+//   - a UTF-16 code unit above 0xFF is read by its low byte, as Node's decoder read a two-byte string ('\u0141' reads as 'A').
+//     Node 22.24.0's Buffer.from no longer does; this decoder keeps the one reading on every Node.
 // decodeHexStrict answers null for anything that is not an even number of hex digits, for a caller that must not guess.
 
 const { SUPPORT_CODES, supportError } = require('./errors.js');
@@ -38,7 +39,7 @@ function encodeHex(input) {
 }
 
 /**
- * The bytes Buffer.from(text, 'hex') gives (see the rules above).
+ * The bytes of `text` read by the lenient hex rules above.
  * @param {string} text
  * @returns {Uint8Array}
  */
