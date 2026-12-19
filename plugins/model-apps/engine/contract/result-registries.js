@@ -1,6 +1,6 @@
 'use strict';
 // The closed lists an operation's result may draw an *engine* text field from (engine/contract/result-schema.js). Each is the real set of
-// values the producers emit — not a pattern: under safe diagnostics a value that is not a member is a broken contract, and the run
+// values the producers emit - not a pattern: under safe diagnostics a value that is not a member is a broken contract, and the run
 // answers the fixed failure envelope rather than hand the value on or quietly call it 'other'.
 //
 // The lists are kept here, beside the engine, because the producers still live in scripts/lib. scripts/tests/result-registries.test.js

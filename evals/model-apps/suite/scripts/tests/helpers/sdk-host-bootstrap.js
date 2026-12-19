@@ -9,7 +9,7 @@ const path = require('node:path');
 const nodeCrypto = require('node:crypto');
 
 const VENDOR = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor');
-const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
+const CORE = path.join(VENDOR, 'cds-maker-sdk.core.cjs');
 const PROVENANCE = path.join(VENDOR, 'cds-maker-sdk.provenance.json');
 
 // A scheduler the test owns, for the bootstrap's timers: no native timer is ever made, so nothing the SDK schedules fires
@@ -43,23 +43,16 @@ function createManualScheduler() {
   };
 }
 
-// The host bootstrap, written from the SDK's hosting notes and nothing else: its three LOAD obligations (`window`,
-// `process`, `setTimeout`) and what it says to install before use (timers that hand back integer handles, as an embedded
-// engine's bridge does, Web Crypto, `URL`). V8 itself supplies `console` and the ECMAScript built-ins; there is no
-// `require` beyond the CommonJS wiring the bare-context helper gives the one loaded file, which refuses every request.
+// The host bootstrap, written from the SDK's hosting notes and nothing else: what it needs at LOAD (`process`, `setTimeout`) and
+// what it says to install before use (timers that hand back integer handles, as an embedded engine's bridge does, Web Crypto,
+// `URL`). No `window`, `self`, `navigator` or `document`: the vendor build applies the SDK's own hosting steps, so the core
+// loads without a page's globals. V8 itself supplies `console` and the ECMAScript built-ins; there is no `require` beyond the
+// CommonJS wiring the bare-context helper gives the one loaded file, which refuses every request.
 // `scheduler` (createManualScheduler) replaces Node's timers; without one, the timers are Node's, and a handle is forgotten
 // once its timer fires (the map would otherwise keep every fired timer for the life of the context).
 function hostBootstrap({ scheduler = null } = {}) {
   let next = 1;
   const timers = new Map();
-  const window = {
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    location: { href: 'https://host.local/', origin: 'https://host.local', search: '', pathname: '/' },
-    requestAnimationFrame: () => 0,
-    cancelAnimationFrame: () => undefined,
-    navigator: { language: 'en-US', userAgent: 'bare-host' },
-  };
   const nativeTimers = {
     setTimeout: (fn, ms, ...args) => {
       const id = next++;
@@ -69,8 +62,6 @@ function hostBootstrap({ scheduler = null } = {}) {
     clearTimeout: (id) => { clearTimeout(timers.get(id)); timers.delete(id); },
   };
   return {
-    window,
-    navigator: window.navigator,
     process: { env: {} },
     setTimeout: scheduler ? (fn, ms, ...args) => scheduler.setTimeout(fn, ms, ...args) : nativeTimers.setTimeout,
     clearTimeout: scheduler ? (id) => scheduler.clearTimeout(id) : nativeTimers.clearTimeout,
@@ -83,20 +74,20 @@ function hostBootstrap({ scheduler = null } = {}) {
   };
 }
 
-// cds-maker-sdk.provenance.json hashes each vendored file with CRLF folded to LF, so a Windows checkout (core.autocrlf) and a Linux
-// one record the same value.
+// cds-maker-sdk.provenance.json hashes each vendored SDK file by its raw bytes: the files are `-text` in vendor/.gitattributes, so every
+// checkout has the same bytes, and a line-ending conversion is a different file (build-sdk.js fileRecord).
 function provenanceRecord(file) {
-  const normalised = Buffer.from(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
-  return { sha256: nodeCrypto.createHash('sha256').update(normalised).digest('hex'), bytes: normalised.length };
+  const bytes = fs.readFileSync(file);
+  return { sha256: nodeCrypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
 }
 
 // Read the core and refuse it unless it is byte-for-byte the file cds-maker-sdk.provenance.json pins. Returns the text that was
 // hashed, so the caller evaluates exactly the bytes that were checked (not a second read of the file).
 // `core` and `provenance` are overridable only so a test can show a tampered copy is refused.
 function readVerifiedCore({ core = CORE, provenance = PROVENANCE } = {}) {
-  const pinned = JSON.parse(fs.readFileSync(provenance, 'utf8')).files['cds-maker-sdk.v2.core.cjs'];
-  const text = fs.readFileSync(core, 'utf8').replace(/\r\n/g, '\n');
-  const bytes = Buffer.from(text, 'utf8');
+  const pinned = JSON.parse(fs.readFileSync(provenance, 'utf8')).files['cds-maker-sdk.core.cjs'];
+  const bytes = fs.readFileSync(core);
+  const text = bytes.toString('utf8');
   const actual = { sha256: nodeCrypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   if (!pinned || actual.sha256 !== pinned.sha256 || actual.bytes !== pinned.bytes) {
     throw new Error(`the vendored SDK core does not match cds-maker-sdk.provenance.json: pinned ${JSON.stringify(pinned)}, found ${JSON.stringify(actual)}`);

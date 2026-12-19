@@ -118,6 +118,7 @@ const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filte
 const { createMetadataStore } = require('./fake-lifecycle-metadata.js');
 const { withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');
 const { FakeGenPageServer, API: PAGE_API, sqlGuidOrder } = require('./fake-genpage-server.js');
+const { declareRoutes, firstResource } = require('./fake-routes.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const GUID_TEXT = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -193,6 +194,19 @@ const CONFIGURATION_TABLES = {
   duplicaterulecondition: { set: 'duplicateruleconditions', id: 'duplicateruleconditionid', name: null, otc: 4416 },
 };
 const PAGE_PATH = /^\/(uxagentprojects|uxagentprojectfiles|agentconversationmessages)\b/;
+// The first resources this org answers (helpers/fake-routes.js), checked before any route pattern: its actions and functions, the
+// metadata sets (fake-lifecycle-metadata.js `handle`), `$batch`, and the entity set of every table it models: the system tables above
+// and the two whose definitions alone it holds. A table a run creates is served as its state now holds it (`held`, per request). Any
+// other first resource is refused as unmodelled (501, recorded in `unexpected`, with the row fallback's message), whatever a pattern below
+// would match.
+// `privilegeobjecttypecodeses` is declared UNSERVED: it is answered 404, as a live environment answers it (see `dispatch`).
+const ROUTES = declareRoutes({
+  served: ['WhoAmI', 'RetrieveProvisionedLanguages', 'RetrieveAvailableLanguages', 'PublishXml', 'PublishAllXml', 'AddSolutionComponent', 'AddAppComponents',
+    'RemoveAppComponents', 'InsertStatusValue', 'InsertOptionValue', 'SaveSettingValue', 'RetrieveSetting', '$batch',
+    'CreateCustomerRelationships', 'EntityDefinitions', 'RelationshipDefinitions', 'GlobalOptionSetDefinitions',
+    ...[SYSTEM_TABLES, FIELD_SECURITY_TABLES, CONFIGURATION_TABLES].flatMap((tables) => Object.values(tables).map((t) => t.set)), 'fileattachments', 'imagedescriptors'],
+  unserved: ['privilegeobjecttypecodeses'],
+});
 
 // THE READ CONTRACT of the record half: the columns a read may name, per system table, EXPLICITLY — `fields` the platform always fills
 // (the fake fills them too, and a row without one is the fake's own modelling gap, refused loudly), `nullable` the ones a row may leave
@@ -221,8 +235,8 @@ const RECORD_SCHEMA = {
   roleprivileges: { fields: ['roleprivilegeid', 'roleid', 'privilegeid', 'privilegedepthmask', ...AUDIT], nullable: [] },
   privilege: { fields: ['privilegeid', 'name', 'accessright', 'canbebasic', 'canbelocal', 'canbedeep', 'canbeglobal', ...AUDIT], nullable: [] },
   businessunit: { fields: ['businessunitid', 'name', ...AUDIT], nullable: ['_parentbusinessunitid_value'], lookups: { parentbusinessunitid: 'businessunits' } },
-  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' } },
-  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' } },
+  systemuser: { fields: ['systemuserid', 'fullname', 'domainname', '_businessunitid_value', ...AUDIT], nullable: [], lookups: { businessunitid: 'businessunits' }, navigations: { systemuserroles_association: 'roles' } },
+  team: { fields: ['teamid', 'name', ...AUDIT], nullable: ['_businessunitid_value'], lookups: { businessunitid: 'businessunits' }, navigations: { teamroles_association: 'roles' } },
   organization: { fields: ['organizationid', 'name', 'languagecode', ...AUDIT], nullable: [] },
   settingdefinition: { fields: ['settingdefinitionid', 'uniquename', 'displayname', 'datatype', 'defaultvalue', 'isoverridable', 'overridablelevel', ...AUDIT], nullable: [] },
   appsetting: { fields: ['appsettingid', '_parentappmoduleid_value', '_settingdefinitionid_value', 'value', 'componentstate', ...AUDIT], nullable: ['uniquename'], lookups: { parentappmoduleid: 'appmodules', settingdefinitionid: 'settingdefinitions' } },
@@ -808,6 +822,10 @@ function createLifecycleOrg(options = {}) {
       if (data.statuscode === undefined) data.statuscode = 1;
     }
     const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
+    // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
+    // flow needs that table's privileges. See: https://learn.microsoft.com/en-us/power-automate/business-process-flows-code
+    if (set === 'workflows' && options.processFlowTables && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     // A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1: right after the POST
     // both reads answered one token), its captions blank in the modelled window unless a test asks for none (see the header). The
     // create's version is the published one; no second version is taken, so every token after it reads as before.
@@ -930,6 +948,13 @@ function createLifecycleOrg(options = {}) {
     table.PrimaryIdAttribute = info.id;
     if (!info.name) table.PrimaryNameAttribute = null;
     for (const a of table.Attributes.values()) a.IsCustomAttribute = false;
+    metadata.tables.set(logical, table);
+    recordPrivileges(table);
+  }
+  function processFlowTable(logical) {
+    if (metadata.tables.has(logical)) return;
+    const table = metadata.makeTable({ SchemaName: logical, EntitySetName: `${logical}s`, ObjectTypeCode: 10000 + metadata.tables.size, OwnershipType: 'OrganizationOwned', DisplayName: logical, DisplayCollectionName: logical, Attributes: [] });
+    table.IsBPFEntity = true;
     metadata.tables.set(logical, table);
     recordPrivileges(table);
   }
@@ -1062,9 +1087,19 @@ function createLifecycleOrg(options = {}) {
   async function dispatch(method, where, body, headers) {
     const p = pathOf(where);
     const query = queryOf(where);
+    const held = new Set([...metadata.tables.values()].filter((t) => t.IsCustomEntity === true).map((t) => t.EntitySetName));
+    // Refused with the message the row fallback (`records`) gives a set no table has, so an undeclared name is reported as before.
+    if (!ROUTES.admits(p, held)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${firstResource(p)}`);
     if (PAGE_PATH.test(p)) return pageRequest(method, where, body, headers);
     const meta = metadata.handle(method, p, query, body, headers, API);
     if (meta) return meta.status === 204 ? noContent(meta.headers) : json(meta.status, meta.body, meta.headers);
+    // `privilegeobjecttypecodeses` is not an entity set the platform serves: a live environment answers it as below. It is answered
+    // here explicitly, so a build that still asks for it sees what a live one sees, while any OTHER unmodelled set keeps this fake's
+    // 501 (below), which says "not modelled" rather than "absent". Which tables a privilege applies to is read from the tables' own
+    // `Privileges` (GET EntityDefinitions?$select=LogicalName,Privileges, served by fake-lifecycle-metadata.js).
+    if (method === 'GET' && p === '/privilegeobjecttypecodeses') {
+      return json(404, { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } });
+    }
     const action = await actions(method, p, query, body, headers, where);
     if (action) return action;
     return records(method, p, query, body, headers);
@@ -1721,8 +1756,10 @@ function createLifecycleOrg(options = {}) {
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
     seedRow: (set, data, { published = false } = {}) => clone(insertRow(set, data, { published }).data),
     seedComponent: (solutionName, component) => addComponentByName(solutionName, component),
+    // The table the platform makes when it activates a business process flow (see `processFlowTables`), for a flow a test seeds as a row.
+    seedProcessFlowTable: (logical) => processFlowTable(String(logical).toLowerCase()),
     pageReads,
   };
 }
 
-module.exports = { createLifecycleOrg, SYSTEM_TABLES, IDS };
+module.exports = { createLifecycleOrg, SYSTEM_TABLES, RECORD_SCHEMA, IDS, ROUTES };

@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, publishesOf, diffContents, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, publishesOf, diffContents, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { specs: { appSpec: representativeAppSpec } } = require('./fixtures/route-oracle/build/scenarios.js');
 
 const spec = kitchenSinkSpec();
@@ -344,7 +344,8 @@ test('lifecycle scenarios: verify reads a table\'s status reasons and alternate 
 test('lifecycle scenarios: a rebuild without --publish skips the bulk publishes, and leaves the rest unpublished', async () => {
   const { org, harness, seedContents } = await built();
   const held = org.inventory();
-  const rebuild = clean(await harness.measure(() => harness.build(spec, { publish: false })), 'the rebuild without --publish');
+  // A rebuild creates no table, so its grants need the maker's approval (KITCHEN_SINK_GRANT_KEYS).
+  const rebuild = clean(await harness.measure(() => harness.build(spec, { publish: false, authorize: KITCHEN_SINK_GRANT_KEYS })), 'the rebuild without --publish');
   assert.equal(rebuild.value.result.ok, true, JSON.stringify(rebuild.value.result.errors));
   assert.deepEqual(org.inventory(), held);
   assert.deepEqual(diffContents(seedContents, org.contents(), { added: false }), [], 'nothing the environment had before the build was touched, or published');

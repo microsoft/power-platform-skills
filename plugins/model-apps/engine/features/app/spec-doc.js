@@ -3,8 +3,8 @@
 // keeps alongside the app afterwards.
 //
 // WHY this is a script and not a prose instruction: `model-app-plan.md` used to be written freehand
-// ("write a short human-readable summary… include: tables, relationships, artifact COUNTS"). Testers
-// reported the result was an abbreviated plan with no durable, reviewable detail — and a freehand doc
+// ("write a short human-readable summary... include: tables, relationships, artifact COUNTS"). Testers
+// reported the result was an abbreviated plan with no durable, reviewable detail - and a freehand doc
 // drifts from the spec the moment either changes. Rendering it from `app-spec.json` makes the document
 // (a) complete, (b) always in sync, and (c) regenerable at any time:
 //     node scripts/write-app-spec-doc.js --spec @<dir>/app-spec.json
@@ -20,16 +20,16 @@ const { labelText, lookupLabelFor } = require('../../contract/app-spec.js');
 const { appAccessCondition, appAccessModel, rolesOfPersonas, roleGrantRefusals, uncoveredTables, uncoveredTablesCallout } = require('../../contract/app-access.js');
 
 // Every collection read below goes through these. The renderer runs against WORK-IN-PROGRESS specs
-// during authoring — a half-typed `jobs: "x"`, a null entry left by an edit, a `dataSources` written
-// as a bare string — and a crash here kills the authoring flow. Shape errors are validateAppSpec's
+// during authoring - a half-typed `jobs: "x"`, a null entry left by an edit, a `dataSources` written
+// as a bare string - and a crash here kills the authoring flow. Shape errors are validateAppSpec's
 // job to report; this module's job is to render whatever it is given without throwing.
 const arr = (v) => (Array.isArray(v) ? v : []);
 const objs = (v) => arr(v).filter((x) => x && typeof x === 'object' && !Array.isArray(x));
 
 // Table cells: a spec string (app description, job name, page purpose) may contain a `|` or a line
-// break, either of which silently breaks a Markdown table row. Flatten and escape for cells only —
+// break, either of which silently breaks a Markdown table row. Flatten and escape for cells only -
 // prose lines elsewhere keep their original text.
-function cell(value, fallback = '—') {
+function cell(value, fallback = '\u2014') {
   const s = String(value == null ? '' : value).replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
   return s || fallback;
 }
@@ -53,14 +53,14 @@ function gridPlacement(sg) {
 
 function overview(spec) {
   const app = spec.app || {};
-  const out = [`# ${text(app.name, 'Model-driven app')} — design`, ''];
+  const out = [`# ${text(app.name, 'Model-driven app')} \u2014 design`, ''];
   if (app.description) out.push(text(app.description), '');
   // #583: the routing description is reviewed beside the tile text, since the two now say different
-  // things — the tile stays short, and the routing text says who the app is for and what it leaves out.
+  // things - the tile stays short, and the routing text says who the app is for and what it leaves out.
   if (app.aiDescription) out.push(`**Routing description:** ${text(app.aiDescription)}`, '');
   out.push(
     'Generated from `app-spec.json` by `scripts/write-app-spec-doc.js`. **Regenerate rather than',
-    'hand-edit** — `app-spec.json` is the source of truth, so a manual edit here is lost on the next',
+    'hand-edit** \u2014 `app-spec.json` is the source of truth, so a manual edit here is lost on the next',
     'run and silently disagrees with what actually builds.',
     ''
   );
@@ -85,7 +85,7 @@ function environment(spec, opts) {
 
 // Personas -> jobs-to-be-done. This section leads the document on purpose: the jobs are what the app
 // EXISTS to do, so a reviewer should read them before the tables. Testers found that enumerating jobs
-// explicitly is what makes the design complete — without it, surfaces get missed.
+// explicitly is what makes the design complete - without it, surfaces get missed.
 function jobsSection(spec) {
   const personas = objs(spec.personas);
   const out = ['## Jobs to be done', ''];
@@ -93,8 +93,8 @@ function jobsSection(spec) {
     // All the spec can say here is what it does NOT author: who can open the app is decided by the roles associated with it, and a spec with no
     // personas[] leaves those as they are (the Security section says what that means, and what the environment holds when it was read).
     out.push(
-      '> ⚠ No `personas[]` were captured, so this app has no recorded jobs-to-be-done and this spec authors no security role.',
-      '> That does not say who can open the app — see **Security**. Capture who uses the app and what each of them needs',
+      '> \u26a0 No `personas[]` were captured, so this app has no recorded jobs-to-be-done and this spec authors no security role.',
+      '> That does not say who can open the app \u2014 see **Security**. Capture who uses the app and what each of them needs',
       '> to get done, then regenerate this document.',
       ''
     );
@@ -104,7 +104,7 @@ function jobsSection(spec) {
   for (const p of personas) {
     for (const j of objs(p.jobs)) {
       const covering = arr(j.surfaces).map((s) => cell(s)).join(', ');
-      out.push(`| ${cell(p.persona)} | ${cell(j.name)}${j.description ? ` — ${cell(j.description, '')}` : ''} | ${covering || '_not mapped_'} |`);
+      out.push(`| ${cell(p.persona)} | ${cell(j.name)}${j.description ? ` \u2014 ${cell(j.description, '')}` : ''} | ${covering || '_not mapped_'} |`);
     }
   }
   out.push('');
@@ -117,14 +117,14 @@ function jobsSection(spec) {
   if (excluded.length) {
     out.push('**Deliberately out of scope**', '');
     for (const e of excluded) {
-      for (const x of e.items) out.push(`- ${cell(e.persona)} — ${cell(x)}`);
+      for (const x of e.items) out.push(`- ${cell(e.persona)} \u2014 ${cell(x)}`);
     }
     out.push('');
   }
-  const unmapped = personas.flatMap((p) => objs(p.jobs).filter((j) => !arr(j.surfaces).length).map((j) => `${p.persona} → ${j.name}`));
+  const unmapped = personas.flatMap((p) => objs(p.jobs).filter((j) => !arr(j.surfaces).length).map((j) => `${p.persona} \u2192 ${j.name}`));
   if (unmapped.length) {
     out.push(
-      `> ⚠ ${unmapped.length} job(s) are not mapped to a surface, so nothing in this app demonstrably`,
+      `> \u26a0 ${unmapped.length} job(s) are not mapped to a surface, so nothing in this app demonstrably`,
       '> lets that persona do the job. Either add the surface, or record which existing one covers it.',
       ''
     );
@@ -137,13 +137,13 @@ function dataModel(spec) {
   const entities = objs(spec.entities);
   if (!entities.length) { out.push('_No tables._', ''); return out; }
   for (const e of entities) {
-    const reused = e.existing ? ' _(existing table — reused, not created)_' : '';
+    const reused = e.existing ? ' _(existing table \u2014 reused, not created)_' : '';
     out.push(`### ${text(labelText(e.displayName, spec && spec.languageCode), e.schemaName)} \`${lc(e.schemaName)}\`${reused}`, '');
     if (e.description) out.push(text(e.description), '');
-    // The nav icon is something the user APPROVES, and at plan time the SVG may not exist yet — so
+    // The nav icon is something the user APPROVES, and at plan time the SVG may not exist yet - so
     // show what the glyph will DEPICT, not the web-resource name (which tells a reviewer nothing).
     if (e.iconDescription || e.vectorIcon || e.icon) {
-      const depicts = e.iconDescription ? text(e.iconDescription) : '_no description — the user cannot approve an icon they cannot picture_';
+      const depicts = e.iconDescription ? text(e.iconDescription) : '_no description \u2014 the user cannot approve an icon they cannot picture_';
       out.push(`**Nav icon:** ${depicts}`, '');
     }
     out.push('| Column | Type | Notes |', '|---|---|---|');
@@ -154,11 +154,11 @@ function dataModel(spec) {
       if (c.required === true) notes.push('required');
       else if (c.required === 'recommended') notes.push('recommended');
       // `o.label` is the legacy object-option shape. A LOCALIZED option is also an object but has no
-      // `label` key, so the legacy branch rendered every one as an empty cell — resolve through
+      // `label` key, so the legacy branch rendered every one as an empty cell - resolve through
       // labelText first and only then fall back.
       if (c.options) notes.push(`choices: ${arr(c.options).map((o) => cell(labelText(o, spec && spec.languageCode) || (o && typeof o === 'object' ? o.label : o))).join(', ')}`);
       if (c.globalChoice) notes.push(`global choice \`${cell(c.globalChoice)}\``);
-      out.push(`| ${cell(labelText(c.displayName, spec && spec.languageCode) || c.schemaName)} | ${cell(c.type, 'Text')} | ${notes.join('; ') || '—'} |`);
+      out.push(`| ${cell(labelText(c.displayName, spec && spec.languageCode) || c.schemaName)} | ${cell(c.type, 'Text')} | ${notes.join('; ') || '\u2014'} |`);
     }
     out.push('');
     if (e.hasNotes) out.push('Notes/timeline enabled.', '');
@@ -166,10 +166,10 @@ function dataModel(spec) {
   const rels = objs(spec.relationships);
   if (rels.length) {
     // `Label` is what the lookup column (and its form field) is called: the author's lookup.displayName, else
-    // the parent table's name — see lookupLabelFor — so the plan reads "Project", not a logical name.
+    // the parent table's name - see lookupLabelFor - so the plan reads "Project", not a logical name.
     out.push('### Relationships', '', '| Kind | From | To | Lookup | Label |', '|---|---|---|---|---|');
     for (const r of rels) {
-      if (r.type === 'ManyToMany') out.push(`| N:N | ${cell(lc(r.entity1))} | ${cell(lc(r.entity2))} | — | — |`);
+      if (r.type === 'ManyToMany') out.push(`| N:N | ${cell(lc(r.entity1))} | ${cell(lc(r.entity2))} | \u2014 | \u2014 |`);
       else out.push(`| 1:N | ${cell(lc(r.referenced))} | ${cell(lc(r.referencing))} | ${cell(r.lookup && r.lookup.schemaName)} | ${cell(labelText(lookupLabelFor(spec, r).label, spec && spec.languageCode))} |`);
     }
     out.push('');
@@ -177,7 +177,7 @@ function dataModel(spec) {
   return out;
 }
 
-// Every user-facing surface, grouped by kind, so a reviewer can see what the app actually presents —
+// Every user-facing surface, grouped by kind, so a reviewer can see what the app actually presents -
 // and, critically, whether generative pages were considered at all (the genpage-first policy makes
 // them the default for any non-record surface, and testers found they were being skipped silently).
 function surfaces(spec) {
@@ -191,8 +191,8 @@ function surfaces(spec) {
   out.push('### Generative pages', '');
   if (!pages.length) {
     out.push(
-      '> ⚠ No generative pages. Per the genpage-first policy, any non-record surface — an overview or',
-      '> landing page, a dashboard, an analytics view, a guided/wizard flow — should be a generative',
+      '> \u26a0 No generative pages. Per the genpage-first policy, any non-record surface \u2014 an overview or',
+      '> landing page, a dashboard, an analytics view, a guided/wizard flow \u2014 should be a generative',
       "> page rather than a classic dashboard. If this app genuinely has only record CRUD, that's",
       '> fine; otherwise a surface is missing.',
       ''
@@ -202,7 +202,7 @@ function surfaces(spec) {
     for (const p of pages) {
       const state = p.source && p.source.kind === 'tsx' ? `built (\`${cell(p.source.codeFile)}\`)` : 'intent (code not yet generated)';
       const nav = objs(p.navigatesTo).map((n) => cell(n.targetKey)).join(', ');
-      out.push(`| ${cell(p.name)} | \`${cell(p.key)}\` | ${cell(p.purpose)} | ${cell(arr(p.dataSources).map(lc).join(', '))} | ${nav || '—'} | ${state} |`);
+      out.push(`| ${cell(p.name)} | \`${cell(p.key)}\` | ${cell(p.purpose)} | ${cell(arr(p.dataSources).map(lc).join(', '))} | ${nav || '\u2014'} | ${state} |`);
     }
     out.push('');
   }
@@ -213,15 +213,15 @@ function surfaces(spec) {
     out.push('| Form | Table | Type | Layout | Sub-grids |', '|---|---|---|---|---|');
     for (const f of forms) {
       const sg = objs(f.subgrids).map((s) => { const where = gridPlacement(s); return `${cell(lc(s.childEntity))}${where ? ` (${cell(where)})` : ''}`; }).join(', ');
-      // `formType` is the canonical field (Main / QuickCreate / QuickView), defaulting to Main —
+      // `formType` is the canonical field (Main / QuickCreate / QuickView), defaulting to Main -
       // NOT `type`. Reading the wrong one rendered every QuickCreate/QuickView form as "main",
       // hiding a real difference in what the form does.
       const kind = f.formType === undefined ? 'Main' : f.formType;
-      // An authored `tabs[]` IS the layout — reporting "auto" for it misstates the design, and the
+      // An authored `tabs[]` IS the layout - reporting "auto" for it misstates the design, and the
       // build treats an explicit layout differently (it prunes fields the author dropped).
       const tabs = objs(f.tabs);
       const layout = tabs.length ? `explicit (${tabs.length} tab${tabs.length === 1 ? '' : 's'})` : (f.layout || 'auto');
-      out.push(`| ${cell(f.name)} | ${cell(lc(f.entity))} | ${cell(kind)} | ${cell(layout)} | ${sg || '—'} |`);
+      out.push(`| ${cell(f.name)} | ${cell(lc(f.entity))} | ${cell(kind)} | ${cell(layout)} | ${sg || '\u2014'} |`);
     }
     out.push('');
     const withQv = forms.filter((f) => objs(f.quickViews).length);
@@ -236,7 +236,7 @@ function surfaces(spec) {
     if (withEvents.length) {
       out.push('Form scripts:', '');
       for (const f of withEvents) {
-        for (const ev of objs(f.events)) out.push(`- **${cell(f.name)}** — \`${cell(ev.event)}\`${ev.attribute ? ` on \`${cell(ev.attribute)}\`` : ''} → \`${cell(ev.function)}\` (\`${cell(ev.library)}\`)`);
+        for (const ev of objs(f.events)) out.push(`- **${cell(f.name)}** \u2014 \`${cell(ev.event)}\`${ev.attribute ? ` on \`${cell(ev.attribute)}\`` : ''} \u2192 \`${cell(ev.function)}\` (\`${cell(ev.library)}\`)`);
       }
       out.push('');
     }
@@ -247,8 +247,8 @@ function surfaces(spec) {
   else {
     // Filters and sort decide what a user actually sees in a view ("my open tickets, newest first"),
     // so a doc that lists only columns lets two materially different views read identically.
-    // Canonical shapes (references/app-spec-schema.md → views[]): sort is `{attr, dir}` and a filter
-    // is `{attr, op, value?|values?}` — NOT `{column, descending}` / `{column, operator}`.
+    // Canonical shapes (references/app-spec-schema.md -> views[]): sort is `{attr, dir}` and a filter
+    // is `{attr, op, value?|values?}` - NOT `{column, descending}` / `{column, operator}`.
     out.push('| View | Table | Columns | Filters | Sort |', '|---|---|---|---|---|');
     for (const v of views) {
       const filters = objs(v.filters).map((f) => {
@@ -257,7 +257,7 @@ function surfaces(spec) {
       }).join('; ');
       const sort = objs(v.sort).map((s) => `${cell(s.attr)} ${cell(s.dir, 'asc')}`).join(', ');
       const scope = v.activeOnly === false ? 'all records' : '';
-      out.push(`| ${cell(v.name)} | ${cell(lc(v.entity))} | ${cell(arr(v.columns).join(', '))} | ${[filters, scope].filter(Boolean).join('; ') || '—'} | ${sort || '—'} |`);
+      out.push(`| ${cell(v.name)} | ${cell(lc(v.entity))} | ${cell(arr(v.columns).join(', '))} | ${[filters, scope].filter(Boolean).join('; ') || '\u2014'} | ${sort || '\u2014'} |`);
     }
     out.push('');
   }
@@ -273,17 +273,17 @@ function surfaces(spec) {
     out.push('');
   }
 
-  // Commands are actions a user can take — omitting them let two specs differing by an "Escalate"
+  // Commands are actions a user can take - omitting them let two specs differing by an "Escalate"
   // button render identically, which is exactly the kind of behaviour a reviewer signs off on.
   const commands = objs(spec.commands);
   if (commands.length) {
     out.push('### Command-bar buttons', '', '| Button | Table | Kind | Runs |', '|---|---|---|---|');
     for (const c of commands) {
       const kind = c.type || 'Button';
-      const runs = c.function ? `\`${cell(c.function)}\`${c.library ? ` (\`${cell(c.library)}\`)` : ''}` : (objs(c.children).length ? `${objs(c.children).length} child button(s)` : '—');
+      const runs = c.function ? `\`${cell(c.function)}\`${c.library ? ` (\`${cell(c.library)}\`)` : ''}` : (objs(c.children).length ? `${objs(c.children).length} child button(s)` : '\u2014');
       out.push(`| ${cell(c.label || c.name)} | ${cell(lc(c.entity))} | ${cell(kind)} | ${runs} |`);
       for (const ch of objs(c.children)) {
-        out.push(`| ↳ ${cell(ch.label || ch.name)} | ${cell(lc(c.entity))} | child | ${ch.function ? `\`${cell(ch.function)}\`` : '—'} |`);
+        out.push(`| \u21b3 ${cell(ch.label || ch.name)} | ${cell(lc(c.entity))} | child | ${ch.function ? `\`${cell(ch.function)}\`` : '\u2014'} |`);
       }
     }
     out.push('');
@@ -306,9 +306,9 @@ function navigation(spec) {
   const areas = objs(spec.appShell && spec.appShell.areas);
   if (!areas.length) return [];
   // A sitemap icon is chrome the user approves, so show its depiction inline. An `entity` subarea's
-  // nav glyph comes from the TABLE's own icon, not the subarea — so point at the table rather than
+  // nav glyph comes from the TABLE's own icon, not the subarea - so point at the table rather than
   // repeating a description that would not be the one actually rendered.
-  const depiction = (o) => (o && o.iconDescription ? ` — icon: ${text(o.iconDescription)}` : (o && (o.icon || o.vectorIcon) ? ' — icon: _not described_' : ''));
+  const depiction = (o) => (o && o.iconDescription ? ` \u2014 icon: ${text(o.iconDescription)}` : (o && (o.icon || o.vectorIcon) ? ' \u2014 icon: _not described_' : ''));
   const out = ['## Navigation', ''];
   for (const a of areas) {
     out.push(`- **${text(a.label, '(area)')}**${depiction(a)}`);
@@ -316,8 +316,8 @@ function navigation(spec) {
       out.push(`  - ${text(g.label, '(group)')}${depiction(g)}`);
       for (const sa of objs(g.subAreas)) {
         const target = sa.entity ? `table \`${lc(sa.entity)}\`` : sa.page ? `page \`${sa.page}\`` : sa.dashboard ? `dashboard \`${sa.dashboard}\`` : sa.url ? `URL ${sa.url}` : '(no target)';
-        const icon = sa.entity ? ' — icon: the table\'s own' : depiction(sa);
-        out.push(`    - ${text(sa.title, target)} → ${target}${icon}`);
+        const icon = sa.entity ? ' \u2014 icon: the table\'s own' : depiction(sa);
+        out.push(`    - ${text(sa.title, target)} \u2192 ${target}${icon}`);
       }
     }
   }
@@ -357,7 +357,7 @@ function unionPrivileges(privileges) {
 }
 
 // The rows of a privilege table, one per (table, scope). The accesses that share a scope are grouped so the common case stays one row, while a genuine
-// split (read@organization + write@user) renders as two — visibly different access levels.
+// split (read@organization + write@user) renders as two - visibly different access levels.
 function privilegeRows(byEntity) {
   const rows = [];
   for (const [entity, byAccess] of byEntity) {
@@ -374,7 +374,7 @@ function privilegeRows(byEntity) {
 
 // What in the spec may be an associated role, for the table of the roles the app has. A role is one of (name, business unit) and the read carries no business unit,
 // so a grant that names only a name, and a persona (whose role is made in its own business unit), match a role by name alone: "may be", never "is". Only a grant that
-// names the role's id says what the role is — and what a build does for a persona is said of the persona's role ("if it is"), not of the role a name happens to match.
+// names the role's id says what the role is - and what a build does for a persona is said of the persona's role ("if it is"), not of the role a name happens to match.
 function roleSources(role) {
   if (!role.sources.length) return 'not touched by this spec';
   return role.sources.map((s) => {
@@ -387,9 +387,9 @@ function roleSources(role) {
 
 // WHO CAN OPEN THE APP, kept apart from who can use a table. The roles associated with the app decide which users see it. A build associates the roles of the
 // personas that get the app (`appAccess` is not false), removes the association of those that opt out, and leaves every other role's as it is; the SPEC alone says
-// nothing more, and — when the environment was read (--env) — the ENVIRONMENT says what the app has. Every sentence here follows the model (engine/contract/app-access.js
+// nothing more, and - when the environment was read (--env) - the ENVIRONMENT says what the app has. Every sentence here follows the model (engine/contract/app-access.js
 // appAccessModel): which personas get the app, which role is which, whether the app is known to be administrator-only. That claim is made only on the evidence of a
-// read — an app the environment has with no role associated with it, or one neither layer has yet — and only while no persona gets the app.
+// read - an app the environment has with no role associated with it, or one neither layer has yet - and only while no persona gets the app.
 function appAccessSection(spec, model, opts) {
   const { gets, optedOut } = model.personas;
   const out = ['### Access to the app', ''];
@@ -412,7 +412,7 @@ function appAccessSection(spec, model, opts) {
       ? `${app} does not exist in ${where} yet. A build creates it and associates the System Administrator role with it, and ${rolesOfPersonas(gets)}.`
       : `${app} does not exist in ${where} yet. A build creates it and associates the System Administrator role with it; this spec associates no other role (${noneBecause}), so users without a maker-level role cannot open it until a role is associated with it.`, '');
   } else if (model.state === 'unreadable') {
-    out.push(`> ⚠ The roles associated with the app could not be read from ${where} (${text(model.reason)}), so who can open it was not checked.`, '', appAccessCondition(spec), '');
+    out.push(`> \u26a0 The roles associated with the app could not be read from ${where} (${text(model.reason)}), so who can open it was not checked.`, '', appAccessCondition(spec), '');
   } else {
     out.push(appAccessCondition(spec), '', 'The roles associated with the app were not read: pass `--env <envUrl>` to read them.', '');
   }
@@ -427,12 +427,12 @@ function namedGrantNote(grant) {
   return `Role "${text(grant.label)}" is named without a role id: ${have} (${ids}), and roles are per business unit, so ${n === 1 ? 'it may not be' : 'at most one of them is'} the role this grant extends. Pin the role with \`roleId\` to be sure.`;
 }
 
-// roleGrants[]: privileges ADDED to roles that already exist. Shown with the role they extend — the persona sections above show the roles this spec owns — and,
+// roleGrants[]: privileges ADDED to roles that already exist. Shown with the role they extend - the persona sections above show the roles this spec owns - and,
 // when the environment was read, with how each grant stands to the roles the app has: a grant gives a role a table, not the app.
 //
 // An entry that does not name exactly one role is refused by the gate a build runs, and is shown as that refusal, in the gate's own words
 // (roleGrantRefusals), never as rows: listed with the rest, it read as a grant the build would make. Shape errors are otherwise validateAppSpec's to
-// report and not this document's — but this one is the document's own claim about what the build does.
+// report and not this document's - but this one is the document's own claim about what the build does.
 function roleGrantsSection(spec, model) {
   const grants = objs(spec.roleGrants);
   if (!grants.length) return [];
@@ -453,12 +453,12 @@ function roleGrantsSection(spec, model) {
     out.push('_No privileges declared._', '');
   }
   for (const { messages } of refusals) {
-    for (const message of messages) out.push(`> ✗ ${text(message)}`, '');
+    for (const message of messages) out.push(`> \u2717 ${text(message)}`, '');
   }
   if (refusals.length) out.push('The build refuses this spec until each of these entries names one role, so their privileges are not listed.', '');
   if (model.state === 'read') {
     for (const g of model.grants) {
-      if (g.status === 'not-associated') out.push(`> ⚠ Role "${text(g.label)}" is not among the roles associated with the app, so its users get these privileges but may not be able to open the app.`, '');
+      if (g.status === 'not-associated') out.push(`> \u26a0 Role "${text(g.label)}" is not among the roles associated with the app, so its users get these privileges but may not be able to open the app.`, '');
       else if (g.status === 'maybe') out.push(namedGrantNote(g), '');
     }
   }
@@ -472,7 +472,7 @@ function security(spec, opts) {
   if (!personas.length) out.push('This spec authors no security role (`personas[]` is empty).', '');
   for (const p of personas) {
     out.push(`### Role: ${text(p.persona)}`, '');
-    out.push(p.appAccess === false ? '_Data-only — the app is **not** granted to this role._' : 'The app is granted to this role, so it opens for this persona.', '');
+    out.push(p.appAccess === false ? '_Data-only \u2014 the app is **not** granted to this role._' : 'The app is granted to this role, so it opens for this persona.', '');
 
     const privileges = [];
     for (const j of Array.isArray(p.jobs) ? p.jobs : []) {
@@ -493,7 +493,7 @@ function security(spec, opts) {
   if ((!model.personas.gets.length && !model.personas.optedOut.length) || model.state !== 'unread') out.push(...appAccessSection(spec, model, opts));
   out.push(...roleGrantsSection(spec, model));
   const withoutAccess = uncoveredTables(spec);
-  if (withoutAccess.length) out.push('### Tables with no access declared', '', `> ⚠ ${uncoveredTablesCallout(withoutAccess)}`, '');
+  if (withoutAccess.length) out.push('### Tables with no access declared', '', `> \u26a0 ${uncoveredTablesCallout(withoutAccess)}`, '');
   return out;
 }
 

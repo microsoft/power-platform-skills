@@ -10,7 +10,7 @@
 // everything else that writes is refused unsent:
 //   - a set over another store than the run's bound one, or a run with no bound store (a wiring fault);
 //   - any DELETE (the set names the code);
-//   - a `$batch`, but for the one Custom API change set the set opts into with `batch` — every part classified and
+//   - a `$batch`, but for the one Custom API change set the set opts into with `batch` - every part classified and
 //     checked before ANY part is claimed, so a change set refused at its last part claims none of its first ones;
 //   - a mutation the classifier does not name, a token outside the set, a row the protocol does not hold under that id
 //     and parent, a row or effect already sent once in this set or by an earlier run (a second claim).
@@ -22,30 +22,30 @@
 //   - the seal (sealRowDispatch / markRowEffectDispatch) is a MARK joined by the client (engine/context/mark-join.js):
 //     a store that answers a promise holds the send until the seal is durable; the ambient handle drops that promise,
 //     so the request could leave before its seal was written. The seal must answer that it was recorded (nothing): any
-//     other answer, or a rejection, is ambiguous — refused unsent, and unknown at the close, never success. A note that a
+//     other answer, or a rejection, is ambiguous - refused unsent, and unknown at the close, never success. A note that a
 //     create never started (noteRowsNotStarted) is joined the same way, and affirmed only once it answered so;
 //   - after a held seal settles, the set is checked again: a set that closed while its seal was held sends nothing. A
 //     seal still held at the close may be durable, so its rows or effect are `unknown` facts then, as a request sent and
-//     not answered is — what the store will read them as (`handedOff: false` when it never reached the socket);
+//     not answered is - what the store will read them as (`handedOff: false` when it never reached the socket);
 //   - at the physical handoff (the run's fence, nothing awaited before the socket) the set is asked again: still open,
 //     not latched, the seal recorded, and the store still holding it in the send window the set took the attempt over in
 //     (another run may have claimed it since); a reply is read only while that still holds (create-facets.js keeps a
 //     reply for an attempt or scope that ended as late evidence instead).
 //
-// One rule holds at every point where this facet hands control to code outside the gate — every `await`, and every call
+// One rule holds at every point where this facet hands control to code outside the gate - every `await`, and every call
 // of a function not defined in engine/gates/: the seal, the not-started note, the store's reads (`refresh`, `snapshot`),
 // the classifier, the content kit's readers (a reply's decoders included) and (create-facets.js, gate-run.js) the
 // workflow gate's screen and recheck, a create pin's matcher and a send observer above the fence: once that code returns
 // or its promise settles, the set is validated again in full (open, unlatched, its attempt and scope current, the
-// store's authoritative epoch, and the seal still the store's) before the next effect — the seal, the socket, a note or
+// store's authoritative epoch, and the seal still the store's) before the next effect - the seal, the socket, a note or
 // a fact. And every acknowledgement needs evidence of a physical handoff: a reply is read for the set only when the run's
 // fence handed its request to the socket, so a locally produced answer (a create pin's 409, a short-circuit above the
 // socket) never acknowledges a row. The points are read from the source, not listed from memory:
 // engine/tests/helpers/hand-off-points.js derives them, and scripts/tests/gate-managed-create.test.js fails for any point
 // with no row of its hand-off table (one that fires there and asserts nothing is sent) or reasoned exemption.
 //
-// The content readers — how an answer names its row (answerOf), how a change set is framed and answered (the batch
-// readers), the projection hash (sentProjection), whether a refusal says a create never started — stay host code: they
+// The content readers - how an answer names its row (answerOf), how a change set is framed and answered (the batch
+// readers), the projection hash (sentProjection), whether a refusal says a create never started - stay host code: they
 // read bytes, headers and hashes the engine does not own yet. The composer hands them in as one `kit`:
 //   { apiPath(url), sentProjection(fields), answerOf(res, expect), batchConfig(batch), parseCustomApiChangeset(req,
 //     batch, { limit }), constituentFault(c, k, boundId), readChangesetAnswer(res, plan), MAX_BATCH_PARTS,
@@ -125,8 +125,8 @@ function setOutcome(state) {
 
 // The store errors (managed-bindings.js CODES) thrown before the disk is touched: the lease not obtained, the file not
 // readable under it, or a refusal of the change itself (thrown inside its callback, or by mutate's own pre-write checks).
-// A seal that throws one of them proved that nothing was recorded. Any other throw — `managed-binding-write-failed` (the
-// file may already be replaced when the read-back fails), an uncoded error, a store of another shape — may follow a
+// A seal that throws one of them proved that nothing was recorded. Any other throw - `managed-binding-write-failed` (the
+// file may already be replaced when the read-back fails), an uncoded error, a store of another shape - may follow a
 // write that committed, so it is ambiguous. A store that knows says so with `refusedBeforeWrite` (as its risk
 // acceptance does).
 const UNWRITTEN = new Set(['managed-binding-store-busy', 'managed-binding-store-unreadable', MISMATCH, 'managed-settlement-pending', 'managed-not-settled',
@@ -176,7 +176,7 @@ function checkRows(state, store, c) {
 
 // The seal as a mark the client joins. It must answer that it was recorded: nothing (undefined), at once or as a promise,
 // as every store today answers at once. A throw the store raised before touching its file (provenUnwritten) is a refusal
-// — nothing was recorded, nothing is sent, and the request may be dispatched again. Any other throw, any other answer,
+// - nothing was recorded, nothing is sent, and the request may be dispatched again. Any other throw, any other answer,
 // and a rejection are ambiguous: the seal may be durable, so the request is refused unsent and the close counts it
 // unknown (as the store will read it), never acknowledged and never unsent. A held seal is checked again once it
 // settles: a set that closed meanwhile sends nothing (its close already counted it); the rest is the handoff's recheck.
@@ -215,7 +215,7 @@ function sealMark(state, what, seal, s) {
 
 // Why the store no longer holds what a handle of `token` sealed, or null: the attempt still sending in the send window the
 // set took it over in (another run that claimed it since has moved its window; with a null epoch the set took it with
-// none, and one opened since), and `held(rowProtocol)` — each row, or the effect, still dispatched as it was sealed. The
+// none, and one opened since), and `held(rowProtocol)` - each row, or the effect, still dispatched as it was sealed. The
 // store checks the epoch when a seal or a note is written (managed-bindings.js sendingRowAttempt), not when a request it
 // sealed leaves or is answered: this is that check, at the handoff and at the reply. With `held` null it is asked before
 // the seal: the store skips its own epoch check for a seal of a null epoch, so an attempt the set took with no window and
@@ -367,7 +367,7 @@ function rowHandle(state, store, entry, c, rows, req) {
       return isThenable(refused) ? refused.then(read) : read(refused);
     },
     // Once a not-started note answered recorded, the store un-sealed the rows on purpose (noteRowsNotStarted): what is
-    // asked then is that the attempt is still the set's, in the window it was noted in — not the seal the note cleared.
+    // asked then is that the attempt is still the set's, in the window it was noted in - not the seal the note cleared.
     still: (facts) => stillSealed(store, c.token, entry, facts && facts.some((f) => f.notStarted === true) ? () => true : sealedRows(rows)),
     claimable: () => stillSealed(store, c.token, entry, null),
     fence: Object.freeze({ store, token: c.token, epoch: entry.epoch }),

@@ -123,7 +123,9 @@
       "scripts/lib/managed-create-context.defaultApprovalToken on none args 3",
       "scripts/lib/managed-restore-report.omission on none args 1"
     ],
-    "locked": [],
+    "locked": [
+      "scripts/host/entity-provision.findExistingColumns"
+    ],
     "outcomes": {
       "createdThenUnchanged": "7597d0defdae32bf",
       "valuesUpdatedAndCleared": "7e035d546acd9ccd",
@@ -327,7 +329,9 @@
       "scripts/lib/configuration-value-entrance.classifierFor on module args 1",
       "scripts/lib/declared-configuration-io.restoreManagedConfiguration on none args 1"
     ],
-    "locked": [],
+    "locked": [
+      "scripts/host/entity-provision.findExistingColumns"
+    ],
     "outcomes": {
       "createdThenUnchanged": "7597d0defdae32bf",
       "valuesUpdatedAndCleared": "7e035d546acd9ccd",

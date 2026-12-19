@@ -15,6 +15,8 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -43,7 +45,7 @@ function setupFormReconcile(run) {
   } = run;
 
   const reconcileForm = async (formId, def) => {
-    await provision.fetchArtifact('form', formId);
+    await familiesOf(provision).session.fetchArtifact('form', formId);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
     // logical so a missing field is re-added with the same intent the create path would emit.
     const wantCellByLogical = {};
@@ -54,12 +56,12 @@ function setupFormReconcile(run) {
     const want = formFieldLogicals(def);
     // An EXPLICIT layout is author-controlled topology, so converge the containers first and then
     // place every field into the section that layout names. An AUTO layout has exactly one section
-    // and no authored structure to honor, so it keeps the additive first-section behavior —
+    // and no authored structure to honor, so it keeps the additive first-section behavior -
     // reshaping a form a maker built by hand is not something an auto layout ever asked for.
     let declaredSection = {};
     // Null-prototype: keyed by AUTHOR-CONTROLLED section names, so a section legitimately named
     // `__proto__` must land as an own enumerable property. On a plain object that assignment mutates
-    // the prototype instead, leaving the claimed-set lookup below blind to it — and the sweep then
+    // the prototype instead, leaving the claimed-set lookup below blind to it - and the sweep then
     // deleted a section the layout had explicitly asked for.
     let sectionTargets = Object.create(null);
     // Sections this run EMPTIED, by deployed name. The vacated-section sweep considers only these:
@@ -91,12 +93,12 @@ function setupFormReconcile(run) {
     // Re-assert per-control attributes (read-only / hidden) on fields that were ALREADY on the form.
     // New cells already carry their compiled flags; existing ones need this assertion before the
     // combined layout plan. Without it an author who marks an
-    // existing field `readOnly: true` gets a successful build and no change — the same
+    // existing field `readOnly: true` gets a successful build and no change - the same
     // create-only blind spot that made an existing column's RequiredLevel unchangeable.
     //
     // updateElement MERGES when both sides are objects (`{...current, ...patch}`), so patching
-    // `/…/control` with `{ isReadOnly: true }` preserves classId, label and every other adapter-derived
-    // value. It does NOT mint ids, which is exactly right here — the cell already has one.
+    // `/.../control` with `{ isReadOnly: true }` preserves classId, label and every other adapter-derived
+    // value. It does NOT mint ids, which is exactly right here - the cell already has one.
     await applyFieldControlOptions(formId, def, want, wantCellByLogical);
     await repairLookupCellLabelsOn(formId, def);
     // Reposition any field the spec anchors after another (`fieldOptions[x].after`). Runs AFTER the
@@ -113,7 +115,7 @@ function setupFormReconcile(run) {
       const wantSet = new Set(want);
       const primary = def.__primaryField ? String(def.__primaryField).toLowerCase() : null;
       const { fenced, authorized, normalizedFormId } = authorizedFormRemovalEntry(opts.authorizedFormRemovals, formId, createdFormsThisRun);
-      for (const logical of formFieldLogicals(await provision.getArtifact('form', formId) || {})) {
+      for (const logical of formFieldLogicals(await familiesOf(provision).session.getArtifact('form', formId) || {})) {
         if (wantSet.has(logical) || logical === primary) continue;
         if (fenced && (!authorized || !authorized.has(logical))) {
           // The preflight gate records the exact live field list the maker approved before this run.
@@ -124,7 +126,7 @@ function setupFormReconcile(run) {
           reportLayoutSkip(`form ${def.name}: kept field '${logical}' because it was not among the removals authorized when this run started. Another maker may have added it; re-run to review it.`);
           continue;
         }
-        const pruneForm = await provision.getArtifact('form', formId) || {};
+        const pruneForm = await familiesOf(provision).session.getArtifact('form', formId) || {};
         const loc = findFieldCellLocation(pruneForm, logical);
         // Pruning can empty a section too, so it feeds the vacated set on the same terms as a move.
         if (loc) {
@@ -146,21 +148,21 @@ function setupFormReconcile(run) {
     // (`section_<tab>[_<column>]_<index>`), so moving a section between form-columns or tabs under a
     // generated name changes its identity: the topology pass creates a new one and the old one is
     // never matched again. The field pass then empties it, leaving a deployed form with two sections
-    // headed the same thing, one of them blank — stable across rebuilds and permanently wrong.
+    // headed the same thing, one of them blank - stable across rebuilds and permanently wrong.
     //
     // Runs LAST, after the field placement and prune passes, because only then is a vacated section
     // actually empty. Four conditions, each load-bearing:
-    //   · explicit layout + prune ON — the same gate the field prune uses. An `auto` layout has no
+    //   - explicit layout + prune ON - the same gate the field prune uses. An `auto` layout has no
     //     authored shape to vacate, and `prune: false` means "leave what I did not re-declare".
-    //   · THIS RUN emptied it. `vacatedSections` records every section a cell was moved or pruned
+    //   - THIS RUN emptied it. `vacatedSections` records every section a cell was moved or pruned
     //     out of. Without this the sweep deleted a section a maker had created empty and may
-    //     show/hide from a form script — an unchanged layout would silently destroy it, and the
+    //     show/hide from a form script - an unchanged layout would silently destroy it, and the
     //     destructive preflight cannot see it because that compares fields, not containers.
-    //   · the section is NOT one the authored layout claimed — judged by the section each target
+    //   - the section is NOT one the authored layout claimed - judged by the section each target
     //     RESOLVES to on the live form, not by name: two same-named sections (a real one and a copy an
     //     older build left in another tab) share a name, and a name test spared the emptied copy
     //     forever while the field pass had moved everything into the real one.
-    //   · it holds NO cells at all — not merely no bound fields. A section can carry a spacer or a
+    //   - it holds NO cells at all - not merely no bound fields. A section can carry a spacer or a
     //     control this reader does not model, and an empty-LOOKING section is not an empty one.
     //
     // That last test is also what protects the ENGINE's own sections. An explicit
@@ -170,9 +172,9 @@ function setupFormReconcile(run) {
     // implies coverage that does not exist.
     if (def.__explicitLayout && def.__prune !== false) {
       // Collected from a single read and removed from the BACK, because removeElement shifts the
-      // indices of later siblings — deleting front-first would silently target the wrong section.
+      // indices of later siblings - deleting front-first would silently target the wrong section.
       const orphans = [];
-      const live = await provision.getArtifact('form', formId) || {};
+      const live = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const claimedPointers = new Set();
       for (const t of Object.values(sectionTargets || {})) {
         const p = t && resolveSectionPointer(live, t);
@@ -199,11 +201,11 @@ function setupFormReconcile(run) {
           // shape alone is not proof: an author may NAME a section `section_0_0`, and a copy of that
           // needs no advice to give it a name.
           const generated = /^section_\d+(?:_\d+)?_\d+$/.test(String(o.name)) && !(def.__namedSectionNames || []).includes(String(o.name).toLowerCase());
-          opts.warn(`form ${def.name}: removed the now-empty section '${o.name}'${o.label ? ` ("${o.label}")` : ''} — the layout no longer places anything in it.${generated ? ' Give a section an explicit `name` if you intend to move it between tabs or form-columns.' : ''}`);
+          opts.warn(`form ${def.name}: removed the now-empty section '${o.name}'${o.label ? ` ("${o.label}")` : ''} \u2014 the layout no longer places anything in it.${generated ? ' Give a section an explicit `name` if you intend to move it between tabs or form-columns.' : ''}`);
         }
       }
     }
-    // The Notes timeline of an older build, repaired in place — LAST of the passes that change a form's fields and
+    // The Notes timeline of an older build, repaired in place - LAST of the passes that change a form's fields and
     // sections, so a host the prune and the field moves have just emptied is the clean host the repair needs.
     // It edits the workspace copy only, so the check below sees it: a repaired form is pushed, an unchanged one is not.
     await repairTimelineHost(formId, def);
@@ -223,16 +225,16 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery) => {
-    await provision.fetchArtifact('view', viewId);
-    const current = await provision.getArtifact('view', viewId) || {};
+    await familiesOf(provision).session.fetchArtifact('view', viewId);
+    const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
-    // Dataverse only on CREATE — and the most-read view on a table is the platform's auto-generated
+    // Dataverse only on CREATE - and the most-read view on a table is the platform's auto-generated
     // "Active <Plural>", which already exists, so the build reconciles onto it and the authored
     // description was never written). viewReconcileEdits holds both rules and their guards.
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
     for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
-    // An EXISTING view's FetchXML (filters + sort) is not reapplied here — only columns and the
+    // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to
     // hit it is entirely benign: the build reconciles onto the platform's auto-generated
@@ -240,13 +242,13 @@ function setupFormReconcile(run) {
     //
     // `authoredQuery` is passed in rather than derived from `def`, because `viewDef` folds the
     // implicit `statecode eq 0` of `activeOnly` into the same `filters.conditions` array as the
-    // author's own — so a non-empty array does not mean the author declared anything, and warning
+    // author's own - so a non-empty array does not mean the author declared anything, and warning
     // off it would fire on every rebuild of every view. `--verify` proves the deployed fetchxml
     // separately and FAILS on a divergence; this explains what verification will report.
     if (authoredQuery && typeof opts.warn === 'function') {
-      opts.warn(`view '${def.name}' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
+      opts.warn(`view '${def.name}' already exists \u2014 its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.`);
     }
-    // Push only when the copy holds an edit the server has not seen — a new column or description above, or
+    // Push only when the copy holds an edit the server has not seen - a new column or description above, or
     // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
     // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
     // what the description guard above already promises.
@@ -261,25 +263,25 @@ function setupFormReconcile(run) {
 
   // Gap 2: mark our spec form the entity's DEFAULT main form so the app opens it, not the blank
   // stock "Information" form. Called ONLY for a table THIS build owns (a custom, publisher-prefixed
-  // table — see the call-site guard), so it never touches a reused/system table's forms.
+  // table - see the call-site guard), so it never touches a reused/system table's forms.
   //
   // By default we deliberately do NOT deactivate other main forms. That would be destructive: on a
   // shared system table it disables out-of-box forms env-wide, and on any table it kills legitimate
-  // role-based / sibling author forms — and with concurrent form builds the winner is
+  // role-based / sibling author forms - and with concurrent form builds the winner is
   // nondeterministic. Marking ours `isdefault` is enough for the app to open it (the stock form
-  // stays available in the form switcher). Best-effort — never fail the build over the flag.
+  // stays available in the form switcher). Best-effort - never fail the build over the flag.
   //
   // #6 (opt-in): when a form sets `deactivateOtherMainForms: true`, we ALSO deactivate every OTHER
   // active main form on the entity so only our form ships active (no blank "Information" form
   // competing in the switcher). This is gated to our OWN custom table (call-site) AND the explicit
   // flag, because it is destructive. Teardown's restoreStockMainForm reactivates a stock main form
-  // before deleting ours so the table can be torn down — note that is a delete-enabler, NOT a perfect
+  // before deleting ours so the table can be torn down - note that is a delete-enabler, NOT a perfect
   // restore of pre-build activation state (a form that was inactive before this build may be left
   // active after teardown).
   const promoteDefaultForm = async (formId, entityLogical, deactivateOthers, siblingFormIds = []) => {
     // Deactivating the OTHER main forms is only safe once OUR form is the entity default: if the
     // isdefault promote failed we must NOT deactivate the others, or the entity could be left with its
-    // (now-deactivated) stock form still the default and no active default — a bricked form experience.
+    // (now-deactivated) stock form still the default and no active default - a bricked form experience.
     let promoted = false;
     try {
       await provision.updateRecord('systemform', formId, { isdefault: true });
@@ -287,18 +289,18 @@ function setupFormReconcile(run) {
     } catch (err) {
       // Best-effort for the BUILD (leave promoted=false so the destructive deactivation below is
       // skipped), but no longer SILENT. Swallowing this outright let a build record a selected
-      // default form it had not actually promoted, and report success — the exact silent-partial
+      // default form it had not actually promoted, and report success - the exact silent-partial
       // class `--verify` exists to catch. Verification now proves `systemform.isdefault`
       // independently, so this warning is the signal that explains the failure it will report.
-      const reason = (err && err.message) ? String(err.message).slice(0, 200) : 'unknown error';
-      if (typeof opts.warn === 'function') opts.warn(`could not make form the default for '${entityLogical}': ${reason} — the table keeps its previous default form`);
+      const reason = (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'unknown error';
+      if (typeof opts.warn === 'function') opts.warn(`could not make form the default for '${entityLogical}': ${reason} \u2014 the table keeps its previous default form`);
     }
     if (!promoted) return promoted;
-    if (typeof provision.queryRecords === 'function') {
+    if (typeof familiesOf(provision).records.queryRecords === 'function') {
       for (const siblingId of siblingFormIds || []) {
         if (!siblingId || String(siblingId) === String(formId)) continue;
         try {
-          const rows = await provision.queryRecords('systemform', {
+          const rows = await familiesOf(provision).records.queryRecords('systemform', {
             select: ['formid', 'isdefault'],
             filter: `formid eq ${siblingId}`,
             top: 1,
@@ -308,20 +310,20 @@ function setupFormReconcile(run) {
             await provision.updateRecord('systemform', String(sibling.formid || siblingId), { isdefault: false });
           }
         } catch (err) {
-          const reason = (err && err.message) ? String(err.message).slice(0, 200) : 'unknown error';
+          const reason = (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'unknown error';
           if (typeof opts.warn === 'function') opts.warn(`could not clear the previous default Main form for '${entityLogical}': ${reason}`);
         }
       }
     }
     if (!deactivateOthers) return promoted;
-    if (typeof provision.queryRecords !== 'function') return promoted;
+    if (typeof familiesOf(provision).records.queryRecords !== 'function') return promoted;
     try {
       // Main forms only (systemform.type == 2). Every other ACTIVE main form is deactivated
       // (formactivationstate 1 -> 0); ours is skipped by id. A form already inactive
       // (formactivationstate === 0) is left alone to avoid a redundant write; a row without an
       // explicit state is presumed active and deactivated (the safe assumption).
       // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/systemform
-      const forms = await provision.queryRecords('systemform', {
+      const forms = await familiesOf(provision).records.queryRecords('systemform', {
         select: ['formid', 'formactivationstate'],
         filter: `objecttypecode eq '${odataLit(entityLogical)}' and type eq 2`,
         top: 50,
@@ -342,11 +344,11 @@ function setupFormReconcile(run) {
   };
   run.promoteDefaultForm = promoteDefaultForm;
 
-  // AB#6736948 — write one table's Main Form Set order (engine/contract/form-order.js has the platform model and
+  // AB#6736948 - write one table's Main Form Set order (engine/contract/form-order.js has the platform model and
   // the measurements behind it).
   //
-  // Only forms the spec declares are ever written. Where the spec orders the table — `mainFormOrder`,
-  // an explicit `isDefault`, or any table the spec owns — its Main forms get Order 0..n-1 in the
+  // Only forms the spec declares are ever written. Where the spec orders the table - `mainFormOrder`,
+  // an explicit `isDefault`, or any table the spec owns - its Main forms get Order 0..n-1 in the
   // planned order, skipping any already in place (a form the SDK just created has no Order, so it is
   // always written, the first of a table included). Elsewhere the order belongs to the
   // environment, and the build touches it only to put a Main form it CREATED in this run after the
@@ -355,22 +357,22 @@ function setupFormReconcile(run) {
   // table whose forms carry no order at all there is nothing to follow: it comes first, and the build
   // says so.) A table the author orders by hand (`securityRoles.order`) is left alone entirely.
   //
-  // Best-effort like the promotion above: a failed read or write is reported (✗ and a warning) and
+  // Best-effort like the promotion above: a failed read or write is reported (\u2717 and a warning) and
   // `--verify` fails on the order it reads back, but the build goes on.
   // The forms phase's default-form promotion and Main Form Set order read the spec without its declared forms (formOrderSpecOf): the
   // attempt state's orderSpec, which the form-order-spec step projects after web-resources, where it always was.
-  const canOrderForms = () => typeof provision.getFormSecurityRoles === 'function'
-    && typeof provision.setFormSecurityRoles === 'function' && typeof provision.queryRecords === 'function';
+  const canOrderForms = () => typeof familiesOf(provision).session.getFormSecurityRoles === 'function'
+    && typeof provision.setFormSecurityRoles === 'function' && typeof familiesOf(provision).records.queryRecords === 'function';
   const writeFormOrder = async (formId, order, stored) => {
     // The SDK re-attaches an existing <DisplayConditions> and changes only the attributes it is given,
     // so the form's roles and fallback setting are kept. A form with no <DisplayConditions> has nothing
-    // to attach an order to (the SDK refuses), so it gets the element a new form is created with —
-    // offered to everyone, eligible as a fallback — which is what having none means.
+    // to attach an order to (the SDK refuses), so it gets the element a new form is created with -
+    // offered to everyone, eligible as a fallback - which is what having none means.
     await provision.setFormSecurityRoles(formId, stored ? { order } : { everyone: true, fallbackForm: true, order });
   };
   // The table's ACTIVE Main forms other than `exceptIds`, each with its stored order (undefined: none).
   const otherMainForms = async (entityLogical, exceptIds) => {
-    const rows = await provision.queryRecords('systemform', {
+    const rows = await familiesOf(provision).records.queryRecords('systemform', {
       select: ['formid', 'name'],
       filter: `objecttypecode eq '${odataLit(entityLogical)}' and type eq 2 and formactivationstate eq 1`,
       top: 250,
@@ -379,7 +381,7 @@ function setupFormReconcile(run) {
     for (const r of rows || []) {
       const id = normalizeFormId(r && r.formid);
       if (!id || exceptIds.has(id)) continue;
-      const stored = await provision.getFormSecurityRoles(id);
+      const stored = await familiesOf(provision).session.getFormSecurityRoles(id);
       out.push({ id, name: String((r && r.name) || id), order: stored ? stored.order : undefined });
     }
     return out;
@@ -406,14 +408,14 @@ function setupFormReconcile(run) {
       const more = mains.length - head.length;
       await runBestEffort(runner, 'forms', `form order for ${entityName}: ${head.map(q).join(' > ')}${more ? `, then ${more} more` : ''}`, async () => {
         const stored = new Map();
-        for (const f of mains) stored.set(f, await provision.getFormSecurityRoles(idOfForm.get(f)));
+        for (const f of mains) stored.set(f, await familiesOf(provision).session.getFormSecurityRoles(idOfForm.get(f)));
         const current = new Map(mains.map((f) => [f, stored.get(f) ? stored.get(f).order : undefined]));
         const sequence = plannedMainFormSequence(run.attemptState.orderSpec, entityLogical, current);
         for (let i = 0; i < sequence.length; i += 1) {
           if (current.get(sequence[i]) === i) continue;
           await writeFormOrder(idOfForm.get(sequence[i]), i, stored.get(sequence[i]));
         }
-        // A form this spec does not declare is never written — but one whose order does not put it
+        // A form this spec does not declare is never written - but one whose order does not put it
         // after the first form can still be what the table opens with. Say so now; `--verify` checks
         // the order the platform actually serves. The order above is already written, so a table form
         // that cannot be read here (another publisher's, say) costs this warning, not the step.
@@ -424,7 +426,7 @@ function setupFormReconcile(run) {
           warn(`'${entityName}': could not read its other Main forms to check that none comes before ${q(sequence[0])} (${(err && err.message) || err}); \`--verify\` checks the order the platform serves.`);
         }
         for (const o of others.filter((x) => Number.isFinite(x.order) && x.order <= 0)) {
-          warn(`'${entityName}': Main form '${o.name}', which this spec does not declare, has form order ${o.order} — not after ${q(sequence[0])} (0) — so the platform may open the table with it. Move it down in Maker (Form settings > Form order), or declare it in forms[] and list it in entities[].mainFormOrder.`);
+          warn(`'${entityName}': Main form '${o.name}', which this spec does not declare, has form order ${o.order} \u2014 not after ${q(sequence[0])} (0) \u2014 so the platform may open the table with it. Move it down in Maker (Form settings > Form order), or declare it in forms[] and list it in entities[].mainFormOrder.`);
         }
       }, opts.warn, `could not set the Main Form Set order of '${entityName}'`);
       return;
@@ -433,7 +435,7 @@ function setupFormReconcile(run) {
     // (createInPlace, below): its order was part of the create. What is left is to say what that means.
     const created = mains.filter((f) => idOfForm.get(f) && createdFormsThisRun.has(normalizeFormId(idOfForm.get(f))));
     if (!created.length) {
-      runner.skip('forms', `form order for ${entityName} (no new Main form — its order is left as it is)`);
+      runner.skip('forms', `form order for ${entityName} (no new Main form \u2014 its order is left as it is)`);
       return;
     }
     await runBestEffort(runner, 'forms', `form order for ${entityName} (${created.map(q).join(', ')} after its other Main forms)`, async () => {
@@ -449,26 +451,26 @@ function setupFormReconcile(run) {
         warn(`'${entityName}': ${unplaced.map(q).join(', ')} ${unplaced.length > 1 ? 'were' : 'was'} created without a form order the build could set, so ${unplaced.length > 1 ? 'they' : 'it'} may come first. Set the order in Maker (Form settings > Form order), or declare the table's order with entities[].mainFormOrder.`);
       }
       if (snapshot.base < 0) {
-        warn(`'${entityName}': none of its other Main forms has a form order, so ${list} now come${plural ? '' : 's'} first — users without a remembered form open the table with ${q(created[0])}. To keep the form it opened with, set forms[].isDefault or entities[].mainFormOrder, or set the order in Maker (Form settings > Form order).`);
+        warn(`'${entityName}': none of its other Main forms has a form order, so ${list} now come${plural ? '' : 's'} first \u2014 users without a remembered form open the table with ${q(created[0])}. To keep the form it opened with, set forms[].isDefault or entities[].mainFormOrder, or set the order in Maker (Form settings > Form order).`);
         return;
       }
       // A form with no order at all is served after every form that has one, so the new form(s) come before
-      // it — and a user whose roles do not offer them an ordered form, and who therefore opened that one,
+      // it - and a user whose roles do not offer them an ordered form, and who therefore opened that one,
       // now opens the new form instead.
       const unranked = snapshot.others.filter((o) => !Number.isFinite(o.order));
       if (unranked.length) {
-        warn(`'${entityName}': ${list} now come${plural ? '' : 's'} before ${unranked.map((o) => `'${o.name}'`).join(', ')}, which ${unranked.length > 1 ? 'have' : 'has'} no form order (a form without one is served after every form that has one) — so a user who opened ${unranked.length > 1 ? 'one of them' : 'it'} may now open ${q(created[0])}. To keep ${unranked.length > 1 ? 'their' : 'its'} place, give ${unranked.length > 1 ? 'them' : 'it'} an order in Maker (Form settings > Form order), or declare the table's order with entities[].mainFormOrder.`);
+        warn(`'${entityName}': ${list} now come${plural ? '' : 's'} before ${unranked.map((o) => `'${o.name}'`).join(', ')}, which ${unranked.length > 1 ? 'have' : 'has'} no form order (a form without one is served after every form that has one) \u2014 so a user who opened ${unranked.length > 1 ? 'one of them' : 'it'} may now open ${q(created[0])}. To keep ${unranked.length > 1 ? 'their' : 'its'} place, give ${unranked.length > 1 ? 'them' : 'it'} an order in Maker (Form settings > Form order), or declare the table's order with entities[].mainFormOrder.`);
       }
     }, opts.warn, `could not check the place of the new Main form(s) of '${entityName}'`);
   };
   run.applyMainFormOrder = applyMainFormOrder;
 
-  // AB#6736948 — a Main form the build CREATES on a table whose order it does not set is created already
+  // AB#6736948 - a Main form the build CREATES on a table whose order it does not set is created already
   // after the table's other Main forms. Its order is written into the new form's own <DisplayConditions>
   // (the SDK gives every new form one, with no Order, in its root bag) BEFORE the first push, so the order
   // is part of the create: no interrupted run and no later failure can leave the form without one, which
   // can put it ahead of the form the table opens with. A separate write after the create, as first tried,
-  // left exactly that on any failure between the two — and a later build cannot tell the form is new.
+  // left exactly that on any failure between the two - and a later build cannot tell the form is new.
   //
   // The place is (highest order among the table's other Main forms) + 1 + (the form's index among the
   // spec's Main forms of that table), so several new forms keep spec order without coordinating (the
@@ -498,12 +500,12 @@ function setupFormReconcile(run) {
     // Unreadable neighbours: put it past any order Maker assigns (the step says so).
     const order = snapshot.error ? APPEND_FALLBACK_ORDER + idx : snapshot.base + 1 + idx;
     // The root bag of a new form, as the SDK builds it (abridged):
-    //   { "c": [ { "i": 1, "node": { "n": "header", … } }, { "i": 2, "node": { "n": "footer", … } },
+    //   { "c": [ { "i": 1, "node": { "n": "header", ... } }, { "i": 2, "node": { "n": "footer", ... } },
     //            { "i": 3, "node": { "n": "DisplayConditions", "a": [["FallbackForm", "true"]],
     //                                "c": [{ "n": "Everyone", "a": [], "c": [] }] } } ] }
     // Only the Order attribute is added; the node is replaced whole through the generic surface, as the
     // form-events region is (wireFormEvents).
-    const art = await provision.getArtifact('form', formId);
+    const art = await familiesOf(provision).session.getArtifact('form', formId);
     const bag = (art && art.bag && Array.isArray(art.bag.c)) ? art.bag.c : [];
     const at = bag.findIndex((e) => e && e.node && e.node.n === 'DisplayConditions');
     if (at < 0) return;

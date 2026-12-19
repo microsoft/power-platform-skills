@@ -2,7 +2,7 @@
 // Reconcile an App Spec against a DEPLOYED app: for every declared entity/column/view/chart/form and
 // every sitemap subarea (+ icon), check whether it actually exists server-side. Catches silent
 // partial builds. Pure/testable: `read` provides the server lookups; `verifySpec` returns
-// { ok, checks:[{kind,name,present,detail}], missing:[…] } and, only when a check could not be decided
+// { ok, checks:[{kind,name,present,detail}], missing:[...] } and, only when a check could not be decided
 // (neither a pass nor a failure), `unverified: ["<kind>:<name> (<reason>)"]`. A passing check may also carry a `note` that
 // qualifies what it proves (a same-named declared view present only as a distinct row, not attributed to its key: #845).
 
@@ -37,8 +37,8 @@ const { registerManaged } = require('./managed-checks.js');
 //   aiSettings.proveAppOverride(read, appModuleId, setting, budget)   the app-scope AI setting's proof
 //                                                                    (engine/features/app/ai-app-settings.js over the host's wait);
 //   loadStableViewIdentity()                                          the build's stable view identity (`stableViewIdentityFor`),
-//                                                                    called where a pass first needs it — only a spec with stable
-//                                                                    create identities — so a verify loads nothing of the build
+//                                                                    called where a pass first needs it - only a spec with stable
+//                                                                    create identities - so a verify loads nothing of the build
 //                                                                    otherwise.
 const VERIFY_PORTS = Object.freeze({
   pageRefs: Object.freeze(['extractNavTargets', 'strayPageRefs']),
@@ -54,7 +54,7 @@ const VERIFY_PORTS = Object.freeze({
 function createVerifySpec(ports) {
   const take = portsOnUse('verifySpec', ports, VERIFY_PORTS);
   // The PER-APP setting each AI feature writes lives in engine/features/app/ai-app-settings.js, together with the
-  // flag-resolution and override-proof helpers the BUILD uses — see that module for why one source of
+  // flag-resolution and override-proof helpers the BUILD uses - see that module for why one source of
   // truth matters here (ai-checks.js).
 
   // `opts.proofAttempts` / `opts.proofDelayMs` tune the app-scope override retry (see the ai-feature
@@ -69,7 +69,7 @@ function createVerifySpec(ports) {
     const taken = take('pageRefs', 'webResources', 'aiSettings', 'loadStableViewIdentity');
     if (read && typeof read.beginVerificationPass === 'function') read.beginVerificationPass();
     // Every check below is a task of this plan and reports into its own buffers (see makeCheckPlan), which
-    // are joined at the end in the order the tasks are listed — the order the checks were always reported in.
+    // are joined at the end in the order the tasks are listed - the order the checks were always reported in.
     // The section bodies keep the indentation they had when they ran one after another, so this reads as
     // additions around unchanged code.
     if (opts.concurrency !== undefined && (!Number.isInteger(opts.concurrency) || opts.concurrency < 1)) {
@@ -77,14 +77,14 @@ function createVerifySpec(ports) {
     }
     const plan = makeCheckPlan(opts.concurrency === undefined ? VERIFY_CONCURRENCY : opts.concurrency);
     // Artifacts the BUILD reported as impossible on this environment, keyed `entity|name`. Supplied by
-    // the caller because verify is also runnable standalone, where no build result exists — in that
+    // the caller because verify is also runnable standalone, where no build result exists - in that
     // case the set is empty and every declared rule is checked, which is the right default: absent a
     // build's own report, "not deployed" is the honest verdict.
     const environmentSkippedRules = new Set(
       ((opts.environmentSkipped && opts.environmentSkipped.businessRules) || []).map((k) => String(k)));
     // The phases the invocation actually ran, when it ran a SUBSET. A `--changed-only` fast apply runs
     // `phases: ['pages']`, so the business-rules loop never executes and `skipped.businessRules` comes
-    // back empty — which made the skip list above useless on exactly the runs that need it most, and
+    // back empty - which made the skip list above useless on exactly the runs that need it most, and
     // reported every rule as missing on an environment that can never host one.
     //
     // Scoped to business rules on purpose. Business rules are the only artifact class that can be
@@ -97,9 +97,9 @@ function createVerifySpec(ports) {
     const businessRulesPhaseRan = !ranPhases || ranPhases.has('business-rules');
     // Two DIFFERENT reasons a check was not performed, kept apart because they warrant opposite
     // messages. Reporting a phase that simply did not run as "this environment cannot host it" tells
-    // an operator on a perfectly healthy environment that their environment is broken — and on the
+    // an operator on a perfectly healthy environment that their environment is broken - and on the
     // normal `--changed-only` fast-apply path that would be wrong every single time. A THIRD thing is
-    // neither: a check verify could not decide (`unverified` — the language a form's labels were written in
+    // neither: a check verify could not decide (`unverified` - the language a form's labels were written in
     // could not be established, or the form's read does not carry it). It is not a pass and it is not a failure, so it is listed apart and never
     // counted in `checks` or `missing`. (Each task collects its own `environmentSkipped` / `phaseSkipped` /
     // `unverified`; the plan joins them in report order.)
@@ -152,7 +152,7 @@ function createVerifySpec(ports) {
     //
     // A page read the pass gave up on (see makeCheckPlan) can still be running when the pass ends: a request already sent
     // finishes on its own, and a read still to start would begin behind a pass that no longer needs it. So the reader is asked
-    // to end what it started — to start no more page reads — before the pass returns, or throws, whichever it is, because a
+    // to end what it started - to start no more page reads - before the pass returns, or throws, whichever it is, because a
     // verify CLI exits the moment it does. Best-effort: nothing it throws may replace the outcome of the pass.
     let ran;
     try {
@@ -165,34 +165,34 @@ function createVerifySpec(ports) {
     const { checks, environmentSkipped, phaseSkipped, unverified } = ran;
     const add = (kind, name, present, detail) => checks.push({ kind, name, present: !!present, detail: detail || '' });
 
-    // JTBD rollup — translates a technical failure into the business impact it caused. Every other
+    // JTBD rollup - translates a technical failure into the business impact it caused. Every other
     // check answers "is this artifact deployed?"; this one answers "can this persona still do this
     // job?".
     //
-    // Deliberately a PURE ROLLUP over checks already computed — no extra reads, so it costs nothing
+    // Deliberately a PURE ROLLUP over checks already computed - no extra reads, so it costs nothing
     // and cannot fail independently. A job fails when a surface it names resolves to a spec artifact
     // whose own check failed. An UNRESOLVED surface is NOT failed here: it may name an out-of-the-box
     // artifact this spec never authors (see engine/contract/surface-resolver.js), and spec-lint already warns at
-    // authoring time — failing it here would turn a plan-time smell into a deploy-time error.
+    // authoring time - failing it here would turn a plan-time smell into a deploy-time error.
     const failedNames = new Set(checks.filter((c) => !c.present).map((c) => String(c.name).toLowerCase()));
     if (failedNames.size) {
       // Each check kind names itself differently (a view is `<entity>.<name>`, a form/page/subarea is
       // its bare name, an entity is its schemaName), so a resolved surface is mapped to the candidate
       // check-name(s) its kind would have produced. Derived here rather than in the resolver because
-      // the naming convention belongs to THIS file — a resolver that guessed it would silently rot
+      // the naming convention belongs to THIS file - a resolver that guessed it would silently rot
       // the moment a check kind renamed itself.
       const candidatesFor = (m) => {
         const name = String(m.name || '');
         if (m.kind === 'view') return [`${String(m.entity || '').toLowerCase()}.${name}`];
         if (m.kind === 'entity') return [String(m.entity || name)];
-        return [name]; // form · page · subarea · dashboard
+        return [name]; // form - page - subarea - dashboard
       };
       for (const r of resolveSurfaces(spec).resolved) {
         const broken = r.matches
           .flatMap(candidatesFor)
           .filter((n) => n && failedNames.has(n.toLowerCase()));
         if (broken.length) {
-          add('job-surface', `${r.persona} → ${r.job}`, false, `surface "${r.surface}" is not deployed (${[...new Set(broken)].join(', ')})`);
+          add('job-surface', `${r.persona} \u2192 ${r.job}`, false, `surface "${r.surface}" is not deployed (${[...new Set(broken)].join(', ')})`);
         }
       }
     }

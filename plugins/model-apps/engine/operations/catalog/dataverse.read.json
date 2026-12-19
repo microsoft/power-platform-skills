@@ -1,0 +1,19 @@
+{
+  "id": "dataverse.read",
+  "order": 315,
+  "module": "dataverse-read.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "dataverse.read": "on"
+  },
+  "hosting": {
+    "dataverse.read": "later"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "dataverse.read": "[later] the read-only Web API request sends one GET, once, of a target the model-app download reads, and is offered to a hosted caller once it runs through the host's own read path with its own proof"
+    }
+  }
+}

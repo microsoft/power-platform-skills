@@ -4,7 +4,7 @@
 //
 // Compiling a page does not run `makeStyles` and TypeScript does not know Griffel's list, so a page with `borderWidth: '1px'` in a style object
 // compiles, uploads and then renders without the border (the browser console logs `@griffel/react: You are using unsupported shorthand CSS property`). The rule itself
-// — which ten properties, and where in the page they count — lives in engine/features/pages/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
+// - which ten properties, and where in the page they count - lives in engine/features/pages/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
 // gets a yes/no answer it cannot talk itself past, instead of a grep it has to read the result of.
 //
 // It runs a second check on a file that is a page (one with a default export): does the page establish its own scroll context? The host shows a page in a
@@ -19,19 +19,19 @@
 // judged the same in both modes.
 //
 // Output (one JSON line) and exit code:
-//   0  {"ok":true,"filePath":…,"calls":1,"problems":[]}
-//   3  {"ok":false,…,"problems":[{"code","property","line","column","longhands","within","value","owner","branch","arms","message"}]}   — rewrite those keys with the longhands, then check again
-//   1  {"ok":false,"error":…}   — usage error, or the file cannot be read
+//   0  {"ok":true,"filePath":...,"calls":1,"problems":[]}
+//   3  {"ok":false,...,"problems":[{"code","property","line","column","longhands","within","value","owner","branch","arms","message"}]}   - rewrite those keys with the longhands, then check again
+//   1  {"ok":false,"error":...}   - usage error, or the file cannot be read
 // A scroll-context problem is `{"code","line","column","element","message"}` (plus `reason` for `scroll-context-unproven`), appended to `problems` after the
 // Griffel ones: `no-scroll-context` (nothing from the page's top element down both has a bounded height and scrolls), `scroll-context-unproven` (the check
 // cannot read what decides it: `reason` says what), or `scroll-context-padding` (the page scrolls, but a box that fills its container has vertical padding
 // without `boxSizing: "border-box"`, so its end stays cut off). The message gives the edit that fixes it; apply it and check again. With `--existing` the
-// same objects go to `"notes":[…]` instead. `notes` is present only when it is not empty, so the output of a fragment, a page that passes and every page
+// same objects go to `"notes":[...]` instead. `notes` is present only when it is not empty, so the output of a fragment, a page that passes and every page
 // before this check existed is unchanged; it can also hold `scroll-check-failed` when the scroll check itself fails, which never changes the exit code.
 //
-// `calls` is how many makeStyles calls were read. A problem's `code` is `unsupported-shorthand`; or `unread-style-object`, a style object the checker cannot see — one
-// passed to the call (`makeStyles(styles)`), a slot or a selector given a variable, a spread of anything but an inline object — whose keys may be any of the ten, or a
-// computed key it cannot read as a name (`[key]: …`), so it is never reported as clean (write it inline); or — where the checker cannot read the code for certain —
+// `calls` is how many makeStyles calls were read. A problem's `code` is `unsupported-shorthand`; or `unread-style-object`, a style object the checker cannot see - one
+// passed to the call (`makeStyles(styles)`), a slot or a selector given a variable, a spread of anything but an inline object - whose keys may be any of the ten, or a
+// computed key it cannot read as a name (`[key]: ...`), so it is never reported as clean (write it inline); or - where the checker cannot read the code for certain -
 // `unverifiable-style-call` and `unbalanced-style-call`. `within` is
 // the slot, selectors and at-rules a key sits under (`["root", ":hover"]`): where it is apart from its line, and `value` is what the key is set to, as written (a quoted
 // string as its text in double quotes, anything else as its source text); `owner` is the hook the key is in (the name it is bound to at the top of the page, or null when the page does not prove one),

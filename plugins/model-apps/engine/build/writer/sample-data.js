@@ -2,7 +2,7 @@
 // The sample data phase. Moved from host/sdk-build.js unchanged.
 
 // The engine half of the table provisioning, not its library binding (host/entity-provision.js): the binding's one addition to this call
-// is a default for the warning's writer — the process's stderr — and this phase hands the writer's diagnostics port instead, which on the
+// is a default for the warning's writer - the process's stderr - and this phase hands the writer's diagnostics port instead, which on the
 // local route writes that same text to that same stream (sdk-build.js nodeWriterPorts).
 const { provisionSampleData } = require('../../features/tables/entity-provision.js');
 const { takePorts } = require('../../support/required-ports.js');

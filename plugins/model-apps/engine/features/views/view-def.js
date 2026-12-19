@@ -10,13 +10,13 @@ const { choiceValueMap } = require('../../contract/app-spec.js');
 // `resolution` (ADO 6691114, engine/features/tables/filter-labels.js) is what the build resolved against the
 // ENVIRONMENT's option metadata before it wrote any view. It answers first, because the spec can only prove
 // a value for an option set this build created: 100000000 + index is wrong for a global choice that already
-// existed with other values, and the spec says nothing of a column it does not declare. Without one — a
-// caller with no environment to read, `viewDef(spec, v)` in a test — this is the spec-only rule it always was.
+// existed with other values, and the spec says nothing of a column it does not declare. Without one - a
+// caller with no environment to read, `viewDef(spec, v)` in a test - this is the spec-only rule it always was.
 //
 // The spec-only rule goes through `choiceValueMap`, the SHARED rule, rather than `options.indexOf(val)`.
 // Two reasons, and the first is a real defect the naive version had: a LOCALIZED option is an
 // object (`{ "1033": "Open", "3082": "Abierto" }`), so `indexOf("Abierto")` returns -1 and the
-// LABEL was sent as the value of a numeric picklist condition — an invalid or silently ineffective
+// LABEL was sent as the value of a numeric picklist condition - an invalid or silently ineffective
 // view filter. The second is that `choiceValueMap` also resolves a column bound to a `globalChoice`,
 // which the inline-only lookup never did.
 function resolveFilterValue(spec, entityLogical, attr, val, resolution) {

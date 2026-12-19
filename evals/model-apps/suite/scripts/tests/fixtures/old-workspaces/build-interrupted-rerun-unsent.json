@@ -2,8 +2,7 @@
   "description": "The folder build interrupted-rerun-unsent starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/interrupted-rerun-unsent.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "dfc4f5531da7eededb917ff13991e19e5bca9728890fe8e31327986c1240009b"
   },
   "cwd": "<run>/app",
   "files": [

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// apps: the model-driven apps of an environment, and a new app that opens on generative pages — through the vendored SDK.
+// apps: the model-driven apps of an environment, and a new app that opens on generative pages - through the vendored SDK.
 // It does what `pac model list` and `pac model create` do, without the Power Platform CLI.
 //
 //   list    every app, drafts included: { id, name, uniqueName, description, published, unpublishedChanges }.
@@ -10,8 +10,8 @@
 //           (the current layer of every app, one that was never published included), and then the published layer, for the apps users can open:
 //             GET /appmodules?$select=appmoduleid
 //           A row of the first looks like
-//             { "appmoduleid": "11111111-…", "name": "Contoso Sales", "uniquename": "contoso_sales", "description": null, "componentstate": 0 }
-//           `componentstate` is 0 (Published) or 1 (Unpublished) —
+//             { "appmoduleid": "11111111-...", "name": "Contoso Sales", "uniquename": "contoso_sales", "description": null, "componentstate": 0 }
+//           `componentstate` is 0 (Published) or 1 (Unpublished) -
 //           https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule.
 //
 //           Two facts are reported apart, because neither is the other's reverse:
@@ -28,7 +28,7 @@
 //           something `pac` never said. The mark is never part of `name`.
 //           The two layers are read one after the other, the saved one first. An app published between the reads is then listed as published with
 //           changes, a pair real apps have (a published app with a saved edit), and never as neither; the cost is that an app DELETED between them is
-//           in the first answer, as published, and not in the second, which reads as neither — a pair no app has — so it is left out of the list.
+//           in the first answer, as published, and not in the second, which reads as neither - a pair no app has - so it is left out of the list.
 //           Retire the first read for `fetchArtifactList('app')` once the SDK's list carries the columns it needs.
 //
 //   create  an app that opens on the given generative pages: one area, "Main", one group, "Pages" (what `pac model create` named
@@ -43,11 +43,11 @@
 //           that is taken (by an app, or by a site map an app was deleted without), a name or unique name the platform would refuse.
 //           A refusal prints { ok: false, code, error, written: false } and exits 1.
 //
-//           Writes, in order: the app row and its sitemap (the SDK's create and push — which also pin the sitemap as an app
+//           Writes, in order: the app row and its sitemap (the SDK's create and push - which also pin the sitemap as an app
 //           component, give the app the System Administrator role so it can be opened, and write one app setting: see below), then the app
-//           (component 80), its sitemap (62) and each of its pages join the solution — adding the app module alone leaves its sitemap only in
+//           (component 80), its sitemap (62) and each of its pages join the solution - adding the app module alone leaves its sitemap only in
 //           the default solution, and neither the app's add nor the sitemap's brings the pages its navigation opens (engine/features/pages/solution.js says
-//           how a page is added, and why) — and, only with --publish, the publish. A system solution (Default, Active, Basic) holds every
+//           how a page is added, and why) - and, only with --publish, the publish. A system solution (Default, Active, Basic) holds every
 //           component already, so nothing is added to it: the output says `systemSolution: true`, and `inSolution` is empty, which is not a failure.
 //
 //           The app setting. The SDK's create makes every new app with the new header and navigation ON (`headerAndNavigationRefresh` is
@@ -55,20 +55,20 @@
 //           `POST appsettings`, bound to the app and to the environment's setting definition of that name, in the push, after the role
 //           and before the SDK's own publish step and everything below. It is written at create only (an edit or a publish never writes it),
 //           and only when the environment has that setting definition: without it the SDK adds a warning ("App setting
-//           'HeaderAndNavigationRefresh' was not applied …", in `warnings`) and the app is made all the same. The row is saved, not
+//           'HeaderAndNavigationRefresh' was not applied ...", in `warnings`) and the app is made all the same. The row is saved, not
 //           published: `RetrieveUnpublishedMultiple` (and the SDK's `getAppSettings`) read it, and a plain read of `appsettings` finds none until
-//           the app is published — so a draft app made here has no setting row for a plain read (measured), and an app made with --publish gets
+//           the app is published - so a draft app made here has no setting row for a plain read (measured), and an app made with --publish gets
 //           it with the app. `pac model create` wrote no such setting, and this script never adds the setting to the solution (only the app
 //           and its sitemap).
 //
 //           The app is created UNPUBLISHED (`published: false`; the SDK publishes inside the create otherwise) so that --publish
 //           means what it meant to `pac model create`: without it the app stays in draft. The build never does this, because its
-//           own probes cannot see a draft. After a create that worked nothing here looks the app up by name or id — the ids are minted
-//           before the first write (the app's by the SDK, the sitemap's below) — so a draft costs nothing; a create that failed reads
+//           own probes cannot see a draft. After a create that worked nothing here looks the app up by name or id - the ids are minted
+//           before the first write (the app's by the SDK, the sitemap's below) - so a draft costs nothing; a create that failed reads
 //           the platform back to say what it left, recognising its rows by those ids (see the output below).
 //
 //           Unique name. `pac model create` derived `<display name lower-cased, spaces as underscores>_<8 hex digits>` (an app named
-//           "Account Metrics" got `account_metrics_1a2b3c4d`) — no publisher prefix; the hex digits make two apps of one name differ.
+//           "Account Metrics" got `account_metrics_1a2b3c4d`) - no publisher prefix; the hex digits make two apps of one name differ.
 //           --unique-name replaces it. A unique name holds at most 100 characters (the name and the description at most 100 and 2000:
 //           https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule) and "can only have English
 //           characters and numbers" (an underscore is what the platform's own names use):
@@ -89,7 +89,7 @@
 //           Views. `pac model genpage upload --app-id` pinned the default public view of every table a page reads into the app, so that the
 //           maker's "/" picker lists the table; a page made with no app and put in one afterwards by this create had nothing to pin them. So the create
 //           does: it reads each page's tables (the page backend's `describe`: the `dataSources` of its config.json) and the default public view of each
-//           (the page backend's `defaultViews` — the same definition the placement of a page in an app that exists pins), and the views join the app's
+//           (the page backend's `defaultViews` - the same definition the placement of a page in an app that exists pins), and the views join the app's
 //           components in the create itself: the SDK's `components.views` of the app it creates, written by its AddAppComponents with the sitemap, so a
 //           view the platform refuses undoes the create like any other write. A table with no default public view is left out and named in `warnings`; a page
 //           the SDK holds as raw files has no configuration to read its tables from, which `warnings` says too. These reads come last of the checks, and a
@@ -112,41 +112,41 @@
 //   --publish      create: publish the app (a bare flag); without it the app is left unpublished
 //
 // Output (stdout, one pure-ASCII JSON line; every character beyond ASCII is a \uXXXX escape any JSON parser reads back):
-//   list    { "ok": true, "count": 1, "apps": [ { "id": "11111111-…", "name": "Contoso Sales", "uniqueName": "contoso_sales",
+//   list    { "ok": true, "count": 1, "apps": [ { "id": "11111111-...", "name": "Contoso Sales", "uniqueName": "contoso_sales",
 //             "description": "", "published": true, "unpublishedChanges": false } ] }   `unpublishedChanges` is null when the platform did not say
-//   create  { "ok": true, "appId": "22222222-…", "uniqueName": "account_metrics_1a2b3c4d", "name": "Account Metrics", "published": false,
+//   create  { "ok": true, "appId": "22222222-...", "uniqueName": "account_metrics_1a2b3c4d", "name": "Account Metrics", "published": false,
 //             "unpublishedChanges": true, "solution": "ContosoCore", "addedToSolution": true, "inSolution": ["app", "sitemap", "pages"],
-//             "sitemapId": "33333333-…", "languageCode": 1033,
-//             "navigation": { "area": "Main", "group": "Pages", "pages": [ { "pageId": "44444444-…", "title": "Overview" } ] },
-//             "dataSources": ["account"], "pinnedViews": ["55555555-…"] }
+//             "sitemapId": "33333333-...", "languageCode": 1033,
+//             "navigation": { "area": "Main", "group": "Pages", "pages": [ { "pageId": "44444444-...", "title": "Overview" } ] },
+//             "dataSources": ["account"], "pinnedViews": ["55555555-..."] }
 //             `published` and `unpublishedChanges` are the two facts of `list`: with --publish true and false, without it false and true.
 //             In a system solution `inSolution` is empty and "systemSolution": true says why (it holds every component already).
 //             `dataSources` are the tables the pages read, each once, and `pinnedViews` the ids of the default public views that joined the app's components with them
-//             (empty when the pages read no table, or a table has no default public view — a warning then says so).
-//             "warnings": [ … ] — the notes on the views, the SDK's notes on the push, and a page workspace the page backend could not remove (page source may still be in
-//             the temp directory; on stderr alone when the create is refused) — are added when there are some
+//             (empty when the pages read no table, or a table has no default public view - a warning then says so).
+//             "warnings": [ ... ] - the notes on the views, the SDK's notes on the push, and a page workspace the page backend could not remove (page source may still be in
+//             the temp directory; on stderr alone when the create is refused) - are added when there are some
 //   a refusal, or a failure to read:  { "ok": false, "code": "PAGE_NOT_FOUND", "error": "<message>", "written": false }
 //   a failure after the push began, when something may exist: `code` and `error` are the SDK's own, and the rest is READ BACK from the
-//             platform, not inferred from how far the run got — the SDK rolls a partial create back when it can, and a rollback can be refused
+//             platform, not inferred from how far the run got - the SDK rolls a partial create back when it can, and a rollback can be refused
 //             or lost. A row is this create's when it has this create's ID: the app's (the SDK mints it before the first write and sends it as
 //             the row's key) or the site map's (this script chooses it). The unique name alone does not make a row this create's: a row that
 //             holds it under another id belongs to another create.
-//               { "ok": false, "code": …, "error": …, "written": true, "stage": "create" | "solution" | "publish", "uniqueName": …,
-//                 "appId": "…", "sitemapId": "…", "left": { "app": true, "sitemap": true }, "published": false, "unpublishedChanges": true,
+//               { "ok": false, "code": ..., "error": ..., "written": true, "stage": "create" | "solution" | "publish", "uniqueName": ...,
+//                 "appId": "...", "sitemapId": "...", "left": { "app": true, "sitemap": true }, "published": false, "unpublishedChanges": true,
 //                 "addedToSolution": false, "inSolution": ["app"] }
 //             `written` is true when something of this create exists (its app or its site map), false when the read-back found neither, and null
 //             when no row is known to exist and one could not be read. `left` says of each row whether it exists: true, false, or null when it
 //             could not be read and nothing else says. `appId` is only this create's app, and only when it exists (with its two facts, `published` and
 //             `unpublishedChanges`, when both layers were read); `sitemapId` is always the id the script chose before its first write.
 //             A row that holds the unique name under another id is neither written nor left: it is named apart, as
-//             "nameTakenBy": { "appId": …, "sitemapId": … } (each only when found), and a retry with that name is refused while it exists.
+//             "nameTakenBy": { "appId": ..., "sitemapId": ... } (each only when found), and a retry with that name is refused while it exists.
 //             The reads are the app in the saved layer, the app in the published layer, then the site map by that name, in that order, and the first
 //             that fails ends them: "readBackError" says why, and "lookFor": { uniqueName, appId (the id the create used), sitemapId } what to look
 //             for. A read-back that cannot be made keeps what the run knows. A push the SDK reported as saved (stage "solution" or "publish")
 //             wrote both rows, and a row that a read found before a later read failed is there, so "written" is true then, with "left" saying what
 //             is known and null for the rest; "written" is null only when nothing is known to exist, and then "left" is absent (nothing was read)
 //             or has a false and a null. `inSolution` is each of "app", "sitemap" and "pages" as it joined, in that order ("pages" once every page
-//             has: a failure among the pages has ["app", "sitemap"], and adding them again is safe — a component the solution holds already is
+//             has: a failure among the pages has ["app", "sitemap"], and adding them again is safe - a component the solution holds already is
 //             accepted); `addedToSolution` is true only when all three did, `systemSolution` is as for a success, and the SDK's `warnings`, if it gave any, are
 //             also written to stderr.
 //   a failure before the push (in the workspace only this run sees): the same as a refusal, "written": false
@@ -164,7 +164,7 @@ const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 // The engine and the page backend load at the point of use: `--help` and a usage error load neither. The page backend is required here,
 // by the entry, so that a module a test stubs at the entry is the one the run uses. Its factory is read off the module once in the
 // process, at the moment the script took it with the title decoder (one lazy group, read when the first page title was decoded): before
-// a derived name's random suffix is drawn — the create's port takes it there, a named page or not (scripts/host/app-create-node.js).
+// a derived name's random suffix is drawn - the create's port takes it there, a named page or not (scripts/host/app-create-node.js).
 let pageBackendFactory = null;
 const takePageBackend = () => pageBackendFactory || (pageBackendFactory = require('./host/genpage-sdk.js').makeGenpageSdk);
 const { createNodeEngine } = lazyFunctions(() => require('./host/engine-node-core.js'));
@@ -202,7 +202,7 @@ function pageIdArguments(argv) {
 
 /**
  * The unique name `pac model create` derived: the display name lower-cased, every run of characters other than a-z and 0-9 an
- * underscore, then `_` and 8 hex digits — "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
+ * underscore, then `_` and 8 hex digits - "Account Metrics" gave `account_metrics_1a2b3c4d`. A name with nothing in it that
  * survives (all punctuation, or another script) is `app_<hex>` (engine/features/app/app-create.js uniqueNameOf).
  * @param {string} name - the display name
  * @param {() => string} [randomHex] - 8 hex digits; a test seam
@@ -215,7 +215,7 @@ function deriveUniqueName(name, randomHex = () => randomBytes(4).toString('hex')
 
 /**
  * `list`: runs the engine operation app.list (engine/operations/app-list.js; the reads are engine/features/app/app-list.js) through
- * the engine's one pipeline — the command line's `local` profile, full diagnostics — with the throwaway SDK's request client as
+ * the engine's one pipeline - the command line's `local` profile, full diagnostics - with the throwaway SDK's request client as
  * its environment port. Answers as this script always has: { ok: true, search?, count, apps }.
  *
  * Why what it prints cannot change: under 'full' a thrown read error is the envelope's `cause`, the very error the reads threw, and
@@ -245,8 +245,8 @@ async function listApps(env, args = {}, httpClient) {
 
 /**
  * Creates the app: runs the engine operation app.create (engine/operations/app-create.js; the checks, reads and writes are
- * engine/features/app/app-create.js) through the engine's one pipeline — the command line's `local` profile, full diagnostics — with
- * scripts/host/app-create-node.js as its environment port. Resolves with what the CLI prints — a refusal and a failed read or write
+ * engine/features/app/app-create.js) through the engine's one pipeline - the command line's `local` profile, full diagnostics - with
+ * scripts/host/app-create-node.js as its environment port. Resolves with what the CLI prints - a refusal and a failed read or write
  * included. It rejects only when the run cannot begin at all (no throwaway folder, no SDK module), which main() prints in the same shape.
  *
  * Why what it prints cannot change: a refused check or a failed run is the operation's failure carrying the printed outcome as its
@@ -282,7 +282,7 @@ async function createApp(args, httpClient, seams = {}) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
   process.exit(1);
 }
 
@@ -342,9 +342,9 @@ async function main() {
     result = failure(err, command === 'create' ? { written: false } : {});
   }
   // The SDK's notes on the push, for a run that finished and for one that failed after it: the failed run is the one that most needs them.
-  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
+  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them - made blocking (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
-  for (const warning of result.warnings || []) process.stderr.write(`⚠ ${warning}\n`);
+  for (const warning of result.warnings || []) process.stderr.write(`\u26a0 ${warning}\n`);
   emitResult(result.ok, result, { ascii: true });
 }
 

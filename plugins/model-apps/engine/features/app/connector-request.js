@@ -1,5 +1,5 @@
 'use strict';
-// What a connector question is and what its answer prints — the rules scripts/connector.js held, moved here unchanged so the engine
+// What a connector question is and what its answer prints - the rules scripts/connector.js held, moved here unchanged so the engine
 // operation connector.describe (engine/operations/connector-describe.js) and the command line hold one copy:
 //   connectorShortName  a connector's short name, from itself or its full API id, or null when it is no connector name
 //   CONNECTION_ID       a connection id as the plugin meets them
@@ -14,7 +14,7 @@
 const { FORMS, SOURCES, CONNECTION_ID, plainValue } = require('../../contract/operation-inputs.js');
 
 const CONNECTOR_PREFIX = '/providers/Microsoft.PowerApps/apis/';
-// A connector's short name: 1–128 letters, digits, `_`, `.` or `-` (the same rule the maker SDK applies before it asks about a
+// A connector's short name: 1-128 letters, digits, `_`, `.` or `-` (the same rule the maker SDK applies before it asks about a
 // connector), and `.`/`..` are never one: the name becomes a path
 // segment of a URL, and a dot segment would be resolved away by any HTTP stack, naming another resource of the same host.
 const CONNECTOR_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
@@ -34,14 +34,14 @@ function pacArgs(request) {
   return ['model', 'genpage', 'get-connector-schema', ...common, '--dataset', request.dataset, '--table', request.table];
 }
 
-// What each form's JSON must hold to be the answer it is — pac's own shapes. An error printed as JSON, or a changed layout, is refused.
+// What each form's JSON must hold to be the answer it is - pac's own shapes. An error printed as JSON, or a changed layout, is refused.
 const SHAPES = {
   operations: [(p) => Array.isArray(p.operations), 'an "operations" list'],
   operation: [(p) => typeof p.operation === 'string' && Array.isArray(p.parameters), 'an "operation" and a "parameters" list'],
   table: [(p) => Array.isArray(p.columns), 'a "columns" list'],
 };
 
-// What a successful run prints, less `ok`: pac's own JSON — `ok`, `source` and `fallback` are the plugin's words, so a pac payload that
+// What a successful run prints, less `ok`: pac's own JSON - `ok`, `source` and `fallback` are the plugin's words, so a pac payload that
 // happened to carry one of those keys cannot change what they say.
 function answerOf(outcome) {
   const { ok: _ok, source: _source, fallback: _fallback, ...payload } = outcome.value;

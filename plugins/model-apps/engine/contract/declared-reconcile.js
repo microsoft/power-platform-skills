@@ -18,7 +18,7 @@ const { hasUnsyncedEdits } = require('../support/unsynced-edits.js');
 const { mayHaveWritten, pushFactsOf, wroteNothing, writeReceiptOf, writeReceiptWords } = require('../support/push-facts.js');
 const { canonicalJson, approvalKey, normalizeGuid } = require('./reconcile-common.js');
 
-/** The sha256 of a value's canonical JSON — the `intentSha256` of a managed binding. */
+/** The sha256 of a value's canonical JSON - the `intentSha256` of a managed binding. */
 function intentSha256(value) {
   return sha256(canonicalJson(value));
 }
@@ -73,7 +73,7 @@ function isApproved(flag, family, id) {
 
 /**
  * The managed binding for (kind, key), or null. `ctx.managed.lookup` is the coordinator's
- * managed-artifacts port; it may be sync or async. A missing port answers null — the caller then
+ * managed-artifacts port; it may be sync or async. A missing port answers null - the caller then
  * decides whether managing the artifact is possible at all.
  */
 async function lookupBinding(ctx, kind, key) {
@@ -105,7 +105,7 @@ function bindingRecord(ctx, { kind, key, id, parentKey, intentSha256: sha, origi
 }
 
 /**
- * The baseline of a FULL ownable projection — `{ part: value }` over every part this helper can ever
+ * The baseline of a FULL ownable projection - `{ part: value }` over every part this helper can ever
  * own on the artifact, whatever the spec declares today. Recording the whole projection (and not only
  * the parts the spec declares) keeps the baseline stable when the spec starts or stops declaring a
  * part: ownership changes the WRITE set, never what "last applied" means.
@@ -125,13 +125,13 @@ function normalizedParts(parts) {
 
 /**
  * Drift over a full projection (see projectionBaseline), judged only on the parts this run WRITES:
- *   'unbound'   — no binding;
- *   'none'      — the live projection is what was last applied, or every part about to be written still
+ *   'unbound'   - no binding;
+ *   'none'      - the live projection is what was last applied, or every part about to be written still
  *                 holds its recorded value (a part someone else changed but this run leaves alone is
  *                 theirs to keep and is not overwritten, so it is not a conflict);
- *   'converged' — nothing is to be written (the live parts already equal the desired ones);
- *   'drift'     — a part about to be written was changed outside the spec since it was last applied,
- *                 or the binding cannot say which parts moved (no partsSha256) and live ≠ desired.
+ *   'converged' - nothing is to be written (the live parts already equal the desired ones);
+ *   'drift'     - a part about to be written was changed outside the spec since it was last applied,
+ *                 or the binding cannot say which parts moved (no partsSha256) and live != desired.
  * @param {object|null} binding
  * @param {object} liveParts     the full live projection
  * @param {object} desiredParts  the full projection after this run (live parts with the declared ones laid over)
@@ -159,7 +159,7 @@ function partsDriftVerdict(binding, liveParts, desiredParts) {
 
 /**
  * The id a managed artifact must be edited by. An existing binding is the authority: once (kind, key)
- * is bound, its id — and only its id — names the artifact. A pin or a caller's name resolution that
+ * is bound, its id - and only its id - names the artifact. A pin or a caller's name resolution that
  * points elsewhere is a conflict the maker must repair (rebinding silently would edit an artifact the
  * spec never managed and orphan the bound one), so it refuses instead of choosing.
  * @param {object|null} binding
@@ -245,10 +245,10 @@ async function createThroughPort(ctx, request, execute) {
 
 /**
  * Drift between the last-applied state and what the server holds now, for the fields a helper owns.
- *   'unbound'   — no binding: first management (an adoption or a creation);
- *   'none'      — the server still holds what was last applied;
- *   'converged' — the server moved, but to exactly what is now desired (nothing to write, nothing lost);
- *   'drift'     — someone else changed an owned field to something not desired. Writing would
+ *   'unbound'   - no binding: first management (an adoption or a creation);
+ *   'none'      - the server still holds what was last applied;
+ *   'converged' - the server moved, but to exactly what is now desired (nothing to write, nothing lost);
+ *   'drift'     - someone else changed an owned field to something not desired. Writing would
  *                 silently undo their edit, so the helper refuses until the maker refreshes the spec
  *                 or authorizes the overwrite.
  */
@@ -269,7 +269,7 @@ function bindsUnchanged(binding, ctx, approval, pinned = false) {
 }
 
 /**
- * Pre-write refusal codes the SDK raises BEFORE it sends anything — a thrown error with one of
+ * Pre-write refusal codes the SDK raises BEFORE it sends anything - a thrown error with one of
  * these codes is a known not-applied outcome. Any other throw from a push is an UNKNOWN outcome: a
  * push that failed part-way may have written some rows, so it must never be reported as refused
  * (nothing happened) or saved.
@@ -289,7 +289,7 @@ function codeOf(err) {
 }
 
 /**
- * The rule ids of an SDK ValidationError — rr.issues[].rule, e.g. 'view-find-column-duplicate'.
+ * The rule ids of an SDK ValidationError - rr.issues[].rule, e.g. 'view-find-column-duplicate'.
  * Only the kebab-case rule ids are kept; an issue's message can quote the value it refused.
  */
 function rulesOf(err) {
@@ -314,7 +314,7 @@ function rulesOf(err) {
 async function pushChecked(sdk, type, id) {
   try {
     const pushed = await sdk.pushArtifact(type, id);
-    // An SDK with typed outcomes says when a push wrote nothing — the row adopted as it stood, or already holding the change — and
+    // An SDK with typed outcomes says when a push wrote nothing - the row adopted as it stood, or already holding the change - and
     // that is no save (a create receipt would follow it) and no refusal: it is `unchanged`, at the id the SDK answered. A write the
     // workspace did not record is never unchanged (mayHaveWritten). No facts (the vendored bundle): as it always was.
     if (pushed && wroteNothing(pushFactsOf(pushed)) && !mayHaveWritten(pushed)) return { outcome: 'unchanged', code: '', id: pushed.id, sdkResult: pushed };
@@ -341,8 +341,8 @@ function withReceipt(answer, value) {
 }
 
 // The reader of that receipt: the unknown entry (or the stop) a reconciler reports for an answer carrying one gets it listed and, in
-// words, on its message — the ids written for certain, the write not known, whether the workspace recorded it, both causes — so a
-// halt that prints `code — message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
+// words, on its message - the ids written for certain, the write not known, whether the workspace recorded it, both causes - so a
+// halt that prints `code - message` names them. The words hold ids and codes only (writeReceiptWords), never a service message.
 // No receipt (the vendored bundle): the target is returned unchanged.
 function withWriteReceipt(target, answer) {
   const receipt = answer && answer.writeReceipt;
@@ -378,7 +378,7 @@ function queuePublication(ctx, scope) {
 /**
  * The publication scopes a FeatureResult may schedule: its `pendingPublish` scopes when the result
  * carries no refusal and no unknown, otherwise none. A publish of a table ships every saved change in
- * it, so a create or edit whose outcome is refused or unknown must not be put live by one — even when
+ * it, so a create or edit whose outcome is refused or unknown must not be put live by one - even when
  * its row was created (that row is still reported in `saved`, for solution and undo bookkeeping, which
  * is not an authorization to publish).
  */
@@ -419,16 +419,16 @@ function remedyFor(code) {
 /**
  * The settlement every declared artifact's apply goes through: returns settleFeatureResult(phase, label,
  * result) -> { ok }, and the caller stops that artifact when !ok. In this order, so that nothing which can
- * fail after it — reporting, or recording a binding — can leave a saved-but-failed row publishable:
+ * fail after it - reporting, or recording a binding - can leave a saved-but-failed row publishable:
  *   1. a result with a refusal or an unknown blocks the tables of its saved or possibly-saved scopes on
  *      the run's publication barrier (`barrier.noteResult`, host/publication-barrier.js);
  *   2. each refusal and unknown is reported as required work not done (`markIncomplete(phase, line,
- *      detail)`), with its code and remedy — a later artifact still runs, but the run ends incomplete;
+ *      detail)`), with its code and remedy - a later artifact still runs, but the run ends incomplete;
  *   3. the result's managed bindings are recorded (`recordBinding`; skipped when the build has no store),
  *      even when reporting threw. A binding the store cannot record (a local write error) leaves a saved row
  *      whose settlement did not finish, so before that error escapes, the table of every scope the result
- *      still carries is blocked on the barrier — an obligation an earlier, clean artifact left on the same
- *      table must not publish the row either — and those scopes are marked `withheld`. The error is kept
+ *      still carries is blocked on the barrier - an obligation an earlier, clean artifact left on the same
+ *      table must not publish the row either - and those scopes are marked `withheld`. The error is kept
  *      and rethrown: the binding is never treated as recorded, and nothing is scheduled;
  *   4. a clean result's publication scopes are scheduled on `settled` ([{ scope, label }]) for the phase
  *      to commit onto the build's own queues; a result that is not clean schedules none.
@@ -455,8 +455,8 @@ function createFeatureSettlement({ barrier, markIncomplete, settled, recordBindi
     const ok = refused.length === 0 && unknown.length === 0;
     if (!ok && barrier) barrier.noteResult(r, artifactLabel);
     try {
-      for (const x of refused) markIncomplete(phase, `${artifactLabel}: ${x.code} — ${x.message}`, { code: x.code, remedy: remedyFor(x.code) });
-      for (const x of unknown) markIncomplete(phase, `${artifactLabel}: ${x.code} — ${x.message}`, { code: x.code, unknownOutcome: true, remedy: remedyFor(x.code) });
+      for (const x of refused) markIncomplete(phase, `${artifactLabel}: ${x.code} \u2014 ${x.message}`, { code: x.code, remedy: remedyFor(x.code) });
+      for (const x of unknown) markIncomplete(phase, `${artifactLabel}: ${x.code} \u2014 ${x.message}`, { code: x.code, unknownOutcome: true, remedy: remedyFor(x.code) });
     } finally {
       recordBindings(artifactLabel, r);
     }

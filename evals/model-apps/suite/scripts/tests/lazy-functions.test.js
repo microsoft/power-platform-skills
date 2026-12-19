@@ -6,14 +6,16 @@
 //   replaced later is not re-read and the module is never `this`;
 // - every name taken through it is a plain function of its module (a constant or a class would silently become a forwarder);
 // - the entry scripts and the operation descriptors write no hand-made `(...) => require(m).name(...)` forwarder (it re-reads the
-//   export at every call and calls it as a method of the module): they take the name through `lazyFunctions`.
+//   export at every call and calls it as a method of the module): they take the name through `lazyFunctions`;
+// - a group's prepare (`[PREPARE]`) loads the module ahead of the first call, once, so a read that is acquired before it runs does no
+//   loading while it runs.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { lazyFunctions, lazyExport } = require('../../../../../plugins/model-apps/engine/support/lazy-functions.js');
+const { lazyFunctions, lazyExport, PREPARE } = require('../../../../../plugins/model-apps/engine/support/lazy-functions.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const HELPER = require.resolve('../../../../../plugins/model-apps/engine/support/lazy-functions.js');
@@ -43,7 +45,8 @@ function uses() {
   // The helper's own comment shows the shape with a placeholder module, so it is not a use.
   for (const file of productFiles(PLUGIN).filter((f) => f !== HELPER)) {
     const text = fs.readFileSync(file, 'utf8');
-    for (const m of text.matchAll(GROUP)) for (const name of m[1].split(',').map((s) => s.trim()).filter(Boolean)) found.push({ file, spec: m[2], name });
+    // `[PREPARE]: loadX` takes the group's prepare, not a function of the module.
+    for (const m of text.matchAll(GROUP)) for (const name of m[1].split(',').map((s) => s.trim()).filter((s) => s && !/^\[PREPARE\]\s*:/.test(s))) found.push({ file, spec: m[2], name });
     for (const m of text.matchAll(MEMBER)) found.push({ file, spec: m[1], name: m[2] });
   }
   return found;
@@ -144,6 +147,47 @@ test('an operation descriptor calls its implementation as the destructured requi
   const r = require('node:child_process').spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), ['A/plain', 'A/plain']);
+});
+
+test('a group prepared ahead loads its module once, before any call, and captures every name taken; its calls then load nothing', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lazy-functions-'));
+  try {
+    const file = probeModule(dir, 'module.exports = { add(a, b) { return a + b; }, sub(a, b) { return a - b; } };');
+    let loads = 0;
+    const group = lazyFunctions(() => { loads += 1; return require(file); });
+    const { add, sub, [PREPARE]: prepare } = group;
+    assert.equal(typeof prepare, 'function');
+    assert.equal(group[PREPARE], prepare, 'one prepare per group');
+    assert.equal(loads, 0, 'taking the prepare loads nothing');
+    assert.equal(globalThis.__lazyProbeLoads, undefined);
+    assert.equal(prepare(), undefined);
+    prepare();
+    assert.equal(loads, 1, 'prepared once, however often it is asked');
+    // Captured at the prepare, as at a first call: an export replaced afterwards is not re-read.
+    require(file).add = () => 'replaced';
+    assert.deepEqual([add(2, 3), sub(5, 3)], [5, 2]);
+    assert.equal(loads, 1, 'a call after the prepare loads nothing');
+    const other = lazyFunctions(() => { loads += 1; return require(file); });
+    assert.notEqual(other[PREPARE], prepare, 'each group has its own prepare');
+    assert.equal(loads, 1, 'preparing one group loads no other');
+  } finally {
+    delete globalThis.__lazyProbeLoads;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a prepare whose module fails to load throws its own error and captures nothing, so the next prepare or call tries again', () => {
+  let attempts = 0;
+  const { f, [PREPARE]: prepare } = lazyFunctions(() => {
+    attempts += 1;
+    if (attempts < 3) throw Object.assign(new Error('Cannot find module'), { code: 'MODULE_NOT_FOUND' });
+    return { f: () => 'loaded' };
+  });
+  assert.throws(() => prepare(), { code: 'MODULE_NOT_FOUND' });
+  assert.throws(() => prepare(), { code: 'MODULE_NOT_FOUND' });
+  assert.equal(f(), 'loaded');
+  prepare();
+  assert.equal(attempts, 3);
 });
 
 test('a module that fails to load throws its own error at each call and captures nothing', () => {

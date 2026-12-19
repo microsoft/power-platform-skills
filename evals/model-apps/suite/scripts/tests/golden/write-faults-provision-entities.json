@@ -984,7 +984,46 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-2>)/Attributes?$select=MetadataId,LogicalName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes(LogicalName='new_segment')?$select=MetadataId,LogicalName,SchemaName,AttributeTypeName,SourceType",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes(LogicalName='new_segment')/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=MetadataId&$expand=OptionSet($select=IsGlobal)",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes(LogicalName='new_accountmanager')?$select=MetadataId,LogicalName,SchemaName,AttributeTypeName,SourceType",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes(LogicalName='new_accountmanager')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MetadataId,AutoNumberFormat,FormatName",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
@@ -1192,7 +1231,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): The user is not a member of the organization.\n",
     "files": {},
     "requests": [
       {
@@ -1313,7 +1352,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: socket hang up\n",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): socket hang up\n",
     "files": {},
     "requests": [
       {
@@ -2129,9 +2168,9 @@
       "@app/app-spec.json",
       "--apply"
     ],
-    "exit": 1,
-    "stdout": "",
-    "stderr": "data-model failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: socket hang up\n",
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"solution\":\"ContosoSupportDesk\",\"entities\":[{\"schemaName\":\"new_customer\",\"logicalName\":\"new_customer\",\"entitySetName\":\"new_customers\",\"metadataId\":\"<id>\"},{\"schemaName\":\"new_ticket\",\"logicalName\":\"new_ticket\",\"entitySetName\":\"new_tickets\",\"metadataId\":\"<id>\"},{\"schemaName\":\"new_comment\",\"logicalName\":\"new_comment\",\"entitySetName\":\"new_comments\",\"metadataId\":\"<id>\"}],\"columns\":[{\"table\":\"new_customer\",\"schemaName\":\"new_segment\",\"logicalName\":\"new_segment\",\"metadataId\":\"<id>\"},{\"table\":\"new_customer\",\"schemaName\":\"new_accountmanager\",\"logicalName\":\"new_accountmanager\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_priority\",\"logicalName\":\"new_priority\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_status\",\"logicalName\":\"new_status\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_duedate\",\"logicalName\":\"new_duedate\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_description\",\"logicalName\":\"new_description\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_body\",\"logicalName\":\"new_body\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_author\",\"logicalName\":\"new_author\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_postedon\",\"logicalName\":\"new_postedon\",\"metadataId\":\"<id>\"}],\"relationships\":[{\"kind\":\"1n\",\"schemaName\":\"new_customer_new_ticket\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_customerid\"},{\"kind\":\"1n\",\"schemaName\":\"new_ticket_new_comment\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_ticketid\"}],\"records\":{}}\n",
+    "stderr": "⚠ the answer to the create of relationship new_customer_new_ticket was uncertain (ECONNRESET), and GET /RelationshipDefinitions(SchemaName='new_customer_new_ticket')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata found it as declared, so it is used\n",
     "files": {},
     "requests": [
       {
@@ -2446,6 +2485,59 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_customer_new_ticket\",\"ReferencedEntity\":\"new_customer\",\"ReferencingEntity\":\"new_ticket\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_CustomerId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]}}}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(SchemaName='new_customer_new_ticket')?$select=MetadataId,SchemaName,RelationshipType",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions(SchemaName='new_customer_new_ticket')/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_ticket_new_comment\",\"ReferencedEntity\":\"new_ticket\",\"ReferencingEntity\":\"new_comment\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_TicketId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]}}}"
       }
     ]
   },
@@ -2754,7 +2846,7 @@
       "--apply"
     ],
     "exit": 0,
-    "stdout": "{\"ok\":true,\"solution\":\"ContosoSupportDesk\",\"entities\":[{\"schemaName\":\"new_customer\",\"logicalName\":\"new_customer\",\"entitySetName\":\"new_customers\"},{\"schemaName\":\"new_ticket\",\"logicalName\":\"new_ticket\",\"entitySetName\":\"new_tickets\",\"metadataId\":\"<id>\"},{\"schemaName\":\"new_comment\",\"logicalName\":\"new_comment\",\"entitySetName\":\"new_comments\",\"metadataId\":\"<id>\"}],\"columns\":[{\"table\":\"new_customer\",\"schemaName\":\"new_segment\",\"logicalName\":\"new_segment\",\"metadataId\":\"<id>\"},{\"table\":\"new_customer\",\"schemaName\":\"new_accountmanager\",\"logicalName\":\"new_accountmanager\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_priority\",\"logicalName\":\"new_priority\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_status\",\"logicalName\":\"new_status\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_duedate\",\"logicalName\":\"new_duedate\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_description\",\"logicalName\":\"new_description\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_body\",\"logicalName\":\"new_body\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_author\",\"logicalName\":\"new_author\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_postedon\",\"logicalName\":\"new_postedon\",\"metadataId\":\"<id>\"}],\"relationships\":[{\"kind\":\"1n\",\"schemaName\":\"new_customer_new_ticket\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_customerid\"},{\"kind\":\"1n\",\"schemaName\":\"new_ticket_new_comment\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_ticketid\"}],\"records\":{}}\n",
+    "stdout": "{\"ok\":true,\"solution\":\"ContosoSupportDesk\",\"entities\":[{\"schemaName\":\"new_customer\",\"logicalName\":\"new_customer\",\"entitySetName\":\"new_customers\"},{\"schemaName\":\"new_ticket\",\"logicalName\":\"new_ticket\",\"entitySetName\":\"new_tickets\"},{\"schemaName\":\"new_comment\",\"logicalName\":\"new_comment\",\"entitySetName\":\"new_comments\"}],\"columns\":[{\"table\":\"new_customer\",\"schemaName\":\"new_segment\",\"logicalName\":\"new_segment\"},{\"table\":\"new_customer\",\"schemaName\":\"new_accountmanager\",\"logicalName\":\"new_accountmanager\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_priority\",\"logicalName\":\"new_priority\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_status\",\"logicalName\":\"new_status\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_duedate\",\"logicalName\":\"new_duedate\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_description\",\"logicalName\":\"new_description\"},{\"table\":\"new_comment\",\"schemaName\":\"new_body\",\"logicalName\":\"new_body\"},{\"table\":\"new_comment\",\"schemaName\":\"new_author\",\"logicalName\":\"new_author\"},{\"table\":\"new_comment\",\"schemaName\":\"new_postedon\",\"logicalName\":\"new_postedon\"}],\"relationships\":[{\"kind\":\"1n\",\"schemaName\":\"new_customer_new_ticket\"},{\"kind\":\"1n\",\"schemaName\":\"new_ticket_new_comment\"}],\"records\":{}}\n",
     "stderr": "",
     "files": {},
     "requests": [
@@ -2836,34 +2928,6 @@
       },
       {
         "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Enterprise\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Mid-Market\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Small Business\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_segment\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Segment\",\"LanguageCode\":1033}]}}"
-      },
-      {
-        "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_accountmanager\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Account Manager\",\"LanguageCode\":1033}]}}"
-      },
-      {
-        "via": "client",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName",
         "headers": {
@@ -2877,48 +2941,8 @@
       },
       {
         "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_ticket\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Tickets\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Title\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
-      },
-      {
-        "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-1>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "multipart/mixed;boundary=batch_<guid-2>",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "--batch_<guid-2>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-3>\r\n\r\n--changeset_<guid-3>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Low\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Medium\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"High\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Critical\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_priority\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Priority\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-3>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"New\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"In Progress\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Resolved\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Closed\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_status\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Status\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-3>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_duedate\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Due Date\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-3>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_description\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Description\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-3>--\r\n--batch_<guid-2>--\r\n"
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-1>)/Attributes?$select=MetadataId,LogicalName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,RequiredLevel",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
@@ -2943,48 +2967,8 @@
       },
       {
         "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_comment\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comments\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
-      },
-      {
-        "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-4>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "multipart/mixed;boundary=batch_<guid-5>",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "--batch_<guid-5>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-6>\r\n\r\n--changeset_<guid-6>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_body\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Body\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-6>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_author\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Author\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-6>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_postedon\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Posted On\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-6>--\r\n--batch_<guid-5>--\r\n"
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-4>)/Attributes?$select=MetadataId,LogicalName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes?$select=LogicalName,RequiredLevel",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
@@ -3009,20 +2993,6 @@
       },
       {
         "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_customer_new_ticket\",\"ReferencedEntity\":\"new_customer\",\"ReferencingEntity\":\"new_ticket\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_CustomerId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]}}}"
-      },
-      {
-        "via": "client",
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
         "headers": {
@@ -3033,20 +3003,6 @@
           "odata-version": "4.0"
         },
         "body": null
-      },
-      {
-        "via": "client",
-        "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "content-type": "application/json; charset=utf-8",
-          "mscrm.solutionuniquename": "ContosoSupportDesk",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_ticket_new_comment\",\"ReferencedEntity\":\"new_ticket\",\"ReferencingEntity\":\"new_comment\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_TicketId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]}}}"
       }
     ]
   },
@@ -4313,7 +4269,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "data-model failed: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Internal error.\n",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (HTTP 500 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\ndata-model failed: the answer to the create of table new_customer was uncertain (HTTP 500 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\n",
     "files": {},
     "requests": [
       {
@@ -4430,6 +4386,45 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
       }
     ]
   },
@@ -4443,7 +4438,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "data-model failed: HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Service unavailable.\n",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (HTTP 503 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\ndata-model failed: the answer to the create of table new_customer was uncertain (HTTP 503 (0x80040216)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\n",
     "files": {},
     "requests": [
       {
@@ -4560,6 +4555,45 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
       }
     ]
   },
@@ -4693,7 +4727,7 @@
       }
     ]
   },
-  "table-create-drop": {
+  "table-create-cut": {
     "argv": [
       "--env",
       "https://contoso.crm.dynamics.com",
@@ -4701,9 +4735,9 @@
       "@app/app-spec.json",
       "--apply"
     ],
-    "exit": 1,
-    "stdout": "",
-    "stderr": "data-model failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: socket hang up\n",
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"solution\":\"ContosoSupportDesk\",\"entities\":[{\"schemaName\":\"new_customer\",\"logicalName\":\"new_customer\",\"entitySetName\":\"new_customers\"},{\"schemaName\":\"new_ticket\",\"logicalName\":\"new_ticket\",\"entitySetName\":\"new_tickets\",\"metadataId\":\"<id>\"},{\"schemaName\":\"new_comment\",\"logicalName\":\"new_comment\",\"entitySetName\":\"new_comments\",\"metadataId\":\"<id>\"}],\"columns\":[{\"table\":\"new_customer\",\"schemaName\":\"new_segment\",\"logicalName\":\"new_segment\",\"metadataId\":\"<id>\"},{\"table\":\"new_customer\",\"schemaName\":\"new_accountmanager\",\"logicalName\":\"new_accountmanager\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_priority\",\"logicalName\":\"new_priority\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_status\",\"logicalName\":\"new_status\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_duedate\",\"logicalName\":\"new_duedate\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_description\",\"logicalName\":\"new_description\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_body\",\"logicalName\":\"new_body\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_author\",\"logicalName\":\"new_author\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_postedon\",\"logicalName\":\"new_postedon\",\"metadataId\":\"<id>\"}],\"relationships\":[{\"kind\":\"1n\",\"schemaName\":\"new_customer_new_ticket\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_customerid\"},{\"kind\":\"1n\",\"schemaName\":\"new_ticket_new_comment\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_ticketid\"}],\"records\":{}}\n",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (no HTTP status), and GET /EntityDefinitions(LogicalName='new_customer') found it as declared, so it is used\n",
     "files": {},
     "requests": [
       {
@@ -4820,6 +4854,415 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes?$select=LogicalName,RequiredLevel",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Enterprise\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Mid-Market\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Small Business\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_segment\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Segment\",\"LanguageCode\":1033}]}}"
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_accountmanager\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Account Manager\",\"LanguageCode\":1033}]}}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_ticket\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Tickets\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Title\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-2>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "multipart/mixed;boundary=batch_<guid-3>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "--batch_<guid-3>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Low\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Medium\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"High\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Critical\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_priority\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Priority\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"New\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"In Progress\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Resolved\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Closed\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_status\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Status\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_duedate\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Due Date\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_description\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Description\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>--\r\n--batch_<guid-3>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-2>)/Attributes?$select=MetadataId,LogicalName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')?$select=LogicalName,EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_comment\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comments\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-5>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "multipart/mixed;boundary=batch_<guid-6>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "--batch_<guid-6>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-7>\r\n\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_body\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Body\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_author\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Author\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_postedon\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Posted On\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>--\r\n--batch_<guid-6>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-5>)/Attributes?$select=MetadataId,LogicalName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_customer_new_ticket\",\"ReferencedEntity\":\"new_customer\",\"ReferencingEntity\":\"new_ticket\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_CustomerId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]}}}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_ticket_new_comment\",\"ReferencedEntity\":\"new_ticket\",\"ReferencingEntity\":\"new_comment\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_TicketId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]}}}"
+      }
+    ]
+  },
+  "table-create-drop": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (ECONNRESET), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\ndata-model failed: the answer to the create of table new_customer was uncertain (ECONNRESET), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\n",
+    "files": {},
+    "requests": [
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'new'&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"uniquename\":\"ContosoSupportDesk\",\"friendlyname\":\"Contoso Support Desk\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(<guid-1>)\"}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode&$top=1",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
       }
     ]
   },
@@ -4831,9 +5274,9 @@
       "@app/app-spec.json",
       "--apply"
     ],
-    "exit": 1,
-    "stdout": "",
-    "stderr": "data-model failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: socket hang up\n",
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"solution\":\"ContosoSupportDesk\",\"entities\":[{\"schemaName\":\"new_customer\",\"logicalName\":\"new_customer\",\"entitySetName\":\"new_customers\"},{\"schemaName\":\"new_ticket\",\"logicalName\":\"new_ticket\",\"entitySetName\":\"new_tickets\",\"metadataId\":\"<id>\"},{\"schemaName\":\"new_comment\",\"logicalName\":\"new_comment\",\"entitySetName\":\"new_comments\",\"metadataId\":\"<id>\"}],\"columns\":[{\"table\":\"new_customer\",\"schemaName\":\"new_segment\",\"logicalName\":\"new_segment\",\"metadataId\":\"<id>\"},{\"table\":\"new_customer\",\"schemaName\":\"new_accountmanager\",\"logicalName\":\"new_accountmanager\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_priority\",\"logicalName\":\"new_priority\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_status\",\"logicalName\":\"new_status\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_duedate\",\"logicalName\":\"new_duedate\",\"metadataId\":\"<id>\"},{\"table\":\"new_ticket\",\"schemaName\":\"new_description\",\"logicalName\":\"new_description\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_body\",\"logicalName\":\"new_body\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_author\",\"logicalName\":\"new_author\",\"metadataId\":\"<id>\"},{\"table\":\"new_comment\",\"schemaName\":\"new_postedon\",\"logicalName\":\"new_postedon\",\"metadataId\":\"<id>\"}],\"relationships\":[{\"kind\":\"1n\",\"schemaName\":\"new_customer_new_ticket\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_customerid\"},{\"kind\":\"1n\",\"schemaName\":\"new_ticket_new_comment\",\"metadataId\":\"<id>\",\"lookupLogicalName\":\"new_ticketid\"}],\"records\":{}}\n",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (ECONNRESET), and GET /EntityDefinitions(LogicalName='new_customer') found it as declared, so it is used\n",
     "files": {},
     "requests": [
       {
@@ -4950,26 +5393,11 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
-      }
-    ]
-  },
-  "table-create-cut": {
-    "argv": [
-      "--env",
-      "https://contoso.crm.dynamics.com",
-      "--input",
-      "@app/app-spec.json",
-      "--apply"
-    ],
-    "exit": 1,
-    "stdout": "",
-    "stderr": "data-model failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Request failed: Response aborted before it completed — the server had already answered 204, so this POST may have been applied; it was not re-sent. Re-run to reconcile.\n",
-    "files": {},
-    "requests": [
+      },
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
@@ -4982,35 +5410,11 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSupportDesk'&$top=1",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes?$select=LogicalName,RequiredLevel",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
           "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'new'&$top=1",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -5019,45 +5423,35 @@
       {
         "via": "client",
         "method": "POST",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
           "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
-        "body": "{\"uniquename\":\"ContosoSupportDesk\",\"friendlyname\":\"Contoso Support Desk\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(<guid-1>)\"}"
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Enterprise\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Mid-Market\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Small Business\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_segment\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Segment\",\"LanguageCode\":1033}]}}"
       },
       {
         "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/Attributes",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
-        "body": null
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_accountmanager\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Account Manager\",\"LanguageCode\":1033}]}}"
       },
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode&$top=1",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
@@ -5079,7 +5473,166 @@
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
-        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_ticket\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Tickets\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Title\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-2>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "multipart/mixed;boundary=batch_<guid-3>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "--batch_<guid-3>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-4>\r\n\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Low\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Medium\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"High\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Critical\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_priority\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Priority\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.PicklistAttributeMetadata\",\"AttributeType\":\"Picklist\",\"AttributeTypeName\":{\"Value\":\"PicklistType\"},\"OptionSet\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.OptionSetMetadata\",\"IsGlobal\":false,\"OptionSetType\":\"Picklist\",\"Options\":[{\"Value\":100000000,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"New\",\"LanguageCode\":1033}]}},{\"Value\":100000001,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"In Progress\",\"LanguageCode\":1033}]}},{\"Value\":100000002,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Resolved\",\"LanguageCode\":1033}]}},{\"Value\":100000003,\"Label\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Closed\",\"LanguageCode\":1033}]}}]},\"SchemaName\":\"new_status\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Status\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_duedate\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Due Date\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 4\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_description\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Description\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-4>--\r\n--batch_<guid-3>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-2>)/Attributes?$select=MetadataId,LogicalName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')?$select=LogicalName,EntitySetName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_comment\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comments\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Comment\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-5>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "multipart/mixed;boundary=batch_<guid-6>",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "--batch_<guid-6>\r\nContent-Type: multipart/mixed;boundary=changeset_<guid-7>\r\n\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.MemoAttributeMetadata\",\"AttributeType\":\"Memo\",\"AttributeTypeName\":{\"Value\":\"MemoType\"},\"MaxLength\":2000,\"Format\":\"TextArea\",\"SchemaName\":\"new_body\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Body\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"new_author\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Author\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 3\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_comment')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoSupportDesk\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.DateTimeAttributeMetadata\",\"AttributeType\":\"DateTime\",\"AttributeTypeName\":{\"Value\":\"DateTimeType\"},\"Format\":\"DateAndTime\",\"DateTimeBehavior\":{\"Value\":\"UserLocal\"},\"SchemaName\":\"new_postedon\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Posted On\",\"LanguageCode\":1033}]}}\r\n--changeset_<guid-7>--\r\n--batch_<guid-6>--\r\n"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<guid-5>)/Attributes?$select=MetadataId,LogicalName",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_customer_new_ticket\",\"ReferencedEntity\":\"new_customer\",\"ReferencingEntity\":\"new_ticket\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_CustomerId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]}}}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_ticket')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "POST",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "content-type": "application/json; charset=utf-8",
+          "mscrm.solutionuniquename": "ContosoSupportDesk",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata\",\"SchemaName\":\"new_ticket_new_comment\",\"ReferencedEntity\":\"new_ticket\",\"ReferencingEntity\":\"new_comment\",\"Lookup\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.LookupAttributeMetadata\",\"AttributeType\":\"Lookup\",\"AttributeTypeName\":{\"Value\":\"LookupType\"},\"SchemaName\":\"new_TicketId\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ticket\",\"LanguageCode\":1033}]}}}"
       }
     ]
   }

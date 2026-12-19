@@ -1,0 +1,916 @@
+{
+ "made": "node evals/model-apps/suite/scripts/tests/helpers/sdk-route-trace.js <checkout> <fixture>: each kind called plainly, on the build before this change (the parent of the commit that adds this file), the fake service ids seeded at their source",
+ "traces": {
+  "healthy": {
+   "exports": [
+    "createDataverseConnection",
+    "createAuthoringSession",
+    "WorkspaceManifestNotRecordedError",
+    "createDataverseConnection",
+    "withSolution",
+    "createAuthoringSession",
+    "createSchemaApi",
+    "createRecordsApi",
+    "createSecurityApi",
+    "createWebResourcesApi",
+    "createAppSettingsApi",
+    "createSolutionsApi",
+    "createDiscoveryApi",
+    "createConnectivityApi",
+    "createInspectionApi",
+    "createPromotionApi",
+    "withTransport",
+    "-- columns"
+   ],
+   "client": [
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get post",
+    "get post",
+    "get post",
+    "get get",
+    "get get",
+    "get get",
+    "-- columns",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get postRaw",
+    "get postRaw",
+    "get postRaw"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'contoso'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"contosopublisher\",\"friendlyname\":\"contoso publisher\",\"customizationprefix\":\"contoso\",\"customizationoptionvalueprefix\":10000}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"ContosoTrace\",\"friendlyname\":\"ContosoTrace\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(5eed0000-0000-4000-8000-000000002166)\"}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"contoso_t\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"T\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ts\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"contoso_Name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(5eed0000-0000-4000-8000-000000002168)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    "-- columns",
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Content-Type": "multipart/mixed;boundary=batch_00000000-0000-4000-8000-000000000001"
+     },
+     "body": "--batch_00000000-0000-4000-8000-000000000001\r\nContent-Type: multipart/mixed;boundary=changeset_00000000-0000-4000-8000-000000000002\r\n\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"contoso_a\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"A\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.IntegerAttributeMetadata\",\"AttributeType\":\"Integer\",\"AttributeTypeName\":{\"Value\":\"IntegerType\"},\"Format\":\"None\",\"MinValue\":-2147483648,\"MaxValue\":2147483647,\"SchemaName\":\"contoso_b\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"B\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002--\r\n--batch_00000000-0000-4000-8000-000000000001--\r\n"
+    }
+   ],
+   "waits": [],
+   "outcome": "ok object",
+   "counts": {
+    "now": 1,
+    "random": 0,
+    "uuid": 2,
+    "fake": 2265
+   }
+  },
+  "refused": {
+   "exports": [
+    "createDataverseConnection",
+    "createAuthoringSession",
+    "WorkspaceManifestNotRecordedError",
+    "createDataverseConnection",
+    "withSolution",
+    "createAuthoringSession",
+    "createSchemaApi",
+    "createRecordsApi",
+    "createSecurityApi",
+    "createWebResourcesApi",
+    "createAppSettingsApi",
+    "createSolutionsApi",
+    "createDiscoveryApi",
+    "createConnectivityApi",
+    "createInspectionApi",
+    "createPromotionApi",
+    "withTransport",
+    "-- columns"
+   ],
+   "client": [
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get post",
+    "get post",
+    "get post",
+    "get get",
+    "get get",
+    "get get",
+    "-- columns",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get postRaw",
+    "get postRaw",
+    "get postRaw"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'contoso'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"contosopublisher\",\"friendlyname\":\"contoso publisher\",\"customizationprefix\":\"contoso\",\"customizationoptionvalueprefix\":10000}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"ContosoTrace\",\"friendlyname\":\"ContosoTrace\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(5eed0000-0000-4000-8000-000000002166)\"}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"contoso_t\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"T\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ts\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"contoso_Name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(5eed0000-0000-4000-8000-000000002168)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    "-- columns",
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Content-Type": "multipart/mixed;boundary=batch_00000000-0000-4000-8000-000000000001"
+     },
+     "body": "--batch_00000000-0000-4000-8000-000000000001\r\nContent-Type: multipart/mixed;boundary=changeset_00000000-0000-4000-8000-000000000002\r\n\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"contoso_a\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"A\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.IntegerAttributeMetadata\",\"AttributeType\":\"Integer\",\"AttributeTypeName\":{\"Value\":\"IntegerType\"},\"Format\":\"None\",\"MinValue\":-2147483648,\"MaxValue\":2147483647,\"SchemaName\":\"contoso_b\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"B\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002--\r\n--batch_00000000-0000-4000-8000-000000000001--\r\n"
+    }
+   ],
+   "waits": [],
+   "outcome": "thrown D CONNECTION_ERROR 400 HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: {\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument.\"}}",
+   "counts": {
+    "now": 2,
+    "random": 0,
+    "uuid": 2,
+    "fake": 2257
+   }
+  },
+  "no postRaw": {
+   "exports": [
+    "createDataverseConnection",
+    "createAuthoringSession",
+    "WorkspaceManifestNotRecordedError",
+    "createDataverseConnection",
+    "withSolution",
+    "createAuthoringSession",
+    "createSchemaApi",
+    "createRecordsApi",
+    "createSecurityApi",
+    "createWebResourcesApi",
+    "createAppSettingsApi",
+    "createSolutionsApi",
+    "createDiscoveryApi",
+    "createConnectivityApi",
+    "createInspectionApi",
+    "createPromotionApi",
+    "withTransport",
+    "-- columns"
+   ],
+   "client": [
+    "get put",
+    "get put",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get post",
+    "get post",
+    "get post",
+    "get get",
+    "get get",
+    "get get",
+    "-- columns",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'contoso'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"contosopublisher\",\"friendlyname\":\"contoso publisher\",\"customizationprefix\":\"contoso\",\"customizationoptionvalueprefix\":10000}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"ContosoTrace\",\"friendlyname\":\"ContosoTrace\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(5eed0000-0000-4000-8000-000000002166)\"}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"contoso_t\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"T\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ts\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"contoso_Name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(5eed0000-0000-4000-8000-000000002168)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    "-- columns"
+   ],
+   "waits": [],
+   "outcome": "thrown w INVALID_ARGUMENT undefined createColumns writes 2 columns on 'contoso_t' as ONE atomic change set, which needs a verbatim request body. Implement HttpClient.postRaw, or call createColumn per column and accept that a failure can leave the table partly extended.",
+   "counts": {
+    "now": 1,
+    "random": 0,
+    "uuid": 0,
+    "fake": 2257
+   }
+  },
+  "leased": {
+   "exports": [
+    "createDataverseConnection",
+    "createAuthoringSession",
+    "WorkspaceManifestNotRecordedError",
+    "createDataverseConnection",
+    "withSolution",
+    "createAuthoringSession",
+    "createSchemaApi",
+    "createRecordsApi",
+    "createSecurityApi",
+    "createWebResourcesApi",
+    "createAppSettingsApi",
+    "createSolutionsApi",
+    "createDiscoveryApi",
+    "createConnectivityApi",
+    "createInspectionApi",
+    "createPromotionApi",
+    "withTransport",
+    "-- columns"
+   ],
+   "client": [
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get post",
+    "get post",
+    "get post",
+    "get get",
+    "get get",
+    "get get",
+    "-- columns",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get postRaw",
+    "get postRaw",
+    "get postRaw"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'contoso'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"contosopublisher\",\"friendlyname\":\"contoso publisher\",\"customizationprefix\":\"contoso\",\"customizationoptionvalueprefix\":10000}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"ContosoTrace\",\"friendlyname\":\"ContosoTrace\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(5eed0000-0000-4000-8000-000000002166)\"}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"contoso_t\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"T\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ts\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"contoso_Name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(5eed0000-0000-4000-8000-000000002168)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    "-- columns",
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/$batch",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Content-Type": "multipart/mixed;boundary=batch_00000000-0000-4000-8000-000000000001"
+     },
+     "body": "--batch_00000000-0000-4000-8000-000000000001\r\nContent-Type: multipart/mixed;boundary=changeset_00000000-0000-4000-8000-000000000002\r\n\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"SchemaName\":\"contoso_a\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"A\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 2\r\n\r\nPOST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_t')/Attributes HTTP/1.1\r\nContent-Type: application/json;type=entry\r\nMSCRM.SolutionUniqueName: ContosoTrace\r\n\r\n{\"@odata.type\":\"Microsoft.Dynamics.CRM.IntegerAttributeMetadata\",\"AttributeType\":\"Integer\",\"AttributeTypeName\":{\"Value\":\"IntegerType\"},\"Format\":\"None\",\"MinValue\":-2147483648,\"MaxValue\":2147483647,\"SchemaName\":\"contoso_b\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"B\",\"LanguageCode\":1033}]}}\r\n--changeset_00000000-0000-4000-8000-000000000002--\r\n--batch_00000000-0000-4000-8000-000000000001--\r\n"
+    }
+   ],
+   "waits": [],
+   "outcome": "ok object",
+   "counts": {
+    "now": 1,
+    "random": 0,
+    "uuid": 2,
+    "fake": 2265
+   }
+  },
+  "lease finished": {
+   "exports": [
+    "createDataverseConnection",
+    "createAuthoringSession",
+    "WorkspaceManifestNotRecordedError",
+    "createDataverseConnection",
+    "withSolution",
+    "createAuthoringSession",
+    "createSchemaApi",
+    "createRecordsApi",
+    "createSecurityApi",
+    "createWebResourcesApi",
+    "createAppSettingsApi",
+    "createSolutionsApi",
+    "createDiscoveryApi",
+    "createConnectivityApi",
+    "createInspectionApi",
+    "createPromotionApi",
+    "withTransport",
+    "-- columns"
+   ],
+   "client": [
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get get",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get post",
+    "get put",
+    "get put",
+    "get postRaw",
+    "get postRaw",
+    "get patchRaw",
+    "get patchRaw",
+    "get post",
+    "get post",
+    "get post",
+    "get get",
+    "get get",
+    "get get",
+    "-- columns"
+   ],
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20'contoso'&$top=1",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0"
+     },
+     "body": null
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"contosopublisher\",\"friendlyname\":\"contoso publisher\",\"customizationprefix\":\"contoso\",\"customizationoptionvalueprefix\":10000}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"uniquename\":\"ContosoTrace\",\"friendlyname\":\"ContosoTrace\",\"version\":\"1.0.0.0\",\"publisherid@odata.bind\":\"/publishers(5eed0000-0000-4000-8000-000000002166)\"}"
+    },
+    {
+     "method": "POST",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "MSCRM.SolutionUniqueName": "ContosoTrace",
+      "Content-Type": "application/json; charset=utf-8"
+     },
+     "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"contoso_t\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"T\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Ts\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"contoso_Name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+    },
+    {
+     "method": "GET",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(5eed0000-0000-4000-8000-000000002168)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
+     "headers": {
+      "Authorization": "Bearer sdk-route-trace-token-0123456789",
+      "Accept": "application/json",
+      "OData-MaxVersion": "4.0",
+      "OData-Version": "4.0",
+      "Consistency": "Strong"
+     },
+     "body": null
+    },
+    "-- columns"
+   ],
+   "waits": [],
+   "outcome": "thrown Error lease-finished undefined a call was not sent: its lease has finished",
+   "counts": {
+    "now": 1,
+    "random": 0,
+    "uuid": 0,
+    "fake": 2257
+   }
+  }
+ }
+}

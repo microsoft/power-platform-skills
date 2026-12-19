@@ -1,12 +1,12 @@
 'use strict';
-// Column (field) security: the `isSecured` of a column the table already has, and the field security profiles a spec declares —
+// Column (field) security: the `isSecured` of a column the table already has, and the field security profiles a spec declares -
 // each profile's column permissions and the users and teams it is given to.
 //
 // What the SDK does and this module relies on (the shipped SDK, scripts/vendor/cds-maker-sdk.d.ts):
 //   - createColumn / createColumns send `IsSecured: true` only for `isSecured: true`; createTable REFUSES a secured inline column
 //     (the platform answers an opaque 400 for it), which is why the build never secures a column inside a table's create.
 //   - updateColumn sends `IsSecured` only when asked; `isSecured: false` first reads which profiles hold a permission on the column
-//     and refuses (ArtifactInUseError) when any other than System Administrator does — unsecuring deletes them all.
+//     and refuses (ArtifactInUseError) when any other than System Administrator does - unsecuring deletes them all.
 //   - a field security profile is an artifact: findArtifact('fieldSecurityProfile', { name }) (the name is NOT unique, so an
 //     ambiguous one is refused), createArtifact + pushArtifact to create it. What a found or created profile holds is read from the
 //     server (readProfile), never from the workspace copy getArtifact answers.
@@ -19,7 +19,7 @@
 //   - touch the System Administrator profile, author `readUnmasked`, or infer a user or team from a role or persona;
 //   - unsecure a column without the maker's consent for that column (`isSecured:<table>.<column>`): it deletes every permission on it.
 // Users WITH the System Administrator security role are exempt from column security; nothing here (or any metadata read) shows
-// what a non-administrator can actually see — that is a live check the build cannot make.
+// what a non-administrator can actually see - that is a live check the build cannot make.
 
 const { odataLit } = require('../../contract/odata.js');
 const { serviceCodeOf } = require('../../transport/retry-policy.js');
@@ -30,6 +30,7 @@ const { pushFailed } = require('../../managed/push-outcome.js');
 const { fieldSecurityTeardownNotes } = require('../../contract/field-security-notes.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lazyFunctions } = require('../../support/lazy-functions.js'); const { familiesOf } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 const KIND = 'fieldSecurityProfile';
@@ -70,7 +71,7 @@ async function readColumnSecurity(provision, table) {
 }
 
 // The declared `isSecured` of the columns the table already has, against the read. `true` on an unsecured (or unread) column secures
-// it — the SDK's write is the same whatever it was. `false` on a secured column is destructive (every permission on it is deleted) and
+// it - the SDK's write is the same whatever it was. `false` on a secured column is destructive (every permission on it is deleted) and
 // needs consent; on an unread one without consent nothing is written and the column is reported unknown. Omitted is never written.
 function planColumnSecurity(entity, existingCols, evidence, { authorizedDestructive } = {}) {
   const operations = [];
@@ -122,7 +123,7 @@ async function applyColumnSecurity(plan, ctx) {
 // running the data-model phase (which would secure them first). A column still unsecured would show the sample values to every user
 // who can read the row. `tables` limits the check to the tables the run seeds (lowercased
 // logical names); omitted means every table. One columnSecurityPath read per table that declares a secured column and is seeded,
-// none otherwise — a spec that declares no secured column reads nothing. A column the read does not list is unknown, not secured.
+// none otherwise - a spec that declares no secured column reads nothing. A column the read does not list is unknown, not secured.
 async function securedBeforeSeed(spec, provision, { tables } = {}) {
   const unsecured = [];
   const unknown = [];
@@ -174,7 +175,7 @@ function profileDifferences(desired, actual) {
 const isSystemAdministrator = (p) => lower(p && p.name) === lower(SYSTEM_ADMIN_PROFILE_NAME) || lower(p && p.id) === SYSTEM_ADMIN_PROFILE_ID;
 
 // The platform's values for a permission (fieldpermission): canread / cancreate / canupdate are 0 (not allowed) or 4 (allowed), and
-// canreadunmasked is 0 (none), 1 (one record) or 3 (all records). Anything else — an absent or null value included — is not a value
+// canreadunmasked is 0 (none), 1 (one record) or 3 (all records). Anything else - an absent or null value included - is not a value
 // this module can compare, so the read is incomplete rather than coerced (the SDK's own read refuses it the same way).
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/fieldpermission
 const ACCESS_BY_VALUE = new Map([[0, false], [4, true]]);
@@ -183,14 +184,14 @@ const PERMISSION_SELECT = 'fieldpermissionid,entityname,attributelogicalname,can
 const isGuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 // The profile as the ENVIRONMENT holds it, read from the server and never from the SDK's local workspace: getArtifact answers the
-// workspace's copy, which a fresh workspace does not have (it throws) and which, after a local create, is what this build sent —
+// workspace's copy, which a fresh workspace does not have (it throws) and which, after a local create, is what this build sent -
 // not what the platform holds. Two reads, the same two the SDK's own fetch makes:
 //   GET /fieldsecurityprofiles(<id>)?$select=name,description
 //     { "name": "HR Salary", "description": null }
 //   GET /fieldpermissions?$select=fieldpermissionid,entityname,...,canreadunmasked&$filter=_fieldsecurityprofileid_value eq <id>&$orderby=fieldpermissionid
-//     { "value": [ { "fieldpermissionid": "…", "entityname": "new_employee", "attributelogicalname": "new_salary",
+//     { "value": [ { "fieldpermissionid": "...", "entityname": "new_employee", "attributelogicalname": "new_salary",
 //                    "canread": 4, "cancreate": 0, "canupdate": 4, "canreadunmasked": 0 } ],
-//       "@odata.nextLink": "https://<org>/api/data/v9.2/fieldpermissions?$skiptoken=…" }   (only when there are more pages)
+//       "@odata.nextLink": "https://<org>/api/data/v9.2/fieldpermissions?$skiptoken=..." }   (only when there are more pages)
 // The permissions are a direct collection, not an expansion of the profile: an expanded collection can be cut short with a link
 // the platform does not let a client follow. A later page is followed only through the client's same-origin absolute read
 // (getAbsolute); a repeated or unusable link, a failed page, a malformed row or a column named twice leaves the read incomplete,
@@ -244,7 +245,7 @@ async function readProfile(reader, profileId) {
   };
 }
 
-// For each declared profile: find it by name, and either plan its create, find it already as declared (unchanged — the binding is
+// For each declared profile: find it by name, and either plan its create, find it already as declared (unchanged - the binding is
 // offered as `adopted`: an exact match may be managed, never owned), or refuse it. One lookup per profile, and one server read of a
 // found one (readProfile); a found profile that cannot be read whole is reported unknown, never compared and never adopted.
 async function planFieldSecurity(spec, ctx) {
@@ -261,7 +262,7 @@ async function planFieldSecurity(spec, ctx) {
     }
     let id;
     try {
-      id = await ctx.sdk.findArtifact(KIND, { name: p.name });
+      id = await familiesOf(ctx.sdk).discovery.findArtifact(KIND, { name: p.name });
     } catch (e) {
       if (e && (e.name === 'AmbiguousArtifactError' || e.code === 'AMBIGUOUS_ARTIFACT')) {
         refused.push({ key, kind: KIND, target: p.key, code: 'FIELD_SECURITY_PROFILE_AMBIGUOUS', reason: 'more than one profile has this name; rename one of them' });
@@ -284,7 +285,7 @@ async function planFieldSecurity(spec, ctx) {
     }
     const differences = profileDifferences(desired, read.profile);
     if (differences.length) {
-      refused.push({ key, kind: KIND, target: p.key, code: 'FIELD_SECURITY_PROFILE_DIFFERS', reason: `a profile with this name exists and ${differences.join('; ')} — the build does not change a profile it did not create as declared; change it in Power Apps or rename the spec's profile` });
+      refused.push({ key, kind: KIND, target: p.key, code: 'FIELD_SECURITY_PROFILE_DIFFERS', reason: `a profile with this name exists and ${differences.join('; ')} \u2014 the build does not change a profile it did not create as declared; change it in Power Apps or rename the spec's profile` });
       continue;
     }
     unchanged.push({ key, kind: KIND, target: p.key, id: lower(id) });
@@ -300,9 +301,9 @@ async function planFieldSecurity(spec, ctx) {
 // `created` says the profile exists, not that it holds what was declared: the SDK's push resolves `saved` with a warning when the
 // create's answer did not echo every permission exactly, and a create the port resolved from an earlier attempt ran no push here at
 // all. Only a push of this run with no warning is taken as proof; otherwise the profile is read back from the server (readProfile)
-// and compared — unreadable is unknown, different is refused. Either way it stays bound as `created` (the build made it and owns
+// and compared - unreadable is unknown, different is refused. Either way it stays bound as `created` (the build made it and owns
 // it), but it is not reported saved, and the create is never sent again.
-// A permission on a column that is not secured is refused by the platform (0x8004f508) — the build secures declared columns in the
+// A permission on a column that is not secured is refused by the platform (0x8004f508) - the build secures declared columns in the
 // data-model phase first, so meeting it means the column is not declared `isSecured: true`.
 async function applyFieldSecurity(plan, ctx) {
   const result = emptyFeatureResult();
@@ -357,7 +358,7 @@ async function applyFieldSecurity(plan, ctx) {
       }
       const differences = profileDifferences(desired, read.profile);
       if (differences.length) {
-        result.refused.push({ key: op.key, kind: KIND, target: op.target, code: 'FIELD_SECURITY_PROFILE_DIFFERS', reason: `the profile was created but ${differences.join('; ')} — change it in Power Apps to match the spec` });
+        result.refused.push({ key: op.key, kind: KIND, target: op.target, code: 'FIELD_SECURITY_PROFILE_DIFFERS', reason: `the profile was created but ${differences.join('; ')} \u2014 change it in Power Apps to match the spec` });
         continue;
       }
     }
@@ -382,7 +383,7 @@ async function holdsProfile(provision, profileId, which, principalId) {
   } catch (_) { return null; }
 }
 
-// Give each profile to the users and teams its `assignTo` names — additive only: a holder the spec does not name is left as it is,
+// Give each profile to the users and teams its `assignTo` names - additive only: a holder the spec does not name is left as it is,
 // and nothing is ever removed. `profileIds` maps a profile key to its id (applyFieldSecurity's managedBindings). A profile with no
 // id (refused, or its create unknown) assigns nothing, and each of its assignments is reported unknown rather than skipped silently.
 async function assignFieldSecurity(spec, ctx, { profileIds } = {}) {
@@ -439,7 +440,7 @@ async function verifyFieldSecurity(spec, ctx) {
     let status = 'unknown';
     let detail = 'could not be read';
     try {
-      id = await ctx.sdk.findArtifact(KIND, { name: p.name });
+      id = await familiesOf(ctx.sdk).discovery.findArtifact(KIND, { name: p.name });
       if (!id) { status = 'fail'; detail = 'not found'; } else {
         const read = await readProfile(ctx.provision || ctx.sdk, id);
         if (!read.complete) { detail = read.reason; } else {

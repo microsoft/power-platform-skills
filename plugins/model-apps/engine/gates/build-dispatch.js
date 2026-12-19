@@ -1,6 +1,6 @@
 'use strict';
 // The build's dispatch port: the send window of a managed attempt, a dashboard create's receipt and a publication's send permit,
-// as the build root hands them out — over the write root's own run methods (engine/gates/dispatch-facets.js `openAttemptWindow`,
+// as the build root hands them out - over the write root's own run methods (engine/gates/dispatch-facets.js `openAttemptWindow`,
 // `runDashboardReceipt`, `runPublishPermit`), with what the owner decides fixed here instead of passed by the caller.
 //
 // Two halves, never handed to the same code:
@@ -16,7 +16,7 @@
 // Why the window's end is owner-only and needs the commit's own result: a window's `end()` stops counting the attempt's sends.
 // Ended after a commit that did NOT succeed, a send still in flight from that attempt would leave uncounted, and the next attempt
 // would read the store as if it had not been sent. So `endCommitted` ends only the exact window this owner opened, after it was
-// closed, and after a commit run through `commit(handle, fn)` on THAT window returned — not because the store no longer holds a
+// closed, and after a commit run through `commit(handle, fn)` on THAT window returned - not because the store no longer holds a
 // pending token, which another path can also cause. Refused, the window stays trailing (it still counts), which is the safe side.
 
 const DISPATCH_CODES = Object.freeze({
@@ -141,7 +141,7 @@ function createBuildDispatch(parts) {
   }
 
   // dashboard-reconcile.js `receiptable`, term by term, with the build's own terms: the lease ready (in place of an installed
-  // observer — the run is the observer), the barrier bound to the run and able to pin a create, a token, and a send epoch.
+  // observer - the run is the observer), the barrier bound to the run and able to pin a create, a token, and a send epoch.
   function receiptReady(token, sendEpoch) {
     return !!(live()
       && barrier && typeof barrier.pinCreate === 'function' && typeof barrier.gatesTransport === 'function' && barrier.gatesTransport() === true

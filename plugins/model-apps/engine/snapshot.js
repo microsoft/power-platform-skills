@@ -5,7 +5,7 @@
 // here, and a caller that changes its object after handing it over changes nothing the engine reads.
 //
 // The copy is engine/support/clone.js's (plain data only: no accessor, no custom prototype, no inherited property, no Map, Set, Date,
-// class instance, function, undefined or cycle), frozen as it is made — one walk, no second pass. Bytes are refused before any
+// class instance, function, undefined or cycle), frozen as it is made - one walk, no second pass. Bytes are refused before any
 // copying: no operation's input takes any, and a frozen object cannot hold them (a typed array's elements cannot be frozen).
 //
 // The walk is iterative, so no depth overflows the stack; what bounds it is the profile's `limits` (engine/profiles/*.json):
@@ -21,10 +21,10 @@
 //
 // An operation that hands part of the input to code that may change it passes `copy(value)`, a mutable copy of its own, never the
 // frozen snapshot. Every injected port is such code: what a host's implementation is handed is its own to change, as it always was
-// (the build plan copies the spec and rebuilds its options — scripts/tests/engine-admission-pins.test.js; app.verify, spec.lint
+// (the build plan copies the spec and rebuilds its options - scripts/tests/engine-admission-pins.test.js; app.verify, spec.lint
 // with an app directory and spec.render's doc view with an environment copy the spec for their ports). The engine's own code only
 // reads, so an operation that reaches no port with the spec reads the snapshot as it is, since a second copy of a large spec
-// doubles what a run holds; so does one whose port the local host named as its own read-only one (support/local-inputs.js — never
+// doubles what a run holds; so does one whose port the local host named as its own read-only one (support/local-inputs.js - never
 // a function the host was handed). Its answer is then made the caller's own with `copy.owned` (below). A snapshot answers its own
 // `copy`, which knows the frozen values that snapshot made (clone.js MADE HERE) and so copies them without the brand probes; the
 // set it keeps is the snapshot's, made with it and dropped with it, so nothing one run admits is known to another.
@@ -78,8 +78,8 @@ function snapshot(value, limits, adopt = false) {
   return { value: copy, copy: Object.freeze(copyOf) };
 }
 
-// What an operation that read the snapshot as it is answers may hold pieces of it — a lint report's schemaVersion, a verification
-// check named by an area's label object — frozen, and the engine's. `copy.owned(answer)` puts a mutable copy in place of each frozen
+// What an operation that read the snapshot as it is answers may hold pieces of it - a lint report's schemaVersion, a verification
+// check named by an area's label object - frozen, and the engine's. `copy.owned(answer)` puts a mutable copy in place of each frozen
 // plain object or list in the answer (one copy per piece, so two places that held one piece hold one copy), so the caller owns all
 // of its answer, as when the operation worked on a copy of its own. It is told by being frozen and plain, not by where it came
 // from: the snapshot records only its top values (clone.js MADE HERE), and a frozen plain value an operation's code put in its
@@ -172,7 +172,7 @@ function handOver(admitted) {
 }
 
 // The request around the input: a plain object (in any realm) whose own properties are all data properties; its `input` value, or
-// the refusal code and where. Only the request's own keys are looked at here — the input's values are the snapshot's to copy.
+// the refusal code and where. Only the request's own keys are looked at here - the input's values are the snapshot's to copy.
 // It is classified from what reading it cannot run: not a list, a prototype that is null or some realm's Object.prototype (by
 // identity, support/clone.js isObjectPrototype), and own properties read as descriptors. Object.prototype.toString is not used: it
 // reads Symbol.toStringTag, own or inherited, through any getter there, so a request could run code before it was refused.

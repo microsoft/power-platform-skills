@@ -13,6 +13,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../.
 const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { EXPORT_PATH } = require('./translation-export.js');
+const { standIn } = require('./sdk-views.js');
 
 const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -102,9 +103,9 @@ function createHarness({ formId = guid(1), entity = 'new_ticket', formName = 'Ma
       };
     }
     // A sub-grid embeds the id of its child table's view, which the build looks up with a query of its own (the
-    // table's default public view); the stub answers it with one view and delegates every other query.
+    // table's default public view); the stub answers it with one view and delegates every other query, by name and where the SDK places it.
     const queryRecords = sdk.queryRecords.bind(sdk);
-    sdk.queryRecords = async (set, options) => (set === 'savedquery' ? [{ savedqueryid: VIEW_ID, isdefault: true }] : queryRecords(set, options));
+    standIn(sdk, { queryRecords: async (set, options) => (set === 'savedquery' ? [{ savedqueryid: VIEW_ID, isdefault: true }] : queryRecords(set, options)) });
     return { sdk, mutations, dir };
   };
   const cleanup = () => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); };

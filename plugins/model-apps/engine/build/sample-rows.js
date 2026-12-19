@@ -7,7 +7,7 @@
  * The spec with `rows` as its sampleData: a shallow copy of the spec's own keys, the rows the host's own object (never copied).
  *
  * The host's answer decides (the operations' environment.sampleRows, which they require): no rows (`undefined` or `null`) is the spec
- * WITHOUT sampleData, even when the request still carries some — a spec read before the host dropped its rows must not insert them.
+ * WITHOUT sampleData, even when the request still carries some - a spec read before the host dropped its rows must not insert them.
  *
  * The rows are not snapshotted, unlike the request: the caller must keep them unchanged until the operation settles. That is the price
  * of not copying 220,000 rows; the command line hands the spec it read and touches it no more while the phase runs.

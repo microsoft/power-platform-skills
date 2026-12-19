@@ -1,5 +1,5 @@
 'use strict';
-// data.fix — the bulk data repair of existing rows as an engine operation: the command line's `data-fix.js plan|apply|resume|revert`.
+// data.fix - the bulk data repair of existing rows as an engine operation: the command line's `data-fix.js plan|apply|resume|revert`.
 // A plan reads only (GET) and records the plan privately under `<appDir>/.data-fix/<planId>/`; an apply or a resume WRITES the rows the
 // approved plan names, and a revert writes back what an apply changed. What a data fix writes, records and refuses, and why, is said in
 // engine/data/fix-runner.js, which this operation runs unchanged: the operation only hands it its ports and picks the verb.
@@ -7,12 +7,18 @@
 // Its I/O is its three ports, each method pinned once by the engine before run() (bindings.js pinPorts) and handed to the runner's
 // factory once, before anything is read (createDataFixRunner reads each method once through takePorts): a host that lacks one is
 // refused CAPABILITY_UNAVAILABLE, naming it, before any file is read or any request is sent.
-//   environment — withSession(work): runs `work({ origin, httpClient, makeSdk })` over the host's connection to the environment and
+//   environment - withSession(work): runs `work({ origin, httpClient, makeSdk })` over the host's connection to the environment and
 //     ends that connection after (the command line's throwaway SDK workspace); `makeSdk(httpClient)` builds a Maker SDK over a client;
 //     planRequest(): a plan's request, { table, filter, set, maxRows } or { table, rows }, the host's own object (read by `plan` only);
-//   files — the operation folder's paths and reads: join, resolve, basename, dirname, readText, readdir, mkdirp;
-//   journal — the operation's private files and leases: exists, mkdirNew, createPrivate, acquireLease, releaseLease, withAppBuildLease,
-//     applyWorkspaceOf, platform; and now() (ms), the clock the recorded times are read from.
+//   files - the operation folder's paths and reads: join, resolve, basename, dirname, readText, readdir, mkdirp;
+//   journal - the operation's private files and leases: exists, mkdirNew, createPrivate, appendPrivate (a record added to the end of a
+//     private file, on the disk before it returns: the batch journal - the first record makes the file, exclusively and private, and each
+//     later one is added only to that same file), readLines (each whole line of a file, in order, a chunk at a time, until the caller
+//     answers false; SYNCHRONOUS: every line is handed over before it returns - a reader settling a stopped send answers each line in
+//     turn and refuses a readLines that answers a promise, since what it reads must be whole before it decides anything; it answers true when
+//     the file ended with a whole line, so a file written whole - a result - is refused when its last line was cut short), acquireLease,
+//     releaseLease, withAppBuildLease, applyWorkspaceOf, platform; and now() (ms), the clock the recorded
+//     times are read from.
 //
 // A plan's request is read through the environment port, by reference, and is not in the input: a plan of named rows can name 50,000 of
 // them, and the engine copies its input once (the host's encoder) and keeps a snapshot of it, so a request in the input would be two
@@ -29,7 +35,7 @@ const { lazyFunctions } = require('../support/lazy-functions.js');
 const { createDataFixRunner } = lazyFunctions(() => require('../data/fix-runner.js'));
 
 const FILES = ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp'];
-const JOURNAL = ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform', 'now'];
+const JOURNAL = ['exists', 'mkdirNew', 'createPrivate', 'appendPrivate', 'readLines', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform', 'now'];
 const VERBS = ['plan', 'apply', 'resume', 'revert'];
 
 module.exports = {
@@ -41,7 +47,7 @@ module.exports = {
   calls: { environment: ['withSession', 'planRequest'], files: FILES, journal: JOURNAL },
   services: [],
   conditionalServices: [],
-  uses: ['failure'],
+  uses: [],
   features: 'none',
   input: {
     type: 'object',
@@ -56,8 +62,11 @@ module.exports = {
       options: { type: 'any', description: '{ batchSize, maxThrottleWaitMs }' },
     },
   },
-  async run({ input, ports, failure, CODES }) {
-    if (!VERBS.includes(input.verb)) return failure(CODES.INVALID_INPUT, `verb must be one of ${VERBS.join(', ')}.`, { details: { field: 'verb' }, safe: { findings: [{ code: 'invalid', path: ['verb'] }] } });
+  // The verb is checked at admission, before any port or hook is read, so its refusal says nothing changed.
+  admit(input) {
+    return VERBS.includes(input.verb) ? [] : { message: `verb must be one of ${VERBS.join(', ')}.`, findings: [{ code: 'invalid', path: ['verb'] }], details: { field: 'verb' } };
+  },
+  async run({ input, ports }) {
     // The engine has already read each declared method once (bindings.js) and refused a missing one before this runs; the runner's
     // factory is handed those methods as the ports it takes once, written as direct calls so every crossing is one the engine pinned.
     const files = {
@@ -73,6 +82,8 @@ module.exports = {
       exists: (...a) => ports.journal.exists(...a),
       mkdirNew: (...a) => ports.journal.mkdirNew(...a),
       createPrivate: (...a) => ports.journal.createPrivate(...a),
+      appendPrivate: (...a) => ports.journal.appendPrivate(...a),
+      readLines: (...a) => ports.journal.readLines(...a),
       acquireLease: (...a) => ports.journal.acquireLease(...a),
       releaseLease: (...a) => ports.journal.releaseLease(...a),
       withAppBuildLease: (...a) => ports.journal.withAppBuildLease(...a),

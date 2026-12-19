@@ -2,8 +2,7 @@
   "description": "The folder build custom-api-described starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/custom-api-described.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "e4f4bf6eb000ca6e02276dbc62aa3203b5de7e4a993ff98811dc294af07ea2ff"
   },
   "cwd": "<run>/app",
   "files": [

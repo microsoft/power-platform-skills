@@ -1,26 +1,26 @@
 'use strict';
 
-// form-caption-diagnostics.js — name the form cells whose caption reads one way in a form's saved layer and another
+// form-caption-diagnostics.js - name the form cells whose caption reads one way in a form's saved layer and another
 // way in its published layer, for the message of a publish that a fresh read did not prove live.
 //
 // DIAGNOSTIC ONLY. This module decides nothing. Its answer is never hashed, never compared for a publication decision,
 // never written to the binding store, and never makes a publish confirmed. A saved layer has no version, so the same
-// observed pair — saved "Inspections", published "Issues" in one cell — is what a platform read that projects the two
+// observed pair - saved "Inspections", published "Issues" in one cell - is what a platform read that projects the two
 // layers apart shows AND what a maker's unpublished caption edit shows; nothing read here tells them apart. The answer
 // only tells the maker WHERE to look. Every caller treats a throw or an unusable answer as "no diagnostic"
 // (systemform-published.js readSystemFormLayers, managed-feature-contract.js), so nothing here can change a stop.
 //
 // What is compared, in each layer's form XML (strict-xml.js; a document it does not read answers no diagnostic):
-//   <tab id="{…}"> … <section id="{…}"> … <cell id="{0f3c…}">
+//   <tab id="{...}"> ... <section id="{...}"> ... <cell id="{0f3c...}">
 //                                            <labels><label description="Inspections" languagecode="1033" /></labels>
-//                                            <control id="subgrid_inspections" … />
+//                                            <control id="subgrid_inspections" ... />
 //                                          </cell>
-// A cell is matched across the layers by its id (a GUID, in any spelling) only — never by its caption, its position or
-// a name — and only when the tab and section that contain it and the control it holds have the same ids in both
+// A cell is matched across the layers by its id (a GUID, in any spelling) only - never by its caption, its position or
+// a name - and only when the tab and section that contain it and the control it holds have the same ids in both
 // layers. Within a matched cell, a caption is compared only for a language code that has exactly ONE label on each
 // side; a language present on one side only is not reported (no base language is inferred from label order). Any
-// ambiguity — a cell id twice in one layer, a language code twice in one cell, a language code that is not a whole
-// number — answers no diagnostic at all rather than a guess.
+// ambiguity - a cell id twice in one layer, a language code twice in one cell, a language code that is not a whole
+// number - answers no diagnostic at all rather than a guess.
 
 const { readXmlElements } = require('../codec/strict-xml.js');
 const { normalizeGuid } = require('../contract/reconcile-common.js');
@@ -93,7 +93,7 @@ const sameControls = (a, b) => a.length === b.length && a.every((c, i) => c === 
  *   { ok: true, cells: Map<cellId, { tab, section, controls, captions: Map<lcid, description | null> }> }
  *   { ok: false, reason: 'invalid-xml' | 'ambiguous-xml' }
  * `cellId` is the cell's normalized GUID; a cell whose id is not a GUID is not in the map. `captions` maps each language
- * code of the cell's own labels to the label's `description` ATTRIBUTE, or null when the label has none — a language
+ * code of the cell's own labels to the label's `description` ATTRIBUTE, or null when the label has none - a language
  * with no label is simply absent. 'invalid-xml': not text, too long, or not one document the strict reader accepts;
  * 'ambiguous-xml': a cell id twice, a language twice in one cell, or a language code that is not a whole number. The
  * same reading rules as cellCaptionDifferences, so the two never disagree about one document.
@@ -151,7 +151,7 @@ function cellCaptionDifferences(savedXml, publishedXml) {
 
 /**
  * The sentence a stop appends for `differences` (cellCaptionDifferences' answer), e.g.
- *   Caption difference at cell 0f3c…-… (language 1033). This observation does not show whether the difference is an
+ *   Caption difference at cell 0f3c...-... (language 1033). This observation does not show whether the difference is an
  *   unpublished edit or a platform read projection.
  * Answers null for anything that is not such an answer.
  */

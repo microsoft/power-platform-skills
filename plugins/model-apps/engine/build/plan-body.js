@@ -23,7 +23,7 @@
 //   managedCreateGate, commandStateClient, provisionedLanguages, genpage, transport, typescript, managed, previewHttpClient), each
 //   handed to the runner as the apply half hands it.
 // `node` alone holds runId() (the run's id, drawn where a build draws it), random() (a retry's backoff draw) and url
-// ({ parse(text) → URL facts | null }, the parser a publish the customization lock refused is read with).
+// ({ parse(text) -> URL facts | null }, the parser a publish the customization lock refused is read with).
 // The apply half (build-model-app.js buildModelAppHeld) keeps its own copy of the attempt loop until it is folded here too.
 
 const { PHASES } = require('../support/stages.js');
@@ -51,7 +51,7 @@ const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/en
 async function planBody(spec, opts, deps, v, node) {
   const log = deps.log || (() => undefined);
   // Non-blocking validation advisories (a PRE-EXISTING duplicate page name the build does not create, say) are narrated, not halted on.
-  for (const w of v.warnings || []) log(`⚠ ${w}`);
+  for (const w of v.warnings || []) log(`\u26a0 ${w}`);
   const counts = { ok: 0, skip: 0, error: 0 };
   const journal = deps.journal;
   // Tee the engine's progress events into the journal a caller hands in (the command line hands none to a plan).
@@ -70,7 +70,7 @@ async function planBody(spec, opts, deps, v, node) {
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
     const msg = `${commandStateModeOfRun.code}: ${commandStateModeOfRun.message}`;
-    log(`\n✗ ${msg}`);
+    log(`\n\u2717 ${msg}`);
     if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'command-state-mode', detail: commandStateModeOfRun.code });
     return { ok: false, errors: [msg] };
   }
@@ -199,16 +199,16 @@ async function planBody(spec, opts, deps, v, node) {
           if (ask.throttled) throttle.spend(delay);
           if (lock) lockWaitedMs += delay;
           const why = lock ? 'a publish was refused because another customization is running' : 'transient error';
-          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) — retrying in ${delay}ms`, detail: String((err && err.message) || err) });
+          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) \u2014 retrying in ${delay}ms`, detail: String((err && err.message) || err) });
           const askedOf = lockAsked > asked ? lock.askedMs || lockAsked : ask.askedMs || asked;
           const askNote = Math.max(asked, lockAsked) > 0 ? ` (the service asked to wait ${Math.ceil(askedOf / 1000)} s)` : '';
-          log(`\n⟳ ${why} in ${err && err.phase} — retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}…`);
+          log(`\n\u27f3 ${why} in ${err && err.phase} \u2014 retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}\u2026`);
           await sleep(delay);
           continue;
         }
       }
       if (lock) {
-        log(`\n✖ a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
+        log(`\n\u2716 a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
       }
       // A plan has no publish phase to have stopped before, so what an earlier attempt owes is settled without the spec's tables.
       const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;

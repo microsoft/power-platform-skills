@@ -1,7 +1,7 @@
 'use strict';
 // The workflow writes of a declared workflow family on the managed settlement layer, shared by business rules
 // (./rule-settlement.js) and business process flows (./bpf-settlement.js). Both own ONE `workflows` row per
-// declaration and change it with the same three kinds of write — a create, a body write, a state change — so how a
+// declaration and change it with the same three kinds of write - a create, a body write, a state change - so how a
 // write is sent once, proved by reading and never sent again lives here, once.
 //
 //   - Every write runs inside `withWorkflowEffect` with its persisted effect record (host/workflow-effect-context.js):
@@ -11,8 +11,8 @@
 //     a retry never mints a second record for one write.
 //   - A write whose answer is lost or refused is proved by a fresh read of the row, never by sending it again. Only the
 //     effect gate's own record says a write never started: a 412 to a request that carried If-Match (the precondition
-//     was false, so the method was not applied). A generic 4xx is not that proof — the operation may have started
-//     before the answer was made — so the effect stays `unconfirmed` and is never sent again.
+//     was false, so the method was not applied). A generic 4xx is not that proof - the operation may have started
+//     before the answer was made - so the effect stays `unconfirmed` and is never sent again.
 //     See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 //   - The local SDK copy of the row is a maker's workspace too: an edit nobody sent is never overwritten, reseeded or
 //     deleted (createCopyGuard).
@@ -30,10 +30,11 @@ const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
-const { PORT_MISSING } = require('../../support/required-ports.js');
+const { portMissing } = require('../../support/required-ports.js');
 
 const { ACTIVE, DRAFT } = require('../../contract/workflow-states.js');
 const { bindWorkflowPort, workflowPortBound } = require('../../managed/workflow-port-bind.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The state-only body of each workflow state. The effect gate accepts exactly these pairs for a state effect.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/workflow#statecode-choicesoptions
 // The keyed store the lifecycle hands a claimed apply: frozen, each member bound to this attempt (engine/build/managed-lifecycle.js).
@@ -54,14 +55,14 @@ function coded(code, message, extra = {}) {
 }
 
 // The completion reservation of one attempt (runManagedFeature `plan` -> `completionBytes`, managed-bindings
-// prepareAttempt). After the send, the attempt's own writes — its expected proof, its workflow effects, the saved
-// observation, then the commit that adds the group's records, proof, consumer state and original declaration — may
+// prepareAttempt). After the send, the attempt's own writes - its expected proof, its workflow effects, the saved
+// observation, then the commit that adds the group's records, proof, consumer state and original declaration - may
 // grow the store only by its reservation; past it, a completion can be refused AFTER its send
 // (`managed-binding-store-full`). The store's default covers one copy of the declaration, but a group of these
 // families keeps the declaration twice (its consumer state and its originalDeclaration) beside a projection of the
-// proved row, so the plan asks for a bound of its own: every part it passes, counted as the store's file holds it —
+// proved row, so the plan asks for a bound of its own: every part it passes, counted as the store's file holds it -
 // JSON indented two spaces a level, each line COMPLETION_DEPTH levels down (as deep as the store counts a consumer
-// copy, deeper than these parts sit: env -> groups -> [i] -> consumerState -> declaration -> flow -> ...) — plus a
+// copy, deeper than these parts sit: env -> groups -> [i] -> consumerState -> declaration -> flow -> ...) - plus a
 // fixed margin for the effect records and hashes the plan cannot list, and a tenth on top.
 // The bound is never cut down to fit: a reservation smaller than the completion is the post-send refusal above. The
 // size is not a function of the declaration's bytes alone (a rule of many small recommendation apply-actions keeps
@@ -96,7 +97,7 @@ const HASH_BOUND = 'f'.repeat(64);
 const NAME_BOUND = 'n'.repeat(256);
 
 // The SDK throws a service answer as
-//   Error 'HTTP 400 from <url>: …' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
+//   Error 'HTTP 400 from <url>: ...' { code: 'CONNECTION_ERROR', statusCode: 400, url, cause: <the response body> }
 // so the facts about how a write ended are spread over a short cause chain.
 function causeChain(err) {
   const chain = [];
@@ -138,7 +139,7 @@ const COPY_REMEDY = 'Put any change you want to keep into the spec, then delete 
 /**
  * The clean-continuation check of the local SDK copy (engine/support/unsynced-edits.js hasUnsyncedEdits: the SDK's own diff of
  * the copy against the snapshot of what the server last returned). Run before any fetch with overwrite, reseed,
- * delete or restage of a row's copy, on every path — a no-op and a recovery included: an edit an earlier run did not
+ * delete or restage of a row's copy, on every path - a no-op and a recovery included: an edit an earlier run did not
  * send, or one made by hand, is not this build's to throw away, and an attempt that names the same id is no
  * permission to. A copy that differs, cannot be compared, or was created and never synced stops the build untouched
  * (`create-completion-required`, category `workspace-copy-unsent-edits`). A copy is checked once per process; after
@@ -163,7 +164,7 @@ function createCopyGuard({ sdk, artifact, label, noun }) {
     staged.add(String(id).toLowerCase());
   }
   // Best effort, local only (no request): a copy this process staged and did not get synced is removed, so a later
-  // read fetches the server's. Never throws — the build is already ending with the error that left it unsent.
+  // read fetches the server's. Never throws - the build is already ending with the error that left it unsent.
   async function restoreStaged() {
     for (const id of staged) {
       try {
@@ -214,11 +215,11 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   const portChildReady = (child) => { try { return typeof child.provision.pushPrepared === 'function' && typeof child.raw.patchIfMatch === 'function'; } catch { return false; } };
   // The version is read BEFORE the body by every caller, so a write that lands between the two leaves the version
   // stale: the conditional write that carries it is refused rather than overwriting a body the run never proved.
-  // The row's `@odata.etag` is its version, e.g. { "workflowid": "…", "statecode": 1, "@odata.etag": "W/\"1234\"" }.
+  // The row's `@odata.etag` is its version, e.g. { "workflowid": "...", "statecode": 1, "@odata.etag": "W/\"1234\"" }.
   async function readVersion(id) {
     let rows;
     try {
-      rows = await sdk.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${id}` });
+      rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${id}` });
     } catch (err) {
       throw coded(CODES.notSettled, `${label}: the workflow row ${id} could not be read`, { cause: err });
     }
@@ -246,8 +247,8 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   /**
    * Does `proposed` (a workflow effect of the attempt `proposed.attemptToken`) need the conditional-edit switch? The
    * shared rule (managed-feature-contract.js editSwitchRequired: a create never; a body write always; a state write
-   * needs it unless it is the attempt's own activation of a row it has positive evidence of having created — a
-   * confirmed own create effect, or an answer that acknowledged the create — AND `observedState` is 'Draft' from a
+   * needs it unless it is the attempt's own activation of a row it has positive evidence of having created - a
+   * confirmed own create effect, or an answer that acknowledged the create - AND `observedState` is 'Draft' from a
    * read this run made after that create and before this dispatch). The narrowing below is the design's: these
    * families never send their own new row back to Draft, so any state write but an activation needs it.
    */
@@ -293,7 +294,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   }
 
   // Send one write inside its effect context: a stored record (definitely-unsent) is sent under that record, else a
-  // new record is persisted first. Answers the error the write ended with, or null; never throws a write failure — but
+  // new record is persisted first. Answers the error the write ended with, or null; never throws a write failure - but
   // the dispatch gate above throws BEFORE anything is recorded or sent.
   // The edit switch is passed to the shared `withWorkflowEffect` as a boolean on every new record, with the state the
   // caller's fresh read observed (`observedState`, for an activation), so its own check (editSwitchRequired,
@@ -437,7 +438,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
    *
    * A fulfilled (or confirmed) activation is never proposed or sent again by this attempt, through any failure or
    * restart before its commit: if the row is no longer Active when a later run reads it (a maker deactivated it after it
-   * was found or made Active), that is the maker's change, and it is never undone — the run stops
+   * was found or made Active), that is the maker's change, and it is never undone - the run stops
    * `create-completion-required`, nothing sent, the attempt kept. The maker's way out: activate the row again if it is
    * as declared, then rerun (the run proves it by reading, and the activation is not sent again).
    * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
@@ -485,7 +486,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
    * The row is Active and the caller proved its body (`live`, the read that found it so). An activation this attempt
    * may have sent (dispatching, unconfirmed) is proved by that read. One it never sent, or never proposed, was met
    * without this write: that is kept as a durable `fulfilled` fact with the state and row version the read answered,
-   * never deleted, so no later run of the attempt proposes it again — whatever the row has become since. Recording
+   * never deleted, so no later run of the attempt proposes it again - whatever the row has become since. Recording
    * none (the effect deleted, or never written) would let a later run, after a failure before the commit and a maker's
    * deactivation, read a Draft with no activation on record and activate it again, undoing the maker's change.
    *
@@ -528,7 +529,7 @@ function portOriginGiven(url, { parse }) {
 // any claim and sending nothing: `readLive` is the family's (the version first, then the body), `proved(view)` its proof that
 // the body is the one this attempt created, sent to be Active. A 412 proves the row was not activated only while the row is
 // still the Draft the activation was held to, so 'draft-at-version' answers exactly that: a Draft whose ETag is the held one
-// (a nonempty string such as W/"1234", compared verbatim — the service's version token is opaque, so another spelling of the
+// (a nonempty string such as W/"1234", compared verbatim - the service's version token is opaque, so another spelling of the
 // same number is another version) and whose body is proved. Anything else is 'other': the row was activated, changed or
 // is gone, and the recovery decides it by reading, with nothing sent. The claimed apply reads and checks the row again.
 async function activationDraftAt({ rowId, expectedVersion }, readLive, proved) {
@@ -541,7 +542,7 @@ async function activationDraftAt({ rowId, expectedVersion }, readLive, proved) {
 // runManagedFeature itself (its own frame) with the feature exactly as built, in the same turn. On the engine route the attempt runs
 // on the lease's runner for its base, as handed: the settlement builds its feature without the store, barrier, owner or send
 // observer the build supplies, and one it names anyway is refused by that runner before anything is marked or sent, never dropped
-// here. An engine write with no runner wired stops typed here, before anything is prepared, marked or sent — never the ambient
+// here. An engine write with no runner wired stops typed here, before anything is prepared, marked or sent - never the ambient
 // lifecycle, which would count its sends on no observer at all.
 function workflowLifecycleRunner({ runFeature, workflowEffect, halt, phase, label }) {
   if (typeof runFeature === 'function') return runFeature;
@@ -568,7 +569,7 @@ function takeUnbound(where, host, spec) {
       if (typeof fn === 'function') members[name] = fn; else missing.push(`${group}.${name}`);
     }
   }
-  if (missing.length) throw Object.assign(new TypeError(`${where}: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+  if (missing.length) throw portMissing(`${where}: the host must supply ${missing.join(', ')}`, missing);
   return Object.freeze(members);
 }
 // The URL port `{ parse }` as taken: its parse read once and called through the port, as a port is called.

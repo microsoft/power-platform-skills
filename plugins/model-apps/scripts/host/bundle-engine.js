@@ -5,12 +5,12 @@
 //
 // THE BUNDLE'S INTERFACE. The output is a classic script (not an ES module) holding one expression statement:
 //
-//   (function (definitions) { …loader… return load(<entry id>); })([ …one [factory, requireTable] per module… ])
+//   (function (definitions) { ...loader... return load(<entry id>); })([ ...one [factory, requireTable] per module... ])
 //
-// Evaluated as a script, its completion value is the entry module's `module.exports` — `{ createEngine, … }` for
+// Evaluated as a script, its completion value is the entry module's `module.exports` - `{ createEngine, ... }` for
 // engine/index.js. A host reads that value (V8 `Script::Run`, ClearScript `Evaluate`, Node `vm.runInContext`) and hands
 // the engine its services. (`entries`, for a test that needs several entries in one realm, bundles them as ONE module graph
-// and completes with `{ <name>: <that entry's exports>, … }`; a module they share is one copy, as under Node.) The script declares nothing at the top level and writes no global: the factories sit in an
+// and completes with `{ <name>: <that entry's exports>, ... }`; a module they share is one copy, as under Node.) The script declares nothing at the top level and writes no global: the factories sit in an
 // array literal, and the loader's own names are locals of a function the factories cannot see, so a module that reads a
 // free name reaches the global object exactly as it would under Node.
 //
@@ -25,7 +25,7 @@
 // binding, not by its spelling: the one accepted use of it is a direct call `require('<string literal>')` whose callee is the
 // module's own free `require` (escapes decoded, so `requ\u0069re('./a')` is one; a method or key NAMED require is not). The
 // specifier must start with `./` or `../`, use forward slashes only and end in a name (Node resolves a trailing `/`, `/.`
-// or `/..` as a folder only); it is tried as Node does — `x`, `x.js`, `x.json`, then `x/index.js`, `x/index.json`.
+// or `/..` as a folder only); it is tried as Node does - `x`, `x.js`, `x.json`, then `x/index.js`, `x/index.json`.
 // It refuses, naming the file and line: any other reference to `require` (aliased, passed, parenthesized, optional,
 // `require.<member>`); a local binding named `require` or `module`; `module.<anything but exports>` or `module` read
 // otherwise; a free `arguments` (outside any function it is the wrapper's argument list, and `arguments[1]` is the loader);
@@ -44,7 +44,7 @@
 // a hard link to a file outside the folder reads as an ordinary file inside it).
 //
 // The vendored SDK is NOT bundled: the host evaluates it (after checking its hash) and hands it to the engine's composition
-// root (engine/transport/sdk-facade.js `createMakerSdkFactory(core, …)`). A require of it is refused with that fix.
+// root (engine/transport/sdk-facade.js `createMakerSdkFactory(core, ...)`). A require of it is refused with that fix.
 //
 // Deterministic: modules are numbered in path order, text is normalized (BOM dropped, CRLF and CR to LF, a hashbang turned
 // into a comment), and nothing time- or machine-dependent is written. Same input, same bytes.
@@ -80,7 +80,7 @@ class BundleError extends Error {
 let tsCache = null;
 const typescript = () => (tsCache = tsCache || loadVendoredTypeScript());
 
-// A name a module declares itself: `const require = …`, `function f(module) {}`, `{ require } = x`. Not a member or key.
+// A name a module declares itself: `const require = ...`, `function f(module) {}`, `{ require } = x`. Not a member or key.
 function isDeclarationName(ts, node) {
   const p = node.parent;
   return Boolean(p) && p.name === node && (ts.isVariableDeclaration(p) || ts.isParameter(p) || ts.isBindingElement(p)
@@ -167,7 +167,7 @@ const leaves = (rel) => rel === '' || rel === '..' || rel.startsWith(`..${path.s
 
 /**
  * The one gate for the entry and for every dependency. A file is admitted when it is lexically inside the root, not under
- * tests/, reached through no link (a symlink or a junction, checked with lstat segment by segment — a link could lead out of
+ * tests/, reached through no link (a symlink or a junction, checked with lstat segment by segment - a link could lead out of
  * the folder, into tests/, or give one file two spellings and so two module records), spelled segment by segment as the
  * disk spells it (a case-insensitive file system would load `./Errors.js` for errors.js here and the same source would
  * fail on Linux), a .js or .json file, and canonically (realpath) inside the root too.
@@ -199,8 +199,8 @@ function admit(root, realRoot, abs, what, refuse) {
   return { canonical, rel: segments.join('/') };
 }
 
-// Compile a module's wrapped text as JavaScript WITHOUT running it. The TypeScript parser reads a .js file leniently — a type
-// annotation (`const x: number = 1`) gives no parse diagnostic in JS mode — so its tree is not a JavaScript syntax check;
+// Compile a module's wrapped text as JavaScript WITHOUT running it. The TypeScript parser reads a .js file leniently - a type
+// annotation (`const x: number = 1`) gives no parse diagnostic in JS mode - so its tree is not a JavaScript syntax check;
 // V8's compiler is. `lineOffset: -1` lines the wrapper's first line up before the module's, so a reported line is the
 // module's own. V8 reports a SyntaxError's position as the first line of `stack`:
 //   index.js:1
@@ -225,7 +225,7 @@ function checkEntrySpelling(entry, refuse) {
   if (entry.includes('\\')) refuse(`'${entry}' has a backslash; name the entry with forward slashes`);
   const segments = (entry.startsWith('./') ? entry.slice(2) : entry).split('/');
   if (segments.some((s) => s === '' || s === '.' || s === '..' || !SAFE_SEGMENT.test(s))) {
-    refuse(`the entry '${entry}' is not a path inside the engine folder: write <folder>/<file>.js with forward slashes — no drive, no leading or trailing '/', no empty, '.' or '..' segment`);
+    refuse(`the entry '${entry}' is not a path inside the engine folder: write <folder>/<file>.js with forward slashes \u2014 no drive, no leading or trailing '/', no empty, '.' or '..' segment`);
   }
   return segments;
 }
@@ -234,12 +234,12 @@ const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return f
 const isDirectory = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 // A specifier, resolved as Node's LOAD_AS_FILE then LOAD_AS_DIRECTORY would (https://nodejs.org/api/modules.html#all-together)
-// for the one form accepted — `./` or `../`, forward slashes, a file or folder name at the end — and refused otherwise.
+// for the one form accepted - `./` or `../`, forward slashes, a file or folder name at the end - and refused otherwise.
 function resolveSpec(root, realRoot, fromAbs, spec, where) {
   const refuse = (message) => { throw new BundleError(where, message); };
   if (VENDORED_BUNDLE_PATH.test(spec.replace(/\\/g, '/'))) {
     refuse(`requires '${spec}': the vendored SDK is not bundled. The host evaluates it (after checking its hash) and hands it to the composition root, `
-      + 'which passes it on (engine/transport/sdk-facade.js createMakerSdkFactory(core, …)); take it as a parameter there instead');
+      + 'which passes it on (engine/transport/sdk-facade.js createMakerSdkFactory(core, \u2026)); take it as a parameter there instead');
   }
   if (spec.startsWith('node:')) refuse(`requires the Node built-in '${spec}'; the engine runs where Node is absent`);
   if (path.isAbsolute(spec) || /^[A-Za-z]:/.test(spec) || spec.startsWith('/')) refuse(`'${spec}' is an absolute path; only a path relative to the module can be bundled`);
@@ -288,7 +288,7 @@ const LOADER = [
 /**
  * @param {{ root?: string, entry?: string, entries?: Record<string, string> }} [options]  `root`: the engine folder (default
  *   engine/); `entry`: a path inside it; `entries`: instead of `entry`, several paths inside it by name, bundled as ONE module
- *   graph whose completion value is `{ <name>: <that entry's exports>, … }` — so a module two of them require is one copy, as
+ *   graph whose completion value is `{ <name>: <that entry's exports>, ... }` - so a module two of them require is one copy, as
  *   under Node (a module that keeps per-copy identity, such as context/request-scope.js's private marks, needs that)
  * @returns {{ code: string, sha256: string, modules: { id: number, path: string, bytes: number, line: number, requires: string[] }[] }}
  *   `line` is the bundle line where the module's own first line sits, so a bundle line maps back to `path:line`.
@@ -304,7 +304,7 @@ function bundleEngine({ root = ENGINE_ROOT, entry = 'index.js', entries = null }
     return { name, first: admit(absRoot, realRoot, path.join(absRoot, ...checkEntrySpelling(one, refuseEntry)), `the entry '${one}'`, refuseEntry) };
   });
   const first = starts[0].first;
-  const found = new Map(); // canonical path → { rel, text, json, deps: Map(spec → canonical path) }
+  const found = new Map(); // canonical path -> { rel, text, json, deps: Map(spec -> canonical path) }
   const queue = starts.map((start) => start.first);
   while (queue.length) {
     const { canonical: abs, rel } = queue.shift();

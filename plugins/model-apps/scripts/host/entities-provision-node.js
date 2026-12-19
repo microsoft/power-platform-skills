@@ -1,9 +1,9 @@
 'use strict';
 // The Node side of the `entities.provision` operation (engine/operations/entities-provision.js): its environment port as
-// scripts/provision-entities.js composes it for one run (engine/contract/entities-provision-ports.js) — the shared provisioning
+// scripts/provision-entities.js composes it for one run (engine/contract/entities-provision-ports.js) - the shared provisioning
 // core (host/entity-provision.js) over the two maker SDK clients the entry made, with the entry's narration, warnings and
-// provisioned-language read. The core's functions are the ones the entry destructured when it was required, and every function — the
-// core's and the caller's own `emit` — is called bare, the callback with its event only, as the script called them.
+// provisioned-language read. The core's functions are the ones the entry destructured when it was required, and every function - the
+// core's and the caller's own `emit` - is called bare, the callback with its event only, as the script called them.
 //
 // The test seam is the script's export's, unchanged: `deps` ({ log, emit, warn, sdk, provision, provisionedLanguages }). It is read
 // as the script read it: log, emit, warn, sdk and provision once each, in that order, when the run first reaches the environment (the

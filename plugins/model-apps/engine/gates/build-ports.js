@@ -10,7 +10,7 @@
 //   createTerminalAuthority the two terminal continuations between the configuration and managed create families.
 //
 // Every refusal here is made BEFORE anything of the caller's (its URL, its options) is read, and is a plain Error with a `code`
-// — never the Power Apps client's own "no token" error. That matters to scripts/host/sdk-first.js: it sends a read to pac only for
+// - never the Power Apps client's own "no token" error. That matters to scripts/host/sdk-first.js: it sends a read to pac only for
 // a refusal the SDK raised about its ROUTE, or for that exact "no token" error (connectivityRefusal). A lease that was revoked is
 // neither, so a read on a finished lease is thrown to its caller and is never answered by pac instead.
 
@@ -29,8 +29,8 @@ const REFUSED_MEMBERS = Object.freeze(['post', 'patch', 'delete', 'put', 'postRa
 /**
  * The GET-only Power Apps client of one lease, over the root's compat connection.
  *
- * NOT frozen, on purpose: the SDK's shim wraps the client it is handed in a Proxy (engine/transport/sdk-facade.js `guarded`),
- * and a Proxy's `get` trap may not answer a non-configurable, non-writable property with another value — so a frozen client
+ * NOT frozen, on purpose: the SDK's shim wraps the client it is handed in a Proxy (engine/transport/sdk-session.js `guarded`),
+ * and a Proxy's `get` trap may not answer a non-configurable, non-writable property with another value - so a frozen client
  * constructs and then fails the SDK's first read with a TypeError (the root's own compat connection is frozen, which is why it is
  * never handed to the SDK as it is). Its members are configurable and its revocation lives in this closure, so a caller that
  * rewrites its own copy changes only that copy: what reaches the compat connection is still decided here.
@@ -89,19 +89,19 @@ function fallbackUnlessCancelled(cancelled, fromPac) {
   };
 }
 
-// ── Attempt leases ──
+// -- Attempt leases --
 // The build runs each attempt (and its pre- and post-work) inside ONE lease: a scope of the root's view held open for as long as
 // the work runs, through which every port, SDK and task of that work reaches the root. The lease is a state machine; each
 // operation answers from the state it finds, before it reads anything of its caller's:
 //
-//   idle | finished-ok ──withAttempt──▶ opening ──projection built──▶ ready ──work settles, or cancel()──▶ finishing ──▶ finished-ok
-//   opening ──make/init failure, or cancel()──▶ failed-open                                        finishing ──▶ finished-failed
-//   any ──settle()──▶ ended   (settle first lets an opening or a finishing lease complete)
+//   idle | finished-ok --withAttempt--> opening --projection built--> ready --work settles, or cancel()--> finishing --> finished-ok
+//   opening --make/init failure, or cancel()--> failed-open                                        finishing --> finished-failed
+//   any --settle()--> ended   (settle first lets an opening or a finishing lease complete)
 //
 //   withAttempt   idle, finished-ok: opens (from finished-ok after a NEW attempt of the run)   opening, ready, finishing: lease-busy
 //                 failed-open, finished-failed: lease-failed                                    ended: WRITE_ROOT_CLOSED
 //   a member call ready: through   finishing: lease-finishing   finished (or a later lease is current): lease-finished
-//                 ended: WRITE_ROOT_CLOSED — each refused unsent, before its arguments are read
+//                 ended: WRITE_ROOT_CLOSED - each refused unsent, before its arguments are read
 //   task()        as a member call; a task's own calls are refused task-settled once THAT task settles, whatever else lives on
 //   cancel()      opening: the open fails (failed-open)   ready: finishing starts now   otherwise: nothing
 //
@@ -127,24 +127,26 @@ const LEASE_CODES = Object.freeze({
   CLOSED: 'WRITE_ROOT_CLOSED',
 });
 const KINDS = Object.freeze(['pre', 'attempt', 'post']);
-
-// `value` behind `check`: each of its methods (and `value` itself, when it is a function) answers check()'s refusal as a
-// rejected promise, unsent and before its arguments are read. A Proxy over an EMPTY target, never over `value`: the views a root
-// hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged.
-function fence(value, check) {
-  if (typeof value === 'function') {
-    return (...args) => {
-      const why = check();
-      return why ? Promise.reject(why) : value(...args);
-    };
-  }
+const { FAMILIES, mapFamilies } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
+// `value` behind `check`: each of its methods (and `value` itself, when it is a function) answers check()'s refusal as a rejected promise, unsent and
+// before its arguments are read, marked with `authority` - the root's write permission (transport/write-outcome.js), so a change set it refused is
+// judged as one its stock composition proved unsent (lost-table-read-back.js decideBatch). A Proxy over an EMPTY target, never over `value`: the
+// views a root hands out are frozen, and a Proxy of a frozen object must answer each of its own functions unchanged.
+// An own-data lookup (support/sdk-families.js) gets fenced families and members, never `value`'s, reported configurable (an empty target's
+// Proxy may). Each member, by name or as own data, is bound by the load-time Function.prototype.bind (no `bind` of it read; no frame of its own: the same stack).
+const bindTo = (() => {}).call.bind((() => {}).bind);
+function fence(value, check, authority = null) {
+  if (typeof value === 'function') return (...args) => { const why = check(); return why ? Promise.reject(require('../transport/answer-evidence.js').markRefusedUnsent(why, authority)) : value(...args); }; // marked: refused before any transport
   if (value === null || typeof value !== 'object') return value;
+  const families = () => mapFamilies(value, (members) => fence(members, check, authority)); // each family fenced as the SDK is: a read through one is refused as by name
   return new Proxy(Object.create(null), {
-    get: (_, key) => {
-      const member = value[key];
-      return typeof member === 'function' ? fence(member.bind(value), check) : member;
-    },
+    get: (_, key) => { if (key === FAMILIES) return families(); const member = value[key]; return typeof member === 'function' ? fence(bindTo(member, value), check, authority) : member; },
     has: (_, key) => key in value,
+    getOwnPropertyDescriptor: (_, key) => {
+      if (key === FAMILIES) { const map = families(); return map && { value: map, writable: false, enumerable: false, configurable: true }; }
+      const own = Object.getOwnPropertyDescriptor(value, key);
+      return own && 'value' in own && typeof own.value === 'function' ? { value: fence(bindTo(own.value, value), check, authority), writable: false, enumerable: own.enumerable, configurable: true } : undefined;
+    },
   });
 }
 
@@ -161,12 +163,12 @@ function fence(value, check) {
  *   A member is fenced by the lease unless the projection returns it boxed by `asIs`.
  * @param {(view: object) => object} [parts.taskClient] - the client a registered task is handed (default: the view's dataverse)
  * @param {object|null} [parts.compat] - the root's compat connection: each lease and each task gets its own revocable GET-only client
- * @param {() => Promise<unknown>} parts.end - ends the root (settle's last step)
+ * @param {() => Promise<unknown>} parts.end - ends the root (settle's last step); [parts.authority] - the root's write permission (fence)
  * @returns {Readonly<{withAttempt: (kind: 'pre'|'attempt'|'post', work: (lease: object) => Promise<unknown>) => Promise<unknown>,
  *   cancel: () => void, settle: () => Promise<unknown>, state: () => string}>}
  */
 function createAttemptLeases(parts) {
-  const { run, top, scope, project, compat = null, end } = parts || {};
+  const { run, top, scope, project, compat = null, end, authority = null } = parts || {};
   const taskClient = (parts && parts.taskClient) || ((view) => view.dataverse);
   if (!run || typeof run.newAttempt !== 'function' || typeof run.seal !== 'function') throw new TypeError('createAttemptLeases: the root\'s run is required');
   if (!top || typeof top.withScope !== 'function') throw new TypeError('createAttemptLeases: the root\'s view is required');
@@ -192,13 +194,13 @@ function createAttemptLeases(parts) {
 
   async function releaseAll(lease, step) {
     // Closed to adoption first: a thing made after this (a reader whose making outlived the lease) is refused by `adopt`, and its
-    // maker frees it — it is never pushed onto a list that has already been released.
+    // maker frees it - it is never pushed onto a list that has already been released.
     lease.drained = true;
     // Newest first, each once: the list is emptied before the first is called, so a second finish finds nothing to free.
     for (const release of lease.releases.splice(0).reverse()) await step('release', release);
   }
 
-  // The lease retires — its state decided and the next lease let in — only once BOTH its finish and its work have returned: a
+  // The lease retires - its state decided and the next lease let in - only once BOTH its finish and its work have returned: a
   // cancel finishes a ready lease (its scope sealed and closed) while its work may still be running, and a sibling opened then
   // would overlap it.
   function retire(lease) {
@@ -271,12 +273,12 @@ function createAttemptLeases(parts) {
         const check = () => ingressRefusal(lease);
         // `fence` lets the projection fence a member itself, so the one fenced object can also go where the lease's projection
         // is not yet made (the operations a lease is minted with), and stay the same object there and on the lease.
-        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value) => fence(value, check), asIs: boxAsIs }));
+        const members = await project(lease.view, Object.freeze({ kind, getOnly: lease.getOnly ? lease.getOnly.client : null, adopt, fence: (value) => fence(value, check, authority), asIs: boxAsIs }));
         if (lease.cancelled) throw refusal(LEASE_CODES.CANCELLED, 'the lease was cancelled while it was opening');
         // Built inside the open: a member the projection cannot hand over (a getter that throws) fails the open, which frees
         // what it made and closes its scope, rather than leaving the lease opening.
         const built = { kind, cancelled: () => lease.cancelled };
-        for (const key of Object.keys(members || {})) built[key] = asIs.has(members[key]) ? asIs.get(members[key]) : fence(members[key], check);
+        for (const key of Object.keys(members || {})) built[key] = asIs.has(members[key]) ? asIs.get(members[key]) : fence(members[key], check, authority);
         if (lease.getOnly) built.getOnly = lease.getOnly.client;
         built.task = (name, fn) => {
           const why = check();
@@ -365,14 +367,14 @@ function createAttemptLeases(parts) {
 }
 
 
-// ── Terminal continuations (configuration ⇄ managed create) ──
+// -- Terminal continuations (configuration <-> managed create) --
 // Two operations cross from one family's scope into the other's, and each is a TERMINAL: it performs one fixed operation, bound
 // when it was minted, and nothing else.
 //
-//   C → M  a configuration variable's value row, claimed from the managed store (managed-create-context.js `claimValue`), is
+//   C -> M  a configuration variable's value row, claimed from the managed store (managed-create-context.js `claimValue`), is
 //          sent as ONE planned POST inside a managed create set: `claimValue` answers `{claimed, terminal}`, `valueWrite(claimed,
 //          terminal, {label})` performs it.
-//   M → C  a protected configuration create opens its managed set and, inside it, pushes the artifact the set was opened for:
+//   M -> C  a protected configuration create opens its managed set and, inside it, pushes the artifact the set was opened for:
 //          `creates.run(desc, work)` hands `work` a creation-bound writer; the set hands its send a grant; `writer.push(grant)`
 //          performs the one push `pushArtifact(kind, id)`.
 //
@@ -380,7 +382,7 @@ function createAttemptLeases(parts) {
 // by the fields of what it is handed: a copied record with equal fields, a writer spread into another object, a grant or a
 // terminal of another set, claim, lease or root is refused `continuation-refused` before either side is spent or marked, and
 // before anything else of the call (its label) is read. What is NOT claimed: a caller that forwards a whole matching pair
-// (claimed + terminal, writer + grant) can still perform that pair's own operation — exactly that one, once — and is not
+// (claimed + terminal, writer + grant) can still perform that pair's own operation - exactly that one, once - and is not
 // detected; JavaScript cannot tell a forwarded capability from its holder.
 const { createEditTerminals, EDIT_CODES, unsent } = require('./edit-writer.js');
 const TERMINAL_CODES = Object.freeze({
@@ -420,10 +422,10 @@ function createTerminalAuthority(parts) {
   const { postValue, deleteCode } = parts || {};
   if (typeof postValue !== 'function' || typeof deleteCode !== 'string') throw new TypeError('createTerminalAuthority: postValue and deleteCode are required');
   let entrance = null;
-  // claimed object → record, terminal → record: the two must lead to the SAME record (their mutual association).
+  // claimed object -> record, terminal -> record: the two must lead to the SAME record (their mutual association).
   const claims = new WeakMap();
   const terminals = new WeakMap();
-  // writer → creation, grant → set state.
+  // writer -> creation, grant -> set state.
   const writers = new WeakMap();
   const grants = new WeakMap();
   // The latest record claimed for each token, per lease: an older record of a token claimed again is no longer current. Keyed by
@@ -480,7 +482,7 @@ function createTerminalAuthority(parts) {
 
   function port(lease) {
     if (!lease || typeof lease.ready !== 'function' || typeof lease.store !== 'function' || typeof lease.open !== 'function') throw new TypeError('port: a lease with ready, store and open is required');
-    // Decided once per lease: `managed ⇒ bound protected writer or refusal` — a protected-eligible build whose store is not
+    // Decided once per lease: `managed => bound protected writer or refusal` - a protected-eligible build whose store is not
     // latched stops; it never falls to a plain push.
     const mode = lease.managed ? (lease.store() ? 'protected' : 'missing') : 'plain';
 
@@ -508,7 +510,7 @@ function createTerminalAuthority(parts) {
     }
 
     function valueWrite(claimed, terminal, opts) {
-      // (1) Both identities, their association, liveness — before either is spent and before `opts` is read.
+      // (1) Both identities, their association, liveness - before either is spent and before `opts` is read.
       const record = claims.get(claimed);
       if (!record || terminals.get(terminal) !== record || record.used || record.lease !== lease) return Promise.reject(refused('a value write'));
       if (!lease.ready()) return Promise.reject(refusal(TERMINAL_CODES.LEASE, 'a value write was refused unsent: its lease is not ready'));
@@ -549,7 +551,7 @@ function createTerminalAuthority(parts) {
           return { result, settled: edits.settled(creation) };
         }
         // The protected body gets a creation-bound `openSet` (no creation to substitute) and the wrapper that passes the
-        // writer to `work` — the body itself forwards only the grant.
+        // writer to `work` - the body itself forwards only the grant.
         const openSet = (args, send) => {
           if (!creation.live || creation.set !== null) return Promise.reject(refused('a managed set'));
           // The set is reserved before anything the caller handed over is read, and its target is read once: a second openSet
@@ -576,11 +578,7 @@ function createTerminalAuthority(parts) {
             set.child = child;
             const grant = Object.freeze(Object.create(null));
             grants.set(grant, Object.assign(set, { grant }));
-            try {
-              return await send(grant);
-            } finally {
-              set.live = false;
-            }
+            try { return await send(grant); } finally { set.live = false; }
           });
         };
         const result = await lease.protectedDriver(op, pair('opener', openSet), pair('continuation', (ids, grant) => work(ids, grant, writer)));

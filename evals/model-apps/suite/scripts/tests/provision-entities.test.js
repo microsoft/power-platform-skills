@@ -25,6 +25,7 @@ function mockDeps() {
     createCustomerColumn: async (l, o) => ({ logicalName: o.schemaName.toLowerCase(), metadataId: `col-${o.schemaName}` }),
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
     createRelationship: async (o) => ({ schemaName: o.schemaName, metadataId: `rel-${o.schemaName}` }),
+    withTransport() { return this; },
   };
   const provision = { findTables: async () => [], findColumns: async () => [], fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }), queryRecords: async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : [{ solutionid: 's' }]) };
   return { sdk, provision, calls };

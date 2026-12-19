@@ -32,7 +32,9 @@ function createNodeEnvironment({ origin, send, ensureOk }) {
     // A `url` is the one the operation built and checked: it is sent exactly as given, and only when it is under this environment's
     // Web API root. dataverseRequest joins the origin, the root and a path as text, so the path handed on is the rest of the URL,
     // and the URL it sends is the very text the operation checked. A `path` (solution.addPage) is joined the same way.
-    request: async ({ method, path, url, body = null, includeHeaders = false, timeout }, { tokens } = {}) => {
+    // `once` (dataverse.read's) asks for one attempt: dataverseRequest then neither refreshes on a 401 nor waits out a 429 or 5xx nor
+    // re-sends a failed connection. It is handed on only when set, so every other operation's send is as it was.
+    request: async ({ method, path, url, body = null, includeHeaders = false, timeout }, { tokens, once } = {}) => {
       let rest = path;
       if (url !== undefined) {
         const root = `${dataverseOrigin(origin)}${WEB_API_ROOT}`;
@@ -40,7 +42,7 @@ function createNodeEnvironment({ origin, send, ensureOk }) {
         rest = url.slice(root.length);
       }
       const fromSource = tokens ? { getToken: (resource, { fresh = false } = {}) => tokens.get(resource, { fresh }) } : {};
-      const res = await send(method, rest, body, { includeHeaders, timeout, ...fromSource });
+      const res = await send(method, rest, body, { includeHeaders, timeout, ...fromSource, ...(once === true ? { once: true } : {}) });
       return res === undefined ? res : JSON.parse(JSON.stringify(res));
     },
     ...(ensureOk ? { ensureOk } : {}),

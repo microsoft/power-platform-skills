@@ -310,6 +310,10 @@ function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = f
   const ENTITY_SETS = { appmodule: 'appmodules', appmodulecomponent: 'appmodulecomponents', sitemap: 'sitemaps', webresource: 'webresourceset',
     solution: 'solutions', solutioncomponent: 'solutioncomponents', systemform: 'systemforms' };
   const withEntitySets = (base) => ({ ...base, get: async (url, options) => {
+    // The engine reads a table's existing columns as a list, and stops when that read is not one:
+    //   GET /EntityDefinitions(LogicalName='contoso_item')/Attributes?$select=LogicalName,RequiredLevel -> { "value": [] }
+    // so the table is answered as one with no columns yet.
+    if (/EntityDefinitions\(LogicalName='[^']+'\)\/Attributes\?/.test(String(url))) return reply(200, { value: [] });
     const match = /EntityDefinitions\(LogicalName='([^']+)'\)(?!\/)/.exec(String(url));
     if (match && ENTITY_SETS[match[1]]) return reply(200, { EntitySetName: ENTITY_SETS[match[1]], LogicalName: match[1] });
     return base.get(url, options);

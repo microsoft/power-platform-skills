@@ -2,14 +2,14 @@
 // Time as text, from numbers a caller supplies: the engine has no clock of its own (no Date.now(), no argument-less new Date()), so a
 // host hands it a millisecond count and these helpers only format and parse.
 //
-// isoUtcFromMs is Date.prototype.toISOString (ECMA-262 §21.4.4.36) on new Date(ms), with the calendar arithmetic written out (Howard
+// isoUtcFromMs is Date.prototype.toISOString (ECMA-262 section 21.4.4.36) on new Date(ms), with the calendar arithmetic written out (Howard
 // Hinnant's days-from-civil algorithms, http://howardhinnant.github.io/date_algorithms.html, proleptic Gregorian as ECMAScript's is):
-//   - TimeClip first: a fraction is dropped toward zero and -0 is +0 (§21.4.1.31);
-//   - a count beyond ±8.64e15 ms, NaN, or anything that is not a number is refused (SUPPORT_BAD_TIME) where Date would throw a RangeError
+//   - TimeClip first: a fraction is dropped toward zero and -0 is +0 (section 21.4.1.31);
+//   - a count beyond +/-8.64e15 ms, NaN, or anything that is not a number is refused (SUPPORT_BAD_TIME) where Date would throw a RangeError
 //     or coerce: a string or a Date handed in is a caller's mistake here, not a value to read;
-//   - years 0000–9999 are four digits; others are a sign and six digits ('+010000', '-000001'), §21.4.1.32.
+//   - years 0000-9999 are four digits; others are a sign and six digits ('+010000', '-000001'), section 21.4.1.32.
 //
-// parseHttpDate reads the HTTP-date of a Retry-After header (RFC 9110 §5.6.7, https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7).
+// parseHttpDate reads the HTTP-date of a Retry-After header (RFC 9110 section 5.6.7, https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7).
 // Today the HTTP client (engine/transport/http-client.js) hands the trimmed header to the parseDate its host supplies (Date.parse on the command line, scripts/host/sdk-http-client.js) and reads NaN as "no wait"; no caller is switched to
 // this helper yet, and it is shaped so that a switch cannot quietly turn "the server asked us to wait" into "no wait":
 //   - its answer is never a bare null. It is { kind: 'time', ms, form, tolerances } for a date it read, or { kind: 'unreadable',
@@ -29,22 +29,22 @@
 // plausibly send, read as the same instant Date.parse reads:
 //   'utc-zone'               UTC (any case) in place of GMT, in the first two forms
 //   'offset-zone'            +0000 in place of GMT, in the first two forms
-//   'no-space-after-comma'   'Sun,06 Nov 1994 …' in the first two forms
+//   'no-space-after-comma'   'Sun,06 Nov 1994 ...' in the first two forms
 //   'iso-instant'            YYYY-MM-DDTHH:MM[:SS[.fraction]]Z, T and Z in any case, the fraction cut to milliseconds as V8 cuts it
 // Everything else is the grammar exactly, single spaces included, and is 'unreadable' with one of these reasons:
 //   'not-a-real-instant'     a date that is not real or a time past 23:59:59, which Date.parse silently moves (31 Feb into March,
 //                            24:00:00 into the next day, a leap second 23:59:60 back to 23:59:00)
-//   'beyond-time-range'      an instant past ±8.64e15 ms, which no Date holds and isoUtcFromMs refuses (only a two-digit year
+//   'beyond-time-range'      an instant past +/-8.64e15 ms, which no Date holds and isoUtcFromMs refuses (only a two-digit year
 //                            read against a `now` at the very end of the range lands there)
-//   'ambiguous-year'         a four-digit year 0000–0099 in the first or third form, which Date.parse reads as 2000–2049 or 1950–1999
+//   'ambiguous-year'         a four-digit year 0000-0099 in the first or third form, which Date.parse reads as 2000-2049 or 1950-1999
 //   'not-an-http-date'       anything else
 // It does not trim; the caller trims, and reads the delay-seconds form ('120') itself.
 //
-// Where the answer still differs from Date.parse — the list a caller switching from Date.parse must present as its change:
+// Where the answer still differs from Date.parse - the list a caller switching from Date.parse must present as its change:
 //   1. an asctime-date is UTC here; Date.parse reads it as the host's local time (a different instant on each host);
 //   2. a date Date.parse shifts (31 Feb, 24:00:00, 23:59:60, :61) is 'unreadable' here; Date.parse waits until the shifted instant;
-//   3. a four-digit year 0000–0099 is 'unreadable' here; Date.parse reads it as 19xx or 20xx;
-//   4. a two-digit year follows RFC 9110's sliding window here; Date.parse fixes 00–49 as 20xx and 50–99 as 19xx (the two agree only
+//   3. a four-digit year 0000-0099 is 'unreadable' here; Date.parse reads it as 19xx or 20xx;
+//   4. a two-digit year follows RFC 9110's sliding window here; Date.parse fixes 00-49 as 20xx and 50-99 as 19xx (the two agree only
 //      while `now` is in 1999);
 //   5. what Date.parse reads beyond the grammar and the tolerances is 'unreadable' here: other zones (EST, -0000, UT, GMT+0100), no zone
 //      in the first two forms (local time), an ISO date with no time or no Z, a missing second, a one-digit field, 'Sept', extra
@@ -58,7 +58,7 @@ const MONTHS = Object.freeze(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', '
 const DAY_NAMES = Object.freeze(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']);
 
 
-// Days from 1970-01-01 to the civil date y-m-d (m 1–12).
+// Days from 1970-01-01 to the civil date y-m-d (m 1-12).
 function daysFromCivil(y, m, d) {
   const year = m <= 2 ? y - 1 : y;
   const era = Math.floor(year / 400);
@@ -68,7 +68,7 @@ function daysFromCivil(y, m, d) {
   return era * 146097 + doe - 719468;
 }
 
-// The civil date [y, m (1–12), d] of a day count from 1970-01-01.
+// The civil date [y, m (1-12), d] of a day count from 1970-01-01.
 function civilFromDays(days) {
   const z = days + 719468;
   const era = Math.floor(z / 146097);
@@ -90,7 +90,7 @@ const pad = (n, width) => String(n).padStart(width, '0');
  */
 function isoUtcFromMs(ms) {
   if (typeof ms !== 'number' || !(Math.abs(ms) <= MAX_TIME)) {
-    throw supportError(SUPPORT_CODES.BAD_TIME, 'the time must be a number of milliseconds within ±8.64e15');
+    throw supportError(SUPPORT_CODES.BAD_TIME, 'the time must be a number of milliseconds within \u00b18.64e15');
   }
   const t = Math.trunc(ms) + 0;
   const days = Math.floor(t / MS_PER_DAY);
@@ -131,7 +131,7 @@ function answer(ms, form, tolerances) {
   return Object.freeze({ kind: 'time', ms, form, tolerances: Object.freeze(tolerances) });
 }
 
-// The month (1–12) a three-letter name names, or 0; and whether a day name is one Date.parse reads.
+// The month (1-12) a three-letter name names, or 0; and whether a day name is one Date.parse reads.
 const monthOf = (name) => MONTHS.indexOf(name.toLowerCase()) + 1;
 const isDayName = (name) => DAY_NAMES.includes(name.toLowerCase());
 
@@ -159,7 +159,7 @@ function parseHttpDate(text, options) {
   if (typeof text !== 'string') throw supportError(SUPPORT_CODES.NOT_TEXT, 'an HTTP-date is a string');
   const now = options && options.now;
   if (typeof now !== 'number' || !(Math.abs(now) <= MAX_TIME)) {
-    throw supportError(SUPPORT_CODES.BAD_TIME, 'parseHttpDate needs { now }, a number of milliseconds within ±8.64e15');
+    throw supportError(SUPPORT_CODES.BAD_TIME, 'parseHttpDate needs { now }, a number of milliseconds within \u00b18.64e15');
   }
   for (const [form, pattern] of [['imf-fixdate', IMF_FIXDATE], ['rfc850-date', RFC850_DATE]]) {
     const match = pattern.exec(text);
@@ -195,4 +195,4 @@ function parseHttpDate(text, options) {
   return unreadable('not-an-http-date');
 }
 
-module.exports = { isoUtcFromMs, parseHttpDate };
+module.exports = { isoUtcFromMs, parseHttpDate, MAX_TIME };

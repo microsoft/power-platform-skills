@@ -3,16 +3,16 @@
 //
 // WHY ITS OWN DECODER. The engine reads solution and translation archives, and a host that runs the engine may be a bare
 // JavaScript engine with no Node built-ins. A Node host still supplies zlib through the codec port (scripts/host/zip-read.js);
-// this is what every other host uses, and it must answer exactly what zlib answers — the same bytes, and the same refusal
-// with the same words — because a refusal's words reach the maker (`--verify` lists them as the reason a caption is unread).
+// this is what every other host uses, and it must answer exactly what zlib answers - the same bytes, and the same refusal
+// with the same words - because a refusal's words reach the maker (`--verify` lists them as the reason a caption is unread).
 // So this follows zlib's own inflate (inflate.c and inftrees.c, https://github.com/madler/zlib) step for step where the
 // order of checks decides which error is reported, and is tested against Node's zlib on the archive corpus and on tens of
 // thousands of random and damaged streams (scripts/tests/codec-inflate.test.js).
 //
 // THE STREAM is a sequence of blocks; bits are read from the least significant bit of each byte up, e.g. the 2-byte stream
-//   03 00   = 1 (BFINAL) · 01 (BTYPE: fixed Huffman) · 0000000 (the 7-bit code of 256, end of block) · padding
-// A block header is BFINAL (1 bit) and BTYPE (2 bits): 00 stored — skip to the byte boundary, then LEN and NLEN (two 16-bit
-// little-endian words, NLEN the one's complement of LEN) and LEN raw bytes; 01 fixed Huffman codes; 10 dynamic codes — HLIT
+//   03 00   = 1 (BFINAL) - 01 (BTYPE: fixed Huffman) - 0000000 (the 7-bit code of 256, end of block) - padding
+// A block header is BFINAL (1 bit) and BTYPE (2 bits): 00 stored - skip to the byte boundary, then LEN and NLEN (two 16-bit
+// little-endian words, NLEN the one's complement of LEN) and LEN raw bytes; 01 fixed Huffman codes; 10 dynamic codes - HLIT
 // (5 bits, +257), HDIST (5 bits, +1), HCLEN (4 bits, +4), HCLEN 3-bit code-length-code lengths in the order 16 17 18 0 8 7 9
 // 6 10 5 11 4 12 3 13 2 14 1 15, then HLIT+HDIST code lengths in that code (16 repeats the previous length 3-6 times, 17
 // zeros 3-10 times, 18 zeros 11-138 times); 11 is an error. Huffman codes are packed starting with the most significant bit
@@ -67,7 +67,7 @@ class InflateError extends Error {
  * 2^root entries followed by its sub-tables). Returns the root bits used, or -1 for an over-subscribed or incomplete code.
  * As in zlib, a code with no symbols at all is not an error here: it gets a table whose every entry is invalid, so that the
  * error is reported when (and only if) a symbol of it is decoded; and a code of exactly one one-bit code may be incomplete
- * (RFC 1951 3.2.7 allows a single distance code) except for the code-length code — its missing half is marked invalid.
+ * (RFC 1951 3.2.7 allows a single distance code) except for the code-length code - its missing half is marked invalid.
  */
 function buildTable(type, lens, start, codes, table, rootRequest, work, count, offs) {
   count.fill(0);

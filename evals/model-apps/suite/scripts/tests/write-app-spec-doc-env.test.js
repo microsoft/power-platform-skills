@@ -198,6 +198,26 @@ test('a read that throws — in the SDK, the lookup of the app, or the token —
   }
 });
 
+test('a reason cut to 200 characters is read for a token\'s shape and a URL\'s query BEFORE the cut: no piece of a credential the cut leaves too short to be a shape, and no piece of a query, reaches the document or the warnings', async () => {
+  const { SHAPED_OPAQUE } = require('./helpers/synthetic-token.js');
+  const bearer = `${'x'.repeat(185)} Bearer ${SHAPED_OPAQUE}`;
+  const query = `${'x'.repeat(100)} at https://contoso.crm.dynamics.com/api/data/v9.2/systemusers?$filter=domainname eq 'maker@contoso.onmicrosoft.com' and isdisabled eq false: refused`;
+  const cases = {
+    'the roles read': (message) => ({ sdk: sdkWith({ get: async () => { throw new Error(message); } }) }),
+    'the lookup of the app': (message) => ({ sdk: sdkWith({ resolve: async () => { throw new Error(message); } }) }),
+    'the HTTP client': (message) => ({ sdk: sdkWith(), clientError: new Error(message) }),
+  };
+  for (const [what, options] of Object.entries(cases)) {
+    const shaped = await run(options(bearer));
+    assert.strictEqual(shaped.exitCode, 0, `${what}: ${shaped.stderr}`);
+    for (const text of [shaped.doc, JSON.stringify(shaped.payload.warnings)]) assert.ok(!text.includes(SHAPED_OPAQUE.slice(0, 8)), `${what}: ${text}`);
+    assert.match(shaped.doc, /Bearer <token>/, what);
+    const queried = await run(options(query));
+    for (const text of [queried.doc, JSON.stringify(queried.payload.warnings)]) assert.ok(!/maker@|domainname/.test(text), `${what}: ${text}`);
+    assert.match(queried.doc, /systemusers: refused/, what);
+  }
+});
+
 test('an --env that is not a Dataverse origin reads nothing, and the document is written with the reason', async () => {
   for (const env of ['https://example.com', 'contoso.crm.dynamics.com', 'https://contoso.crm.dynamics.com/api/data/v9.2']) {
     const r = await run({ argv: ['--env', env], sdk: sdkWith() });

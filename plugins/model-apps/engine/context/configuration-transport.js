@@ -60,7 +60,7 @@ const inConfigurationWrite = () => engine.inConfigurationScope(scope.read());
 // The facets a run's view is built with, so every request sent through it is in the send-once scope, and the operation's
 // `end`. The send-once facet itself grants nothing (it only stops a re-send); beside it the view carries the operation's
 // lifetime (`configurationWriteRun`, fenced: engine/context/request-scope.js), so once `end` has run nothing of a view kept
-// past its operation leaves — not a write, which would otherwise go out as an ordinary request of no operation, and not a
+// past its operation leaves - not a write, which would otherwise go out as an ordinary request of no operation, and not a
 // read's retry.
 const RUN_FACET = 'configurationWriteRun';
 function configurationWriteFacets() {
@@ -72,7 +72,7 @@ function configurationWriteFacets() {
 // `view(target)` (engine/context/run-scope-gates.js scopedView: a client, or an SDK whose every derived SDK keeps it) sends each write
 // once. A view of another run's view (a protected create set's) carries both scopes, as the nested ambient scopes did.
 // The view lives as long as `fn`: a sync answer or throw ends it at once; a promise ends it when it settles. The caller is
-// handed the promise that settles as `fn`'s does, one reaction later, after the view has ended — so no continuation the caller
+// handed the promise that settles as `fn`'s does, one reaction later, after the view has ended - so no continuation the caller
 // awaits on it can see the view live. It is that reaction's own promise (a `then` on `fn`'s), not a second reaction beside
 // the caller's await: V8 then still follows the awaits from `fn`'s work up to the caller's, so an error's async stack keeps
 // every frame it had.

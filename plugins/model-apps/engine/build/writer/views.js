@@ -104,11 +104,11 @@ async function defaultViewEnrichmentPhase(callInputs, attemptState) {
       if (!enrichesDefaultViews(spec, e)) continue;
       const logical = e.schemaName.toLowerCase();
       const cols = defaultViewColumns(spec, e);
-      // Only a table this BUILD created — by an acknowledged create, in this attempt or an earlier one of the same invocation (`createdTables`); a table found, or found after a create whose answer was lost, is not — is
+      // Only a table this BUILD created - by an acknowledged create, in this attempt or an earlier one of the same invocation (`createdTables`); a table found, or found after a create whose answer was lost, is not - is
       // marked: a view saved moments after the table was created can be refused because the server that validates it does not have the table yet, which a run again rides out (retry-policy.js, markFreshTable). For
       // any other table the same answer is a real refusal. The SDK's stops before a default view are the build's own (defaultViewStop, above): measured live, the
       // lag also reaches the READ of the view, whose copy then names no table, and the SDK keeps that copy from being edited or sent
-      // and replaces it on the next fetch — a resend of such a copy would be refused however long the build waited.
+      // and replaces it on the next fetch - a resend of such a copy would be refused however long the build waited.
       const createdHere = createdTables.has(logical);
       const marked = (err) => { const stopped = defaultViewStop(err, logical); return createdHere ? markFreshTable(stopped, logical) : stopped; };
       // The SDK call, how its answer is read and who publishes it: engine/features/views/default-view-enrich-step.js (typed SDK: always deferred and inspected).

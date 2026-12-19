@@ -497,6 +497,7 @@ First, extend `<working-dir>/provision-input.json` with a `sampleData` section:
 **Sample data guidelines:**
 
 - Generate realistic records (real names, plausible dates/numbers — not "Test1", "Lorem ipsum")
+- Give every row a different primary name, written with the column's logical name in lower case (a single-column alternate key on a Text column declared in the table's `columns` also works, if every row fills it with a different value): a re-run finds the row by it, and a table whose rows lack one is refused before anything is written
 - Respect column types and constraints (no nulls in required columns)
 - **Choice columns:** Use the option **label** string (e.g., `"Active"`, `"Inactive"`), not raw integer values. The SDK core maps labels to option values (`100000000 + index`).
 - **Lookup relationships (1:N):** Use the `$parent` convention:

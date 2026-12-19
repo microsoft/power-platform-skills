@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// connector: what a connector offers, so a generative page can be bound to it — the operations of a REST/action connector, the
+// connector: what a connector offers, so a generative page can be bound to it - the operations of a REST/action connector, the
 // parameters and response of one operation, and the columns of a tabular connector's table. Replaces the three `pac model genpage`
 // commands the connector agent used to run (`list-connector-operations`, `get-connector-schema --operation`, `get-connector-schema
 // --dataset --table`), with the same flags and the same JSON.
@@ -12,10 +12,10 @@
 //                                    (a Swagger path item's own `parameters`, which its operations share) are in the SDK's answer, merged with
 //                                    each operation's own, the operation's winning. As the SDK documents the difference, pac's answer leaves a path
 //                                    item's parameters out, so for a connector that has them the SDK's `parameters` list is pac's plus exactly those.
-//                                    When the SDK has no route — an environment in the Test
+//                                    When the SDK has no route - an environment in the Test
 //                                    cloud or any other (decided from the host, before the SDK is asked: host/sdk-first.js says why the SDK is
 //                                    given no client for the Test cloud), a service that has been switched off (HTTP 410), a token the service
-//                                    refused (401 or 403), a connector definition it does not project, no Power Apps token to be had — the
+//                                    refused (401 or 403), a connector definition it does not project, no Power Apps token to be had - the
 //                                    same question goes to pac, and the output says so (`source` and `fallback`). Any other failure of the
 //                                    SDK's read is a failure of this script, never answered by pac (host/sdk-first.js holds the rule and its codes).
 //   schema --dataset --table         pac directly: a connector's tables are read by the SDK only through the Power Platform API and a connector
@@ -31,17 +31,17 @@
 //   --connector-id   the connector's short name (`shared_office365users`) or its full API id (`/providers/Microsoft.PowerApps/apis/shared_office365users`)
 //   --connection-id  the connection's id, as list-connections.js prints it
 //
-// Output (stdout, one pure-ASCII JSON line), exit 0 — pac's own JSON, plus `ok`, `source` and, when pac answered because the SDK refused, `fallback`:
+// Output (stdout, one pure-ASCII JSON line), exit 0 - pac's own JSON, plus `ok`, `source` and, when pac answered because the SDK refused, `fallback`:
 //   { "ok": true, "operations": [ { "name": "MyProfile_V2", "summary": "Get my profile (V2)" } ], "source": "sdk" }
-//   { "ok": true, "operation": "MyProfile_V2", "parameters": [ { "name": "id", "required": true } ], "response": { … }, "source": "sdk" }
-//   { "ok": true, "table": "…", "columns": [ { "name": "Title", "type": "string", "required": false } ], "source": "pac" }
-//   { "ok": true, "operations": […], "source": "pac", "fallback": { "code": "CONNECTIVITY_NOT_CONFIGURED", "message": "…" } }
+//   { "ok": true, "operation": "MyProfile_V2", "parameters": [ { "name": "id", "required": true } ], "response": { ... }, "source": "sdk" }
+//   { "ok": true, "table": "...", "columns": [ { "name": "Title", "type": "string", "required": false } ], "source": "pac" }
+//   { "ok": true, "operations": [...], "source": "pac", "fallback": { "code": "CONNECTIVITY_NOT_CONFIGURED", "message": "..." } }
 //   `schema --operation`'s `response` is the schema of the operation's 200 response, `{}` when it has none.
-// The line is pure ASCII — every other character is a `\uXXXX` escape, which any JSON parser reads back as itself — because a raw one is garbled
+// The line is pure ASCII - every other character is a `\uXXXX` escape, which any JSON parser reads back as itself - because a raw one is garbled
 // by the code page of the console that captures it (Windows PowerShell 5.1 reads a child's stdout as OEM text).
 //
-// Exit codes: 0 answered; 1 usage error (stderr names the flag, stdout stays empty) or a failure — stdout then holds
-//   { "ok": false, "error": "<message>", "code": "<the SDK's or the PAC step's code, when it has one>", "fallback": { … } } and stderr the message.
+// Exit codes: 0 answered; 1 usage error (stderr names the flag, stdout stays empty) or a failure - stdout then holds
+//   { "ok": false, "error": "<message>", "code": "<the SDK's or the PAC step's code, when it has one>", "fallback": { ... } } and stderr the message.
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { runPac, pacPayload } = require('./host/pac-fallback.js');
@@ -53,7 +53,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const {
   CONNECTOR_PREFIX, CONNECTION_ID, plainValue, connectorShortName, pacArgs, SHAPES, answerOf,
 } = require('../engine/features/app/connector-request.js');
-const { createNodeEngine } = require('./host/engine-node-core.js');
+const { createNodeEngine } = require('./host/engine-node-core.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
 const USAGE = [
   'Usage:',
@@ -65,7 +65,7 @@ const USAGE = [
 const FLAGS = ['env', 'connector-id', 'connection-id', 'operation', 'dataset', 'table'];
 
 /**
- * The request an argv asks for, or `{ error }` naming what is wrong with it — before any process is started or request sent.
+ * The request an argv asks for, or `{ error }` naming what is wrong with it - before any process is started or request sent.
  * `form` is which of the three questions it is: 'operations', 'operation' (one operation's schema) or 'table' (a tabular connector's columns).
  */
 function readRequest(argv) {
@@ -151,8 +151,8 @@ async function answer(request, deps = {}) {
     ...connectivity,
     clientDeps: nodeTransport,
     fromSdk: (sdk) => (request.form === 'operations'
-      ? sdk.listConnectorOperations(request.connector)
-      : sdk.getConnectorOperationSchema(request.connector, request.operation)),
+      ? familiesOf(sdk).connectivity.listConnectorOperations(request.connector)
+      : familiesOf(sdk).connectivity.getConnectorOperationSchema(request.connector, request.operation)),
     fromPac: async (refusal) => readThroughPac(request, refusal, deps),
   }, deps);
 }
@@ -172,7 +172,7 @@ async function main() {
   const { request, error } = readRequest(process.argv.slice(2));
   if (error) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${error}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${error}\n${USAGE}\n`);
     process.exit(1);
   }
   // emitResult() ends the process, so the answer is settled first and emitted outside the try: an exit inside it would be caught as a failure.

@@ -1,5 +1,5 @@
 'use strict';
-// The message padding SHA-1 and SHA-256 share (FIPS 180-4 §5.1.1, https://csrc.nist.gov/pubs/fips/180-4/upd1/final): the message, a
+// The message padding SHA-1 and SHA-256 share (FIPS 180-4 section 5.1.1, https://csrc.nist.gov/pubs/fips/180-4/upd1/final): the message, a
 // 1 bit, zeros to 56 bytes modulo 64, then the message length in bits as a 64-bit big-endian number, walked as 64-byte blocks.
 //
 // The full blocks are read where the message lies and only the last one or two blocks are built, so a hash allocates 128 bytes at

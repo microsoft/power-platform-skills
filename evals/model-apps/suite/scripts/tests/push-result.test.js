@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = SDK_CORE;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');

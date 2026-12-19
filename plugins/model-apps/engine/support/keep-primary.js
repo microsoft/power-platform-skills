@@ -25,7 +25,7 @@ function keepPrimary(primary, key, secondary, report) {
   if (primary !== null && typeof primary === 'object' && Object.isExtensible(primary) && !Object.prototype.hasOwnProperty.call(primary, key)) {
     Object.defineProperty(primary, key, { value: secondary, enumerable: false, configurable: true, writable: false });
   } else {
-    report(`⚠ ${key}: ${secondary && secondary.message ? secondary.message : String(secondary)}\n`);
+    report(`\u26a0 ${key}: ${secondary && secondary.message ? secondary.message : String(secondary)}\n`);
   }
   return primary;
 }

@@ -40,7 +40,8 @@
 const { normalizeGuid, isAuthorized, approvalKey, canonicalJson } = require('../../contract/declared-reconcile.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { sha256Hex } = require('../../support/sha256.js');
-const { takePorts, portsOnUse, HELD, PORT_MISSING } = require('../../support/required-ports.js');
+const { takePorts, portsOnUse, portMissing, HELD, PORT_MISSING } = require('../../support/required-ports.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const HOST = Object.freeze({
   bindings: HELD, entrance: HELD, artifacts: HELD,
@@ -64,7 +65,7 @@ function takeHost(host) {
   try { pendingCode = host === null || host === undefined ? undefined : host.pendingCode; } catch { pendingCode = undefined; }
   if (typeof pendingCode !== 'string' || pendingCode === '') missing.push('pendingCode');
   if (missing.length > 0) {
-    throw Object.assign(new TypeError(`createConfigurationProtected: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+    throw portMissing(`createConfigurationProtected: the host must supply ${missing.join(', ')}`, missing);
   }
   return { ...taken, pendingCode };
 }
@@ -89,7 +90,7 @@ const REFUSED_CODE = 'create-refused';
 // valueRefusedStop): the attempt stays pending, and only its value may be sent later (completeValueOnce).
 const VALUE_REFUSED_CODE = 'create-value-refused';
 // A local workspace copy that differs from the server's: the declared views' and charts' stop (sdk-build.js
-// refuseUnsentCopy), with the same way on — keep what you want in the App Spec, then approve replacing the copy.
+// refuseUnsentCopy), with the same way on - keep what you want in the App Spec, then approve replacing the copy.
 const DRAFT_CODE = 'workspace-copy-unsent-edits';
 // The store's own code for a group whose attempt is not settled yet: PENDING_CODE, the host's pendingCode (taken above).
 
@@ -128,7 +129,7 @@ const KINDS = new Set(LISTS.map(([kind]) => kind));
 
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // The deployment-settings bindings (configuration-artifacts.js readDeploymentBindings) hold { value: null } for a clear,
-// keyed by the lower-case schema name — the same key as the variable's plan.
+// keyed by the lower-case schema name - the same key as the variable's plan.
 const clearsValue = (bindings, key) => {
   const got = bindings && bindings.environmentVariables instanceof Map ? bindings.environmentVariables.get(key) : undefined;
   return !!got && got.value === null;
@@ -143,7 +144,7 @@ function stop(code, message, extra = {}) {
   return error;
 }
 
-// #847: what the run's own answers say when the service refused its requests unstarted — the transport saw an answer
+// #847: what the run's own answers say when the service refused its requests unstarted - the transport saw an answer
 // that says a request was never carried out (managed-create-transport.js refusedUnstarted) and the store took its rows
 // back to unsent (noteRowsNotStarted). Read BEFORE ctx.release, which drops the attempt's facts. Answers null, or
 // { serviceCode } (the Dataverse error code the answer carried, or null). Only a stop when the release then succeeds:
@@ -202,8 +203,8 @@ function slotOf(record) {
 
 /**
  * A plan's `boundIdOf` for the OTHER declared items it refers to: a data-source variable's declared parent, planned at
- * the row it really is — its committed binding's root id (its derived id when it was created; a maker's row when it was
- * adopted) or, while this build adopts it, the namesake its adoption names (env.adopting) — so a child is planned under
+ * the row it really is - its committed binding's root id (its derived id when it was created; a maker's row when it was
+ * adopted) or, while this build adopts it, the namesake its adoption names (env.adopting) - so a child is planned under
  * that row rather than at the parent's derived id, where an adopted parent is not. Undefined (the derived id, as before)
  * for anything else, for the item itself (locateItem plans its own binding) and for a parent nothing is bound or
  * adopted at. Reads the local store only.
@@ -254,7 +255,7 @@ async function locateItem(env, kind, key, sink) {
   };
   const bases = new Map([[rootId, await read(root)]]);
   // Only the children the declaration still names are bound children of the plan; a bound child it no longer names is
-  // left to the complete child graph (editShapeOf), where it is a removal — never deleted, never adopted. The one
+  // left to the complete child graph (editShapeOf), where it is a removal - never deleted, never adopted. The one
   // exception is a variable's bound value its deployment settings do not name this run (and do not clear): it is still
   // the variable's own row, so the plan keeps it at its bound id, sends nothing for it, and an edit of the definition is
   // not judged a conflict over it. A kept value read absent is no longer there to keep (it was deleted outside the
@@ -291,7 +292,7 @@ async function locateItem(env, kind, key, sink) {
     const row = planned.rows.find((x) => x.kind === r.kind && x.key === r.key);
     if (row && row.id !== normalizeGuid(r.id)) throw stop(UNVERIFIED_CODE, `the binding of ${kind} "${fresh.key}" names another ${r.kind} than the declaration derives`, { kind, key: fresh.key });
   }
-  // A pending EDIT is located like the bound item it edits — at the exact ids its binding holds — and is then decided
+  // A pending EDIT is located like the bound item it edits - at the exact ids its binding holds - and is then decided
   // from the expectation the attempt itself persisted (recoverPending), never from this plan's.
   if (group.pending) return { state: 'pending', planned, token: group.pending.token, edit: true, attempt: group.pending, declaredKey: key };
   return { state: 'bound', planned };
@@ -299,7 +300,7 @@ async function locateItem(env, kind, key, sink) {
 
 /**
  * The read-only first step of the build's judgment of a bound item (the preflight, and verify for a rule): what its plan would
- * change (editShapeOf) as { shape }, or as { halt: { code, message, id? } } when nothing can be judged from it — a read that
+ * change (editShapeOf) as { shape }, or as { halt: { code, message, id? } } when nothing can be judged from it - a read that
  * did not complete (create-identity-unverified), or a bound row that is gone (configuration-row-not-found, never replaced by
  * a namesake). One function, so verify and the build cannot read the same state two ways. It sends nothing.
  */
@@ -339,7 +340,7 @@ function editVerdict(kind, shape) {
  * The verdict on a bound environment variable's or connection reference's update, or null when the protected path can
  * make it (protectedConfigurationPort update: one checked set over the item's complete root/child plan). Read only:
  *   a row under the root that its binding does not hold (a value made outside the plugin) is neither overwritten nor
- *     adopted when this run would write the item — whatever destructive authorization the maker gave, which approves
+ *     adopted when this run would write the item - whatever destructive authorization the maker gave, which approves
  *     replacing the item's OWN value, never taking over another row: create-identity-conflict;
  *   a child the update would create (a first value) runs its complete namesake query first: any value already under
  *     the definition is a conflict, and a query that does not complete is create-identity-unverified.
@@ -421,7 +422,7 @@ const pointerDigest = (pointers) => sha256Hex(canonicalJson(pointers)).slice(0, 
 const rowKeyOf = (r) => `${r.kind}\u0000${r.key}`;
 
 /**
- * Whether an unbound item's one namesake — a row a maker made before the opt-in, at an id this plugin did not derive —
+ * Whether an unbound item's one namesake - a row a maker made before the opt-in, at an id this plugin did not derive -
  * can be adopted at its own id, and on what terms. Reads only; sends nothing. Answers
  *   null                                   not that case (the derived id is not free, the namesake query is not exactly
  *                                          one root at another id and nothing else): the first-create verdict stands;
@@ -592,8 +593,8 @@ function asIsReason(asIs, observation) {
 }
 
 // The preflight stop of a namesake (firstCreateVerdict) with what adoptionOf found: today's sentence first, unchanged,
-// then how it can be adopted or why it cannot be. An adoptable one carries `adoption` — its id, the fields the build would
-// then change and its exact printed approvals — which configuration-build.js renders for EVERY such item of the stop, so
+// then how it can be adopted or why it cannot be. An adoptable one carries `adoption` - its id, the fields the build would
+// then change and its exact printed approvals - which configuration-build.js renders for EVERY such item of the stop, so
 // no approval is printed without the rows and the change it approves.
 function adoptionHalt(verdict, adoption) {
   if (!adoption) return verdict;
@@ -612,8 +613,8 @@ const adoptionAsked = (ctx, kind, portKey) => !!ctx && typeof ctx.approvals === 
 /**
  * Adopt an unbound item's namesake at its own id, sending nothing (resolve, under the exact approvals adoptionOf
  * printed). The as-is plan is begun as an attempt (prepared and marked sending, with its expected proof), the store is
- * captured, and adoptionOf runs again — every read, the verdicts over the same declaration, the membership, the private
- * inputs and the as-is observation — after the capture and immediately before the acceptance, which must find the same
+ * captured, and adoptionOf runs again - every read, the verdicts over the same declaration, the membership, the private
+ * inputs and the as-is observation - after the capture and immediately before the acceptance, which must find the same
  * rows, the same pointer list and the same approvals; the acceptance (acceptReadOnly with the adoption's own approval
  * spellings) then commits the group read-only, or nothing. Any refusal, unreadable read or throw releases the attempt
  * (epoch-checked, while it provably sent nothing) and throws, typed: nothing is written to the service or the store.
@@ -654,8 +655,8 @@ async function adoptNamesake(env, ctx, item, declaredKey) {
   }
 }
 
-// An adoption attempt (locateItem `adoption`) that provably sent nothing — only prepared, or marked sending with nothing
-// dispatched (managed-bindings.js attemptProvenUnsent) — can be retired and the adoption made again; anything else is
+// An adoption attempt (locateItem `adoption`) that provably sent nothing - only prepared, or marked sending with nothing
+// dispatched (managed-bindings.js attemptProvenUnsent) - can be retired and the adoption made again; anything else is
 // state this build cannot explain, never recovered as a create.
 const adoptionUnsent = (store, attempt) => attempt.phase === 'prepared' || (typeof store.snapshot === 'function' && attemptProvenUnsent(attempt, store.snapshot().envelope.workflowEffects));
 const adoptionStuck = (kind, key) => stop(UNVERIFIED_CODE, `the ${kind} "${key}" has a pending adoption this build cannot retire; nothing is sent for it`, { kind, key });
@@ -678,7 +679,7 @@ function retireAdoption(env, ctx, item) {
  * A pending attempt is decided from its OWN persisted expectation (managed-create-context.js classifyRecovery), read-only,
  * never re-planned from today's rows. For a create that is what keeps the original plan's completion owed: a duplicate
  * rule created without an explicit status owes its initial publication, and a rerun after a partial create proves the
- * rows and that state at the same ids — it commits only when the rule is published (by the original send, or by the
+ * rows and that state at the same ids - it commits only when the rule is published (by the original send, or by the
  * maker under the same id), and it never sends the publication again: an uncertain or failed publish is not replayed,
  * it stays a create-completion-required halt. The one exception is a publication the attempt's own record proves never
  * left (unsentPublication): that one is sent once, fenced (publishOnce). A declaration changed since the attempt is
@@ -687,7 +688,7 @@ function retireAdoption(env, ctx, item) {
  * A pending EDIT of a bound item is judged the same way, by the attempt's own persisted rows: its declaration digest is
  * recomputed from today's declaration over THOSE rows (B.declarationSha256Of), and each row is read at its bound id and
  * compared with the expectation the attempt persisted (observe projects only the field set of the expectation, so
- * today's values never replace it). A complete edit commits read-only — its PATCH is never repeated; an incomplete or
+ * today's values never replace it). A complete edit commits read-only - its PATCH is never repeated; an incomplete or
  * uncertain one keeps its typed halt. An edit proved unsent (prepared, or sending with nothing dispatched) is resumed
  * under its own token, ids, parents and generation (`sameRows`: the plan made from today's reads holds exactly the rows
  * it persisted, so the conditional base read now is the one the resumed send carries); one whose rows no longer match
@@ -725,7 +726,7 @@ const pendingEditChanged = (planned) => ({
  * Settle or resume a pending EDIT of a bound item before anything is written for it (resolve), from recoverPending's
  * answer. The answer is authoritative, never advice the caller may skip:
  *   'settled'      a complete edit committed read-only, or an unsent one whose target is already there (made by hand,
- *                  say) ACCEPTED read-only — its own acceptance verdict checked: a refusal throws its typed halt;
+ *                  say) ACCEPTED read-only - its own acceptance verdict checked: a refusal throws its typed halt;
  *   'retired'      an unsent one whose rows changed, retired while only prepared;
  *   'needs-write'  an unsent one whose rows match and whose target is not there yet: its write is still owed, and only
  *                  update() may send it, resuming the same attempt. The item must never be reported unchanged meanwhile.
@@ -760,7 +761,7 @@ const readOnlyCandidate = (item) => item.attempt.rowProtocol.rows.every((r) => r
 
 /**
  * Whether an unsent edit still has its write to make: every row it planned read present, at its own id and parent, and
- * at least one not at its target yet (its projection differs, or its private input reads different or masked — a masked
+ * at least one not at its target yet (its projection differs, or its private input reads different or masked - a masked
  * value can be proved only by the edit's own send). Anything else is not a write to send: every row at its target is
  * the read-only acceptance's to judge (an approval it needs, a membership the maker removed), and a row gone, moved or
  * unreadable is that acceptance's typed halt too. observation: B.observe's { rows: [{ kind, key, state, id, parentId,
@@ -777,11 +778,11 @@ function targetMissing(rows, observation) {
 
 /**
  * The one completion a pending rule create may still send itself: its initial publication, when the attempt's OWN
- * record proves that publish never left — the root create acknowledged by its answer (the content was saved), the
+ * record proves that publish never left - the root create acknowledged by its answer (the content was saved), the
  * plan's `rule-state` effect still `dispatched: false` (the transport seals it dispatched before the request leaves,
  * so an uncertain, failed or lost publish always reads dispatched), the rule read unpublished, and the attempt
  * otherwise exactly what it prepared: judged as if the publication had landed, it would commit. Read only. Answers
- * null when that is not the case (the halt stands), or { would }: the verdict that hypothetical judgement gave — a
+ * null when that is not the case (the halt stands), or { would }: the verdict that hypothetical judgement gave - a
  * commit (the publication is the only thing owed: resolve sends it once), or the halt that would still stand after it
  * (an ownership approval the maker must give first, named now rather than after the publish).
  * Never for an edit (a bound rule is never published again), a publish that was or may have been sent, or a rule
@@ -802,7 +803,7 @@ function unsentPublication(ctx, item, rec) {
 
 // The publish job is asynchronous: the rule reads Publishing (statecode 0, statuscode 1, neither state) until it ends.
 // The rule's own state is what proves it, so it is read again a bounded number of times (reads only); a rule still not
-// published then keeps its owed state, and a later build commits it once a read finds it published — never sending again.
+// published then keeps its owed state, and a later build commits it once a read finds it published - never sending again.
 const PUBLISH_READS = 10;
 const PUBLISH_READ_INTERVAL_MS = 3000;
 
@@ -839,7 +840,7 @@ async function publishOnce(env, ctx, item, scope = null, lease = undefined) {
 }
 
 // #847: the value row of a protected variable create, sent after its definition. The real SDK sends a variable with a
-// value as TWO requests — the definition's POST, then the value's own POST outside the solution — so the service can
+// value as TWO requests - the definition's POST, then the value's own POST outside the solution - so the service can
 // accept the first and refuse the second (a Key Vault reference this environment cannot read, say). The attempt then
 // holds a definition that may have been made and a value that its own record proves never left (the transport reset it
 // to `dispatched: false` from a definite unstarted refusal). That one value is the only thing such a build may still send.
@@ -867,7 +868,7 @@ function variableRowsOf(attempt) {
 
 // How a fresh read (B.observe) finds the prepared root `root` (#847): 'exact' (present at its id, no parent, its planned
 // projection over a complete child graph), 'contradicted' (present, but at another id, under a parent, or with other
-// public content or an unexpected child — observe folds the graph into the root's projection), 'absent', or 'unread'
+// public content or an unexpected child - observe folds the graph into the root's projection), 'absent', or 'unread'
 // (missing from the read, unknown, or a graph observe could not read completely). Only 'contradicted' is a positive fact
 // against the root; an unreadable or absent root is no proof either way.
 function rootReadOf(root, observation) {
@@ -883,7 +884,7 @@ function rootReadOf(root, observation) {
  * the caller read: `item` (locateItem's pending item, its attempt as the store holds it now) and `observation` (B.observe
  * of today's plan, read after the attempt). Answers:
  *   null                       not this case: the generic recovery halt stands (another family, an edit, a value that was
- *                              or may have been sent, a changed declaration — managed-pending-intent-changed —, a
+ *                              or may have been sent, a changed declaration - managed-pending-intent-changed -, a
  *                              definition read absent, a value already there: its ordinary recovery judges it);
  *   { halt: verdict }          this case, but the value cannot be sent yet: its input is missing, a row or membership is
  *                              unreadable, differs or is missing, or the definition's ownership needs the maker's approval;
@@ -937,7 +938,7 @@ function valueOwed(env, ctx, item, observation) {
 /**
  * Send the value valueOwed proved owed, once, and settle the attempt (#847):
  *   1. capture the attempt (captureReadOnly) BEFORE a fresh read, and judge that read (valueOwed) again;
- *   2. claim the value under a new epoch (ctx.claimValue, or a handed ctx.configurationPort's claimValue → store.claimUnsentValueRow): the store re-checks the capture
+ *   2. claim the value under a new epoch (ctx.claimValue, or a handed ctx.configurationPort's claimValue -> store.claimUnsentValueRow): the store re-checks the capture
  *      and the attempt under its lease, and the context refuses a second claim in this process;
  *   3. read again and judge again after the claim, so a row changed meanwhile stops the send;
  *   4. send the ONE value POST (B.postPlannedVariableValue) in the send-once scope and the attempt's fenced create set (through a handed port, its valueWrite),
@@ -995,7 +996,7 @@ async function completeValueOnce(env, ctx, item, lease = undefined) {
 }
 
 // The stop for a variable whose value request the service refused before it started, the definition sent before it
-// (#847). Unlike refusedStop, the attempt is NOT released — its definition may be there — so it routes as unknown
+// (#847). Unlike refusedStop, the attempt is NOT released - its definition may be there - so it routes as unknown
 // (configuration-artifacts.js UNKNOWN_PORT_CODES). It carries only the answer's validated Dataverse code and the attempt's
 // own token (never service text), which the halt line spells into the retire approval (A.valueRefusedHint).
 function valueRefusedStop(kind, key, id, fact, token) {
@@ -1155,16 +1156,16 @@ async function environmentOf({ spec, store, dataverse, solution, bindings }) {
 
 /**
  * Replace a protected item's local copy with the server's, under the maker's overwrite approval only (the preflight checks
- * it). The server's row is read directly first: present → the SDK's overwrite fetch; absent (a create the service never
- * took) → the local copy is deleted, since there is no server copy to put in its place. Any other answer — a denied or
- * failed read, a read of another row — or a failed fetch/delete answers false and the caller keeps the copy and halts: a
+ * it). The server's row is read directly first: present -> the SDK's overwrite fetch; absent (a create the service never
+ * took) -> the local copy is deleted, since there is no server copy to put in its place. Any other answer - a denied or
+ * failed read, a read of another row - or a failed fetch/delete answers false and the caller keeps the copy and halts: a
  * fetch error cannot tell a missing row from a failed read (the SDK reports a remote 404 as a connection error).
  */
 async function replaceLocalCopy(dataverse, sdk, kind, id) {
   try {
     const row = await B.readConfigurationRow(dataverse, kind, id);
     if (row.state === 'present') {
-      await sdk.fetchArtifact(kind, id, { overwrite: true });
+      await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
       return !(await hasUnsyncedEdits(sdk, kind, id));
     }
     if (row.state !== 'absent') return false;
@@ -1176,11 +1177,11 @@ async function replaceLocalCopy(dataverse, sdk, kind, id) {
 }
 
 /**
- * The whole-plan, read-only preflight: every declared protected item located by its binding and its edit judged — a
+ * The whole-plan, read-only preflight: every declared protected item located by its binding and its edit judged - a
  * bound Custom API or duplicate rule by its supported shapes (editVerdict), a bound environment variable or connection
  * reference by its complete root/child plan (childVerdict), a bound variable's value clear is a removal and refused, and a
  * first create (unbound, or proved never applied) by its derived id and its complete namesake query (firstCreateVerdict).
- * Sends nothing. Answers { halts: [{ kind, key, id?, code, message }] } — empty when
+ * Sends nothing. Answers { halts: [{ kind, key, id?, code, message }] } - empty when
  * the build may continue. A read that cannot be completed is a halt (`create-identity-unverified`), never "no change".
  */
 // The options of the three entries that take a port on use, read by the pattern each always had, AFTER its ports are taken (so a host
@@ -1332,11 +1333,11 @@ async function addMissingMembers(reader, planned, scope) {
 /**
  * The create port configuration-artifacts.js uses for the protected kinds (configurationAcceptsPort accepts it):
  *   protects(kind)                      the four configuration kinds;
- *   resolve({ kind, key })              { state: 'present', id } for a bound item (read at its exact id) — with `owed`
+ *   resolve({ kind, key })              { state: 'present', id } for a bound item (read at its exact id) - with `owed`
  *                                       ({ code, message }) when an unsent pending edit of it still owes its write, which
- *                                       only update() sends — or
+ *                                       only update() sends - or
  *                                       { state: 'absent', id } with the derived id when nothing is bound and that id is
- *                                       free; anything else throws, typed — never a name lookup;
+ *                                       free; anything else throws, typed - never a name lookup;
  *   run({ kind, key }, fn)              the mandatory complete namesake query, then ONE create set: fn({ id, childIds })
  *                                       pushes the artifact through the gate, the members are added, and the attempt is
  *                                       observed and settled into the store. Answers { outcome: 'created', id, childIds,
@@ -1470,8 +1471,8 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
       const refused = refusedUnsent(ctx, attempt, pushed);
       const released = !pushed.checked && ctx.release(attempt);
       if (refused && released) throw refusedStop(kind, planned.key, id, refused, 'create');
-      // #847: an original variable create whose run was not checked — its value request was refused unstarted, its answer
-      // was lost, or anything after the definition's own acknowledged answer failed — is proved by a fresh exact read when
+      // #847: an original variable create whose run was not checked - its value request was refused unstarted, its answer
+      // was lost, or anything after the definition's own acknowledged answer failed - is proved by a fresh exact read when
       // this process holds that genuine answer (ctx.hasPartialRoot: the context kept the candidate only for a current-scope
       // acknowledgement with no conflicting fact and no local failure). An exact root is receipted, so a later build needs
       // no ownership approval for the definition; the value's possibly-sent flag is never touched, so a value that may
@@ -1508,10 +1509,10 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
       return { outcome: 'created', id, childIds, result: pushed.value };
     },
     /**
-     * A bound item's edit (configuration-artifacts.js applyUpdate) — a Custom API, an environment variable (its definition,
+     * A bound item's edit (configuration-artifacts.js applyUpdate) - a Custom API, an environment variable (its definition,
      * a first value or a replacement of its own value) or a connection reference: the plan is made again from fresh reads
-     * of the bound rows at their exact ids (never a name), and `fn({ childIds })` — the SDK's own element updates
-     * and ONE push — runs inside that plan's create set: a single request on its own, or the one checked change set the
+     * of the bound rows at their exact ids (never a name), and `fn({ childIds })` - the SDK's own element updates
+     * and ONE push - runs inside that plan's create set: a single request on its own, or the one checked change set the
      * SDK sends for the root PATCH with new children or for new children only (`batch`). The new children take the plan's
      * derived ids (`childIds`); the set's classifier admits a write only to a row the plan holds, so a value the SDK found
      * under the definition at another id is never PATCHed. Answers { outcome: 'updated', id,
@@ -1559,8 +1560,8 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
       const childIds = Object.fromEntries(planned.rows.filter((r) => r.slot !== null && r.mode === 'create').map((r) => [r.slot, r.id]));
       const rootId = planned.plan.rows[0].id;
       const pushed = await (open ? open(setArgs({ acceptResult: B.acceptResultFor(planned), ...batch, artifact: { kind, id: rootId } }), (g) => fn({ childIds }, g)) : scope((view) => fn({ childIds }, undefined, view), B.acceptResultFor(planned)));
-      // As in run(): an edit the SDK refused before its first request — a Custom API label cleared to empty on an environment
-      // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) — is released, so the next build plans from the committed
+      // As in run(): an edit the SDK refused before its first request - a Custom API label cleared to empty on an environment
+      // with more than one language (CUSTOM_API_LABELS_UNSUPPORTED) - is released, so the next build plans from the committed
       // group whatever it declares; kept, it held the group for a declaration that is never sent.
       // And as in run(): an edit whose every request created a new child (a variable's first value) and was refused
       // unstarted is released too (#847); a refused PATCH of a row that exists stays owed (managed-create-transport.js).
@@ -1607,21 +1608,21 @@ function protectedConfigurationPort(options, leaseGiven = undefined) {
 }
 
 /**
- * The binding store's own debt, read before ANY service change of a build — whatever the App Spec declares today, with or
+ * The binding store's own debt, read before ANY service change of a build - whatever the App Spec declares today, with or
  * without the opt-in, whichever phases run: every unfinished attempt (or unusable group) of a protected configuration kind
  * whose item the App Spec no longer declares. Omitting a declaration never lets a build go on past what an earlier one left
  * pending when its rows may exist or its effects may be owed. Three such attempts are let go here instead (#847), each by
  * the store's own checked write under its lease, and none by deleting or sending anything:
  *   - one the store proves never sent: still `prepared` (retireUnsentAttempt), or `sending` with every request it counted
- *     answered as not started and nothing dispatched (attemptProvenUnsent, retireProvenUnsentAttempt) — a create the
+ *     answered as not started and nothing dispatched (attemptProvenUnsent, retireProvenUnsentAttempt) - a create the
  *     service refused under an earlier plugin that did not release it in the same run;
  *   - one that may have been sent, only under the maker's exact approval for that attempt,
  *     `--authorize retire:<kind>:<key>@<attempt token>` (`retirements`, configuration-artifacts.js
  *     configurationAuthorizationKeys): the store stops tracking it (abandonAttempt), and rows it may have created stay in
  *     the environment, unmanaged. A later declaration of the item is then an unbound create, whose reads stop on a row
  *     already at the derived id (create-identity-conflict), so nothing is created twice or bound unseen.
- * Anything else — an attempt that may have been sent with no approval, a store write that is refused, or a group the store
- * cannot use — still stops the build, and the stop for a possibly-sent attempt prints the exact approval. A committed group
+ * Anything else - an attempt that may have been sent with no approval, a store write that is refused, or a group the store
+ * cannot use - still stops the build, and the stop for a possibly-sent attempt prints the exact approval. A committed group
  * the App Spec dropped is not debt (its rows simply stay). A declared item is judged by the protected preflight (or,
  * without the opt-in, by optInObligations), so it is not listed twice. Nothing is sent. Answers
  * { halts: [{ kind, key, code, message, authorize? }], retired: [{ kind, key, how }] }.
@@ -1718,8 +1719,8 @@ function createProtectedConfiguration(options = undefined) {
 /**
  * The obligations a build WITHOUT the opt-in still owes the binding store (`create-identity-opt-in-required`): every
  * declared item of the protected kinds whose group in the store is committed, pending or unusable. Removing
- * `configurationIdentity` does not move a protected item back to name lookup — a namesake could then stand in for its
- * bound row — so the build stops before any request and asks for the opt-in back. A local store read only: nothing is
+ * `configurationIdentity` does not move a protected item back to name lookup - a namesake could then stand in for its
+ * bound row - so the build stops before any request and asks for the opt-in back. A local store read only: nothing is
  * sent. An item the store holds nothing for is not an obligation, so an App Spec that never opted in builds as before.
  * Answers { halts: [{ kind, key, code, message }] }.
  */
@@ -1763,7 +1764,7 @@ function manifestStore(manifest) {
 
 /**
  * Verify's port for the protected kinds (verify-model-app.js, under the opt-in): the same exact location the build uses
- * (locateItem), over the workspace's binding store as verify reads it (`manifest`), and READ-ONLY — it never sends, settles
+ * (locateItem), over the workspace's binding store as verify reads it (`manifest`), and READ-ONLY - it never sends, settles
  * or recovers anything. resolve({ kind, key }) answers { state: 'present', id, childIds } (the bound child rows, slot -> id) for a
  * committed binding whose rows all
  * read present at their exact ids; anything else throws, typed, and verify reports that code for the item:
@@ -1823,7 +1824,7 @@ function protectedVerifyPort({ spec, manifest, dataverse, solution, bindings }) 
  *   - `spec` holds the candidate declaration and `manifest` is the store's groups in the shape manifestStore reads; the item must be
  *     bound there (committed, nothing pending) at exactly the ids the declaration derives;
  *   - the plan of the candidate must change nothing: no root or child edit, no create, no rule-state change, and no row under the root
- *     the binding does not hold — except, for an environment variable, one value set outside the plugin, which a rebuild without
+ *     the binding does not hold - except, for an environment variable, one value set outside the plugin, which a rebuild without
  *     settings leaves alone (childVerdict) and which is counted, never read;
  *   - the solution must hold every member now (readMembers): a restore never repairs membership;
  *   - every bound row must read back as its committed projection (`consumerRows`, the build's consumer state), computed over the same
@@ -1910,7 +1911,7 @@ async function restoreProofOf({ spec, manifest, dataverse, solution, kind, key, 
     if (!proved) return { ok: false, code: 'changed' };
   }
   // A committed row the plan does not hold is a child the declaration no longer derives: the graph changed. A variable's committed
-  // value removed outside the plugin is the one exception — it held nothing a declaration says, and its absence is counted above.
+  // value removed outside the plugin is the one exception - it held nothing a declaration says, and its absence is counted above.
   for (const c of committed) {
     if (c.kind === 'environmentVariableValue') continue;
     if (!planned.rows.some((r) => sameRow(c, r))) return { ok: false, code: 'changed' };

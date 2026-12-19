@@ -2,11 +2,11 @@
 // The build's side of `commandStates[]`: set the hidden / disabled state of existing table-scoped modern command rows, by row id, and see
 // that the build's own table publication covered each table it wrote on. Created per build attempt (createCommandStateRun); the publication
 // observer (createCommandStatePublicationObserver) lives for the whole invocation, across the build's own retries. In memory only: nothing
-// here is persisted, and nothing here sends a publish — the build's existing before-app table publication does that, and the observer only
+// here is persisted, and nothing here sends a publish - the build's existing before-app table publication does that, and the observer only
 // records what it answered.
 //
 // Order within one attempt (host/sdk-build.js):
-//   preflight()   before the build's first write: every row read and judged, every approval present — or the build stops having written nothing
+//   preflight()   before the build's first write: every row read and judged, every approval present - or the build stops having written nothing
 //   recheckAll()  in the commands phase: everything read again; a row that changed since its approval stops the build (approval-stale)
 //   applyRows()   then, one row at a time: a fresh read, one conditional PATCH of the flags that differ, a read back; then every row read again
 //   assertComplete()  after all the build's shared work: every declared table's publication confirmed for its latest write, or exit 1
@@ -72,10 +72,10 @@ const REMEDY = Object.freeze({
 });
 
 // The approval display: each change and the exact token that approves it, e.g.
-//   commandStates — approve to apply (pass every --authorize back to the build):
+//   commandStates - approve to apply (pass every --authorize back to the build):
 //     new_ticket MainTab button "Go" (row <rowId>, ...): hidden false -> true
 //       --authorize overwrite:command-state:new_ticket/MainTab/<rowId>/<sha256>
-const approvalDisplayOf = (lines) => `commandStates — approve to apply (pass every --authorize back to the build):\n${lines.map(([what, token]) => `  ${what}\n    --authorize ${token}`).join('\n')}`;
+const approvalDisplayOf = (lines) => `commandStates \u2014 approve to apply (pass every --authorize back to the build):\n${lines.map(([what, token]) => `  ${what}\n    --authorize ${token}`).join('\n')}`;
 
 const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 const flagWords = (flags) => Object.entries(flags).map(([key, value]) => `${SPEC_FLAG[key]} ${value}`).join(', ');
@@ -86,7 +86,7 @@ const flagWords = (flags) => Object.entries(flags).map(([key, value]) => `${SPEC
  *   plan         a dry run: read-only planning when the commands phase is selected
  *   data-stage   exactly --stage data: command states are not applied, needs no approval, reads nothing
  *   apply        a full build with --publish
- * or an error: { code, message } for any other apply — refused before the build writes anything.
+ * or an error: { code, message } for any other apply - refused before the build writes anything.
  */
 function commandStateMode(spec, { apply = false, publish = false, phases = PHASES, changedOnlyFast = false } = {}) {
   if (!usesCommandStates(spec)) return { mode: 'off' };
@@ -307,18 +307,18 @@ const ROW_MESSAGES = Object.freeze({
   },
   /** A row that no longer holds its declared flags at the final proof (its facts end with that read). */
   finalDrift(row) {
-    return `${rowLabel(row)}: ${rowHistory(row)} — ${LATE_MISMATCH_REMEDY}`;
+    return `${rowLabel(row)}: ${rowHistory(row)} \u2014 ${LATE_MISMATCH_REMEDY}`;
   },
   /** A row's line in the result an apply (or its halt) prints. */
   resultLine(row) {
-    return `${rowLabel(row)}: ${row.outcome}${row.before ? ` after ${row.before}` : ''}${row.changed && row.changed.length ? ` (${row.changed.join(', ')})` : ''}${row.code ? ` [${row.code}]` : ''} — ${rowHistory(row)}`;
+    return `${rowLabel(row)}: ${row.outcome}${row.before ? ` after ${row.before}` : ''}${row.changed && row.changed.length ? ` (${row.changed.join(', ')})` : ''}${row.code ? ` [${row.code}]` : ''} \u2014 ${rowHistory(row)}`;
   },
 });
 
 /**
  * The one boundary a row's outcome is recorded through (createCommandStateRun's `record`): an outcome ROW_OUTCOMES does not name, `planned`
- * (only ever the starting value), a `drifted` without the matching history it came from, a `before` on any other outcome, or — given the
- * row's facts — an outcome its facts do not show is a defect in this module, thrown as one: never recorded. Without facts it checks the
+ * (only ever the starting value), a `drifted` without the matching history it came from, a `before` on any other outcome, or - given the
+ * row's facts - an outcome its facts do not show is a defect in this module, thrown as one: never recorded. Without facts it checks the
  * vocabulary only.
  */
 function checkRowRecord(patch, facts) {
@@ -343,7 +343,7 @@ function createCommandStateRowStore() {
 }
 
 function fail(code, message, detail) {
-  return new CommandStateError(code, `${message} — ${REMEDY[code] || 'see the message above'}`, detail);
+  return new CommandStateError(code, `${message} \u2014 ${REMEDY[code] || 'see the message above'}`, detail);
 }
 
 /**
@@ -488,7 +488,7 @@ function createCommandStatePublicationObserver() {
     describeUnconfirmed,
     /**
      * What a halt carries for this feature (not enumerable: it never reaches a serialized error, the journal or a retry's reading of the
-     * error): `commandStates`, the rows and tables as they stand, and — while a declared table's publication is unconfirmed —
+     * error): `commandStates`, the rows and tables as they stand, and - while a declared table's publication is unconfirmed -
      * `commandStatePublicationError`. The halt's own code, cause and retry policy are left as they are.
      */
     attachFailure(error) {
@@ -500,7 +500,7 @@ function createCommandStatePublicationObserver() {
         if (!open.length) return;
         const names = open.map((t) => t.entity).sort();
         Object.defineProperty(error, 'commandStatePublicationError', {
-          value: { code: CODES.publishUnconfirmed, tables: names, message: `${describeUnconfirmed()} — required table publication was not confirmed; ${REMEDY[CODES.publishUnconfirmed]}.` },
+          value: { code: CODES.publishUnconfirmed, tables: names, message: `${describeUnconfirmed()} \u2014 required table publication was not confirmed; ${REMEDY[CODES.publishUnconfirmed]}.` },
           enumerable: false, configurable: true, writable: true,
         });
       } catch { /* a frozen error carries nothing */ }
@@ -623,13 +623,13 @@ function runOf({ spec, transport, origin, approvals = {}, publish = true, observ
   }
 
   // What one change is, for a maker deciding whether to approve it. The caption is the service's text (the row's `buttonlabeltext`), so it is
-  // said only where the design shows labels — the approval display (console only) and a dry run's plan — and never in a halt's message,
+  // said only where the design shows labels - the approval display (console only) and a dry run's plan - and never in a halt's message,
   // which the build journal stores: there the row id names the button.
   function describe(item, { caption: withCaption = true } = {}) {
     const caption = !withCaption ? '' : item.caption === null ? ' (unlabelled)' : ` ${JSON.stringify(item.caption)}`;
     const changes = Object.keys(item.desired).map((key) => `${SPEC_FLAG[key]} ${item.before[key]} -> ${item.desired[key]}${item.before[key] === item.desired[key] ? ' (already)' : ''}`).join(', ');
     const disabledNote = Object.prototype.hasOwnProperty.call(item.delta, 'isdisabled') && item.delta.isdisabled
-      ? '; disabled turns the modern command off for users (a ribbon equivalent can show instead) — it is not a security setting' : '';
+      ? '; disabled turns the modern command off for users (a ribbon equivalent can show instead) \u2014 it is not a security setting' : '';
     return `${item.entity} ${item.bar} button${caption} (row ${item.rowId}, table scope: every app that shows this table; stored hidden ${item.before.hidden}, disabled ${item.before.isdisabled}): ${changes}${disabledNote}`;
   }
 
@@ -642,7 +642,7 @@ function runOf({ spec, transport, origin, approvals = {}, publish = true, observ
       const prefix = item.approvalKey.slice(0, item.approvalKey.lastIndexOf('/') + 1);
       const stale = [...rowApprovals].some((token) => token.startsWith(prefix));
       codes.add(stale ? CODES.approvalStale : CODES.approvalRequired);
-      const why = stale ? ' — the approval given was for another version of this row or another intent' : '';
+      const why = stale ? ' \u2014 the approval given was for another version of this row or another intent' : '';
       lines.push([`${describe(item, { caption: false })}${why}`, item.approvalKey, `${describe(item)}${why}`]);
     }
     if (publish) {
@@ -764,8 +764,8 @@ function runOf({ spec, transport, origin, approvals = {}, publish = true, observ
   // The final proof (assertComplete): a fresh app context, then every declared row read and judged against it and its flags compared. Each
   // read is noted in the row's facts, so the preface (said after the reads) and a drifted row's message say what the reads found.
   // EVERY row is read, even after one has failed: a row read after the first failure would otherwise keep only its commands-phase facts, and
-  // the halt and the result would say nothing of what it holds at the end. The halt is the first failure's — its code, its detail, its
-  // wording — with the later failures' own messages after it; the code decides the retry policy and the exit, so those stay as they were.
+  // the halt and the result would say nothing of what it holds at the end. The halt is the first failure's - its code, its detail, its
+  // wording - with the later failures' own messages after it; the code decides the retry policy and the exit, so those stay as they were.
   // Nothing is written here. An error that is not this feature's (a defect, a transport that broke its contract) still ends the proof at once.
   async function recheckAtCompletion() {
     try {
@@ -876,7 +876,7 @@ function runOf({ spec, transport, origin, approvals = {}, publish = true, observ
       if (!observer) return;
       await recheckAtCompletion();
       const open = observer.unconfirmed();
-      if (open.length) throw fail(CODES.publishUnconfirmed, `${observer.describeUnconfirmed()} — required table publication was not confirmed`);
+      if (open.length) throw fail(CODES.publishUnconfirmed, `${observer.describeUnconfirmed()} \u2014 required table publication was not confirmed`);
     }),
     result,
   };

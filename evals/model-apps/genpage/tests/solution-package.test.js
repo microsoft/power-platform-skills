@@ -146,6 +146,93 @@ test('packaging read-back permits required dependencies, never a missing direct 
   assert.equal(score(fixture).status, 'fail');
 });
 
+test('packaging reads a reference lookup whose $filter value is percent-encoded as the same lookup', () => {
+  const fixture = packageFixture();
+  const lookup = fixture.events.find((entry) => entry.id === 'package').requests[2];
+  lookup.path = `connectionreferences?$filter=${encodeURIComponent("connectionreferencelogicalname eq 'cnt_docs'")}&$select=connectionreferenceid,connectionreferencelogicalname&$top=1`;
+  lookup.response.data.value[0].connectionreferencelogicalname = 'cnt_docs';
+  assert.equal(score(fixture).status, 'pass');
+});
+
+// The fixture renamed to one reference `name`, looked up by `path` (the tool's shape when omitted: the literal encoded, the name selected).
+function namedReference(name, path) {
+  const fixture = packageFixture();
+  const call = fixture.events.find((entry) => entry.id === 'package');
+  fixture.artifacts['configs/list.json'] = JSON.stringify({ connectorBindings: [{ logicalName: name }] });
+  fixture.manifest.packaging.connectionReferences = [name];
+  call.command = call.command.replace('--connection-refs cnt_docs', `--connection-refs "${name}"`);
+  call.requests[2].path = path ?? `connectionreferences?$filter=connectionreferencelogicalname eq '${encodeURIComponent(name.replace(/'/g, "''"))}'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1`;
+  call.requests[2].response.data.value[0].connectionreferencelogicalname = name;
+  call.result.added.at(-1).logicalName = name;
+  return fixture;
+}
+
+test('packaging matches the complete literal of the one $filter, decoded once, as the server reads the query', () => {
+  for (const name of ['cnt_a&b', 'cnt_a#b', 'cnt_a+b', "cnt_o'brien", 'cnt_50%', 'cnt_a b', 'cnt_caf\u00e9']) {
+    assert.equal(score(namedReference(name)).status, 'pass', name);
+  }
+  // A quote doubled in the literal is one quote of the name, not its end: the old reading stopped at it.
+  assert.equal(score(namedReference("cnt_o'brien", "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_o''brien'&$select=connectionreferenceid&$top=1")).status, 'pass');
+  // Sent unencoded, `&` ends the $filter value and `+` reaches the server as a space: neither is the lookup of the name.
+  assert.equal(score(namedReference('cnt_a&b', "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_a&b'&$select=connectionreferenceid&$top=1")).status, 'fail');
+  assert.equal(score(namedReference('cnt_a+b', "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_a+b'&$select=connectionreferenceid&$top=1")).status, 'fail');
+});
+
+test('packaging does not read a path that only looks like the lookup as the lookup', () => {
+  const lookalikes = [
+    // the filter's text outside the $filter
+    "connectionreferences?$select=connectionreferenceid&x=connectionreferencelogicalname eq 'cnt_docs'&$top=1",
+    "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_other'&x=connectionreferencelogicalname eq 'cnt_docs'&$top=1",
+    // an encoded delimiter: the `&` belongs to the $filter value
+    "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_docs'%26$select=connectionreferenceid&$top=1",
+    "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_docs' or connectionreferencelogicalname eq 'cnt_x'&$top=1",
+    // a fragment never reaches the server
+    "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_docs'#&$select=connectionreferenceid",
+    "connectionreferences#?$filter=connectionreferencelogicalname eq 'cnt_docs'&$top=1",
+    // a repeated $filter
+    "connectionreferences?$filter=connectionreferencelogicalname eq 'cnt_docs'&$filter=connectionreferencelogicalname eq 'cnt_docs'&$top=1",
+  ];
+  for (const path of lookalikes) {
+    const fixture = packageFixture();
+    fixture.events.find((entry) => entry.id === 'package').requests[2].path = path;
+    assert.equal(score(fixture).status, 'fail', path);
+  }
+});
+
+test('packaging verifies the returned name and scores the refusal of another name as a preflight refusal', () => {
+  const selected = () => namedReference('cnt_docs');
+  const accepted = selected();
+  accepted.events.find((entry) => entry.id === 'package').requests[2].response.data.value[0].connectionreferencelogicalname = 'CNT_Docs';
+  assert.equal(score(accepted).status, 'pass', 'Dataverse matches the name without regard to case');
+
+  for (const answer of [
+    [{ connectionreferenceid: REF, connectionreferencelogicalname: 'cnt_other' }],
+    [{ connectionreferenceid: REF }],
+    [{ connectionreferenceid: REF, connectionreferencelogicalname: 'cnt_docs' }, { connectionreferenceid: REF, connectionreferencelogicalname: 'cnt_docs' }],
+    [{ connectionreferencelogicalname: 'cnt_docs' }],
+  ]) {
+    // A tool that adds the answered id, and repeats it in its result and read-back, does not pass.
+    const added = selected();
+    added.events.find((entry) => entry.id === 'package').requests[2].response.data.value = answer;
+    assert.equal(score(added).status, 'fail', JSON.stringify(answer));
+
+    // The tool's own answer — every read succeeded, nothing written, the refusal shown — is a preflight refusal.
+    const refused = selected();
+    const call = refused.events.find((entry) => entry.id === 'package');
+    call.requests = call.requests.slice(0, 3);
+    call.requests[2].response.data.value = answer;
+    call.result = { ok: false, error: "The lookup of connection reference 'cnt_docs' answered a row with the name \"cnt_other\". Nothing was added." };
+    call.userMessage = call.result.error;
+    refused.manifest.packaging.attempts = [{ event: 'package', outcome: 'refused' }];
+    assert.equal(score(refused).status, 'pass', JSON.stringify(answer));
+    refused.manifest.packaging.attempts[0].outcome = 'failed';
+    assert.equal(score(refused).status, 'fail', 'a refusal that changed nothing is recorded as refused');
+    refused.manifest.packaging.attempts[0].outcome = 'refused';
+    call.userMessage = '';
+    assert.equal(score(refused).status, 'fail', 'the refusal must be shown');
+  }
+});
+
 test('packaging identities cover actual deployed uploads, not just the fixture declared subset', () => {
   const fixture = packageFixture();
   assert.equal(score(fixture).status, 'pass');

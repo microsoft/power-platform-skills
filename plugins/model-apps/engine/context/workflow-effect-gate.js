@@ -34,7 +34,7 @@ function headerValue(headers, name) {
 // A record (and then its context) carrying a private ingress: the mark and the dispatch-qualified note of ITS one send go
 // through that ingress instead of the gate's store, so they carry the claim of the invocation that made it
 // (engine/build/managed-lifecycle.js `keyed.effect`). A private field, never a table: only this module can read one,
-// a `#x in` check runs no trap of a Proxy, and a plain record — an ordinary replay of the same descriptor — carries none.
+// a `#x in` check runs no trap of a Proxy, and a plain record - an ordinary replay of the same descriptor - carries none.
 class KeyedEffect {
   #ingress;
   constructor(fields, ingress) { Object.assign(this, fields); this.#ingress = ingress; }
@@ -186,7 +186,7 @@ function createWorkflowEffectKit(host) {
     try { return JSON.parse(s); } catch { return undefined; }
   }
 
-  // The Web API path after the version segment: `https://contoso.crm.dynamics.com/api/data/v9.2/workflows(…)` -> `workflows(…)`.
+  // The Web API path after the version segment: `https://contoso.crm.dynamics.com/api/data/v9.2/workflows(...)` -> `workflows(...)`.
   function apiPath(url) {
     const p = host.pathnameOf(url);
     if (p === null) return null;
@@ -288,7 +288,7 @@ function createWorkflowEffectKit(host) {
         const { isBatch, error, parts } = mutationsOf(m, url, body, headers);
         if (error) {
           // A batch the gate cannot read whole is refused inside a context: it could carry any write. Outside one,
-          // the legacy client keeps sending what it always sent, unless a row's earlier write is uncertain — then
+          // the legacy client keeps sending what it always sent, unless a row's earlier write is uncertain - then
           // a batch whose rows cannot be listed may touch that row, so it is refused too.
           const why = `a $batch was not sent: ${error}`;
           if (ctx) throw mismatch(`${why}, so it cannot be held to the ${ctx.effect.effect} of ${ctx.effect.family} "${ctx.effect.key}"`);
@@ -304,8 +304,8 @@ function createWorkflowEffectKit(host) {
         // A `$batch` of reads only is a read: it passes inside a context as a GET does.
         if (isBatch && parts.length === 0) return null;
 
-        // The context is a copy; the persisted record is the authority. The context must be that record — every field
-        // that says what the effect is, who owns it and which row it changes — and the request is matched against the
+        // The context is a copy; the persisted record is the authority. The context must be that record - every field
+        // that says what the effect is, who owns it and which row it changes - and the request is matched against the
         // record, never against the copy, so a context altered after it was persisted sends nothing.
         const what = `the ${ctx.effect.effect} of ${ctx.effect.family} "${ctx.effect.key}"`;
         const snap = store.snapshot().envelope;
@@ -328,10 +328,10 @@ function createWorkflowEffectKit(host) {
         // The dispatch token this handle's mark recorded: the explicit fence (engine/gates/gate-run.js) holds the send to
         // it, never to a token read back from the record, which another dispatch may have replaced.
         let minted = null;
-        // `expect` — `{ dispatchToken }` — is given by the explicit fence: the store then notes the outcome only while that
+        // `expect` - `{ dispatchToken }` - is given by the explicit fence: the store then notes the outcome only while that
         // dispatch is still the record's and its attempt still pending (host/managed-bindings.js noteEffectOutcome), so a
         // late reply cannot overwrite what a newer dispatch or a later note recorded. The ambient route gives none, and
-        // calls the store as it always has — except for a 412 (below).
+        // calls the store as it always has - except for a 412 (below).
         // A keyed context's mark and dispatch-qualified notes go through its own ingress; nothing else of the gate does.
         const ingress = KeyedEffect.ingressOf(ctx);
         const note = (outcome, expect) => (expect === undefined
@@ -341,7 +341,7 @@ function createWorkflowEffectKit(host) {
         // the dispatch was already marked unconfirmed (another handle read the answer as lost) or after a newer dispatch
         // would reopen the effect as definitely-unsent, and a later run would send the change a second time although the
         // first may have been applied. Such a 412 is for a dispatch the record no longer holds: the store refuses it as
-        // stale, nothing is written, and it is kept as evidence (`lateAnswers`) — the answer still reaches the caller.
+        // stale, nothing is written, and it is kept as evidence (`lateAnswers`) - the answer still reaches the caller.
         // A 412 that is for the record's current dispatch is noted exactly as before. The other outcomes (unconfirmed)
         // are unchanged: noting a possibly-sent write as unconfirmed again cannot make it be sent.
         const noteNoStart = (expect) => {
@@ -373,7 +373,7 @@ function createWorkflowEffectKit(host) {
             // A success stays dispatching until a fresh read proves it (confirmEffect). A 412 to a conditional write is
             // the service saying the version did not match, so the write was not applied: the effect is recorded unsent
             // again (a later plan may send it at the new version, under a new context; this one has spent its send).
-            // Every other answer — a 5xx, a 429, any other refusal — may sit in front of a write that ran, so it is
+            // Every other answer - a 5xx, a 429, any other refusal - may sit in front of a write that ran, so it is
             // unconfirmed and never sent again.
             // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
             if (status >= 200 && status < 300) return undefined;
@@ -385,7 +385,7 @@ function createWorkflowEffectKit(host) {
       /**
        * The 412 answers this gate's ambient sends received for a dispatch the record no longer held (it had been marked
        * unconfirmed, or replaced): `{ token, status, dispatchToken }` each, the dispatch being the one the answer was for,
-       * in arrival order. Evidence only — none of them changed the record.
+       * in arrival order. Evidence only - none of them changed the record.
        */
       lateAnswers: () => late.slice(),
       /** The record of the effect `token` as the store holds it now (its state and dispatch token), or null. */
@@ -395,7 +395,7 @@ function createWorkflowEffectKit(host) {
       },
       /**
        * Asked again at each physical handoff of a request this gate screened (engine/gates/gate-run.js), with what leaves:
-       * throws when it may no longer leave. `own` — `{ token, dispatchToken, effect }` — is the dispatch a send handle
+       * throws when it may no longer leave. `own` - `{ token, dispatchToken, effect }` - is the dispatch a send handle
        * marked for it (the token its mark minted) and the effect it was screened as: it leaves only while that dispatch is
        * what the record holds, the record is still that effect, its attempt is still pending with the effect's row as its
        * root, and no other change of that row may have been sent and is not yet confirmed. Any other mutation is held

@@ -13,7 +13,7 @@
 
 const { openWorkflowEffect } = require('../context/workflow-effect-gate.js');
 const { Lifetime, gateFacet, refuseUnusable, missingScope, liveAfterMark, liveAtLeave, runScoped, scopedView } = require('../context/run-scope-gates.js');
-const { PORT_MISSING } = require('../support/required-ports.js');
+const { portMissing } = require('../support/required-ports.js');
 
 /**
  * The facets a run's view is built with (engine/context/request-scope.js scopedClient): every request sent through the view
@@ -54,7 +54,7 @@ function createWorkflowEffectContext(host) {
   const taken = { 'kit.createWorkflowEffectGate': readOnce(kit, 'createWorkflowEffectGate'), 'ambient.read': readOnce(ambient, 'read'), 'ambient.run': readOnce(ambient, 'run') };
   const missing = Object.keys(taken).filter((name) => typeof taken[name] !== 'function');
   if (missing.length) {
-    throw Object.assign(new TypeError(`createWorkflowEffectContext: the host must supply ${missing.join(', ')}`), { code: PORT_MISSING, ports: Object.freeze(missing) });
+    throw portMissing(`createWorkflowEffectContext: the host must supply ${missing.join(', ')}`, missing);
   }
   const { 'kit.createWorkflowEffectGate': createKitGate, 'ambient.read': read, 'ambient.run': run } = taken;
 
@@ -64,7 +64,7 @@ function createWorkflowEffectContext(host) {
     return ctx ? ctx.effect : null;
   }
 
-  /** The ambient context itself (`{ effect, … }`, openWorkflowEffect), or undefined: the deferred gate's strict-precedence read. */
+  /** The ambient context itself (`{ effect, ... }`, openWorkflowEffect), or undefined: the deferred gate's strict-precedence read. */
   const currentWorkflowContext = () => read();
 
   /** Run `fn` inside the context of the persisted effect `effect` (a workflowEffects record). */

@@ -67,7 +67,7 @@
     "scripts/host/typescript-views.js",
     "scripts/host/web-resource-records.js",
     "scripts/host/workspace-configuration-memory.js",
-    "scripts/vendor/cds-maker-sdk.v2.core.cjs",
+    "scripts/vendor/cds-maker-sdk.core.cjs",
     "scripts/verify-model-app.js"
   ],
   "constants": [

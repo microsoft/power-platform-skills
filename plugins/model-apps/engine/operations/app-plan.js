@@ -1,5 +1,5 @@
 'use strict';
-// app.plan — the dry-run build plan: what a build of this spec would create, update or leave alone. Live (the default) it resolves
+// app.plan - the dry-run build plan: what a build of this spec would create, update or leave alone. Live (the default) it resolves
 // create-versus-reuse against the environment, read-only; with `options.livePlan: false` it is the offline, spec-only listing.
 //
 // The plan runs in the engine (engine/build/plan-run.js, plan-body.js): the configuration receipt and the legacy copies read as
@@ -15,58 +15,12 @@
 // as lists of [key, value] entries (scripts/host/engine-node-host.js encodes them). run() rebuilds them, in a copy the delegate owns,
 // into the Set and Map objects build-model-app.js made, so the plan reads exactly the options the command line's dry run reads.
 
-const { VALIDATION_PROFILES } = require('./spec-validate.js');
+const { PLAN_OPTIONS, grantTokenFindings } = require('./shared/plan-options.js');
 const { PLAN_PORTS } = require('../contract/app-plan-ports.js');
-const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { lazyFunctions } = require('../support/lazy-functions.js'); const { validateAppSpec, validateStockBuildCliPlanCopyInternal } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { runPlanCommand } = lazyFunctions(() => require('../build/plan-run.js'));
 const { R } = require('../contract/result-schema.js');
 const { PLAN_PHASES, PLAN_ITEM_STATES, PLAN_ITEM_OPS, PLAN_PUBLICATION_KINDS, COMMAND_STATE_PLAN_STATUSES, CONFIGURATION_CREATE_CODES, PUSH_PREVIEW_DISCLAIMERS } = require('../contract/result-registries.js');
-
-const isString = (v) => typeof v === 'string';
-const isBoolean = (v) => typeof v === 'boolean';
-const isStrings = (v) => Array.isArray(v) && v.every(isString);
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const hasExactly = (v, keys) => isObject(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(v, k));
-// A Map the command line made, as entries: [[key, { <field>: string | null }], …] (configuration-artifacts.js readDeploymentBindings).
-const isBindingEntries = (field) => (v) => Array.isArray(v) && v.every((entry) => Array.isArray(entry) && entry.length === 2 && isString(entry[0])
-  && hasExactly(entry[1], [field]) && (entry[1][field] === null || isString(entry[1][field])));
-
-// Each option: its check, and how run() rebuilds it for the delegate (the identity when it is plain already).
-const asSet = (v) => new Set(v);
-const PLAN_OPTIONS = Object.freeze({
-  apply: { check: (v) => v === false },
-  sampleData: { check: isBoolean },
-  publish: { check: isBoolean },
-  livePlan: { check: isBoolean },
-  verify: { check: isBoolean },
-  allowDestructive: { check: isBoolean },
-  nonInteractive: { check: isBoolean },
-  previewPush: { check: isBoolean },
-  phases: { check: (v) => v === null || isStrings(v) },
-  // The validation profile the build checks the spec with (build-model-app.js), any the validator knows — 'structural' included.
-  profile: { check: (v) => VALIDATION_PROFILES.includes(v) },
-  languageCode: { check: (v) => (typeof v === 'number' && Number.isFinite(v)) || isString(v) },
-  appDir: { check: isString },
-  env: { check: isString },
-  workspaceDir: { check: isString },
-  authorizedDestructive: { check: isStrings, rebuild: asSet },
-  authorizedAdoption: { check: isStrings, rebuild: asSet },
-  authorizedOverwrite: { check: isStrings, rebuild: asSet },
-  authorizedWebResourceAdoption: { check: isStrings, rebuild: asSet },
-  authorizedWebResourceOverwrite: { check: isStrings, rebuild: asSet },
-  publicationRisk: { check: isStrings, rebuild: asSet },
-  configurationApprovals: { check: isStrings, rebuild: asSet },
-  configurationRetirements: { check: isStrings, rebuild: asSet },
-  commandStateApprovals: {
-    check: (v) => hasExactly(v, ['rows', 'tables']) && isStrings(v.rows) && isStrings(v.tables),
-    rebuild: (v) => ({ rows: new Set(v.rows), tables: new Set(v.tables) }),
-  },
-  configurationBindings: {
-    check: (v) => hasExactly(v, ['environmentVariables', 'connectionReferences', 'errors'])
-      && isBindingEntries('value')(v.environmentVariables) && isBindingEntries('connectionId')(v.connectionReferences) && isStrings(v.errors),
-    rebuild: (v) => ({ environmentVariables: new Map(v.environmentVariables), connectionReferences: new Map(v.connectionReferences), errors: v.errors }),
-  },
-});
 
 // The option names, and the names inside them, as the engine-owned tokens a safe finding's path may carry (safe-envelope.js).
 const ADMIT_TOKENS = Object.freeze([...Object.keys(PLAN_OPTIONS), 'rows', 'tables', 'environmentVariables', 'connectionReferences', 'errors']);
@@ -102,7 +56,7 @@ module.exports = {
       changedOnly: { type: 'boolean', description: 'plan the changed-only fast path' },
       // The plan validates it as an apply would, so a dry run says whether the acknowledgment would let the apply through.
       acknowledgeQuarantined: { type: 'string', description: 'the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given' },
-      options: { type: 'object', description: 'the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false' },
+      options: { type: 'object', description: 'the build options of a dry run (phases, livePlan, approvals \u2026), a closed list; apply is absent or false' },
     },
   },
   admitTokens: ADMIT_TOKENS,
@@ -119,20 +73,30 @@ module.exports = {
           : { code: 'wrong-type', path: ['options', name], problem: `options.${name} has the wrong type` });
       }
     }
+    findings.push(...grantTokenFindings(input.spec, input.options.authorizedRoleGrants));
     return findings;
   },
   // A plan that refused the spec answers { ok: false, payload: { errors } | { error } }: under safe diagnostics that is a
-  // PLAN_REFUSED failure rather than a successful answer carrying the build's own text (create-with-profile.js).
-  refusal(answer, { engineError, CODES }) {
-    if (!answer || answer.ok !== false) return null;
-    const payload = answer.payload;
-    const errors = payload && Array.isArray(payload.errors) ? payload.errors : payload && payload.error !== undefined ? [payload.error] : [];
+  // PLAN_REFUSED failure rather than a successful answer carrying the build's own text (create-with-profile.js). The answer is
+  // read in one `look` (an embedding run's reading marks a throw there: redaction.js A FAILURE).
+  refusal(answer, { engineError, CODES, look = (read) => read() }) {
+    // Each member is read once: a second look could answer otherwise (a list that turns into nothing is still the refusal it was).
+    const errors = look(() => {
+      if (!answer || answer.ok !== false) return null;
+      const payload = answer.payload;
+      if (!payload) return [];
+      const listed = payload.errors;
+      if (Array.isArray(listed)) return listed;
+      const single = payload.error;
+      return single !== undefined ? [single] : [];
+    });
+    if (errors === null) return null;
     return engineError(CODES.PLAN_REFUSED, 'the build refused to plan this App Spec', { outcome: 'nothing', details: { errors } });
   },
   // The answer (result-schema.js), the dry-run payload of scripts/host/sdk-build.js runSdkBuildPhases and the configuration-create
   // summary build-model-app.js adds. What the plan lists is drawn from the spec (labels, descriptions, the app's name) and is
   // authored; phases, states and codes are engine values. Everything the environment, a read or the SDK said is a diagnostic: why a
-  // state is unknown (a failed read's message — sdk-build.js annotateLivePlan), a preview's error, the push preview's per-artifact
+  // state is unknown (a failed read's message - sdk-build.js annotateLivePlan), a preview's error, the push preview's per-artifact
   // lists (they carry live ids and captions), the command-state plan's rows and reason, a configuration unit's id and next step. The
   // preview's disclaimer is the engine's own sentence (PUSH_PREVIEW_DISCLAIMER), which push-preview.js takes from the engine.
   result: R.object({
@@ -182,7 +146,7 @@ module.exports = {
       warnings: R.findings('SPEC', 'WARNING'),
     }),
   }),
-  async run({ input, ports, copy, tokens, facts }) {
+  async run({ input, ports, copy, tokens, facts, stockBuildCliPlan }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const given = copy(input.options);
     const opts = {};
@@ -207,9 +171,13 @@ module.exports = {
       publicationBarrier: () => ports.files.publicationBarrier(),
       openPlanHost: (env, options) => ports.files.openPlanHost(env, options),
     };
-    return runPlanCommand({ env, spec: copy(input.spec), languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
+    const own = copy(input.spec);
+    return runPlanCommand({ env, spec: own, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
       files,
-      validate: (spec, options) => validateAppSpec(spec, options, facts),
+      // The stock build CLI's own engine (stockBuildCliPlan, set only by scripts/host/engine-node-core.js for build-model-app.js's dry run, over
+      // its own ports) validates this copy with each sample table's choice index built once per traversal instead of once per row. Any other
+      // engine, or any other spec, takes the general validator, which answers every input as it always did.
+      validate: (spec, options) => (stockBuildCliPlan === true && spec === own ? validateStockBuildCliPlanCopyInternal : validateAppSpec)(spec, options, facts),
       // The transport takes the parser as a port answering null for no URL; the url service's parser throws there instead.
       url: { parse: (text) => { try { return facts.parseUrl(text); } catch { return null; } } },
       ...(tokens ? { tokens } : {}),

@@ -219,8 +219,12 @@ test('parseManifestBase64 decodes then parses (fail-closed on garbage)', () => {
 // parseManifestBase64 decodes with the engine's base64 and UTF-8, not Buffer, so it is held to what the Buffer reading gave on texts
 // where Node's lenient decode matters: whitespace and wrapped lines, the url-safe alphabet, a '=' mid-text, a cut tail, a byte order mark,
 // bytes that are not UTF-8 (each read as U+FFFD), code units above 0xFF, and the empty text.
-test('parseManifestBase64 reads every text as Buffer.from(text, \'base64\').toString(\'utf8\') did', () => {
-  const bufferReading = (b64) => (typeof b64 === 'string' && b64 ? parseManifest(Buffer.from(b64, 'base64').toString('utf8')) : null);
+// A code unit above 0xFF is read by its low byte ('\u0141' as 'A', '\u013d' as '='), as Buffer.from read it until Node 22.24.0,
+// whose Buffer.from no longer does. So the Buffer reading is taken of the text's low bytes, which every Node reads the same way, and
+// the texts with such units are also pinned to their literal answer.
+test('parseManifestBase64 reads every text as Buffer.from(text, \'base64\').toString(\'utf8\') did, a code unit above 0xFF by its low byte', () => {
+  const lowBytes = (text) => text.replace(/[\u0100-\uffff]/g, (c) => String.fromCharCode(c.charCodeAt(0) & 0xff));
+  const bufferReading = (b64) => (typeof b64 === 'string' && b64 ? parseManifest(Buffer.from(lowBytes(b64), 'base64').toString('utf8')) : null);
   const manifests = [
     buildManifest({ pages: [{ key: 'a', name: 'A' }] }, new Map()),
     buildManifest({ pages: [{ key: 'orders', name: 'Commandes \u00e9t\u00e9 \u{1f4e6}', purpose: '\u65e5\u672c' }] }, new Map([['orders', '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8']])),
@@ -229,6 +233,10 @@ test('parseManifestBase64 reads every text as Buffer.from(text, \'base64\').toSt
   for (const m of manifests) {
     const bytes = Buffer.from(serializeManifest(m), 'utf8');
     const b64 = bytes.toString('base64');
+    // Every 'A' as U+0141 reads as the same text, so the manifest parses; the first 'A' as U+013D ('=' by its low byte) cuts the JSON.
+    assert.ok(b64.includes('A') && b64.indexOf('A') < b64.length - 4, 'the sample has an A to replace');
+    assert.deepStrictEqual(parseManifestBase64(b64.replace(/A/g, '\u0141')), m);
+    assert.strictEqual(parseManifestBase64(b64.replace(/A/, '\u013d')), null);
     texts.push(b64, b64.replace(/.{8}/g, '$&\r\n'), ` ${b64}\t`, b64.replace(/\+/g, '-').replace(/\//g, '_'), b64.replace(/=+$/, ''));
     texts.push(b64.slice(0, 12) + '=' + b64.slice(12), b64.slice(0, -3), b64.replace(/A/g, '\u0141'), b64.replace(/A/, '\u013d'));
     texts.push(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes]).toString('base64'));

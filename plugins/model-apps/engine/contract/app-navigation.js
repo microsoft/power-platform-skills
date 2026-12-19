@@ -23,14 +23,14 @@
 // A NEW app whose navigation holds ONLY page entries is not refused by a build that can create its pages FIRST: one that has the
 // pages phase, and is not a changed-only re-upload, for a spec whose page entries all name pages it builds. Such a build leaves the
 // app's create to the end of the pages phase and makes the app with the pages already in its first navigation (sdk-build.js
-// `createAppWithPages`), so the sitemap it creates is not empty. That is the order `apps.js create --page-id` has always used — a page
-// made with no app, then the app around it, through the same SDK create and the same sub-area (genpage-subarea.js) — and that order
+// `createAppWithPages`), so the sitemap it creates is not empty. That is the order `apps.js create --page-id` has always used - a page
+// made with no app, then the app around it, through the same SDK create and the same sub-area (genpage-subarea.js) - and that order
 // was live-verified. Any other run creates the app before its pages, and is still refused (`newAppPagesFirst` false; `whyNotPagesFirst`
 // says why).
 //
 // The spec models no IsVisible children, so none are ignored here. A spec whose navigation is only pages, or is
-// `areas: []`, or has an area with no group, or a group with no entry, is still VALID — validateAppSpec accepts
-// a spec with no appShell at all, which data-only builds and downloaded specs rely on — so such a build of a new
+// `areas: []`, or has an area with no group, or a group with no entry, is still VALID - validateAppSpec accepts
+// a spec with no appShell at all, which data-only builds and downloaded specs rely on - so such a build of a new
 // app used to fail at the app-shell step, AFTER the solution, tables, columns, views and forms had been written. The
 // build, its dry run and lint-app-spec ask this module instead, from the spec alone, before anything is written.
 
@@ -50,9 +50,9 @@ function navigationEntryKind(entry) {
   return 'entity';
 }
 
-// What the navigation holds, counted the way the build walks it (areas → groups → entries). Total on any shape:
+// What the navigation holds, counted the way the build walks it (areas -> groups -> entries). Total on any shape:
 // lint runs on specs still being typed, so a node that is not an object is not counted rather than thrown on.
-//   declared  appShell.areas is an array — without it `appDef` has nothing to build a sitemap from and throws
+//   declared  appShell.areas is an array - without it `appDef` has nothing to build a sitemap from and throws
 //   pages     the `page` of every page entry, in order
 function navigationHolds(spec) {
   const shell = spec && spec.appShell;
@@ -72,7 +72,7 @@ function navigationHolds(spec) {
   return holds;
 }
 
-// Whether the navigation holds entries and every one of them is a page — the one navigation a NEW app is built from only by
+// Whether the navigation holds entries and every one of them is a page - the one navigation a NEW app is built from only by
 // creating its pages first (the app step decides that from this and from the run's shape: sdk-build.js, `createAppWithPages`).
 const onlyPages = (holds) => holds.declared && holds.entries > 0 && holds.entries === holds.pages.length;
 function navigationIsPagesOnly(spec) {
@@ -92,7 +92,7 @@ function navigationAdvice(holds, { pagesFirst = false, whyNotPagesFirst } = {}) 
       kind: 'undeclared',
       held: 'the spec has no appShell.areas',
       problem: 'the spec has no appShell.areas, so there is no navigation to build the app with.',
-      fix: `Add appShell.areas with a group holding an entry — for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas${orPage}.${notAPage}`,
+      fix: `Add appShell.areas with a group holding an entry \u2014 for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas${orPage}.${notAPage}`,
     };
   }
   if (holds.entries > 0) {
@@ -104,7 +104,7 @@ function navigationAdvice(holds, { pagesFirst = false, whyNotPagesFirst } = {}) 
       kind: 'pages-only',
       held,
       problem: `${held}. A page entry joins the navigation only once its page exists, and ${whyNotPagesFirst || 'this run does not create the pages before the app'}, so a new app would be created without them, and ${PLATFORM_REFUSAL}.`,
-      fix: `A build that has the pages phase creates such an app after its pages, with them in its first navigation: run the whole build, with every page the navigation names implemented. Or give a group one entry that is not a page — for example ${ENTRY_EXAMPLE}; a dashboard or url entry works too — and keep the page entries beside it.`,
+      fix: `A build that has the pages phase creates such an app after its pages, with them in its first navigation: run the whole build, with every page the navigation names implemented. Or give a group one entry that is not a page \u2014 for example ${ENTRY_EXAMPLE}; a dashboard or url entry works too \u2014 and keep the page entries beside it.`,
     };
   }
   const what = holds.areas === 0 ? 'appShell.areas is empty'
@@ -115,7 +115,7 @@ function navigationAdvice(holds, { pagesFirst = false, whyNotPagesFirst } = {}) 
     kind: 'empty',
     held,
     problem: `${held}, and ${PLATFORM_REFUSAL}.`,
-    fix: `Give an area a group with an entry — for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas${orPage}.${notAPage}`,
+    fix: `Give an area a group with an entry \u2014 for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas${orPage}.${notAPage}`,
   };
 }
 
@@ -124,7 +124,7 @@ function navigationAdvice(holds, { pagesFirst = false, whyNotPagesFirst } = {}) 
 //   { outcome: 'refuse', kind, code, message }  the navigation cannot be saved: stop before writing anything
 //   { outcome: 'warn', kind, message }          the app exists and takes it, and its author should hear what it leaves: go on, and say so
 //   { outcome: 'unknown', kind, message }       fine for an app that exists, refused for a new one, and the caller
-//                                               could not tell which this is — say so, and go on
+//                                               could not tell which this is - say so, and go on
 // `kind` is 'pages-only' (entries, but all pages), 'empty' (no entry at all) or 'undeclared' (no appShell.areas).
 //
 //   appExists            true / false, or undefined when it could not be read
@@ -161,7 +161,7 @@ function navigationVerdict(spec, { appExists, existingAppIsWritten = true, whyUn
   const holds = navigationHolds(spec);
   if (holds.declared && holds.entries > holds.pages.length) return { outcome: 'ok' };
   // Pages only, in a run that creates a new app's pages first: a new app is created with them, and an app that exists takes them as it
-  // always did — so the answer is the same whichever this is, and whether or not that could be read.
+  // always did - so the answer is the same whichever this is, and whether or not that could be read.
   if (newAppPagesFirst && onlyPages(holds)) return { outcome: 'ok' };
   const advice = navigationAdvice(holds, { pagesFirst: newAppPagesFirst, whyNotPagesFirst });
   if (appExists === false || advice.kind === 'undeclared') {
@@ -173,7 +173,7 @@ function navigationVerdict(spec, { appExists, existingAppIsWritten = true, whyUn
     return {
       outcome: 'warn',
       kind: advice.kind,
-      message: `${advice.held}, so the app is left with no navigation entries (any it has now are removed). ${acceptsEmpty}, so the build goes on. To keep the app navigable, give an area a group with an entry — for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas.`,
+      message: `${advice.held}, so the app is left with no navigation entries (any it has now are removed). ${acceptsEmpty}, so the build goes on. To keep the app navigable, give an area a group with an entry \u2014 for example ${ENTRY_EXAMPLE} in appShell.areas[].groups[].subAreas.`,
     };
   }
   const exists = advice.kind === 'pages-only' ? 'an app that already exists takes its page entries once the pages are built'

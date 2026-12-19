@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 
-// Lists the Dataverse Custom APIs a GenPage can bind to — Global ones plus those bound to the
-// page's table(s) — with primitive declared kinds and separate lookup-authoring metadata. The genpage-customapi-builder
+// Lists the Dataverse Custom APIs a GenPage can bind to - Global ones plus those bound to the
+// page's table(s) - with primitive declared kinds and separate lookup-authoring metadata. The genpage-customapi-builder
 // agent turns this into actions.json entries ({ name, isFunction, boundEntityLogicalName?,
 // displayName, parameterKinds }) that the SDK persists into config.json under `actionBindings`.
 // `lookupParameters` is discovery-only: it keeps lookup input names available to the author without
 // declaring a kind the runtime would reject or copying authoring hints into the wire binding.
 //
 // Unlike connectors (whose metadata lives outside Dataverse and needs pac verbs), Custom API metadata
-// IS in ordinary Dataverse tables, so discovery is a plain Web API query — no new pac verb needed.
-//   customapi                  — the API definitions (uniquename, isfunction, bindingtype, bound entity)
-//   customapirequestparameter  — each API's request parameters and their declared `type` (pulled inline
-//                                via $expand so discovery stays a single request — see engine/read/custom-apis.js)
-//   customapiresponseproperty  — response types, used to exclude unsupported Entity/EntityCollection outputs
+// IS in ordinary Dataverse tables, so discovery is a plain Web API query - no new pac verb needed.
+//   customapi                  - the API definitions (uniquename, isfunction, bindingtype, bound entity)
+//   customapirequestparameter  - each API's request parameters and their declared `type` (pulled inline
+//                                via $expand so discovery stays a single request - see engine/read/custom-apis.js)
+//   customapiresponseproperty  - response types, used to exclude unsupported Entity/EntityCollection outputs
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/custom-api
 //
 // Usage:
@@ -81,7 +81,7 @@ async function main() {
   const flagError = validateFlags(argv, { known: ['entities'], needValue: ['entities'] });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   if (positional.length < 1) {

@@ -1,6 +1,6 @@
 'use strict';
 
-// Whether a human is reachable on the other end of this run — the decision itself, with nothing read from the process: the
+// Whether a human is reachable on the other end of this run - the decision itself, with nothing read from the process: the
 // flags and the environment are what the caller hands in. scripts/host/interaction-mode.js is its Node binding (the process's own
 // environment when a caller names none).
 //
@@ -25,7 +25,7 @@ function envTruthy(v) {
 }
 
 // The repo-wide unattended opt-in. Named once here so a caller cannot typo it into a silent
-// "attended" result — the failure mode of a mistyped env var is a run that hangs on a prompt
+// "attended" result - the failure mode of a mistyped env var is a run that hangs on a prompt
 // nobody sees, which looks like a hang rather than a configuration error.
 const NONINTERACTIVE_ENV = 'POWER_PLATFORM_SKILLS_NONINTERACTIVE';
 
@@ -40,7 +40,7 @@ const { requirePorts } = require('../support/required-ports.js');
 // stall visibly, whereas assuming one is absent makes an attended run silently skip the
 // questions the user expected to be asked. A stall is reported; a skipped question is not.
 //
-// SUPPRESSION ONLY. Being unattended never grants destructive authority — that stays gated on
+// SUPPRESSION ONLY. Being unattended never grants destructive authority - that stays gated on
 // an explicit `--allow-destructive`, because "nobody is watching" is the opposite of
 // "everyone consented".
 function resolveInteractionMode(opts = {}) {

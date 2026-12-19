@@ -26,17 +26,20 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 const { writerSource } = require('./helpers/fresh-writer.js');
+// The provision SDK's reads, by name (`provision.getArtifact(`) or where the SDK places them (`familiesOf(provision).session.getArtifact(`,
+// engine/support/sdk-families.js): the writer reads through the families, and both spell the same call on the same SDK.
+const ON_PROVISION = String.raw`(?:provision|familiesOf\(provision\)\.session)\.`;
 
 test('the build engine never reads an artifact kind it does not also fetch or create', () => {
   // A kind that is only ever READ from the workspace is, by construction, reading a cache entry it
   // did not put there — a copy of unknown age from an earlier run.
   // The engine is the build writer: the facade and the parts it was cut into (lib/build-writer/).
   const src = writerSource().text;
-  const reads = [...src.matchAll(/provision\.getArtifact\(\s*'(\w+)'/g)].map((m) => m[1]);
+  const reads = [...src.matchAll(new RegExp(`${ON_PROVISION}getArtifact\\(\\s*'(\\w+)'`, 'g'))].map((m) => m[1]);
   assert.ok(reads.length > 0, 'the scan found the getArtifact reads it is meant to guard');
 
   for (const kind of new Set(reads)) {
-    const fetched = new RegExp(`provision\\.fetchArtifact\\(\\s*'${kind}'`).test(src);
+    const fetched = new RegExp(`${ON_PROVISION}fetchArtifact\\(\\s*'${kind}'`).test(src);
     const created = new RegExp(`provision\\.createArtifact\\(\\s*'${kind}'`).test(src)
       // Forms are built through createFormShell rather than a direct createArtifact, because the
       // adapter's createDefault serializes authored tabs before minting ids and throws.
@@ -87,7 +90,7 @@ test('the build engine never PUSHES an artifact kind it does not also fetch or c
   assert.ok(pushes.length > 0, 'the scan found the pushArtifact calls it is meant to guard');
 
   for (const kind of new Set(pushes)) {
-    const fetched = new RegExp(`provision\\.fetchArtifact\\(\\s*'${kind}'`).test(src);
+    const fetched = new RegExp(`${ON_PROVISION}fetchArtifact\\(\\s*'${kind}'`).test(src);
     const created = new RegExp(`provision\\.createArtifact\\(\\s*'${kind}'`).test(src)
       // Forms are built through createFormShell rather than a direct createArtifact, because the
       // adapter's createDefault serializes authored tabs before minting ids and throws.

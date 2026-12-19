@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 // list-command-states: the modern command buttons (`appaction` rows) of an app's tables, each with its row id, its bar, its scope, its stored
-// `hidden` / `isdisabled` state, and whether it is a candidate for a row-state edit — and, when it is not, every reason why, in a fixed
+// `hidden` / `isdisabled` state, and whether it is a candidate for a row-state edit - and, when it is not, every reason why, in a fixed
 // vocabulary (host/command-state-contract.js, REASONS). Read-only: it sends GET requests and nothing else, and it accepts no write flag.
 //
 // What it reads (the engine read operation app.commandStates: engine/features/commands/command-state-read.js, through the read-only
 // feature transport engine/features/commands/command-state-transport.js):
 //   the app by its unique name (every page; exactly one), its current saved layer, its complete list of table components, the named table (or
-//   every table of the app), whether the table of commands keeps row versions, and every command bound to each table by `contextvalue` — every
+//   every table of the app), whether the table of commands keeps row versions, and every command bound to each table by `contextvalue` - every
 //   page, every continuation on the same origin.
 // A button the listing shows as not a candidate is still a button: a deactivated, managed, migrated, nested, container or another app's row is
 // listed with its reasons, never left out, so "no row" is never mistaken for "no button". A bar the App Spec has no name for is `unsupported`,
@@ -29,7 +29,7 @@
 //                     "onClickType": 2, "active": true, "managed": false, "customizable": true, "candidate": true, "reasons": [] }, ... ] }
 //   `caption` is null for an unlabelled button; `details` (when present) names the columns that could not be read; `sameCaption` lists the
 //   other buttons with the same caption on the same bar of the same table.
-//   A failed or incomplete read: { "ok": false, "code": "<command-state-...>", "error": "<message>" } and exit 1 — never an empty success.
+//   A failed or incomplete read: { "ok": false, "code": "<command-state-...>", "error": "<message>" } and exit 1 - never an empty success.
 //
 // Exit codes: 0 read; 1 usage error (stderr names the flag and the usage, stdout stays empty) or a failed read.
 
@@ -71,7 +71,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
       environment: { commandStateGet: (url) => client.get(url), apiUrl: (path) => require('../engine/transport/dataverse-requests.js').requestClientOf(sdk).apiUrl(path) },
     });
     // listCommandStates is exported, and before it was an operation it handed app and entity to the reader as given: the reader reads
-    // the app first and only then refuses — as a CommandStateError (command-state-context-unverified) in its own words — an app that is
+    // the app first and only then refuses - as a CommandStateError (command-state-context-unverified) in its own words - an app that is
     // not a name or an entity whose text, lower-cased, is not a table's logical name. The operation's input is stricter (strings only,
     // every name checked before any read), so for the input it would refuse this asks the reader itself, which makes the same reads and
     // throws the same error as before; the rule below is the reader's (engine/features/commands/command-state-read.js, here over the feature transport and Node's URL parser), so it refuses
@@ -90,7 +90,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
   process.exit(1);
 }
 

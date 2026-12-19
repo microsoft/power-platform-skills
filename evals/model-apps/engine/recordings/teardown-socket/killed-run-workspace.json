@@ -1,7 +1,6 @@
 {
  "scenario": "killed-run-workspace",
  "source": {
-  "sha": "334495654e784db6556f45fc1705c2b2632a8e0d",
   "route": "engine",
   "note": "the engine route's run on the newer SDK bundle, whose guarded deletes plan the page manifest after the last step (engine/teardown/run-guard.js); earlier runs were the engine route beside the older apply route; each settled call's asRecorded digest dropped, the platform's parts set aside as teardown-socket-scenarios.test.js says"
  },

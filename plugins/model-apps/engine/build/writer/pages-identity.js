@@ -1,5 +1,5 @@
 'use strict';
-// The pages phase, part: the IDENTITY reads that follow the manifest read — the live and declared key sets, the page creation receipts and the
+// The pages phase, part: the IDENTITY reads that follow the manifest read - the live and declared key sets, the page creation receipts and the
 // pending creation records. Cut from pagesPhase (engine/build/writer/pages.js) unchanged; it awaits nothing while it runs (the async functions it declares run when the
 // phase calls them), so what the phase sends, and in what order, is the same.
 
@@ -17,7 +17,7 @@ function setupPageIdentity(pagesRun) {
 
       // Reconcile by EXISTENCE (create-vs-reuse) + MEMBERSHIP (spec-pageId provenance). Conflicts (a
       // spec pageId that is not a GUID, a spec/manifest disagreement where both ids are live, or two keys
-      // → one live id) HALT — refusing to overwrite/misbind an arbitrary page.
+      // -> one live id) HALT - refusing to overwrite/misbind an arbitrary page.
       const live = new Set(enumd.ids.map((id) => String(id).toLowerCase()));
       pagesRun.live = live;
       const declaredKeys = new Set((spec.pages || []).map((p) => p.key || p.name));
@@ -31,10 +31,10 @@ function setupPageIdentity(pagesRun) {
       pagesRun.placed = placed;
       pagesRun.ownership = undefined;
       try { pagesRun.ownership = pageOwnership.readPageOwnership(opts.workspaceDir, appUnique, opts.env); } catch (e) {
-        // `retry: NEVER`: a record on the maker's disk that cannot be read; its path — in the maker's folder — is in the message and in the error beneath, and nothing a run again does reads it.
+        // `retry: NEVER`: a record on the maker's disk that cannot be read; its path - in the maker's folder - is in the message and in the error beneath, and nothing a run again does reads it.
         throw new BuildHalt(`could not read local page creation receipts (${e.message}); refusing to bind off-sitemap ids`, { phase: 'pages', code: 'pages-identity-conflict', recoverable: false, retry: RETRY.NEVER });
       }
-      // The page list holds each page's name exactly as its own row has it, drafts included — so a page that was written and never published (a create
+      // The page list holds each page's name exactly as its own row has it, drafts included - so a page that was written and never published (a create
       // that stopped between its write and its publish) is found by it, where a read of the PUBLISHED rows would not see it at all.
       const listedNames = new Map((enumd.pages || []).map((p) => [String(p.pageId).toLowerCase(), p.name]));
       pagesRun.listedNames = listedNames;
@@ -42,16 +42,16 @@ function setupPageIdentity(pagesRun) {
       // PENDING CREATIONS. Every create is recorded (recordPagePending) under the id it will use, with the name and the source it sends, BEFORE it is sent. A create whose
       // answer never arrived, and whose page could not be read back either, leaves the page in the environment with nothing local that names it: the page list shows it,
       // nothing links it to its spec entry, and this build would create ANOTHER page for the entry. So each record is settled here, before anything is created:
-      //   the page is there, and holds what a create under the id sent — its name and its source  -> ADOPTED. The id was minted by this build and the page holds what this build
+      //   the page is there, and holds what a create under the id sent - its name and its source  -> ADOPTED. The id was minted by this build and the page holds what this build
       //                                                          sent under it, so a creation receipt is written (the same proof a create that was answered leaves),
-      //                                                          the record is consumed, and the page is updated like any page this build created — which is also how
+      //                                                          the record is consumed, and the page is updated like any page this build created - which is also how
       //                                                          what an earlier create sent (another model or name, say) is brought to what this build asks for.
-      //   the page is there, and holds something else                                              -> a CONFLICT. A pending record is intent, not ownership: it authorizes nothing — not
-      //                                                          an update, not a delete — and a page that no create under the id sent (it is named otherwise, or its
+      //   the page is there, and holds something else                                              -> a CONFLICT. A pending record is intent, not ownership: it authorizes nothing - not
+      //                                                          an update, not a delete - and a page that no create under the id sent (it is named otherwise, or its
       //                                                          source is not one that was sent) is not adopted.
       //   the page is not there                                                                    -> the create is sent again under the SAME id: a send that is still in flight
       //                                                          collides on it, so one page can result. If the key is bound to another page by the time it is
-      //                                                          reconciled, nothing is created — and the record is KEPT (see below).
+      //                                                          reconciled, nothing is created - and the record is KEPT (see below).
       const resumeIds = new Map();
       pagesRun.resumeIds = resumeIds;
       const resumeSent = new Map();

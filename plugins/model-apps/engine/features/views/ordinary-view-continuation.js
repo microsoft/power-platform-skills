@@ -21,7 +21,7 @@
 // is made under the record's lease, against the record as it is then.
 //
 // This is the decision half, and the record's shape. The record FILES are the host's: the writer's `stores.viewContinuations` port
-// (engine/ports/writer.js) — readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) — whose Node binding is
+// (engine/ports/writer.js) - readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) - whose Node binding is
 // scripts/host/ordinary-view-continuation.js (it reads a record through isViewCreateRecord below, so every host trusts the same records).
 // Besides that store: `entropy.uuid` (each record's revision), `url.parse` (the environment's origin, for its fingerprint and for the
 // readers of a lost create, push-outcome.js) and, optionally, `hash.sha256Hex` (the fingerprint's SHA-256; the engine's own without it).
@@ -31,6 +31,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
 const outcome = require('../../managed/push-outcome.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -73,7 +74,7 @@ function isKeptDraft(diff, prep, id, draftSha256) {
 // One layer of the row at `id`, by its id through the build's client (a non-2xx is { status, headers, body }; it throws on no answer):
 //   GET <env>/api/data/v9.2/savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid   the saved layer
 //   GET <env>/api/data/v9.2/savedqueries(<id>)?$select=savedqueryid                                               the published layer
-//   200 { "savedqueryid": "<id>", … }   |   404 { "error": { "code": "0x80040217", "message": "savedquery With Id = <id> Does Not Exist" } }
+//   200 { "savedqueryid": "<id>", ... }   |   404 { "error": { "code": "0x80040217", "message": "savedquery With Id = <id> Does Not Exist" } }
 // 'present' for a row naming that id, 'absent' only for that code ("error" or "Error"); any other answer is the reason it is neither.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 async function layerOf(client, url, id) {
@@ -101,7 +102,7 @@ function createViewContinuations(ports) {
   const { environmentFingerprint } = createPageOwnershipRecords({ url: taken.url, ...(taken.hash ? { hash: taken.hash } : {}) });
   const { unansweredCreateHalt, lostViewAnswer } = outcome.createPushOutcomeReaders({ url: taken.url });
 
-  // The record's scope for `def` in this build — or null when there is no workspace to keep one in (an SDK-only caller, which keeps the
+  // The record's scope for `def` in this build - or null when there is no workspace to keep one in (an SDK-only caller, which keeps the
   // plain stop of push-outcome.js and is promised nothing).
   function scopeOf(dir, env, app, solution, def) {
     if (!dir) return null;
@@ -176,7 +177,7 @@ function createViewContinuations(ports) {
       return state.state === 'synced' && !file ? { state: 'gone' } : state;
     };
 
-    // The push of an ordinary create: the kept create when a record is held, otherwise the SDK's own promise, unwrapped — a healthy
+    // The push of an ordinary create: the kept create when a record is held, otherwise the SDK's own promise, unwrapped - a healthy
     // push then costs no promise turn, so the build's writes keep the order its recordings hold. A failure is answered by lost() below.
     function push(def, send, what) {
       const at = what.type === 'view' ? states.get(def) : null;
@@ -221,7 +222,7 @@ function createViewContinuations(ports) {
         // Prepared FIRST, then compared: the prepared push refuses to send when the local copy changed after it was prepared
         // (PUSH_PREPARATION_STALE), so what the comparison saw is exactly what is sent.
         prep = await sdk.preparePush('view', id);
-        if (!isKeptDraft(await sdk.diffArtifact('view', id), prep, id, at.kept.draftSha256)) throw new Error('it is not the draft that run kept');
+        if (!isKeptDraft(await familiesOf(sdk).session.diffArtifact('view', id), prep, id, at.kept.draftSha256)) throw new Error('it is not the draft that run kept');
       } catch (error) {
         throw outcome.viewContinuationRefused(def.name, id, `the draft it kept at that ID is missing, changed or already sent (${error.message})`, error);
       }

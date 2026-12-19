@@ -1,5 +1,5 @@
 'use strict';
-// app.commandStates — the modern command buttons (appaction rows) of an app's tables, each with its row id, bar, scope, stored hidden /
+// app.commandStates - the modern command buttons (appaction rows) of an app's tables, each with its row id, bar, scope, stored hidden /
 // disabled state, and whether it is a candidate for a row-state edit with every reason when it is not:
 // { app, entity?, location?, optimisticConcurrency, tables, count, candidates, commands } (features/commands/command-list.js; the
 // vocabulary is contract/command-state-contract.js). Read-only: the reads go through the read-only command-state transport, built here
@@ -9,7 +9,7 @@
 // client; a hosted host binds its own. A host that binds none, or one without those methods, is refused CAPABILITY_UNAVAILABLE naming
 // the port before any read; the API root is parsed by the url service, which a host that has none is refused for by name. A failed or
 // incomplete read is the thrown error with its command-state code (OPERATION_FAILED, kept whole under full diagnostics, so the
-// command line prints the reader's own code and words) — never an empty listing.
+// command line prints the reader's own code and words) - never an empty listing.
 const { R } = require('../contract/result-schema.js');
 const { BARS } = require('../contract/command-state-contract.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { createCommandStateTransport } = lazyFunctions(() => require('../features/commands/command-state-transport.js'));

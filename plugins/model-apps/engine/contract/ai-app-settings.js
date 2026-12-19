@@ -3,8 +3,8 @@
 // how each value is spelled and judged, and how long a proof waits. scripts/host/ai-app-settings.js re-exports every name here and
 // adds the reads that need an environment.
 
-// The PER-APP setting each AI feature writes — mirrors the SDK's internal `APP_SETTING` map (in the
-// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs; not exported, so it is restated here).
+// The PER-APP setting each AI feature writes - mirrors the SDK's internal `APP_SETTING` map (in the
+// bundled scripts/vendor/cds-maker-sdk.core.cjs; not exported, so it is restated here).
 // These are deliberately DISTINCT from the org readiness gates in the SDK's `AI_GATE`: e.g. the
 // `nlSearch` org gate is the boolean `EnableNLGridSearch`, but the per-app setting is the numeric
 // `NLGridSearchSetting`. Verify must read the PER-APP setting, because that is what the build wrote
@@ -18,7 +18,7 @@ const AI_APP_SETTING = {
   // pretending "form fill" is one switch.
   //
   // Note `formFillSmartPaste` writes `FormPredictSmartPasteEnabledOnByDefault` per app while its ORG
-  // GATE is `FormPredictSmartPasteEnabled` — a different row, like nlSearch. Mirrors the SDK's
+  // GATE is `FormPredictSmartPasteEnabled` - a different row, like nlSearch. Mirrors the SDK's
   // `APP_SETTING`; the gate names live in the SDK's `AI_GATE`.
   formFill: 'FormFillBarUXEnabled',
   formFillSuggestions: 'FormPredictEnabled',
@@ -31,14 +31,14 @@ const AI_APP_SETTING = {
 
 // ON/OFF values are NOT uniform across these settings, and `1` is not universally "on".
 //
-// Each value is taken from the platform's own settings UI — the maker designer's tri-state dropdown
-// and the admin center's feature settings — which is the only first-party statement of what the
+// Each value is taken from the platform's own settings UI - the maker designer's tri-state dropdown
+// and the admin center's feature settings - which is the only first-party statement of what the
 // stored numbers mean:
-//   FormFillBarUXEnabled, NLGridSearchSetting, m365copilotmodelappenabled — and the rest of the
-//   form-fill family — use the shared tri-state dropdown: 0 = Default, 1 = Off, 2 = On.
+//   FormFillBarUXEnabled, NLGridSearchSetting, m365copilotmodelappenabled - and the rest of the
+//   form-fill family - use the shared tri-state dropdown: 0 = Default, 1 = Off, 2 = On.
 //   NLChartDataVisualizationSetting is ordered differently: 0 = Off, 1 = Auto, 2 = On, and its
 //   setting definition's default value is 1.
-// So the obvious `true -> '1'` writes Off for grid search and M365, and only Auto for charts —
+// So the obvious `true -> '1'` writes Off for grid search and M365, and only Auto for charts -
 // which is what every build wrote until AB#6714731, while `--verify` agreed, because it expected
 // the same wrong values. `platformDefault` is the value that defers to the platform; it is neither
 // on nor off, and it differs by setting.
@@ -56,15 +56,15 @@ const AI_SETTING_CODEC = {
 const AI_FEATURE_KEYS = new Set(Object.keys(AI_APP_SETTING));
 
 // Upper bound for a per-app AI feature setting value. MIRRORS the SDK's internal `MAX_SETTING_VALUE` (in the
-// bundled scripts/vendor/cds-maker-sdk.v2.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range — validating against the
+// bundled scripts/vendor/cds-maker-sdk.core.cjs, not exported), which THROWS an InvalidArgumentError outside this range - validating against the
 // same bound turns a mid-build abort into an up-front spec error naming the offending field.
 const AI_FEATURE_MAX_VALUE = 1000000;
 
 // What the build requests when a spec opts into `ai` without naming a feature. `m365` is not turned
 // on by default, because it surfaces the app inside M365 Copilot, which is a deliberate choice rather
 // than a sensible default. Nor is it forced off: it gets `0` (Default), the app-scope value every
-// default build has written. That is still an override — the app gets the platform's default, not
-// the environment's value — and an explicit `false` writes Off instead.
+// default build has written. That is still an override - the app gets the platform's default, not
+// the environment's value - and an explicit `false` writes Off instead.
 const DEFAULT_APP_FEATURES = { formFill: true, nlSearch: true, nlChart: true, m365: 0 };
 
 /**
@@ -73,13 +73,13 @@ const DEFAULT_APP_FEATURES = { formFill: true, nlSearch: true, nlChart: true, m3
  * The ONE predicate the build, the verifier and teardown must all use. `selectSummaryTables` does
  * NOT decide this: handed a spec with no `ai` block it reads `summaries` as `{}`, which means
  * "default auto", and returns every entity carrying a descriptive column. That is correct for what
- * it is — a candidate selector — but it is not an opt-in test, and treating it as one has now gone
+ * it is - a candidate selector - but it is not an opt-in test, and treating it as one has now gone
  * wrong twice in two different files:
  *   * teardown gated on `spec.ai.summaries` and planned NOTHING for a spec carrying only
  *     `ai.appFeatures`, so the row summary the build created blocked the table delete;
  *   * verify gated on nothing at all, so a spec with NO `ai` block failed with
  *     "ai.summaries requests a row summary for 'x'" for a summary nobody requested and the build
- *     never created — a false FAIL on the build's own exit code, for most specs.
+ *     never created - a false FAIL on the build's own exit code, for most specs.
  * Both were the same mistake in opposite directions. Asking here, once, is what stops a third.
  *
  * `null` is treated as opting out alongside `undefined`: it is what a JSON caller produces for
@@ -90,7 +90,7 @@ function specOptsIntoAi(spec) {
 }
 
 /**
- * The EXACT flag set the build writes for a spec — and therefore the exact set verify must
+ * The EXACT flag set the build writes for a spec - and therefore the exact set verify must
  * reconcile. Both callers MUST go through this; that equality is the whole point of the module.
  * Returns null when the spec opts out of `ai` entirely (no features are written, none are checked).
  */
@@ -112,7 +112,7 @@ function resolveAiFlags(spec) {
  * integer is used verbatim.
  *
  * `feature` is required. Without it a boolean falls back to the plain `'1'`/`'0'`, which is wrong for
- * every setting here — a verifier using that spelling reports a correctly-applied feature as missing.
+ * every setting here - a verifier using that spelling reports a correctly-applied feature as missing.
  */
 function featureWantValue(requested, feature) {
   if (typeof requested !== 'boolean') return String(requested).trim();
@@ -140,7 +140,7 @@ function encodeAiFlags(flags) {
  *
  * `skipped` means "no override appeared, and the feature's org gate reads off", and its reason tells
  * an admin to enable the feature "before this app can turn the feature on". The vendored SDK only
- * reaches for the gate when it thinks the request enables the feature — and it decides that with a
+ * reaches for the gate when it thinks the request enables the feature - and it decides that with a
  * codec that knows only the form-fill family, so any non-zero value counts. A correctly encoded Off
  * for grid search or M365 (`'1'`) therefore came back telling the admin to switch the feature ON.
  * A gate that governs turning a feature on cannot explain why a request that does not turn it on was
@@ -172,16 +172,16 @@ function rebucketNonEnablingSkips(result, encodedFlags) {
  * Move the outcomes the SDK reports `applied` but flags `pendingPublish` out of `applied`, into a `pendingPublish`
  * bucket of their own.
  *
- * The SDK proves an app-scope override where the write put it, and a write lands in the app's UNPUBLISHED layer — the
+ * The SDK proves an app-scope override where the write put it, and a write lands in the app's UNPUBLISHED layer - the
  * published `appsettings` projection cannot show it, which is why a feature on a freshly created app used to read back
  * `notPersisted` and be written again after a publish. It now reads the row where it is, and answers `applied` with
  * `pendingPublish: true`: saved, in force once the app is published. That is not "applied" for this build unless a
- * publish follows — nothing else publishes the app after the write, and `--verify` reads the published layer — so
+ * publish follows - nothing else publishes the app after the write, and `--verify` reads the published layer - so
  * counting it applied would let a build without `--publish` report rows that are not in force.
  *
  * The bucket is the plugin's own, so `applied` stays the one bucket that means "in force", and the build's generic
  * re-confirmation (every non-`applied` array in the result) takes it from here: it publishes the app and PROVES the
- * row — the row is already saved, so there is nothing to write again — or, when the build has already published the
+ * row - the row is already saved, so there is nothing to write again - or, when the build has already published the
  * app, only proves it. The same filing applies to the result of a write the re-confirmation re-issues, because a
  * publish that failed, or could not be confirmed, leaves that row in the unpublished layer too.
  *
@@ -205,15 +205,15 @@ function rebucketPendingPublish(result) {
  * Compare a stored setting value against a requested one.
  *
  * Deliberately NOT dependent on the setting's `dataType`. A Dataverse Boolean setting (dataType 2)
- * reports `'true'`/`'false'` rather than a number, so the two spellings must be reconciled — but
+ * reports `'true'`/`'false'` rather than a number, so the two spellings must be reconciled - but
  * branching on a dataType read makes the comparison depend on a SECOND request that can fail
  * independently, which silently turned a correctly-applied feature into a FAIL when that read
  * errored. Normalizing both sides unconditionally is a no-op for the numeric values these settings
  * actually store (live: the override rows hold '0'/'1'/'2'), while still accepting the boolean
- * spelling — so it is strictly safer and has no hidden dependency.
+ * spelling - so it is strictly safer and has no hidden dependency.
  *
  * Pass `feature` whenever it is known: a Boolean spelling then means that feature's own on/off
- * value. Without it, `'true'`/`'false'` fall back to `'1'`/`'0'` — which for every per-app AI setting
+ * value. Without it, `'true'`/`'false'` fall back to `'1'`/`'0'` - which for every per-app AI setting
  * would equate `'true'` with Off.
  */
 function sameSettingValue(a, b, feature) {
@@ -229,7 +229,7 @@ function sameSettingValue(a, b, feature) {
 
 // How long an app-scope override row is waited for after the call that should have put it in force (a write, or the
 // publish of the app). The row can lag briefly behind that call, and one read turns the lag into a false negative: it
-// reported a published row as NOT YET PUBLISHED in a run whose own `--verify` — which reads three times — passed. Only the
+// reported a published row as NOT YET PUBLISHED in a run whose own `--verify` - which reads three times - passed. Only the
 // ABSENT case is read again (see proveAppOverride), 500 ms apart. ONE budget for the build's proof after its publish
 // and for `--verify`, so the two cannot disagree about the same row for want of a second look.
 const AI_PROOF_BUDGET = Object.freeze({ attempts: 3, delayMs: 500 });
@@ -247,11 +247,11 @@ function proofBudget(opts = {}) {
  * Is a setting value "on" FOR THIS FEATURE?
  *
  * Values are stored as STRINGS ("0"/"1"/"2"/"true"/"false"), so plain JS truthiness is wrong twice
- * over — it calls "0" true and "false" true. Worse, the numeric meaning is not uniform: for most of
+ * over - it calls "0" true and "false" true. Worse, the numeric meaning is not uniform: for most of
  * these settings `1` means Off and `2` means On, and for `nlChart` `0` is Off and `1` is Auto, so a
  * "non-zero is on" rule reports a deliberately disabled feature as running. A setting's platform
  * default (Default, or Auto for charts) defers to the platform, which is genuinely UNKNOWN rather
- * than off — reporting it as off overstates what we know.
+ * than off - reporting it as off overstates what we know.
  *
  * `feature` is optional so existing callers keep the plain numeric convention; pass it whenever the
  * feature is known, which is every caller inside this plugin.

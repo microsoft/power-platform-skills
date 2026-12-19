@@ -1,6 +1,6 @@
 'use strict';
 // The owner of a teardown's apply on the engine route (teardown-model-app.js main): from the client's construction to the result
-// the command line emits. It ends the process's run — the entry's `emitResult` and the process it writes to — so it is host code;
+// the command line emits. It ends the process's run - the entry's `emitResult` and the process it writes to - so it is host code;
 // what it decides with (the end under the lease, an unclean end's result, the --clear-workspace step, the snapshot's words) is the
 // engine's: engine/teardown/apply-end.js, the module this part was cut from, body unchanged.
 
@@ -11,9 +11,9 @@ const { workspaceClear, keptSnapshot, said, leaseSettlement, unsettledResult } =
 // hands this owner the run's client alone; the SDK is made over that client and initialised inside the owner, so its first
 // request is already the run's. Under the lease every exit ends the run before the lease is let go (leaseSettlement); a teardown
 // that returns before the lease is ended by `own`. The SDK's throwaway folder is retired last, whatever happened (`finally`).
-// The run's FIRST failure is the primary — a step's result, or what was thrown, kept by presence — and is what is emitted; every
+// The run's FIRST failure is the primary - a step's result, or what was thrown, kept by presence - and is what is emitted; every
 // later failure (a step of the end, the folder) is written beside it, never in its place, and fails the run (exit 1).
-// `parts`: the entry's collaborators — openTeardownApply, sdkOver(client, keep), runTeardownApp, clearParts, emitResult,
+// `parts`: the entry's collaborators - openTeardownApply, sdkOver(client, keep), runTeardownApp, clearParts, emitResult,
 // makeWritesBlocking and the process (`proc`) it writes to.
 async function applyOnEngine({ env, spec, opts, managed, flags, workspaceDir, host }, parts) {
   const { openTeardownApply, sdkOver, runTeardownApp, clearParts, emitResult, makeWritesBlocking, proc } = parts;
@@ -54,7 +54,7 @@ async function applyOnEngine({ env, spec, opts, managed, flags, workspaceDir, ho
     }
   }
   makeWritesBlocking(proc.stdout, proc.stderr);
-  for (const s of secondary) proc.stderr.write(`⚠ ${s.what}: ${said(s.error)}\n`);
+  for (const s of secondary) proc.stderr.write(`\u26a0 ${s.what}: ${said(s.error)}\n`);
   if (primary !== null) return emitResult(false, primary.error);
   const late = secondary.find((s) => s.late);
   if (late) return emitResult(false, failedWith(r, said(late.error)));

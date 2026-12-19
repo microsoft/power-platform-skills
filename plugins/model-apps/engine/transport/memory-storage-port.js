@@ -1,5 +1,5 @@
 'use strict';
-// A `storage` port (engine/ports/storage.js) held in memory: what a host with no file system — a browser, a worker, a test —
+// A `storage` port (engine/ports/storage.js) held in memory: what a host with no file system - a browser, a worker, a test -
 // can hand the engine for its SDK workspaces. 'apply' is ONE workspace kept for the port's life (the persistent workspace a
 // provision reads back on its next run); every other purpose ('preview', 'isolated-read', 'scratch') is a fresh bounded
 // support/memory-storage.js workspace per open, dropped at release.

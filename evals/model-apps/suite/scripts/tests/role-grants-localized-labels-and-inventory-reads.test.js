@@ -11,9 +11,8 @@ const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = req
 const { validateProvisionInput } = require('../../../../../plugins/model-apps/engine/features/tables/provision-input.js');
 const { phaseInputs } = (() => { const m = require('../../../../../plugins/model-apps/engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
-const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
+const { subgridLabel, viewDef } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
 const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 
@@ -51,26 +50,16 @@ test('a roleGrant-only change is VISIBLE to the changed-only phase diff', async 
 
 // --- the role identity guard could be bypassed -----------------------------------------
 
-const roleRow = (over = {}) => ({ roleid: '33333333-3333-3333-3333-333333333333', name: 'Shared', ismanaged: false, ...over });
-
-function securitySdk(over = {}) {
-  const calls = { addEntityPrivilegesToRole: [] };
-  return {
-    calls,
-    queryRecords: async (entity) => {
-      if (entity === 'businessunit') return [{ businessunitid: '44444444-4444-4444-4444-444444444444' }];
-      if (entity === 'role') return [roleRow()];
-      return [];
-    },
-    createPersonaRole: async (spec) => ({ roleId: '33333333-3333-3333-3333-333333333333', name: spec.name, reused: false, appliedPrivileges: [] }),
-    addEntityPrivilegesToRole: async (roleId, privileges) => { calls.addEntityPrivilegesToRole.push({ roleId, privileges }); return []; },
-    addSolutionComponent: async () => ({}),
-    associateRecords: async () => ({}),
-    disassociateRecords: async () => ({}),
-    ...over,
-  };
+// The security phase grants privileges, so these run the route a maker's apply takes (helpers/direct-writer-route.js): the real SDK over
+// the fake environment, admitted first. Admission resolves every role a grant names before anything is sent, so the guards below stop the
+// apply there: no write of any kind, not only no grant.
+const ROLE = '33333333-3333-3333-3333-333333333333';
+const SDK_ROLE_MARK = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
+async function securityApply(spec, roles) {
+  const route = directWriterRoute();
+  for (const role of roles) route.org.seedRow('roles', { description: null, _businessunitid_value: route.org.IDS.businessUnit, ismanaged: false, _createdby_value: route.org.IDS.user, _modifiedby_value: route.org.IDS.user, ...role });
+  return route.apply(spec, { phases: ['solution', 'data-model', 'security'] });
 }
-const applySecurity = (spec, sdk) => runSdkBuild(spec, { sdk, provisionSdk: sdk, apply: true, phases: ['security'] });
 
 test('a roleGrant pinned by roleId at a PERSONA role halts on the resolved id', async () => {
   // The static check compares NAMES, and a persona role does not exist at lint time, so a pinned id
@@ -79,15 +68,13 @@ test('a roleGrant pinned by roleId at a PERSONA role halts on the resolved id', 
   // the two leaves the access removed.
   const s = base();
   s.personas = [{ persona: 'Shared', jobs: [{ name: 'j', privileges: [{ entity: 'contoso_order', access: ['read'] }] }] }];
-  s.roleGrants = [{ roleId: '33333333-3333-3333-3333-333333333333', privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] }];
+  s.roleGrants = [{ roleId: ROLE, privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] }];
   assert.strictEqual(validateAppSpec(s, { profile: 'plan' }).ok, true, 'a static check cannot see this — the apply path must');
-  const sdk = securitySdk();
-  await assert.rejects(() => applySecurity(s, sdk), (err) => {
-    assert.strictEqual(err.code, 'role-grant-persona-overlap');
-    assert.match(err.message, /also persona "Shared"/);
-    return true;
-  });
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 0, 'nothing may be granted once the overlap is known');
+  const run = await securityApply(s, [{ roleid: ROLE, name: 'Shared', description: SDK_ROLE_MARK }]);
+  assert.ok(run.refusal, 'the overlap is known before anything is sent');
+  assert.strictEqual(run.refusal.code, 'role-grant-persona-overlap');
+  assert.match(run.refusal.message, /also persona "Shared"/);
+  assert.deepStrictEqual(writesOf(run.sent), [], 'nothing may be sent once the overlap is known');
 });
 
 test('a NAME and a roleId aliasing ONE role halt on the resolved id', async () => {
@@ -97,20 +84,17 @@ test('a NAME and a roleId aliasing ONE role halt on the resolved id', async () =
   const s = base();
   s.roleGrants = [
     { role: 'Shared', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'user' }] },
-    { roleId: '33333333-3333-3333-3333-333333333333', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] },
+    { roleId: ROLE, privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] },
   ];
   assert.strictEqual(validateAppSpec(s, { profile: 'plan' }).ok, true);
-  const aliasSdk = securitySdk();
-  await assert.rejects(() => applySecurity(s, aliasSdk), (err) => {
-    assert.strictEqual(err.code, 'role-grant-duplicate-target');
-    assert.match(err.message, /already targets/);
-    return true;
-  });
-  // And NOTHING was granted. The guards run in a resolve-and-check pass over EVERY grant before the
-  // first apply: interleaved, the first entry was written and only the second halted, leaving one
+  const run = await securityApply(s, [{ roleid: ROLE, name: 'Shared' }]);
+  assert.ok(run.refusal, 'the alias is known before anything is sent');
+  assert.strictEqual(run.refusal.code, 'role-grant-duplicate-target');
+  assert.match(run.refusal.message, /already targets/);
+  // And NOTHING was sent. The guards run in a resolve-and-check pass over EVERY grant before the
+  // first write: interleaved, the first entry was written and only the second halted, leaving one
   // role changed and one not with nothing in the output saying which.
-  assert.strictEqual(aliasSdk.calls.addEntityPrivilegesToRole.length, 0,
-    `no grant may be applied once any later one is known to be invalid; got ${JSON.stringify(aliasSdk.calls.addEntityPrivilegesToRole)}`);
+  assert.deepStrictEqual(writesOf(run.sent), [], 'no write may be sent once any grant is known to be invalid');
 });
 
 test('a VALID grant preceding an invalid one is not applied either', async () => {
@@ -122,13 +106,12 @@ test('a VALID grant preceding an invalid one is not applied either', async () =>
   s.roleGrants = [
     { role: 'Other', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] },
     { role: 'Shared', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'user' }] },
-    { roleId: '33333333-3333-3333-3333-333333333333', privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] },
+    { roleId: ROLE, privileges: [{ entity: 'contoso_order', access: ['write'], scope: 'organization' }] },
   ];
   assert.strictEqual(validateAppSpec(s, { profile: 'plan' }).ok, true);
-  const sdk = securitySdk();
-  await assert.rejects(() => applySecurity(s, sdk), (err) => err.code === 'role-grant-duplicate-target');
-  assert.strictEqual(sdk.calls.addEntityPrivilegesToRole.length, 0,
-    `the leading VALID grant must not have been applied; got ${JSON.stringify(sdk.calls.addEntityPrivilegesToRole)}`);
+  const run = await securityApply(s, [{ roleid: ROLE, name: 'Shared' }, { roleid: '55555555-5555-5555-5555-555555555555', name: 'Other' }]);
+  assert.ok(run.refusal && run.refusal.code === 'role-grant-duplicate-target', String(run.error || (run.refusal && run.refusal.code)));
+  assert.deepStrictEqual(writesOf(run.sent), [], 'the leading VALID grant must not have been applied, nor anything else sent');
 });
 
 test('two same-named roles in DIFFERENT business units are allowed', async () => {

@@ -1,0 +1,5152 @@
+{
+ "undefined at the top": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "undefined is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "undefined in an object": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "undefined is not plain data at b",
+   "path": "[\"b\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "undefined in a list": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "undefined is not plain data at 1",
+   "path": "[1]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a function": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "function is not plain data at f",
+   "path": "[\"f\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a symbol": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "symbol is not plain data at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a BigInt value": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "bigint is not plain data at n",
+   "path": "[\"n\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "an accessor, never run": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an accessor property is not plain data at b",
+   "path": "[\"b\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "an accessor index, never run": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an accessor property is not plain data at 1",
+   "path": "[1]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a non-enumerable property": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a non-enumerable property is not plain data at hidden",
+   "path": "[\"hidden\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a symbol key": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a symbol key is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a hole": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an array with a hole or an extra property is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a list with another property": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an array with a hole or an extra property is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a sparse list read as an object": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an array with a hole or an extra property is not plain data at rows",
+   "path": "[\"rows\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "an Array subclass": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an Array subclass is not plain data at rows",
+   "path": "[\"rows\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a list whose prototype is another list": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an Array subclass is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a custom prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a look-alike Object.prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a class instance": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "no prototype under nullPrototype: false": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object with no prototype cannot be proven to be of this realm, so it is not plain data here at a",
+   "path": "[\"a\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "another realm under ownRealm": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a value of another realm (or no plain object of this one) is not plain data here at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "another realm's list under ownRealm": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a value of another realm (or no plain object of this one) is not plain data here at rows",
+   "path": "[\"rows\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Date": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Date made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Date is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": []
+ },
+ "a Date with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Date is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Map": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Map made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Map is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 15,
+  "log": []
+ },
+ "a Map with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Map is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 2,
+  "log": []
+ },
+ "a Set": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Set made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Set is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 16,
+  "log": []
+ },
+ "a Set with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Set is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 3,
+  "log": []
+ },
+ "a RegExp": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a RegExp made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a RegExp is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a RegExp with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a RegExp is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a WeakMap": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a WeakMap made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a WeakMap is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 17,
+  "log": []
+ },
+ "a WeakMap with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a WeakMap is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 4,
+  "log": []
+ },
+ "a WeakSet": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a WeakSet made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a WeakSet is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 18,
+  "log": []
+ },
+ "a WeakSet with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a WeakSet is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 5,
+  "log": []
+ },
+ "a Number": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Number made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed number is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 19,
+  "log": []
+ },
+ "a Number with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed number is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 6,
+  "log": []
+ },
+ "a String": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a String made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed string is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 20,
+  "log": []
+ },
+ "a String with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed string is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 7,
+  "log": []
+ },
+ "a Boolean": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Boolean made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed boolean is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 21,
+  "log": []
+ },
+ "a Boolean with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed boolean is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 8,
+  "log": []
+ },
+ "a Symbol": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Symbol made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed symbol is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 22,
+  "log": []
+ },
+ "a Symbol with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed symbol is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 9,
+  "log": []
+ },
+ "a BigInt": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a BigInt made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed bigint is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 23,
+  "log": []
+ },
+ "a BigInt with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a boxed bigint is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 10,
+  "log": []
+ },
+ "a ArrayBuffer": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a ArrayBuffer made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an ArrayBuffer is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 24,
+  "log": []
+ },
+ "a ArrayBuffer with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an ArrayBuffer is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 11,
+  "log": []
+ },
+ "a DataView": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a DataView made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a DataView is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 25,
+  "log": []
+ },
+ "a DataView with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a DataView is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 12,
+  "log": []
+ },
+ "a Uint16Array": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Uint16Array made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a typed array is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "a Uint16Array with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a typed array is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "a Error": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an object that is not a plain object is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Error made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an Error is not plain data, whatever its prototype at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": []
+ },
+ "a Error with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an Error is not plain data, whatever its prototype at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a arguments": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a symbol key is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a arguments made to look plain": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a symbol key is not plain data at v",
+   "path": "[\"v\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a arguments with no prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a symbol key is not plain data at 0",
+   "path": "[0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "a Proxy of a Map made to look plain (no slot to find)": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "v",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": []
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)"
+  ]
+ },
+ "a spoofed brand: constructor and tag as own data": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "constructor",
+     "ecw",
+     "Map"
+    ],
+    [
+     "size",
+     "ecw",
+     1
+    ],
+    [
+     "toString",
+     "ecw",
+     "x"
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "detached bytes": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_DETACHED_BYTES",
+   "message": "the value to copy is a view of a detached buffer, or past the end of a resized one"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 15,
+  "log": []
+ },
+ "bytes under bytes: false": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "bytes are not accepted here at bytes",
+   "path": "[\"bytes\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "another realm's bytes under ownRealm": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "bytes of another realm are not plain data here at bytes",
+   "path": "[\"bytes\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "invalid option: maxDepth 0": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxDepth must be a whole number from 1 to 100000"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxDepth 1.5": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxDepth must be a whole number from 1 to 100000"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxDepth over the limit": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxDepth must be a whole number from 1 to 100000"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxDepth as text": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxDepth must be a whole number from 1 to 100000"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxNodes 0": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxNodes must be a whole number of at least 1"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxNodes -1": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxNodes must be a whole number of at least 1"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxNodes 1.5": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxNodes must be a whole number of at least 1"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: maxNodes NaN": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "maxNodes must be a whole number of at least 1"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: bytes as text": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "bytes must be a Boolean"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: freeze 1": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "freeze must be a Boolean"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: ownRealm null": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "ownRealm must be a Boolean"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: nullPrototype 0": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "nullPrototype must be a Boolean"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: adopt as text": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "adopt must be a Boolean"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: adopt without freeze": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "adopt needs freeze: true and bytes: false"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: adopt with bytes": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "adopt needs freeze: true and bytes: false"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: unread not a function": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "unread must be a function"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "invalid option: made not a WeakSet": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "made must be a WeakSet"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 2,
+  "log": []
+ },
+ "invalid option: parsed not a WeakSet": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "parsed must be a WeakSet"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 2,
+  "log": []
+ },
+ "invalid option: parsed as an own accessor, never run": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_BAD_OPTION",
+   "message": "parsed must be a WeakSet"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "an inherited parsed names nothing": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "inherited": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     1
+    ]
+   ]
+  },
+  "inputs": {
+   "inherited": []
+  },
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "numbers JSON would change": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "number": "-0"
+     }
+    ],
+    [
+     "1",
+     "ecw",
+     {
+      "number": "NaN"
+     }
+    ],
+    [
+     "2",
+     "ecw",
+     {
+      "number": "Infinity"
+     }
+    ],
+    [
+     "3",
+     "ecw",
+     {
+      "number": "-Infinity"
+     }
+    ],
+    [
+     "4",
+     "ecw",
+     1e+308
+    ],
+    [
+     "5",
+     "ecw",
+     9007199254740992
+    ],
+    [
+     "6",
+     "ecw",
+     5e-324
+    ],
+    [
+     "7",
+     "ecw",
+     0
+    ],
+    [
+     "length",
+     "--w",
+     8
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "reserved keys, defined never assigned": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "__proto__",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "constructor",
+     "ecw",
+     1
+    ],
+    [
+     "toString",
+     "ecw",
+     2
+    ],
+    [
+     "hasOwnProperty",
+     "ecw",
+     3
+    ],
+    [
+     "",
+     "ecw",
+     4
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "a duplicate JSON key keeps its last value": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     3
+    ],
+    [
+     "b",
+     "ecw",
+     2
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "key order": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "1",
+     "ecw",
+     1
+    ],
+    [
+     "2",
+     "ecw",
+     1
+    ],
+    [
+     "b",
+     "ecw",
+     1
+    ],
+    [
+     "a",
+     "ecw",
+     1
+    ],
+    [
+     "-1",
+     "ecw",
+     1
+    ],
+    [
+     "01",
+     "ecw",
+     1
+    ],
+    [
+     "4294967295",
+     "ecw",
+     1
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "no prototype, kept": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "table",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "null",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "constructor",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "aliases become independent copies": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "x",
+        "ecw",
+        1
+       ],
+       [
+        "list",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     "b",
+     "ecw",
+     {
+      "id": 3,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "x",
+        "ecw",
+        1
+       ],
+       [
+        "list",
+        "ecw",
+        {
+         "id": 4,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "ecw",
+     {
+      "id": 5,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 6,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "x",
+           "ecw",
+           1
+          ],
+          [
+           "list",
+           "ecw",
+           {
+            "id": 7,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              1
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 8,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "x",
+           "ecw",
+           1
+          ],
+          [
+           "list",
+           "ecw",
+           {
+            "id": 9,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              1
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "afterMutation": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "x",
+        "ecw",
+        1
+       ],
+       [
+        "list",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     "b",
+     "ecw",
+     {
+      "id": 3,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "x",
+        "ecw",
+        1
+       ],
+       [
+        "list",
+        "ecw",
+        {
+         "id": 4,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "ecw",
+     {
+      "id": 5,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 6,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "x",
+           "ecw",
+           1
+          ],
+          [
+           "list",
+           "ecw",
+           {
+            "id": 7,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              1
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 8,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "x",
+           "ecw",
+           1
+          ],
+          [
+           "list",
+           "ecw",
+           {
+            "id": 9,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              1
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 65,
+  "log": []
+ },
+ "another realm's plain data, copied": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        1
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "ecw",
+           null
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "ecw",
+     "d"
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "viewed bytes": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "view",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       3,
+       4,
+       5
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 3,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    ],
+    [
+     "again",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       3,
+       4,
+       5
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 3,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    ]
+   ]
+  },
+  "afterMutation": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "view",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       3,
+       4,
+       5
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 3,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    ],
+    [
+     "again",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       3,
+       4,
+       5
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 3,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "a Buffer": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       97,
+       98,
+       99
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 3,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     1
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "another realm's bytes": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "bytes",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       4,
+       5
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 2,
+      "inputBuffer": false,
+      "keys": [
+       "0",
+       "1"
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "bytes at the top": {
+  "result": {
+   "id": 0,
+   "proto": "Uint8Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "bytes": [
+    9
+   ],
+   "byteOffset": 0,
+   "bufferBytes": 1,
+   "inputBuffer": false,
+   "keys": [
+    "0"
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "freeze": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": true,
+         "extensible": false,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "e--",
+           1
+          ],
+          [
+           "1",
+           "e--",
+           {
+            "id": 3,
+            "proto": "Object.prototype",
+            "frozen": true,
+            "extensible": false,
+            "array": false,
+            "keys": [
+             [
+              "c",
+              "e--",
+              2
+             ]
+            ]
+           }
+          ],
+          [
+           "length",
+           "---",
+           2
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     "d",
+     "e--",
+     {
+      "id": 4,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "bytes": [
+       1
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 1,
+      "inputBuffer": false,
+      "keys": [
+       "0"
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 39,
+  "log": []
+ },
+ "adopt: frozen in place": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "input": "input",
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "input": "inner",
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": true,
+         "extensible": false,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "e--",
+           1
+          ],
+          [
+           "length",
+           "---",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "adopt: a hole is still refused": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an array hole is not plain data at a/1",
+   "path": "[\"a\",1]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "adopt with made": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "made": true,
+   "input": "input",
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "input": "inner",
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "e--",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "input": "list",
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "e--",
+        {
+         "id": 3,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "made": false,
+         "input": "row",
+         "array": false,
+         "keys": []
+        }
+       ],
+       [
+        "length",
+        "---",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "made": [
+    "inner",
+    "list",
+    "input"
+   ]
+  },
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "made: a frozen copy's top and members are recorded": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "made": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "e--",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "e--",
+        {
+         "id": 3,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "made": false,
+         "array": false,
+         "keys": []
+        }
+       ],
+       [
+        "length",
+        "---",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "d",
+     "e--",
+     {
+      "id": 4,
+      "proto": "Uint8Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "made": false,
+      "bytes": [
+       0
+      ],
+      "byteOffset": 0,
+      "bufferBytes": 1,
+      "inputBuffer": false,
+      "keys": [
+       "0"
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "made": []
+  },
+  "unread": 0,
+  "thrown": 39,
+  "log": []
+ },
+ "made: a copy of what was made skips the probes": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "made": false,
+   "array": false,
+   "keys": [
+    [
+     "b",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "made": false,
+      "array": false,
+      "keys": [
+       [
+        "c",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "made": [
+    "first.a"
+   ]
+  },
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "made: a value not in the set is probed": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "made": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "made": false,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "made": []
+  },
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "parsed: marked objects skip the probes, one by one": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Map is not plain data, whatever its prototype at rows/2",
+   "path": "[\"rows\",2]"
+  },
+  "inputs": {
+   "parsed": [
+    "rows[0]"
+   ]
+  },
+  "unread": 0,
+  "thrown": 2,
+  "log": []
+ },
+ "parsed: a member put in after the parse is probed": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Date is not plain data, whatever its prototype at a",
+   "path": "[\"a\"]"
+  },
+  "inputs": {
+   "parsed": []
+  },
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "parsed: an inherited tag still refuses a parsed object": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Date is not plain data, whatever its prototype at the top",
+   "path": "[]"
+  },
+  "inputs": {
+   "parsed": []
+  },
+  "unread": 0,
+  "thrown": 1,
+  "log": [
+   "get tag"
+  ]
+ },
+ "a Proxy object, every trap in order": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "outer",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        1
+       ],
+       [
+        "b",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           2
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ],
+       [
+        "c",
+        "ecw",
+        {
+         "id": 3,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "d",
+           "ecw",
+           3
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 39,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "P.getOwnPropertyDescriptor(b)",
+   "P.getOwnPropertyDescriptor(c)"
+  ]
+ },
+ "a Proxy list, every trap in order": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     1
+    ],
+    [
+     "1",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "2",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        3
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     3
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": [
+   "L.getPrototypeOf",
+   "L.ownKeys",
+   "L.get(length)",
+   "L.getOwnPropertyDescriptor(0)",
+   "L.getOwnPropertyDescriptor(0)",
+   "L.getOwnPropertyDescriptor(1)",
+   "L.getOwnPropertyDescriptor(1)",
+   "L.getOwnPropertyDescriptor(2)",
+   "L.getOwnPropertyDescriptor(2)"
+  ]
+ },
+ "a Proxy under the read bound": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "1",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        1
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     2
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "L.getPrototypeOf",
+   "L.ownKeys",
+   "L.get(length)",
+   "L.getOwnPropertyDescriptor(0)",
+   "L.getOwnPropertyDescriptor(0)"
+  ]
+ },
+ "a getPrototypeOf trap that throws, told to unread": {
+  "error": {
+   "ctor": "Error",
+   "input": "getPrototypeOf failed",
+   "message": "getPrototypeOf failed"
+  },
+  "inputs": {},
+  "unread": 1,
+  "thrown": 15,
+  "log": [
+   "P.getPrototypeOf",
+   "unread"
+  ]
+ },
+ "a getPrototypeOf trap that throws": {
+  "error": {
+   "ctor": "Error",
+   "input": "getPrototypeOf failed",
+   "message": "getPrototypeOf failed"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "P.getPrototypeOf"
+  ]
+ },
+ "a ownKeys trap that throws, told to unread": {
+  "error": {
+   "ctor": "Error",
+   "input": "ownKeys failed",
+   "message": "ownKeys failed"
+  },
+  "inputs": {},
+  "unread": 1,
+  "thrown": 15,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "unread"
+  ]
+ },
+ "a ownKeys trap that throws": {
+  "error": {
+   "ctor": "Error",
+   "input": "ownKeys failed",
+   "message": "ownKeys failed"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys"
+  ]
+ },
+ "a getOwnPropertyDescriptor trap that throws, told to unread": {
+  "error": {
+   "ctor": "Error",
+   "input": "getOwnPropertyDescriptor failed",
+   "message": "getOwnPropertyDescriptor failed"
+  },
+  "inputs": {},
+  "unread": 1,
+  "thrown": 28,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "unread"
+  ]
+ },
+ "a getOwnPropertyDescriptor trap that throws": {
+  "error": {
+   "ctor": "Error",
+   "input": "getOwnPropertyDescriptor failed",
+   "message": "getOwnPropertyDescriptor failed"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)"
+  ]
+ },
+ "a get trap that throws, told to unread": {
+  "error": {
+   "ctor": "Error",
+   "input": "get failed",
+   "message": "get failed"
+  },
+  "inputs": {},
+  "unread": 1,
+  "thrown": 15,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(length)",
+   "unread"
+  ]
+ },
+ "a get trap that throws": {
+  "error": {
+   "ctor": "Error",
+   "input": "get failed",
+   "message": "get failed"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(length)"
+  ]
+ },
+ "a trap that throws on its second call": {
+  "error": {
+   "ctor": "Error",
+   "input": "second",
+   "message": "second"
+  },
+  "inputs": {},
+  "unread": 1,
+  "thrown": 15,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "P.getOwnPropertyDescriptor(b)",
+   "unread"
+  ]
+ },
+ "a Proxy whose keys change": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "p",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)"
+  ]
+ },
+ "a Proxy answering a key it does not have": {
+  "error": {
+   "ctor": "TypeError",
+   "input": false
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "P.getOwnPropertyDescriptor(ghost)"
+  ]
+ },
+ "a Proxy answering an accessor": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an accessor property is not plain data at p/a",
+   "path": "[\"p\",\"a\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)"
+  ]
+ },
+ "a Proxy hiding its prototype": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "p",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": []
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)"
+  ]
+ },
+ "a Proxy of a list claiming another length": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "an array with a hole or an extra property is not plain data at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": [
+   "L.getPrototypeOf",
+   "L.ownKeys",
+   "L.get(length)"
+  ]
+ },
+ "a revoked Proxy": {
+  "error": {
+   "ctor": "TypeError",
+   "input": false
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "a Proxy met twice: two copies, read twice": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "x",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "a",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "y",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 3,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "a",
+           "ecw",
+           1
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 39,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)"
+  ]
+ },
+ "a cycle through a Proxy": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_CYCLE",
+   "message": "the value contains itself at p/self",
+   "path": "[\"p\",\"self\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "P.get(@Symbol.toStringTag)",
+   "P.getOwnPropertyDescriptor(a)",
+   "P.getOwnPropertyDescriptor(self)"
+  ]
+ },
+ "a cycle": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_CYCLE",
+   "message": "the value contains itself at b/c/0",
+   "path": "[\"b\",\"c\",0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 27,
+  "log": []
+ },
+ "a value met twice is no cycle": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        1
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "1",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 3,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 4,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "leaf",
+           "ecw",
+           {
+            "id": 5,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              1
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     2
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "Object.prototype.value planted": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     1
+    ],
+    [
+     "b",
+     "ecw",
+     "planted"
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 13,
+  "log": []
+ },
+ "Object.prototype.enumerable planted": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a non-enumerable property is not plain data at hidden",
+   "path": "[\"hidden\"]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "Object.prototype.get planted: no key can be defined": {
+  "error": {
+   "ctor": "TypeError",
+   "input": false
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "Object.prototype.set as a getter that sees each descriptor": {
+  "error": {
+   "ctor": "TypeError",
+   "input": false
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "set read on object{value,enumerable,writable,configurable}"
+  ]
+ },
+ "Object.prototype.writable planted false": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "an inherited tag of Date on Object.prototype": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_NOT_PLAIN_DATA",
+   "message": "a Date is not plain data, whatever its prototype at the top",
+   "path": "[]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "get tag"
+  ]
+ },
+ "Array.prototype index accessors": {
+  "error": {
+   "ctor": "TypeError",
+   "input": false
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": [
+   "set Array.prototype[0] object{source,copy,keys,isArray,next}",
+   "get Array.prototype[0]"
+  ]
+ },
+ "Array.prototype iterator replaced": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "iterate 5",
+   "iterate 2",
+   "iterate 2",
+   "iterate 2",
+   "iterate 13",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 13",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3",
+   "iterate 3"
+  ]
+ },
+ "Array.prototype.some replaced": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "some(fn)",
+   "some(fn)"
+  ]
+ },
+ "Array.prototype push and pop replaced": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        1
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "ecw",
+           2
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": [
+   "push(object{source:obj,copy:obj,keys:obj,isArray:false,next:0})",
+   "push(\"a\")",
+   "push(object{source:obj,copy:obj,keys:2,isArray:true,next:0})",
+   "push(0)",
+   "pop()",
+   "push(1)",
+   "push(object{source:obj,copy:obj,keys:obj,isArray:false,next:0})",
+   "push(\"b\")",
+   "pop()",
+   "pop()",
+   "pop()",
+   "pop()",
+   "pop()",
+   "pop()"
+  ]
+ },
+ "WeakSet methods replaced": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "parsed": false,
+   "made": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "parsed": false,
+      "made": true,
+      "array": false,
+      "keys": [
+       [
+        "b",
+        "e--",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "parsed": [],
+   "made": []
+  },
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "the globals the copy calls, replaced": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "made": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "e--",
+        1
+       ],
+       [
+        "1",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "made": false,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "e--",
+           null
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "---",
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "c",
+     "e--",
+     {
+      "id": 3,
+      "proto": "null",
+      "frozen": true,
+      "extensible": false,
+      "made": true,
+      "array": false,
+      "keys": []
+     }
+    ]
+   ]
+  },
+  "inputs": {
+   "made": []
+  },
+  "unread": 0,
+  "thrown": 39,
+  "log": [
+   "gOPD(object{freeze:true,made:obj}, \"parsed\")",
+   "getPrototypeOf(object{a:obj,c:obj})",
+   "isArray(object{a:obj,c:obj})",
+   "ownKeys(object{a:obj,c:obj})",
+   "gOPD(object{a:obj,c:obj}, \"a\")",
+   "getPrototypeOf(array{0:1,1:obj,length:2})",
+   "isArray(array{0:1,1:obj,length:2})",
+   "ownKeys(array{0:1,1:obj,length:2})",
+   "defineProperty(object{}, \"a\", object{value:obj,enumerable:true,writable:true,configurable:true})",
+   "hasOwn(array{0:1,1:obj,length:2}, 0)",
+   "gOPD(array{0:1,1:obj,length:2}, \"0\")",
+   "hasOwn(array{0:1,1:obj,length:2}, 1)",
+   "gOPD(array{0:1,1:obj,length:2}, \"1\")",
+   "getPrototypeOf(object{b:null})",
+   "isArray(object{b:null})",
+   "ownKeys(object{b:null})",
+   "gOPD(object{b:null}, \"b\")",
+   "defineProperty(object{}, \"b\", object{value:null,enumerable:true,writable:true,configurable:true})",
+   "freeze(object{b:null})",
+   "freeze(array{0:1,1:obj,length:2})",
+   "gOPD(object{a:obj,c:obj}, \"c\")",
+   "getPrototypeOf(object{})",
+   "isArray(object{})",
+   "ownKeys(object{})",
+   "create(null)",
+   "defineProperty(object{a:obj}, \"c\", object{value:obj,enumerable:true,writable:true,configurable:true})",
+   "freeze(object{})",
+   "freeze(object{a:obj,c:obj})",
+   "isArray(object{a:obj,c:obj})",
+   "keys(object{a:obj,c:obj})"
+  ]
+ },
+ "depth 999 under the read bound": {
+  "result": {
+   "nodes": 999,
+   "depth": 999,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "5b2e52726aa4dc1f"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 1000 under the read bound": {
+  "result": {
+   "nodes": 1000,
+   "depth": 1000,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "feb26dd33c7907f2"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 1001 under the read bound": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_DEEP",
+   "message": {
+    "length": 2046,
+    "sha256": "5287558ab19ffdfb"
+   },
+   "path": {
+    "length": 2001,
+    "sha256": "33e361f4dd1c58fc"
+   }
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 63 under the default bound": {
+  "result": {
+   "nodes": 63,
+   "depth": 63,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "4a64e480c054529c"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 64 under the default bound": {
+  "result": {
+   "nodes": 64,
+   "depth": 64,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "14cd3bab87b1c3ea"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 65 under the default bound": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_DEEP",
+   "message": "objects and arrays nest more than 64 deep at 0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0",
+   "path": "[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 2 under maxDepth 3": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "length",
+        "--w",
+        0
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     1
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "depth 3 under maxDepth 3": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "length",
+           "--w",
+           0
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     1
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "depth 4 under maxDepth 3": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_DEEP",
+   "message": "objects and arrays nest more than 3 deep at 0/0/0",
+   "path": "[0,0,0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "depth 5000 under maxNodes alone": {
+  "result": {
+   "nodes": 5000,
+   "depth": 5000,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "769edf7aeaad7455"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "depth 5000 over maxNodes alone": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_LARGE",
+   "message": {
+    "length": 10038,
+    "sha256": "94c75031407ef2d0"
+   },
+   "path": {
+    "length": 9999,
+    "sha256": "c3f927ed1687ddae"
+   }
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "maxNodes 3: three values": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     1
+    ],
+    [
+     "1",
+     "ecw",
+     2
+    ],
+    [
+     "length",
+     "--w",
+     2
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "maxNodes 3: four values": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_LARGE",
+   "message": "the value holds more than 3 values at 1/0",
+   "path": "[1,0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "9999 values under maxNodes 10000": {
+  "result": {
+   "nodes": 9999,
+   "depth": 2,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "94b6bd2a47085b0a"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "10000 values under maxNodes 10000": {
+  "result": {
+   "nodes": 10000,
+   "depth": 2,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "03363e47fd815390"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "10001 values under maxNodes 10000": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_LARGE",
+   "message": "the value holds more than 10000 values at 9999",
+   "path": "[9999]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "4999999 values under the read bound": {
+  "result": {
+   "nodes": 4999999,
+   "depth": 2,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "76912a2242e84556"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "5000000 values under the read bound": {
+  "result": {
+   "nodes": 5000000,
+   "depth": 2,
+   "frozen": false,
+   "proto": "Array.prototype",
+   "digest": "deefd74eaf814858"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "5000001 values under the read bound": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_LARGE",
+   "message": "the value holds more than 5000000 values at 4999999",
+   "path": "[4999999]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "the read session's options bound": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": true,
+      "extensible": false,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "e--",
+        1
+       ],
+       [
+        "1",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "e--",
+           "c"
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "---",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "the read session's options bound: too deep": {
+  "error": {
+   "ctor": "Error",
+   "input": false,
+   "code": "SUPPORT_TOO_DEEP",
+   "message": "objects and arrays nest more than 8 deep at 0/0/0/0/0/0/0/0",
+   "path": "[0,0,0,0,0,0,0,0]"
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 1,
+  "log": []
+ },
+ "build-operations: freeze": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": true,
+   "extensible": false,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "e--",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": true,
+      "extensible": false,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "e--",
+        1
+       ],
+       [
+        "1",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "e--",
+           2
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "---",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "native-views: unread, a throwing trap": {
+  "result": null,
+  "inputs": {},
+  "unread": 1,
+  "thrown": 28,
+  "log": [
+   "P.getPrototypeOf",
+   "P.ownKeys",
+   "unread"
+  ]
+ },
+ "native-views: a plain answer": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "publication",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "state",
+        "ecw",
+        "none"
+       ]
+      ]
+     }
+    ],
+    [
+     "rows",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 3,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "a",
+           "ecw",
+           1
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 39,
+  "log": []
+ },
+ "snapshot: adopted input, then a mutable copy of a part": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "taken",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": true,
+      "extensible": false,
+      "input": "input",
+      "array": false,
+      "keys": [
+       [
+        "spec",
+        "e--",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": true,
+         "extensible": false,
+         "array": false,
+         "keys": [
+          [
+           "rows",
+           "e--",
+           {
+            "id": 3,
+            "proto": "Array.prototype",
+            "frozen": true,
+            "extensible": false,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "e--",
+              {
+               "id": 4,
+               "proto": "Object.prototype",
+               "frozen": true,
+               "extensible": false,
+               "array": false,
+               "keys": [
+                [
+                 "a",
+                 "e--",
+                 1
+                ]
+               ]
+              }
+             ],
+             [
+              "length",
+              "---",
+              1
+             ]
+            ]
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "n",
+        "e--",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "part",
+     "ecw",
+     {
+      "id": 5,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "rows",
+        "ecw",
+        {
+         "id": 6,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           {
+            "id": 7,
+            "proto": "Object.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": false,
+            "keys": [
+             [
+              "a",
+              "ecw",
+              1
+             ]
+            ]
+           }
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 0,
+  "log": []
+ },
+ "snapshot: refused over its node bound": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "refusal",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "code",
+        "ecw",
+        "too-large"
+       ],
+       [
+        "path",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           "rows"
+          ],
+          [
+           "1",
+           "ecw",
+           1
+          ],
+          [
+           "length",
+           "--w",
+           2
+          ]
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 14,
+  "log": []
+ },
+ "snapshot: a copy": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "a",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        1
+       ],
+       [
+        "1",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Object.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": false,
+         "keys": [
+          [
+           "b",
+           "ecw",
+           2
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        2
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": 26,
+  "log": []
+ },
+ "session: a page keeps its mark": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "id",
+        "ecw",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "1",
+     "ecw",
+     {
+      "id": 2,
+      "proto": "Object.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": false,
+      "keys": [
+       [
+        "id",
+        "ecw",
+        2
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     2
+    ],
+    [
+     "hasMore",
+     "-cw",
+     true
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "session: depth 1001 is refused": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "refused",
+     "ecw",
+     "SESSION_RESULT_UNAPPROVED"
+    ],
+    [
+     "message",
+     "ecw",
+     "A read answered something other than plain data, which a read-only session does not hand out."
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "session: depth 1000 is handed over": {
+  "result": {
+   "id": 0,
+   "proto": "Array.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": true,
+   "keys": [
+    [
+     "0",
+     "ecw",
+     {
+      "id": 1,
+      "proto": "Array.prototype",
+      "frozen": false,
+      "extensible": true,
+      "array": true,
+      "keys": [
+       [
+        "0",
+        "ecw",
+        {
+         "id": 2,
+         "proto": "Array.prototype",
+         "frozen": false,
+         "extensible": true,
+         "array": true,
+         "keys": [
+          [
+           "0",
+           "ecw",
+           {
+            "id": 3,
+            "proto": "Array.prototype",
+            "frozen": false,
+            "extensible": true,
+            "array": true,
+            "keys": [
+             [
+              "0",
+              "ecw",
+              {
+               "id": 4,
+               "proto": "Array.prototype",
+               "frozen": false,
+               "extensible": true,
+               "array": true,
+               "keys": [
+                [
+                 "0",
+                 "ecw",
+                 {
+                  "id": 5,
+                  "proto": "Array.prototype",
+                  "frozen": false,
+                  "extensible": true,
+                  "array": true,
+                  "keys": [
+                   [
+                    "0",
+                    "ecw",
+                    {
+                     "id": 6,
+                     "proto": "Array.prototype",
+                     "frozen": false,
+                     "extensible": true,
+                     "array": true,
+                     "keys": [
+                      [
+                       "0",
+                       "ecw",
+                       {
+                        "id": 7,
+                        "proto": "Array.prototype",
+                        "frozen": false,
+                        "extensible": true,
+                        "array": true,
+                        "keys": [
+                         [
+                          "0",
+                          "ecw",
+                          {
+                           "id": 8,
+                           "proto": "Array.prototype",
+                           "frozen": false,
+                           "extensible": true,
+                           "array": true,
+                           "keys": [
+                            [
+                             "0",
+                             "ecw",
+                             {
+                              "id": 9,
+                              "proto": "Array.prototype",
+                              "frozen": false,
+                              "extensible": true,
+                              "array": true,
+                              "keys": [
+                               [
+                                "0",
+                                "ecw",
+                                {
+                                 "id": 10,
+                                 "proto": "Array.prototype",
+                                 "frozen": false,
+                                 "extensible": true,
+                                 "array": true,
+                                 "keys": [
+                                  [
+                                   "0",
+                                   "ecw",
+                                   {
+                                    "id": 11,
+                                    "proto": "Array.prototype",
+                                    "frozen": false,
+                                    "extensible": true,
+                                    "array": true,
+                                    "keys": [
+                                     [
+                                      "0",
+                                      "ecw",
+                                      {
+                                       "id": 12,
+                                       "proto": "Array.prototype",
+                                       "frozen": false,
+                                       "extensible": true,
+                                       "array": true,
+                                       "keys": [
+                                        [
+                                         "0",
+                                         "ecw",
+                                         {
+                                          "id": 13,
+                                          "proto": "Array.prototype",
+                                          "frozen": false,
+                                          "extensible": true,
+                                          "array": true,
+                                          "keys": [
+                                           [
+                                            "0",
+                                            "ecw",
+                                            {
+                                             "id": 14,
+                                             "proto": "Array.prototype",
+                                             "frozen": false,
+                                             "extensible": true,
+                                             "array": true,
+                                             "keys": [
+                                              [
+                                               "0",
+                                               "ecw",
+                                               {
+                                                "id": 15,
+                                                "proto": "Array.prototype",
+                                                "frozen": false,
+                                                "extensible": true,
+                                                "array": true,
+                                                "keys": [
+                                                 [
+                                                  "0",
+                                                  "ecw",
+                                                  {
+                                                   "id": 16,
+                                                   "proto": "Array.prototype",
+                                                   "frozen": false,
+                                                   "extensible": true,
+                                                   "array": true,
+                                                   "keys": [
+                                                    [
+                                                     "0",
+                                                     "ecw",
+                                                     {
+                                                      "id": 17,
+                                                      "proto": "Array.prototype",
+                                                      "frozen": false,
+                                                      "extensible": true,
+                                                      "array": true,
+                                                      "keys": [
+                                                       [
+                                                        "0",
+                                                        "ecw",
+                                                        {
+                                                         "id": 18,
+                                                         "proto": "Array.prototype",
+                                                         "frozen": false,
+                                                         "extensible": true,
+                                                         "array": true,
+                                                         "keys": [
+                                                          [
+                                                           "0",
+                                                           "ecw",
+                                                           {
+                                                            "id": 19,
+                                                            "proto": "Array.prototype",
+                                                            "frozen": false,
+                                                            "extensible": true,
+                                                            "array": true,
+                                                            "keys": [
+                                                             [
+                                                              "0",
+                                                              "ecw",
+                                                              {
+                                                               "id": 20,
+                                                               "proto": "Array.prototype",
+                                                               "frozen": false,
+                                                               "extensible": true,
+                                                               "array": true,
+                                                               "keys": [
+                                                                [
+                                                                 "0",
+                                                                 "ecw",
+                                                                 {
+                                                                  "id": 21,
+                                                                  "proto": "Array.prototype",
+                                                                  "frozen": false,
+                                                                  "extensible": true,
+                                                                  "array": true,
+                                                                  "keys": [
+                                                                   [
+                                                                    "0",
+                                                                    "ecw",
+                                                                    {
+                                                                     "id": 22,
+                                                                     "proto": "Array.prototype",
+                                                                     "frozen": false,
+                                                                     "extensible": true,
+                                                                     "array": true,
+                                                                     "keys": [
+                                                                      [
+                                                                       "0",
+                                                                       "ecw",
+                                                                       {
+                                                                        "id": 23,
+                                                                        "proto": "Array.prototype",
+                                                                        "frozen": false,
+                                                                        "extensible": true,
+                                                                        "array": true,
+                                                                        "keys": [
+                                                                         [
+                                                                          "0",
+                                                                          "ecw",
+                                                                          {
+                                                                           "deeper": {
+                                                                            "nodes": 976,
+                                                                            "depth": 976,
+                                                                            "frozen": false,
+                                                                            "proto": "Array.prototype",
+                                                                            "digest": "21e6b41360e71cc0"
+                                                                           }
+                                                                          }
+                                                                         ],
+                                                                         [
+                                                                          "length",
+                                                                          "--w",
+                                                                          1
+                                                                         ]
+                                                                        ]
+                                                                       }
+                                                                      ],
+                                                                      [
+                                                                       "length",
+                                                                       "--w",
+                                                                       1
+                                                                      ]
+                                                                     ]
+                                                                    }
+                                                                   ],
+                                                                   [
+                                                                    "length",
+                                                                    "--w",
+                                                                    1
+                                                                   ]
+                                                                  ]
+                                                                 }
+                                                                ],
+                                                                [
+                                                                 "length",
+                                                                 "--w",
+                                                                 1
+                                                                ]
+                                                               ]
+                                                              }
+                                                             ],
+                                                             [
+                                                              "length",
+                                                              "--w",
+                                                              1
+                                                             ]
+                                                            ]
+                                                           }
+                                                          ],
+                                                          [
+                                                           "length",
+                                                           "--w",
+                                                           1
+                                                          ]
+                                                         ]
+                                                        }
+                                                       ],
+                                                       [
+                                                        "length",
+                                                        "--w",
+                                                        1
+                                                       ]
+                                                      ]
+                                                     }
+                                                    ],
+                                                    [
+                                                     "length",
+                                                     "--w",
+                                                     1
+                                                    ]
+                                                   ]
+                                                  }
+                                                 ],
+                                                 [
+                                                  "length",
+                                                  "--w",
+                                                  1
+                                                 ]
+                                                ]
+                                               }
+                                              ],
+                                              [
+                                               "length",
+                                               "--w",
+                                               1
+                                              ]
+                                             ]
+                                            }
+                                           ],
+                                           [
+                                            "length",
+                                            "--w",
+                                            1
+                                           ]
+                                          ]
+                                         }
+                                        ],
+                                        [
+                                         "length",
+                                         "--w",
+                                         1
+                                        ]
+                                       ]
+                                      }
+                                     ],
+                                     [
+                                      "length",
+                                      "--w",
+                                      1
+                                     ]
+                                    ]
+                                   }
+                                  ],
+                                  [
+                                   "length",
+                                   "--w",
+                                   1
+                                  ]
+                                 ]
+                                }
+                               ],
+                               [
+                                "length",
+                                "--w",
+                                1
+                               ]
+                              ]
+                             }
+                            ],
+                            [
+                             "length",
+                             "--w",
+                             1
+                            ]
+                           ]
+                          }
+                         ],
+                         [
+                          "length",
+                          "--w",
+                          1
+                         ]
+                        ]
+                       }
+                      ],
+                      [
+                       "length",
+                       "--w",
+                       1
+                      ]
+                     ]
+                    }
+                   ],
+                   [
+                    "length",
+                    "--w",
+                    1
+                   ]
+                  ]
+                 }
+                ],
+                [
+                 "length",
+                 "--w",
+                 1
+                ]
+               ]
+              }
+             ],
+             [
+              "length",
+              "--w",
+              1
+             ]
+            ]
+           }
+          ],
+          [
+           "length",
+           "--w",
+           1
+          ]
+         ]
+        }
+       ],
+       [
+        "length",
+        "--w",
+        1
+       ]
+      ]
+     }
+    ],
+    [
+     "length",
+     "--w",
+     1
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "session: no prototype is refused": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "refused",
+     "ecw",
+     "SESSION_RESULT_UNAPPROVED"
+    ],
+    [
+     "message",
+     "ecw",
+     "A read answered something other than plain data, which a read-only session does not hand out."
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ },
+ "session: a Proxy whose trap throws is refused": {
+  "result": {
+   "id": 0,
+   "proto": "Object.prototype",
+   "frozen": false,
+   "extensible": true,
+   "array": false,
+   "keys": [
+    [
+     "refused",
+     "ecw",
+     "SESSION_RESULT_UNAPPROVED"
+    ],
+    [
+     "message",
+     "ecw",
+     "A read answered something other than plain data, which a read-only session does not hand out."
+    ]
+   ]
+  },
+  "inputs": {},
+  "unread": 0,
+  "thrown": null,
+  "log": []
+ }
+}

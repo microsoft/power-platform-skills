@@ -17,6 +17,9 @@
 //   (`systemforms(<id>)?$select=formid` on each side), so a form deleted during the read is seen rather than read as empty.
 // - BPF PRIVILEGE READ (download): after reading a business process flow by id the newer SDK reads its backing table's definition
 //   (`IsBPFEntity` and `Privileges`), which it uses to tell that table from an ordinary one.
+// - BPF ROLE PRIVILEGES READ (download, the managed persona cases): their flow's backing table reads back as a process-flow table
+//   (`IsBPFEntity: true`, as the platform marks every such table and the download fake now does), so right after that read the SDK
+//   reads which roles hold the table's four privileges (`roleprivilegescollection` by privilege id), as it does on a real environment.
 // - FORM MODEL HASHES (download, the managed form cases): the saved form XML is byte-identical on both bundles, but the build's proof
 //   hashes the SDK's PARSED form model (engine/features/forms/form-layout-reconcile.js savedShaOf) and the layer read from it, and the newer SDK's model
 //   of the same XML carries other members, so those two hashes have new values. The exact pairs are pinned.
@@ -134,8 +137,12 @@ const formCheck = (base, id) => `GET ${base}systemforms(${id})?$select=formid [h
 const BPF_TABLE = 'new_itemflow';
 const privilegeRead = (base) => `GET ${base}EntityDefinitions(LogicalName='${BPF_TABLE}')?$select=LogicalName,IsBPFEntity,Privileges [h2]`;
 const GET_SOCKET = /^(\d+) × adapter GET /;
+// The managed persona cases' backing table (IsBPFEntity: true) and its four privilege ids, in the order the SDK names them.
+const ROLE_PRIVILEGE_CASES = new Set(['managed-persona', 'managed-persona-refused']);
+const BPF_PRIVILEGE_IDS = ['8e9', '8ea', '8eb', '8ec'].map((n) => `00000000-0000-4000-8000-000000000${n}`);
+const rolePrivilegeRead = (base) => `GET ${base}roleprivilegescollection?$select=roleid%2Cprivilegeid%2Cprivilegedepthmask&$filter=${BPF_PRIVILEGE_IDS.map((id) => `privilegeid%20eq%20${id}`).join('%20or%20')} [h1]`;
 
-function addReads(requests) {
+function addReads(requests, name) {
   const out = [];
   for (const r of requests) {
     const form = BY_ID_FORM.exec(r);
@@ -144,6 +151,7 @@ function addReads(requests) {
     if (form) out.push(formCheck(form[1], form[2]));
     const flow = BY_ID_FLOW.exec(r);
     if (flow) out.push(privilegeRead(flow[1]));
+    if (flow && ROLE_PRIVILEGE_CASES.has(name)) out.push(rolePrivilegeRead(flow[1]));
   }
   return out;
 }
@@ -165,6 +173,10 @@ function removeReads(requests, at) {
     if (flow) {
       if (requests[i + 1] !== privilegeRead(flow[1])) throw new Error(`${at}: request ${i} reads a flow by id without the backing table's privilege read after it`);
       i += 1;
+      if (ROLE_PRIVILEGE_CASES.has(at)) {
+        if (requests[i + 1] !== rolePrivilegeRead(flow[1])) throw new Error(`${at}: request ${i} reads a process-flow table without the role-privilege read after it`);
+        i += 1;
+      }
     }
   }
   return out;
@@ -193,7 +205,7 @@ const idsMove = (name) => !name.startsWith('managed-');
 
 function downloadForward(name, earlier) {
   const moved = idsMove(name) ? remapRecord(earlier, +1) : earlier;
-  const requests = addReads(moved.requests);
+  const requests = addReads(moved.requests, name);
   const out = { ...moved, requests, sockets: withSockets(moved.sockets, requests.length - moved.requests.length, name) };
   return JSON.parse(replaceAll(canonical(out), formModelPairs(name, +1)));
 }

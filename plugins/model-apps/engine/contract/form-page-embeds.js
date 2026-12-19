@@ -14,7 +14,7 @@ const formTypeOf = (f) => (f && f.formType) || 'Main';
 const formLabel = (f) => `form '${(f && (f.name || f.entity)) || '?'}'`;
 const pageRefOf = (spec, p) => ((spec.schemaVersion || 0) >= 2 ? p && p.key : p && p.name);
 
-// The page references the sitemap holds (appShell.areas[].groups[].subAreas[].page) — a key in a schemaVersion 2 spec, a name before it.
+// The page references the sitemap holds (appShell.areas[].groups[].subAreas[].page) - a key in a schemaVersion 2 spec, a name before it.
 function sitemapPageRefs(spec) {
   const refs = new Set();
   for (const area of (spec.appShell && Array.isArray(spec.appShell.areas) ? spec.appShell.areas : [])) {
@@ -78,7 +78,7 @@ function validateFormPageEmbeds(spec) {
         if (where === 'no-tab') errors.push(`${at}: tab '${e.tab}' is not on this form`);
         else if (where === 'ambiguous-tab') errors.push(`${at}: tab '${e.tab}' names more than one tab on this form`);
         else if (where === 'no-section') errors.push(`${at}: section '${e.section}' is not in tab '${e.tab}'`);
-        else if (where === 'ambiguous-section') errors.push(`${at}: section '${e.section}' names more than one section in tab '${e.tab}' — give the sections distinct names`);
+        else if (where === 'ambiguous-section') errors.push(`${at}: section '${e.section}' names more than one section in tab '${e.tab}' \u2014 give the sections distinct names`);
       }
       if (e.after !== undefined && !isText(e.after)) errors.push(`${at}: after must name a field (a column logical name)`);
       // inputData is stored in the form as static JSON and handed to the page as its input; it is never evaluated, so only JSON's own values fit.
@@ -92,7 +92,7 @@ function validateFormPageEmbeds(spec) {
     if (!p || p.placement !== 'form') continue;
     const ref = pageRefOf(spec, p);
     if (!embedded.has(ref)) errors.push(`page '${ref}': placement is 'form' but no form's genPages embeds it`);
-    if (inSitemap.has(ref)) errors.push(`page '${ref}': placement is 'form' but the sitemap links it — use placement 'sitemap' for a page in both`);
+    if (inSitemap.has(ref)) errors.push(`page '${ref}': placement is 'form' but the sitemap links it \u2014 use placement 'sitemap' for a page in both`);
   }
   return { errors, warnings };
 }
@@ -106,7 +106,7 @@ const hasFormPageEmbeds = (spec) => !!(spec && Array.isArray(spec.forms) && spec
 // form the spec names and end without one embed it asks for, and nothing would say so. Refused before anything is written (phase
 // 'preflight', never retried: a run again selects the same phases); the halt names each embed key. Every other phase set is let through:
 // a run with the pages phase embeds (or says form-not-built when it has no forms), and one with neither builds no form to embed on.
-// The rule itself is pagesPhaseMissingForEmbeds — { notApplied, why } for a phase set it refuses, else undefined — which a dry run reads
+// The rule itself is pagesPhaseMissingForEmbeds - { notApplied, why } for a phase set it refuses, else undefined - which a dry run reads
 // too, to mark the plan with the halt an apply would meet.
 function pagesPhaseMissingForEmbeds(spec, phases) {
   if (!hasFormPageEmbeds(spec) || !Array.isArray(phases) || !phases.includes('forms') || phases.includes('pages')) return undefined;

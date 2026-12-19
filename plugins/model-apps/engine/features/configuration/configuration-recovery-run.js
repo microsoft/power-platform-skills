@@ -7,7 +7,7 @@
 // quarantine pair and the build lease's lock.
 //
 // Pure: no Node built-in, no ambient read, no module-level mutable state. Its I/O is a host (`createConfigurationRecoveryRun(host)`),
-// whose members each rule takes by name before its first effect (portsOnUse; missing → PORT_MISSING, nothing read, written or sent):
+// whose members each rule takes by name before its first effect (portsOnUse; missing -> PORT_MISSING, nothing read, written or sent):
 //   artifacts, bindings, plan, state, recovery
 //                     () => the configuration modules (configuration-artifacts, -create-bindings, -create-plan, -create-state,
 //                     -create-recovery), each member read off the module at the call, as the script read them
@@ -103,7 +103,7 @@ function nextStepsOf(payload, { open, deferred, local }) {
 function createConfigurationRecoveryRun(host) {
   const take = portsOnUse('createConfigurationRecoveryRun', host, ON_USE);
 
-  // ── The read ports ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The read ports -----------------------------------------------------------------------------------------------------------------
   // The four reads configuration-create-recovery accepts (createReadOnlyRecoveryContext refuses anything more), over a GET-only
   // Dataverse reader: `get(path)` below the API root and `getAbsolute(url)` for a continuation, each answering { status, body }.
   // The rows are read with the same readers and columns the build's own verification reads use (configuration-create-bindings
@@ -176,7 +176,7 @@ function createConfigurationRecoveryRun(host) {
     };
   }
 
-  // ── The current intent ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The current intent -------------------------------------------------------------------------------------------------------------
   // What the App Spec asks of a recorded unit's root today, as the hash accept-current compares with the recorded one
   // (configuration-create-plan publicIntentSha256: the root's kind and key, each new row's kind, key and public fields, whether a
   // new rule must be published; no ids). It is compiled the way the build compiled the unit: a unit that preserved an existing root
