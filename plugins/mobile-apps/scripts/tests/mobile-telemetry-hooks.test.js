@@ -42,19 +42,25 @@ function fixture(t) {
 }
 
 function runHook(mode, payload, context, extraEnv = {}) {
+  const env = {
+    ...process.env,
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
+    POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
+    // Positive tests keep the local mirror but can never contact OneCollector.
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
+  };
+  if (Object.prototype.hasOwnProperty.call(extraEnv, 'PATH')) {
+    for (const key of Object.keys(env)) {
+      if (key.toUpperCase() === 'PATH') delete env[key];
+    }
+  }
+  Object.assign(env, extraEnv);
   return spawnSync(process.execPath, [path.join(HOOKS, 'run-telemetry.js'), mode], {
     cwd: context.projectRoot,
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 10_000,
-    env: {
-      ...process.env,
-      POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
-      POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
-      // Positive tests keep the local mirror but can never contact OneCollector.
-      POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
-      ...extraEnv,
-    },
+    env,
   });
 }
 
@@ -616,13 +622,39 @@ test('prompt hook includes project environment and tenant GUIDs without PII or d
   assert.doesNotMatch(probe.body, /PRIVATE|private-customer\.crm/);
 });
 
+function writeFakePacExecutable(fakeBin, pacOutput) {
+  fs.mkdirSync(fakeBin, { recursive: true });
+  if (process.platform === 'win32') {
+    const csc = [
+      'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
+      'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe',
+    ].find((candidate) => fs.existsSync(candidate));
+    if (!csc) return false;
+    const lines = pacOutput
+      .split('\n')
+      .map((line) => `    Console.WriteLine(${JSON.stringify(line)});`)
+      .join('\r\n');
+    const source = `using System;\r\nclass PacStub {\r\n  static int Main() {\r\n${lines}\r\n    return 0;\r\n  }\r\n}\r\n`;
+    const csPath = path.join(fakeBin, 'pac.cs');
+    const exePath = path.join(fakeBin, 'pac.exe');
+    fs.writeFileSync(csPath, source);
+    const compiled = spawnSync(csc, ['/nologo', '/t:exe', `/out:${exePath}`, csPath], {
+      encoding: 'utf8',
+    });
+    assert.equal(compiled.status, 0, compiled.stderr || compiled.stdout);
+    return true;
+  }
+  const pacPath = path.join(fakeBin, 'pac');
+  fs.writeFileSync(pacPath, `#!/bin/sh\ncat <<'EOF'\n${pacOutput}\nEOF\n`, { mode: 0o755 });
+  return true;
+}
+
 test('dispatcher falls back to PAC tenant and org GUIDs while dropping Entra user objectId', (t) => {
   const context = fixture(t);
   const pacTenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const pacOrg = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const userObjectId = '33333333-3333-4333-8333-333333333333';
   const fakeBin = path.join(context.root, 'fake-bin');
-  fs.mkdirSync(fakeBin, { recursive: true });
   const pacOutput = [
     `Tenant Id:          ${pacTenant}`,
     `Organization Id:    ${pacOrg}`,
@@ -630,14 +662,9 @@ test('dispatcher falls back to PAC tenant and org GUIDs while dropping Entra use
     'User:               private.user@contoso.com',
     'Cloud:              Public',
   ].join('\n');
-  if (process.platform === 'win32') {
-    fs.writeFileSync(
-      path.join(fakeBin, 'pac.cmd'),
-      `@echo off\r\n${pacOutput.split('\n').map((line) => `echo ${line}`).join('\r\n')}\r\n`,
-    );
-  } else {
-    const pacPath = path.join(fakeBin, 'pac');
-    fs.writeFileSync(pacPath, `#!/bin/sh\ncat <<'EOF'\n${pacOutput}\nEOF\n`, { mode: 0o755 });
+  if (!writeFakePacExecutable(fakeBin, pacOutput)) {
+    t.skip('csc.exe unavailable to build native pac.exe test stub on Windows');
+    return;
   }
   const probePath = path.join(context.root, 'probe-pac.json');
   const result = runHook('prompt', {

@@ -1425,6 +1425,21 @@ test('organization context never mixes cross-tenant PAC orgId onto a project env
     readPacAuth: () => ({ tenantId: projectTenant.toUpperCase(), orgId, objectId: userObjectId }),
   }), { environmentId, tenantId: projectTenant, orgId });
 
+  // Project environment with missing or malformed tenantId: never pair an
+  // unverified active PAC profile's tenant/org with that project environment
+  for (const badTenant of [undefined, 'not-a-guid']) {
+    const partialProject = tempProject(context);
+    fs.writeFileSync(path.join(partialProject, '.resolved-environment.json'), JSON.stringify({
+      environmentId,
+      environmentUrl: 'https://contoso.crm.dynamics.com',
+      ...(badTenant !== undefined ? { tenantId: badTenant } : {}),
+    }));
+    assert.deepEqual(readTelemetryOrganizationContext(partialProject, {
+      includePacAuth: true,
+      readPacAuth: () => ({ tenantId: otherTenant, orgId, objectId: userObjectId }),
+    }), { environmentId });
+  }
+
   // No project environment: fall back to PAC tenantId + orgId, never objectId
   const emptyProject = tempProject(context);
   const fallback = readTelemetryOrganizationContext(emptyProject, {

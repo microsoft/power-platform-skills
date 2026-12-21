@@ -32,6 +32,7 @@ const RESERVED_META_FIELDS = new Set(['eventName', 'eventType', 'severity']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOURCES = new Set(['prompt', 'pretool', 'checkpoint']);
 const ID_FIELDS = ['appInstanceId', 'runId', 'spanId', 'parentSpanId'];
+const ORGANIZATION_ID_FIELDS = ['orgId', 'tenantId', 'environmentId'];
 const AGENT_NAMES = new Set([
   'GitHub Copilot',
   'Copilot CLI',
@@ -98,6 +99,12 @@ async function flushPriorEvents(projectRoot, environment, env = process.env) {
   });
 }
 
+function readEnvPath(env) {
+  if (Object.prototype.hasOwnProperty.call(env, 'PATH')) return env.PATH || '';
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
+  return key ? env[key] || '' : '';
+}
+
 function fireAndForget(event, opts = {}) {
   const env = opts.env || process.env;
   const pluginName = event && event.data && event.data.pluginName;
@@ -115,7 +122,7 @@ function fireAndForget(event, opts = {}) {
       env: {
         // Telemetry children receive only operational values. In particular,
         // credentials from the invoking agent process are never inherited.
-        PATH: env.PATH || '',
+        PATH: readEnvPath(env),
         SystemRoot: env.SystemRoot || '',
         HOME: env.HOME || '',
         USERPROFILE: env.USERPROFILE || '',
@@ -144,6 +151,13 @@ function readIkeyConfig(env) {
   } catch {
     return { cfg: null, configPath };
   }
+}
+
+function readRejectedOrganizationFields(record) {
+  if (!Array.isArray(record?.rejectedOrganizationFields)) return new Set();
+  return new Set(
+    record.rejectedOrganizationFields.filter((name) => ORGANIZATION_ID_FIELDS.includes(name)),
+  );
 }
 
 function sanitizeData(data, options = {}) {
@@ -259,22 +273,46 @@ function sanitizeData(data, options = {}) {
         readPacAuth: options.readPacAuth,
       })
       : {});
+  const previouslyRejected = options.rejectedOrganizationFields instanceof Set
+    ? options.rejectedOrganizationFields
+    : new Set(Array.isArray(options.rejectedOrganizationFields) ? options.rejectedOrganizationFields : []);
+  const rejectedOut = options.rejectedFieldsOut instanceof Set ? options.rejectedFieldsOut : null;
   for (const name of ['orgId', 'tenantId']) {
     const trusted = organizationContext[name];
-    if (!trusted) continue;
+    const supplied = data[name] !== undefined;
     if (
-      (typeof data[name] === 'string' && data[name].toLowerCase() === trusted.toLowerCase()) ||
-      (options.enrichOrganizationContext && data[name] === undefined)
+      trusted &&
+      typeof data[name] === 'string' &&
+      data[name].toLowerCase() === trusted.toLowerCase()
+    ) {
+      filtered[name] = trusted.toLowerCase();
+    } else if (supplied) {
+      if (rejectedOut) rejectedOut.add(name);
+    } else if (
+      trusted &&
+      options.enrichOrganizationContext &&
+      !previouslyRejected.has(name)
     ) {
       filtered[name] = trusted.toLowerCase();
     }
   }
-  if (organizationContext.environmentId) {
-    const trustedEnv = organizationContext.environmentId.toLowerCase();
+  {
+    const trustedEnv = organizationContext.environmentId
+      ? organizationContext.environmentId.toLowerCase()
+      : '';
+    const supplied = source.environmentId !== undefined;
     if (
-      (typeof source.environmentId === 'string' &&
-        source.environmentId.toLowerCase() === trustedEnv) ||
-      (options.enrichOrganizationContext && source.environmentId === undefined)
+      trustedEnv &&
+      typeof source.environmentId === 'string' &&
+      source.environmentId.toLowerCase() === trustedEnv
+    ) {
+      eventInfo.environmentId = trustedEnv;
+    } else if (supplied) {
+      if (rejectedOut) rejectedOut.add('environmentId');
+    } else if (
+      trustedEnv &&
+      options.enrichOrganizationContext &&
+      !previouslyRejected.has('environmentId')
     ) {
       eventInfo.environmentId = trustedEnv;
     }
@@ -369,17 +407,24 @@ async function dispatch(raw, env) {
     includePacAuth: !optedOut,
     enrichOrganizationContext: true,
   };
-  const data = replaying ? { pluginName: 'mobile-app' } : sanitizeData(event.data, context);
+  const rejectedFields = new Set();
+  const data = replaying
+    ? { pluginName: 'mobile-app' }
+    : sanitizeData(event.data, { ...context, rejectedFieldsOut: rejectedFields });
   if (!data.pluginName) return;
   const time = typeof event.time === 'string' && Number.isFinite(Date.parse(event.time))
     ? new Date(event.time).toISOString()
     : new Date().toISOString();
+  const localRecord = { time, name: cfg.event_stream_name, data };
+  if (rejectedFields.size) {
+    localRecord.rejectedOrganizationFields = [...rejectedFields];
+  }
   if (!replaying) {
-    appendLocal({ time, name: cfg.event_stream_name, data }, { configDir });
+    appendLocal(localRecord, { configDir });
   }
   if (isTransmissionOptedOut(configDir, data.pluginName, env)) return;
 
-  let records = Array.isArray(event.replay) ? event.replay : [{ data, time }];
+  let records = Array.isArray(event.replay) ? event.replay : [localRecord];
   let isReplayBatch = replaying;
   let iKey = '';
   let collectorUrl = '';
@@ -417,12 +462,15 @@ async function dispatch(raw, env) {
   const wireContext = {
     ...context,
     // Replayed records may predate environment resolution, so backfill missing
-    // org GUIDs once on replay; live records already ran pass 1 and must not
-    // resurrect a forged ID that pass 1 stripped.
+    // org GUIDs once on replay; preserve rejected-field provenance so a forged
+    // ID stripped in pass 1 is never resurrected during automatic or explicit replay.
     enrichOrganizationContext: isReplayBatch,
   };
   records = records.flatMap((record) => {
-    const filtered = sanitizeData(record.data, wireContext);
+    const filtered = sanitizeData(record.data, {
+      ...wireContext,
+      rejectedOrganizationFields: readRejectedOrganizationFields(record),
+    });
     return filtered.pluginName &&
       typeof record.time === 'string' &&
       Number.isFinite(Date.parse(record.time))

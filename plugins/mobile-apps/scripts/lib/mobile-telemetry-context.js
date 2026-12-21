@@ -80,7 +80,8 @@ function readPacOrganizationContext(options = {}) {
 //   1. Verified Dataverse span/ancestor record (environmentId, tenantId, orgId)
 //   2. Resolved project environment cache (.resolved-environment.json / auth.config.json)
 //      (environmentId, tenantId; plus PAC orgId only when its tenant matches)
-//   3. Signed-in PAC CLI fallback when includePacAuth is true (tenantId, orgId)
+//   3. Signed-in PAC CLI fallback when includePacAuth is true and no project
+//      environment is present (tenantId, orgId)
 // Never returns display names, URLs, usernames, emails, or Entra/Dataverse user IDs.
 function readTelemetryOrganizationContext(projectRoot, options = {}) {
   const verified = readProjectTelemetryContext(projectRoot, options);
@@ -111,13 +112,20 @@ function readTelemetryOrganizationContext(projectRoot, options = {}) {
     ...verified,
   };
 
-  if (options.includePacAuth && (!base.tenantId || typeof options.readPacAuth === 'function')) {
+  // Only fall back to standalone PAC tenant/org when no project environment is
+  // present so an active PAC profile from tenant B is never paired with a
+  // project environment from tenant A whose cached tenantId is missing/invalid.
+  if (
+    options.includePacAuth &&
+    ((!base.tenantId && !base.environmentId) ||
+      (base.tenantId && !base.orgId && typeof options.readPacAuth === 'function'))
+  ) {
     const pac = readPacOrganizationContext(options);
     if (base.tenantId) {
       if (!base.orgId && pac.orgId && pac.tenantId === base.tenantId) {
         base.orgId = pac.orgId;
       }
-    } else if (pac.tenantId || pac.orgId) {
+    } else if (!base.environmentId && (pac.tenantId || pac.orgId)) {
       if (pac.tenantId) base.tenantId = pac.tenantId;
       if (pac.orgId) base.orgId = pac.orgId;
     }
