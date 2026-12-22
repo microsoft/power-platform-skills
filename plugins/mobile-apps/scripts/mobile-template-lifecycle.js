@@ -106,7 +106,13 @@ function acquireTemplate(destination, releaseId, options = {}) {
   const target = path.resolve(destination);
   assertEmptyDestination(target);
   const execute = options.run || run;
-  const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-template-package-'));
+  // Canonicalize the staging root, as acquireHost does its target. On macOS os.tmpdir() is under
+  // /var/folders, a symlink to /private/var/folders, and npm then records the install relative to the
+  // symlinked prefix in package-lock.json, e.g.
+  //   "../../../private/var/folders/…/node_modules/@microsoft/power-apps-native-template"
+  // instead of "node_modules/@microsoft/power-apps-native-template", so the integrity check below
+  // could never find the template.
+  const staging = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-template-package-')));
   fs.chmodSync(staging, 0o700);
   try {
     fs.writeFileSync(path.join(staging, 'package.json'), '{"name":"template-acquisition","private":true}\n');
