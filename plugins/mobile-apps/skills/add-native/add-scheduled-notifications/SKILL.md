@@ -30,7 +30,7 @@ It is not push: a device schedules only what it has loaded, so a change made els
 Limits to state in the plan and summary:
 - Android timing is best effort: the wrap base package has no exact-alarm permission, so Android may deliver each alarm up to an hour after it triggers. The wrapper triggers each notification early, so it aims to arrive by its time and at most an hour early, but it can arrive late, especially under battery saver or Doze. If the base package gains an exact-alarm permission, the wrapper detects it and schedules exactly. iOS is always exact.
 - At most the 48 soonest are pending at a time across the app (iOS keeps at most 64 per app); later ones are scheduled by a later sync.
-- Android 13 and later show notifications only with the Notifications permission: it must stay selected in the wrap wizard's permissions step.
+- Android 13 and later show notifications only after the user allows them; the wrapper asks the first time it has one to schedule. The Notifications permission itself comes with the wrap base package: the wrap wizard has no permissions step for code apps, so there is nothing to select there.
 
 Hard rules:
 - Do not install packages or edit `app.config.js` or native config. The app's release ships `expo-notifications`.
@@ -719,7 +719,7 @@ Mounted in              : app/(app)/_layout.tsx (session); <owner screen> (<grou
 Sources                 : <group>: <what> at <when>, titled <title>
 Native config           : not changed
 Limits                  : a device schedules after it loads each source; Android aims for the hour before each time but can be late, especially under battery saver or Doze (exact once the base has an exact-alarm permission; iOS is exact); 48 soonest pending
-Wrap note               : keep the Notifications permission selected in the wrap wizard
+Wrap note               : nothing to select in the wrap wizard; the base package carries the Notifications permission, and Android 13+ asks the user the first time one is scheduled
 ```
 
 Record each source (group, what, when, owner screen) in `memory-bank.md`.
