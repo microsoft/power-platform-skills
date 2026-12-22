@@ -485,7 +485,7 @@ run("session hook: re-renders while signed in and a cold start that stays signed
   assert.equal(ours(s.store).length, 1);
 });
 
-run('Android without exact alarms: the delivery window ends by the due time for leads from 6 s to 2 days', async () => {
+run('Android without exact alarms: for leads from 6 s to 2 days the computed trigger is at most an hour early and the modeled inexact window after it ends by the due time', async () => {
   const s = scenario();
   const now = s.clock.now;
   const leads = [6e3, 30e3, 2 * MIN, 30 * MIN, 120 * MIN, 140 * MIN, 180 * MIN, 24 * 60 * MIN, 48 * 60 * MIN];
@@ -494,9 +494,9 @@ run('Android without exact alarms: the delivery window ends by the due time for 
     const request = [...s.store.values()].find((pending) => pending.content.data.id === `l${i}`);
     const futurity = request.trigger.date - now;
     const window = futurity < 10e3 ? 0 : Math.min(0.75 * futurity, 60 * MIN);
-    assert.ok(request.trigger.date > now, `lead ${lead}: triggers in the future`);
-    assert.ok(request.trigger.date + window <= now + lead + 1, `lead ${lead}: window ends by the due time`);
-    assert.ok(request.trigger.date >= now + lead - 60 * MIN - 1, `lead ${lead}: at most an hour early`);
+    assert.ok(request.trigger.date > now, `lead ${lead}: the computed trigger is in the future`);
+    assert.ok(request.trigger.date + window <= now + lead + 1, `lead ${lead}: the modeled window after the computed trigger ends by the due time`);
+    assert.ok(request.trigger.date >= now + lead - 60 * MIN - 1, `lead ${lead}: the computed trigger is at most an hour before the due time`);
   }
 });
 

@@ -28,7 +28,7 @@ The OS shows each at its time even when the app is closed, and it looks like a p
 It is not push: a device schedules only what it has loaded, so a change made elsewhere reaches a device the next time that device loads it. A notification that must reach users when something happens elsewhere (another user's action, a server event) is `push-notifications`, sent by Firebase or a backend.
 
 Limits to state in the plan and summary:
-- Android timing: the wrap base package has no exact-alarm permission, so Android delivers alarms within a window that can end up to an hour after their trigger time. The wrapper schedules each one early enough that its window ends at the intended time: it arrives by that time, never after it, and at most an hour early (at the time itself on an idle device). If the base package gains an exact-alarm permission, the wrapper detects it and schedules exactly. iOS is always exact.
+- Android timing is best effort: the wrap base package has no exact-alarm permission, so Android may deliver each alarm up to an hour after it triggers. The wrapper triggers each notification early, so it aims to arrive by its time and at most an hour early, but it can arrive late, especially under battery saver or Doze. If the base package gains an exact-alarm permission, the wrapper detects it and schedules exactly. iOS is always exact.
 - At most the 48 soonest are pending at a time across the app (iOS keeps at most 64 per app); later ones are scheduled by a later sync.
 - Android 13 and later show notifications only with the Notifications permission: it must stay selected in the wrap wizard's permissions step.
 
@@ -161,7 +161,7 @@ const ANDROID_CHANNEL_NAME = 'Scheduled notifications';
 const MAX_SCHEDULED = 48;
 /** One-off times sooner than this aren't newly scheduled: the alarm could land in the past. */
 const MIN_LEAD_MS = 5_000;
-/** Android delivers an inexact alarm within a window of 75% of the time until it, at most an hour. */
+/** The window AOSP currently gives an inexact alarm: 75% of the time until it, at most an hour. Not documented. */
 const INEXACT_WINDOW_FRACTION = 0.75;
 const MAX_INEXACT_WINDOW_MS = 60 * 60 * 1000;
 
@@ -361,10 +361,10 @@ function toEntries(group: string, requested: Requested, now: number, exact: bool
 }
 
 /**
- * Where to trigger a one-off alarm for `dueMs` without exact alarms: Android delivers it anywhere
- * from its trigger time to the end of its window, and an idle device at the end, so the window must
- * end at the due time. The notification then arrives by the due time, never after it (at most an
- * hour early).
+ * Where to trigger a one-off alarm for `dueMs` without exact alarms: early enough that the window
+ * AOSP gives an inexact alarm ends at the due time, since an idle device delivers it at the window's
+ * end. This is best effort: it aims to arrive by the due time and at most an hour early, but Android
+ * may deliver an inexact alarm later, especially under battery saver or Doze.
  */
 function inexactTriggerMs(dueMs: number, now: number): number {
   const lead = dueMs - now;
@@ -383,7 +383,7 @@ function toTrigger(
   if (when.kind === 'once') {
     return { type: types.DATE, date: exact ? when.ms : inexactTriggerMs(when.ms, now), channelId };
   }
-  // Without exact alarms, a repeating time triggers an hour early, so its window ends on time.
+  // Without exact alarms, a repeating time triggers an hour early so it aims to arrive by its time (best effort).
   const earlier = exact ? 0 : 1;
   const hour = (when.hour - earlier + 24) % 24;
   if (when.kind === 'daily') return { type: types.DAILY, hour, minute: when.minute, channelId };
@@ -718,7 +718,7 @@ Wrapper                 : src/native/scheduledNotifications.ts (Android channel 
 Mounted in              : app/(app)/_layout.tsx (session); <owner screen> (<group>) for each source
 Sources                 : <group>: <what> at <when>, titled <title>
 Native config           : not changed
-Limits                  : a device schedules after it loads each source; Android delivers within the hour before each time (exact once the base has an exact-alarm permission); 48 soonest pending
+Limits                  : a device schedules after it loads each source; Android aims for the hour before each time but can be late, especially under battery saver or Doze (exact once the base has an exact-alarm permission; iOS is exact); 48 soonest pending
 Wrap note               : keep the Notifications permission selected in the wrap wizard
 ```
 
