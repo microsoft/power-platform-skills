@@ -277,13 +277,16 @@ const { WIN_DEVICE } = require('../../../../../plugins/model-apps/scripts/host/n
 // source-names.js gained one export for the name map, WIN_DEVICE, and nothing else. Its text before (the SHA-256 of its LF text)
 // is rebuilt from the text now by taking back the two changed lines; both are loaded as each platform sees them, and the old
 // module's exports must be the new one's without WIN_DEVICE: the same functions, answering the same names the same way.
-const SOURCE_NAMES_BEFORE = '0c03228ceb196c893694482f4a2b8eeb71ee1900d41fb657cd1acb4cbca47024';
+// The shipped sources were since written in ASCII by helpers/ascii-sources.js, which changes the text but no value, so the rebuilt
+// text is one of exactly two: the module as it was, or that module as the tool writes it.
+const SOURCE_NAMES_BEFORE = ['0c03228ceb196c893694482f4a2b8eeb71ee1900d41fb657cd1acb4cbca47024', '28b9e95c3063ccadb72b5b4dda2a96113d65e5f43a5981b7fc1ff7e418dc897f'];
 test('NAMES: source-names.js only adds the WIN_DEVICE export — the module before it, rebuilt and loaded, answers the same on win32, linux and darwin', () => {
   const file = path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'source-names.js');
   const now = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const swap = (textNow, from, to) => { assert.equal(textNow.split(from).length, 2, `one ${JSON.stringify(from)}`); return textNow.replace(from, to); };
   const before = swap(swap(now, ' (./records-names.js takes WIN_DEVICE).', '.'), '{ isWin, WIN_DEVICE, ', '{ isWin, ');
-  assert.equal(require('node:crypto').createHash('sha256').update(before).digest('hex'), SOURCE_NAMES_BEFORE, 'the rebuilt text is the module as it was');
+  const digest = require('node:crypto').createHash('sha256').update(before).digest('hex');
+  assert.ok(SOURCE_NAMES_BEFORE.includes(digest), `the rebuilt text is the module as it was (in either spelling), not ${digest}`);
   const load = (source, platform) => {
     const module = { exports: {} };
     new Function('module', 'exports', 'require', 'process', source)(module, module.exports, require, { platform });

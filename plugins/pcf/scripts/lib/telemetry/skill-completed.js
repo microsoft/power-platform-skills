@@ -3,15 +3,15 @@
 // `skill_completed` usage telemetry for the scripts that change a Power Platform environment: the
 // model-apps app build (build-model-app.js), the generative-page upload (genpage-upload.js) and the pcf
 // control push (pcf-push.js). The skill_started hooks only say a skill BEGAN; this event says what the
-// run did to the environment — its outcome, how long it took, and how many artifacts of each kind it
-// created, reused or failed on — so usage can be tied to the apps, pages and controls it produced.
+// run did to the environment - its outcome, how long it took, and how many artifacts of each kind it
+// created, reused or failed on - so usage can be tied to the apps, pages and controls it produced.
 //
 // plugins/pcf/scripts/lib/telemetry/skill-completed.js is a VERBATIM copy of this file
 // (scripts/validate-plugin-copies.js fails on drift): edit this one, then copy it over. That is why it
 // reads its plugin's name and version from the manifest beside it instead of naming a plugin.
 //
 // Privacy contract (shared/telemetry/README.md, "Model Apps and PCF"): every nested `eventInfo` value is
-// a fixed enum, a boolean or a bounded count — sanitizeEventInfo() drops anything else, so no table,
+// a fixed enum, a boolean or a bounded count - sanitizeEventInfo() drops anything else, so no table,
 // app, page, control, solution or environment NAME, no URL and no error text can reach the wire. The
 // only identifiers are the Dataverse organization GUID and the Entra tenant GUID of the environment the
 // run targeted, as skill_started already carries; never the signed-in user's object ID.
@@ -57,6 +57,7 @@ const VERIFY_RESULTS = new Set(["passed", "failed", "not-run"]);
 const PAGE_ACTIONS = new Set(["created", "updated", "unchanged"]);
 const REGISTRATION = new Set(["verified", "not-verified", "skipped"]);
 const STEP_STATUSES = ["ok", "skip", "error"];
+const asCounted = (status) => (status === "withheld" ? "error" : status);
 // Top-level `errorClass` on a failure. Stable class names, never an error message.
 const ERROR_CLASSES = new Set([
   "auth", "invalid-input", "locked", "halted", "verify-failed", "deploy-failed", "timeout", "unexpected",
@@ -109,15 +110,20 @@ function sanitizeEventInfo(input) {
 // ---- Step tally ---------------------------------------------------------------------------------------
 // Fed the build engine's progress events ({ phase, status, replaces? }). A step the engine takes up again
 // names the outcome it replaces (build-model-app.js cliEmit), so each step is counted once, by its final
-// outcome — the same rule as the build's closing "N created, N skipped, N failed" line.
+// outcome - the same rule as the build's closing "N created, N skipped, N failed" line.
 function createStepTally() {
   const byPhase = {};
   return {
     record(e) {
-      if (!e || typeof e.phase !== "string" || !STEP_STATUSES.includes(e.status)) return;
+      if (!e) return;
+      // A withheld step (a grant the build did not send, engine/build/writer/grant-boundary.js) was not done: it is counted with the
+      // failed steps, so the approved schema's three counts still say how many steps did not complete, and no field is added for it.
+      const status = asCounted(e.status);
+      if (typeof e.phase !== "string" || !STEP_STATUSES.includes(status)) return;
       const row = byPhase[e.phase] || (byPhase[e.phase] = { ok: 0, skip: 0, error: 0 });
-      if (STEP_STATUSES.includes(e.replaces) && row[e.replaces] > 0) row[e.replaces] -= 1;
-      row[e.status] += 1;
+      const replaces = asCounted(e.replaces);
+      if (STEP_STATUSES.includes(replaces) && row[replaces] > 0) row[replaces] -= 1;
+      row[status] += 1;
     },
     // The engine restarts every phase on an automatic retry; the summary reflects the final attempt.
     reset() { for (const key of Object.keys(byPhase)) delete byPhase[key]; },
@@ -148,8 +154,8 @@ function cloudOfEnvironment(envUrl) {
   return "";
 }
 
-// The Entra tenant GUID from an access token's `tid` claim. Only `tid` is read — never `oid`, `upn` or any
-// other user claim — and nothing is verified: the token was just issued to this process by the Azure CLI,
+// The Entra tenant GUID from an access token's `tid` claim. Only `tid` is read - never `oid`, `upn` or any
+// other user claim - and nothing is verified: the token was just issued to this process by the Azure CLI,
 // and a wrong value only mislabels a usage event.
 // JWT layout (RFC 7519): base64url(header).base64url(payload).signature, payload e.g. {"tid":"<guid>",...}
 function tenantIdFromToken(token) {
@@ -163,10 +169,10 @@ function tenantIdFromToken(token) {
   }
 }
 
-// { orgId, tenantId } of the target environment, or {} — never throws, and never starts the Azure CLI: the
+// { orgId, tenantId } of the target environment, or {} - never throws, and never starts the Azure CLI: the
 // token is read from dataverse-auth's per-process memo (peekAuthToken), which the script filled when it
-// talked to the environment. A script that never got that far — a refused sign-in, a lock refusal, a failed
-// push — has no token there, and its event simply goes without the IDs; reading one would cost the user a
+// talked to the environment. A script that never got that far - a refused sign-in, a lock refusal, a failed
+// push - has no token there, and its event simply goes without the IDs; reading one would cost the user a
 // CLI start of seconds (up to the Azure CLI budget) for telemetry. The one request is a WhoAmI.
 // Both IDs come from an ACCEPTED WhoAmI, or neither is sent: the token's `tid` names the tenant the Azure
 // CLI signed in to, which is the environment's only if the environment accepted the token. (Observed live:
@@ -229,8 +235,8 @@ function readManifest() {
 
 // node:test marks every process it runs (and their children inherit it) with NODE_TEST_CONTEXT. The
 // scripts this module serves are exercised by hundreds of tests with stand-in environments; without this
-// gate each of them would spawn a dispatcher, write a mirror in the developer's home and — on a machine
-// with no opt-out set — post an event about a fake build. A test that means to check emission sets
+// gate each of them would spawn a dispatcher, write a mirror in the developer's home and - on a machine
+// with no opt-out set - post an event about a fake build. A test that means to check emission sets
 // POWER_PLATFORM_SKILLS_TELEMETRY_TEST_EMIT=1 and routes it to a POWER_PLATFORM_SKILLS_FAKE_HTTPS probe.
 function suppressedUnderTest(env) {
   return !!env.NODE_TEST_CONTEXT && env.POWER_PLATFORM_SKILLS_TELEMETRY_TEST_EMIT !== "1";
@@ -300,7 +306,7 @@ async function emitSkillCompleted(input, deps = {}) {
     };
     (deps.fireAndForget || emitSpawn.fireAndForget)(events.buildSkillCompleted(eventStreamName, fields), {
       // A host outside the known Dataverse families gets a cloud no resolver recognizes, so the event is mirrored locally and sent
-      // nowhere — never to the public default a blank cloud would select when the run has no organization ID (a lookup skipped,
+      // nowhere - never to the public default a blank cloud would select when the run has no organization ID (a lookup skipped,
       // refused or timed out). resolver.js: an unrecognized non-empty cloud resolves to null.
       cloud: cloudOfEnvironment(input.envUrl) || UNROUTABLE_CLOUD,
       configDir,

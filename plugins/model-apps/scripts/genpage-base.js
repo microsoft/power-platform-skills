@@ -11,12 +11,12 @@
 // observed, which is not the local file's hash when the user picked a different base.
 //
 // `--app-id` is optional for `record`: a page needs no app, and a first page is created before the app that
-// will hold it (apps.js create takes the page's id), so such a page is recorded with the page alone — a marker
+// will hold it (apps.js create takes the page's id), so such a page is recorded with the page alone - a marker
 // with no app, which host/genpage-base.js already allows. The first update that names the app the page was
 // then placed in proves the page is in that app's navigation, goes ahead on that marker, and records the app.
 // `check` still takes the app: it reads the deployed page the way an update of it would.
 //
-// `check` reads the deployed page, compares, and — only when the normalized texts differ — writes
+// `check` reads the deployed page, compares, and - only when the normalized texts differ - writes
 // `<basename>.deployed.tsx` next to the local file for review. The reads and the comparison are the engine read operation
 // page.baseCheck (engine/operations/page-base-check.js), run through the one pipeline over this machine's files and the page
 // backend; the copy is written here, as a read operation writes nothing. `record` writes the marker, a local write, and stays here. The SDK's throwaway workspace is
@@ -122,7 +122,7 @@ async function check(flags, emit, deps) {
     answer = await engine.run({ op: 'page.baseCheck', input: { pageId: flags['page-id'], appId: flags['app-id'], file: flags.file } });
   } finally {
     // Before any emit. emitResult calls process.exit, so a cleanup placed after it never runs
-    // and the SDK's throwaway workspace — which holds the page source — stays on disk. Awaited: the folder is removed once the storage calls the backend had under way have settled.
+    // and the SDK's throwaway workspace - which holds the page source - stays on disk. Awaited: the folder is removed once the storage calls the backend had under way have settled.
     // A folder it could not remove (`{ left }`) is a warning in the result: a check that read a page and left its source in the temp directory says so.
     try { if (genpage && typeof genpage.dispose === 'function') leftOnDisk = leftOnDiskWarning(await genpage.dispose()); } catch { /* leave the temp dir */ }
   }

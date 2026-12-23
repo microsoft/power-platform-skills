@@ -26,7 +26,7 @@ const capture = require('./helpers/build-command-capture.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storedName, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const loadedSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { buildLockName } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { pluginVersion } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
@@ -124,21 +124,28 @@ async function hearing(fn) {
 
 // build-model-app.js from its real entry, main(), on the route the product selects for the invocation (engine/build/host-select.js): an
 // --apply on the engine host, which opens the app folder's workspace through host/build-root-bases.js; a dry run or --preview-push on
-// the plan host. The environment answers every request 503, so a build the folder lets through stops at its first read of it.
-// Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }) and every line it wrote to stderr.
+// the plan host. The environment answers every request 503, so a build the folder lets through stops at its first read of it — but for
+// the read-only grant admission's reads, which an apply whose spec grants makes before it opens the workspace
+// (engine/build/grant-admission.js): the organisation the folder describes answers those, and the kitchen-sink spec's approval keys are
+// passed, so the admission lets the build through to the folder as the earlier release's build was let through.
+// `keys: false` passes none, as a maker who has not approved the grants yet runs it.
+// Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }), every line it wrote to stderr, and every request
+// the root's socket was handed (`wire`).
 const REFUSED = Object.freeze({ statusCode: 503, headers: {}, body: 'the environment does not answer in this test' });
-async function runBuild(t, app, argv) {
+const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
+async function runBuild(t, app, argv, { keys = true } = {}) {
   const apply = argv.includes('--apply');
-  const route = engineEntryOver(t, { answer: async () => REFUSED });
+  const route = engineEntryOver(t, { org: app.org, answer: async (req) => (req.method === 'GET' && ADMISSION_READ.test(req.url) ? null : REFUSED) });
+  if (apply && keys) argv = [...argv, ...KITCHEN_SINK_GRANT_KEYS.flatMap((key) => ['--authorize', key])];
   const folder = { appDir: app.dir, specPath: app.spec, workspaceDir: app.workspace, lock: path.join(app.workspace, buildLockName(OWN)) };
   const heard = await hearing(async () => {
     const started = route.main(kitchenSinkSpec(), { apply, argv: [...argv.filter((a) => a !== '--apply'), ...(apply ? ['--non-interactive'] : [])], folder });
-    return { settled: await started.result, cli: started.run.cli.stderr.join('') };
+    return { settled: await started.result, cli: started.run.cli.stderr.join(''), printed: started.run.printed };
   });
   if (heard.error) throw heard.error;
-  const { settled, cli } = heard.value;
+  const { settled, cli, printed } = heard.value;
   const error = settled.thrown || (settled.exitCode === undefined ? undefined : { exitCode: settled.exitCode });
-  return { error, output: `${heard.said}${cli}` };
+  return { error, output: `${heard.said}${cli}`, printed, wire: route.wire };
 }
 const NOTICE = /workspace is in an older format, and this build is upgrading it/;
 // A build the folder let through: it stopped at the safety check's read of the environment, which does not answer.
@@ -238,6 +245,30 @@ test('a build with --apply upgrades a format-1 folder once and says so once', as
   const again = await runBuild(t, app, ['--apply']);
   openedTheFolder(again);
   assert.doesNotMatch(again.output, NOTICE, 'an upgraded folder is not announced again');
+});
+
+// A grant on a table this run did not create needs its approval key, and the apply that lacks one is refused before it opens the folder
+// (engine/build/apply-run.js): a format-1 folder holding an apply snapshot and this app's own page create still to settle is left byte for
+// byte as it was — not upgraded, the snapshot not invalidated, the create not settled — and only reads were sent, on the command's own
+// requests and on the root's socket alike.
+test('a build with --apply that lacks the approval keys its grants need leaves a format-1 folder, its snapshot and its unsettled page create as they were, and sends only reads', async (t) => {
+  const app = await formatOneFolder();
+  put(app.workspace, 'apply-snapshot.json', { schemaVersion: 1, kept: true });
+  put(app.workspace, `page-ownership.pending.${'e'.repeat(64)}.json`, { schemaVersion: 2, kind: 'pending', appUniqueName: OWN });
+  const before = treeOf(app.workspace);
+  const mark = app.org.mark();
+  const run = await runBuild(t, app, ['--apply'], { keys: false });
+  // The no-write oracle first — folder bytes, the environment's writes, the root's socket — so a run that wrote anything fails on what it
+  // wrote, whatever it then printed.
+  assert.deepStrictEqual(treeOf(app.workspace), before, 'the folder, its snapshot and its page create are byte for byte as they were');
+  assert.deepStrictEqual(app.org.since(mark).filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.path}`), [], 'no write reached the environment');
+  assert.deepStrictEqual(run.wire.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.url}`), [], 'no write was handed to the root\u2019s socket');
+  assert.ok(run.error && run.error.exitCode === 1, `${run.error && run.error.stack}\n${run.output}`);
+  const printed = JSON.stringify(run.printed.payload);
+  for (const key of KITCHEN_SINK_GRANT_KEYS) assert.ok(printed.includes(`--authorize ${key}`), `the refusal names ${key}:\n${printed}\n${run.output}`);
+  assert.match(printed, /No Dataverse changes were sent; trusted workspace state was not changed\./);
+  assert.doesNotMatch(run.output, NOTICE);
+  assert.doesNotMatch(run.output, /preflight safety check could not run/, 'the refusal comes before the build reads the environment through the folder');
 });
 
 test('an upgrade stopped part way is finished by the next build, which says nothing more', async (t) => {

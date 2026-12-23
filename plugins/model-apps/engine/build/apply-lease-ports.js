@@ -41,7 +41,7 @@ function terminalMembers(given) {
 
 /**
  * The terminal opener of one lease: `open(members)` answers the lease's terminal port, made by the root's authority over the
- * family's members and the lease's liveness, store, managed flag and context as the root fixes them — at most once per lease. An open while
+ * family's members and the lease's liveness, store, managed flag and context as the root fixes them - at most once per lease. An open while
  * the lease is not ready (while it is still being made, or once it has finished) is refused `lease-finished`, and one whose members
  * are refused `not-composed`; neither reaches the authority or spends the opener. The opener holds the authority's `port` only in
  * its closure, so nothing it is or answers reaches the authority.
@@ -404,7 +404,7 @@ const themeRefused = (why) => Object.assign(new Error(`app.theme: ${why}; nothin
  * A base is named, never handed: `openNamed(ready)` answers the lease's frozen `(name) => run`, refused once that lease is not the
  * one being worked, and the name is mapped to its base here. A run's reads port (`guarded(sdk)`, `open(sdk, descriptor, work)`)
  * recognises only an SDK a lease of this root was handed FOR THAT BASE, and opens the theme scope under the lease that SDK was
- * handed by — never whichever lease is current, so a run kept from a finished lease refuses that lease's SDK unsent. `work` reads
+ * handed by - never whichever lease is current, so a run kept from a finished lease refuses that lease's SDK unsent. `work` reads
  * through the SDK seen by its own scope, behind its lease's fence.
  *
  * @param {{run: object, client: object}} parts - the build's gate run (its `themeRead` facet) and the root's one Dataverse session
@@ -414,7 +414,7 @@ function createLeaseThemes({ run, client } = {}) {
   if (!run || typeof run.themeRead !== 'function' || client === null || typeof client !== 'object') {
     throw notComposed('the theme runs need the build\'s run and the root\'s Dataverse session');
   }
-  // Each SDK a lease was handed → { base, view, ready, seen }: keyed by the very object the lease hands out, so a copy or a wrapper
+  // Each SDK a lease was handed -> { base, view, ready, seen }: keyed by the very object the lease hands out, so a copy or a wrapper
   // of it is no lease's SDK.
   const handed = new WeakMap();
   function readsOf(base) {
@@ -513,7 +513,7 @@ const READER_CODES = Object.freeze({ GET_ONLY: 'reader-get-only' });
 /**
  * The client a reader maker builds its SDK over: the lease's own Dataverse session (`fenced`, the lease scope's `dataverse` behind
  * the lease's fence, so every call is checked as it is made, by a saved method too). `writes` false answers every verb but GET with a
- * refusal that sends nothing and reads none of its arguments — a `$batch` is a POST, so no write rides inside one either.
+ * refusal that sends nothing and reads none of its arguments - a `$batch` is a POST, so no write rides inside one either.
  *
  * A fresh, unfrozen object on every call: the SDK puts its lifetime guard (a Proxy) around the client it is given, and a Proxy may
  * not answer its own function for a frozen property. Being fresh, a maker that changes its copy changes no other maker's.
@@ -578,7 +578,7 @@ function createPageAcquirer({ make, closed, adopt }) {
 }
 
 /**
- * The lease's isolated reader over the maker's opener (`open(options)` → one fresh throwaway `{ sdk, dispose }` per call). Each one
+ * The lease's isolated reader over the maker's opener (`open(options)` -> one fresh throwaway `{ sdk, dispose }` per call). Each one
  * made is adopted by the lease AS IT IS MADE (engine/gates/build-dispatch.js `createLeaseReader`), and only while the lease's ingress
  * is open: the lease's own adopt still accepts while the lease drains, so a session that completes then would otherwise be handed
  * out into a lease that is finishing. Refused then, it is released once and never returned.

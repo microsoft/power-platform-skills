@@ -19,7 +19,7 @@
 //              relative to its parent's descriptor (through /proc/self/fd/<n>/<name>, which resolves the descriptor, not a path),
 //              and every file O_NOFOLLOW|O_NONBLOCK the same way. A link at the last component is refused, and a link swapped in
 //              for an ancestor after it was entered is not followed: the held descriptor is. What that does NOT show: that a held
-//              folder moved elsewhere (out of the root) is still beneath it — the descriptor follows the folder; that a mount
+//              folder moved elsewhere (out of the root) is still beneath it - the descriptor follows the folder; that a mount
 //              point inside the root keeps the read on one file system (it is followed, as a folder); that it holds for every
 //              file system and mount configuration a host may give. It is not a beneath-root proof.
 //   'checked'  Windows and macOS: each file is reached by its full path. Before the open every ancestor from the root down is
@@ -37,8 +37,8 @@
 //   - 'strict' (the hosting profile, or asked for): no exact entry is `missing` only when no entry folds to it AND the volume does
 //     not resolve the spelling either (a case-folding volume, a short 8.3 name); otherwise `unsafe`;
 //   - 'local' (the local profile's default): no exact entry, but the volume resolves the spelling to the identity of exactly one
-//     entry that has no fold-equal sibling — what a command line that works today relies on (a wrong letter case on Windows, a
-//     short name) — is captured under the spelling REQUESTED. A path whose real entry is in the host's own folder is `unsafe`, so
+//     entry that has no fold-equal sibling - what a command line that works today relies on (a wrong letter case on Windows, a
+//     short name) - is captured under the spelling REQUESTED. A path whose real entry is in the host's own folder is `unsafe`, so
 //     is a second named path on an entry already named, and so is a named path resolved this way whose entry a requested prefix
 //     also captures (the prefix keeps it); when the two spellings fold together the covering prefix fails `unsafe` as well, since
 //     the capture would hold one name twice.
@@ -48,8 +48,8 @@
 // charged as it is seen. The answer's bounds: named paths (charged before each is looked up), files, path problems and failed
 // prefixes against `maxFiles`, file sizes against `maxTotalBytes`; a prefix that fails gives back what its entries were charged
 // there. The work bounds, which are never given back, so that prefixes failing one after another cannot pass them piecemeal:
-// every folder listed against `maxFolders`, every entry read from a folder — by a walk, or by a look on a named path's or a
-// prefix's way (`state().looked`) — against `maxVisits`, and the bytes of every file read, charged just before its read, against
+// every folder listed against `maxFolders`, every entry read from a folder - by a walk, or by a look on a named path's or a
+// prefix's way (`state().looked`) - against `maxVisits`, and the bytes of every file read, charged just before its read, against
 // `maxReadBytes`. The capture is refused whole (`code: 'too-large'`) at the first charge over a bound, before the rest of the tree
 // is read. A look at one folder holds at most `maxScan` names, each charged as a visit as it is read: a larger one refuses the capture too.
 // The refusal names the bound (`bound`); nothing read before it is handed over.
@@ -57,12 +57,12 @@
 //
 // ENTRIES. A link or a junction is `unsafe`; anything that is not a regular file or a folder is `not-a-file`; a file with more than
 // one link (a hard link may be the same file as one outside the root) is `unsafe`; EACCES/EPERM/EBUSY are `denied`. A file is
-// read only when its open descriptor is the version its listing saw — the same identity, size and modification time, and on
-// POSIX the same change time — and is unchanged after the read; otherwise it is `unsafe`. Those times are only as fine as the
+// read only when its open descriptor is the version its listing saw - the same identity, size and modification time, and on
+// POSIX the same change time - and is unchanged after the read; otherwise it is `unsafe`. Those times are only as fine as the
 // volume keeps them, so a rewrite inside one tick of its clock is not seen: this is a witness of ordinary edits, not a
 // transactional snapshot. A file named on its own and then listed by a prefix must still be that version, or the prefix fails.
 // A folder that cannot be listed fails the requested prefix that covers it, with its kind; so do a name that is not a logical
-// path segment (invalid UTF-8 or UTF-16, a backslash, a NUL — a leading U+FEFF is part of a name, kept), two sibling names that
+// path segment (invalid UTF-8 or UTF-16, a backslash, a NUL - a leading U+FEFF is part of a name, kept), two sibling names that
 // fold together, a listed entry that cannot be inspected unless the listing shows it as a file or a link (a folder, or an entry
 // of no stated type, may hold entries the listing would then not hold), and a folder whose identity or modification time changed
 // during its walk (the last is a best-effort witness of a consistent listing, not a proof). The host's own folder
@@ -207,7 +207,7 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
   }
 
   // ---- one file ------------------------------------------------------------------------------------------------------------
-  // Read the regular file `name` in `dir`, listed as `seen`; `logical` is its path in the namespace. → { bytes } | { problem }
+  // Read the regular file `name` in `dir`, listed as `seen`; `logical` is its path in the namespace. -> { bytes } | { problem }
   // `spend(size)` is called just before the bytes are read, and may throw to stop the capture; a file refused earlier costs none.
   function readFile(dir, name, seen, logical, spend) {
     between('listed', logical);
@@ -268,9 +268,9 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
   function capture({ spec, include, prefixes }) {
     lastSeen = new Map(); // a capture refused whole observed nothing it hands over
     const rootDir = openRoot();
-    const scans = new Map(); // folder ('' or 'pages/sub') → { names } | { failed } | { over: true } (a name that is no segment)
-    const captured = new Map(); // path → { bytes, identity } | { problem }
-    const aliasOf = new Map(); // canonical path of a named path matched by the volume, not by name → the path requested
+    const scans = new Map(); // folder ('' or 'pages/sub') -> { names } | { failed } | { over: true } (a name that is no segment)
+    const captured = new Map(); // path -> { bytes, identity } | { problem }
+    const aliasOf = new Map(); // canonical path of a named path matched by the volume, not by name -> the path requested
     const namedIdentities = [];
     // `entries` and `bytes` bound the answer, so a failed prefix gives its own back; `folders`, `visits` and `read` bound the
     // work done, and are never given back.
@@ -284,7 +284,7 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
     const visit = () => { count.visits += 1; over(); };
 
     // A bounded look at one folder's names, for a named path or a prefix on its way down. A look is reused only while the folder
-    // is the one it saw — the same identity and modification time — so a sibling added since (one that may fold onto a later
+    // is the one it saw - the same identity and modification time - so a sibling added since (one that may fold onto a later
     // named path) is seen.
     function scan(dir, folder) {
       let now;
@@ -299,7 +299,7 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
         // The type the listing gave each name ('file', 'link', or null when it gave none), kept for the look at the name (readNamed).
         const kinds = new Map();
         eachEntry(dir, folder === '' ? '' : `${folder}/`, (name, entry) => {
-          // The entry was read, so it is charged — as looked at, and as a visit — before the look's own bound refuses it.
+          // The entry was read, so it is charged - as looked at, and as a visit - before the look's own bound refuses it.
           counts.looked += 1;
           visit();
           if (names.length >= maxScan) throw new OverBound('maxScan');
@@ -314,7 +314,7 @@ function createNodeSources({ root, profile = 'local', spellings, limits = {}, de
       scans.set(folder, { stat: now, result });
       return result;
     }
-    // Which entry of `dir` a requested segment names, and the type its folder's listing gave it. → { name, st, alias, listed } | { problem }
+    // Which entry of `dir` a requested segment names, and the type its folder's listing gave it. -> { name, st, alias, listed } | { problem }
     function resolve(dir, folder, segment, { prefix = false } = {}) {
       if (isWin && winUnsafeSegment(segment)) return { problem: 'unsafe' };
       const look = scan(dir, folder);

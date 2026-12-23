@@ -1,5 +1,5 @@
 'use strict';
-// Where a form's sub-grid sections go — forms[].subgrids[].tab / column / after / before.
+// Where a form's sub-grid sections go - forms[].subgrids[].tab / column / after / before.
 //
 // PURE: no I/O, no SDK. The spec gate (app-spec.js), the build (sdk-build.js), `--verify` (verify-spec.js) and
 // the wireframe (form-preview.js) all read placement through this module, so none of them can disagree about
@@ -11,11 +11,11 @@
 //   after / before   the grid's section sits in the form-column of the named section, DIRECTLY after / directly
 //                    before it: nothing sits between them but the grids that share the anchor and are declared
 //                    ahead of it, which keep the order they are declared in. A build puts a new grid there, and a
-//                    rebuild moves one that is elsewhere — the GRID moves; no section of the layout, a maker's own
+//                    rebuild moves one that is elsewhere - the GRID moves; no section of the layout, a maker's own
 //                    section or the Notes section is ever moved to make room, so those that sat between are
 //                    simply left behind it. It is where a fresh build puts the grid, so a rebuilt form and a new
 //                    one agree.
-//   tab [+ column]   the grid's section is in that tab — in form-column `column` when given, else any — and
+//   tab [+ column]   the grid's section is in that tab - in form-column `column` when given, else any - and
 //                    is put at the END of that column when it is created or has to be moved there. Within the
 //                    column it is left where it is.
 //   (nothing)        as before this existed: the end of the first tab's first form-column, and never moved.
@@ -35,12 +35,12 @@ const sameId = (a, b) => String(a == null ? '' : a).replace(/[{}]/g, '').trim().
 
 // The relationship a sub-grid control shows, whichever tree shape the control comes from: the SDK's form artifact
 // keeps it in `parameters.RelationshipName`, verify's parse of published FormXML in `relationshipName` (read from
-//   <control classid="{E7A81278-…}"><parameters><RelationshipName>new_customer_new_ticket</RelationshipName>…).
+//   <control classid="{E7A81278-...}"><parameters><RelationshipName>new_customer_new_ticket</RelationshipName>...).
 const relationshipOf = (control) => String((control && (control.relationshipName
   || (control.parameters && control.parameters.RelationshipName))) || '');
 
-// The section a form holds the sub-grid for `relationshipName` in — the first, with the engine's own `section_grid_…`
-// host preferred when several hold it — and where it is: { ti, ci, si, section, engine }, or null. `engine` says the
+// The section a form holds the sub-grid for `relationshipName` in - the first, with the engine's own `section_grid_...`
+// host preferred when several hold it - and where it is: { ti, ci, si, section, engine }, or null. `engine` says the
 // build owns the section (a host, see isEngineHostSection); a grid a maker put in a section of their own is found
 // too, but is not the build's to move. `tabs` is the form's tabs array in either tree shape.
 function findGridSection(tabs, relationshipName) {
@@ -59,7 +59,7 @@ function findGridSection(tabs, relationshipName) {
 }
 
 // What an entry declares, normalized: names lower-cased (every container comparison is), `column` a whole
-// number. Anything else is ignored here — the spec gate reports it; the build never sees it. `null` when the
+// number. Anything else is ignored here - the spec gate reports it; the build never sees it. `null` when the
 // entry declares no placement at all, which is what keeps a spec without these keys on the original path.
 function placementOf(sg) {
   if (!sg || typeof sg !== 'object' || Array.isArray(sg)) return null;
@@ -75,12 +75,12 @@ function placementOf(sg) {
 const anchorOf = (placement) => (placement && placement.after ? { name: placement.after, side: 'after' }
   : placement && placement.before ? { name: placement.before, side: 'before' } : null);
 
-// Resolve a placement against a layout (`[{ name, columns: [{ sections: [name…] }] }]`, names lower-cased).
-//   ok            → { ok: true, tabIndex, columnIndex, anchor }
+// Resolve a placement against a layout (`[{ name, columns: [{ sections: [name...] }] }]`, names lower-cased).
+//   ok            -> { ok: true, tabIndex, columnIndex, anchor }
 //                   `columnIndex` is the column the placement is about: the anchor's, or the one `column` names.
 //                   Without an anchor and without `column` it is `undefined` ("any column of the tab") and
 //                   `createColumn` (0) is where a new grid goes.
-//   not ok        → { ok: false, code, … } — what is wrong, as data the caller words.
+//   not ok        -> { ok: false, code, ... } - what is wrong, as data the caller words.
 function resolvePlacement(layout, placement) {
   const tabs = Array.isArray(layout) ? layout : [];
   const p = placement || {};
@@ -105,11 +105,11 @@ function resolvePlacement(layout, placement) {
 
 // The relative order of one form-column's sections of the layout and the grids anchored in it.
 //   authored   the column's section names in the layout's order (lower-cased)
-//   grids      [{ key, after?, before? }] — the anchored grids placed in this column, in declared order
+//   grids      [{ key, after?, before? }] - the anchored grids placed in this column, in declared order
 // Returns tokens `{ section, at }` | `{ grid, after?, before? }`; `at` is the section's place in `authored`, which is
 // its place in the compiled column too (columnItems reads the column by it). A grid goes right after (before) its
 // anchor, and after (before) the grids already put there, so grids sharing an anchor stay in declared order. A grid
-// whose anchor is not in this column — a case the spec gate refuses — goes last rather than being dropped.
+// whose anchor is not in this column - a case the spec gate refuses - goes last rather than being dropped.
 function columnSequence(authored, grids) {
   const seq = (authored || []).map((name, at) => ({ section: name, at }));
   for (const g of grids || []) {
@@ -136,7 +136,7 @@ const tokenLabel = (token, gridLabel) => (token.section !== undefined ? `section
 // The token an ANCHORED grid must sit directly beside, and on which side: for an `after` grid the nearest token
 // before it in `seq` that `present(token)` says is on the form, for a `before` grid the nearest one after it.
 // "Nearest" because what sits between a grid and its anchor in the sequence is only the grids that share the
-// anchor and are declared ahead of it — and a form may not have one of those (no relationship, no view), in which
+// anchor and are declared ahead of it - and a form may not have one of those (no relationship, no view), in which
 // case the grid sits beside the anchor itself. Build and `--verify` both ask this, so they cannot disagree about
 // the place a grid has. null when nothing toward the anchor is present, i.e. the anchor is not on the form.
 function neighbourOf(seq, gridKey, present) {
@@ -151,8 +151,8 @@ function neighbourOf(seq, gridKey, present) {
   return null;
 }
 
-// A form's sub-grids split into those that say where they go — and whose placement the layout resolves, each with
-// its resolution and its position in the list — and the rest, which a build leaves at the end of the first tab's
+// A form's sub-grids split into those that say where they go - and whose placement the layout resolves, each with
+// its resolution and its position in the list - and the rest, which a build leaves at the end of the first tab's
 // first form-column. A placement the layout cannot resolve is one the spec gate refuses and a build ignores, so it
 // does not place a grid here either.
 function splitSubgrids(layout, subgrids) {
@@ -168,16 +168,16 @@ function splitSubgrids(layout, subgrids) {
 }
 
 // One compiled form-column's sections in the order a build leaves them, with the placed grids set among them:
-//   · the layout's own sections and the anchored grids, in columnSequence's order;
-//   · then whatever the compiler added after the authored sections (the Notes section);
-//   · then the grids that name only a tab (and column), which a build appends to the end of the column.
+//   - the layout's own sections and the anchored grids, in columnSequence's order;
+//   - then whatever the compiler added after the authored sections (the Notes section);
+//   - then the grids that name only a tab (and column), which a build appends to the end of the column.
 // Returns [{ section, engine } | { subgrid }]. For the consumers that draw or synthesize the layout a spec asks for
-// rather than read a deployed one — the wireframe and the offline verify reader.
+// rather than read a deployed one - the wireframe and the offline verify reader.
 //
 // The compiled column lists the layout's sections first, in the layout's order, and then what the compiler added, so
 // a section is told from another by its PLACE in that list and never by its name: a layout may declare a section
 // named `section_notes` (a natural name for a section of note fields) and the compiler's own Notes section carries
-// the same one. Matching by name would find the layout's for both and drop the compiler's from the column — and with
+// the same one. Matching by name would find the layout's for both and drop the compiler's from the column - and with
 // it the timeline the form asks for. `engine` says the compiler added the section (it is not the layout's).
 function columnItems(layout, tabIndex, columnIndex, sections, placed) {
   const list = sections || [];

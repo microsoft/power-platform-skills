@@ -982,37 +982,106 @@ test('node http: time waiting for a socket is not inactivity: the idle timer sta
 });
 
 test('node http: progress either way resets the idle timer: a slow steady upload and a slow steady reply outlast idleMs', async () => {
-  // A body far larger than what the operating system buffers, so every pause falls while the adapter is still handing pieces
-  // over: what it has buffered when the last piece is handed over is not progress the host can see, so a pause left for the
-  // tail would be a timeout the case did not mean (and one that a loaded machine makes happen).
-  const SIZE = 32 * 1024 * 1024;
-  const server = await listen((req, res) => {
-    if (req.url === '/upload') {
-      // Read the first pieces of the body 40 ms apart, so it goes out slowly but steadily for longer than idleMs, then the rest
-      // at once.
-      let read = 0;
-      let bursts = 0;
+  // Reading from a receive buffer need not move the client's write queue. Instead cork each client write and release it after
+  // 40 ms and after the preceding bytes reached the server's request handler. A one-byte writable high-water mark lets Node
+  // supply the real backpressure and drain. TLS over paired in-memory streams keeps Node's real socket timer without a kernel
+  // buffer between the peers. A failure's last events look like: +81ms client-write bytes=131072 queue=65536.
+  const idleMs = 250;
+  const gapMs = 40;
+  const size = 1024 * 1024;
+  const { key, cert } = makeTestCertificate();
+  await unlessPaused(idleMs - gapMs, async () => {
+    const { once } = require('node:events');
+    const { duplexPair } = require('node:stream');
+    const { connect } = require('node:tls');
+    const [wire, peer] = duplexPair();
+    const events = [];
+    const zero = performance.now();
+    let queued = 0;
+    let received = 0;
+    let turn = null;
+    let timer;
+    const sink = https.createServer({ key, cert }, (req, res) => {
       req.on('data', (chunk) => {
-        read += chunk.length;
-        bursts += 1;
-        if (bursts <= 15) { req.pause(); setTimeout(() => req.resume(), 40); }
+        received += chunk.length;
+        mark('server-data', received);
+        release();
       });
-      req.on('end', () => res.end(String(read)));
-      return;
-    }
-    drip(res, false);
-  });
-  const port = nodeHttp({ maxInFlightBytes: 2 * SIZE, allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x' });
-  try {
-    // Each half on a real clock in this one process, so each is voided and run again only when a pause of this process could
-    // have caused its failure (unlessPaused, engine/tests/port-conformance/http.js).
-    await unlessPaused(250 - 40, async () => {
-      const started = Date.now();
-      const up = await port.send(call(`${server.origin}/upload`, { method: 'POST', body: new Uint8Array(SIZE), idleMs: 250 }));
-      assert.equal(up.kind, 'reply', `the upload ended as ${JSON.stringify(up)}`);
-      assert.deepEqual([up.status, Buffer.from(up.body).toString()], [200, String(SIZE)]);
-      assert.ok(Date.now() - started > 250, 'the upload outlasted idleMs, or it proves nothing');
+      req.on('end', () => {
+        mark('server-end', received);
+        res.end(String(received));
+      });
     });
+    sink.emit('connection', peer);
+    const socket = connect({ socket: wire, servername: 'localhost', ca: cert, highWaterMark: 1 });
+    function mark(event, bytes) {
+      if (events.length === 24) events.shift();
+      events.push(`+${Math.round(performance.now() - zero)}ms ${event} bytes=${bytes} queue=${socket.writableLength}`);
+    }
+    function release() {
+      if (!turn?.ready || received < turn.after || socket.destroyed) return;
+      turn = null;
+      mark('client-write', queued);
+      socket.uncork();
+    }
+    socket.on('drain', () => mark('client-drain', queued));
+    socket.on('timeout', () => mark('socket-timeout', queued));
+    const agent = new http.Agent();
+    agent.createConnection = () => socket;
+    const addRequest = agent.addRequest;
+    agent.addRequest = function add(req, ...options) {
+      // Some Node versions emit a request drain after socket assignment when the request's own buffer is empty, even
+      // while the corked socket still holds bytes. Delay that signal until the actual socket drains.
+      const emit = req.emit;
+      let deferredDrain = false;
+      req.emit = function pacedDrain(event, ...args) {
+        if (event === 'drain') {
+          if (deferredDrain) return true;
+          if (socket.writableLength !== 0) {
+            deferredDrain = true;
+            socket.once('drain', () => {
+              deferredDrain = false;
+              emit.call(this, event, ...args);
+            });
+            return true;
+          }
+        }
+        return emit.call(this, event, ...args);
+      };
+      const write = req.write;
+      req.write = function paced(chunk, ...args) {
+        turn = { after: queued, ready: false };
+        queued += chunk.length;
+        socket.cork();
+        const accepted = write.call(this, chunk, ...args);
+        mark('client-queued', queued);
+        timer = setTimeout(() => { turn.ready = true; release(); }, gapMs);
+        return accepted;
+      };
+      return addRequest.call(this, req, ...options);
+    };
+    try {
+      await once(socket, 'secureConnect');
+      const origin = 'http://127.0.0.1';
+      const port = nodeHttp({ allow: { dataverse: [origin] }, credentials: 'host', sign: () => 'Bearer x', agents: { http: agent } });
+      const started = performance.now();
+      const up = await port.send(call(`${origin}/upload`, { method: 'POST', body: new Uint8Array(size), idleMs }));
+      const timeline = events.join('\n');
+      assert.equal(up.kind, 'reply', `the upload ended as ${JSON.stringify(up)}\n${timeline}`);
+      assert.deepEqual([up.status, Buffer.from(up.body).toString()], [200, String(size)], `the upload was not read in full\n${timeline}`);
+      assert.ok(performance.now() - started > 2 * idleMs, `the upload must last more than twice idleMs\n${timeline}`);
+    } finally {
+      clearTimeout(timer);
+      agent.destroy();
+      socket.destroy();
+      wire.destroy();
+      peer.destroy();
+      sink.close();
+    }
+  });
+  const server = await listen((req, res) => drip(res, false));
+  const port = nodeHttp({ maxInFlightBytes: 64 * 1024 * 1024, allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x' });
+  try {
     await unlessPaused(TRICKLE.idleMs - TRICKLE.gapMs, async () => {
       const started = Date.now();
       const down = await port.send(call(`${server.origin}/download`, { idleMs: TRICKLE.idleMs }));

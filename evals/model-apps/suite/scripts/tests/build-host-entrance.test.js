@@ -76,6 +76,23 @@ test('a workspace-binding module that cannot be loaded stops the command as it l
   assert.deepStrictEqual(log.filter((l) => !l.startsWith('load ')), [], 'neither sign-in nor the language read ran');
 });
 
+// These load with the command too (each a require at the entry's top): one an installation cannot load stops an apply as the
+// command loads, before it signs in, reads the language or makes an SDK.
+const LOADED_WITH_THE_COMMAND = ['./host/engine-build-deps.js', './host/configuration-artifacts.js', './host/configuration-transport.js',
+  '../engine/features/web-resources/web-resource-reconcile.js', '../engine/support/hash.js'];
+for (const id of LOADED_WITH_THE_COMMAND) {
+  test(`an apply that cannot load ${id} stops before sign-in, the language read and any SDK`, async () => {
+    const log = [];
+    const entry = tracedEntry(log);
+    Object.defineProperty(entry.modules, id, { enumerable: true, get() { log.push(`load ${id}`); throw new Error(`${id} could not be loaded`); } });
+    let outcome;
+    try { outcome = await settle(command(folderFor(SPEC), entry)); } catch (err) { outcome = { thrown: String(err && err.message) }; }
+    assert.ok(outcome.thrown !== undefined || outcome.exitCode !== 0, JSON.stringify(outcome));
+    assert.ok(log.includes(`load ${id}`), 'the module was asked for (control)');
+    assert.deepStrictEqual(log.filter((l) => !l.startsWith('load ')), [], 'no sign-in, no language read, no SDK');
+  });
+}
+
 test('the real engine host loaded over a test socket is not the engine host: a caller that hands it in is refused before the auth check, and nothing is made or sent', async () => {
   const { socket, counted } = refusingSocket();
   const fixture = engineHostOver(socket);
@@ -263,7 +280,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
   const folder = folderFor(spec);
   if (spec.pages) fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n');
   const run = command(folder, { openJournal, modules: {
-    './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
+    './host/sdk-build.js': { ...realSdkBuild, openApplyEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
     './host/engine-build-host.js': { engineBuildHost: host },
     ...modules,
   } });
@@ -1020,7 +1037,9 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   const touched = [];
   // A double with no request port (transport/dataverse-requests.js): the engine's reader reads through its own `dataverse`.
   const port = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
-  const sdk = new Proxy({}, { get: (_t, key) => { if (key === port) return undefined; touched.push(String(key)); return async () => { throw new Error('the shared SDK was read'); }; } });
+  // Each lookup is noted, and each call of what it answers: verify's record read is looked up once, when the reader is made
+  // (verify/single-flight-reads.js), so the read itself is the call.
+  const sdk = new Proxy({}, { get: (_t, key) => { if (key === port) return undefined; touched.push(String(key)); return async () => { touched.push(`${String(key)}()`); throw new Error('the shared SDK was read'); }; } });
   const { isolateOnly, ...readers } = verifyReaders({});
   const engine = isolateOnly(inlineVerifyReader({ provisionSdk: sdk }, SPEC, { workspaceDir: undefined, ...readers }));
   touched.length = 0; // what making the reader looks up is not a read

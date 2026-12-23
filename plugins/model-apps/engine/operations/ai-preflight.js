@@ -1,5 +1,5 @@
 'use strict';
-// ai.preflight — the AI readiness report of an environment, optionally for one app: { features: [{ feature, enabled, setting,
+// ai.preflight - the AI readiness report of an environment, optionally for one app: { features: [{ feature, enabled, setting,
 // effectiveValue?, effectiveScope?, inEffect?, effectiveDefault?, effectiveIndeterminate? }], adminActions, appError? }
 // (features/app/ai-preflight.js says how the gates and the effective settings are read and judged). Read-only. Its one port is the
 // environment's maker client, two read methods of it: the command line (scripts/ai-preflight.js) binds the SDK it builds over its az

@@ -1007,6 +1007,42 @@
       }
     },
     {
+      "id": "dataverse.read",
+      "summary": "Send one Dataverse Web API GET of a target the model-app download reads, once, and answer its status and data.",
+      "mutates": false,
+      "publishes": false,
+      "capabilities": [
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "none",
+      "input": {
+        "type": "object",
+        "required": [
+          "env",
+          "path"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "the Dataverse environment origin (https://<org>.crm.dynamics.com): the one the host is bound to"
+          },
+          "path": {
+            "type": "string",
+            "description": "the path under /api/data/v9.2/, with its query: a target the model-app download reads, never $batch"
+          },
+          "includeHeaders": {
+            "type": "boolean",
+            "description": "answer the response headers too"
+          },
+          "timeout": {
+            "type": "number",
+            "description": "the request timeout in milliseconds (the port's default when absent)"
+          }
+        }
+      }
+    },
+    {
       "id": "solution.settings",
       "summary": "Write a solution package's deployment-settings template, or import a package with a settings file applied.",
       "mutates": true,
@@ -1609,6 +1645,14 @@
     {
       "key": "commands.managed",
       "summary": "managed command bars (keyed commands)"
+    },
+    {
+      "key": "webResources.script",
+      "summary": "web resources a browser can run as code (script, HTML, XSL, SVG, XML)"
+    },
+    {
+      "key": "forms.events",
+      "summary": "form event handlers"
     }
   ],
   "policyOnly": []

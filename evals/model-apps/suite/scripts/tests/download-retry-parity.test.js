@@ -189,7 +189,7 @@ test('the thrown-words reading is reachable only from the download\'s read-only 
   const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-read-download.js'), 'utf8');
   assert.deepEqual([...source.matchAll(/\bop:\s*'([^']+)'/g)].map((m) => m[1]), ['app.read'], 'the route runs app.read and nothing else');
   assert.equal(source.match(/\brequestReading\(/g).length, 1, 'one reading made, the read\'s');
-  const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+  const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
   const { readsThroughSession } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
   const appRead = Object.values(OPERATIONS).find((op) => op.id === 'app.read');
   assert.equal(appRead.mutates, false);

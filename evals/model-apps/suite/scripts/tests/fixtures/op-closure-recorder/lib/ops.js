@@ -25,6 +25,11 @@ async function check(read) {
   return read.get();
 }
 
+// The same read through the reader's families (an SDK's members by the family the SDK places each in, under a registered symbol).
+async function checkPlaced(read) {
+  return read[Symbol.for('power-platform-skills.model-apps.sdk-families')].records.get();
+}
+
 // One operation per port-maker control (run.js names it `ctl.<name>`): each makes a port the way its control says and uses it.
 async function control(name) {
   switch (name) {
@@ -46,4 +51,4 @@ async function control(name) {
   }
 }
 
-module.exports = { outer, inner, makeReader, check, control };
+module.exports = { outer, inner, makeReader, check, checkPlaced, control };

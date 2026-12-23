@@ -1,5 +1,5 @@
 'use strict';
-// Projection framework for `--changed-only` (design deliverable #1) — TEST-ONLY TODAY: these projections are NOT run by any build.
+// Projection framework for `--changed-only` (design deliverable #1) - TEST-ONLY TODAY: these projections are NOT run by any build.
 //
 // PURE + I/O-free. Produces canonical, id-free, normalized PROJECTIONS of a form and a sitemap, meant for comparing a
 // spec-side projection with a deployed-side one. No product module loads this file (pinned by projection.test.js): the
@@ -8,10 +8,10 @@
 // would need these are not wired. Before a build relies on them, fix the sitemap URL rule below (see subAreaRef).
 //
 // Three projections, one per convergent shape that has structure worth verifying:
-//   · formProjection  — placement-exact: tab/section/row/cell + binding + isRequired + subgrid, NO ids.
-//   · sitemapProjection — normalized structural sitemap (GUID casing/braces + env-url noise removed).
-//   · page hashing     — source vs deployed bytes are hashed SEPARATELY (cross-page-nav rewrites the
-//                        bytes at upload, so the deployed hash ≠ the canonical source hash).
+//   - formProjection  - placement-exact: tab/section/row/cell + binding + isRequired + subgrid, NO ids.
+//   - sitemapProjection - normalized structural sitemap (GUID casing/braces + env-url noise removed).
+//   - page hashing     - source vs deployed bytes are hashed SEPARATELY (cross-page-nav rewrites the
+//                        bytes at upload, so the deployed hash != the canonical source hash).
 
 const { stableStringify } = require('../../contract/phase-diff.js');
 const { sha256Hex: sha256 } = require('../../support/sha256.js');
@@ -53,9 +53,9 @@ function cellProjection(cell) {
   return {};
 }
 
-// Placement-EXACT form projection over the NEW topology tabs → columns → sections → rows → cells.
+// Placement-EXACT form projection over the NEW topology tabs -> columns -> sections -> rows -> cells.
 // Captures ORDER + placement + binding + isRequired + subgrid, and NO ids/widths that the adapter
-// defaults — so two forms with identical field NAMES but different tab/section/cell/requiredness/subgrid
+// defaults - so two forms with identical field NAMES but different tab/section/cell/requiredness/subgrid
 // produce DIFFERENT projections (adversarial test #1). Works for a compiled intent OR a fetched form.
 function formProjection(form) {
   const tabs = (form && form.tabs ? form.tabs : []).map((t) => ({
@@ -75,7 +75,7 @@ function formProjectionHash(form) {
   return sha256(stableStringify(formProjection(form)));
 }
 
-// Normalized structural sitemap projection: ordered areas → groups → subareas as {type, ref}, with every
+// Normalized structural sitemap projection: ordered areas -> groups -> subareas as {type, ref}, with every
 // id normId'd. GUID casing/brace + env-url noise are removed (compare EQUAL), while a reordered / renamed
 // / retargeted subarea compares UNEQUAL (adversarial test #3). Accepts the SDK siteMap object shape
 // { areas:[{ title/label, groups:[{ title/label, subAreas:[{ type, entity|genPageId|dashboardId|url }] }] }] }.
@@ -90,10 +90,10 @@ function sitemapProjection(siteMap) {
   return { areas };
 }
 
-// A subarea's {type, ref} — env-url + guid noise removed so a $webresource/env-qualified url compares by
+// A subarea's {type, ref} - env-url + guid noise removed so a $webresource/env-qualified url compares by
 // its stable tail, and a genpage/dashboard id compares case/brace-insensitively.
 // Known limit, one reason this is not a build gate: a url loses EVERY host, not only the environment's, and its path is
-// lowercased although URL paths are case-sensitive — a subarea retargeted to another site, or to a path differing only in
+// lowercased although URL paths are case-sensitive - a subarea retargeted to another site, or to a path differing only in
 // case, would compare EQUAL.
 function subAreaRef(sa) {
   if (!sa || typeof sa !== 'object') return { type: 'unknown', ref: '' };

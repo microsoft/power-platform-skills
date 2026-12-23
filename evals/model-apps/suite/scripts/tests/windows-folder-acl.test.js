@@ -232,10 +232,10 @@ test('windowsFolderIsPrivate: the folder must be the user\'s (or the administrat
   // The system's own folders, for the system: SYSTEM runs this, its SID is the user's, and a folder it owns is its own.
   const asSystem = fakeWindows({ sddl: 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)', sid: SYSTEM, owner: SYSTEM });
   assert.strictEqual(verdictOf(asSystem).ok, true);
-  // What cannot be read is not private — and is final: PowerShell is not asked again.
+  // What cannot be read is not private — and is final: PowerShell is not asked again. (One that was stopped for taking too long is the one exception, which windows-lookup-timeout.test.js pins.)
   for (const [what, powershell] of [
     ['PowerShell cannot be started', () => ({ status: null, stdout: '', stderr: '', error: Object.assign(new Error('spawn powershell ENOENT'), { code: 'ENOENT' }) })],
-    ['PowerShell is stopped for taking too long', () => ({ status: null, stdout: '', stderr: '', error: Object.assign(new Error('spawnSync powershell ETIMEDOUT'), { code: 'ETIMEDOUT' }) })],
+    ['PowerShell prints more than is kept', () => ({ status: null, signal: 'SIGTERM', stdout: '', stderr: '', error: Object.assign(new Error('spawnSync powershell ENOBUFS'), { code: 'ENOBUFS' }) })],
     ['PowerShell fails (a language mode that does not allow the call)', () => ({ status: 1, stdout: '', stderr: 'Cannot invoke method' })],
     ['PowerShell prints nothing', () => ({ status: 0, stdout: '', stderr: '' })],
     ['PowerShell prints a name, not a SID', () => ({ status: 0, stdout: 'DOMAIN\\user\r\n', stderr: '' })],

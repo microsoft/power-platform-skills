@@ -13,15 +13,16 @@ const { odataLit } = require('../../contract/odata.js');
 const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
-// no-value operators (eq-userid, this-week, null, …) omit the value, and in/not-in expand to a
+// no-value operators (eq-userid, this-week, null, ...) omit the value, and in/not-in expand to a
 // nested or/and group of eq/ne (the SDK's filter serializer is single-value per condition).
 // Resolve the savedquery id a form sub-grid should embed. Preference order:
 //   1. the view the sub-grid explicitly names (a custom view we built),
 //   2. any custom view we built for the child entity,
-//   3. the child entity's DEFAULT public view (Dataverse auto-creates one per table) — this is
+//   3. the child entity's DEFAULT public view (Dataverse auto-creates one per table) - this is
 //      what makes a sub-grid on an entity with no bespoke view (a common N:N case) work.
 // Returns undefined only when even the default view can't be found (caller then skips the grid).
 async function subgridViewId(provision, createdViews, spec, sg, childLogical) {
@@ -30,7 +31,7 @@ async function subgridViewId(provision, createdViews, spec, sg, childLogical) {
   if (sg.view && createdViews[`${childLogical}|${sg.view}`]) return createdViews[`${childLogical}|${sg.view}`];
   const cv = (spec.views || []).find((v) => v.entity.toLowerCase() === childLogical);
   if (cv && createdViews[`${childLogical}|${cv.name}`]) return createdViews[`${childLogical}|${cv.name}`];
-  const rows = await provision.queryRecords('savedquery', {
+  const rows = await familiesOf(provision).records.queryRecords('savedquery', {
     select: ['savedqueryid', 'isdefault'],
     filter: `returnedtypecode eq '${odataLit(childLogical)}' and querytype eq 0`,
     top: 20,
@@ -46,10 +47,10 @@ async function subgridViewId(provision, createdViews, spec, sg, childLogical) {
 //
 // The description has two guards, both load-bearing (#496):
 //   * only when the spec EXPLICITLY sets one (`viewDef` emits `description: v.description || ''`, so an unset
-//     description is `''` — writing that would blank text a maker typed in the UI);
+//     description is `''` - writing that would blank text a maker typed in the UI);
 //   * only when it DIFFERS, so an ordinary rebuild issues no extra write.
 // The `/columns` edit is always made; when it adds nothing, the copy still equals its snapshot (the SDK's diff is
-// structural — engine/support/unsynced-edits.js), so the build pushes nothing and the preview says noChange.
+// structural - engine/support/unsynced-edits.js), so the build pushes nothing and the preview says noChange.
 function viewReconcileEdits(current, def) {
   const cur = current || {};
   const have = new Set((cur.columns || []).map((c) => String(c.name).toLowerCase()));
@@ -75,7 +76,7 @@ function viewLabelReaders(spec, provision) {
 }
 
 // What the build says of a view that already exists whose spec filters on a label that names no option: `reconcileView`
-// never reapplies an existing view's filters, so nothing stops — but verify reads the spec's label, and will report it.
+// never reapplies an existing view's filters, so nothing stops - but verify reads the spec's label, and will report it.
 // The dry run says the same, so the user hears it before the apply rather than from `--verify`.
 const existingViewLabelNote = (p) => {
   // `ambiguous` is a label that names several options; anything else is one that names none. The first sentence says which, so the
@@ -83,20 +84,20 @@ const existingViewLabelNote = (p) => {
   const what = p.reason === 'ambiguous'
     ? `"${p.label}" names more than one option of ${p.entity}.${p.attr} (${(p.values || []).join(', ')})`
     : `"${p.label}" is not an option of ${p.entity}.${p.attr}`;
-  return `view "${p.view}" (${p.entity}) already exists, so its filters are left as they are — but ${what}, and verify will report that.${p.refusal ? ` ${p.refusal}` : ''}`;
+  return `view "${p.view}" (${p.entity}) already exists, so its filters are left as they are \u2014 but ${what}, and verify will report that.${p.refusal ? ` ${p.refusal}` : ''}`;
 };
 
 // Of the view-label `problems`, the ones that may stop the build: those on a view it would CREATE. `reconcileView`
 // never reapplies an existing view's filters, so the label in the spec of a view that is already there changes
-// nothing the build writes (verify still reports it) — that is said once, not raised. The existence lookup is
+// nothing the build writes (verify still reports it) - that is said once, not raised. The existence lookup is
 // made only once a problem is found, so a build with nothing wrong pays no extra read; when the lookup cannot
-// tell (a table the build has not created yet has no views to find), the view counts as one to create — the
+// tell (a table the build has not created yet has no views to find), the view counts as one to create - the
 // fail-closed answer.
 async function blockingViewLabelProblems(problems, { provision, say }) {
   const existing = new Map();
   const viewExists = (name, entity) => {
     const key = `${entity}|${name}`;
-    if (!existing.has(key)) existing.set(key, Promise.resolve().then(() => provision.findArtifact('view', { name, entity })).then((id) => !!id, () => false));
+    if (!existing.has(key)) existing.set(key, Promise.resolve().then(() => familiesOf(provision).discovery.findArtifact('view', { name, entity })).then((id) => !!id, () => false));
     return existing.get(key);
   };
   const blocking = [];
@@ -112,12 +113,12 @@ async function blockingViewLabelProblems(problems, { provision, say }) {
 // carry (`preflight`): it is not part of the views phase, which has not started.
 function viewLabelHalt(blocking, { beforeAnyWrite }) {
   // A label the environment shows to be wrong (`unknown`, `ambiguous`) is wrong on a re-run too, so such a halt is never
-  // run again. One that only unanswered option reads left undecided (`unreadable`, each `why` reading e.g. "HTTP 503: …")
+  // run again. One that only unanswered option reads left undecided (`unreadable`, each `why` reading e.g. "HTTP 503: ...")
   // may be answered next time, but only when every one of those reads was throttled or unavailable (429, 502, 503, 504): it then
   // carries that status, which the CLI's retry check (isTransientHalt) reads. Every other halt is never run again,
   // because the message quotes the user's own filter labels, and a label such as "SQL Timeout" must not read as transient.
-  // The status is read from the START of a `why` — both of its forms open with it (`HTTP 503: …` for an answer the read reported by value,
-  // `HTTP 503 from <url>: …` for the SDK's error) — and nowhere else: a `why` that quotes a column or a label in its words must not
+  // The status is read from the START of a `why` - both of its forms open with it (`HTTP 503: ...` for an answer the read reported by value,
+  // `HTTP 503 from <url>: ...` for the SDK's error) - and nowhere else: a `why` that quotes a column or a label in its words must not
   // pass for an answer of the service.
   const statusOf = (p) => { const m = /^\s*HTTP (\d{3})\b/.exec(String(p.why || '')); return m ? Number(m[1]) : null; };
   const throttled = blocking.length > 0 && blocking.every((p) => p.reason === 'unreadable' && isTransientStatus(statusOf(p)));
@@ -128,22 +129,22 @@ function viewLabelHalt(blocking, { beforeAnyWrite }) {
 
 // The build's pre-flight (ADO 6691114): before the first write of an apply that writes the data model, stop on a
 // view-filter label the environment already shows to be wrong (engine/features/tables/filter-labels.js
-// `checkViewFilterLabelsBeforeBuild`). Without it the first sign was Dataverse rejecting the saved view — after
+// `checkViewFilterLabelsBeforeBuild`). Without it the first sign was Dataverse rejecting the saved view - after
 // the tables and columns had been written, which left a half-built app for a typo in a filter.
 //
 // Only a DEFINITE answer halts here: a label that depends on something the build is about to create is left
 // to the views phase, which asks again once the data model exists. So is a label the spec's own number stands in
-// for (a maker renamed the option — view-filter-labels.js `specNumberStands`): no problem, and not handed on as
+// for (a maker renamed the option - view-filter-labels.js `specNumberStands`): no problem, and not handed on as
 // final, because the views phase resolves it and WARNS about it, once. Returns what the environment already held
-// and resolved — final, so the views phase takes it as it is (see checkViewFilterLabelsBeforeBuild) — or
+// and resolved - final, so the views phase takes it as it is (see checkViewFilterLabelsBeforeBuild) - or
 // undefined when nothing was checked.
 //
 // NOT run at all when the spec carries a localized label (AB#6686428). The pre-flight's reads carry labels
-// (every option's, in every language), and the measured hazard — documented on relationshipExists — is that
+// (every option's, in every language), and the measured hazard - documented on relationshipExists - is that
 // a label-bearing metadata read ahead of a create makes Dataverse keep only the base-language label of a
 // multi-language one, silently. Those reads were never measured to be safe, and a typo in a filter does not
 // justify risking the labels the whole localization feature exists to keep, so a build that may create any
-// localized label (any map on a table, column, option, lookup… — which of them the environment lacks is
+// localized label (any map on a table, column, option, lookup... - which of them the environment lacks is
 // not knowable without reads) leaves the check to the views phase. That phase runs after every create, so
 // it is still before any view is written; what is lost is only the guarantee that NOTHING was written yet.
 // The dry run is unaffected: it creates nothing, so no create follows its reads.
@@ -160,12 +161,12 @@ async function preflightViewLabels(spec, provision, say) {
 }
 
 // The views phase's gate (ADO 6691114): the FINAL resolution of every option label a view filters on, against the
-// ENVIRONMENT as the build left it (engine/features/tables/filter-labels.js), halting — before any view is written — on one
+// ENVIRONMENT as the build left it (engine/features/tables/filter-labels.js), halting - before any view is written - on one
 // that names nothing. The alternative is a filter whose value is the label's own text: Dataverse rejects it, or
 // stores it and matches nothing, so a build that "succeeds" would ship it. A fresh reader, not the pre-flight's:
 // the data model has been written since, and what the build created is what this reads. `prior` is what the
-// pre-flight resolved from what already existed — a column, or the global choice a column the build creates is
-// bound to — which the build leaves as it was. A localized spec has no `prior` (its pre-flight is skipped), so a
+// pre-flight resolved from what already existed - a column, or the global choice a column the build creates is
+// bound to - which the build leaves as it was. A localized spec has no `prior` (its pre-flight is skipped), so a
 // column bound to a global choice whose own options cannot be read is resolved from the set itself.
 //
 // Returns what `viewDef` resolves values with, or null when no view names a label (nothing was read).
@@ -189,19 +190,19 @@ function subgridLabel(spec, sg) {
   if (sg.label) return sg.label;
   const child = entityByLogical(spec, String(sg.childEntity || '').toLowerCase());
   // Resolved through labelText: a LOCALIZED plural/display name is an object, and returning it here
-  // put "[object Object]" into the form's section and control labels — and, because the form
+  // put "[object Object]" into the form's section and control labels - and, because the form
   // projection stringifies for change detection, made two DIFFERENT localized labels hash the same.
   const lang = spec && spec.languageCode;
   return labelText(child && child.pluralName, lang) || labelText(child && child.displayName, lang) || sg.childEntity;
 }
 
 // The SDK's `enrichDefaultViews(table, columns)` saves each default view of `table` that the server lists
-// (`savedqueries?$filter=returnedtypecode eq '<table>' and querytype eq 0`) by fetchArtifact → updateElement('/columns') →
+// (`savedqueries?$filter=returnedtypecode eq '<table>' and querytype eq 0`) by fetchArtifact -> updateElement('/columns') ->
 // pushArtifact, and the save names the table from the workspace copy: the view adapter records
 //   entityLogicalName: <the row's returnedtypecode> ?? <the fetchxml's <entity name>>
 // and the update PATCH sends `returnedtypecode: <that>` back. Live-captured: a view of a table created moments before, read
 // while the table is not yet in the metadata cache of the server that answers, comes back from RetrieveUnpublished as
-//   { "savedqueryid": "<id>", "returnedtypecode": "none", "fetchxml": "<fetch …><entity name=\"<table>\">…", … }
+//   { "savedqueryid": "<id>", "returnedtypecode": "none", "fetchxml": "<fetch ...><entity name=\"<table>\">...", ... }
 // "none" is not null, so the copy records `entityLogicalName: "none"`, and a save of it is refused:
 //   400 { "error": { "code": "0x80040203", "message": "Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml" } }
 // Once the step had written its columns into such a copy it was dirty, and a plain fetchArtifact KEEPS a dirty copy while the
@@ -213,18 +214,18 @@ function subgridLabel(spec, sg) {
 // kept byte for byte and the call stops with DEFAULT_VIEW_COPY_UNSENT_EDITS; and a fetch that still names another table
 // stops with DEFAULT_VIEW_TABLE_UNRESOLVED, nothing edited or sent, the copy left clean so the next call's fetch replaces it.
 // This turns those two stops into the build's own: the unresolved table into DEFAULT_VIEW_NO_TABLE_CODE (retry-policy.js,
-// unsentDefaultView) — for a table this invocation created that is the lag the build runs again for, within the CLI's
-// retries; for any other table it is final — and the kept copy into the `workspace-copy-unsent-edits` refusal. Any other
-// error is answered as it is. A copy that names this table — every copy of a healthy build — is never stopped, so a
+// unsentDefaultView) - for a table this invocation created that is the lag the build runs again for, within the CLI's
+// retries; for any other table it is final - and the kept copy into the `workspace-copy-unsent-edits` refusal. Any other
+// error is answered as it is. A copy that names this table - every copy of a healthy build - is never stopped, so a
 // healthy build sends exactly what it sent before.
 function defaultViewStop(err, table) {
   const want = String(table).toLowerCase();
   const code = err && typeof err === 'object' ? err.code : undefined;
   if (code !== 'DEFAULT_VIEW_TABLE_UNRESOLVED' && code !== 'DEFAULT_VIEW_COPY_UNSENT_EDITS') return err;
   // The SDK's stop names the view and what its copy names only in its sentence, e.g.
-  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with returnedtypecode 'none', so it …
-  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with no table, so it …
-  //   enrichDefaultViews: the local copy of the default view <id> of 'new_ticket' names 'none' and holds a change …
+  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with returnedtypecode 'none', so it ...
+  //   enrichDefaultViews: the server answered the default view <id> of 'new_ticket' with no table, so it ...
+  //   enrichDefaultViews: the local copy of the default view <id> of 'new_ticket' names 'none' and holds a change ...
   // so the view id and the table the copy names are read from it to say which view stopped; a sentence that does not
   // match still stops the same way, only without naming the view. Nothing is decided on what is read here.
   const text = typeof err.message === 'string' ? err.message : '';
@@ -235,13 +236,13 @@ function defaultViewStop(err, table) {
     const named = namedQuoted ? `"${namedQuoted}"` : 'no table';
     return withCause(unsentDefaultView(`the server answered ${view} with returnedtypecode ${named}, so it was not edited and nothing was sent: a save of it would carry returnedTypeCode 0, which Dataverse refuses (0x80040203). The next attempt or run reads the view again`, want), err);
   }
-  return refusal(`the local copy of ${view} in the workspace names no table of its own and holds a change that was never sent (an earlier run's or one made by hand — nothing can tell whose), so it was not replaced and nothing was written; the local copy was kept as it is. A copy that names no table can never be saved, so the change cannot reach the server from it. To keep the change, make it in the spec (the table's default-view columns) or on the server — a layout kept on the server survives the next build only with that table's enrichDefaultViews: false, since the build otherwise writes its own columns; to discard it, refresh the local copy: ${RESET_WORKSPACE}`, { code: 'workspace-copy-unsent-edits', cause: err });
+  return refusal(`the local copy of ${view} in the workspace names no table of its own and holds a change that was never sent (an earlier run's or one made by hand \u2014 nothing can tell whose), so it was not replaced and nothing was written; the local copy was kept as it is. A copy that names no table can never be saved, so the change cannot reach the server from it. To keep the change, make it in the spec (the table's default-view columns) or on the server \u2014 a layout kept on the server survives the next build only with that table's enrichDefaultViews: false, since the build otherwise writes its own columns; to discard it, refresh the local copy: ${RESET_WORKSPACE}`, { code: 'workspace-copy-unsent-edits', cause: err });
 }
 
 // The identity query that finds an already-built artifact so a re-run or a retry-after-partial-failure
 // REUSES it instead of creating a duplicate. These artifact types (savedquery/savedqueryvisualization/
-// systemform) are otherwise always-create — the root of the "16 copies of everything" duplication. Forms
-// additionally scope by TYPE (see FORM_TYPE_CODE — a name is unique only per (entity, type)). Returns null
+// systemform) are otherwise always-create - the root of the "16 copies of everything" duplication. Forms
+// additionally scope by TYPE (see FORM_TYPE_CODE - a name is unique only per (entity, type)). Returns null
 // for types without a stable identity query.
 function artifactIdentityQuery(type, def) {
   const name = odataLit(def.name);

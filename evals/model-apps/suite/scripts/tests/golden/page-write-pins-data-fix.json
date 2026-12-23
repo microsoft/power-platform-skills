@@ -785,6 +785,7 @@
     "stderr": "",
     "files": {
       "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/batches-001-apply.jsonl": "<content varies>",
       "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
       "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
       "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
@@ -875,6 +876,7 @@
     "stderr": "",
     "files": {
       "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/batches-001-apply.jsonl": "<content varies>",
       "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
       "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
       "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
@@ -1025,6 +1027,7 @@
     "stderr": "Operation failed with an unstructured error; see stdout JSON\n",
     "files": {
       "app/.data-fix/<plan id>/approval.json": "<content varies>",
+      "app/.data-fix/<plan id>/batches-001-apply.jsonl": "<content varies>",
       "app/.data-fix/<plan id>/journal-001-apply-send.json": "<content varies>",
       "app/.data-fix/<plan id>/journal-002-apply-result.json": "<content varies>",
       "app/.data-fix/<plan id>/result-002-apply.json": "<content varies>"
@@ -1161,6 +1164,7 @@
     "stdout": "{\"ok\":true,\"verb\":\"revert\",\"planId\":\"<plan id>\",\"phase\":\"revert\",\"summary\":{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"parts\":[{\"complete\":true,\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"remaining\":0,\"revertible\":2,\"throttle\":{\"waits\":0,\"waitedMs\":0}}]},\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0},\"operation\":{\"status\":\"reverted\",\"counts\":{\"applied\":2,\"conflict\":0,\"gone\":0,\"failed\":0,\"unknown\":0,\"notAttempted\":0},\"verification\":{\"asPlanned\":2,\"notAsPlanned\":0,\"unverified\":0},\"rows\":2,\"unrevertible\":{\"rows\":0,\"unknown\":0,\"noInverse\":0}}}\n",
     "stderr": "",
     "files": {
+      "app/.data-fix/<plan id>/batches-003-revert.jsonl": "<content varies>",
       "app/.data-fix/<plan id>/journal-003-revert-send.json": "<content varies>",
       "app/.data-fix/<plan id>/journal-004-revert-result.json": "<content varies>",
       "app/.data-fix/<plan id>/result-004-revert.json": "<content varies>"

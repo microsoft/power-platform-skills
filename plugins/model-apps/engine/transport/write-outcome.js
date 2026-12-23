@@ -7,13 +7,13 @@
 //     status: 0, retryable: false }
 // The thrown error itself stays the transport's ConnectionError (code CONNECTION_ERROR, status 0), so a decision that reads only
 // the error's own code sees a transport blip. The engine does not load the bundle, so the SDK facade, which holds it, binds the
-// readers to the error it makes (sdk-facade.js transportFailure) and this module answers what they say. The binding is a private
+// readers to the error it makes (dataverse-shim.js transportFailure) and this module answers what they say. The binding is a private
 // field: the error prints, serializes and compares exactly as before, and nothing outside the facade can forge it.
 // Engine rules: no Node API and no module state.
 const { writeAnswerLost } = require('./answer-evidence.js');
 
 // The SDK's errors for a write it SENT and whose answer it lost: the write may have committed, and the SDK never sends it again. Each keeps the
-// failure the write met — a 503, a 429, a reset — as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
+// failure the write met - a 503, a 429, a reset - as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
 // that is the re-send the SDK refuses to make, so the retry policy treats these as NEVER, as an explicit `transient: false` is (retry-policy.js rule 1). Typed by the bundled SDK:
 //   UPSERT_OUTCOME_UNKNOWN       upsertRecord: "the row MAY have been written; never re-read or re-sent"
 //   APP_UPDATE_OUTCOME_UNKNOWN   an app update whose change set's answer proves nothing
@@ -21,7 +21,7 @@ const { writeAnswerLost } = require('./answer-evidence.js');
 //                                a process step whose effect could not be confirmed; inspect it, do not replay it
 //   ARTIFACT_CREATE_OUTCOME_UNKNOWN
 //                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
-//                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
+//                                id the create sent, so a rerun must compare that id first - a whole-build retry would mint a new one. The build
 //                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
 //                                that the SDK cannot see as lost (managed/push-outcome.js unansweredCreateHalt; unanswered-create.js unansweredCreateOf)
 //   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
@@ -87,7 +87,7 @@ const MAX_CHAIN = 8;
 
 /**
  * The errors of a failure, outermost first: the error and its causes. A cause that is not an object (a response body held as a string)
- * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error — and a body
+ * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error - and a body
  * is never read as one. The one walk the retry policy (retry-policy.js) and the lost-write readings below share, so both look exactly as deep.
  */
 function causeChain(error) {
@@ -149,4 +149,70 @@ const UNKNOWN_OUTCOME_CODE = /outcome[-_ ]?unknown/i;
  */
 const outcomeLeftOpen = (e) => outcomeUnknown(e) || (e !== null && typeof e === 'object' && UNKNOWN_OUTCOME_CODE.test(String(e.code || '')));
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES };
+// The stop of a metadata create whose answer was uncertain (features/tables/lost-table-read-back.js): it holds for the rest of the invocation.
+// Marked by a private key, so only a stop made here is one (ownSettled) - a `stopsServiceWrites` flag some
+// other error under a halt carries is not this mark - and flagged `stopsServiceWrites` itself for the phase runner and the halt cleanup
+// (build/apply-body.js). `kept` holds the create's failure (`createFailure`) and the read's (`readFailure`) apart from the stop's words.
+const SETTLED = Symbol('settledStop');
+const STOPPED = Symbol('runStopped');
+const settledStop = (err, kept = {}, claims) => {
+  for (const [key, value] of Object.entries(kept)) if (value !== undefined) Object.defineProperty(err, key, { value, enumerable: false, configurable: true });
+  Object.defineProperty(err, SETTLED, { value: true, enumerable: false, configurable: true });
+  Object.defineProperty(err, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
+  if (claims instanceof Map) Object.defineProperty(claims, STOPPED, { value: true, enumerable: false, configurable: true });
+  return err;
+};
+// Whether `err` is itself such a stop: its own mark only, no cause read.
+const ownSettled = (err) => err !== null && typeof err === 'object' && Object.hasOwn(err, SETTLED);
+// The claims of one invocation (lost-table-read-back.js claim), kept on `createdTables`, which outlives each attempt of the build; a run handed
+// no such set keeps them for this attempt only. A settled stop registers itself on them (settledStop's `claims`), so the phase runner and the
+// halt cleanup (build/apply-body.js) ask the invocation's own state whether a decision stopped the run (runStopped) - never a failure's chain,
+// whose links an unrelated error may hold behind a getter, and which a wrapper of the stop need not keep.
+const CLAIMS = Symbol('uncertainCreateClaims');
+function invocationClaims(createdTables) {
+  if (!(createdTables instanceof Set)) return new Map();
+  if (!(createdTables[CLAIMS] instanceof Map)) Object.defineProperty(createdTables, CLAIMS, { value: new Map(), enumerable: false });
+  return createdTables[CLAIMS];
+}
+const runStopped = (held) => {
+  const claims = held instanceof Set ? held[CLAIMS] : held;
+  return claims instanceof Map && claims[STOPPED] === true;
+};
+
+// The write permission of ONE stock apply invocation. After a change set that creates a new table's ordinary columns fails, the build
+// may create the columns one at a time, read the table's columns once, or send the change set again when the table is still settling
+// (features/tables/lost-table-read-back.js decideBatch) - and each of those can create a column twice unless the build knows what was
+// sent. It knows only when every layer the change set went through is the plugin's own, chosen by the plugin itself: the command line's
+// apply (build-model-app.js, provision-entities.js), the exported runBuildCommand's apply and the Node engine host's `app.build` with
+// its own defaults. Those compositions, and no other, mint a permission here when they start: on the engine input of the build root they
+// make (permitWrites; build/apply-root.js reads it for the engine command's root only), or installed privately on the sessions they make
+// themselves (transport/sdk-session.js INSTALL_WRITE_PERMISSION). Without one, a failed change set is settled by reading each column by its key.
+//
+// The permission is not a flag on a client, an option or a wrapper, so nothing a caller is handed carries it: a session made by any
+// other composition, a client or a recorder a caller supplies, or a view a caller derives through the public `withTransport`, starts
+// without one and can never be given one. Its proof is a private field, so a copy of its shape is not a permission. It lives in this
+// module, which every session and transport already loads, so holding one loads nothing a command did not load before.
+class WritePermission {
+  #held = true;
+  static holds(value) { return value !== null && typeof value === 'object' && #held in value; }
+}
+// Minted once per invocation, by the stock compositions only (pinned by scripts/tests/write-authority-graph.test.js).
+const mintWritePermission = () => Object.freeze(new WritePermission());
+// Whether `value` is a permission: checked where one is handed over or installed, so anything else is refused before it is kept.
+const holdsWritePermission = (value) => WritePermission.holds(value);
+// The verdict, read where the fallback is decided: by a session before it hands a change set's dispatch a receipt, and by the
+// change set's recorder when it seals its evidence (transport/dataverse-requests.js openRecorder).
+const writeAuthorized = (value) => WritePermission.holds(value);
+// The private keys: the engine input's member a stock composition's build root reads its permission from (permitWrites), a session's
+// installer of a minted permission on a session the composition has just made, and a session's derivation of a view over one of the
+// engine's own transport layers that keeps the session's permission. Unregistered symbols, so only a module that requires this one can
+// name them. None of them does anything without a permission: a session that holds none derives only views that hold none.
+const WRITE_PERMISSION = Symbol('write permission');
+const INSTALL_WRITE_PERMISSION = Symbol('install write permission');
+const AUTHORIZED_VIEW = Symbol('authorized view');
+// The engine input a stock composition hands its build root: the input as the command made it, with a permission minted for this make alone.
+const permitWrites = (input) => Object.freeze({ ...input, [WRITE_PERMISSION]: mintWritePermission() });
+// The permission an engine input carries (build/apply-root.js, the engine command's root only), or null.
+const inputPermission = (input) => { const held = input !== null && typeof input === 'object' ? input[WRITE_PERMISSION] : null; return WritePermission.holds(held) ? held : null; };
+
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW };

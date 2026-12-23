@@ -16,7 +16,7 @@ const { requirePorts } = require('../support/required-ports.js');
  */
 function hostAppSpec(ports) {
   // Both ports are checked when the host is made, before the manifest is read: without parseUrl the contract's URL rules would
-  // answer every URL "unsafe" (isSafeHttpUrl false) — a missing port read as a refused URL — and without readPluginVersion a spec
+  // answer every URL "unsafe" (isSafeHttpUrl false) - a missing port read as a refused URL - and without readPluginVersion a spec
   // with a minimum would fail only when first validated.
   const { readPluginVersion, parseUrl } = ports || {};
   requirePorts('hostAppSpec', { readPluginVersion, parseUrl }, { readPluginVersion: null, parseUrl: null });
@@ -38,7 +38,7 @@ function hostAppSpec(ports) {
     return cachedPluginVersion;
   }
 
-  // The version as the engine may be handed it: this plugin's own when the contract reads it as a version, else NULL — unknown, as
+  // The version as the engine may be handed it: this plugin's own when the contract reads it as a version, else NULL - unknown, as
   // when the manifest cannot be read. A readable manifest whose version is empty or not a version ("not-a-version") is no version the
   // engine could compare (createEngine refuses it as a construction error, engine/services.js), so a host that hands it on must treat it
   // as unknown or hand on comparablePluginVersion; pluginVersion itself keeps the value, because the command line's own validation words
@@ -67,7 +67,7 @@ function hostAppSpec(ports) {
     }).join('.');
   }
 
-  // The version a Node host hands the engine for this plugin's own: comparablePluginVersion, or — when that is unknown — '0'. A spec that
+  // The version a Node host hands the engine for this plugin's own: comparablePluginVersion, or - when that is unknown - '0'. A spec that
   // declares a minimum is then refused exactly when validateAppSpec refuses it with the version as it stands (an unknown version meets no
   // minimum, and '0' meets none above 0.0.0: every floor the download writes is 2.13.0 or more), and its refusal is put back in that
   // version's own words by ownVersionWords. The engine takes no unknown version: without one it has no 'facts' service at all, and an
@@ -79,8 +79,8 @@ function hostAppSpec(ports) {
   }
 
   // The engine's refusals of a spec's minimum, made with enginePluginVersion, in the words validateAppSpec gives them with this plugin's
-  // version as it stands, e.g. "… but the running plugin is 0. …" → "… but this plugin's own manifest version could not be read, …"
-  // (unreadable or empty) or "… but the running plugin is not-a-version. …". Every other error is kept as it is, in its place.
+  // version as it stands, e.g. "... but the running plugin is 0. ..." -> "... but this plugin's own manifest version could not be read, ..."
+  // (unreadable or empty) or "... but the running plugin is not-a-version. ...". Every other error is kept as it is, in its place.
   const FLOOR_REFUSAL = /^this spec requires model-apps (\S+) or newer, but the running plugin is (\S+?)\. /;
   function ownVersionWords(errors) {
     const handed = enginePluginVersion();

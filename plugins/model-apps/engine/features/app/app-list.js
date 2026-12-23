@@ -2,7 +2,7 @@
 // The model-driven apps of an environment, drafts included, as `apps.js list` reports them, read through a Dataverse reader with the
 // SDK dataverse client's shape (`get`, `getAbsolute`, `apiUrl`: managed/app-components.js collectionRows). The SDK's own
 // `fetchArtifactList('app')` reads the same collection but keeps only each app's id and name, and the skill also needs the unique
-// name and whether the app is published, so this reads the collection itself — the saved layer, then the published one. Shared by
+// name and whether the app is published, so this reads the collection itself - the saved layer, then the published one. Shared by
 // the app.list operation and `apps.js create`, which looks with the same reads for what a failed create left.
 const { collectionRows, currentLayerRow } = require('../../managed/app-components.js');
 const { odataLit } = require('../../contract/odata.js');
@@ -15,7 +15,7 @@ const readRows = (reader, firstPath, what) => collectionRows(reader, firstPath, 
 
 // The current layer of every app, a draft included: what an author sees. `componentstate` says which layer a row is (0 Published, 1 Unpublished:
 // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodule). A row looks like
-//   { "appmoduleid": "11111111-…", "name": "Contoso Sales", "uniquename": "contoso_sales", "description": null, "componentstate": 0 }
+//   { "appmoduleid": "11111111-...", "name": "Contoso Sales", "uniquename": "contoso_sales", "description": null, "componentstate": 0 }
 const APPS_PATH = '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate';
 // The published layer: the apps users can open. An app never published has no row here, and an app with a saved edit that is not published yet still has its row.
 const PUBLISHED_APPS_PATH = '/appmodules?$select=appmoduleid';
@@ -84,8 +84,8 @@ const deletedBetweenReads = (app) => !app.published && app.unpublishedChanges ==
  */
 async function readApps(reader) {
   const saved = await readSavedApps(reader);
-  // The published layer is read second. An app published between the two reads then shows its saved row AND its published one — published, with changes,
-  // a combination real apps have (a published app with a saved edit) — where the other order could show it with neither (published false,
+  // The published layer is read second. An app published between the two reads then shows its saved row AND its published one - published, with changes,
+  // a combination real apps have (a published app with a saved edit) - where the other order could show it with neither (published false,
   // unpublishedChanges false), which no app ever is.
   const published = await readPublishedIds(reader);
   // The same order has one cost: an app DELETED between the reads is still in the first answer and no longer in the second, so it comes out as that pair. It

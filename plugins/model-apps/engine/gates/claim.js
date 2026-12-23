@@ -1,22 +1,22 @@
 'use strict';
 // The provisional claim of one logical call of an explicit gate run (engine/gates/gate-run.js): minted at the call's first
-// controlled ingress — the view that stamps its ticket (engine/context/scope-lineage.js bindView), before anything of the
+// controlled ingress - the view that stamps its ticket (engine/context/scope-lineage.js bindView), before anything of the
 // caller's runs (its options' getters, then whatever the client runs: the checked GET's policy, the URL port, the body's
-// serializer, the composed policies) — and required where the run admits the request. What the run reserves for the call
+// serializer, the composed policies) - and required where the run admits the request. What the run reserves for the call
 // (the publish permit of its lineage, engine/gates/dispatch-facets.js) is reserved for its claim, so a call started from
 // inside any of that code is another call, with a claim of its own, and finds the reservation the outer call's.
 //
 // Life cycle:
 //   - minted once per call, from the view's own lineage and role and the run's current attempt; recognised only through the
 //     ticket its call carries (a WeakMap keyed by the frozen scope the view stamped), so a re-send of the call (a retry, a
-//     401 re-send) recognises it and a new call — a new ticket — never borrows it;
+//     401 re-send) recognises it and a new call - a new ticket - never borrows it;
 //   - live while its call has not settled, its lineage is open and the attempt it was minted in is the run's: a call that
 //     settles (answered, refused by a URL check, its serializer or a policy, or failed), a scope that closes and a new
 //     attempt each let the reservation lapse;
 //   - HELD while it is live and either its ingress is still on the stack (`enter` .. `depart`: the view's synchronous call
 //     into its client, or a compat SDK entry's body around it) or the run admitted it (`admit`). A call whose ingress
-//     returned without an admission — its serializer threw, a policy refused it, its URL was refused, all of which the
-//     client turns into a rejected promise settled a microtask later — holds nothing from the turn it returned in, so a
+//     returned without an admission - its serializer threw, a policy refused it, its URL was refused, all of which the
+//     client turns into a rejected promise settled a microtask later - holds nothing from the turn it returned in, so a
 //     publish started in that same turn takes the permit (the claim settles with its promise later; it never holds again).
 //     An admission is made only while the call is held, so a claim cannot be admitted after its ingress returned;
 //   - what is released or kept beyond that (a permit spent by a dispatch mark is never refunded) is the reserving facet's.

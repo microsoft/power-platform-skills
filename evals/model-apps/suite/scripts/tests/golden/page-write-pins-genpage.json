@@ -127,8 +127,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
     "files": {},
     "requests": [
       {
@@ -2377,8 +2377,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\n",
     "files": {},
     "requests": [
       {
@@ -2399,8 +2399,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\n",
     "files": {},
     "requests": [
       {
@@ -2421,8 +2421,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\n",
     "files": {},
     "requests": [
       {
@@ -2443,8 +2443,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: Number of requests exceeded the limit of 6000 over time window of 300 seconds.\n",
     "files": {},
     "requests": [
       {
@@ -2465,8 +2465,8 @@
       "https://contoso.crm.dynamics.com"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
-    "stderr": "could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects?$select=uxagentprojectid%2Cname: injected\n",
+    "stdout": "{\"ok\":false,\"error\":\"could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\",\"code\":\"CONNECTION_ERROR\"}\n",
+    "stderr": "could not list the environment's generative pages: HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects: injected\n",
     "files": {},
     "requests": [
       {

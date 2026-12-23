@@ -210,7 +210,8 @@ const RULE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missi
 const RULE_EXISTS = odataError(412, '0x80040237', 'A record with matching key values already exists.');
 // A table's create and its own narrow read, as the build sends them (the read's first call is the one before the create).
 const TABLE_CREATE = /^POST \/EntityDefinitions$/;
-const TABLE_READ = /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName,EntitySetName$/;
+// The keyed read of a table whose create's answer was uncertain: the narrow read with the identities it proves (lost-table-read-back.js).
+const TABLE_READ = /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName,EntitySetName,SchemaName,MetadataId$/;
 const TABLE_NOT_FOUND = odataError(404, '0x80060888', 'Could not find an entity with name contoso_project');
 const TABLE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadEntity privilege');
 // Two tables and a one-to-many between them (a lookup on the second), and the one-table app with a column added: their creates.
@@ -904,9 +905,10 @@ const scenarios = {
     answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules\([^)]+\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/, answer: org.cutAfterHeaders() }] }),
     facts: [{ kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
   },
-  // A table create whose answer was lost (the SDK calls its outcome unknown and not to be sent again): the table is read back by its own narrow
-  // read — the first after the create is that read's second call — and adopted when found; missing after three reads, or unreadable, the build stops
-  // and is not run again. A missing table is no proof the create did not run: a table just made can read as missing for a moment.
+  // A table create whose answer was lost (the SDK calls its outcome unknown and not to be sent again): the table is read back by its key,
+  // and adopted when its identities match. The read identifies matching metadata; it does not establish who created it or that the SDK resent
+  // the create. Missing after three reads, or unreadable, the build stops and is not run again. A missing table is no proof the create did
+  // not run: a table just made can read as missing for a moment.
   'table-create-lost': {
     summary: 'a cold apply whose table create was carried out but its answer lost: the table is read back, found, and the build goes on without running again',
     argv: APPLY,
@@ -920,7 +922,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec()),
-    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, { op: TABLE_READ, call: 2, answer: TABLE_NOT_FOUND }] }),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, { op: TABLE_READ, call: 1, answer: TABLE_NOT_FOUND }] }),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
   },
   'table-create-lost-unapplied': {
@@ -936,7 +938,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec()),
-    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, ...[2, 3, 4].map((call) => ({ op: TABLE_READ, call, answer: TABLE_READ_REFUSED }))] }),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, ...[1, 2, 3].map((call) => ({ op: TABLE_READ, call, answer: TABLE_READ_REFUSED }))] }),
     facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/savedqueries`, count: 0 }],
   },
   'table-create-lost-rerun': {
@@ -948,17 +950,17 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
   },
   'table-create-cut': {
-    summary: 'a cold apply whose table create was carried out and answered, the answer cut after its headers: the table is not read back for it, and the create is not sent again in that step',
+    summary: 'a cold apply whose table create was carried out and answered, the answer cut after its headers: the table is read back, found, and the create is not sent again',
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec()),
     answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.cutAfterHeaders() }] }),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
   },
-  // A relationship or column create whose answer was lost is not a table create: the build meets it as it always did, its step run
-  // again (the run reads first, so a create that landed is found and not sent again).
+  // A relationship or column create whose answer was lost is read back by its key in the same way: adopted when it reads as the one sent,
+  // and otherwise the build stops without sending that create again in this run.
   'relationship-create-lost': {
-    summary: 'a cold apply of two tables and a lookup whose relationship create was carried out but its answer lost: the data-model step runs again, finds the relationship, and the build goes on',
+    summary: 'a cold apply of two tables and a lookup whose relationship create was carried out but its answer lost: the relationship is read back, found, and the build goes on without running again',
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(lookupSpec()),
@@ -966,15 +968,15 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/RelationshipDefinitions`, count: 1 }],
   },
   'relationship-create-lost-unapplied': {
-    summary: 'the same apply, the relationship create never carried out and its answer lost: the data-model step runs again and creates it',
+    summary: 'the same apply, the relationship create never carried out and its answer lost: the relationship reads missing three times, and the build stops without sending the create again',
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(lookupSpec()),
     answer: org.answerWith({ inject: [{ op: RELATIONSHIP_CREATE, answer: org.lost(false) }] }),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/RelationshipDefinitions`, count: 2 }],
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/RelationshipDefinitions`, count: 1 }],
   },
   'column-create-lost': {
-    summary: 'a rebuild that adds one column to a built table, the column create carried out but its answer lost: the step runs again, finds the column, and the build goes on',
+    summary: 'a rebuild that adds one column to a built table, the column create carried out but its answer lost: the column is read back, found, and the build goes on without running again',
     argv: RERUN,
     cwd: '<run>/app',
     setup: org.setupSpec(markerSpec(), { prior: { spec: viewSpec(), argv: APPLY } }),
@@ -982,12 +984,12 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes`, count: 1 }],
   },
   'column-create-lost-unapplied': {
-    summary: 'the same rebuild, the column create never carried out and its answer lost: the step runs again and creates it',
+    summary: 'the same rebuild, the column create never carried out and its answer lost: the column reads missing three times, and the build stops without sending the create again',
     argv: RERUN,
     cwd: '<run>/app',
     setup: org.setupSpec(markerSpec(), { prior: { spec: viewSpec(), argv: APPLY } }),
     answer: org.answerWith({ inject: [{ op: COLUMN_CREATE, answer: org.lost(false) }] }),
-    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes`, count: 2 }],
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes`, count: 1 }],
   },
   'page-new': {
     summary: 'a cold apply (without --verify) of an app whose navigation is one generative page: the page is created before the app, and the mandatory page verify reads it back',

@@ -18,7 +18,7 @@
 // The previous release's bundle comes from helpers/previous-bundle.js: CI fetches it; elsewhere it is read from git history.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { deployedFeatures } = require('./helpers/lifecycle-harness.js');
+const { deployedFeatures, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 const { skipWithoutPrevious } = require('./helpers/previous-bundle.js');
 const { projections, versions, editedSpec, residualView, RESIDUAL_FILTER, startFrom, stage, kitchenSinkSpec } = require('./helpers/workspace-upgrade.js');
 
@@ -32,7 +32,8 @@ const rebuildCache = {};
 const rebuildPaths = (staleProjection) => rebuildCache[staleProjection] || (rebuildCache[staleProjection] = (async () => {
   const run = async (which, options) => {
     const s = await startFrom(which, options);
-    s.rebuild = await s.next.measure(() => s.next.build(kitchenSinkSpec()));
+    // A rebuild grants on tables the first build created, so it carries the maker's approval of each grant (on both paths alike).
+    s.rebuild = await s.next.measure(() => s.next.build(kitchenSinkSpec(), { authorize: KITCHEN_SINK_GRANT_KEYS }));
     s.afterRebuild = s.org.inventory();
     s.rebuildProjections = projections(s.next.workspaceDir);
     return s;
@@ -88,7 +89,7 @@ const editPaths = (staleProjection) => editCache[staleProjection] || (editCache[
   const run = async (which, options) => {
     const s = await startFrom(which, { residualFilter: true, ...options });
     s.heldBefore = residualView(s.org).fetchxml;
-    s.edit = await s.next.measure(() => s.next.build(editedSpec()));
+    s.edit = await s.next.measure(() => s.next.build(editedSpec(), { authorize: KITCHEN_SINK_GRANT_KEYS }));
     s.edited = deployedFeatures(s.org);
     s.heldAfter = residualView(s.org).fetchxml;
     s.verify = await s.next.measure(() => s.next.verify(editedSpec()));

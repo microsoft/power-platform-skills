@@ -28,6 +28,8 @@ const SPEC = {
 };
 const SKILL_ROW = { aiskillconfigid: '11111111-1111-1111-1111-111111111111' };
 const LOOKUP_URL = `${ENV}/api/data/v9.0/aiskillconfigs?$select=aiskillconfigid,_aimodel_value&$filter=uniquename eq 'ais_RowSummary_new_memo'&$top=1`;
+// The lookup as a failure on the step quotes it: without its query (engine/support/err-msg.js rebuilds the SDK's `HTTP <status> from <url>` from the error's own url).
+const SAID_URL = `${ENV}/api/data/v9.0/aiskillconfigs`;
 
 // An SDK double whose `removeRowSummary` answers `answer` (`{ removed: true }` unless told otherwise, and nothing at all for `answer: undefined`) and records every call. `remove` replaces the
 // answer with a failure to throw. A read through `sdk.dataverse` fails the test: the step makes none. `solution: false` is an environment without the spec's solution, so that nothing else of the
@@ -113,9 +115,9 @@ test('an environment that has no AI skill table holds no row summary: the SDK\u2
 
 test('a lookup or a removal that fails leaves what is there unknown: said on the step in the SDK\u2019s words, nothing counted as deleted, nothing failed', async () => {
   for (const [what, failure, words] of [
-    ['a refusal of the lookup', () => refusal(403, 'no read privilege'), `HTTP 403 from ${LOOKUP_URL}: no read privilege`],
-    ['an answer that is no list', () => Object.assign(refusal(200, "the row-summary skill lookup returned a malformed answer \u2014 expected an OData 'value' array but got a string"), { statusCode: 200 }), `HTTP 200 from ${LOOKUP_URL}: the row-summary skill lookup returned a malformed answer \u2014 expected an OData 'value' array but got a string`],
-    ['a first row that is no row', () => refusal(200, 'the row-summary skill lookup returned a malformed row \u2014 expected an object but got null'), `HTTP 200 from ${LOOKUP_URL}: the row-summary skill lookup returned a malformed row \u2014 expected an object but got null`],
+    ['a refusal of the lookup', () => refusal(403, 'no read privilege'), `HTTP 403 from ${SAID_URL}: no read privilege`],
+    ['an answer that is no list', () => Object.assign(refusal(200, "the row-summary skill lookup returned a malformed answer \u2014 expected an OData 'value' array but got a string"), { statusCode: 200 }), `HTTP 200 from ${SAID_URL}: the row-summary skill lookup returned a malformed answer \u2014 expected an OData 'value' array but got a string`],
+    ['a first row that is no row', () => refusal(200, 'the row-summary skill lookup returned a malformed row \u2014 expected an object but got null'), `HTTP 200 from ${SAID_URL}: the row-summary skill lookup returned a malformed row \u2014 expected an object but got null`],
     ['a request that failed', () => new Error('socket hang up'), 'socket hang up'],
   ]) {
     const { sdk, removals } = summarySdk({ remove: failure });
@@ -242,7 +244,7 @@ test('REAL BUNDLE: a first row that is no row is a failure of the SDK\u2019s loo
   const { result, events } = await run(await realSdk(org), withoutPage);
   assert.strictEqual(result.ok, true, 'best-effort, as it always was');
   assert.deepStrictEqual(events.map((e) => [e.status, e.skip]), [['skip', 'kept']]);
-  assert.match(events[0].label, /^row summary new_memo \(kept \u2014 1 not removed: HTTP 200 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d\/aiskillconfigs\?[^:]*: the row-summary skill lookup returned a malformed row \u2014 expected an object but got /);
+  assert.match(events[0].label, /^row summary new_memo \(kept \u2014 1 not removed: HTTP 200 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.\d\/aiskillconfigs: the row-summary skill lookup returned a malformed row \u2014 expected an object but got /);
   assert.deepStrictEqual(deleteRequests(org.requests).filter((p) => /aiskillconfigs|msdyn_aimodels/.test(p)), []);
   assert.deepStrictEqual(result.deleted.aiSummary, []);
 });

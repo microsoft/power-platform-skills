@@ -17,7 +17,7 @@ const SCOPED_NAME = /^(@[a-z0-9][a-z0-9._~-]*)\/([a-z0-9][a-z0-9._~-]*)$/;
 
 /**
  * The SDK package of a checkout, as its own package.json names it:
- *   { "name": "@scope/name", "version": "…", … }
+ *   { "name": "@scope/name", "version": "...", ... }
  * A package with no scoped name is refused rather than given a scope: every stubbed and redirected sibling is matched under that
  * scope, so a guessed one would bundle the real packages without a word.
  * @param {string} sdkRoot the checkout's root folder
@@ -56,8 +56,6 @@ const THIRD_PARTY_STUBS = [
   'react-router', 'react-router-dom', 'react-side-effect', 'prop-types',
   'i18next', 'react-i18next',
 ];
-// The one package the SDK's hosted build redirects to a shim of its own instead of the generic stub (build-sdk.js hostedRedirects).
-const HOSTED_REDIRECT = 'shell-telemetry';
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -82,8 +80,8 @@ function parseRushProjects(text) {
   return new Map(JSON.parse(json).projects.map((p) => [p.packageName, p.projectFolder.replace(/\\/g, '/')]));
 }
 
-// rush.json and tsconfig files are JSON with comments. Only whole-line `//` comments and `/* … */` blocks are removed — the forms these
-// files use — so a `//` inside a string (a URL) is kept.
+// rush.json and tsconfig files are JSON with comments. Only whole-line `//` comments and `/* ... */` blocks are removed - the forms these
+// files use - so a `//` inside a string (a URL) is kept.
 function stripJsonComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
@@ -108,7 +106,7 @@ function checkStubRules(scope, projectNames) {
 }
 
 /**
- * Matches an import of a stubbed package or of a path under one, and nothing else: `<name>` or `<name>/…`, never `<name>-more`.
+ * Matches an import of a stubbed package or of a path under one, and nothing else: `<name>` or `<name>/...`, never `<name>-more`.
  * @param {string} scope the SDK package's scope, with its '@'
  * @returns {RegExp}
  */
@@ -122,10 +120,6 @@ function stubFilter(scope) {
  * @param {string} scope the SDK package's scope, with its '@'
  * @returns {RegExp}
  */
-function hostedRedirectFilter(scope) {
-  return new RegExp(`^${escapeRe(scope)}/${escapeRe(HOSTED_REDIRECT)}(/.*)?$`);
-}
-
 module.exports = {
-  SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, hostedRedirectFilter, rushFolders, parseRushProjects, stripJsonComments, checkStubRules,
+  SDK_FOLDER, SCOPED_STUBS, THIRD_PARTY_STUBS, readSdkPackage, stubFilter, rushFolders, parseRushProjects, stripJsonComments, checkStubRules,
 };

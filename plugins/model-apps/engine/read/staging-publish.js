@@ -2,7 +2,7 @@
 // The engine's side of a staging session (engine/ports/staging.js) for a read that publishes into the maker's folder: what it
 // stages is counted against the port's declared bounds before each write is handed over, the commit is dispatched exactly once
 // and only after every write handed over has settled, and its answer is judged against the steps that were really due
-// (stagingDue) — an answer naming a step that had nothing to do, or skipping one, says nothing reliable, so it is taken as no
+// (stagingDue) - an answer naming a step that had nothing to do, or skipping one, says nothing reliable, so it is taken as no
 // answer at all.
 //
 // What a publication is known to have done (`publication()`), in the contract's own terms and nothing more:
@@ -11,13 +11,13 @@
 //   { state: 'partial', confirmed, unknown } the steps up to `confirmed` are visible, `unknown` failed with an effect not known,
 //                                            and no later step was tried;
 //   { state: 'published', baseline }         the spec and any due tree are visible; the baseline is best-effort;
-//   { state: 'unknown' }                     the commit was dispatched and no valid answer came — it threw, answered something
+//   { state: 'unknown' }                     the commit was dispatched and no valid answer came - it threw, answered something
 //                                            the contract does not define, or has not answered (yet): ANY of it may be visible.
 // Once dispatched, nothing changes that state but the commit's own answer, and only while publish() is still waiting for it: a
 // cancellation that comes during the wait ends the wait with 'unknown' (a late answer then changes nothing, so what was reported
 // stays what is reported), and a cancellation after the answer changes nothing at all. The session is aborted once the commit
 // settled, which discards only what was staged and never published: a step that became visible is never rolled back, and the
-// commit is never retried — running the same read again is the maker's choice.
+// commit is never retried - running the same read again is the maker's choice.
 //
 // Every write and read handed to the session is tracked until it settles, and the session is aborted only once all of them have
 // (abort(), a write past the bounds): a host is never told to discard a session a call of which is still in flight, and once the
@@ -62,7 +62,7 @@ async function openStagingPublish(staging, { beforeHandoff } = {}) {
  *   before the call; it throws to stop the hand-off (a cancellation), and the call is then never made
  */
 function stagingPublish(session, limits, { beforeHandoff = () => {} } = {}) {
-  const sizes = new Map(); // key → bytes reserved, in the order first staged
+  const sizes = new Map(); // key -> bytes reserved, in the order first staged
   let total = 0;
   let state = 'open'; // 'open' | 'publishing' | 'done' (published or aborted)
   let publication = NONE_UNDISPATCHED;

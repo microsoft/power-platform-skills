@@ -12,6 +12,7 @@
 const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /**
  * The create body readers over `ports`, checked before anything is made: { url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) }.
@@ -31,13 +32,13 @@ function createRequestBodies(ports) {
    * (host/throwaway-sdk.js) with the same connection, language and solution, is given the draft and pushed, and its first write
    * is captured and never sent (nor any write after it). Its reads go to the real connection (a view's push reads its table's
    * metadata for the layout, one GET; a chart's and a dashboard's read nothing), so the body is serialised exactly as the real
-   * push serialises it — from the draft held in memory, not from any file a second process could change. Throws when that
+   * push serialises it - from the draft held in memory, not from any file a second process could change. Throws when that
    * cannot be shown: no SDK connection, or a first write that is not one POST to `family.collection` naming `id`.
    *   POST https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries?$select=savedqueryid
-   *   { "name": "Declared Items", "fetchxml": "<fetch …>", "layoutxml": "<grid …>", …, "savedqueryid": "a1d1e2a3-…" }
+   *   { "name": "Declared Items", "fetchxml": "<fetch ...>", "layoutxml": "<grid ...>", ..., "savedqueryid": "a1d1e2a3-..." }
    *
    * How the draft is loaded into the throwaway workspace (`family.load`):
-   *   'create'  `createArtifact(kind, artifact)` — a view or chart draft as createArtifact answered it. The SDK fills a fresh
+   *   'create'  `createArtifact(kind, artifact)` - a view or chart draft as createArtifact answered it. The SDK fills a fresh
    *             default and lays the draft over it, which for these kinds is the draft itself.
    *   'write'   a dashboard, through the SDK's public authoring calls only (loadWholeDraft): its `createArtifact` fills a fresh
    *             default layout, so the new artifact is made at `id` and then each top-level member the draft holds differently
@@ -172,8 +173,8 @@ function createRequestBodies(ports) {
 
 /**
  * The handed route (`{ dry }`): `dry(kind, id, artifact)` is asked exactly once and answers the create body an opener worked
- * out over its own throwaway workspace (`captureCreateBody`). Nothing of today's route is reached — not the SDK's connection,
- * not the throwaway opener — so a handed dry create that is not a function, rejects, or answers no create of `id` fails
+ * out over its own throwaway workspace (`captureCreateBody`). Nothing of today's route is reached - not the SDK's connection,
+ * not the throwaway opener - so a handed dry create that is not a function, rejects, or answers no create of `id` fails
  * rather than falling back to a route the caller did not hand. Only an absent fifth argument selects today's route.
  */
 async function dryCreateBody(family, id, artifact, options) {
@@ -200,7 +201,7 @@ const CREATE_FAMILIES = Object.freeze({
 });
 
 // Load the draft into the throwaway workspace and push it, so its first write is captured (and none is sent). A push that
-// fails after that write is expected — the write was refused to it — and only one that fails before it is an error.
+// fails after that write is expected - the write was refused to it - and only one that fails before it is an error.
 // Made by a factory so its frame is anonymous, as the inline callback it replaced was: the route recordings pin the call
 // stack under each push (frame names included), and a named frame here would change them.
 const pushDraft = draftPusher();
@@ -223,7 +224,7 @@ function draftPusher() {
 }
 
 /**
- * Load `artifact` — a complete draft — into `dry`'s workspace at `id` as a new artifact, using only the SDK's public
+ * Load `artifact` - a complete draft - into `dry`'s workspace at `id` as a new artifact, using only the SDK's public
  * authoring calls: create it (a fresh default), set each top-level member the default holds differently, then read it back.
  * Throws, nothing pushed, unless what the workspace holds is the draft exactly: a member the SDK cannot set, or one it
  * rewrites on the way in, would otherwise give a body made from another draft than the one the receipt pins.
@@ -236,7 +237,7 @@ async function loadWholeDraft(dry, kind, id, artifact) {
     if (key === 'id' || canonicalJson(made[key]) === canonicalJson(value)) continue;
     await dry.updateElement(kind, id, `/${key}`, value);
   }
-  const loaded = await dry.getArtifact(kind, id);
+  const loaded = await familiesOf(dry).session.getArtifact(kind, id);
   if (canonicalJson(loaded) !== canonicalJson(draft)) throw new Error(`the workspace copy of ${id} is not the draft it was given`);
 }
 

@@ -3,16 +3,16 @@
 // its answer is read, and who publishes what it saved.
 //
 // Two routes, chosen per call:
-//   - deferred and inspected: `enrichDefaultViews(…, { publish: false })` answers a record ({ updated, results, pendingPublish })
+//   - deferred and inspected: `enrichDefaultViews(..., { publish: false })` answers a record ({ updated, results, pendingPublish })
 //     the build reads. It is taken when phase 8 publishes (`defer`: the record's saved views are owed to it, recordOwed) and, on an
 //     SDK that answers typed outcomes (engine/transport/push-result.js typedOutcomesOf), on EVERY route: the eager form answers only
 //     `{ updated }` and a thrown transport error, so a view whose write was lost read as a plain connection failure the build ran
-//     again — sending the write again. Without phase 8 the build then publishes what the record saved itself, as the SDK's eager
+//     again - sending the write again. Without phase 8 the build then publishes what the record saved itself, as the SDK's eager
 //     form would have (a routed table by the managed publisher).
-//   - eager: today's bundle without --publish — the SDK saves and publishes in one call and reports nothing per view; unchanged.
+//   - eager: today's bundle without --publish - the SDK saves and publishes in one call and reports nothing per view; unchanged.
 //
-// A view the record (or the receipt on its error) cannot vouch for — "reconciliation required", or a write that may stand
-// unconfirmed (engine/support/push-facts.js unsettledEnrichmentOf) — withholds the WHOLE table's publish for the invocation (the
+// A view the record (or the receipt on its error) cannot vouch for - "reconciliation required", or a write that may stand
+// unconfirmed (engine/support/push-facts.js unsettledEnrichmentOf) - withholds the WHOLE table's publish for the invocation (the
 // barrier outlives the attempt, so a retry and the settle after a halt withhold it too) until the view is fetched again and
 // reviewed; its save stays saved and the run incomplete. The table is then never enriched again by the invocation: a later attempt
 // sends nothing for it, because the write in doubt may stand and is never to be sent again. A record without the facts (today's
@@ -25,7 +25,7 @@ const { partialEnrichment } = require('./default-view-enrichment.js');
 const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
 function holdDefaultViews(barrier, logical, ids) {
-  if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
+  if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record \u2014 fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
 }
 
 // The hold is also kept beyond the invocation, through the `holds` port (host/default-view-holds.js: the workspace's record, which the next
@@ -47,7 +47,7 @@ const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.bl
 function namingUnsettled(err, ids) {
   if (!ids.length) return err;
   const words = err && typeof err.message === 'string' ? err.message : String(err);
-  const stop = new Error(`${words} — view ${ids.join(', ')} may hold a write the workspace did not record: fetch it with overwrite and review it`);
+  const stop = new Error(`${words} \u2014 view ${ids.join(', ')} may hold a write the workspace did not record: fetch it with overwrite and review it`);
   return Object.assign(stop, { code: err && err.code, cause: err, transient: false });
 }
 
@@ -56,7 +56,7 @@ function namingUnsettled(err, ids) {
  * outcomes: engine/transport/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
- * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
+ * stop for a push refused by value - handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
  * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
  */
 async function enrichTableDefaultViews(sdk, logical, cols, run) {
@@ -83,7 +83,7 @@ async function enrichTableDefaultViews(sdk, logical, cols, run) {
   try {
     record = await sdk.enrichDefaultViews(logical, cols, { excludeViewIds: authorViewIds, publish: false });
     owe(record);
-    // A view whose push was REFUSED — the SDK answers a concurrent edit's 412 by value, not with a throw — saved nothing, so it
+    // A view whose push was REFUSED - the SDK answers a concurrent edit's 412 by value, not with a throw - saved nothing, so it
     // fails the step as any other refused push does, rather than leave the table looking enriched. That is also what lets the CLI
     // treat a completed publish phase as paying an earlier attempt's debt (`owedPaid`): every attempt that gets past this step has
     // saved each table's default views again, so it owes, and publishes, the same tables.

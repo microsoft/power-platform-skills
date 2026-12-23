@@ -38,21 +38,31 @@
 // never what turns a run green: run again without UPDATE_GOLDENS. Under CI (CI, GITHUB_ACTIONS or TF_BUILD set) UPDATE_GOLDENS=1 is
 // refused before anything runs or is written.
 //
-// THE EDIT PHASE RUNS UNDER THE REPLAY CONTROLS (helpers/schedule-replay.js, eager: each request answered as soon as it is asked); the
-// other phases run as they always did. Measured: run free, the edit phase's REQUEST COUNT varied between runs (one to three more
-// `RetrieveUnpublished` reads of a view or form and the row read before each), with every write, body shape and publish the same. The SDK
-// re-reads a local copy of an artifact before using it unless the copy is "fresh": fetched within its staleness window (5 minutes; every
-// copy here is under a second old, so the clock never decides it) AND noted as synced since the last write the SDK saw (any write
-// through its client clears that note for every artifact). Between fetching a copy and noting it synced, the SDK awaits its own file
-// writes (fs.promises, which complete on libuv's thread pool whenever the disk answers), and the build's other workers send writes
-// meanwhile — so whether a write lands in that gap, and a copy is re-read, depends on disk timing. The replay controls carry out
-// fs.promises synchronously, in the order issued (and hold the clock, timers and entropy), so the edit phase asks the same requests on
-// every run: the ones in its golden. Holding the clock alone does not settle it; making the file work synchronous alone does.
-// What is compared is unchanged and the same for every phase, with no tolerance: the golden's exact text as described above — each
-// request's method, masked path and query, body SHAPE (not its values) and status, counted per segment, and the publishes in order.
-// Headers (an If-Match, say), body values and the order of requests within a segment were never pinned. The cost of the control: a
-// regression that shows only when file work completes out of issue order (a sibling write landing in the gap above) is outside what
-// this test sees for the edit phase; the free-running phases still sample real disk timing.
+// EVERY PHASE RUNS UNDER THE REPLAY CONTROLS (helpers/schedule-replay.js, eager: each request answered as soon as it is asked), and the
+// whole lifecycle then runs a second time FREE, with real disk timing, for what must not depend on it (below).
+// Why: run free, a phase's REQUEST COUNT can vary between runs, with every write, body shape and publish the same. Measured on the edit
+// phase (one to three more `RetrieveUnpublished` reads of a view or form and the row read before each) and on the build (one more
+// `RetrieveUnpublished` read of a form and two more row reads before the dashboards' publish, seen on a loaded CI runner and reproduced
+// by slowing the file work of one form while the build makes its forms side by side). The SDK re-reads a local copy of an artifact
+// before using it unless the copy is "fresh": fetched within its staleness window (5 minutes; copies here measured seconds old, far inside it, so
+// the clock never decides it) AND noted as synced since the last write the SDK saw (any write through its client clears that note for
+// every artifact). Between fetching a copy and noting it synced, and again before it reads the copy back, the SDK awaits its own file
+// work (fs.promises, which completes on libuv's thread pool whenever the disk answers), and the command's other workers send writes
+// meanwhile — so whether a write lands in that gap, and a copy is re-read, depends on disk timing. Any phase that writes can show it,
+// not only the two seen to vary; download and verify send no writes, and are controlled too so that one rule holds for every golden
+// (the free run below holds them to sending no writes). The replay controls carry out fs.promises synchronously, in the order issued
+// (and hold the clock, timers and entropy), so each phase asks the same requests on every run: the ones in its golden. Holding the
+// clock alone does not settle it; making the file work synchronous alone does.
+// What is compared with the goldens is unchanged, with no tolerance: the golden's exact text as described above — each request's
+// method, masked path and query, body SHAPE (not its values) and status, counted per segment, and the publishes in order. Headers (an
+// If-Match, say), body values and the order of requests within a segment were never pinned.
+// THE FREE RUN: the same lifecycle over a fake environment of its own, run as a maker runs it. For each phase, every request but the
+// reads (GET) — each write's method, masked path and query, body shape and status, counted per segment, and the publishes in order, so
+// which publish each write precedes — must equal the controlled run's exactly, and so its golden's. Its reads are not compared: whether
+// a copy is re-read depends on disk timing, as above, and that is the one thing this file leaves unpinned on a run with real timing.
+// The cost of the control: a change in how many reads a phase sends that shows only when file work completes out of issue order is not
+// seen here; a write, a body shape, a status or a publish that changes with timing still fails the free run. Running the lifecycle twice
+// makes this file take about 1.6 to 1.7 times as long as one run did (about 7 seconds more on a developer machine).
 require('./helpers/replay-determinism.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,29 +78,39 @@ const { createReplay } = require('./helpers/schedule-replay.js');
 const { replayRouting, scratch } = require('./helpers/replay-lifecycle.js');
 
 const goldenFile = (phase) => path.join(GOLDEN_DIR, `lifecycle-trail.${phase}.txt`);
-// The phases run under the replay controls (see the header): only the one whose requests depended on disk timing.
-const CONTROLLED = new Set(['edit']);
 
+// The part of a phase's trail that must not depend on disk timing, in the golden's own format: every request but the reads (GET), so
+// every write with its query, body shape and status, counted per segment, and the publishes that cut the segments. A `$batch` is a POST
+// and is kept whole, its operations with it.
+function writesOf(org, step) {
+  const requests = org.requests.slice(step.mark, step.end).filter((r) => r.method !== 'GET');
+  return trailOf({ requests }, { mark: 0, end: requests.length });
+}
 
-let lifecycleP;
-// Refuses first, before any work: every test that needs the lifecycle goes through here, so a CI run that asks to regenerate does none of it, whichever test
-// asks. The phase tests check again themselves only to fail before they reach this.
-const lifecycle = () => {
+// Two runs of the lifecycle, each made once and shared by the tests that need it (see the header): `controlled` runs every phase under
+// the replay controls and is compared with the goldens; the free one runs every phase as a maker runs it.
+const lifecycles = new Map();
+// Refuses first, before any work: every test that needs a lifecycle goes through here, so a CI run that asks to regenerate does none of
+// it, whichever test asks. The phase tests check again themselves only to fail before they reach this.
+const lifecycleRun = (controlled) => {
   const refused = regenerationRefusal(process.env);
   if (refused) assert.fail(refused);
-  return lifecycleP || (lifecycleP = runLifecycle());
+  if (!lifecycles.has(controlled)) lifecycles.set(controlled, runLifecycle(controlled));
+  return lifecycles.get(controlled);
 };
-async function runLifecycle() {
+const lifecycle = () => lifecycleRun(true);
+const freeLifecycle = () => lifecycleRun(false);
+async function runLifecycle(controlled) {
   const org = createLifecycleOrg();
-  const root = makeTempDir('lifecycle-trail-');
-  // Outside a replay the routing passes every request, line and wait straight through, so the free phases send what they always did.
+  const root = makeTempDir(controlled ? 'lifecycle-trail-' : 'lifecycle-trail-free-');
+  // Outside a replay the routing passes every request, line and wait straight through, so the free run sends what a maker's would.
   const routing = replayRouting();
   const harness = createLifecycleHarness(org, root, { observer: routing.observer });
   await seedForeignWork(org);
   const out = { org, steps: {} };
   for (const step of lifecycleSteps(harness)) {
     if (step.before) step.before();
-    const run = CONTROLLED.has(step.phase)
+    const run = controlled
       ? async () => {
         const replayed = await routing.within(createReplay({ root, scratch, label: step.phase, eager: true }), step.run);
         if (replayed.error) throw replayed.error;
@@ -213,6 +233,34 @@ for (const phase of PHASES) {
   });
 }
 
+// The free run (see the header): each phase run with real disk timing sends exactly the writes — query, body shape, status, count — the
+// controlled run sends, before the same publishes, and the same publishes in order. Its reads may differ and are not compared.
+for (const phase of PHASES) {
+  test(`lifecycle trail, run free: the ${phase} phase sends the same writes (body shapes, statuses) and publishes, between the same publishes, as under the controls`, async (t) => {
+    const controlled = await lifecycle();
+    const free = await freeLifecycle();
+    const step = free.steps[phase];
+    if (step.error) throw step.error;
+    const value = step.value || {};
+    if (value.result && value.result.ok === false) assert.fail(`the free ${phase} phase failed: ${JSON.stringify(value.result.errors || value.result.error)}`);
+    if (phase === 'verify') assert.deepEqual({ ok: value.ok, missing: value.missing, unverified: value.unverified || [] }, { ok: true, missing: [], unverified: [] }, 'verify passes');
+    if (phase === 'download') assert.equal(value.emitted && value.emitted.ok, true, `the download succeeds: ${value.stderr}`);
+    assert.deepEqual(step.unexpected, [], `every request the free ${phase} phase sent is one the fake models`);
+    t.diagnostic(`${phase} run free: ${step.end - step.mark} requests in ${step.ms} ms`);
+    const expected = writesOf(controlled.org, controlled.steps[phase]);
+    const actual = writesOf(free.org, step);
+    if (actual === expected) return;
+    // The difference as the golden test words it, less its first line (which names the golden file) and its advice to regenerate:
+    // the free run has no golden of its own, it is compared with the controlled run's writes.
+    const detail = describeDifference(phase, expected, actual).split('\n').slice(1).filter((line) => !/^ {2}(?:Explain EVERY|then regenerate)/.test(line));
+    assert.fail([
+      `The ${phase} phase run free sends other writes or publishes than under the replay controls (its reads are not compared).`,
+      ...detail,
+      '  A write, body shape, status or publish must not depend on disk timing: if the controlled phase test fails the same way, explain it there.',
+    ].join('\n'));
+  });
+}
+
 // The wire regression a normalizer could hide, on this run's own recorded build: every publish's ParameterXml with text before its
 // envelope (`undefined<importexportxml>…`, what a string concatenated onto an unset value sends). The fake accepts such a body, so only the
 // trail can notice it: the build's trail must then differ from the golden, and the difference must name the publishes.
@@ -267,6 +315,24 @@ test('lifecycle trail (meta): one more read, one more body member and a write mo
     assert.match(seen, /^raw:/, `kept raw: ${bad}`);
   }
   assert.equal(publishTargetsOf(` \n${valid}\n `), targets, 'whitespace around the document element is not content');
+});
+
+// The guard of the free run's comparison, over the real trail builder: a read more (the re-read disk timing can add) is outside it; a
+// write more, a write moved to the other side of a publish, a body member more and another status each change it — so the free run can
+// never pass whatever is written.
+test('lifecycle trail (meta): on the free run a read more is not compared; a write more, a moved write, a body member and a status are', () => {
+  const publish = { method: 'POST', path: '/PublishXml', body: { ParameterXml: '<importexportxml><systemforms><systemform>a</systemform></systemforms></importexportxml>' }, status: 204 };
+  const read = { method: 'GET', path: '/systemforms(0a1b2c3d-0000-4000-8000-00000000abce)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml', status: 200 };
+  const add = { method: 'POST', path: '/AddSolutionComponent', body: { ComponentId: '0a1b2c3d-0000-4000-8000-00000000abce', ComponentType: 60 }, status: 200 };
+  const form = { method: 'PATCH', path: '/systemforms(0a1b2c3d-0000-4000-8000-00000000abce)', body: { formxml: '<form/>' }, status: 204 };
+  const writes = (requests) => writesOf({ requests }, { mark: 0, end: requests.length });
+  const base = writes([read, add, form, publish, read]);
+  assert.equal(writes([read, add, read, read, form, publish, read]), base, 'a re-read of the form is not compared');
+  assert.notEqual(writes([read, add, add, form, publish, read]), base, 'one write more');
+  assert.notEqual(writes([read, add, publish, form, read]), base, 'a write moved past the publish that should make it live');
+  assert.notEqual(writes([read, add, { ...form, body: { formxml: '<form/>', formactivationstate: 1 } }, publish, read]), base, 'a body member more');
+  assert.notEqual(writes([read, add, { ...form, status: 412 }, publish, read]), base, 'another status');
+  assert.notEqual(writes([read, add, form, read]), base, 'a publish fewer');
 });
 
 // UPDATE_GOLDENS must never be the way a CI run turns green: a run that regenerates in CI compares nothing and would pass whatever was

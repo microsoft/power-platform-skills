@@ -49,7 +49,7 @@ const sameVersion = (a, b) => a.size === b.size && a.mtimeNs === b.mtimeNs && (i
 const usableIdentity = (st) => st.ino !== 0n;
 
 // A failed syscall's code as a problem kind. A listing that is not of a folder is 'not-a-file'; an entry that vanished, became a
-// link, or changed is 'unsafe' — the capture cannot say what is there.
+// link, or changed is 'unsafe' - the capture cannot say what is there.
 const DENIED = new Set(['EACCES', 'EPERM', 'EBUSY']);
 const fileKind = (error) => (DENIED.has(error && error.code) ? 'denied' : 'unsafe');
 const listingKind = (error) => {

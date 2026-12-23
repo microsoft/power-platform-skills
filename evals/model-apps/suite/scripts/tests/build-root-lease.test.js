@@ -451,3 +451,114 @@ test('a task named by something that cannot be made a string still answers its s
     await server.close();
   }
 });
+
+// An SDK a lease hands out carries its families (engine/support/sdk-families.js): the same members by the family the SDK places each
+// in. Each family is fenced as the SDK is, so a read through a family after the lease ends is refused unsent, as the same read by its
+// retired name is; while the lease runs, it reaches the SDK's own family.
+test('an SDK\'s families are fenced with it: a family read inside the lease runs, and one kept past it is refused unread, as by name', async () => {
+  const { FAMILIES, familiesOf } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
+  const server = await org();
+  try {
+    const ran = [];
+    const read = (how) => async (set) => { ran.push(`${how} ${set}`); return []; };
+    const sdk = { queryRecords: read('by name') };
+    Object.defineProperty(sdk, FAMILIES, { value: { records: { queryRecords: read('placed') } } });
+    const { leases } = compose(server, { project: async () => ({ sdk }) });
+    let kept;
+    await leases.withAttempt('attempt', async (lease) => {
+      kept = lease.sdk;
+      assert.deepEqual(await familiesOf(lease.sdk).records.queryRecords('appmodule'), []);
+      assert.deepEqual(await lease.sdk.queryRecords('appmodule'), []);
+    });
+    assert.deepEqual(ran, ['placed appmodule', 'by name appmodule']);
+    assert.equal(await codeOf(familiesOf(kept).records.queryRecords('sitemap')), LEASE_CODES.FINISHED);
+    assert.equal(await codeOf(kept.queryRecords('sitemap')), LEASE_CODES.FINISHED);
+    assert.deepEqual(ran, ['placed appmodule', 'by name appmodule'], 'nothing kept past the lease was called');
+    await leases.settle();
+  } finally {
+    await server.close();
+  }
+});
+
+// The fence binds a family member to its family without reading the member's `bind`, on the ordinary route as on the own-data route: a
+// callable with no `bind` of its own runs either way, on its family.
+test('a fenced family member is bound without reading its `bind`: a callable with none runs on either route, on its family', async () => {
+  const { FAMILIES, familiesOf, memberAt } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
+  const server = await org();
+  try {
+    const receivers = [];
+    const getRecord = function getRecord(set, id) { receivers.push(this); return Promise.resolve({ id }); };
+    Object.setPrototypeOf(getRecord, null);
+    assert.equal(getRecord.bind, undefined);
+    const records = { getRecord };
+    const sdk = Object.defineProperty({}, FAMILIES, { value: { records } });
+    const { leases } = compose(server, { project: async () => ({ sdk }) });
+    await leases.withAttempt('attempt', async (lease) => {
+      assert.deepEqual(await familiesOf(lease.sdk).records.getRecord('account', '1'), { id: '1' }, 'the ordinary route');
+      const [fn, owner] = memberAt(lease.sdk, 'getRecord');
+      assert.deepEqual(await Reflect.apply(fn, owner, ['account', '2']), { id: '2' }, 'the own-data route');
+    });
+    assert.deepEqual(receivers, [records, records]);
+    await leases.settle();
+  } finally {
+    await server.close();
+  }
+});
+
+// Verify's single-flight (engine/verify/single-flight-reads.js) over the SDK a lease hands out: the reader takes the leased records
+// family's record read once, through the lease's own fence, and schedules it. While the lease runs, two reads of one table go one after the
+// other, across two ways into a verify reader as well, each on the leased family - whether the family holds the read as own data or a Proxy
+// answers it. The scheduled read kept past the lease, and the reader's, are refused with the lease's own refusal, and nothing more is sent.
+test('single-flight over the lease\'s fence: one table\'s reads queue, run on the leased family, and are refused unsent once the lease ends', async () => {
+  const { FAMILIES } = require('../../../../../plugins/model-apps/engine/support/sdk-families.js');
+  const { singleFlightFirstReads, createVerifyReader } = require('../../../../../plugins/model-apps/engine/verify/verify-reader.js');
+  const { READER_HOST_MEMBERS } = require('../../../../../plugins/model-apps/engine/contract/app-verify-ports.js');
+  const host = Object.fromEntries(READER_HOST_MEMBERS.map((member) => [member, () => async () => []]));
+  for (const how of ['own data', 'answered by a Proxy']) {
+    const server = await org();
+    try {
+      const sent = [];
+      const held = [];
+      const receivers = [];
+      const queryRecords = function queryRecords(set) {
+        sent.push(set);
+        receivers.push(this);
+        return new Promise((resolve) => held.push(() => resolve(set === 'appmodule' ? [{ appmoduleid: '33333333-3333-3333-3333-333333333333' }] : [])));
+      };
+      const records = how === 'own data' ? { queryRecords } : new Proxy({}, { get: (t, key, r) => (key === 'queryRecords' ? queryRecords : Reflect.get(t, key, r)) });
+      const sdk = Object.defineProperty({}, FAMILIES, { value: { records } });
+      const { leases } = compose(server, { project: async () => ({ sdk }) });
+      const release = async (until) => { for (let turn = 0; turn < 400 && !until(); turn += 1) { if (held.length) held.shift()(); await tick(); } };
+      let scheduled;
+      let read;
+      await leases.withAttempt('attempt', async (lease) => {
+        scheduled = singleFlightFirstReads(lease.sdk);
+        assert.equal(typeof scheduled, 'function', `${how}: one scheduled record read`);
+        const both = Promise.all([scheduled('account', {}), scheduled('account', {})]);
+        for (let turn = 0; turn < 20; turn += 1) await tick();
+        assert.deepEqual(sent, ['account'], `${how}: the second read of the table waits for the first`);
+        let done = false;
+        both.then(() => { done = true; });
+        await release(() => done);
+        assert.deepEqual(sent, ['account', 'account']);
+        read = createVerifyReader(lease.sdk, 'contoso_app', {}, host);
+        const across = Promise.all([read.queryRecords('appmodule', {}), read.appRoleIds()]);
+        for (let turn = 0; turn < 20; turn += 1) await tick();
+        assert.deepEqual(sent, ['account', 'account', 'appmodule'], `${how}: across two ways into a reader, the app's roles wait for the public read`);
+        done = false;
+        across.then(() => { done = true; });
+        await release(() => done);
+        assert.deepEqual(sent, ['account', 'account', 'appmodule', 'appmodule']);
+        assert.ok(receivers.every((self) => self === records), `${how}: every read on the leased family`);
+      });
+      const before = sent.length;
+      assert.equal(await codeOf(scheduled('account', {})), LEASE_CODES.FINISHED, `${how}: the scheduled read kept past the lease, of a table already read`);
+      assert.equal(await codeOf(scheduled('contact', {})), LEASE_CODES.FINISHED, `${how}: and of a table not read yet`);
+      assert.equal(await codeOf(read.queryRecords('account', {})), LEASE_CODES.FINISHED, `${how}: the reader's read kept past the lease`);
+      assert.equal(sent.length, before, `${how}: nothing more was sent`);
+      await leases.settle();
+    } finally {
+      await server.close();
+    }
+  }
+});

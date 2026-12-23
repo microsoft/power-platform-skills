@@ -11,16 +11,36 @@ const {
   launch,
 } = require('../../../../../plugins/model-apps/scripts/launch-playwright-mcp.js');
 const { invocation } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
+const { isExactVersion } = require('../check-playwright-mcp-update.js');
+
+// The version the launcher declares, read from its source so that the assertions below compare the arguments with
+// the constant itself and not with a value the argument builder produced.
+function declaredPin() {
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'launch-playwright-mcp.js'), 'utf8');
+  const declarations = [...source.matchAll(/const PLAYWRIGHT_MCP_VERSION = '([^']*)';/g)];
+  assert.equal(declarations.length, 1, 'one constant holds the version');
+  return declarations[0][1];
+}
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   const expectedConfigPath = path.join(PLUGIN_ROOT, 'scripts', 'playwright-mcp-fullscreen.config.json');
   const args = buildMcpArgs('chrome');
   const configIndex = args.indexOf('--config');
 
-  assert.deepEqual(args.slice(0, 4), ['-y', '@playwright/mcp@latest', '--browser', 'chrome']);
+  assert.deepEqual(args.slice(0, 4), ['-y', `@playwright/mcp@${declaredPin()}`, '--browser', 'chrome']);
   assert.equal(args.includes('--viewport-size'), false);
   assert.notEqual(configIndex, -1);
   assert.equal(args[configIndex + 1], expectedConfigPath, 'the path is passed as-is; the process runner quotes it where needed');
+});
+
+// The validator is the one the update check uses (its own test holds the tag, range and malformed-version cases).
+test('the browser tool runs at an exact, reviewed version held in one constant', () => {
+  const version = declaredPin();
+  assert.ok(isExactVersion(version), `"${version}" is a tag, a range or not a version, not an exact version`);
+
+  for (const browser of ['chrome', 'msedge', 'chromium']) {
+    assert.equal(buildMcpArgs(browser)[1], `@playwright/mcp@${version}`, browser);
+  }
 });
 
 test('a Windows config path containing spaces reaches the npx shim as one quoted argument', () => {
@@ -57,7 +77,7 @@ test('launch wires spawn and process exit handling', () => {
   });
 
   assert.equal(spawnCall.command, 'npx');
-  assert.deepEqual(spawnCall.args.slice(0, 4), ['-y', '@playwright/mcp@latest', '--browser', 'msedge']);
+  assert.deepEqual(spawnCall.args.slice(0, 4), ['-y', `@playwright/mcp@${declaredPin()}`, '--browser', 'msedge']);
   assert.deepEqual(spawnCall.options, { stdio: 'inherit' }, 'no shell: the process runner decides how npx starts');
 
   child.emit('exit', 7);

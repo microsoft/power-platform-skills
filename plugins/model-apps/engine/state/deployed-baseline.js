@@ -1,5 +1,5 @@
 'use strict';
-// `<workspace>/last-applied.json`: the App Spec as last applied to — or downloaded from — ONE app in
+// `<workspace>/last-applied.json`: the App Spec as last applied to - or downloaded from - ONE app in
 // ONE environment.
 //
 // Two readers use it:
@@ -28,7 +28,7 @@ const { ownValue } = require('../support/own-keys.js');
 // atomic write), the text it writes is scrubbed through the host's `redact.text` first, and a page source's hash is the host's
 // `contentHashes` (annotateContentHashes, recordedContentSha: host/content-hash.js on Node, which reads and hashes the sources through
 // Node today and is not yet split); scripts/host/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
-// does no I/O — deployedIdsFor and the stamps — is plain.
+// does no I/O - deployedIdsFor and the stamps - is plain.
 
 const FILE = 'last-applied.json';
 // Stored beside the spec's own top-level keys. phase-diff.js compares only its per-phase slices, so
@@ -44,7 +44,7 @@ function baselinePath(workspaceDir, { files }) {
 /**
  * A `readFile(relPath)` for annotateContentHashes, confined to `appDir`: a page codeFile or
  * web-resource contentPath is resolved the way the build engine resolves it (relative to the app
- * folder), and one that escapes the folder — already rejected at validation — reads as null rather
+ * folder), and one that escapes the folder - already rejected at validation - reads as null rather
  * than reaching an arbitrary file. A null hash reads as CHANGED (see content-hash.js), so an
  * unreadable source can never make the diff report a silent no-op. Bytes are raw, so the hash does
  * not depend on an encoding.
@@ -63,16 +63,16 @@ function confinedReader(appDir, { files }) {
 /**
  * The id each dashboard (by name) and page (by key) of the migrated `spec` has in this environment,
  * as `{ dashboards: { <name>: id }, pages: { <key>: id } }`, from the first source that has it:
- *   - `fromSpec`: the spec's own `dashboardId` / `pageId` — a download's, read from this environment;
+ *   - `fromSpec`: the spec's own `dashboardId` / `pageId` - a download's, read from this environment;
  *   - `created`: what this build resolved (its `result.created`);
- *   - `previous`: the ids the prior baseline recorded — a changed-only apply resolves only the pages
+ *   - `previous`: the ids the prior baseline recorded - a changed-only apply resolves only the pages
  *     it uploads, and an id it did not re-resolve is still the one it had.
  * An entry no source has is left out, so the next build resolves it itself.
  */
 function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
   const prior = (previous && previous[IDS_KEY]) || {};
   const list = (v) => (Array.isArray(v) ? v : []);
-  // Object.fromEntries defines each name as an own data property — a dashboard named `__proto__` is
+  // Object.fromEntries defines each name as an own data property - a dashboard named `__proto__` is
   // recorded, not turned into the object's prototype. Every source is read as its OWN entry (ownValue,
   // engine/support/own-keys.js), so a dashboard named `constructor` never resolves to Object.prototype's.
   const dashboards = Object.fromEntries(list(spec && spec.dashboards)
@@ -89,12 +89,12 @@ function deployedIdsFor(spec, { created, previous, fromSpec = false } = {}) {
 /**
  * `spec` annotated with the hash of each page's source, as the baseline records it. What a page's `__contentSha` says is "the source an apply SENT", and the build's Griffel check judges a
  * later source against it (sdk-build.js griffelStanding), so it must not describe bytes the apply never looked at. When the apply measured its pages (`created.pageSourceShas`, the hash of
- * the source the pages phase READ and checked before it sent the page) that hash is the record. Hashing the files here instead — as the build ENDS — records a page a maker saved while
+ * the source the pages phase READ and checked before it sent the page) that hash is the record. Hashing the files here instead - as the build ENDS - records a page a maker saved while
  * the build ran as applied, and the next build finds the edit "unchanged".
  * A page the apply did not send (a changed-only run sends only the pages it selects) keeps the record it had (`previous`): what was last sent is still what is deployed, whatever the file
- * says by now. With no record to keep it records the file as it is, as before — no record at all would be no stricter: the next build reads a missing record as `unrecorded` and goes on
- * with a warning (sdk-build.js), where a source that differs from a recorded hash is held. Without `created.pageSourceShas` — a download, whose files ARE the deployed
- * state, or any caller that measured nothing — every source is hashed as it is on disk.
+ * says by now. With no record to keep it records the file as it is, as before - no record at all would be no stricter: the next build reads a missing record as `unrecorded` and goes on
+ * with a warning (sdk-build.js), where a source that differs from a recorded hash is held. Without `created.pageSourceShas` - a download, whose files ARE the deployed
+ * state, or any caller that measured nothing - every source is hashed as it is on disk.
  */
 function annotateForBaseline(v2, appDir, { created, previous } = {}, ports) {
   const { annotateContentHashes, recordedContentSha } = ports.contentHashes;
@@ -117,7 +117,7 @@ function annotateForBaseline(v2, appDir, { created, previous } = {}, ports) {
 /**
  * Record `spec` as the state of `appUniqueName` in `environment` (a canonical origin, e.g.
  * `https://contoso.crm.dynamics.com`), with the deployed ids `deployedIdsFor` finds from `created`,
- * `previous` and — for a download — `fromSpec`, and each page's source hash as `annotateForBaseline` finds
+ * `previous` and - for a download - `fromSpec`, and each page's source hash as `annotateForBaseline` finds
  * it. Throws on a write error; callers treat it as non-fatal.
  */
 function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName, created, previous, fromSpec } = {}, ports) {
@@ -130,7 +130,7 @@ function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName,
   };
   ports.files.mkdirp(workspaceDir);
   // Atomically, like the apply snapshot: a crash or a full disk part-way through a plain write left a
-  // truncated file, which reads as no baseline — and without one the spec wins over every nav change made
+  // truncated file, which reads as no baseline - and without one the spec wins over every nav change made
   // in the designer. A failed write now leaves the previous snapshot of this app and environment, which is
   // still right about everything the latest apply did not change.
   // One rename, no retry through a Windows file lock ({ retryLock: false }): download-model-app.js writes this file

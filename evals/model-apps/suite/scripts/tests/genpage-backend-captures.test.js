@@ -43,6 +43,8 @@ const PLUGIN = path.join(PLUGIN_ROOT);
 const MOVES = require('./helpers/module-history.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(PLUGIN, 'scripts', 'lib', spec); const rel = path.relative(PLUGIN, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(PLUGIN, ...MOVES.get(rel).split('/')); };
 let probed;
+// The engine's own SHA-256, as the capture table names it (the binding's module path at the recorded commit).
+const ENGINE_SHA256 = '../../engine/support/hash.js sha256';
 function probe() {
   if (!probed) {
     const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
@@ -52,7 +54,8 @@ function probe() {
 }
 
 test('receivers: every function the base took at load and called bare is called with no receiver, as the base called it', () => {
-  const { receivers, direct } = probe();
+  const { receivers, direct, hashed } = probe();
+  assert.strictEqual(hashed, true, 'the engine took the binding\'s optional hash port in the probe, as on a real run');
   const binding = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
   const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
   const engineTakes = (row) => {
@@ -71,7 +74,11 @@ test('receivers: every function the base took at load and called bare is called 
     const holder = row.module.startsWith('node:') ? require(row.module) : require(libFile(row.module));
     const exported = binding[row.name] !== undefined && binding[row.name] === holder[row.name];
     if (handed) assert.deepStrictEqual(receivers[label], ['undefined'], `${label}: handed to the engine, called bare`);
-    if (reached) assert.deepStrictEqual(receivers[label], TABLE.receivers[label], `${label}: called with the receiver the base called it with`);
+    // The engine's own sha256 is the backend's fallback for a host that hands no `hash` port. The binding hands one, so with the port
+    // taken no operation calls the fallback, and there is no receiver to compare. (The probe once dropped the optional ports it was
+    // asked to take, so the backend fell back to it there, though never on a real run.)
+    const fallback = label === ENGINE_SHA256 && hashed === true && !(label in receivers);
+    if (reached && !fallback) assert.deepStrictEqual(receivers[label], TABLE.receivers[label], `${label}: called with the receiver the base called it with`);
     if (!handed && !reached && !owned && !exported) unaccounted.push(label);
   }
   assert.deepStrictEqual(unaccounted, [], 'each row is handed (probed bare), reached by an operation, taken by the engine file itself, or re-exported as loaded');

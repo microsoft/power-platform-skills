@@ -1,6 +1,6 @@
 'use strict';
 // The `cancel` port for a Node host (engine/ports/cancel.js defines it). Two sources:
-//   createNodeCancel()             the engine's own plain-JavaScript controller, { signal, cancel() } — re-exported so a host
+//   createNodeCancel()             the engine's own plain-JavaScript controller, { signal, cancel() } - re-exported so a host
 //                                  has one implementation, not a second one with its own ordering rules;
 //   cancelFromAbortSignal(signal)  a Node/WHATWG AbortSignal seen as the port, for a host that already cancels with one (a
 //                                  process signal handler, a request that went away). See

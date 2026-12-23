@@ -40,7 +40,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('./helpers/lifecycle-harness.js');
 const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -76,7 +76,8 @@ async function runLifecycle() {
     chart: (one('savedqueryvisualizations', (c) => c.name === 'Projects by Priority') || {}).savedqueryvisualizationid,
     page: ([...org.pageServer.state.projects.values()].find((p) => p.name === 'Kitchen Page') || {}).id,
   };
-  await stage('rebuild', () => harness.build(spec));
+  // The rebuild grants on tables the first build created, so it needs the maker's approval of each grant.
+  await stage('rebuild', () => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }));
   out.afterRebuild = org.inventory();
   await stage('download', () => harness.download(appUniqueName(spec), path.join(harness.appDir, '..', 'download')));
   await stage('verify', () => harness.verify(spec));

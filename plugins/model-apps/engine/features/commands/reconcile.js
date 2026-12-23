@@ -9,10 +9,10 @@
 //
 // A command that carries a stable `key` (and every child under it) opts into managed behaviour:
 //   * identity is the key path (`<table>/<key>[/<childKey>...]`), mapped to the actual `appactionid`
-//     through the managed binding the build persists. A caption is NEVER identity — two buttons may
+//     through the managed binding the build persists. A caption is NEVER identity - two buttons may
 //     share one, and a rename must keep the row;
 //   * an existing control is adopted only by an explicit `rowId`, or by exactly one proven context
-//     match (same parent, bar, type and JavaScript action — library, function AND the parameters the
+//     match (same parent, bar, type and JavaScript action - library, function AND the parameters the
 //     control would be created with) when the maker approved adoption. Several candidates refuse
 //     rather than guess. One handler commonly dispatches on its parameters, so a row that calls the
 //     same function with other parameters is another command, not this one;
@@ -30,9 +30,9 @@
 //
 // SDK facts this relies on (vendored bundle, CommandAdapter/CommandApi):
 //   * a fetched control's `id` is derived from the row NAME and is not unique; its row id is the
-//     bag's `appactionid` (also in `control.command`) — see rowIdOf;
+//     bag's `appactionid` (also in `control.command`) - see rowIdOf;
 //   * a push PATCHes every existing emitted row, POSTs new rows and DELETEs rows that were in the
-//     fetched snapshot and are now missing — hence "never remove a control from the tree";
+//     fetched snapshot and are now missing - hence "never remove a control from the tree";
 //   * a type/location edit on an existing row is refused before any write
 //     (COMMAND_IMMUTABLE_COLUMN_CHANGED) and a new child at another Location than its parent is
 //     refused too (COMMAND_CHILD_LOCATION_MISMATCH). This module refuses both itself, earlier, so
@@ -49,12 +49,13 @@ const {
 const KIND = 'command';
 const { isManagedEntity, validateManagedCommands } = require('../../contract/command-reconcile.js');
 const { outcomeUnknown } = require('../../transport/write-outcome.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.d.ts: MainTab -> form 0,
 // HomeTab -> homeGrid 1, ContextualTab -> subGrid 2).
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const KIND_OF_TYPE = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };
 
-/** The bar a stored numeric Location belongs to — the SDK's own locationToBar (0/4 form, 1/5 home grid, else contextual). */
+/** The bar a stored numeric Location belongs to - the SDK's own locationToBar (0/4 form, 1/5 home grid, else contextual). */
 function barOfLocation(location) {
   if (location === 0 || location === 4) return 'MainTab';
   if (location === 1 || location === 5) return 'HomeTab';
@@ -68,7 +69,7 @@ function bagValue(bag, key) {
 }
 
 /**
- * The persisted row id of a fetched control: the bag's `appactionid`, else `command`, else `id` —
+ * The persisted row id of a fetched control: the bag's `appactionid`, else `command`, else `id` -
  * the SDK's effectiveRowId. `control.id` alone is NOT unique (it is derived from the row name).
  */
 function rowIdOf(control) {
@@ -146,7 +147,7 @@ function effectiveParameters(node, defaultParameters) {
   return defaults[node.bar] !== undefined ? defaults[node.bar] : defaults.MainTab;
 }
 
-/** The owned fields of a control — what a binding's intentSha256 covers. */
+/** The owned fields of a control - what a binding's intentSha256 covers. */
 function ownedProjection(control) {
   const a = control && control.action;
   return {
@@ -288,8 +289,8 @@ async function planCommandReconcile({ entity, commands, sdk, webResources, defau
   }
   plan.nodes = desiredTree(ent, commands, { webResources }, plan.refused);
   try {
-    await sdk.fetchArtifact(KIND, ent);
-    plan.live = (await sdk.getArtifact(KIND, ent)) || { id: ent, entityLogicalName: ent, commandBars: [] };
+    await familiesOf(sdk).session.fetchArtifact(KIND, ent);
+    plan.live = (await familiesOf(sdk).session.getArtifact(KIND, ent)) || { id: ent, entityLogicalName: ent, commandBars: [] };
   } catch {
     plan.unknown.push({ key: ent, code: 'command-bar-unreadable' });
     return plan;
@@ -304,7 +305,7 @@ async function planCommandReconcile({ entity, commands, sdk, webResources, defau
     const target = { table: ent, keyPath: node.keyPath, rowId: live ? live.rowId : null };
     if (!live) {
       // A new child's bar is its parent's by construction (desiredTree), and a child stating
-      // another bar fails validation above — so a new child never carries its own Location and
+      // another bar fails validation above - so a new child never carries its own Location and
       // the SDK places it at the parent's actual one.
       plan.operations.push(operation({ key: node.bindingKey, kind: KIND, target, action: 'create' }));
       continue;
@@ -341,7 +342,7 @@ function newControl(node, id, defaultParameters) {
       parameters: effectiveParameters(node, defaultParameters),
     };
   }
-  // Explicit booleans are written as given — `false` included — so the row's stored state is the
+  // Explicit booleans are written as given - `false` included - so the row's stored state is the
   // spec's, not whatever the platform defaults to.
   if (node.hidden !== undefined) control.hidden = node.hidden;
   if (node.disabled !== undefined) control.disabled = node.disabled;
@@ -478,8 +479,8 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
 async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created') {
   let index;
   try {
-    await sdk.fetchArtifact(KIND, plan.entity);
-    index = indexLive((await sdk.getArtifact(KIND, plan.entity)) || { commandBars: [] });
+    await familiesOf(sdk).session.fetchArtifact(KIND, plan.entity);
+    index = indexLive((await familiesOf(sdk).session.getArtifact(KIND, plan.entity)) || { commandBars: [] });
   } catch {
     result.unknown.push({ key: plan.entity, code: 'command-bar-unreadable' });
     return result;
@@ -504,8 +505,8 @@ async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created
  * (the identity), with the caption only as the cross-check the SDK compares exactly. `expect`
  * says what the stored state should make the inspection answer. Each flag is TRI-STATE: an omitted
  * spec flag leaves whatever the row holds, so the spec cannot predict it and the expectation is
- * `undefined` — "not constrained", never a guessed `false`:
- *   served: false when the control or an ancestor is declared disabled — the runtime serves an
+ * `undefined` - "not constrained", never a guessed `false`:
+ *   served: false when the control or an ancestor is declared disabled - the runtime serves an
  *           `isdisabled` row on no surface (SDK inspection docs), so its verdict is not `present`;
  *           true only when the control and every ancestor declare `disabled: false`; else undefined;
  *   hidden: the declared hidden flag, else undefined;
@@ -517,7 +518,7 @@ async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created
  * `menuPath` is the captions of the control's flyout/split ancestors, which the SDK compares exactly
  * (an omitted menuPath means "top level"). An ancestor whose caption the spec omits keeps whatever
  * caption its row holds, so the spec cannot predict it: the caption is then read from `live` (the
- * fetched command bar) on the row BOUND to that ancestor — the identity, never a caption search. When
+ * fetched command bar) on the row BOUND to that ancestor - the identity, never a caption search. When
  * it cannot be read that way (no `live`, the ancestor not bound or not on the bar), the descendant is
  * returned with `query: null` and `unverifiable: 'command-ancestor-caption-undeclared'` rather than
  * queried under an invented "" caption, which would call a correctly placed control misplaced.

@@ -1,6 +1,6 @@
 'use strict';
 // The build's read-only preflight (scripts/build-model-app.js checkCollisions and discoverOpDiffState), pure: the two OData queries
-// a collision check makes and how their answers read, and what the op-diff gate is told — the deployed explicit-layout forms, each
+// a collision check makes and how their answers read, and what the op-diff gate is told - the deployed explicit-layout forms, each
 // looked up as the data-model step looks its table up, and the deployed app's site-map targets. Every read goes through the
 // `provision` client its caller hands; nothing is written. The Node entry re-exports both by identity.
 //
@@ -11,9 +11,10 @@
 // (engine/features/app/op-diff.js), loaded at its first use.
 
 const { portsOnUse } = require('../support/required-ports.js');
-const { lazyFunctions } = require('../support/lazy-functions.js');
+const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js');
 const { navigationHolds } = require('../contract/app-navigation.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
+const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
 
 const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resolveExistingFormId: null, isDeclaredForm: null, findExistingTable: null, entityHasLocalizedLabels: null });
 
@@ -22,7 +23,7 @@ const take = portsOnUse('createOpDiffDiscovery', host, HOST);
 const { sitemapTargets } = lazyFunctions(() => require('../features/app/op-diff.js'));
 
 // Pre-flight collision check: does an app (by deterministic unique name) or the solution already
-// exist? A match is NOT an error — the build idempotently UPDATES it — but the user should know they
+// exist? A match is NOT an error - the build idempotently UPDATES it - but the user should know they
 // are editing an existing app, not creating a fresh one. Best-effort (reads only). `provision` is
 // the header-less SDK client. Returns { appExists, solutionExists, appUnique, solutionName }.
 async function checkCollisions(spec, provision) {
@@ -32,9 +33,9 @@ async function checkCollisions(spec, provision) {
   const appUnique = appUniqueName(spec);
   const [sol, app] = await Promise.all([
     solutionName
-      ? provision.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionName)}'`, top: 1 })
+      ? familiesOf(provision).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionName)}'`, top: 1 })
       : Promise.resolve([]),
-    provision.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
+    familiesOf(provision).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
   ]);
   return {
     appExists: !!(app && app[0] && app[0].appmoduleid),
@@ -44,9 +45,9 @@ async function checkCollisions(spec, provision) {
   };
 }
 
-// Read-only discovery for the op-diff safety gate. Gathers ONLY what classifyOps needs — the collision
+// Read-only discovery for the op-diff safety gate. Gathers ONLY what classifyOps needs - the collision
 // result, deployed EXPLICIT-layout forms (an auto layout never prunes, so it can't be destructive), and
-// the deployed app's sitemap targets — using read-only SDK calls (queryRecords via checkCollisions, then
+// the deployed app's sitemap targets - using read-only SDK calls (queryRecords via checkCollisions, then
 // findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
 // Returns the `discovered` shape classifyOps consumes.
 async function discoverOpDiffState(spec, provision) {
@@ -54,7 +55,7 @@ async function discoverOpDiffState(spec, provision) {
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
   const collision = await checkCollisions(spec, provision);
-  // Explicit-layout forms only. compileFormIntent needs no notesClassId here — that id only affects the
+  // Explicit-layout forms only. compileFormIntent needs no notesClassId here - that id only affects the
   // non-field notes cell, never the field-logical set formRemovals compares (artifact-intent.js).
   const forms = [];
   for (const f of spec.forms || []) {
@@ -64,39 +65,41 @@ async function discoverOpDiffState(spec, provision) {
     if (declaredFeatureOn('forms') && isDeclaredForm(f)) continue;
     const def = compileFormIntent(spec, f, {});
     if (!def.__explicitLayout || def.__prune === false) continue;
-    // Resolve by (entity, name, TYPE) — NOT name alone. A table routinely has same-named Main / Quick View
+    // Resolve by (entity, name, TYPE) - NOT name alone. A table routinely has same-named Main / Quick View
     // / Card forms, so a name-only lookup matched multiple rows and the SDK's AmbiguousArtifactError halted
     // this preflight (fail-closed), blocking the edit. Type-scoped resolution targets the requested form.
     // The lookup's MetadataCache answer is also the lag of a table created moments ago (#796), so it says "no form" only when the
     // table itself reads absent; a table that is there keeps the failure, and the gate stops rather than miss a form it would check.
     // The table is asked about exactly as the data-model step asks (host/entity-provision.js findExistingTable): this read runs BEFORE
     // that step creates the table, so for a table whose labels are localized an inconclusive narrow read is read again and, if it stays
-    // inconclusive, stops the gate — never settled by the broad, label-bearing table list, which ahead of a localized create makes
+    // inconclusive, stops the gate - never settled by the broad, label-bearing table list, which ahead of a localized create makes
     // Dataverse keep only the base-language label. A table the spec does not declare is never created by the build, so it has no such hazard.
     const declared = (spec.entities || []).find((e) => String(e && e.schemaName).toLowerCase() === def.entityLogicalName);
     const hasLocalizedLabels = !!declared && entityHasLocalizedLabels(declared);
     const tableAbsent = async () => (await findExistingTable(provision, def.entityLogicalName, { hasLocalizedLabels })) === null;
     const id = await resolveExistingFormId(provision, def, { tableNotInCache: tableAbsent });
-    if (!id) continue; // not deployed yet → nothing to prune
-    await provision.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
-    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await provision.getArtifact('form', id) || {}, def });
+    if (!id) continue; // not deployed yet -> nothing to prune
+    await familiesOf(provision).session.fetchArtifact('form', id); // seed the workspace copy so getArtifact can read it
+    forms.push({ formId: id, label: `form "${f.name || f.entity}" (${String(f.entity).toLowerCase()})`, deployedForm: await familiesOf(provision).session.getArtifact('form', id) || {}, def });
   }
   // Sitemap removals only make sense when the app already exists (a fresh app has no deployed sitemap) and the build will write a navigation. A spec
   // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
   // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
   let sitemap = null;
   if (navigationHolds(spec).declared && collision.appExists) {
-    const appId = await provision.findArtifact('app', { uniqueName: collision.appUnique });
+    const appId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: collision.appUnique });
     if (appId) {
-      await provision.fetchArtifact('app', appId);
-      const deployed = await provision.getArtifact('app', appId) || {};
+      await familiesOf(provision).session.fetchArtifact('app', appId);
+      const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
     }
   }
   return { collision, forms, sitemap };
 }
 
-return Object.freeze({ checkCollisions, discoverOpDiffState });
+// The collision check loads the selector it takes lazily when a caller takes it off the factory's answer, so its first call loads nothing
+// (engine/support/lazy-functions.js PREPARE); the function taken is the check itself.
+return Object.freeze({ get checkCollisions() { loadFamilies(); return checkCollisions; }, discoverOpDiffState });
 }
 
 module.exports = { createOpDiffDiscovery };

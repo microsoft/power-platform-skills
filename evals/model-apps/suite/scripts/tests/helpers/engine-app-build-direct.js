@@ -11,6 +11,8 @@
 //   options    the request's options (default `{ apply: true }`)
 //   supplied   a token for a token source of the caller's own (host option `tokens`), handed out by a fake Azure CLI that is never
 //              the machine's: every request it signs carries this token. Absent, the host's default source (the Azure CLI) signs.
+//   ports      names of host ports (`legacy`, `environment`, `files`, `journal`) the caller hands as empty objects: each adds nothing to the
+//              host's defaults, so the build runs as it does without them, but the host is no longer composed of its own defaults alone.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -30,7 +32,8 @@ function suppliedSource(token) {
 (async () => {
   const spec = JSON.parse(fs.readFileSync(path.resolve('app-spec.json'), 'utf8'));
   const workspaceDir = args.workspace !== undefined ? path.resolve(args.workspace) : path.join(path.dirname(path.resolve('app-spec.json')), '.maker-workspace');
-  const engine = createNodeEngine({ env: process.env, defaults: true, ...(args.supplied ? { tokens: suppliedSource(args.supplied) } : {}) });
+  const ports = Object.fromEntries((args.ports || []).map((name) => [name, {}]));
+  const engine = createNodeEngine({ env: process.env, defaults: true, ...ports, ...(args.supplied ? { tokens: suppliedSource(args.supplied) } : {}) });
   const envelope = await engine.run({ op: 'app.build', input: { spec, env: args.env, workspaceDir, options: args.options || { apply: true } } });
   process.stdout.write(`${JSON.stringify(envelope)}\n`);
   process.exitCode = envelope.ok ? 0 : 1;

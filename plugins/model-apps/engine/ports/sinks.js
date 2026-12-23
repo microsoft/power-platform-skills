@@ -1,17 +1,17 @@
 'use strict';
 // The `warn` and `progress` sinks: where the engine reports what a maker may want to see while an operation runs. They are not
-// durable acknowledgments of anything — a host may drop, batch or reorder what it is handed, and the engine never waits on one.
+// durable acknowledgments of anything - a host may drop, batch or reorder what it is handed, and the engine never waits on one.
 // Each is a function the engine calls with one plain entry: { code, ...fields }, `code` an upper-case identifier and every field a
 // scalar, so an entry carries no object a sink could keep a reference into.
 //
 // Which fields an entry may carry is decided per code, by a RULE TABLE the engine owns and passes as a trusted option:
-//   { CODE: { field: 'text' | 'count' | 'number' | 'flag', … }, … }
+//   { CODE: { field: 'text' | 'count' | 'number' | 'flag', ... }, ... }
 //     text    a string of at most MAX_SINK_TEXT UTF-16 units with no control character (U+0000-U+001F or U+007F-U+009F), so an entry cannot
 //             carry a payload or forge a line in whatever the host prints;
 //     count   a non-negative safe integer;  number  a finite number;  flag  a boolean.
 // Every field is optional; a field the code's rule does not name is UNKNOWN_PROPERTY (by ordinal: the key is the entry's), a
 // code the table does not register is BAD_VALUE `entry.code` and its other fields are not judged. ANY_SINK_CODE in place of a
-// table admits any upper-case code with scalar fields (string within the same bounds, finite number, boolean or null) — the
+// table admits any upper-case code with scalar fields (string within the same bounds, finite number, boolean or null) - the
 // shape alone, for a test host that does not know the engine's codes.
 
 const { PORT_PROBLEMS, problem, ownData, taking, takingPort, trusted, frozenRecord } = require('./shape.js');

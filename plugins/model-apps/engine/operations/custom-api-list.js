@@ -1,10 +1,10 @@
 'use strict';
-// customApi.list — the Custom APIs a generative page can bind to: { customApis: [{ name, displayName, isFunction, bindingType,
-// boundEntityLogicalName?, parameterKinds, lookupParameters? }] } — Global ones, plus those bound to `entities` (the page's tables),
+// customApi.list - the Custom APIs a generative page can bind to: { customApis: [{ name, displayName, isFunction, bindingType,
+// boundEntityLogicalName?, parameterKinds, lookupParameters? }] } - Global ones, plus those bound to `entities` (the page's tables),
 // sorted by name (engine/read/custom-apis.js says what is kept and why). Read-only. Its port is the environment's three methods:
 // `customApiQuery(path)` sends one GET of `path` under the Web API root and answers the body, having refused an answer that is not
 // a success with the host's own error; `origin()` is the environment's origin, asked only when an API carries a relationship link
-// to compare; and `compareNames(a, b)` is the host's collation, called synchronously — the order the command line has always given
+// to compare; and `compareNames(a, b)` is the host's collation, called synchronously - the order the command line has always given
 // names is its host's locale (String#localeCompare), which the engine does not reach, so the host hands it in (a hosted host binds
 // its own, compare-text.js's code-unit order for one). The command line (scripts/list-custom-apis.js) binds its Dataverse request;
 // a hosted host binds its own. A host that binds no environment port, or one without these methods, is refused

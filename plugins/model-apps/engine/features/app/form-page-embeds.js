@@ -1,6 +1,6 @@
 'use strict';
 // Generative pages embedded in a Main form: `forms[].genPages` in an App Spec, built as form cells whose control carries the SDK's typed
-// `genPage` binding — `cell.control.genPage = { pageId, inputData? }` (FormControl.genPage in scripts/vendor/cds-maker-sdk.d.ts). The SDK owns the rest of that
+// `genPage` binding - `cell.control.genPage = { pageId, inputData? }` (FormControl.genPage in scripts/vendor/cds-maker-sdk.d.ts). The SDK owns the rest of that
 // control (class id, label, row span) and refuses a push whose embedded page is not in the environment (FORM_GENPAGE_TARGET_NOT_FOUND),
 // so a form can never be saved pointing at a page that is not there.
 //
@@ -17,7 +17,7 @@
 //   verifyFormPageEmbed(formxml, embed, pageId) -> { ok, reason? }      pure: whether a deployed form shows the page as the embed declares it
 // The plan runs after the pages phase has created the pages, because an embed names a page by its id. Ownership of the PAGE stays with
 // the page's own create receipt; an embed is a reference to it, which is why deleting an embedded page is refused (page-reference-guard.js).
-// A result names keys, ids and codes only — never a value, a token or a raw error.
+// A result names keys, ids and codes only - never a value, a token or a raw error.
 const { sha256Hex: sha256 } = require('../../support/sha256.js');
 const { stableStringify } = require('../../contract/phase-diff.js');
 const { isPlainJson } = require('../pages/content.js');
@@ -31,6 +31,7 @@ const {
 // The engine's app-spec.js is asked lazily, as the library's was (its spec gate calls validateFormPageEmbeds, which was then a cycle):
 // the modules load in the order they always did.
 const appSpec = () => require('../../contract/app-spec.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Every cell of a form artifact (tabs[].columns[].sections[].rows[].cells[]) with its JSON pointer.
 function* cellsOf(artifact) {
@@ -75,7 +76,7 @@ const fieldOf = (c) => (c && c.control && isText(c.control.fieldName) ? lower(c.
 const controlIdOf = (c) => (c && c.control && isText(c.control.id) ? lower(c.control.id) : null);
 
 // The row span the SDK gives a page cell when none is authored (the SDK default PAGE_ROWSPAN below mirrors): the cell's own row and
-// a reserved slot in each of the next five. A page is therefore added as a BLOCK — its row and five empty rows under it — so the span covers
+// a reserved slot in each of the next five. A page is therefore added as a BLOCK - its row and five empty rows under it - so the span covers
 // rows that hold nothing and every row that was below the insert point keeps the occupancy it had. Inserted as one row after the first of
 // two fields in a one-column section, the span would sit on top of the second field and make a valid section overfull (form-occupancy.js).
 const PAGE_ROWSPAN = 6;
@@ -94,7 +95,7 @@ function rowsAfterAdds(rows, adds) {
   return out;
 }
 
-// Indexes were planned against the form as read: adds go last-index-first, and at one index in reverse spec order — so no add moves a row
+// Indexes were planned against the form as read: adds go last-index-first, and at one index in reverse spec order - so no add moves a row
 // a later add was planned at, and embeds that share a place end up in the order the spec lists them.
 function orderAdds(adds) {
   return adds.map((op, at) => ({ op, at }))
@@ -114,7 +115,7 @@ function blockOf(ids, op) {
 // ctx: { formIdOf(formSpec) -> id|null, pageIdOf(pageRef) -> id|null, provision: { fetchArtifact }, managed: { lookup(kind, key) } }.
 // A form or a page this build has not (yet) got an id for is UNKNOWN, not refused: nothing can be said about an embed whose ends are not there.
 // `managed.lookup` is the build's managed-binding port: the embed an earlier build made for a key is found
-// by the control id its binding records, BEFORE anything is matched by page — so a key whose page changed is retargeted in place, not added
+// by the control id its binding records, BEFORE anything is matched by page - so a key whose page changed is retargeted in place, not added
 // a second time. Without that port no embed can be told apart from another key's, so the plan says unknown (fail closed) and reads nothing.
 async function planFormPageEmbeds(spec, ctx) {
   const operations = [];
@@ -141,7 +142,7 @@ async function planFormPageEmbeds(spec, ctx) {
       }
     }
     // A fresh read: placement and the "already embedded?" answer must be about the form as it is now, not a workspace copy.
-    const artifact = await ctx.provision.fetchArtifact('form', formId);
+    const artifact = await familiesOf(ctx.provision).session.fetchArtifact('form', formId);
     const cells = [...cellsOf(artifact)];
     const adds = [];
     for (const e of f.genPages) {
@@ -184,7 +185,7 @@ async function planFormPageEmbeds(spec, ctx) {
         // Moving a cell someone placed elsewhere is a layout change this feature does not own; say so instead of relocating it.
         if (hit.sectionPointer !== target.pointer) { refuse('page-embedded-elsewhere'); continue; }
         // A requested place is checked, not assumed: the cell must sit below the `after` field with no other field's row between them.
-        // A cell elsewhere in the section is refused rather than moved or reported unchanged — its intent (which names the place) is
+        // A cell elsewhere in the section is refused rather than moved or reported unchanged - its intent (which names the place) is
         // then not recorded as applied. Without `after` the position is the maker's.
         if (afterRow !== null && (hit.rowIndex <= afterRow || rows.slice(afterRow + 1, hit.rowIndex).some((r) => cellsIn(r).some((c) => fieldOf(c) !== null)))) {
           refuse('placement-differs');
@@ -194,7 +195,7 @@ async function planFormPageEmbeds(spec, ctx) {
         const ids = { cellId: hit.cell.id || null, controlId: (hit.cell.control && hit.cell.control.id) || null };
         const retarget = !samePage(current.pageId, pageId);
         if (!retarget && inputHash(current.inputData) === inputHash(e.inputData)) { operations.push({ ...base, action: 'none', origin, ...ids }); continue; }
-        // The typed binding is edited in place — a new page id for a key whose page changed, else the one the form holds, with the input — so
+        // The typed binding is edited in place - a new page id for a key whose page changed, else the one the form holds, with the input - so
         // the cell, its ids and its bag stay.
         operations.push({ ...base, action: 'update', origin, ...ids, pointer: `${hit.pointer}/control/genPage`,
           value: { pageId: retarget ? pageId : current.pageId, ...(e.inputData !== undefined ? { inputData: e.inputData } : {}) } });
@@ -205,7 +206,7 @@ async function planFormPageEmbeds(spec, ctx) {
       if (!Number.isInteger(columns) || columns < 1) { refuse('section-geometry-unknown'); continue; }
       const index = afterRow === null ? rows.length : afterRow + 1;
       // A row-spanning cell above the insert point that still reserves a slot there would come to span the new rows instead of the ones it
-      // spans now — a different layout. Refused before anything is written.
+      // spans now - a different layout. Refused before anything is written.
       const at = rowOccupancy([...rows.slice(0, index), { cells: [] }]).pop();
       if (at.reserved > 0) { refuse('placement-inside-row-span'); continue; }
       const op = { ...base, action: 'add', pointer: `${target.pointer}/rows`, index, columns,
@@ -232,7 +233,7 @@ async function planFormPageEmbeds(spec, ctx) {
 // ctx: { provision: { addElement, updateElement, pushArtifact }, creates: { run }, publication: { queue }, warn }.
 // Every add goes through ctx.creates.run, the build's create port: it allocates the ids an add is sent under (the control's uniqueid, the
 // cell's id, the control's id) and calls the add's execute once. The runs of a form's adds are nested, and the innermost one makes the local
-// edits under the ids every run allocated and pushes the form — one push per changed form. The port keeps no record and sends nothing again:
+// edits under the ids every run allocated and pushes the form - one push per changed form. The port keeps no record and sends nothing again:
 // a push that failed is the build's failure like any other form push, and the next build plans from the form as it reads it then. A push
 // that fails by value halts the build the way every other form push does (requireSuccessfulPush), and a page that went away between plan and
 // push is the SDK's refusal (FORM_GENPAGE_TARGET_NOT_FOUND), propagated unchanged.
@@ -361,7 +362,7 @@ function requirePagesPhaseForEmbeds(spec, phases) {
 
 // The build's whole step, so the wiring is one call: plan (fresh form reads), apply (adds through the create port), then report what was saved and
 // halt on anything requested that was not applied. ctx = planFormPageEmbeds' and applyFormPageEmbeds' ctx, with `keyToId` (the build's page
-// ids) instead of `pageIdOf`, and `report(result)` — called with the result before any halt, so a partial save is reported and its bindings
+// ids) instead of `pageIdOf`, and `report(result)` - called with the result before any halt, so a partial save is reported and its bindings
 // recorded. A spec with no form embed reads and writes nothing, and the step answers null.
 async function runFormPageEmbeds(spec, ctx = {}) {
   if (!hasFormPageEmbeds(spec)) return null;
@@ -379,25 +380,25 @@ async function runFormPageEmbeds(spec, ctx = {}) {
   return requireEmbedsApplied(result, ctx.phase || 'pages');
 }
 
-// Whether a deployed form shows `pageId` as `embed` declares it — the verify side of a page placed on a form, which has no sitemap entry to
-// be checked by. Read from the form's own FormXML, in the shape the SDK writes (scripts/vendor/cds-maker-sdk.v2.core.cjs), for example
-//   <tab name="tab_general">…<section name="section_general">…<rows>
+// Whether a deployed form shows `pageId` as `embed` declares it - the verify side of a page placed on a form, which has no sitemap entry to
+// be checked by. Read from the form's own FormXML, in the shape the SDK writes (scripts/vendor/cds-maker-sdk.core.cjs), for example
+//   <tab name="tab_general">...<section name="section_general">...<rows>
 //     <row><cell><control id="new_name" datafieldname="new_name"/></cell></row>
-//     <row><cell id="{…}" rowspan="6"><control id="{…}" uniqueid="{8e1f…}" classid="{F9A8A302-…}"/></cell></row> …
-//   <controlDescriptions><controlDescription forControl="{8e1f…}">
+//     <row><cell id="{...}" rowspan="6"><control id="{...}" uniqueid="{8e1f...}" classid="{F9A8A302-...}"/></cell></row> ...
+//   <controlDescriptions><controlDescription forControl="{8e1f...}">
 //     <customControl name="MscrmControls.UxAgentControl" formFactor="2"><parameters>
 //       <RefId type="SingleLine.Text" static="true">11111111-0000-4000-8000-000000000001</RefId>
-//       <PageInput type="SingleLine.Text" static="true">{"data":{"mode":"compact"}}</PageInput></parameters></customControl> … (one per form factor)
+//       <PageInput type="SingleLine.Text" static="true">{"data":{"mode":"compact"}}</PageInput></parameters></customControl> ... (one per form factor)
 // A control shows a page exactly when the SDK's typed projection of the form gives it a `genPage` (projectGenPageEmbeds), by the same rule
 // (isRecognizedEmbed, classifyBinding): a control in a cell of the form body, unbound (no `datafieldname`), of the page-control class (`classid`
-// trimmed, outer braces dropped, upper-cased), whose `uniqueid` names — as a GUID: trimmed, lower-cased, braces only as a pair — the first
+// trimmed, outer braces dropped, upper-cased), whose `uniqueid` names - as a GUID: trimmed, lower-cased, braces only as a pair - the first
 // description in the form's own `controlDescriptions`; and every `MscrmControls.UxAgentControl` entry of that description (the name as written)
 // has, in its first `parameters`, a static RefId naming one GUID and, if it has a PageInput, a static one, all entries alike. The form is read
 // as the SDK's parser reads it, line ends first (sdkLineEnds); RefId and
 // PageInput are read as their text nodes: character references decoded, CDATA sections taken as written, comments and child elements left
 // out. (The SDK also requires a Main form; the spec gate allows genPages on a Main form only.) A description for no control on the form (an
-// orphan) shows nothing. Then the place — tab, section, and with `after` the row below that field with no other field's row between, the rule
-// the plan holds an existing cell to — and the input (PageInput's `data`, read as the SDK reads it: inputDataFrom) must be the declared ones.
+// orphan) shows nothing. Then the place - tab, section, and with `after` the row below that field with no other field's row between, the rule
+// the plan holds an existing cell to - and the input (PageInput's `data`, read as the SDK reads it: inputDataFrom) must be the declared ones.
 // The SDK does not export the parser behind the projection, so the rule is followed here, and a test holds the two to the same answers.
 // Answers { ok: true } or { ok: false, reason } with reason form-xml-unreadable | not-embedded | embedded-more-than-once | binding-unsupported |
 // placement-differs | input-differs. Pure: the caller reads the form.
@@ -414,12 +415,12 @@ const idIn = (text) => {
 };
 const classOf = (control) => String(control.attrs.classid || '').trim().replace(/^\{|\}$/g, '').toUpperCase();
 // The text nodes an element holds directly, as a parser hands them over. The span's inner XML is split into CDATA sections, comments,
-// processing instructions and tags (a quoted attribute value may hold '>'), e.g. `&#48;<!-- id --><![CDATA[1111…]]>` → '0' + '1111…'.
+// processing instructions and tags (a quoted attribute value may hold '>'), e.g. `&#48;<!-- id --><![CDATA[1111...]]>` -> '0' + '1111...'.
 const MARKUP = /(<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(?:"[^"]*"|'[^']*'|[^'">])*>)/;
-// The line ends the SDK's parser (xmldom's normalizeLineEndings) turns into LF before it reads the document — text, CDATA and attribute values
+// The line ends the SDK's parser (xmldom's normalizeLineEndings) turns into LF before it reads the document - text, CDATA and attribute values
 // alike: CR LF, CR NEL, and a lone CR, NEL or LS. https://www.w3.org/TR/xml/#sec-line-ends (XML 1.0 has the CRs; xmldom adds the XML 1.1 NEL
 // and LS, https://www.w3.org/TR/xml11/#sec-line-ends). Done on the written document, so a line end written as a character reference (`&#13;`)
-// is decoded later and kept, as the parser keeps it. E.g. `{\r\n"data":…}` and `{\n"data":…}` are one PageInput to the SDK.
+// is decoded later and kept, as the parser keeps it. E.g. `{\r\n"data":...}` and `{\n"data":...}` are one PageInput to the SDK.
 const sdkLineEnds = (xml) => xml.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028]/g, '\n');
 
 function verifyFormPageEmbed(written, embed, pageId) {

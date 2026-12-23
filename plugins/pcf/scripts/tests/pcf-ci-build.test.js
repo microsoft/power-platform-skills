@@ -229,6 +229,11 @@ test('gates accept only one JSON result with the five passing gate records', () 
   assert.equal(truncatedResult.ok, false);
   assert.equal(truncatedResult.results[0].error.includes(longDiagnostic), false);
 
+  // The cut falls eight characters into the JWT's second part, so the gate's words are read for shapes whole, before the cut.
+  const jwt = 'eyJhbGciOiJub25lIn0.c2Vjb25kUGFydFNlY3JldA.c2lnbmF0dXJl';
+  const shaped = runCiBuild({ template: 'field-standard' }, deps({ runGates: () => ({ status: 0, stdout: '{"ok":true', stderr: `${'x'.repeat(1971)} ${jwt}` }) }));
+  assert.equal(shaped.results[0].error.includes('c2Vjb25k'), false);
+
   const good = deps({ runGates: () => ({ status: 0, stdout: `${valid}\n`, stderr: '' }) });
   const passed = runCiBuild({ template: 'field-standard' }, good);
   assert.equal(passed.ok, true);

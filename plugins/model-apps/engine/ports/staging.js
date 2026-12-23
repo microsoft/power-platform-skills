@@ -12,20 +12,20 @@
 //
 // The keys (stagingKeyOf), each a file of the app folder:
 //   'app-spec.json'                 the spec, the final validated bytes. Always due: a commit with no spec staged is refused at
-//                                   'checks' — there is no copy without its spec.
+//                                   'checks' - there is no copy without its spec.
 //   'pages/<pageId>/<file>'         one file of the source tree: exactly three segments, the key a portable file name
 //                                   (confinePortableName, engine/support/logical-path.js). A host refuses a key that is another
 //                                   spelling of one already staged (the same file on a case-insensitive file system).
 //   'managed-fragments.json'        the managed fragments file; a host that does not publish one refuses the key at write().
 // The tree is due only when at least one page file was staged: a read of an app with no generative pages publishes no tree, and
-// leaves the maker's pages/ as it was — it is never replaced by an empty one. The fragments step is due only when its key was
+// leaves the maker's pages/ as it was - it is never replaced by an empty one. The fragments step is due only when its key was
 // staged. The deployed baseline is the host's own: it is written from the spec bytes staged, with the environment and the app
 // the host was opened for, which a session never names.
 //
 // A host reserves each write's change of count and bytes (a replacement counts only its difference) against its own bounds
 // before it writes, and refuses a write that would pass them; a write that failed part way leaves the session unable to commit.
 //
-// commit() acknowledges at the boundaries today's local download really has, in this order — it is NOT one atomic step:
+// commit() acknowledges at the boundaries today's local download really has, in this order - it is NOT one atomic step:
 //   1. 'checks': a refusal here ({ kind: 'refused' }) has replaced nothing;
 //   2. 'fragments': the managed fragments file (when the read brought any), written whole;
 //   3. 'tree': the source tree, published in one rename;
@@ -34,22 +34,22 @@
 //      be written leaves the copy published, and only the next verify's drift comparison is weaker.
 // A step that is not due is skipped, and never named in the answer. A failure from step 2 on is
 // { kind: 'uncertain', confirmed, unknown }: every step up to `confirmed` (the last step known to
-// have taken effect — 'checks' when none did) is visible, the step `unknown` failed with an effect that cannot be known (a
+// have taken effect - 'checks' when none did) is visible, the step `unknown` failed with an effect that cannot be known (a
 // write that failed part way, a rename that took effect and still reported an error, a tree swap whose roll-back failed), and
 // no later step was tried. Nothing is claimed about `unknown` either way: the caller says what is known, and that running the
 // same read again writes the rest once the cause is resolved. `unknown` is always a step after `confirmed`; the baseline is
 // never one, since it is best-effort and its failure is the published answer above. A host that can do better (all of it at
 // once) still answers within these kinds. After any commit, abort() discards only what was staged and never published; it
-// never rewinds a step that became visible — there is no undo of the maker's folder.
+// never rewinds a step that became visible - there is no undo of the maker's folder.
 //
-// The port declares the purposes it serves and its bounds — at most `maxEntries` entries and `maxTotalBytes` bytes per session.
+// The port declares the purposes it serves and its bounds - at most `maxEntries` entries and `maxTotalBytes` bytes per session.
 // Admission sees only that a sink for the purpose is there: how much a read stages is known only while it is consumed, so the
 // engine checks each write against the declared bounds (stagingOverLimit) and aborts the session the moment one would pass them.
 //
 // The conformance suite engine/tests/port-conformance/staging.js holds a host to all of the above, by the files it makes visible
 // and not only by its answers; the in-memory host (engine/tests/helpers/memory-host.js) and the Node host
-// (scripts/host/node/staging.js) both run it. The engine's side — commit once, judge the answer against the steps due, and keep
-// what it says across a cancellation — is engine/read/staging-publish.js.
+// (scripts/host/node/staging.js) both run it. The engine's side - commit once, judge the answer against the steps due, and keep
+// what it says across a cancellation - is engine/read/staging-publish.js.
 const { confinePortableName } = require('../support/logical-path.js');
 const { PORT_PROBLEMS, problem, portObject, takeMethod, readMember, ownData, ownArray, isText, checkUnique, takingPort, taking } = require('./shape.js');
 
@@ -182,7 +182,7 @@ const checkStagingSession = (session) => takeStagingSession(session).problems;
 /**
  * Take what `commit()` resolved with (see the header for each kind). Calls nothing. With `due` (stagingDue of what was staged), an
  * `uncertain` answer is held to the steps really due: `confirmed` is 'checks' or a due step, and `unknown` the first due step after
- * it — an answer naming a step that had nothing to do, or skipping one, is malformed.
+ * it - an answer naming a step that had nothing to do, or skipping one, is malformed.
  * @param {unknown} value
  * @param {ReadonlyArray<'fragments' | 'tree' | 'spec'>} [due]
  * @returns {Readonly<{ problems: ReadonlyArray<object>, value: Readonly<StagingCommit> | null }>}

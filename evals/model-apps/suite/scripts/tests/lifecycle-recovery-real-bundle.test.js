@@ -22,7 +22,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, diffContents, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, diffContents, appUniqueName } = require('./helpers/lifecycle-harness.js');
 
 const spec = kitchenSinkSpec();
 
@@ -85,7 +85,8 @@ const clean = () => cleanP || (cleanP = (async () => {
   await inMaker(org, 'DELETE', `/uxagentprojects(${page.id})`);
   await inMaker(org, 'DELETE', "/EntityDefinitions(LogicalName='contoso_project')/Keys(LogicalName='contoso_emailkey')");
   env.drifted = await harness.measure(() => harness.verify(spec));
-  env.rebuild = await harness.measure(() => harness.build(spec));
+  // The rebuild (and, below, the resumed build) grants on tables an earlier run created, so it needs the maker's approval of each grant.
+  env.rebuild = await harness.measure(() => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }));
   env.afterRebuild = deployedFeatures(org);
   env.afterRebuildContents = org.contents();
   return env;
@@ -100,7 +101,7 @@ const faulted = () => faultedP || (faultedP = (async () => {
   const refusal = refuse('POST', /\/systemforms$/, 'An unexpected error occurred.');
   env.failedBuild = await harness.measure(() => harness.build(spec));
   env.failedBuild.hits = refusal.lift();
-  env.resumedBuild = await harness.measure(() => harness.build(spec));
+  env.resumedBuild = await harness.measure(() => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }));
   env.builtPublisher = publishersMade(env);
   env.afterResume = deployedFeatures(env.org);
   env.afterResumeContents = env.org.contents();

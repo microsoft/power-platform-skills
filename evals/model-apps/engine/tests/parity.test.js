@@ -23,9 +23,6 @@ const PINNED_PLANS = ['pages', 'teardown-receipt', 'pending'];
 const hosts = createHosts();
 const knownCrashes = readKnownCrashes();
 
-// known-crashes.json only shrinks; this is the most it may hold. Lower it with the list, never raise it.
-const KNOWN_CRASH_CEILING = 100;
-
 test('hosting in the strict realm and in Node answer byte for byte alike, and local and hosting agree, on a subset', async () => {
   const files = collectFixtures({ tier: 'smoke' });
   const subset = [
@@ -130,23 +127,17 @@ test('a fixture is graded only on all eight operations, and an operation that cr
   assert.deepEqual(failures(all(), new Map([[crashKey('corpus#1', 'spec.render app'), 'x']])), [], 'another fixture\'s entry is not this one\'s');
 });
 
-test('known-crashes.json names real fixtures and operations, and only shrinks', async () => {
-  const fixtures = new Map(collectFixtures({ tier: 'full' }).map((f) => [f.name, f.spec]));
-  assert.ok(knownCrashes.size > 0 && knownCrashes.size <= KNOWN_CRASH_CEILING, `${knownCrashes.size} known crashes, at most ${KNOWN_CRASH_CEILING}`);
-  const sampled = new Set();
-  for (const [key, message] of knownCrashes) {
-    const [fixture, label, code] = key.split(' | ');
-    assert.ok(fixtures.has(fixture), `${key}: no such fixture`);
-    assert.ok(OPERATION_LABELS.includes(label), `${key}: no such operation`);
-    assert.equal(code, 'OPERATION_FAILED', key);
-    assert.equal(typeof message, 'string', key);
-    // One listed crash per operation is put through both profiles here: it must be a crash, which is not an agreement.
-    if (sampled.has(label)) continue;
-    sampled.add(label);
-    const { request } = operationsFor(fixtures.get(fixture)).find((o) => o.label === label);
-    const [local, hosting] = [await hosts.local(request), JSON.parse(await hosts.hostingText(request))];
-    assert.deepEqual(agree(local, hosting, label), { status: 'crash', message }, key);
-  }
+test('the former app-preview crash is a structured refusal and the crash list stays empty', async () => {
+  const { spec } = collectFixtures({ tier: 'full' }).find((f) => f.name === 'corpus#1021');
+  const label = 'spec.render app';
+  const { request } = operationsFor(spec).find((o) => o.label === label);
+  const [local, hosting] = [await hosts.local(request), JSON.parse(await hosts.hostingText(request))];
+  assert.deepEqual(agree(local, hosting, label), { status: 'equal' });
+  assert.equal(local.r.ok, false);
+  const { code, outcome, retry, details } = local.r.error;
+  assert.deepEqual({ code, outcome, retry }, { code: 'SPEC_INVALID', outcome: 'nothing', retry: false });
+  assert.ok(details.errors.includes('personas[0] must be an object'));
+  assert.equal(knownCrashes.size, 0, 'known-crashes.json must not grow');
 });
 
 test('a result line becomes the finding of the gate and section it names', () => {

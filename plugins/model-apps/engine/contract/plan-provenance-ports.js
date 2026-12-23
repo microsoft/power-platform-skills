@@ -1,7 +1,7 @@
 'use strict';
 // The ports of the plan-provenance gate (engine/features/pages/plan-provenance.js): data only. Each member is synchronous; a refusal is
 // thrown as the file system throws it, with its `code`.
-//   files — the plan's working folder:
+//   files - the plan's working folder:
 //     resolve(p)          `p` made absolute against the process's working folder; parentOf(p) the folder `p` is in; baseName(p) its last
 //                         segment; join(folder, name) the path of `name` in `folder`; parse(p) its { dir, name, ext };
 //     lstat(p)            the entry itself, not what a link points to: isFile(), isDirectory(), isSymbolicLink(), nlink;

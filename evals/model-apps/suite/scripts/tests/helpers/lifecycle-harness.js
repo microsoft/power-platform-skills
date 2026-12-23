@@ -11,6 +11,7 @@ const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scr
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');
+const { admitForTest } = require('./grant-admission-for-test.js');
 const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');
 const { appUniqueName, protectedConfigurationInPlay } = require('../../../../../../plugins/model-apps/scripts/host/sdk-build.js');
@@ -28,6 +29,15 @@ const { teardownModelApp } = require('../../../../../../plugins/model-apps/scrip
 const TOKEN = 'lifecycle-matrix-token-0123456789';
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen</div>; }\n";
 const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>';
+
+// The approvals a build of the kitchen sink passes (--authorize) once its tables exist: every grant its persona and its role grant make.
+// The FIRST build needs none — each grant is on a table that build creates and confirms — but a rebuild, or an edit, creates no table, so
+// it cannot show it created what it grants on, and each grant then needs the maker's exact key. That is the behaviour, kept visible here.
+const KITCHEN_SINK_GRANT_KEYS = Object.freeze([
+  'grant:role:kitchen%20planner@root/contoso_project/read=businessUnit,create=businessUnit,write=businessUnit',
+  'grant:role:kitchen%20planner@root/contoso_task/read=user',
+  'grant:role:basic%20user@root/contoso_tag/read=organization',
+]);
 
 // Every feature the fake models faithfully (see the header of lifecycle-matrix-real-bundle.test.js for what is left out, and why).
 function kitchenSinkSpec() {
@@ -187,8 +197,22 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // it leaves. None by default — the harness's builds have never had one, so nothing they send changes.
   // `baselineSpec` is what the command line reads from the workspace before an apply (build-model-app.js runBuildCommand, readBaseline)
   // and hands the build; buildModelApp itself reads none, so a test of a build that trusts a baseline passes the one the command read.
-  async function build(spec, { apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, sleep = async () => {} } = {}) {
+  // `authorize`: the `grant:role:…` keys the maker passes (--authorize). An apply that grants is admitted first, as the apply command
+  // admits it (engine/build/apply-run.js) — read-only, before the workspace is opened — so a build that grants on a table it did not create
+  // in THIS build (a rebuild, an edit, a table that already existed) needs its keys; a refusal is answered as the command line prints it.
+  // This is a REPLAY harness: it re-composes the apply's admission and build in the order the command runs them, for tests that read the
+  // build's own result and recordings. It is not the product entry — the controls that the command itself refuses before any write,
+  // whatever this composition does, run through runApplyCommand (grant-apply-entry.test.js).
+  async function build(spec, { authorize = [], apply = true, publish = true, sampleData = true, verify = true, appFolder = appDir, workspace = workspaceDir, sdkWorkspace = workspace, languageCode = 1033, gated = true, sendObserver, configurationBindings, connections, baselineSpec, publicationSettle, workflowGate = false, sleep = async () => {} } = {}) {
     if (sendObserver && !gated) throw new Error('lifecycle-harness: a send observer sits inside the publication barrier; pass gated: true with it');
+    const buildOpts = {
+      apply, publish, sampleData, verify, phases: PHASES, profile: apply ? 'deploy' : 'plan', nonInteractive: false,
+      appDir: appFolder, env: org.origin, workspaceDir: workspace, preResolvedLanguageCode: apply ? languageCode : undefined,
+      ...(configurationBindings ? { configurationBindings } : {}),
+      ...(baselineSpec ? { baselineSpec } : {}),
+    };
+    const admitted = await admitForTest(spec, buildOpts, client, org.origin, authorize);
+    if (admitted.refusal) return { result: { ok: false, code: admitted.refusal.code, error: admitted.refusal.message }, warnings: [], log: [] };
     const publicationBarrier = gated ? createPublicationBarrier() : undefined;
     const managedCreateGate = apply && protectedConfigurationInPlay(spec, { apply: true, env: org.origin, workspaceDir: workspace, appDir: appFolder }) ? createDeferredManagedCreateGate() : null;
     // `workflowGate`: the workflow effect gate of declared business rules and process flows, as the old build construction made it for a spec
@@ -208,13 +232,8 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
     const warnings = [];
     const log = [];
     try {
-      const result = await buildModelApp(spec, {
-        apply, publish, sampleData, verify, phases: PHASES, profile: apply ? 'deploy' : 'plan', nonInteractive: false,
-        appDir: appFolder, env: org.origin, workspaceDir: workspace, preResolvedLanguageCode: apply ? languageCode : undefined,
-        ...(configurationBindings ? { configurationBindings } : {}),
-        ...(baselineSpec ? { baselineSpec } : {}),
-      }, {
-        sdk, provisionSdk, genpage, ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), ...(workflowEffectGate ? { workflowEffectGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,
+      const result = await buildModelApp(spec, admitted.opts, {
+        sdk, provisionSdk, genpage, ...(admitted.runBuild ? { runBuild: admitted.runBuild } : {}), ...(publicationBarrier ? { publicationBarrier } : {}), ...(publicationSettle ? { publicationSettle } : {}), ...(sendObserver ? { sendObserver } : {}), ...(managedCreateGate ? { managedCreateGate } : {}), ...(workflowEffectGate ? { workflowEffectGate } : {}), connections: connections ? async () => connections.map(connectionRowFromSdk) : async () => { throw new Error('the connections of the environment are not read in this test'); }, sleep: observer.attempt ? async (ms) => { observer.attempt(ms); await sleep(ms); } : sleep, warn: (m) => { line('warn', m); warnings.push(String(m)); }, log: (m) => { line('log', m); log.push(String(m)); }, provisionedLanguages: async () => org.pageServer.languages.provisioned,
         verify: async (s, o) => verifySpec(s, readerFor(provisionSdk, appUniqueName(s), { genpage, workspaceDir: workspace }), o),
       });
       return { result, warnings, log };
@@ -459,4 +478,4 @@ function diffContents(before, after, { added = true } = {}) {
   return out;
 }
 
-module.exports = { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, FOREIGN, appUniqueName, PAGE_SOURCE, ICON_SVG };
+module.exports = { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, FOREIGN, appUniqueName, PAGE_SOURCE, ICON_SVG };

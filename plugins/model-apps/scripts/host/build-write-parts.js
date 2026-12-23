@@ -1,6 +1,6 @@
 'use strict';
 // The Node host's `writeRoot` part of the build root (build-root.js `createBuildHost`): the PARTS of one invocation's write root,
-// never the root itself — build-root.js alone makes it (engine/gates/write-root.js createBuildWriteRoot), fixes its workflow mode
+// never the root itself - build-root.js alone makes it (engine/gates/write-root.js createBuildWriteRoot), fixes its workflow mode
 // and reserves its roles. Each call is one invocation and makes everything below afresh, so no port, record, barrier or kit is
 // shared between two builds:
 //
@@ -8,11 +8,11 @@
 //              evidenced port (host/node-transport.js `evidencedEngineHttp`) over the socket the host was handed (taken once by
 //              host/injected-socket.js; the process socket, Node's global agent, when none was), the Node clock, entropy, URL
 //              reader and cancel signal, no deadline a clock reaches, the socket's byte limit and reading, the --env check and
-//              the token failure kinds, the process's one workflow effect kit's store gates — and the input's shared throttle budget, so this root waits a throttled service out
+//              the token failure kinds, the process's one workflow effect kit's store gates - and the input's shared throttle budget, so this root waits a throttled service out
 //              inside the one budget the command's other clients draw from. The port signs nothing: the run signs each send.
 //   evidence   the adapter's record of each physical attempt, made beside that very port (`covers` answers only for it).
 //   sources    the Dataverse credential (host/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
-//              keeps a token out of output), and — only when the input reserves the compat connection — the Power Apps service
+//              keeps a token out of output), and - only when the input reserves the compat connection - the Power Apps service
 //              client's bound GET, which signs with its own credential (host/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
 //              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
@@ -134,7 +134,7 @@ function writeRootOver(host) {
 // The compat client's request path (makeRequest's contract) over the invocation's socket: the same agents, lookup and cancel signal
 // as the Dataverse port, so a compat GET is never sent on Node's global agent behind the root's back. The Node request client is
 // the command line's own (nodeTransport, which leaves the signing to the caller): its allow-list is the URL's own origin, and a
-// GET carries no body, so the wire is today's makeRequest's — method, URL, header lines in order and the idle timeout. One
+// GET carries no body, so the wire is today's makeRequest's - method, URL, header lines in order and the idle timeout. One
 // transport per origin per invocation; nothing is opened until the first GET. GET-only is the surface's: the client's `get` sends
 // a GET and bindGet hands on nothing else.
 function compatRequest({ agents, lookup, cancel }) {
@@ -146,12 +146,12 @@ function compatRequest({ agents, lookup, cancel }) {
   };
 }
 
-// The compat client's credential for one invocation: the Azure CLI's Power Apps token, read with getPowerAppsTokenAsync — the same
+// The compat client's credential for one invocation: the Azure CLI's Power Apps token, read with getPowerAppsTokenAsync - the same
 // argv, timeout (azTimeoutMs), memo, failure record and redaction note as the synchronous helper, without blocking the event loop.
 // The synchronous read (execFileSync) froze the process while `az` ran, so an interrupt waited up to the CLI's 60 s timeout.
 // Cancelling: the invocation's `cancel` port and the process ending (host/node/exit-cleanup.js, only while a read is outstanding) abort the
 // read, which stops the CLI's whole process tree (host/process-runner.js, a tree call) and settles once it is gone. A read that was
-// cancelled — before it began, while it ran, or after it answered — is refused as a CANCELLATION: not as a missing credential (which
+// cancelled - before it began, while it ran, or after it answered - is refused as a CANCELLATION: not as a missing credential (which
 // host/sdk-first.js would answer by starting pac), with no failure recorded and the memo left as it was. Overlapping GETs of one
 // invocation share one outstanding read, so a cold inventory starts one `az`; a read that settled is not kept here (the helper's memo
 // keeps a token), so a failure or an abort is never answered twice.

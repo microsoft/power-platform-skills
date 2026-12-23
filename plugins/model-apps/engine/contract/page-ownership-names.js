@@ -23,8 +23,8 @@ const OVERFLOW_BOUNDS = Object.freeze(['matches', 'scanned', 'bytes']);
 //
 // No portable rule says which names one volume treats as the same file: NTFS compares upper-cased, APFS and HFS+ compare normalized
 // forms and HFS+ also skips ignorable code points such as U+200C when it compares, and Windows strips dots and spaces from the end of a
-// name. So the rule here is deliberately COARSER than any of them, never finer: a name is reduced to its `skeleton` —
-//   1. Unicode NFKD, the compatibility decomposition (https://unicode.org/reports/tr15/): a full-width letter, the long s 'ſ', the
+// name. So the rule here is deliberately COARSER than any of them, never finer: a name is reduced to its `skeleton` -
+//   1. Unicode NFKD, the compatibility decomposition (https://unicode.org/reports/tr15/): a full-width letter, the long s '\u017f', the
 //      Kelvin sign become their ASCII letter, and an accented letter becomes its base letter followed by its combining mark;
 //   2. every NON-ASCII code point is dropped: which ignorable, invisible or compatibility characters a volume folds away differs
 //      from one file system to the next, so dropping them all is the conservative answer. Every ASCII character is KEPT, its
@@ -33,7 +33,7 @@ const OVERFLOW_BOUNDS = Object.freeze(['matches', 'scanned', 'bytes']);
 //   3. ASCII lower-case;
 //   4. dots and spaces at the end stripped.
 // A name's CANDIDATES are the skeletons of the name, of its upper case and of its lower case: a volume comparing upper-cased names
-// folds a dotless 'ı' onto 'I', though the 'ı' itself has no ASCII form. Every canonical record name is its own skeleton. A name that
+// folds a dotless '\u0131' onto 'I', though the '\u0131' itself has no ASCII form. Every canonical record name is its own skeleton. A name that
 // is NOT exactly canonical but one of whose candidates has the record grammar may be a record's file on some volume: it is an ALIAS,
 // and the observation that met it is refused, never read past. Any other name (a user's 'page-ownership.backup.json', a staging
 // '.json.tmp' file, a backup) cannot be any record's file on any volume this coarse rule covers: it is OTHER, and ignored. Erring

@@ -163,6 +163,8 @@ const OPTION_VALUES = {
   publicationRisk: { admit: [[], ['forms']], refuse: ['forms'] },
   configurationApprovals: { admit: [[], ['k']], refuse: ['k'] },
   configurationRetirements: { admit: [[], ['k']], refuse: ['k'] },
+  // A grant token must approve a grant the spec declares; this spec declares none, so a well-formed one is refused as a stale approval.
+  authorizedRoleGrants: { admit: [[]], refuse: ['grant:role:p@root/contact/read=user', ['grant:role:p@root/contact/read=user']] },
   commandStateApprovals: { admit: [{ rows: [], tables: [] }, { rows: ['r'], tables: ['t'] }], refuse: [{ rows: [] }, { rows: [], tables: [], x: [] }] },
   configurationBindings: {
     admit: [{ environmentVariables: [], connectionReferences: [], errors: [] }, { environmentVariables: [['contoso_v', { value: 'a' }]], connectionReferences: [['contoso_c', { connectionId: null }]], errors: [] }],

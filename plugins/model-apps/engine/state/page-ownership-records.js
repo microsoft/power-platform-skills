@@ -45,7 +45,7 @@ function createPageOwnershipRecords(ports) {
   }
 
   function recordName(r) {
-    // A pending record is one per create sent under the id — its name and source are part of what it identifies — where the others are one per page.
+    // A pending record is one per create sent under the id - its name and source are part of what it identifies - where the others are one per page.
     const identity = [r.environmentFingerprint, r.appUniqueName, r.key, r.pageId, ...(r.kind === 'pending' ? [r.name, r.sourceSha256] : [])];
     return `${PREFIX}${r.kind}.${sha256(JSON.stringify(identity))}.json`;
   }
@@ -55,12 +55,12 @@ function createPageOwnershipRecords(ports) {
   // Baselines and journals include adopted/downloaded ids; only an acknowledged CREATE writes "created".
   // A "pending" record has the same shape plus `sourceSha256`, and is written BEFORE a create is sent, under the page id the build minted for it: it says "a create
   // of this key under this id, carrying this name and this source, may have reached the environment", which is all a build that was cut short needs to find the page
-  // again and to tell it from any other page that comes to hold the id. It is intent, not ownership — it never authorizes anything (see readPendingCreations).
-  //   { schemaVersion:2, kind:"pending", appUniqueName:"contoso_app", key:"overview", pageId:"11111111-…", name:"Overview",
+  // again and to tell it from any other page that comes to hold the id. It is intent, not ownership - it never authorizes anything (see readPendingCreations).
+  //   { schemaVersion:2, kind:"pending", appUniqueName:"contoso_app", key:"overview", pageId:"11111111-...", name:"Overview",
   //     environmentFingerprint:"<sha256>", sourceSha256:"<sha256 of the page source that create sent>" }
   // WHY the name and the source, and not the whole create: they are what a page read back serves exactly as it was written (the SDK stores both verbatim), so "this page holds
   // what a create under this id sent" is decided by an exact comparison; a model, the data sources, the bindings and the prompt pass through projections that normalize them,
-  // and a proof that depended on them could refuse the very page it is meant to recognise. What a page holds beyond that is not part of recognising it — it is brought to
+  // and a proof that depended on them could refuse the very page it is meant to recognise. What a page holds beyond that is not part of recognising it - it is brought to
   // what the build asks for by the ordinary update. One record per create that was sent under the id: a resumed create with another name or source adds a record, and
   // the earlier one stays, because the page may hold either.
   const SOURCE_HASH = FINGERPRINT; // both are a SHA-256 in lower-case hex
@@ -98,7 +98,7 @@ function createPageOwnershipRecords(ports) {
   }
 
   // The exact name recordName() produces: page-ownership.<kind>.<64 hex>.json. Anything else in the
-  // folder — an editor backup such as page-ownership.created.<hash>.backup.json, a temp file — is
+  // folder - an editor backup such as page-ownership.created.<hash>.backup.json, a temp file - is
   // not a record and is ignored, rather than halting every build as a malformed one.
   const RECORD_FILE = /^page-ownership\.(created|teardown|pending)\.[0-9a-f]{64}\.json$/;
 
@@ -156,16 +156,16 @@ function createPageOwnershipRecords(ports) {
     return saveRecord(workspaceDir, 'created', appUniqueName, key, pageId, name, environment);
   }
 
-  // Written BEFORE a page create is sent, durably, under the id the create will use, with the name and the source hash it sends. A create whose answer never arrives — and
-  // whose page cannot be read back either — leaves the page on the environment with nothing local that names it; the next build then finds a page it has no link to, and creates another
-  // for the same spec entry. This record is the link: the next build reads the id it names (readPendingCreations), and either finds the page there — and adopts it only if it
-  // holds what a create under that id sent — or does not, and creates it under the SAME id.
+  // Written BEFORE a page create is sent, durably, under the id the create will use, with the name and the source hash it sends. A create whose answer never arrives - and
+  // whose page cannot be read back either - leaves the page on the environment with nothing local that names it; the next build then finds a page it has no link to, and creates another
+  // for the same spec entry. This record is the link: the next build reads the id it names (readPendingCreations), and either finds the page there - and adopts it only if it
+  // holds what a create under that id sent - or does not, and creates it under the SAME id.
   function recordPagePending(workspaceDir, appUniqueName, key, pageId, name, environment, sourceSha256) {
     return saveRecord(workspaceDir, 'pending', appUniqueName, key, pageId, name, environment, sourceSha256);
   }
 
   // A create the SDK answered FINAL (its push facts say `resend: 'never'`: the change set's answer was lost, or it was saved and the SDK's workspace did not record it)
-  // must never be sent again — not by this build, and not by a later one that finds the page missing and would otherwise resume the create under the same id. So the
+  // must never be sent again - not by this build, and not by a later one that finds the page missing and would otherwise resume the create under the same id. So the
   // verdict is written into that create's own pending record (`final: true`; the file name is the record's identity, so it is the same record), which readPendingCreations
   // hands on with what was sent and the page backend reads as "do not send". Answers whether it was written; any other failure leaves the record as it was. The record
   // is consumed only as any pending record is: the page is adopted after it is read back and proved, deleted by teardown, or the maker removes the record after review.
@@ -176,11 +176,11 @@ function createPageOwnershipRecords(ports) {
     return true;
   }
 
-  // The creations this app started in this environment and never acknowledged, as Map<key, [{ pageId, sent: [{ name, sourceSha256 }] }]> — one entry per page id, `sent` the
+  // The creations this app started in this environment and never acknowledged, as Map<key, [{ pageId, sent: [{ name, sourceSha256 }] }]> - one entry per page id, `sent` the
   // name and source hash of every create that was sent under it (a build resumed under the same id with another name or source adds one; the page may hold either).
   // A pending record is INTENT, and grants nothing: it is not a creation receipt, so it never makes a page this build "owns" (readPageOwnership and creationIds do not see
   // it) and never authorizes an update. A delete needs more than the record: teardown deletes a page found under a pending id only when its stored name is one the
-  // create sent. What a build may do with one is settle it — adopt the page it names, after proving it holds what was sent, or send the create again under that id.
+  // create sent. What a build may do with one is settle it - adopt the page it names, after proving it holds what was sent, or send the create again under that id.
   function readPendingCreations(workspaceDir, appUniqueName, environment) {
     const pending = new Map();
     if (!workspaceDir) return pending;
@@ -205,7 +205,7 @@ function createPageOwnershipRecords(ports) {
 
   // A pending record is consumed once what it stood for is SETTLED BY EVIDENCE: the page was created and acknowledged (a creation receipt now says so), adopted as the
   // page that was sent, found and deleted by teardown, or the create is known to have written nothing (the SDK refused it before it sent anything). Never because a page
-  // is not in one listing: an absence is a snapshot, and a request still in flight can create the page after it — whatever the spec key has been bound to since. Consuming
+  // is not in one listing: an absence is a snapshot, and a request still in flight can create the page after it - whatever the spec key has been bound to since. Consuming
   // the record before then would forget a page that may exist, which is what it is written to prevent.
   function completePendingCreations(workspaceDir, appUniqueName, pageIds, environment) {
     const root = workspaceRoot(workspaceDir);
@@ -259,10 +259,10 @@ function createPageOwnershipRecords(ports) {
     if (!records.length) return { ok: true };
     const root = files.resolve(workspaceDir);
     const remaining = records.map((r) => `${files.join(root, recordName(r))}: ${r.appUniqueName}/${r.key || '(navigation)'}, page ${r.pageId}, ${r.kind}, environment ${r.environmentFingerprint}`).join('; ');
-    // A pending record is the only pointer to a page whose create was cut short, so it is kept like a receipt — and says how it is settled. The record is kept, never dropped on
+    // A pending record is the only pointer to a page whose create was cut short, so it is kept like a receipt - and says how it is settled. The record is kept, never dropped on
     // the evidence of one listing: the request that made it may still reach the service, and the page it makes would then have no local trace.
     const pending = records.some((r) => r.kind === 'pending')
-      ? ' A "pending" record is a page creation that was started and never acknowledged — the page may exist, or may still appear: run the build again in the original app and environment (it adopts the page if it is there and is the one that was sent, creates it under the same id while its key has no page, and reports it as an unused page when the key is bound to another one — teardown deletes it too), or delete the record by hand once you have confirmed that no such page exists, here or in Maker, and that no request can still create it.'
+      ? ' A "pending" record is a page creation that was started and never acknowledged \u2014 the page may exist, or may still appear: run the build again in the original app and environment (it adopts the page if it is there and is the one that was sent, creates it under the same id while its key has no page, and reports it as an unused page when the key is bound to another one \u2014 teardown deletes it too), or delete the record by hand once you have confirmed that no such page exists, here or in Maker, and that no request can still create it.'
       : '';
     return { ok: false, reason: `unconsumed local page ownership records remain: ${remaining}. Preserve the workspace; resume teardown in the original app and environment. Teardown consumes a record when it deletes the page or confirms its absence. A record whose page you have confirmed gone may be deleted by hand, then re-run --clear-workspace. Do not relabel records to another environment.${pending}` };
   }

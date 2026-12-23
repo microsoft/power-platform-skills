@@ -1,5 +1,5 @@
 'use strict';
-// app.list — the model-driven apps of an environment, drafts included: { search?, count, apps: [{ id, name, uniqueName, description,
+// app.list - the model-driven apps of an environment, drafts included: { search?, count, apps: [{ id, name, uniqueName, description,
 // published, unpublishedChanges }] }, sorted by name then id (features/app/app-list.js says how the two layers are read and why).
 // Read-only. Its one port is the environment's raw Dataverse reader, the SDK dataverse client's three methods: the command line
 // (scripts/apps.js) binds its throwaway SDK's client, and a hosted host binds its own. A host that binds none, or one without

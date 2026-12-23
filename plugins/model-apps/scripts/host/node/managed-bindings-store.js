@@ -1,6 +1,6 @@
 'use strict';
 // The `stores.managedBindings` port for a Node host (engine/ports/writer.js declares it): the FILE side of the managed binding store.
-// Its rules — what a record is, how it is read, validated, upgraded and decided on, and every refusal's text — are
+// Its rules - what a record is, how it is read, validated, upgraded and decided on, and every refusal's text - are
 // engine/managed/managed-bindings.js createManagedBindings(store); this module answers only file facts and performs the file effects
 // those rules ask for, each one exactly as the store module made it before the cut, so a record and the order of its writes and
 // renames are byte for byte what the shipped plugin makes (scripts/tests/managed-bindings-store-pin.test.js).

@@ -5,7 +5,7 @@
 const { isDeclaredFormOn } = require('../../contract/form-order.js');
 const { refusal } = require('../../transport/retry-policy.js');
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
-// (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
+// (engine/contract/declared-features.js). With it off, no form is declared here - validation refuses `reconcile` on a form - so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
 // isDeclaredFormOn, and the forms the build's default-form promotion and Main Form Set order may write (formOrderForms and
@@ -19,8 +19,8 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 
 // A default that loads what it forwards to only when it is first called (scripts/host/sdk-build.js nodeWriterDefaults stableCreates) throws
 // a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
-// as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to — a frozen one
-// cannot be — and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.
+// as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to - a frozen one
+// cannot be - and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.
 const LOAD_FAILED = Symbol('stable creates failed to load');
 const loadFailure = (err) => Object.freeze({ [LOAD_FAILED]: err });
 // The error a carrier holds, as { error }, or undefined for any other throw. A carrier is a plain frozen object; a Proxy whose trap
@@ -60,7 +60,7 @@ function setupFormRetirement(run) {
     defaults: { stableCreates, managedContract },
   } = run;
   // Stable create identities (createIdentity: "stable-v1"; host/creates-stable-build.js), for declared views and charts only: their
-  // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
+  // two call sites below are handed `stableCtx` - the composite create port, a binding lookup by id, and a settlement that records
   // each settled view or chart in the store. A spec without the field loads none of it, and every other create keeps the build's
   // own port. The composite port's answer is not passed through `createPort`'s reading of the checked push: it already is one
   // (creates-port.js interpretCompositePush), and that reading would turn its 'matched' into 'unknown'. The engine route's creates are made only on its lease's creation port (`bound.creationPort`); a carrier without one hands none, so a create is refused at plan.
@@ -73,7 +73,7 @@ function setupFormRetirement(run) {
     try {
       run.stable = createStableCreates({ spec, sdk: provision, store: bindingGroups ? bindingGroups.store : null, barrier: owed.barrier, basePort: createPort, fallback: managedArtifacts }, ...(bound ? [boundRunner(bound, 'provision'), bound.creationPort && bound.creationPort()] : []));
     } catch (err) {
-      // What the stable creates could not be made over — its module failing to load, or a member it could not take (PORT_MISSING) — is
+      // What the stable creates could not be made over - its module failing to load, or a member it could not take (PORT_MISSING) - is
       // not a refusal of the spec's createIdentity: it passes on as it is, as the part's own load of the module did before this `try`.
       const failedLoad = loadFailed(err);
       if (failedLoad) throw failedLoad.error;
@@ -185,7 +185,7 @@ function setupFormRetirement(run) {
         unconfirmedForm(selected, `its form ${rootId} is gone, but the binding store did not confirm the retirement (${(err && err.code) || 'error'}: ${String((err && err.message) || err)})`);
         continue;
       }
-      if (typeof opts.warn === 'function') opts.warn(`declared form "${key}": managed-root-retired — the spec no longer declares it and its form ${rootId} is gone (not found in the saved or the published layer), so its managed group was retired: it no longer holds or publishes its table, and verify no longer checks it. Nothing was written to the environment.`);
+      if (typeof opts.warn === 'function') opts.warn(`declared form "${key}": managed-root-retired \u2014 the spec no longer declares it and its form ${rootId} is gone (not found in the saved or the published layer), so its managed group was retired: it no longer holds or publishes its table, and verify no longer checks it. Nothing was written to the environment.`);
     }
   };
   run.retireAbsentRemovedForms = retireAbsentRemovedForms;

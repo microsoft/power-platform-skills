@@ -1,6 +1,6 @@
 'use strict';
 // The Node lock port the workspace-state modules take (engine/state/*.js and the feature halves): today's lock files, taken and judged exactly as before
-// the modules were split — the workspace lease protocol of host/apply-snapshot-store.js (acquireLease / releaseLease: an exclusive
+// the modules were split - the workspace lease protocol of host/apply-snapshot-store.js (acquireLease / releaseLease: an exclusive
 // create picks one holder, a claim file makes one of several reclaimers win, a release removes only a lock that still holds its own
 // token) with the holder stamped and judged by host/process-owner.js, which needs the process table and so stays on the Node side.
 //
@@ -11,7 +11,7 @@
 // ownerStamp / ownerState when it loaded, so the release in its `finally` ran the function it had taken then, even if the module's
 // export was replaced afterwards. A binding that loads those modules itself passes the helpers it took at ITS load (`helpers`), and
 // keeps exactly that. Without `helpers` (the factory scripts/host/node/ports.js), they are taken on first use and kept: a load-time
-// require would be a cycle, since apply-snapshot-store.js is itself bound through these ports — and a lease is always taken before it
+// require would be a cycle, since apply-snapshot-store.js is itself bound through these ports - and a lease is always taken before it
 // is released, so a release never looks a helper up later than its take did.
 
 function loadLeaseHelpers() {
@@ -40,7 +40,7 @@ function createNodeStateLocks(helpers) {
 }
 
 // The locks port beside a files port over a caller's own fs (host/node/ports.js): the lease helpers lock through node:fs, so a lock
-// taken there would make the real workspace folder and a real `.lock` for a record kept in another store — one operation over two
+// taken there would make the real workspace folder and a real `.lock` for a record kept in another store - one operation over two
 // backends. There is no lock of that store to take, so the take is refused before anything is made; the pause is only a wait.
 function createRefusedStateLocks() {
   return Object.freeze({

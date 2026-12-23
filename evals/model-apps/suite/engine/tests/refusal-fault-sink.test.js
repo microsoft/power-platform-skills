@@ -41,6 +41,8 @@ const REGIONS = Object.freeze([
   { file: 'gates/final-leave.js', from: '  function sealed(conn, d, expected, req, prepared, word, send, o, marked) {', to: '\n  }\n', sinks: [] },
   { file: 'gates/gate-run.js', from: '  function checkHandoff(conn, req) {', to: '\n  }\n', sinks: [] },
   { file: 'gates/read-calls.js', from: 'function readCallsOf(', to: '\n}\n', sinks: [] },
+  // A run its host signs: its typed refusals, its send's answer and its image check (host-signed-run.js `bindHostSigning`).
+  { file: 'transport/host-signed-run.js', from: '  const run = {', to: '\n  };\n', sinks: [] },
 ]);
 
 // The texts a sink wrapper or a funnel is made of: each must be in its file as written.
@@ -68,7 +70,7 @@ const PINNED = Object.freeze([
   { file: 'transport/run-transport.js', text: 'const refused = (req, code, message) => tell(req, makeError(code, message));' },
   { file: 'transport/run-transport.js', text: 'try { return admit(scope, ...rest); } catch (error) { sink(scope, error); throw error; }' },
   { file: 'transport/run-transport.js', text: 'decided = gated.check(snap);\n      } catch (error) {\n        return tell(req, error);' },
-  { file: 'transport/run-transport.js', text: 'return decided.leave(prepared, finalWord(req));\n      } catch (error) {\n        return tell(req, error);' },
+  { file: 'transport/run-transport.js', text: 'const left = decided.leave(prepared, finalWord(req, prepared));\n        return hostSigns ? host.leave(left, (error) => tell(req, error)) : left;\n      } catch (error) {\n        return tell(req, error);' },
   { file: 'transport/run-transport.js', text: 'admitSend(scopeOf(req), { method: snap.method, url: snap.url, headers: snap.headers, body: snap.body });\n      } catch (error) {\n        return tell(req, error);' },
   // A view's refusal is told to `onRefusal`; the gate run tells it to the sink in ANY scope (no theme exemption), as it does a scope it
   // refuses to open and a handle it refuses to take.
@@ -91,7 +93,7 @@ const EXEMPT = Object.freeze([
   { file: 'transport/read-only-session.js', line: 'chains.failed(claimed);\n        throw failure;', kind: 'passed-on', why: 'the client answered a failure (a status, a reset): the engine refused nothing' },
   { file: 'transport/read-only-session.js', line: 'throw new TypeError(\'readOnlyFacade:', kind: 'contract' },
   { file: 'transport/read-only-session.js', line: 'throw makeError(SURFACE_UNAPPROVED', kind: 'contract', why: 'the facade is not made: the run fails to open, nothing is read' },
-  { file: 'transport/read-only-session.js', line: 'throw missing(label);', kind: 'funnelled', why: 'at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },
+  { file: 'transport/read-only-session.js', line: 'throw missing(label);', kind: 'funnelled', why: 'at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },  { file: 'transport/read-only-session.js', line: 'if (found === undefined) throw missing(name);', kind: 'funnelled', why: 'a member where the SDK declares it (memberOf): at construction the run fails to open; in a call, `pick` runs inside the try whose catch is `no(...)`' },
   { file: 'transport/read-only-session.js', line: 'throw ownedFailure(error, makeError);', kind: 'passed-on', why: 'the SDK\'s own apiUrl threw' },
   { file: 'transport/read-only-session.js', line: 'if (sink) sink(scopeOf(options), error); return Promise.reject(error);', kind: 'funnelled', why: 'the wrapper itself: the sink is told first' },
   { file: 'transport/run-transport.js', line: 'throw new TypeError(', kind: 'contract' },
@@ -100,7 +102,9 @@ const EXEMPT = Object.freeze([
   { file: 'transport/run-transport.js', line: 'throw makeError(DISPATCH_UNOBSERVED', kind: 'funnelled', why: 'as above' },
   { file: 'transport/run-transport.js', line: 'throw makeError(SIGNATURE_FOREIGN', kind: 'funnelled', why: 'as above' },
   { file: 'transport/run-transport.js', line: 'if (gated) return gatedSend(req, snap);', kind: 'funnelled', why: 'the gated send tells each refusal of its own (`tell`)' },
-  { file: 'transport/run-transport.js', line: 'return decided.leave(prepared, finalWord(req));', kind: 'passed-on', why: 'the physical hand-off ends in the send: what it answers is the service\'s' },
+  { file: 'transport/run-transport.js', line: 'return hostSigns ? host.leave(left, (error) => tell(req, error)) : left;', kind: 'passed-on', why: 'the physical hand-off ends in the send: what it answers is the service\'s; a host-signed read\'s goes through host-signed-run.js `leave`, which first tells the sink each refusal of the signing (the binding, a 401, the image check)' },
+  { file: 'transport/host-signed-run.js', line: 'throw keep(makeError(foreign', kind: 'funnelled', why: 'the image check, inside the session\'s final word (`asks`): kept, so the gated send tells it, or `leave` should it reject later' },
+  { file: 'transport/host-signed-run.js', line: 'try { admit(image); } catch (error) { run.ended = true; throw keep(error); }', kind: 'funnelled', why: 'the read policy\'s check of a host-signed read\'s image: as above, and it ends the run (an image not the one admitted)' },
   { file: 'transport/run-transport.js', line: 'Nothing was booked.\n        return Promise.reject(error);', kind: 'passed-on', why: 'a body the transport cannot frame (neither text nor bytes), failed as the command line fails it: the engine refused nothing' },
   { file: 'transport/run-transport.js', line: 'catch (error) { sink(scope, error); throw error; }', kind: 'funnelled', why: 'told to the sink on the same line' },
   { file: 'transport/run-transport.js', line: 'return legacy(', kind: 'passed-on', why: 'the send itself: what it answers is the service\'s' },
@@ -202,7 +206,7 @@ test('every code a refusal site makes is on the closed list the safe answer name
   const { SCOPE_REFUSED } = require('../../../../../plugins/model-apps/engine/context/scope-lineage.js');
   const { SESSION_ROOT_CODES } = require('../../../../../plugins/model-apps/engine/gates/session-admission.js');
   const TEARDOWN = ['SESSION_CANCEL_LISTENER_FAILED', 'SESSION_UNSUBSCRIBE_FAILED'];
-  const files = ['transport/continuation-chain.js', 'transport/read-only-session.js', 'transport/read-policy.js', 'transport/run-transport.js'];
+  const files = ['transport/continuation-chain.js', 'transport/read-only-session.js', 'transport/read-policy.js', 'transport/run-transport.js', 'transport/host-signed-run.js'];
   const made = new Set([SCOPE_REFUSED, SESSION_ROOT_CODES.THEME_SCOPE_FOREIGN, 'SESSION_CLOSED']);
   for (const file of files) for (const [, code] of read(file).matchAll(/'((?:SESSION|READ)_[A-Z_]+)'/g)) if (!TEARDOWN.includes(code)) made.add(code);
   assert.ok(made.size >= 15, `found ${made.size} codes`);

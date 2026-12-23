@@ -35,12 +35,13 @@ const { captureCreateBody } = require('./create-request-body.js');
 const { runManagedFeature } = require('./managed-feature-contract.js');
 const { createPassthroughCreates } = require('./creates-passthrough.js');
 const { writeRootOver } = require('./build-write-parts.js');
-const { makeBuildBases } = require('./build-root-bases.js');
+const { makeApplyBases } = require('./build-root-bases.js');
 const { makers } = require('../../engine/build/lease-makers.js');
+const { familiesOf } = require('../../engine/support/sdk-families.js'); // the SDK's members where the SDK places them
 
 /**
- * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them — the
- * SDK first, pac when the SDK refuses its route — but through the lease's task. The throwaway SDK's Dataverse client is the task's
+ * The `connections` part: the environment's connections as rows, read as list-connections.js `readConnections` reads them - the
+ * SDK first, pac when the SDK refuses its route - but through the lease's task. The throwaway SDK's Dataverse client is the task's
  * client and its Power Apps client is the task's GET-only one, so every request goes through the root.
  *
  * Only the cloud check runs before the SDK is made. Today's token check reads the Azure CLI's tokens itself, and on this route a
@@ -76,7 +77,7 @@ function connectionsPart(env, { pacRead = listConnectionsWithPac } = {}) {
       fromSdk: async (sdk) => {
         let rows;
         try {
-          rows = await sdk.listConnections();
+          rows = await familiesOf(sdk).connectivity.listConnections();
         } catch (error) {
           if (typeof availability === 'function' && discoveryFailedForGood(error, lookups)) {
             // Awaited here, before sdkFirst's catch disposes the SDK. A cancel is thrown as it is, which is no refusal; any other
@@ -104,7 +105,7 @@ function connectionsPart(env, { pacRead = listConnectionsWithPac } = {}) {
 // The organisation lookup the SDK sends first for `env` (its `readEnvironmentId`), with the alias's quotes as the SDK writes them
 // and as a client may have escaped them:
 //   https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
-//   …EndpointAccessType%27Default%27
+//   ...EndpointAccessType%27Default%27
 // Exact strings, not a pattern, so another org, version, alias or a suffix is no match.
 function discoveryLookups(env) {
   const base = `${String(env).replace(/\/+$/, '')}/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType`;
@@ -159,7 +160,7 @@ function dryCreateOver(get, env) {
   };
 }
 // A plain edit's row proof when its lease holds none (configuration-create-bindings.js readDefaultConfigurationRow, over the GET the
-// root hands it — the owning lease's fenced solution read): one exact-id read whose decoded answer alone decides. Only a present row
+// root hands it - the owning lease's fenced solution read): one exact-id read whose decoded answer alone decides. Only a present row
 // at this id answers 200 and only Dataverse's own "does not exist" answers 404; an unknown answer, a row that does not decode, a read
 // that failed or a target that is not a configuration row refuses `target-absent` (the edit writer's code), so no 404 is invented
 // and no row body leaves here.
@@ -181,7 +182,7 @@ async function exactRow(get, kind, id) {
 // readLocalCreateState over the create's own provision workspace, `{listArtifacts, diffArtifact}`, both local reads): true only for
 // a pending create whose draft hashes as `artifact` does (declared-reconcile.js intentSha256, the hash the default route pins its
 // draft check on). Read once; an unreadable workspace's own failure is thrown as it is. Nothing of the workspace or the draft leaves
-// here — only the answer.
+// here - only the answer.
 async function localDraft(local, kind, id, artifact) {
   const state = await localCreateState(local, kind, id);
   return state !== null && typeof state === 'object' && state.state === 'pending' && intentSha256(state.draft) === intentSha256(artifact);
@@ -189,7 +190,10 @@ async function localDraft(local, kind, id, artifact) {
 
 const READERS = Object.freeze({
   isolatedReader: (dataverseGet, env) => isolatedReaderFor(env, { httpClient: clientOf(dataverseGet, 'isolated reader') }),
-  genpage: async (pageClient, env) => genpage.makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend') }),
+  // The apply's page backend opts in to the Node hash port's digest as the apply's bases do (build-root-bases.js makeApplyBases): its
+  // SDK fetches every page the build reads into a throwaway workspace and digests each baseline it stores, which in the SDK's own
+  // JavaScript SHA-256 was about a quarter of a warm 200-page rebuild. The port is made at the call, so loading this module does not load it.
+  genpage: async (pageClient, env) => genpage.makeGenpageSdk(env, { httpClient: clientOf(pageClient, 'page backend'), hostHash: require('./node/ports/hash.js').hashPort() }),
   dryCreate: dryCreateOver,
   exactRow,
   localDraft,
@@ -222,7 +226,7 @@ function protectedConfigurationFor(gate, store, { env, approvals, retirements } 
  * configuration hookup (with today's driver supplied), the maker of a plain lease's creation port (the pass-through port,
  * creates-passthrough.js, made afresh and frozen at each call, whose ids come from Node's crypto), and the check of a plain
  * dashboard's ordinary registration (dashboard-plain-publication.js consumeOrdinaryClaim, required at its first call so this
- * part loads nothing more) — handed in because the modules that define them reach the host's file system, processes, network and crypto.
+ * part loads nothing more) - handed in because the modules that define them reach the host's file system, processes, network and crypto.
  */
 const TERMINAL = Object.freeze({
   postValue: postPlannedVariableValue, deleteCode: DELETE_CODE, classifierFor, acceptValueResult, runManagedFeature, protectedConfigurationFor,
@@ -232,7 +236,8 @@ const TERMINAL = Object.freeze({
 
 /**
  * The six parts this module makes for one build, keyed as `createBuildHost` reads them: none is a stand-in. The bases are made over
- * the root's one Dataverse session (build-root-bases.js) and the makers are the six production ones (engine/build/lease-makers.js). `deps`
+ * the root's one Dataverse session (build-root-bases.js makeApplyBases, which opts both in to the Node hash port's digest) and the makers
+ * are the six production ones (engine/build/lease-makers.js). `deps`
  * are test seams: `pacRead` (the connections part's pac read) and `host`, the socket a test injects in place of the network
  * (build-write-parts.js; the process socket when absent).
  */
@@ -242,7 +247,7 @@ function engineBuildParts(env, deps = {}) {
     connections: connectionsPart(env, deps),
     readers: READERS,
     writeRoot: writeRootOver(deps.host),
-    bases: makeBuildBases,
+    bases: makeApplyBases,
     terminal: TERMINAL,
   };
 }

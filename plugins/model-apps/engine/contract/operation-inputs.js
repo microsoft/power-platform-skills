@@ -16,7 +16,7 @@ const TABLE_LOGICAL_NAME = /^[a-z_][a-z0-9_]*$/;
 // A connector question (features/app/connector-request.js; connector.describe): its forms and where its answer came from.
 const FORMS = Object.freeze(['operations', 'operation', 'table']);
 const SOURCES = Object.freeze(['sdk', 'pac']);
-// A connection id as the plugin meets them — 32 hex digits, a GUID, `shared-<connector>-<guid>` or a full resource path — and nothing a
+// A connection id as the plugin meets them - 32 hex digits, a GUID, `shared-<connector>-<guid>` or a full resource path - and nothing a
 // command line would read as more than one value.
 const CONNECTION_ID = /^[A-Za-z0-9/][A-Za-z0-9_./:@-]{0,299}$/;
 // A value that is text to be passed on as one argument: not empty, not a flag (pac would read a leading dash as an option), no control
