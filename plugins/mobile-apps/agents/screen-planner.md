@@ -367,7 +367,7 @@ Derive the contract from the screens you just listed:
 - **Operations** - only those a screen uses: `list` (`cursor` or `bounded`, search fields, default order), `get`, `create`, `update`, `remove`.
 - **Queries** - named reads beyond the operations, such as dashboard counts or records filtered by a parent, each with the screen that consumes it.
 - **Sample records** - a count per entity, following the defaults in the reference's "Sample data" section.
-- **`#### Device actions`** - one line per action: name, result shape, the triggering screen and control, and the native capability it will need.
+- **`#### Device actions`** - one line per action: name, result shape, the triggering screen and control, and the native capability it will need. A source of scheduled notifications is the hook `useScheduledNotifications(items, group)` instead: its line names the owner screen, each group, and what produces a notification and when, as [Device actions](../shared/references/preview-data-layer.md#device-actions) shows.
 
 Use these entity and field names everywhere else in the graph. The contract names no table, column, publisher prefix, connector, or service.
 
@@ -562,6 +562,7 @@ For each screen the user adds, provide this compact shape. Data-related fields g
   The barcode scanner is a native view, not a function: in the data-layer form the screen shows a clearly labelled scanner placeholder with a **Use sample code** button that calls a `scanBarcode()` device action (see [Device actions](../shared/references/preview-data-layer.md#device-actions)), and wiring later embeds the real scanner.
   Distinguish continuous `geolocation` (coordinated start/stop/status UI and verified Dataverse target) from one-shot `location` (no data source or tracking startup).
   Haptics specify the interaction, feedback kind/strength, the call that fires it (a device action in the data-layer form, the wrapper call in the legacy form), and the accompanying visible feedback.
+  When `scheduled-notifications` is planned, name for each source the screen that owns it, its group, what it passes (for example open tasks, or a user-set check-in time), and the mapping to `{ id, title, body? }` plus `date` (with any lead time), `daily`, or `weekly`. In the data-layer form the owner screen calls the contract's `useScheduledNotifications` device action.
 - **Calendar library** — REQUIRED for screens with `Calendar pattern` unless the pattern is `timeline-day-list`. Write `react-native-calendars` and name the exact components expected, for example `CalendarProvider`, `ExpandableCalendar`, `AgendaList`, `Calendar`, `CalendarList`, or `Agenda`. The package must also appear in `### JavaScript Dependencies`; the screen-builder imports it directly after the orchestrator installs it. No `/add-native` wrapper or native rebuild is involved.
 - **Navigation** — what links to it / what it links to
 - **Navigation intent** — for each outgoing action, explicitly name `navigate`, `push`, or `replace` (must match Navigation Contracts `Intent`)

@@ -60,9 +60,22 @@ function looksLikeGuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+// An environment ID is a GUID, or `Default-<tenant GUID>` for a tenant's default environment:
+//   00000000-0000-0000-0000-000000000000
+//   Default-00000000-0000-0000-0000-000000000000
+// The prefix is matched case-insensitively. Anything else, such as a display name or URL, is rejected.
+// See: https://learn.microsoft.com/dotnet/api/microsoft.powerplatform.management.models.monitoringhubaffectedresource.environmentid?view=power-platform-latest
+function looksLikeEnvironmentId(value) {
+  return looksLikeGuid(value.replace(/^default-/i, ''));
+}
+
+// The wrap wizard reads the app to wrap from a case-sensitive query parameter: `appId` opens a canvas
+// app, and `mobileAppId` opens a code app (MobileApp) by its app ID, the `appId` in power.config.json.
+// Every app this plugin builds is a code app. Any other parameter, `appID` included, stops the wizard
+// with "App ID or Mobile App ID is undefined in URL query parameter."
 function buildWrapUrl(envId, appId, env) {
   const host = env === 'Prod' ? 'make.powerapps.com' : 'make.test.powerapps.com';
-  return `https://${host}/environments/${encodeURIComponent(envId)}/wrap?appID=${encodeURIComponent(appId)}`;
+  return `https://${host}/environments/${encodeURIComponent(envId)}/wrap?mobileAppId=${encodeURIComponent(appId)}`;
 }
 
 function commandExists(command) {
@@ -125,8 +138,8 @@ function main() {
     fail('Missing required --env-id <environmentId>');
   }
 
-  if (!looksLikeGuid(envId)) {
-    fail(`Environment ID does not look valid: ${envId}`);
+  if (!looksLikeEnvironmentId(envId)) {
+    fail(`Environment ID does not look valid: ${envId}. Use the environment GUID, or Default-<tenant GUID> for a default environment.`);
   }
 
   if (!looksLikeGuid(appId)) {

@@ -1504,7 +1504,7 @@ Rules:
 
 #### Step 10b.3 — Write outer `app/(app)/_layout.tsx`
 
-Now rewrite only the `return` statement in `app/(app)/_layout.tsx`. Keep every line above the `return` untouched (auth guard, all imports).
+Now rewrite only the `return` statement in `app/(app)/_layout.tsx`. Keep every line above the `return` untouched (auth guard, the notification hook calls Step 9 added, such as `usePushNotifications` and `useScheduledNotificationSession`, all imports).
 
 **How to build the `<Tabs>` block (Tabs / Tabs + Stack pattern):**
 

@@ -163,8 +163,8 @@ npm run bundle:ios || exit $?
 Each current Host command produces that platform's native Hermes bundle **and**
 its customer asset package under `dist/`, separately from the web output:
 
-- **Android:** `dist/index.android.bundle.hbc` (Hermes bytecode) + `dist/powerapps-customer-assets-android/` (`manifest.json` + `assets/<fileHash>.<type>`)
-- **iOS:** `dist/main.jsbundle.hbc` (Hermes bytecode) + `dist/powerapps-customer-assets-ios/` (`manifest.json` + `assets/<fileHash>.<type>`)
+- **Android:** `dist/index.android.bundle.hbc` (Hermes bytecode) + `dist/powerapps-customer-assets-android/` (`manifest.json` + `assets/<fileHash>.<type>`, plus `firebase/google-services.json` when the app has its own Firebase client file)
+- **iOS:** `dist/main.jsbundle.hbc` (Hermes bytecode) + `dist/powerapps-customer-assets-ios/` (`manifest.json` + `assets/<fileHash>.<type>`, plus `firebase/GoogleService-Info.plist` when the app has its own Firebase client file)
 
 Both platforms are required — the verification below fails if either bundle or either manifest is missing.
 
@@ -233,6 +233,13 @@ each manifest's platform, bundle path/hash, and referenced assets agree with the
 staged files; file presence alone is not an integrity check.
 
 If a native packaging step fails, surface the error and STOP. If the app renders bundled images/fonts, also confirm each `manifest.json` `assets` array is non-empty (an empty array means the app doesn't `require()` any static asset yet).
+
+**Push notifications.** When the app has its own Firebase client files in `firebase/` (added by `/add-native push-notifications`), the packaging step publishes each one in its platform's asset package and pins it in `manifest.json` as `pushNotificationsConfig`, and fails on an incomplete file. The template's placeholder files are never published. The wrap injects the file when push notifications are turned on for that platform in the wrap wizard; makers can upload the file there instead. Report what was packaged from the app root, which reads the native producer's manifests under `dist/` (Step 1.3) — this check only warns and never blocks the deploy:
+
+```bash
+cd -- '<working_dir>' || exit $?
+node "${PLUGIN_ROOT}/scripts/firebase-client-files.js" report-packaged --project-root '<working_dir>'
+```
 
 ### Step 2.5 — Offline profile coverage gate
 
@@ -362,6 +369,7 @@ Bundle path   : <reviewed configured upload directory>
 
 Local dev:    npm run dev  (writes .powernative logs for /debug-app)
 Re-deploy:    /deploy
+Wrapped app:  re-wrap it (/open-wrap-url) to ship this deploy; installed apps keep the bundle they were wrapped with
 List conns:   /list-connections
 ─────────────────────────────────────────────
 ```

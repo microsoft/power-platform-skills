@@ -119,7 +119,7 @@ handoffs; do not turn local planning into a Player-readiness claim.
 
 From the planner prompt extract:
 - **Target platforms** — always iOS + Android. The foreground does not ask the user to choose a subset; retain platform-specific fallback behavior for both.
-- **Native capability hints** - photo/camera -> `camera` with `expo-image-picker`; scan/barcode/QR -> `barcode-scanner` with `expo-camera`; user-picked files -> document-picker or a Dataverse host picker; generated reports -> pdf-report; arbitrary HTTPS/local-file PDF viewing -> pdf-viewer; signature/ink -> pen-input; continuous route/worker tracking -> geolocation; a single coordinate -> location; secrets -> secure-store; local sharing -> sharing. Resolve these semantics against this app's native inventory and the version-conditional controls reference in Step 3, not a newest-template package list. Missing support is a transparency note, never a silently approved capability. PDF generation is not a substitute for arbitrary PDF viewing; generate reports only when the resolved runtime includes the required print/sharing APIs.
+- **Native capability hints** - photo/camera -> `camera` with `expo-image-picker`; scan/barcode/QR -> `barcode-scanner` with `expo-camera`; user-picked files -> document-picker or a Dataverse host picker; generated reports -> pdf-report; arbitrary HTTPS/local-file PDF viewing -> pdf-viewer; signature/ink -> pen-input; continuous route/worker tracking -> geolocation; a single coordinate -> location; messages sent to devices from Firebase or a backend (announcements, alerts about something that happened elsewhere) -> push-notifications; notifications at times the app knows (due dates, appointments, shift starts, daily or weekly check-ins), even when the request calls them push notifications -> scheduled-notifications; secrets -> secure-store; local sharing -> sharing. Resolve these semantics against this app's native inventory and the version-conditional controls reference in Step 3, not a newest-template package list. Missing support is a transparency note, never a silently approved capability. PDF generation is not a substitute for arbitrary PDF viewing; generate reports only when the resolved runtime includes the required print/sharing APIs.
 - **Pure-JavaScript dependency hints** — pass any explicit JavaScript-library request, or any feature that may benefit from an established JS-only package instead of custom code, to `screen-planner`. These are app dependencies, not native capabilities. The screen planner reuses suitable installed packages first; otherwise it follows the canonical candidate-selection workflow and records the selected package with an exact version under `## Screens → ### JavaScript Dependencies`.
 - **Industry confirmed** — if the prompt contains a line `Industry confirmed: <slug>`, the orchestrator already ran the industry-confidence check (see Step 3c). Treat that slug as the locked industry for Step 3c — skip detection, skip the confidence check, jump straight to mapping the industry to aesthetic direction / palette / tone.
 
@@ -193,6 +193,8 @@ separately approved release migration.
 | `native-pdf-viewer` | Resolved controls `/pdf` or matching legacy PDF leaf | `/add-native pdf-viewer` |
 | `pen-input` | Resolved controls `/pen` or matching legacy pen leaf | `/add-native pen-input` |
 | `geolocation` | Resolved controls `/geolocation` or matching background-location leaf | `/add-native geolocation` |
+| `push-notifications` | `@react-native-firebase/messaging` (+ `@react-native-firebase/app`, `expo-notifications`) | `/add-native push-notifications` |
+| `scheduled-notifications` | `expo-notifications` | `/add-native scheduled-notifications` |
 | `secure-store` | `expo-secure-store` | — |
 | `file-system` | `expo-file-system` | — |
 | `sharing` | `expo-sharing` | — |
@@ -224,6 +226,19 @@ permissions even with `trackInBackground: false`; tracking is shared and
 `stopTracking()` / `isTracking()` have no `app_id`. Plan one coordinated owner.
 Do not import the unrelated `configureSync` / `HttpSyncContract` API.
 
+Do not propose `push-notifications` unless `@react-native-firebase/app`,
+`@react-native-firebase/messaging`, and `expo-notifications` are all in the
+resolved inventory. When proposing it, record that it needs a Firebase project
+with Android and iOS apps registered for the wrap bundle ID;
+`/add-native push-notifications` adds their client files, and notifications are
+sent from the Firebase console or a backend. Do not propose
+`scheduled-notifications` unless `expo-notifications` is in the resolved
+inventory; when proposing it, record each source of notifications: a group
+name, which records or settings produce one (only ones still to announce, such
+as open tasks), when (a date-time field with any lead time, or a daily or weekly
+time), the title and optional body, and the screen that owns it and keeps its
+group in sync.
+
 Do not propose `pdf-report` unless `expo-print` is in the resolved inventory;
 local sharing additionally requires `expo-sharing`. Missing required support
 must be addressed at Gate 1, not replaced with fake wrappers.
@@ -248,6 +263,8 @@ PDF/pen inference rules:
 - `native-pdf-viewer` means opening HTTPS or local `file://` PDFs with the resolved `/pdf` or matching legacy contract. It does not support `content://`, `blob:`, or `http://`.
 - `pen-input` means signature/ink capture with the resolved `/pen` or matching legacy contract. It returns a PNG data URI. When retained, use an approved Dataverse Image/File/child-row target or a supported connector-owned storage operation with an explicit conversion/upload path; use on-device/share-only only when retention is not required.
 - `geolocation` means continuous tracking with native durable storage and Dataverse sync via the resolved `/geolocation` or matching leaf contract. Auth is MSAL-only. It is distinct from one-shot `location`; never require a target table for a single coordinate read, and never propose the `GeolocationExtension`/HostingSDK path.
+- `push-notifications` means notifications sent to users' devices with Firebase Cloud Messaging, from the Firebase console or a backend using the Firebase Admin SDK. The app registers each signed-in device, subscribes it to the `allUsers` topic, and shows messages that arrive while it is open; the OS shows the rest. The app never sends notifications or holds Firebase server credentials. Notifications at times in the app's data are `scheduled-notifications`, not push.
+- `scheduled-notifications` means notifications the device schedules itself with `expo-notifications` at times the app defines: once at a date-time from its data (a due date, an appointment, a shift start, an expiry), optionally with a lead time, or repeating daily or weekly (a daily check-in). The OS shows each at its time even when the app is closed, with no Firebase or backend, on Android and iOS. A device schedules only what it has loaded, so a change made elsewhere reaches it the next time it loads it; on Android each aims to arrive by its time and at most an hour early but can arrive late, especially under battery saver or Doze, because the wrap base has no exact-alarm permission (iOS is exact); at most the 48 soonest are pending across the app. Plan it whenever notifications follow times the app knows, even if the request says "push". Plan `push-notifications` too only for notifications about things that happen elsewhere, which need a sender outside the app.
 - `haptics` means supplemental tactile feedback through `expo-haptics`. Record the interaction and feedback kind in the screen spec: impact (`light`, `medium`, `heavy`, `soft`, or `rigid`) for deliberate actions, selection for changed selections, or notification (`success`, `warning`, or `error`) after a completed outcome. Every haptic must accompany visible UI feedback.
 - Native controls are use-case-specific. For other native needs, choose a package already in the app's resolved inventory and enforce its installed public contract.
 
