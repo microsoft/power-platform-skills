@@ -9,7 +9,7 @@ usage telemetry for this plugin. Default to `status` when no argument is given.
    If it is empty or anything else, use `status`.
 2. Run the Mobile Apps telemetry-control wrapper. It delegates preference and
   log handling to the synced CLI, then replaces the generic PAC-aware disclosure
-  with Mobile Apps' actual identifier-free payload description:
+  with the Mobile Apps disclosure for organizational IDs and excluded user IDs:
 
    ```bash
   node "${PLUGIN_ROOT}/scripts/lib/mobile-telemetry-config.js" --action <action>
@@ -27,9 +27,11 @@ usage telemetry for this plugin. Default to `status` when no argument is given.
 - Mobile Apps records operational and measured lifecycle fields such as
   skill/checkpoint names, plugin/agent/OS/Node versions, generated
   session/run/span/event IDs, durations, outcomes, fixed error classes,
-  invocation source, and a random per-project app instance ID. When a project
-  environment is resolved or PAC CLI is signed in, events can include
-  organizational environment, Entra tenant, and Dataverse organization GUIDs. It
+  invocation source, and a random per-project app instance ID. Project metadata
+  can supply environment and tenant IDs, and a verified Dataverse operation can
+  supply the organization ID. Without a resolved environment or tenant, the
+  dispatcher can use tenant and organization IDs from a signed-in PAC profile
+  only when transmission is enabled and its cloud matches the project destination. It
   never includes Entra user/object IDs, Dataverse user IDs, business records,
   document contents, file paths, prompts, tool inputs, URLs, credentials,
   usernames, email addresses, hostnames, or raw error descriptions.

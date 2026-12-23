@@ -4,8 +4,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { readTelemetryCluster } = require('./app-identity');
 const { readProjectEnvironment } = require('./environment-resolution');
 const { readPacAuth: defaultReadPacAuth } = require('./telemetry/lib/pac-auth');
+const { deriveRegion } = require('./telemetry/region/region-resolver');
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,49 +25,48 @@ function guid(value) {
 
 const PAC_AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
 
-// Reads only organizational GUIDs (tenantId, orgId) from PAC CLI auth, aligned
-// with power-pages and model-apps. Entra user objectId is intentionally dropped
-// so Mobile Apps telemetry never carries user-level identifiers. A short-lived
-// GUID-only cache avoids spawning concurrent `pac auth who` processes across
-// rapid hook and checkpoint invocations.
+// The five-minute cache is shared across projects. Keep the PAC cloud locally
+// so a cache hit cannot move organizational IDs across cloud boundaries.
 function readPacOrganizationContext(options = {}) {
   if (!options.includePacAuth) return {};
+  const cluster = options.cluster ?? readTelemetryCluster(options.projectRoot || '');
+  if (!cluster) return {};
   const now = Number.isFinite(options.now) ? options.now : Date.now();
   const useCustomReader = typeof options.readPacAuth === 'function';
   const cachePath = !useCustomReader && options.configDir
     ? path.join(options.configDir, 'telemetry', 'mobile-app', 'pac-auth-cache.json')
     : '';
 
-  if (cachePath) {
-    const cached = readJsonFile(cachePath);
-    if (cached && Number.isFinite(cached.expiresAt) && cached.expiresAt > now) {
-      const result = {};
-      if (guid(cached.tenantId)) result.tenantId = guid(cached.tenantId);
-      if (guid(cached.orgId)) result.orgId = guid(cached.orgId);
-      return result;
+  const cached = cachePath ? readJsonFile(cachePath) : null;
+  const cacheHit = typeof cached?.cloud === 'string' &&
+    Number.isFinite(cached.expiresAt) && cached.expiresAt > now;
+  let auth = cached;
+  if (!cacheHit) {
+    try {
+      const reader = useCustomReader ? options.readPacAuth : defaultReadPacAuth;
+      auth = reader();
+    } catch {
+      auth = null;
     }
   }
 
-  let result = {};
-  try {
-    const reader = useCustomReader ? options.readPacAuth : defaultReadPacAuth;
-    const auth = reader();
-    if (auth && typeof auth === 'object') {
-      const tenantId = guid(auth.tenantId);
-      const orgId = guid(auth.orgId);
-      if (tenantId) result.tenantId = tenantId;
-      if (orgId) result.orgId = orgId;
-    }
-  } catch {
-    result = {};
-  }
+  // PAC must explicitly identify its cloud. Public profiles can use either
+  // public geo; sovereign and internal stamps must match the exact destination.
+  const cloud = typeof auth?.cloud === 'string' ? auth.cloud.trim().toLowerCase() : '';
+  if (auth && (!cloud || deriveRegion(cloud, cluster) !== cluster)) return {};
 
-  if (cachePath) {
+  const result = {};
+  const tenantId = guid(auth?.tenantId);
+  const orgId = guid(auth?.orgId);
+  if (tenantId) result.tenantId = tenantId;
+  if (orgId) result.orgId = orgId;
+
+  if (cachePath && !cacheHit) {
     try {
       fs.mkdirSync(path.dirname(cachePath), { recursive: true, mode: 0o700 });
       writeAtomic(cachePath, {
-        ...(result.tenantId ? { tenantId: result.tenantId } : {}),
-        ...(result.orgId ? { orgId: result.orgId } : {}),
+        ...result,
+        cloud,
         expiresAt: now + PAC_AUTH_CACHE_TTL_MS,
       });
     } catch {
@@ -120,7 +121,7 @@ function readTelemetryOrganizationContext(projectRoot, options = {}) {
     ((!base.tenantId && !base.environmentId) ||
       (base.tenantId && !base.orgId && typeof options.readPacAuth === 'function'))
   ) {
-    const pac = readPacOrganizationContext(options);
+    const pac = readPacOrganizationContext({ ...options, projectRoot });
     if (base.tenantId) {
       if (!base.orgId && pac.orgId && pac.tenantId === base.tenantId) {
         base.orgId = pac.orgId;

@@ -1407,6 +1407,11 @@ test('organization context never mixes cross-tenant PAC orgId onto a project env
   const otherTenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const orgId = '44444444-4444-4444-8444-444444444444';
   const userObjectId = '33333333-3333-4333-8333-333333333333';
+  const withPac = (root, tenantId, cloud = 'Public', cluster = 'us') => readTelemetryOrganizationContext(root, {
+    includePacAuth: true,
+    cluster,
+    readPacAuth: () => ({ tenantId, orgId, objectId: userObjectId, cloud }),
+  });
   fs.writeFileSync(path.join(projectRoot, '.resolved-environment.json'), JSON.stringify({
     environmentId,
     environmentUrl: 'https://contoso.crm.dynamics.com',
@@ -1414,16 +1419,11 @@ test('organization context never mixes cross-tenant PAC orgId onto a project env
   }));
 
   // Different PAC tenant: keep project tenantId/environmentId and ignore cross-tenant PAC orgId
-  assert.deepEqual(readTelemetryOrganizationContext(projectRoot, {
-    includePacAuth: true,
-    readPacAuth: () => ({ tenantId: otherTenant, orgId, objectId: userObjectId }),
-  }), { environmentId, tenantId: projectTenant });
+  assert.deepEqual(withPac(projectRoot, otherTenant), { environmentId, tenantId: projectTenant });
 
   // Matching PAC tenant: attach orgId while still excluding user objectId
-  assert.deepEqual(readTelemetryOrganizationContext(projectRoot, {
-    includePacAuth: true,
-    readPacAuth: () => ({ tenantId: projectTenant.toUpperCase(), orgId, objectId: userObjectId }),
-  }), { environmentId, tenantId: projectTenant, orgId });
+  assert.deepEqual(withPac(projectRoot, projectTenant.toUpperCase()), { environmentId, tenantId: projectTenant, orgId });
+  assert.deepEqual(withPac(projectRoot, projectTenant, 'China'), { environmentId, tenantId: projectTenant });
 
   // Project environment with missing or malformed tenantId: never pair an
   // unverified active PAC profile's tenant/org with that project environment
@@ -1434,20 +1434,19 @@ test('organization context never mixes cross-tenant PAC orgId onto a project env
       environmentUrl: 'https://contoso.crm.dynamics.com',
       ...(badTenant !== undefined ? { tenantId: badTenant } : {}),
     }));
-    assert.deepEqual(readTelemetryOrganizationContext(partialProject, {
-      includePacAuth: true,
-      readPacAuth: () => ({ tenantId: otherTenant, orgId, objectId: userObjectId }),
-    }), { environmentId });
+    assert.deepEqual(withPac(partialProject, otherTenant), { environmentId });
   }
 
   // No project environment: fall back to PAC tenantId + orgId, never objectId
   const emptyProject = tempProject(context);
-  const fallback = readTelemetryOrganizationContext(emptyProject, {
-    includePacAuth: true,
-    readPacAuth: () => ({ tenantId: otherTenant, orgId, objectId: userObjectId }),
-  });
-  assert.deepEqual(fallback, { tenantId: otherTenant, orgId });
-  assert.doesNotMatch(JSON.stringify(fallback), /33333333/);
+  assert.deepEqual(withPac(emptyProject, otherTenant), { tenantId: otherTenant, orgId });
+  assert.deepEqual(withPac(emptyProject, otherTenant, 'China', 'mooncake'), { tenantId: otherTenant, orgId });
+  for (const [cloud, cluster] of [
+    ['China', 'us'], ['UsGovHigh', 'gov'], ['UsGovDod', 'eu'], ['Public', 'mooncake'],
+    ['unknown', 'us'], ['', 'us'], ['Public', ''],
+  ]) {
+    assert.deepEqual(withPac(emptyProject, otherTenant, cloud, cluster), {}, `${cloud} -> ${cluster}`);
+  }
 });
 
 test('mobile telemetry reuses canonical helpers without parallel modules', () => {

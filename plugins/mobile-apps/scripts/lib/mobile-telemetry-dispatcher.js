@@ -270,6 +270,7 @@ function sanitizeData(data, options = {}) {
         runId: eventInfo.runId,
         spanId: eventInfo.spanId,
         includePacAuth: Boolean(options.includePacAuth),
+        cluster: options.cluster,
         readPacAuth: options.readPacAuth,
       })
       : {});
@@ -428,6 +429,7 @@ async function dispatch(raw, env) {
   let isReplayBatch = replaying;
   let iKey = '';
   let collectorUrl = '';
+  let destinationCluster = '';
   const resolver = loadResolver(path.dirname(configPath));
   if (resolver && typeof resolver.resolve === 'function') {
     try {
@@ -450,6 +452,7 @@ async function dispatch(raw, env) {
       });
       iKey = resolved && resolved.iKey || '';
       collectorUrl = resolved && resolved.collectorUrl || '';
+      destinationCluster = resolved?.region || '';
     } catch {
       // A resolver failure leaves the event in the local mirror.
     }
@@ -461,6 +464,8 @@ async function dispatch(raw, env) {
 
   const wireContext = {
     ...context,
+    // Check PAC against the selected destination, not a later read of app.json.
+    cluster: destinationCluster,
     // Replayed records may predate environment resolution, so backfill missing
     // org GUIDs once on replay; preserve rejected-field provenance so a forged
     // ID stripped in pass 1 is never resurrected during automatic or explicit replay.
