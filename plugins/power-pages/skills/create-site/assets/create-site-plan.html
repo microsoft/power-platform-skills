@@ -434,6 +434,9 @@ document.getElementById('motionContainer').innerHTML = renderList(MOTION);
 document.getElementById('backgroundsContainer').innerHTML = renderList(BACKGROUNDS);
 
 // --- Pages ---
+const COMPONENT_LOOKUP = {};
+COMPONENTS.forEach(c => { COMPONENT_LOOKUP[c.name] = c; });
+
 document.getElementById('pagesContainer').innerHTML = PAGES.map(p => {
   const content = (p.content && p.content.length)
     ? '<div class="page-subsection"><div class="field-label">'+esc(label('pages.content'))+'</div><ul class="bullet-list">'
@@ -442,7 +445,25 @@ document.getElementById('pagesContainer').innerHTML = PAGES.map(p => {
     : '';
   const comps = (p.components && p.components.length)
     ? '<div class="page-subsection"><div class="field-label">'+esc(label('pages.componentsUsed'))+'</div>'
-      + p.components.map(c => '<span class="chip">'+esc(c)+'</span>').join('')
+      + p.components.map(name => {
+          const lookupKey = String(name).replace(/\s*\(.*?\)\s*$/, '').trim();
+          const meta = COMPONENT_LOOKUP[lookupKey];
+          const wrapsName = meta && meta.wrapsOob && meta.wrapsOob.name;
+          const badge = wrapsName
+            ? '<span class="pill pill-framework" style="margin-inline-start:6px;">'
+              + esc(label('pages.wrapsOob'))+' &middot; '+esc(wrapsName)+'</span>'
+            : '';
+          return '<span class="chip">'+esc(name)+badge+'</span>';
+        }).join('')
+      + '</div>'
+    : '';
+  const directOob = (p.directOob && p.directOob.length)
+    ? '<div class="page-subsection"><div class="field-label">'+esc(label('pages.directOob'))+'</div>'
+      + p.directOob.map(name => {
+          const displayName = typeof name === 'string' ? name : (name && name.name);
+          return '<span class="chip"><span class="pill pill-framework">OOB &middot; '
+            + esc(displayName)+'</span></span>';
+        }).join('')
       + '</div>'
     : '';
   return '<div class="page-card">'
@@ -451,7 +472,7 @@ document.getElementById('pagesContainer').innerHTML = PAGES.map(p => {
     + '<div class="page-route">'+esc(p.route || '')+'</div>'
     + '</div>'
     + (p.description ? '<div class="page-desc">'+esc(p.description)+'</div>' : '')
-    + content + comps
+    + content + comps + directOob
     + '</div>';
 }).join('');
 
@@ -460,15 +481,30 @@ const compsContainer = document.getElementById('componentsContainer');
 if (!COMPONENTS.length) {
   compsContainer.innerHTML = '<div class="empty-note">'+esc(label('pages.noComponents'))+'</div>';
 } else {
-  compsContainer.innerHTML = COMPONENTS.map(c =>
-    '<div class="component-card">'
-    + '<div class="component-head"><div class="component-name">'+esc(c.name)+'</div></div>'
+  compsContainer.innerHTML = COMPONENTS.map(c => {
+    const wrapsName = c.wrapsOob && c.wrapsOob.name;
+    const additional = c.wrapsOob && c.wrapsOob.additionalFunctionality;
+    const badge = wrapsName
+      ? '<span class="pill pill-framework" style="margin-inline-start:8px;">'
+        + esc(label('pages.wrapsOob'))+' &middot; '+esc(wrapsName)+'</span>'
+      : '<span class="pill" style="margin-inline-start:8px;">'
+        + esc(label('pages.generative'))+'</span>';
+    const classificationReason = wrapsName && additional
+      ? '<div class="component-purpose"><strong>'+esc(label('pages.additionalFunctionality'))+':</strong> '
+        + esc(additional)+'</div>'
+      : (!wrapsName && c.generativeReason
+          ? '<div class="component-purpose"><strong>'+esc(label('pages.generativeReason'))+':</strong> '
+            + esc(c.generativeReason)+'</div>'
+          : '');
+    return '<div class="component-card">'
+    + '<div class="component-head"><div class="component-name">'+esc(c.name)+badge+'</div></div>'
     + (c.purpose ? '<div class="component-purpose">'+esc(c.purpose)+'</div>' : '')
+    + classificationReason
     + (c.usedBy && c.usedBy.length
         ? '<div><div class="field-label">'+esc(label('pages.usedBy'))+'</div>'+c.usedBy.map(u => '<span class="chip chip-accent">'+esc(u)+'</span>').join('')+'</div>'
         : '')
-    + '</div>'
-  ).join('');
+    + '</div>';
+  }).join('');
 }
 
 // --- Planned bidirectional review scope ---

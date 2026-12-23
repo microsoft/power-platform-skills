@@ -33,6 +33,178 @@ path-agnostic, then route the selected SPA or non-SPA creation path to its own p
 - **Path-specific design rules**: Read `${PLUGIN_ROOT}/references/site-design-quality.md`. SPA paths use the live scaffold workflow below. Non-SPA sites need no dev server or live preview and follow their dedicated workflow.
 - **Non-SPA route**: When the user selects **Non-SPA (Liquid + Web Template)** or a non-SPA template, read and follow `${PLUGIN_ROOT}/skills/create-site/workflows/non-spa-site.md`. Do not continue into the SPA scaffold phases.
 
+## OOB Component Integration (React SPA only)
+
+This contract applies only to new SPA sites built from scratch (Phase 2 onward). It does
+not apply to the template customization path (template step 20): customize templates
+generatively and skip every OOB checkpoint there. Never run
+these steps for a non-SPA site; non-SPA creation follows
+`${PLUGIN_ROOT}/skills/create-site/workflows/non-spa-site.md` and uses native Power
+Pages components, Liquid, Bootstrap, Web Templates, Web Pages, and Content Snippets.
+
+**OOB integration is supported only for React SPA sites.** The OOB catalog
+provides Power Pages composites plus their transitive shadcn primitives and hooks,
+and every OOB checkpoint below (OOB-1 through OOB-5) applies only when the site is
+an SPA **and** the selected framework is React.
+
+- **React SPA**: run every OOB checkpoint.
+- **Angular, Vue, and Astro SPA**: do not run any OOB checkpoint. Build all UI
+  generatively, do not add `directOob`, `wrapsOob`, or `generativeReason` to the plan
+  data, and do not create `docs/oob-binding-map.json`.
+- **Non-SPA**: never use OOB (see above).
+
+### OOB-1: Prepare the SPA runtime
+
+Run this checkpoint for React SPA sites built from scratch only, in Phase 2.4,
+after the template files are copied and before the normal dependency install. Do
+not run it on the template customization path.
+
+```bash
+node "${PLUGIN_ROOT}/scripts/components/install-scaffold-deps.js" "<PROJECT_ROOT>"
+```
+
+This idempotently installs the catalog dependency closure, copies the OOB runtime
+files, configures the `@/*` alias, and connects the OOB/shadcn global styles. Preserve
+the current `theme.css` design architecture: map the approved site tokens into the
+OOB/shadcn token contract instead of replacing the newer design system.
+
+Skip OOB-1 for Angular, Vue, and Astro.
+
+### OOB-2: Classify planned UI against the catalog (OOB first)
+
+Run this checkpoint for React SPA sites in Phase 3 step 7, while deciding each page's
+sections and shared components, **before** the component table is presented to the
+user. Never decide a component list first and reconcile it with the catalog
+afterwards.
+
+Read `${PLUGIN_ROOT}/components/react/OOB_PICKER.md` once and use
+`node "${PLUGIN_ROOT}/scripts/get-oob-detail.js" --list` to validate names. For an
+individual composite contract, run:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/get-oob-detail.js" "<Composite>"
+```
+
+Do not inspect or modify copied OOB implementation files.
+
+**OOB components have first priority.** Never build a component from scratch when an
+OOB composite covers the same purpose. This applies to every UI region on every page,
+not only shared components: site chrome (header, footer, side navigation), page
+sections (hero, page header, feature cards, stats, FAQ, timeline, tabs, carousel,
+comparison, banners), data views (tables, lists, grids, catalogs, list-detail,
+detail views, query/filter bars, charts, calendars), forms and sign-in pages, and
+empty/error states.
+
+Classify every region in this order and stop at the first that applies:
+
+1. **A - direct OOB**: an OOB composite covers the region's purpose through its
+   props. The page imports the composite directly; do not create a pass-through
+   wrapper.
+2. **B - OOB wrapper with real behavior**: an OOB composite covers the region's core
+   UI but the region needs behavior, composition, or a domain data layer the
+   composite does not provide. Create a shared wrapper that renders the composite and
+   adds only that missing behavior.
+3. **C - generative**: only when no OOB composite covers the region's purpose, even
+   with a wrapper.
+
+A category-C `generativeReason` must name the closest OOB composite that was
+considered and the specific capability it lacks (for example, "Timeline: no support
+for interactive drag-to-reschedule"). These are **not** valid reasons to build from
+scratch:
+
+- Visual style, branding, or the design thesis. The approved theme tokens restyle
+  OOB composites; distinctive design comes from tokens, page composition, imagery,
+  and copy, not from rebuilding a covered component.
+- Different copy, content, item counts, or data. Pass them through props.
+- A layout or variant the composite already supports through props.
+- Small additions such as an extra button, badge, or link. Use category B, or place
+  them next to the composite on the page.
+
+Every OOB composite in the plan must be relevant to the page's purpose. Never add
+irrelevant UI just to increase catalog usage. A copied OOB composite remains
+byte-identical to its catalog source; custom behavior belongs in a wrapper or page.
+
+### OOB-3: Persist the approved binding contract
+
+For React SPA plan data:
+
+- Add `directOob: string[]` to each `PAGES_DATA` entry that directly imports OOB
+  composites.
+- Add either `wrapsOob: { name, additionalFunctionality }` or
+  `generativeReason: string` to each `COMPONENTS_DATA` entry.
+- Never include a category-A pass-through wrapper in `COMPONENTS_DATA`.
+
+Before each React OOB plan render, write the exact candidate JSON to
+`docs/plan-data.json` with the `Write` tool and render from that file. Overwrite it
+with each revision so it always matches the plan being reviewed. After the user
+approves the plan, generate:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/generate-oob-binding-map.js" --project "<PROJECT_ROOT>"
+```
+
+`docs/oob-binding-map.json` is the authoritative implementation contract. Do not
+hand-edit it.
+
+### OOB-4: Install and implement approved bindings
+
+Before any write under `src/components/**` or `src/pages/**`, require the map
+and query the target file's binding:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/get-oob-binding.js" --require-map --project "<PROJECT_ROOT>"
+node "${PLUGIN_ROOT}/scripts/get-oob-binding.js" "<Name>" --project "<PROJECT_ROOT>"
+```
+
+Use the printed import, composite, primitive, and page binding as context for that
+file. If a delegated writer will change the file, pass the lookup output verbatim.
+When the map is missing, regenerate it before writing.
+
+Install all approved composites in one deterministic invocation:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/components/install-oob-composites.js" "<PROJECT_ROOT>" \
+  --pick Form --pick DataTable --pick FeatureCard
+```
+
+The picks are the union of every page `directOob` value and every
+`wrapsOob.name`. The installer copies the selected composites and their transitive
+shadcn primitive/hook closure. Do not edit the installed OOB files.
+
+### OOB AI controls and reserved AI placements
+
+`NLSearchBar` and `SummaryControl` are compiled React controls. They may be
+selected only when `POWERPAGES_NATIVE_CONTROLS_ROOT` resolves to a valid source.
+When either is selected:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/components/install-ai-controls.js" "<PROJECT_ROOT>" \
+  --native-controls-root "<POWERPAGES_NATIVE_CONTROLS_ROOT>"
+```
+
+This switches the site to React 18 compatibility mode. Restart the dev server and do
+not use React 19-only APIs.
+
+Integrate these controls with the existing Phase 3 AI readiness data:
+
+- `NLSearchBar` reserves the later Search Summary `/add-ai-webapi` surface.
+- `SummaryControl` reserves the later Data Summarization `/add-ai-webapi` surface.
+- If an OOB AI control is selected for an `AI_SUMMARY_PLACEMENTS` entry, use that
+  control as the reserved surface. Do not add a duplicate AI card or comment marker.
+- If no OOB AI control is selected, keep the existing comment-marker approach.
+- Creation must not claim live AI behavior. Label the surface as reserved for later
+  wiring, and keep the site functional without an AI backend.
+
+### OOB-5: Verify and report
+
+Before final review:
+
+1. Confirm every page/component binding matches `docs/oob-binding-map.json`.
+2. Confirm every copied OOB file is unchanged from the plugin catalog.
+3. Build and browser-test every affected route and state.
+4. Report direct OOB composites, wrappers, installed primitives/hooks, AI controls,
+   React 18 mode when applicable, and any category-C generative exceptions.
+
 **Supported paths**: static SPA frameworks (React, Vue, Angular, Astro) and Enhanced-model non-SPA sites using Liquid + Web Templates. Next.js, Nuxt.js, Remix, and SvelteKit are not supported.
 
 **Initial request:** $ARGUMENTS
@@ -773,6 +945,11 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
          resolve the answer with `resolve-locale`, and include repairing
          `siteLanguage.source` in the approved customization plan.
 
+       **No OOB on this path.** Template customization (any framework) skips
+       every OOB checkpoint (OOB-1 through OOB-5): do not run
+       `install-scaffold-deps.js`, do not add `directOob`, `wrapsOob`, or
+       `generativeReason` to the plan data, and customize the template generatively.
+
        After `SITE_LANGUAGE`, `SITE_LOCALE`, and `SITE_DIRECTION` are all
        established, ask what the user wants changed in `PROJECT_ROOT`. Use the
        existing Phase 3/4/5/6/7 implementation, verification, and review flow
@@ -975,6 +1152,10 @@ Rename `gitignore` → `.gitignore` in the project root (stored without dot pref
 
 ### 2.4 Install Dependencies
 
+For React SPA sites, complete [OOB-1](#oob-1-prepare-the-spa-runtime) before
+this step. For Angular, Vue, Astro, and non-SPA sites, do not run any OOB
+checkpoint.
+
 Run `npm install` **before** initializing git so that `package-lock.json` is included in the initial commit:
 
 ```bash
@@ -1120,6 +1301,19 @@ Immediately after the dev server starts, verify the scaffold is working:
    | Routes              | 4     | /, /about, /services, /contact |
    ```
 
+   **React SPA sites:** run
+   [OOB-2](#oob-2-classify-planned-ui-against-the-catalog-oob-first) as part of this
+   step, before presenting the table. Match every page section and shared component
+   against the OOB catalog first, and plan a component from scratch only when OOB-2
+   allows category C. Add an `OOB` row to the table that lists the OOB composites
+   used directly or through wrappers, and list each category-C component with its
+   reason:
+
+   ```
+   | OOB                 | 6     | Header, Footer, HeroSection, FeatureCard, FAQAccordion, Form |
+   | Built from scratch  | 1     | RouteMap (closest OOB: Grid - no map rendering) |
+   ```
+
    Build `BIDIRECTIONAL_REVIEW_DATA` for every planned visible or interactive
    component, including page-local controls that are not shared source
    components. Classify each entry as `direction-neutral`, `direction-aware`,
@@ -1137,7 +1331,13 @@ Immediately after the dev server starts, verify the scaffold is working:
 
 8. Choose the final color tokens - every color role in design-aesthetics.md section 3 - from the brief and brand source. Check each text and background pair against WCAG AA now, before the values reach the plan. These are written fresh into a new `theme.css` during Implementation (Phase 5) when the scaffold loading screen is completely replaced.
 
-**Output**: Confirmed list of pages (with narrative beats), components, design elements, and routes to create, plus the experience brief and color tokens
+For React SPA sites, confirm
+[OOB-2](#oob-2-classify-planned-ui-against-the-catalog-oob-first) was applied in
+step 7 to every planned page section and shared component. Reconcile any selected
+OOB AI control with `AI_SUMMARY_PICKS` and `AI_SUMMARY_PLACEMENTS` so one page has
+one reserved AI surface, not both a control and a marker.
+
+**Output**: Confirmed list of pages (with narrative beats), components, design elements, OOB bindings when applicable, and routes to create, plus the experience brief and color tokens
 
 ---
 
@@ -1151,7 +1351,7 @@ Immediately after the dev server starts, verify the scaffold is working:
 
 Read `${PLUGIN_ROOT}/references/design-aesthetics.md` and `${PLUGIN_ROOT}/references/page-blueprints.md` if they are not already in context. Every field you populate below must trace back to the experience brief from Phase 3.
 
-> **AI Readiness in the plan.** If `AI_SUMMARY_PLACEMENTS` from Phase 3 is non-empty, reflect each placement in the matching `PAGES_DATA` entry's `description` or `content` — e.g., *"Reserved slot for an AI summary card; populated later by `/add-ai-webapi`. The page ships without AI."* This keeps the user's expectation honest: the site does not depend on generative-AI features being enabled on the tenant, and there is no "Run /add-ai-webapi" placeholder visible to end-users. If `AI_SUMMARY_PLACEMENTS` is empty, omit any AI references from the plan.
+> **AI Readiness in the plan.** If `AI_SUMMARY_PLACEMENTS` from Phase 3 is non-empty, reflect each placement in the matching `PAGES_DATA` entry's `description` or `content` — e.g., *"Reserved slot for an AI summary card; populated later by `/add-ai-webapi`. The page ships without AI."* When OOB-2 selected `NLSearchBar` or `SummaryControl` for that placement, describe that control as the reserved surface and do not add a duplicate AI card or marker. If no OOB AI control was selected, retain the comment-marker approach. This keeps the user's expectation honest: the site does not depend on generative-AI features being enabled on the tenant, and there is no "Run /add-ai-webapi" placeholder visible to end-users. If `AI_SUMMARY_PLACEMENTS` is empty, omit any AI references from the plan.
 
 ### 4.2 Build the Plan Data
 
@@ -1174,8 +1374,8 @@ Assemble a single JSON object with the following keys. The plan template rejects
 | `PALETTE_DATA` | array | `[{ var, hex, description }]` - one entry per color token from design-aesthetics.md section 3 |
 | `MOTION_DATA` | array | `[{ label, description }]` - first-screen entrance, signature moment, scroll reveals, interaction states, route transitions |
 | `BACKGROUNDS_DATA` | array | `[{ label, description }]` - hero atmosphere, section bands, textures, patterns |
-| `PAGES_DATA` | array | `[{ name, route, description, content: [...], components: [...] }]` - `content` is the page's narrative beats in order, one line per section with its purpose; `components` is shared component names used |
-| `COMPONENTS_DATA` | array | `[{ name, purpose, usedBy: [...] }]` — shared components with the page names that consume them |
+| `PAGES_DATA` | array | `[{ name, route, description, content: [...], components: [...], directOob?: [...] }]` - `content` is the page's narrative beats in order, one line per section with its purpose; `components` is shared component names used; SPA-only `directOob` lists category-A OOB composites imported directly by the page |
+| `COMPONENTS_DATA` | array | `[{ name, purpose, usedBy: [...], wrapsOob?: { name, additionalFunctionality }, generativeReason?: string }]` — shared components with the page names that consume them; for SPA OOB plans, category-B wrappers set `wrapsOob`, category-C components set `generativeReason`, and category-A pass-through wrappers are omitted |
 | `ROUTES_DATA` | array | `[{ path, page }]` — every route the router will register |
 | `BIDIRECTIONAL_REVIEW_DATA` | array | Every planned visible or interactive component as `{ component, classification, reason, states: [...], viewports: ["desktop" or "narrow"], checks: [...] }`; all maker-facing strings are localized |
 | `REVIEW_DATA` | object | `{ agentChecks: [...], makerReview: [...] }` using the responsibility contract below |
@@ -1260,6 +1460,11 @@ Do not omit keys or fall back to English for individual labels.
     "page": "Page",
     "content": "Content",
     "componentsUsed": "Components used",
+    "directOob": "OOB composites used directly",
+    "wrapsOob": "Wraps OOB",
+    "generative": "Generative",
+    "additionalFunctionality": "Additional functionality",
+    "generativeReason": "Why this is generative",
     "usedBy": "Used by",
     "noComponents": "No shared components planned yet."
   },
@@ -1355,6 +1560,11 @@ The two groups communicate responsibility:
 Do not move subjective maker judgments into `agentChecks`, and do not ask the
 maker to repeat deterministic source, browser, or accessibility checks.
 
+For React SPA plans that use OOB integration, begin
+[OOB-3](#oob-3-persist-the-approved-binding-contract) now: write the exact plan
+JSON to `<PROJECT_ROOT>/docs/plan-data.json` before rendering. For each revision,
+overwrite that file first so it remains the canonical candidate plan.
+
 ### 4.3 Render the HTML Plan
 
 Pick an output path under `<PROJECT_ROOT>/docs/`. Default is `create-site-plan.html`; if that file already exists, pick a descriptive variant like `create-site-plan-v2.html` (the render script refuses to overwrite existing files).
@@ -1366,6 +1576,15 @@ PLAN
 ```
 
 Send the plan JSON on stdin as shown, so no temp file is written and nothing in it - such as the brand URL the user typed - is parsed by the shell; the quoted `'PLAN'` delimiter turns off expansion.
+
+For a React OOB plan, render the canonical file written by OOB-3
+instead of sending duplicate JSON on stdin:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/render-createsite-plan.js" \
+  --output "<PROJECT_ROOT>/docs/create-site-plan.html" \
+  --data "<PROJECT_ROOT>/docs/plan-data.json"
+```
 
 The script prints `{"status":"ok","output":"<path>"}` on success. Capture and use that actual output path for the next step.
 
@@ -1412,6 +1631,9 @@ Use `AskUserQuestion`:
 - **If "Approve"**: Proceed to Phase 5.
 - **If "I'd like to make changes"**: Ask what they want changed, update the JSON, and re-render to a new filename (the render script won't overwrite). Re-open that new file in the browser and repeat 4.5–4.7.
 
+For an approved React OOB plan, finish OOB-3 by generating and requiring
+`docs/oob-binding-map.json`. Do not proceed to Phase 5 when the map is missing.
+
 **Output**: Approved implementation plan, with an HTML copy committed alongside the project for the user to reference during and after implementation.
 
 ---
@@ -1426,6 +1648,13 @@ Use `AskUserQuestion`:
 
 **Actions**:
 
+For React SPA sites, complete
+[OOB-4](#oob-4-install-and-implement-approved-bindings) before authoring an
+affected page or shared component. The OOB contract supplements the existing
+implementation sequence; it does not replace theme, localization,
+accessibility, or design-critique requirements. Non-SPA implementation remains
+unchanged.
+
 ### 5.1 Create Todos for All Work
 
 **Before writing any code**, use `TaskCreate` to create a todo for every piece of work. This gives the user full visibility into what will be built:
@@ -1435,6 +1664,10 @@ Use `AskUserQuestion`:
 - **One todo for routing** — "Update router with all new routes"
 - **One todo for navigation** — "Update Layout/Header with navigation links"
 - **One todo for design foundations** - "Apply design tokens (theme tokens, fonts, motion, backgrounds)"
+- **One todo for OOB installation when the approved React SPA plan has OOB bindings** -
+  "Install approved OOB composites and transitive primitives"
+- **One todo for OOB AI controls when selected** - "Install OOB AI controls and
+  restart in React 18 compatibility mode"
 - **One todo for the design critique** - "Run design critique pass (desktop and mobile)"
 
 Each todo should have a clear `subject`, `activeForm`, and `description` that includes the file path and what the page/component does. Then work through the todos in order, marking each `in_progress` → `completed`.
@@ -1445,14 +1678,14 @@ The scaffold is a temporary loading screen — it must be **completely replaced*
 
 > **Narrate progress in the loader**: Before each of the steps below, update `<PROJECT_ROOT>/public/scaffold-status.json` so the user — who may still be watching the Home page loader — sees what's actually happening instead of the hardcoded placeholder cycle. Use a short present-participle `message` (e.g., `"Creating Navbar component"`, `"Creating Contact page"`). Include any useful grouping context inline in the message itself. The loader picks up changes within ~1.5 seconds. Updates become no-ops once step 4 replaces the Home page.
 
-1. **Design foundations** - **Completely rewrite** `theme.css` (or `styles.css` for Angular) from scratch with the full token set from design-aesthetics.md section 3, base element styles, the interaction-state styles from section 8, a `prefers-reduced-motion` block, background treatments, and logical CSS properties. The selected font stack must cover `SITE_LOCALE`'s resolved script. Do not use physical left/right layout as the default, even for an initially LTR-only site. Add the chosen Google Fonts to the entry HTML's font `<link>` (`index.html`, or `Layout.astro` for Astro) *alongside* the scaffold's DM Sans + Outfit, which the loader still uses until step 4. The scaffold's loading-screen CSS is discarded entirely. Commit after this step. *Before starting, set the loader status to `{ "message": "Applying design tokens" }`.*
-2. **Layout** - **Rewrite** the Layout component (and Header/Footer for Astro) with proper navigation, header, and footer that reflect the chosen design, with a link for every route in the approved plan so the header is final before the first-impression review. The scaffold's passthrough Layout is replaced with a real layout structure. *Set status to `{ "message": "Rewriting Layout" }`.*
-3. **Shared components** - Build reusable components (Navbar, Footer, ContactForm, etc.) that pages will use, each with every state in the design-aesthetics.md state table that applies to it. *For each component, set status to `{ "message": "Creating <Component> component" }`.*
+1. **Design foundations** - **Completely rewrite** `theme.css` (or `styles.css` for Angular) from scratch with the full token set from design-aesthetics.md section 3, base element styles, the interaction-state styles from section 8, a `prefers-reduced-motion` block, background treatments, and logical CSS properties. When OOB integration is active, keep this newer theme architecture canonical and map its approved tokens to the shadcn token names consumed by the installed OOB runtime; do not replace `theme.css` with an older OOB theme or overwrite copied catalog styles. The selected font stack must cover `SITE_LOCALE`'s resolved script. Do not use physical left/right layout as the default, even for an initially LTR-only site. Add the chosen Google Fonts to the entry HTML's font `<link>` (`index.html`, or `Layout.astro` for Astro) *alongside* the scaffold's DM Sans + Outfit, which the loader still uses until step 4. The scaffold's loading-screen CSS is discarded entirely. Commit after this step. *Before starting, set the loader status to `{ "message": "Applying design tokens" }`.*
+2. **Layout** - **Rewrite** the Layout component (and Header/Footer for Astro) with proper navigation, header, and footer that reflect the chosen design, with a link for every route in the approved plan so the header is final before the first-impression review. For React SPA sites, compose the layout from the OOB `Header`, `Footer`, and `SideNav` composites selected in the plan instead of writing them from scratch. The scaffold's passthrough Layout is replaced with a real layout structure. *Set status to `{ "message": "Rewriting Layout" }`.*
+3. **Shared components** - Build reusable components (Navbar, Footer, ContactForm, etc.) that pages will use, each with every state in the design-aesthetics.md state table that applies to it. For React SPA sites, follow the approved OOB binding map: build only category-B wrappers (render the OOB composite and add only the approved behavior) and category-C components from the plan. Never build from scratch a component, or a page section, that the plan bound to an OOB composite; if a need appears during implementation that the plan didn't cover, apply the OOB-2 order (A, then B, then C) before writing it. *For each component, set status to `{ "message": "Creating <Component> component" }`.*
 4. **Pages** - Create route components for each requested page, **replacing** the scaffold Home page and About placeholder entirely. **Build Home first, and its hero first**, following the hero concept from the brief. As soon as Home is built, run a **first-impression review** of `/` (see "Running a review" in [5.7](#57-design-critique-pass)) and fix the hero until it passes, for at most three rounds - every later page inherits that foundation. Build each page's sections in the order of its planned narrative beats. Each page component must update `document.title` on mount to reflect the current page (e.g., `"Contact — Contoso Portal"`). Use the framework's idiomatic lifecycle hook: `useEffect` (React), `onMounted` (Vue), `ngOnInit` (Angular), or a `<title>` tag in the frontmatter (Astro). Format: `"<Page Name> — <Site Name>"`, with the home page using just `"<Site Name>"`. *For each page, set status to `{ "message": "Creating <Page> page" }` before writing the file. The loader disappears when the Home page itself is replaced - no further status updates are needed after that.*
 5. **Router** — Register all new routes (the scaffold only has `/` and `/about` — add all requested routes)
 6. **Navigation** - Confirm every Layout/Header link resolves to a registered route, and mark the current item with `aria-current="page"`
 7. **Entry HTML** - Remove the scaffold's DM Sans + Outfit from the font `<link>` in `index.html` (or `Layout.astro` for Astro) so only the chosen families load, and set `<meta name="theme-color">` to the `--color-bg` value
-8. **Reserve AI summary slots** — only if `AI_SUMMARY_PLACEMENTS` from Phase 3 is non-empty. For each placement, insert a single comment marker in the target page source at the intended insertion point. No visible placeholder UI, no stub components, no extra routes — just a grep-able anchor that `/add-ai-webapi` will later find and replace. Syntax depends on the framework:
+8. **Reserve AI summary slots** — only if `AI_SUMMARY_PLACEMENTS` from Phase 3 is non-empty. When OOB-2 assigned `NLSearchBar` or `SummaryControl` to a placement, render that control as the one reserved surface and do not add a marker for the same placement. Otherwise, insert a single comment marker in the target page source at the intended insertion point. No visible placeholder UI, no stub components, no extra routes — just a grep-able anchor that `/add-ai-webapi` will later find and replace. Syntax depends on the framework:
 
    | Framework | Marker syntax |
    |-----------|--------------|
@@ -1469,7 +1702,7 @@ The scaffold is a temporary loading screen — it must be **completely replaced*
    - **`data-summarization`** (list page): directly above the list / table, below the page heading and any filter bar.
    - **`search-summary`**: directly above the search-results list, below the search input — the summary paragraph reads before the keyword hits.
 
-   One marker per placement, exactly as defined in the `marker` field of the `AI_SUMMARY_PLACEMENTS` record. Do NOT add stub components (`<CopilotSummaryCard />`, etc.), CSS classes, or empty `<aside>` elements — the slot is just a comment. The site must ship as if AI is not a consideration; the follow-up skill does the real work.
+   One marker per placement without an OOB AI control, exactly as defined in the `marker` field of the `AI_SUMMARY_PLACEMENTS` record. Do NOT add stub components (`<CopilotSummaryCard />`, etc.), CSS classes, or empty `<aside>` elements — the slot is just a comment. An OOB AI control is a reserved later-wiring surface, not proof that an AI backend is configured. The site must remain functional without AI; the follow-up skill does the real work.
 
 **Content-language requirements**:
 
@@ -1995,6 +2228,10 @@ Fix every blocking error before proceeding. Inspect and report review findings i
 directions and with expanded content. If review causes further source changes, rerun this gate.
 Do not enter the deployment phase until it exits successfully.
 
+For React SPA sites that used OOB bindings, also complete
+[OOB-5](#oob-5-verify-and-report). Include its concise OOB usage summary in the
+Phase 7 handoff. Do not run OOB verification for a non-SPA site.
+
 **Output**: User-approved site ready for deployment
 
 ---
@@ -2151,6 +2388,7 @@ Every site must meet these standards before completion:
 - Accessibility verified via axe-core — zero critical/serious violations on all pages
 - Git commits at key milestones
 - Verified via Playwright
+- React SPA OOB bindings verified and reported when OOB integration was used
 - User reviewed and approved
 - Deployment offered
 

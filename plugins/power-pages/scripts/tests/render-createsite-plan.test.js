@@ -76,6 +76,11 @@ const ENGLISH_LABELS = {
     page: 'Page',
     content: 'Content',
     componentsUsed: 'Components used',
+    directOob: 'OOB composites used directly',
+    wrapsOob: 'Wraps OOB',
+    generative: 'Generative',
+    additionalFunctionality: 'Additional functionality',
+    generativeReason: 'Why this is generative',
     usedBy: 'Used by',
     noComponents: 'No shared components planned yet.',
   },
@@ -254,6 +259,63 @@ test('render-createsite-plan renders HTML from --data file', () => {
     __dirname, '..', '..', 'skills', 'create-site', 'assets', 'shared', 'power-pages-icon.png'
   );
   assert.deepEqual(fs.readFileSync(iconPath), fs.readFileSync(sourceIcon), 'icon bytes should match shared asset');
+});
+
+test('render-createsite-plan renders OOB classifications and persists binding artifacts', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'createsite-plan-oob-'));
+  const outputPath = path.join(tempDir, 'plan.html');
+  const data = {
+    ...SAMPLE_DATA,
+    PAGES_DATA: [
+      {
+        ...SAMPLE_DATA.PAGES_DATA[0],
+        components: ['SearchShell', 'BrandStory'],
+        directOob: ['NLSearchBar'],
+      },
+    ],
+    COMPONENTS_DATA: [
+      {
+        name: 'SearchShell',
+        purpose: 'Reusable search results shell',
+        usedBy: ['Home'],
+        wrapsOob: {
+          name: 'FeatureCard',
+          additionalFunctionality: 'Coordinates selected-result state across cards.',
+        },
+      },
+      {
+        name: 'BrandStory',
+        purpose: 'Distinctive narrative section',
+        usedBy: ['Home'],
+        generativeReason: 'No catalog composite matches the approved editorial layout.',
+      },
+    ],
+  };
+
+  const result = spawnSync(
+    process.execPath,
+    [scriptPath, '--output', outputPath, '--data-inline', JSON.stringify(data)],
+    { encoding: 'utf8' }
+  );
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const html = fs.readFileSync(outputPath, 'utf8');
+  assert.match(html, /OOB composites used directly/);
+  assert.match(html, /Wraps OOB/);
+  assert.match(html, /Generative/);
+  assert.match(html, /Additional functionality/);
+  assert.match(html, /Why this is generative/);
+
+  const persistedPlan = JSON.parse(
+    fs.readFileSync(path.join(tempDir, 'plan-data.json'), 'utf8')
+  );
+  assert.deepEqual(persistedPlan.PAGES_DATA[0].directOob, ['NLSearchBar']);
+
+  const bindingMap = JSON.parse(
+    fs.readFileSync(path.join(tempDir, 'oob-binding-map.json'), 'utf8')
+  );
+  assert.equal(bindingMap.components.SearchShell.oob, 'FeatureCard');
+  assert.deepEqual(bindingMap.pages.Home.directOob, ['NLSearchBar']);
 });
 
 test('render-createsite-plan reads --data - from stdin and keeps shell characters as data', () => {

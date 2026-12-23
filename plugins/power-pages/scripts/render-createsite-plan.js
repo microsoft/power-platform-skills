@@ -26,6 +26,7 @@ const path = require('path');
 const fs = require('fs');
 const { renderTemplate, parseArgs } = require('./lib/render-template');
 const { resolveLocale } = require('./lib/localization-config');
+const { buildOobBindingMap } = require('./lib/oob-resolver');
 
 const args = parseArgs(process.argv);
 
@@ -231,7 +232,24 @@ function validatePlanData(dataObject) {
     }
   }
 
-  const missingLabels = requiredLabelPaths.filter((labelPath) => {
+  const hasOobPlanData =
+    (Array.isArray(dataObject.PAGES_DATA) ? dataObject.PAGES_DATA : []).some(
+      (page) => Array.isArray(page.directOob) && page.directOob.length > 0
+    ) ||
+    (Array.isArray(dataObject.COMPONENTS_DATA) ? dataObject.COMPONENTS_DATA : []).some(
+      (component) => component.wrapsOob || component.generativeReason
+    );
+  const oobLabelPaths = [
+    'pages.directOob',
+    'pages.wrapsOob',
+    'pages.generative',
+    'pages.additionalFunctionality',
+    'pages.generativeReason',
+  ];
+  const applicableLabelPaths = hasOobPlanData
+    ? [...requiredLabelPaths, ...oobLabelPaths]
+    : requiredLabelPaths;
+  const missingLabels = applicableLabelPaths.filter((labelPath) => {
     const label = getNestedValue(dataObject.PLAN_LABELS, labelPath);
     return typeof label !== 'string' || !label.trim();
   });
@@ -262,6 +280,44 @@ function withDerivedTemplateData(dataObject) {
   };
 }
 
+function hasReactOobBindings(dataObject) {
+  if (String(dataObject.FRAMEWORK ?? '').toLowerCase() !== 'react') return false;
+  const pages = Array.isArray(dataObject.PAGES_DATA) ? dataObject.PAGES_DATA : [];
+  const components = Array.isArray(dataObject.COMPONENTS_DATA)
+    ? dataObject.COMPONENTS_DATA
+    : [];
+  return (
+    pages.some((page) => Array.isArray(page.directOob) && page.directOob.length > 0) ||
+    components.some((component) => component.wrapsOob && component.wrapsOob.name)
+  );
+}
+
+function persistPlanArtifacts(outputPath, dataObject) {
+  try {
+    const outputDir = path.dirname(path.resolve(outputPath));
+    fs.mkdirSync(outputDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(outputDir, 'plan-data.json'),
+      `${JSON.stringify(dataObject, null, 2)}\n`,
+      'utf8'
+    );
+
+    if (hasReactOobBindings(dataObject)) {
+      const bindingMap = buildOobBindingMap(dataObject);
+      fs.writeFileSync(
+        path.join(outputDir, 'oob-binding-map.json'),
+        `${JSON.stringify(bindingMap, null, 2)}\n`,
+        'utf8'
+      );
+    }
+  } catch (error) {
+    process.stderr.write(
+      `[render-createsite-plan] WARNING: failed to persist plan artifacts: ${error.message}\n` +
+        '[render-createsite-plan] Run generate-oob-binding-map.js before implementation when OOB bindings are present.\n'
+    );
+  }
+}
+
 function render(dataObject) {
   const validationErrors = validatePlanData(dataObject);
   if (validationErrors.length) {
@@ -275,6 +331,7 @@ function render(dataObject) {
     requiredKeys,
     escapeStringValues: true,
   });
+  persistPlanArtifacts(args.output, dataObject);
 }
 
 if (args['data-inline']) {

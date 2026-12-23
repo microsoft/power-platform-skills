@@ -1,0 +1,5 @@
+Component: Sidebar
+URL: https://ui.shadcn.com/docs/components/sidebar
+==================================================
+
+No code blocks found for this component.

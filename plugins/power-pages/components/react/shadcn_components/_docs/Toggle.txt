@@ -1,0 +1,95 @@
+Component: Toggle
+URL: https://ui.shadcn.com/docs/components/toggle
+==================================================
+
+--- Code Block 1 ---
+import { BookmarkIcon } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleDemo() {
+  return (
+    <Toggle
+      aria-label="Toggle bookmark"
+      size="sm"
+      variant="outline"
+      className="data-[state=on]:bg-transparent data-[state=on]:*:[svg]:fill-blue-500 data-[state=on]:*:[svg]:stroke-blue-500"
+    >
+      <BookmarkIcon />
+      Bookmark
+    </Toggle>
+  )
+}
+==============================
+
+--- Code Block 2 ---
+import { Italic } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleLg() {
+  return (
+    <Toggle size="lg" aria-label="Toggle italic">
+      <Italic />
+    </Toggle>
+  )
+}
+==============================
+
+--- Code Block 3 ---
+import { Underline } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleDisabled() {
+  return (
+    <Toggle aria-label="Toggle italic" disabled>
+      <Underline className="h-4 w-4" />
+    </Toggle>
+  )
+}
+==============================
+
+--- Code Block 4 ---
+import { Italic } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleSm() {
+  return (
+    <Toggle size="sm" aria-label="Toggle italic">
+      <Italic />
+    </Toggle>
+  )
+}
+==============================
+
+--- Code Block 5 ---
+import { Italic } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleOutline() {
+  return (
+    <Toggle variant="outline" aria-label="Toggle italic">
+      <Italic />
+    </Toggle>
+  )
+}
+==============================
+
+--- Code Block 6 ---
+import { Italic } from "lucide-react"
+
+import { Toggle } from "@/components/ui/toggle"
+
+export function ToggleWithText() {
+  return (
+    <Toggle aria-label="Toggle italic">
+      <Italic />
+      Italic
+    </Toggle>
+  )
+}
+==============================
+
