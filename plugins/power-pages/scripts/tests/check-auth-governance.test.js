@@ -925,18 +925,17 @@ test('CLI tenant mismatch/unavailability exits 2 with zero governance requests',
 });
 
 test('setup-auth checks activated targets before walkthroughs and after final deployment selection', () => {
-  const { skill, reference, deploySkill } = workflowSources();
-  const selection = skill.indexOf('**Before provider-specific follow-ups:**');
-  assert.ok(selection > 0 && selection < skill.indexOf('**For "Facebook"**'));
-  const initial = skill.slice(selection, skill.indexOf('**Blocked-message presentation:**'));
-  assert.match(initial, /smart-inference and `keep-only`/);
-  assert.match(initial, /initial.*check once/);
-  assert.match(initial, /reuse an initial result already obtained for the same unchanged context/);
-  const deploy = skill.slice(skill.indexOf('#### 8.4 Ask to Deploy'), skill.indexOf('#### 8.5'));
-  assert.match(deploy, /Invoke `\/deploy-site` with the complete provider selection and retained activation\/target context/);
+  const { skill, reference, deploySkill, planning } = workflowSources();
+  const selection = skill.indexOf('Before provider-specific follow-ups');
+  assert.ok(selection > skill.indexOf('## Phase 2:') && selection < skill.indexOf('Then load only the chosen provider references'));
+  assert.match(skill, /\[Governance preflight\]\(references\/governance-preflight\.md\)/);
+  assert.match(planning, /governance preflight.*before collecting provider-specific details/);
+  assert.match(skill, /smart inference and `keep-only`; reuse one initial result for unchanged context/);
+  const deploy = skill.slice(skill.indexOf('## Phase 8:'), skill.indexOf('## Progress'));
+  assert.match(deploy, /invoke `deploy-site` with the complete provider selection and retained activation\/target context/);
   assert.match(deploy, /after final environment confirmation and before upload/);
-  assert.match(deploy, /Rerun the shared preflight there, not against an environment that may change/);
-  assert.match(deploy, /Deploy only when batch `canContinue: true`/);
+  assert.match(deploy, /run a fresh preflight rather than reuse the initial result/);
+  assert.match(reference, /fresh checker result with batch `canContinue: true`/);
   const phase4 = deploySkill.slice(deploySkill.indexOf('## Phase 4:'));
   const handoff = phase4.indexOf('**Conditional setup-auth handoff:**');
   assert.ok(handoff >= 0 && handoff < phase4.indexOf('### 4.1'));
@@ -947,7 +946,6 @@ test('setup-auth checks activated targets before walkthroughs and after final de
   assert.match(reference, /Stop the entire selected batch before mutation/);
   assert.match(reference, /does not invoke or re-enable/);
   assert.match(reference, /not a visitor-side runtime filter/);
-  assert.match(skill, /pass `--tenantId` on every check/);
   assert.match(reference, /--tenantId "<TENANT_ID>"/);
   assert.match(reference, /Do not infer it from the\s+current Azure CLI account/);
   assert.doesNotMatch(reference, /\*\*Known gap:\*\*/);
@@ -957,12 +955,9 @@ test('setup-auth consistently distinguishes exempt workforce Entra from governed
   const root = path.resolve(__dirname, '..', '..');
   const skill = fs.readFileSync(path.join(root, 'skills', 'setup-auth', 'SKILL.md'), 'utf8');
   const reference = fs.readFileSync(path.join(root, 'skills', 'setup-auth', 'references', 'governance-preflight.md'), 'utf8');
-  const principles = skill.slice(skill.indexOf('## Core Principles'), skill.indexOf('**Initial request:**'));
-  assert.match(principles, /Skip all governance preflights\/rechecks and their target\/tenant\/Azure CLI prerequisites for Entra-only setup/);
-  assert.match(principles, /Microsoft Entra External ID is distinct and remains governed as OIDC/);
-  assert.match(principles, /This exemption applies to every gate below/);
-  const selection = skill.slice(skill.indexOf('**Before provider-specific follow-ups:**'), skill.indexOf('**Blocked-message presentation:**'));
-  assert.match(selection, /workforce Entra -> exempt `entra-id`; Entra External ID -> governed `oidc`/);
+  assert.match(skill, /Workforce Entra-only setup is exempt from all governance checks and their target, tenant and Azure CLI prerequisites/);
+  assert.match(skill, /In mixed selections, check governed providers while retaining workforce Entra; External ID is governed as OIDC/);
+  assert.match(skill, /Workforce Entra-only deployment remains exempt/);
   assert.match(reference, /workforce Microsoft Entra ID -> `entra-id` \(no required policies\)/);
   assert.match(reference, /legacy `Authentication\/OpenIdConnect\/AzureAD\/\*` settings/);
   assert.match(reference, /Preserve the existing Entra settings and normal\s+auth service, claims mapping, login UI, and role-based UI behavior/);
@@ -971,22 +966,8 @@ test('setup-auth consistently distinguishes exempt workforce Entra from governed
 
 test('generation stages reuse the initial decision instead of repeating reads and retain warnings', () => {
   const { skill, reference } = workflowSources();
-  const stages = [
-    ['#### 2.1.2', '## Phase 3:'],
-    ['## Phase 3:', '## Phase 4:'],
-    ['## Phase 5:', '## Phase 6:'],
-    ['#### 8.1 Create Site Settings', '#### 8.2'],
-  ];
-  for (const [startHeading, endHeading] of stages) {
-    const start = skill.indexOf(startHeading);
-    const end = skill.indexOf(endHeading, start + startHeading.length);
-    assert.ok(start >= 0 && end > start, `${startHeading} must have bounded content`);
-    const section = skill.slice(start, end);
-    assert.match(section, /Reuse the initial governance preflight result/);
-    assert.match(section, /unavailable-read warning/);
-    assert.match(section, /Check lifecycle for context invalidation/);
-    assert.doesNotMatch(section, /Rerun the governance preflight|rerun it immediately before/);
-  }
+  assert.match(skill, /Reuse the initial result and warning during provisioning, service\/UI generation and settings, and recheck when the context changes or cannot be reliably retained/);
+  assert.match(reference, /IdP provisioning, auth-service generation \(Phase 3\),\s+login\/registration UI generation \(Phase 5\), and site-settings creation \(Phase 8\.1\)\s+reuse the initial result/);
   assert.match(reference, /three total\s+attempts/);
   assert.match(reference, /500 ms.*1000 ms/);
   assert.match(reference, /Do not add a separate continuation prompt/);
@@ -1016,16 +997,15 @@ test('two-check lifecycle invalidates changed or uncertain context and preserves
   assert.match(lifecycle, /Workforce Entra-only setup remains exempt from both check points/);
   assert.match(lifecycle, /preserve all\s+earlier local artifacts and report what was already changed/);
   assert.match(lifecycle, /Do not deploy, automatically roll back, or claim that the\s+whole run made no changes/);
-  assert.match(skill, /retain its result for the converging Phase 2.1 path rather than checking again/);
+  assert.match(skill, /reuse one initial result for unchanged context/);
   assert.doesNotMatch(reference, /immediately before each later mutation stage/);
 });
 
 test('governed-provider target instructions use the shared resolver with explicit outcome actions', () => {
   const { skill, reference } = workflowSources();
-  const prerequisites = skill.slice(skill.indexOf('> **Prerequisites:**'), skill.indexOf('## Workflow'));
-  assert.match(prerequisites, /governance preflight needs a confirmed environment and PAC\/Azure CLI sign-in/);
-  assert.match(prerequisites, /Deployment alone does not establish activation or a host `portalId`/);
-  assert.match(prerequisites, /Workforce Entra-only setup is exempt/);
+  assert.match(skill, /follow the governance preflight for the complete selection/);
+  assert.match(reference, /confirm the intended environment/);
+  assert.match(reference, /does \*\*not\*\* by itself establish activation/);
   const recovery = reference.slice(reference.indexOf('### Governed-provider prerequisites and recovery'),
     reference.indexOf('Run from the project'));
   assert.match(recovery, /check-activation-status\.js" --governance/);
@@ -1057,12 +1037,11 @@ test('failed host discovery permits warned local preparation without weakening c
   assert.match(discovery, /only approved local settings\/code\/UI generation/);
   assert.match(discovery, /Defer remote IdP changes/);
   assert.match(discovery, /For `AuthenticationTenantMismatch`, also show the resolver's sanitized sign-in/);
-  assert.match(skill, /PAC environment\/cloud conflicts still stop, even alongside an Azure mismatch/);
+  assert.match(reference, /Environment\/cloud mismatches remain `conflict`, even when\s+Azure authentication also mismatches/);
   assert.match(discovery, /never downgrade a verified restriction, target conflict, or checker's/);
-  assert.match(skill, /Carry its discovery warning through\s+all local generation phases without repeatedly prompting or retrying discovery/);
-  const provision = skill.slice(skill.indexOf('#### 2.1.2'), skill.indexOf('#### 2.2'));
-  assert.match(provision, /An initial `continuation: "local-only"`/);
-  assert.match(provision, /Defer configure-for-you\s+provisioning until target verification/);
+  assert.match(skill, /Reuse the initial result and warning during provisioning, service\/UI generation and settings/);
+  assert.match(reference, /defer remote IdP provisioning/);
+  assert.match(reference, /Do not repeatedly prompt\s+or retry merely because a generation phase changes/);
 });
 
 test('deployment never reuses local-only permission or bypasses destination verification', () => {
@@ -1121,7 +1100,7 @@ test('never-activated targets confirm the PAC environment and use checked enviro
     reference.indexOf('## Reads and decisions'));
   assert.match(lifecycle, /If the site has since been\s+activated, resolve its host and run the live portal check before upload/);
   assert.match(lifecycle, /Never reuse an environment-scope result after activation/);
-  assert.match(skill, /Neither path bypasses governance or the normal consent gates/);
+  assert.match(reference, /Existing provisioning and settings consent\s+remain mandatory/);
   assert.match(deploySkill, /For confirmed never-provisioned targets, run environment-level governance/);
   assert.doesNotMatch(skill, /not-checked|continue normal setup without a governance notice/);
 });
@@ -1364,6 +1343,7 @@ function workflowSources() {
   const root = path.resolve(__dirname, '..', '..');
   return {
     skill: fs.readFileSync(path.join(root, 'skills', 'setup-auth', 'SKILL.md'), 'utf8'),
+    planning: fs.readFileSync(path.join(root, 'skills', 'setup-auth', 'references', 'planning-workflow.md'), 'utf8'),
     reference: fs.readFileSync(path.join(root, 'skills', 'setup-auth', 'references', 'governance-preflight.md'), 'utf8'),
     deploySkill: fs.readFileSync(path.join(root, 'skills', 'deploy-site', 'SKILL.md'), 'utf8'),
   };
@@ -1371,13 +1351,10 @@ function workflowSources() {
 
 test('blocked-message instructions omit supplementary guidance unless requested and disclose earlier changes', () => {
   const { skill, reference } = workflowSources();
-  assert.match(skill, /Blocked-message presentation/);
   const approvedMessage = 'Your administrator has restricted the use of [authentication Protocol/Provider] for this website. Contact your administrator if you need this setting enabled.';
-  assert.ok(skill.includes(approvedMessage));
   assert.ok(reference.includes(approvedMessage));
-  assert.match(skill, /Apply this format at every later preflight gate/);
-  assert.match(skill, /Do not append policy-state summaries/);
-  assert.match(skill, /unless the user explicitly asks for those details/);
+  assert.match(skill, /Follow the preflight's target resolver, batch decision, warning and blocked-message instructions/);
+  assert.match(reference, /Start every blocked preflight, including late rechecks, with this exact message/);
   assert.match(reference, /unless the user explicitly asks for those details/);
   assert.match(reference, /read-only recheck made no additional changes/);
   assert.match(reference, /never suggest enabling a policy as a substitute for verification/);
@@ -1386,11 +1363,12 @@ test('blocked-message instructions omit supplementary guidance unless requested 
 });
 
 test('Case 63: keep-only newly surfaced providers have a documented preflight gate [instruction check only]', (t) => {
-  const { skill, reference } = workflowSources();
-  const start = skill.indexOf('- **`keep-only`**');
+  const { skill, reference, planning } = workflowSources();
+  const start = planning.indexOf('- **`keep-only`**');
   assert.ok(start >= 0);
-  const keepOnly = skill.slice(start, skill.indexOf('- **`keep-and-add`**', start));
-  assert.match(keepOnly, /run the initial governance preflight for every existing provider being surfaced\/regenerated once/);
+  const keepOnly = planning.slice(start, planning.indexOf('- **`keep-and-add`**', start));
+  assert.match(keepOnly, /governance preflight for existing providers being surfaced or regenerated before follow-ups/);
+  assert.match(skill, /reuse one initial result for unchanged context/);
   assert.match(reference, /including\s+existing providers in keep-only\/keep-and-add mode/);
   t.diagnostic(JSON.stringify({ caseId: 63, verification: 'instruction check only', actual: 'gate present; full skill execution not exercised' }));
 });
@@ -1398,8 +1376,8 @@ test('Case 63: keep-only newly surfaced providers have a documented preflight ga
 test('Case 64: a late blocker preserves earlier artifacts and reports earlier work [instruction check only]', (t) => {
   const { skill, reference } = workflowSources();
   assert.match(reference, /If earlier stages already changed files, report those changes accurately/);
-  assert.match(skill, /preserve existing settings and disclose any earlier generated files/);
-  assert.match(skill, /Stop when batch `canContinue: false` and leave earlier local artifacts intact/);
+  assert.match(reference, /Stop the entire selected batch before mutation when batch `canContinue: false`/);
+  assert.match(skill, /On a stop, preserve local artifacts and disclose earlier changes/);
   t.diagnostic(JSON.stringify({ caseId: 64, verification: 'instruction check only', actual: 'preservation/reporting instructions present; full skill execution not exercised' }));
 });
 
