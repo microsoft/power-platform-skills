@@ -28,34 +28,15 @@ hooks/
   hooks.json                   ← Claude-format hooks: UserPromptSubmit
   inject-sync-reminder.cs      ← File-based .NET app that emits the sync reminder for both hosts
 references/
-  YamlSyntax.md                ← .pa.yaml structure, syntax rules, and parse-error triage
-  ControlGuide.md              ← Control selection, property contracts, enums, and versions
-  LayoutGuide.md               ← Responsive sizing, scrolling, galleries, and contrast
-  GridLayoutGuide.md           ← Conditional GridLayout formulas and invariants
-  PowerFxGuide.md              ← State, events, named formulas, and mock data
-  DesignGuide.md               ← Aesthetic guidelines, anti-patterns, design process
-  QAChecks.md                  ← Named runtime anti-pattern checks for per-screen self-QA
-  CreateWorkflow.md            ← CREATE stages 1–4, revision/resume, and approval
-  CreateBuilderCore.md         ← CREATE implementation rules and topic-module ownership
-  CreateSelectionControls.md   ← CREATE selection, filtering, defaults, and reset
-  CreateGalleryLayout.md       ← CREATE galleries, record surfaces, and dataset bounds
-  CreateNavigationState.md     ← CREATE cross-screen context and shared state
-  CreateMutations.md           ← CREATE mutations and persisted-data initialization
-  CreateConformance.md         ← CREATE inspection, repair, and evidence procedures
-  CreateImplementation.md      ← CREATE stage 5 shared wiring, screen waves, and compilation
-  CreateValidation.md          ← CREATE final validation gates
-  EditWorkflow.md              ← EDIT routing and direct/partitioned/planned execution
-  EditConformance.md           ← EDIT implementation checks
-  PlannedEditHandoff.md        ← Planned EDIT acceptance and screen-wave handoff
-  ValidationWorkflow.md        ← EDIT compile, repair, acceptance, and final validation gates
+  CreateWorkflow.md            ← Seeded CREATE, approval, resume, and compilation
+  Create*.md                   ← Design, screen patterns, build, lint, and critique
+  Edit.md, EditPlan.md         ← Assessed EDIT, including approval for planned work
+  Fix.md                       ← Targeted formula repair
+  PowerFxGuide.md, YamlSyntax.md ← Formula and YAML authoring
 agents/
-  canvas-create-functionality.md ← CREATE stage 1: owns create-functionality.md
-  canvas-create-screens.md       ← CREATE stage 2: owns create-screens.md
-  canvas-create-layout.md        ← CREATE stage 3: owns create-design.md and per-screen compositions
-  canvas-create-discovery.md      ← CREATE stage 4: owns create-discovery.md and feasibility findings
-  canvas-create-builder.md        ← CREATE stage 5 worker: owns exactly one assigned screen YAML file
-  canvas-app-planner.md           ← Planned EDIT: owns the dispatch index, shared contract, and screen briefs
-  canvas-screen-builder.md       ← EDIT worker: modifies one assigned screen
+  canvas-create-direction.md   ← Design direction and screen blueprints
+  canvas-create-builder.md     ← One CREATE screen per assignment
+  canvas-create-critic.md      ← Read-only CREATE and EDIT review
 skills/
   canvas-app/
     SKILL.md                   ← Unified skill: create or edit a Canvas App (auto-detects mode)
@@ -79,13 +60,9 @@ Agents are invoked by skills via the `Task` tool — they are not user-invocable
 
 | Agent | Invoked By | Description |
 |-------|-----------|-------------|
-| `canvas-create-functionality` | `canvas-app` | CREATE stage 1; defines requirements and actions in `create-functionality.md` without choosing screens or implementation. |
-| `canvas-create-screens` | `canvas-app` | CREATE stage 2; organizes approved functionality into screens and states in `create-screens.md`. |
-| `canvas-create-layout` | `canvas-app` | CREATE stage 3; owns shared visual design and each screen's composition artifact. |
-| `canvas-create-discovery` | `canvas-app` | CREATE stage 4; checks control/data/API/image and composition feasibility in `create-discovery.md`. |
-| `canvas-create-builder` | `canvas-app` | CREATE stage 5 worker; implements exactly one assigned screen from the approved composition and bindings. The skill coordinator owns shared bindings, app/editor files, and compilation; builders run in waves of at most three. |
-| `canvas-app-planner` | `canvas-app` | Planned EDIT only; discovers missing resource contracts and writes the dispatch index, shared contract, and affected-screen briefs for an approved edit. |
-| `canvas-screen-builder` | `canvas-app` | EDIT worker; modifies one assigned screen from its approved brief and shared contract. |
+| `canvas-create-direction` | `canvas-app` | Turns the CREATE brief and rendered design inputs into a design contract and screen blueprints. |
+| `canvas-create-builder` | `canvas-app` | Writes one approved screen; the coordinator owns shared files and compilation. |
+| `canvas-create-critic` | `canvas-app` | Reviews CREATE output or an EDIT diff without writing files. |
 
 ## MCP Tools
 
@@ -102,12 +79,13 @@ The `canvas-authoring` MCP server exposes the following tools:
 | `list_controls` | Lists all available Power Apps controls in the current authoring session |
 | `list_data_sources` | Lists all available data sources in the current authoring session |
 | `sync_canvas` | Syncs the current coauthoring session state from the server to a local directory, writing all YAML files |
+| `get_create_design_context` | Returns the CREATE seed, catalog version, and both rendered guides without writing files |
 
 ## Hooks
 
-Both hosts inject a reminder to call `sync_canvas` before acting, so the agent never edits stale
-local `.pa.yaml` files. The reminder is conditional in wording — the agent skips the sync when no
-coauthoring session is active or the request is unrelated to a canvas app.
+Both hosts inject a reminder to call `sync_canvas` for fresh requests with an active session.
+Use a dedicated empty or clean YAML-only directory. Follow the workflow's resume instructions for
+an existing plan; don't sync over Markdown artifacts or uncompiled changes.
 
 Registration uses both plugin [hook formats](https://code.visualstudio.com/docs/agent-customization/agent-plugins)
 — Claude-format (`hooks/hooks.json`) and Copilot-format (`hooks.json` at the plugin root) — which
