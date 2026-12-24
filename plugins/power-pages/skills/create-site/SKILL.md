@@ -43,167 +43,32 @@ these steps for a non-SPA site; non-SPA creation follows
 Pages components, Liquid, Bootstrap, Web Templates, Web Pages, and Content Snippets.
 
 **OOB integration is supported only for React SPA sites.** The OOB catalog
-provides Power Pages composites plus their transitive shadcn primitives and hooks,
-and every OOB checkpoint below (OOB-1 through OOB-5) applies only when the site is
-an SPA **and** the selected framework is React.
+is fetched at run time (OOB-1) and provides Power Pages composites plus their
+transitive shadcn primitives and hooks. Every OOB checkpoint below (OOB-1 through
+OOB-5) applies only when the site is an SPA **and** the selected framework is React.
 
-- **React SPA**: run every OOB checkpoint.
+- **React SPA built from scratch**: run every OOB checkpoint.
 - **Angular, Vue, and Astro SPA**: do not run any OOB checkpoint. Build all UI
   generatively, do not add `directOob`, `wrapsOob`, or `generativeReason` to the plan
   data, and do not create `docs/oob-binding-map.json`.
 - **Non-SPA**: never use OOB (see above).
 
-### OOB-1: Prepare the SPA runtime
+For a React SPA built from scratch, read
+`${PLUGIN_ROOT}/skills/create-site/references/oob-integration.md` when you reach
+OOB-1 and follow it at each checkpoint below. It holds the commands, the OOB-first
+classification rules, the AI-control rules, and the verification steps. If its
+details are no longer in context at a later checkpoint, read it again.
 
-Run this checkpoint for React SPA sites built from scratch only, in Phase 2.4,
-after the template files are copied and before the normal dependency install. Do
-not run it on the template customization path.
+| Checkpoint | When | What |
+|---|---|---|
+| [OOB-1](references/oob-integration.md#oob-1-fetch-the-catalog-and-prepare-the-spa-runtime) | Phase 2.4, before `npm install` | Fetch the catalog, record `OOB_CATALOG_ROOT` and `OOB_CATALOG_SHA`, run `init` |
+| [OOB-2](references/oob-integration.md#oob-2-classify-planned-ui-against-the-catalog-oob-first) | Phase 3 step 7, before the component table | Classify every UI region against the catalog (OOB first) |
+| [OOB-3](references/oob-integration.md#oob-3-persist-the-approved-binding-contract) | Plan render and approval | Persist `docs/plan-data.json`; after approval generate `docs/oob-binding-map.json` |
+| [OOB-4](references/oob-integration.md#oob-4-install-and-implement-approved-bindings) | Phase 5, before writing `src/components/**` or `src/pages/**` | Query bindings, install picks, install AI controls when selected |
+| [OOB-5](references/oob-integration.md#oob-5-verify-and-report) | Final review | Verify bindings and unchanged OOB files, report OOB usage |
 
-```bash
-node "${PLUGIN_ROOT}/scripts/components/install-scaffold-deps.js" "<PROJECT_ROOT>"
-```
-
-This idempotently installs the catalog dependency closure, copies the OOB runtime
-files, configures the `@/*` alias, and connects the OOB/shadcn global styles. Preserve
-the current `theme.css` design architecture: map the approved site tokens into the
-OOB/shadcn token contract instead of replacing the newer design system.
-
-Skip OOB-1 for Angular, Vue, and Astro.
-
-### OOB-2: Classify planned UI against the catalog (OOB first)
-
-Run this checkpoint for React SPA sites in Phase 3 step 7, while deciding each page's
-sections and shared components, **before** the component table is presented to the
-user. Never decide a component list first and reconcile it with the catalog
-afterwards.
-
-Read `${PLUGIN_ROOT}/components/react/OOB_PICKER.md` once and use
-`node "${PLUGIN_ROOT}/scripts/get-oob-detail.js" --list` to validate names. For an
-individual composite contract, run:
-
-```bash
-node "${PLUGIN_ROOT}/scripts/get-oob-detail.js" "<Composite>"
-```
-
-Do not inspect or modify copied OOB implementation files.
-
-**OOB components have first priority.** Never build a component from scratch when an
-OOB composite covers the same purpose. This applies to every UI region on every page,
-not only shared components: site chrome (header, footer, side navigation), page
-sections (hero, page header, feature cards, stats, FAQ, timeline, tabs, carousel,
-comparison, banners), data views (tables, lists, grids, catalogs, list-detail,
-detail views, query/filter bars, charts, calendars), forms and sign-in pages, and
-empty/error states.
-
-Classify every region in this order and stop at the first that applies:
-
-1. **A - direct OOB**: an OOB composite covers the region's purpose through its
-   props. The page imports the composite directly; do not create a pass-through
-   wrapper.
-2. **B - OOB wrapper with real behavior**: an OOB composite covers the region's core
-   UI but the region needs behavior, composition, or a domain data layer the
-   composite does not provide. Create a shared wrapper that renders the composite and
-   adds only that missing behavior.
-3. **C - generative**: only when no OOB composite covers the region's purpose, even
-   with a wrapper.
-
-A category-C `generativeReason` must name the closest OOB composite that was
-considered and the specific capability it lacks (for example, "Timeline: no support
-for interactive drag-to-reschedule"). These are **not** valid reasons to build from
-scratch:
-
-- Visual style, branding, or the design thesis. The approved theme tokens restyle
-  OOB composites; distinctive design comes from tokens, page composition, imagery,
-  and copy, not from rebuilding a covered component.
-- Different copy, content, item counts, or data. Pass them through props.
-- A layout or variant the composite already supports through props.
-- Small additions such as an extra button, badge, or link. Use category B, or place
-  them next to the composite on the page.
-
-Every OOB composite in the plan must be relevant to the page's purpose. Never add
-irrelevant UI just to increase catalog usage. A copied OOB composite remains
-byte-identical to its catalog source; custom behavior belongs in a wrapper or page.
-
-### OOB-3: Persist the approved binding contract
-
-For React SPA plan data:
-
-- Add `directOob: string[]` to each `PAGES_DATA` entry that directly imports OOB
-  composites.
-- Add either `wrapsOob: { name, additionalFunctionality }` or
-  `generativeReason: string` to each `COMPONENTS_DATA` entry.
-- Never include a category-A pass-through wrapper in `COMPONENTS_DATA`.
-
-Before each React OOB plan render, write the exact candidate JSON to
-`docs/plan-data.json` with the `Write` tool and render from that file. Overwrite it
-with each revision so it always matches the plan being reviewed. After the user
-approves the plan, generate:
-
-```bash
-node "${PLUGIN_ROOT}/scripts/generate-oob-binding-map.js" --project "<PROJECT_ROOT>"
-```
-
-`docs/oob-binding-map.json` is the authoritative implementation contract. Do not
-hand-edit it.
-
-### OOB-4: Install and implement approved bindings
-
-Before any write under `src/components/**` or `src/pages/**`, require the map
-and query the target file's binding:
-
-```bash
-node "${PLUGIN_ROOT}/scripts/get-oob-binding.js" --require-map --project "<PROJECT_ROOT>"
-node "${PLUGIN_ROOT}/scripts/get-oob-binding.js" "<Name>" --project "<PROJECT_ROOT>"
-```
-
-Use the printed import, composite, primitive, and page binding as context for that
-file. If a delegated writer will change the file, pass the lookup output verbatim.
-When the map is missing, regenerate it before writing.
-
-Install all approved composites in one deterministic invocation:
-
-```bash
-node "${PLUGIN_ROOT}/scripts/components/install-oob-composites.js" "<PROJECT_ROOT>" \
-  --pick Form --pick DataTable --pick FeatureCard
-```
-
-The picks are the union of every page `directOob` value and every
-`wrapsOob.name`. The installer copies the selected composites and their transitive
-shadcn primitive/hook closure. Do not edit the installed OOB files.
-
-### OOB AI controls and reserved AI placements
-
-`NLSearchBar` and `SummaryControl` are compiled React controls. They may be
-selected only when `POWERPAGES_NATIVE_CONTROLS_ROOT` resolves to a valid source.
-When either is selected:
-
-```bash
-node "${PLUGIN_ROOT}/scripts/components/install-ai-controls.js" "<PROJECT_ROOT>" \
-  --native-controls-root "<POWERPAGES_NATIVE_CONTROLS_ROOT>"
-```
-
-This switches the site to React 18 compatibility mode. Restart the dev server and do
-not use React 19-only APIs.
-
-Integrate these controls with the existing Phase 3 AI readiness data:
-
-- `NLSearchBar` reserves the later Search Summary `/add-ai-webapi` surface.
-- `SummaryControl` reserves the later Data Summarization `/add-ai-webapi` surface.
-- If an OOB AI control is selected for an `AI_SUMMARY_PLACEMENTS` entry, use that
-  control as the reserved surface. Do not add a duplicate AI card or comment marker.
-- If no OOB AI control is selected, keep the existing comment-marker approach.
-- Creation must not claim live AI behavior. Label the surface as reserved for later
-  wiring, and keep the site functional without an AI backend.
-
-### OOB-5: Verify and report
-
-Before final review:
-
-1. Confirm every page/component binding matches `docs/oob-binding-map.json`.
-2. Confirm every copied OOB file is unchanged from the plugin catalog.
-3. Build and browser-test every affected route and state.
-4. Report direct OOB composites, wrappers, installed primitives/hooks, AI controls,
-   React 18 mode when applicable, and any category-C generative exceptions.
+If the catalog fetch fails, skip every remaining checkpoint and build the site
+generatively.
 
 **Supported paths**: static SPA frameworks (React, Vue, Angular, Astro) and Enhanced-model non-SPA sites using Liquid + Web Templates. Next.js, Nuxt.js, Remix, and SvelteKit are not supported.
 
@@ -946,8 +811,8 @@ Write the file with the `Write` tool (atomic overwrite). You do not need to read
          `siteLanguage.source` in the approved customization plan.
 
        **No OOB on this path.** Template customization (any framework) skips
-       every OOB checkpoint (OOB-1 through OOB-5): do not run
-       `install-scaffold-deps.js`, do not add `directOob`, `wrapsOob`, or
+       every OOB checkpoint (OOB-1 through OOB-5): do not fetch the OOB
+       catalog, do not add `directOob`, `wrapsOob`, or
        `generativeReason` to the plan data, and customize the template generatively.
 
        After `SITE_LANGUAGE`, `SITE_LOCALE`, and `SITE_DIRECTION` are all
@@ -1152,7 +1017,7 @@ Rename `gitignore` → `.gitignore` in the project root (stored without dot pref
 
 ### 2.4 Install Dependencies
 
-For React SPA sites, complete [OOB-1](#oob-1-prepare-the-spa-runtime) before
+For React SPA sites, complete [OOB-1](references/oob-integration.md#oob-1-fetch-the-catalog-and-prepare-the-spa-runtime) before
 this step. For Angular, Vue, Astro, and non-SPA sites, do not run any OOB
 checkpoint.
 
@@ -1302,7 +1167,7 @@ Immediately after the dev server starts, verify the scaffold is working:
    ```
 
    **React SPA sites:** run
-   [OOB-2](#oob-2-classify-planned-ui-against-the-catalog-oob-first) as part of this
+   [OOB-2](references/oob-integration.md#oob-2-classify-planned-ui-against-the-catalog-oob-first) as part of this
    step, before presenting the table. Match every page section and shared component
    against the OOB catalog first, and plan a component from scratch only when OOB-2
    allows category C. Add an `OOB` row to the table that lists the OOB composites
@@ -1332,7 +1197,7 @@ Immediately after the dev server starts, verify the scaffold is working:
 8. Choose the final color tokens - every color role in design-aesthetics.md section 3 - from the brief and brand source. Check each text and background pair against WCAG AA now, before the values reach the plan. These are written fresh into a new `theme.css` during Implementation (Phase 5) when the scaffold loading screen is completely replaced.
 
 For React SPA sites, confirm
-[OOB-2](#oob-2-classify-planned-ui-against-the-catalog-oob-first) was applied in
+[OOB-2](references/oob-integration.md#oob-2-classify-planned-ui-against-the-catalog-oob-first) was applied in
 step 7 to every planned page section and shared component. Reconcile any selected
 OOB AI control with `AI_SUMMARY_PICKS` and `AI_SUMMARY_PLACEMENTS` so one page has
 one reserved AI surface, not both a control and a marker.
@@ -1561,7 +1426,7 @@ Do not move subjective maker judgments into `agentChecks`, and do not ask the
 maker to repeat deterministic source, browser, or accessibility checks.
 
 For React SPA plans that use OOB integration, begin
-[OOB-3](#oob-3-persist-the-approved-binding-contract) now: write the exact plan
+[OOB-3](references/oob-integration.md#oob-3-persist-the-approved-binding-contract) now: write the exact plan
 JSON to `<PROJECT_ROOT>/docs/plan-data.json` before rendering. For each revision,
 overwrite that file first so it remains the canonical candidate plan.
 
@@ -1649,7 +1514,7 @@ For an approved React OOB plan, finish OOB-3 by generating and requiring
 **Actions**:
 
 For React SPA sites, complete
-[OOB-4](#oob-4-install-and-implement-approved-bindings) before authoring an
+[OOB-4](references/oob-integration.md#oob-4-install-and-implement-approved-bindings) before authoring an
 affected page or shared component. The OOB contract supplements the existing
 implementation sequence; it does not replace theme, localization,
 accessibility, or design-critique requirements. Non-SPA implementation remains
@@ -2229,7 +2094,7 @@ directions and with expanded content. If review causes further source changes, r
 Do not enter the deployment phase until it exits successfully.
 
 For React SPA sites that used OOB bindings, also complete
-[OOB-5](#oob-5-verify-and-report). Include its concise OOB usage summary in the
+[OOB-5](references/oob-integration.md#oob-5-verify-and-report). Include its concise OOB usage summary in the
 Phase 7 handoff. Do not run OOB verification for a non-SPA site.
 
 **Output**: User-approved site ready for deployment

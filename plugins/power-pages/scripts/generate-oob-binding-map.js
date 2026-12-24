@@ -13,6 +13,9 @@
  *   node generate-oob-binding-map.js --project <root> --output <path>
  *   node generate-oob-binding-map.js --project <root> --force
  *
+ * React plans also need `--catalog <OOB_CATALOG_ROOT>` (the `root` printed by
+ * fetch-oob-catalog.js); POWERPAGES_OOB_CATALOG is the fallback.
+ *
  * Defaults:
  *   --plan    <root>/docs/plan-data.json
  *   --output  <root>/docs/oob-binding-map.json
@@ -31,13 +34,13 @@ const { parseArgs } = require('./lib/render-template');
 const { buildOobBindingMap } = require('./lib/oob-resolver');
 
 function main(argv) {
-  const args = parseArgs(argv);
-  // parseArgs() in lib/render-template.js only supports `--key value` pairs and
-  // silently drops bare boolean flags like `--force`. Detect it ourselves.
+  // parseArgs() in lib/render-template.js only supports `--key value` pairs: a bare
+  // `--force` would swallow the next flag (e.g. `--catalog`). Take it out first.
   const force = argv.includes('--force');
+  const args = parseArgs(argv.filter((a) => a !== '--force'));
   if (!args.project) {
     process.stderr.write(
-      'Usage: node generate-oob-binding-map.js --project <root> [--plan <path>] [--output <path>] [--force]\n'
+      'Usage: node generate-oob-binding-map.js --project <root> [--catalog <OOB_CATALOG_ROOT>] [--plan <path>] [--output <path>] [--force]\n'
     );
     return 1;
   }
@@ -75,7 +78,7 @@ function main(argv) {
 
   let map;
   try {
-    map = buildOobBindingMap(plan);
+    map = buildOobBindingMap(plan, { catalogRoot: args.catalog });
   } catch (err) {
     process.stderr.write(`[oob-binding] Failed to build map: ${err.message}\n`);
     return 1;

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "button",
+  "type": "registry:ui",
+  "registryDependencies": [
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/shadcn_components/button.tsx",
+      "type": "registry:ui",
+      "content": "export function X() { return null; }\n"
+    }
+  ]
+}

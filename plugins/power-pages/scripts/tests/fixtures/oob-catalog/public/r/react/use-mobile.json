@@ -1,0 +1,12 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "use-mobile",
+  "type": "registry:hook",
+  "files": [
+    {
+      "path": "react/shadcn_components/use-mobile.tsx",
+      "type": "registry:hook",
+      "content": "export const useMobile = () => false;\n"
+    }
+  ]
+}

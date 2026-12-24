@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oob-feature-card",
+  "title": "FeatureCard",
+  "type": "registry:component",
+  "registryDependencies": [
+    "@powerpages/card",
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/oob_components/FeatureCard.tsx",
+      "type": "registry:component",
+      "target": "~/src/components/oob/FeatureCard.tsx",
+      "content": "export default function FeatureCard() { return null; }\n"
+    }
+  ]
+}

@@ -8,6 +8,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const scriptPath = path.join(__dirname, '..', 'generate-oob-binding-map.js');
+// Small catalog shaped like a fetched one (see lib/oob-catalog.js).
+const CATALOG = path.join(__dirname, 'fixtures', 'oob-catalog');
 
 function mkProject() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oob-genmap-'));
@@ -20,7 +22,7 @@ const SAMPLE_PLAN = {
   COMPONENTS_DATA: [
     { name: 'ContactForm', oob: { name: 'Form' }, oobReason: 'Multi-step + validation' },
     { name: 'Hero', generativeReason: 'No catalog match' },
-    { name: 'Catalog', oob: { name: 'CatalogView' }, oobReason: 'Faceted grid' },
+    { name: 'Catalog', oob: { name: 'DetailView' }, oobReason: 'Record detail' },
   ],
   PAGES_DATA: [
     { name: 'Home', route: '/', components: ['Hero', 'Catalog'] },
@@ -28,8 +30,11 @@ const SAMPLE_PLAN = {
   ],
 };
 
-function run(args, opts = {}) {
-  return spawnSync(process.execPath, [scriptPath, ...args], { encoding: 'utf8', ...opts });
+function run(args, { catalog = CATALOG } = {}) {
+  const env = { ...process.env };
+  delete env.POWERPAGES_OOB_CATALOG;
+  const fullArgs = catalog && args.length ? [...args, '--catalog', catalog] : args;
+  return spawnSync(process.execPath, [scriptPath, ...fullArgs], { encoding: 'utf8', env });
 }
 
 test('writes docs/oob-binding-map.json next to docs/plan-data.json', () => {
@@ -47,7 +52,8 @@ test('writes docs/oob-binding-map.json next to docs/plan-data.json', () => {
   assert.equal(map.components.ContactForm.import, 'import Form from "@/components/oob/Form";');
   assert.deepEqual(map.components.ContactForm.usedBy, ['Contact']);
   assert.equal(map.components.Hero.oob, null);
-  assert.equal(map.components.Catalog.oob, 'CatalogView');
+  assert.equal(map.components.Catalog.oob, 'DetailView');
+  assert.deepEqual(map.components.Catalog.transitiveComposites, ['DetailView', 'FeatureCard']);
   assert.deepEqual(map.pages.Home.components, ['Hero', 'Catalog']);
 });
 
@@ -100,4 +106,13 @@ test('fails without --project', () => {
   const r = run([]);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Usage:/);
+});
+
+test('fails with a fetch hint when a React plan has no --catalog', () => {
+  const root = mkProject();
+  fs.writeFileSync(path.join(root, 'docs', 'plan-data.json'), JSON.stringify(SAMPLE_PLAN));
+  const r = run(['--project', root], { catalog: null });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--catalog <OOB_CATALOG_ROOT>/);
+  assert.equal(fs.existsSync(path.join(root, 'docs', 'oob-binding-map.json')), false);
 });

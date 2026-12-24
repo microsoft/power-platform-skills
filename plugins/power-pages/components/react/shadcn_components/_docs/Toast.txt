@@ -1,5 +1,0 @@
-Component: Toast
-URL: https://ui.shadcn.com/docs/components/toast
-==================================================
-
-No code blocks found for this component.

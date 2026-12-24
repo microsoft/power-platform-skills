@@ -12,7 +12,8 @@
  *   1. Validates the native-controls monorepo root (env POWERPAGES_NATIVE_CONTROLS_ROOT).
  *   2. Vendors the compiled `lib/sophia/**` + `lib/useTranslation.js` into
  *      `<site>/src/vendor/sophia/`, plus the @maker-studio no-op stub and the
- *      two .d.ts shims (from the plugin's components/react/_ai_controls/). Icons
+ *      two .d.ts shims (from the fetched OOB catalog's _ai_controls/), and the
+ *      picked wrapper composites into `src/components/oob/`. Icons
  *      under `sophia/constants/` have their hardcoded colors rewritten to
  *      `var(--ai-icon-*, <orig-hex>)` (see recolor-ai-icons.js) so they re-skin
  *      with the site theme; all other vendored files are byte-identical copies.
@@ -37,6 +38,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { recolorIconSource, findRemainingHardcoded } = require('./recolor-ai-icons');
+const { describeCatalog, resolveCatalogRoot } = require('./oob-catalog');
 
 /** OOB composite names this installer backs. */
 const AI_COMPOSITES = Object.freeze(['NLSearchBar', 'SummaryControl']);
@@ -252,17 +254,35 @@ function findRemainingIconHardcodes(sophiaSrcDir) {
   return findings;
 }
 
-/** Plugin dir holding the stub + .d.ts shims. */
-function defaultAssetsRoot() {
-  return path.resolve(__dirname, '..', '..', 'components', 'react', '_ai_controls');
+/**
+ * Where the stub + .d.ts shims (`assetsRoot`) and the wrapper composites
+ * (`compositesRoot`) live: explicit options win, else the fetched OOB catalog
+ * (`catalogRoot` option or POWERPAGES_OOB_CATALOG).
+ */
+function resolveAiAssets(opts = {}) {
+  if (opts.assetsRoot) return { assetsRoot: opts.assetsRoot, compositesRoot: opts.compositesRoot || null };
+  const catalog = describeCatalog(resolveCatalogRoot(opts.catalogRoot, opts.env));
+  if (!catalog.aiControls) throw new Error(`The OOB catalog at ${catalog.root} has no AI-control assets`);
+  return { assetsRoot: catalog.aiControls, compositesRoot: catalog.composites };
+}
+
+/** Validate the requested wrapper names; defaults to both AI composites. */
+function normalizeComposites(composites) {
+  const list = composites && composites.length ? [...new Set(composites)] : [...AI_COMPOSITES];
+  const unknown = list.filter((name) => !AI_COMPOSITES.includes(name));
+  if (unknown.length) {
+    throw new Error(`Not an AI composite: ${unknown.join(', ')} (expected ${AI_COMPOSITES.join(' or ')})`);
+  }
+  return list;
 }
 
 /**
  * Vendor the compiled controls + assets into the site. Pure-ish (filesystem I/O
  * only). Returns the list of written destination paths (relative to projectRoot).
  */
-function placeVendorAndAssets({ projectRoot, nativeControlsRoot, assetsRoot }) {
-  const assets = assetsRoot || defaultAssetsRoot();
+function placeVendorAndAssets({ projectRoot, nativeControlsRoot, assetsRoot, compositesRoot, composites, catalogRoot, env }) {
+  const resolved = resolveAiAssets({ assetsRoot, compositesRoot, catalogRoot, env });
+  const assets = resolved.assetsRoot;
   const sophiaSrc = path.join(nativeControlsRoot, SOPHIA_LIB_REL, 'sophia');
   const vendorDest = path.join(projectRoot, 'src', 'vendor', 'sophia');
 
@@ -330,6 +350,20 @@ function placeVendorAndAssets({ projectRoot, nativeControlsRoot, assetsRoot }) {
     }
   }
 
+  // The picked wrapper composites (not registry items, so `powerpages-oob add` skips them).
+  if (resolved.compositesRoot) {
+    for (const name of normalizeComposites(composites)) {
+      if (
+        copyFileEnsuringDir(
+          path.join(resolved.compositesRoot, `${name}.tsx`),
+          path.join(projectRoot, 'src', 'components', 'oob', `${name}.tsx`)
+        ) === 'written'
+      ) {
+        written.push(path.join('src', 'components', 'oob', `${name}.tsx`));
+      }
+    }
+  }
+
   return written;
 }
 
@@ -370,7 +404,10 @@ function runNpmInstall({ projectRoot, runner }) {
  * @param {object} opts
  * @param {string} opts.projectRoot - scaffolded site root.
  * @param {string} [opts.nativeControlsRoot] - monorepo root (else env).
- * @param {string} [opts.assetsRoot] - plugin _ai_controls dir (tests).
+ * @param {string} [opts.catalogRoot] - fetched OOB catalog root (else POWERPAGES_OOB_CATALOG).
+ * @param {string[]} [opts.composites] - picked AI composites whose wrappers to copy (default: both).
+ * @param {string} [opts.assetsRoot] - _ai_controls dir override (skips the catalog; tests).
+ * @param {string} [opts.compositesRoot] - wrapper .tsx dir override (used with assetsRoot).
  * @param {boolean} [opts.skipNpmInstall]
  * @param {function} [opts.runner] - spawnSync replacement (tests).
  */
@@ -379,6 +416,7 @@ function installAiControls(opts = {}) {
   if (!projectRoot || !fs.existsSync(projectRoot)) {
     throw new Error(`projectRoot not found: ${projectRoot}`);
   }
+  normalizeComposites(opts.composites);
   const nativeControlsRoot = resolveNativeControlsRoot(opts);
   validateNativeControlsRoot(nativeControlsRoot);
 
@@ -386,6 +424,10 @@ function installAiControls(opts = {}) {
     projectRoot,
     nativeControlsRoot,
     assetsRoot: opts.assetsRoot,
+    compositesRoot: opts.compositesRoot,
+    composites: opts.composites,
+    catalogRoot: opts.catalogRoot,
+    env: opts.env,
   });
   const config = writeProjectConfig({ projectRoot, nativeControlsRoot });
 
@@ -419,5 +461,6 @@ module.exports = {
   writeProjectConfig,
   runNpmInstall,
   installAiControls,
-  defaultAssetsRoot,
+  resolveAiAssets,
+  normalizeComposites,
 };

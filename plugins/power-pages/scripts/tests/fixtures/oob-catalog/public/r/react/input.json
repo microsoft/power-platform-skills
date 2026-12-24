@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "input",
+  "type": "registry:ui",
+  "registryDependencies": [
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/shadcn_components/input.tsx",
+      "type": "registry:ui",
+      "content": "export function X() { return null; }\n"
+    }
+  ]
+}

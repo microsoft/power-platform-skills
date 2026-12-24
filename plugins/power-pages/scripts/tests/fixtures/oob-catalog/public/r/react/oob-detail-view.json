@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oob-detail-view",
+  "title": "DetailView",
+  "type": "registry:component",
+  "registryDependencies": [
+    "@powerpages/oob-feature-card",
+    "@powerpages/button",
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/oob_components/DetailView.tsx",
+      "type": "registry:component",
+      "target": "~/src/components/oob/DetailView.tsx",
+      "content": "export default function DetailView() { return null; }\n"
+    }
+  ]
+}

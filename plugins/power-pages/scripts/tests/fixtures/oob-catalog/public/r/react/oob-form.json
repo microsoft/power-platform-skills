@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oob-form",
+  "title": "Form",
+  "type": "registry:component",
+  "registryDependencies": [
+    "@powerpages/button",
+    "@powerpages/input",
+    "@powerpages/label",
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/oob_components/Form.tsx",
+      "type": "registry:component",
+      "target": "~/src/components/oob/Form.tsx",
+      "content": "import React from \"react\";\nexport default function OOBForm() { return null; }\n"
+    }
+  ]
+}

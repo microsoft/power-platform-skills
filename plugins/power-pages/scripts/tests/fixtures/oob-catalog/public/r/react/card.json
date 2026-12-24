@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "card",
+  "type": "registry:ui",
+  "registryDependencies": [
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/shadcn_components/card.tsx",
+      "type": "registry:ui",
+      "content": "export function X() { return null; }\n"
+    }
+  ]
+}

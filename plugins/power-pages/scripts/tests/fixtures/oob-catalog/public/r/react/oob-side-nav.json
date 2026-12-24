@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oob-side-nav",
+  "title": "SideNav",
+  "type": "registry:component",
+  "registryDependencies": [
+    "@powerpages/sidebar",
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/oob_components/SideNav.tsx",
+      "type": "registry:component",
+      "target": "~/src/components/oob/SideNav.tsx",
+      "content": "export default function SideNav() { return null; }\n"
+    }
+  ]
+}

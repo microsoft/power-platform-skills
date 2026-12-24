@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "sidebar",
+  "type": "registry:ui",
+  "registryDependencies": [
+    "@powerpages/runtime",
+    "@powerpages/use-mobile",
+    "@powerpages/button"
+  ],
+  "files": [
+    {
+      "path": "react/shadcn_components/sidebar.tsx",
+      "type": "registry:ui",
+      "content": "export function X() { return null; }\n"
+    }
+  ]
+}

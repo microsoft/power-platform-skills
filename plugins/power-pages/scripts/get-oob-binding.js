@@ -76,7 +76,7 @@ function renderContract({ name, entry, projectRoot, allPages }) {
       } else {
         lines.push('');
         lines.push(`PROP SURFACE: WARNING — ${entry.oob}.tsx not yet installed under src/components/oob/.`);
-        lines.push('Run: node plugins/power-pages/scripts/components/install-oob-composites.js --project <root>');
+        lines.push(`Run: node "<OOB_CATALOG_ROOT>/bin/powerpages-oob.mjs" add ${entry.oob} --cwd <root>`);
       }
 
       lines.push('');

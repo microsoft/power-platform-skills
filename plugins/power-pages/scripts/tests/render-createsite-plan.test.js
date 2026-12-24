@@ -295,7 +295,10 @@ test('render-createsite-plan renders OOB classifications and persists binding ar
   const result = spawnSync(
     process.execPath,
     [scriptPath, '--output', outputPath, '--data-inline', JSON.stringify(data)],
-    { encoding: 'utf8' }
+    {
+      encoding: 'utf8',
+      env: { ...process.env, POWERPAGES_OOB_CATALOG: path.join(__dirname, 'fixtures', 'oob-catalog') },
+    }
   );
 
   assert.equal(result.status, 0, result.stderr || result.stdout);

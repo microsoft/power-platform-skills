@@ -1,0 +1,15 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "label",
+  "type": "registry:ui",
+  "registryDependencies": [
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/shadcn_components/label.tsx",
+      "type": "registry:ui",
+      "content": "export function X() { return null; }\n"
+    }
+  ]
+}

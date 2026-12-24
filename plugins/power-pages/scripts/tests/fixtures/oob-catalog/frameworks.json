@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "cli": "bin/powerpages-oob.mjs",
+  "frameworks": {
+    "react": {
+      "status": "available",
+      "paths": [
+        "bin",
+        "public/r/react",
+        "react/_runtime",
+        "react/_ai_controls",
+        "react/oob_components"
+      ],
+      "picker": "react/OOB_PICKER.md",
+      "index": "react/OOB_INDEX.md",
+      "registry": "public/r/react",
+      "composites": "react/oob_components",
+      "aiControls": "react/_ai_controls",
+      "unpublished": [
+        "NLSearchBar",
+        "SummaryControl"
+      ]
+    },
+    "vue": {
+      "status": "planned"
+    }
+  }
+}

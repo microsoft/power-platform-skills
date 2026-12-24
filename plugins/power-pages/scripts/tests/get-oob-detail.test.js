@@ -13,10 +13,12 @@ const {
   formatDefault,
   formatPart,
   listComposites,
-  INDEX_PATH,
 } = require('../get-oob-detail');
 
 const SCRIPT_PATH = path.join(__dirname, '..', 'get-oob-detail.js');
+// Small catalog shaped like a fetched one (see lib/oob-catalog.js).
+const CATALOG = path.join(__dirname, 'fixtures', 'oob-catalog');
+const INDEX_PATH = path.join(CATALOG, 'react', 'OOB_INDEX.md');
 
 // ---------------------------------------------------------------------------
 // Pure-function tests (parser + formatter)
@@ -26,9 +28,8 @@ test('parseIndex returns a Map keyed by composite name', () => {
   const md = fs.readFileSync(INDEX_PATH, 'utf8');
   const composites = parseIndex(md);
   assert.ok(composites instanceof Map);
-  assert.ok(composites.size >= 17, `expected >= 17 composites, got ${composites.size}`);
-  // Spot-check well-known composite names from OOB_INDEX.md
-  for (const name of ['Form', 'LoginForm', 'CenteredLoginForm', 'Header', 'FeatureCard', 'DataTable']) {
+  assert.equal(composites.size, 9);
+  for (const name of ['Form', 'LoginForm', 'HeroSection', 'Header', 'FeatureCard', 'DataTable']) {
     assert.ok(composites.has(name), `missing composite: ${name}`);
   }
 });
@@ -209,23 +210,16 @@ test('listComposites returns names sorted alphabetically', () => {
   assert.deepEqual(names, sorted);
 });
 
-test('every section in the real OOB_INDEX has a props block + default export', () => {
-  const md = fs.readFileSync(INDEX_PATH, 'utf8');
-  const composites = parseIndex(md);
-  const missing = [];
-  for (const [name, parts] of composites) {
-    if (!parts.default_export) missing.push(`${name}: no default_export`);
-    if (!parts.props) missing.push(`${name}: no props block`);
-  }
-  assert.deepEqual(missing, [], 'every composite section must have a default-export line and a TS props block');
-});
-
 // ---------------------------------------------------------------------------
 // CLI integration tests (spawn node)
 // ---------------------------------------------------------------------------
 
-function runCli(args) {
-  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...args], { encoding: 'utf8' });
+function runCli(args, { catalog = CATALOG, env = {} } = {}) {
+  const childEnv = { ...process.env, ...env };
+  delete childEnv.POWERPAGES_OOB_CATALOG;
+  Object.assign(childEnv, env);
+  const fullArgs = catalog ? [...args, '--catalog', catalog] : args;
+  const result = spawnSync(process.execPath, [SCRIPT_PATH, ...fullArgs], { encoding: 'utf8', env: childEnv });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -236,7 +230,31 @@ test('CLI: --list prints every composite name, one per line, exit 0', () => {
   assert.ok(lines.includes('Form'));
   assert.ok(lines.includes('Header'));
   assert.ok(lines.includes('DataTable'));
-  assert.ok(lines.length >= 17);
+  assert.equal(lines.length, 9);
+});
+
+test('CLI: --catalog may come first', () => {
+  const { code, stdout } = runCli(['--catalog', CATALOG, 'Form', '--props'], { catalog: null });
+  assert.equal(code, 0);
+  assert.match(stdout.trim(), /^```ts/);
+});
+
+test('CLI: falls back to POWERPAGES_OOB_CATALOG when --catalog is omitted', () => {
+  const { code, stdout } = runCli(['--list'], { catalog: null, env: { POWERPAGES_OOB_CATALOG: CATALOG } });
+  assert.equal(code, 0);
+  assert.ok(stdout.includes('Form'));
+});
+
+test('CLI: exits 2 with a fetch hint when no catalog is given', () => {
+  const { code, stderr } = runCli(['Form'], { catalog: null });
+  assert.equal(code, 2);
+  assert.match(stderr, /--catalog <OOB_CATALOG_ROOT>/);
+});
+
+test('CLI: exits 2 when the catalog has no frameworks.json', () => {
+  const { code, stderr } = runCli(['Form'], { catalog: os.tmpdir() });
+  assert.equal(code, 2);
+  assert.match(stderr, /frameworks\.json not found/);
 });
 
 test('CLI: default invocation for a known composite emits props + usage + a11y, exit 0', () => {

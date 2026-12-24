@@ -2,9 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 
 const {
   BINDING_MAP_VERSION,
+  listOobNames,
   detectExportStyle,
   buildImportLine,
   resolveComposite,
@@ -12,13 +14,34 @@ const {
   buildOobBindingMap,
 } = require('../lib/oob-resolver');
 
+// Small catalog shaped like a fetched one (see lib/oob-catalog.js).
+const OPTS = { catalogRoot: path.join(__dirname, 'fixtures', 'oob-catalog') };
+
 test('detectExportStyle returns "default" for Form (default-exported composite)', () => {
-  // Form.tsx ships `export default function OOBForm(...)`.
-  assert.equal(detectExportStyle('Form'), 'default');
+  // Form's registry item ships `export default function OOBForm(...)`.
+  assert.equal(detectExportStyle('Form', OPTS), 'default');
 });
 
 test('detectExportStyle throws for unknown composite name', () => {
-  assert.throws(() => detectExportStyle('NotARealComposite'), /not found/);
+  assert.throws(() => detectExportStyle('NotARealComposite', OPTS), /not found/);
+});
+
+test('detectExportStyle returns "named" for a named-exported composite', () => {
+  assert.equal(detectExportStyle('DataTable', OPTS), 'named');
+});
+
+test('detectExportStyle reads unpublished composites from their source file', () => {
+  assert.equal(detectExportStyle('NLSearchBar', OPTS), 'default');
+});
+
+test('listOobNames lists registry composites plus unpublished ones', () => {
+  assert.deepEqual(listOobNames(OPTS), [
+    'DataTable', 'DetailView', 'FeatureCard', 'Form', 'NLSearchBar', 'SideNav', 'SummaryControl',
+  ]);
+});
+
+test('catalog-reading functions fail clearly without a catalog', () => {
+  assert.throws(() => listOobNames({ env: {} }), /--catalog/);
 });
 
 test('buildImportLine emits a default-import for default exports', () => {
@@ -33,7 +56,7 @@ test('buildImportLine emits a named-import for named exports', () => {
 });
 
 test('resolveComposite returns composite closure + shadcn primitives', () => {
-  const r = resolveComposite('Form');
+  const r = resolveComposite('Form', OPTS);
   assert.equal(r.composite, 'Form');
   assert.equal(r.exportStyle, 'default');
   assert.match(r.importLine, /^import Form from "@\/components\/oob\/Form";$/);
@@ -42,6 +65,22 @@ test('resolveComposite returns composite closure + shadcn primitives', () => {
   // Sorted, deduped output.
   const sortedTransitive = [...r.transitiveComposites].sort();
   assert.deepEqual(r.transitiveComposites, sortedTransitive);
+});
+
+test('resolveComposite follows composite-to-composite registry dependencies', () => {
+  const r = resolveComposite('DetailView', OPTS);
+  assert.deepEqual(r.transitiveComposites, ['DetailView', 'FeatureCard']);
+  assert.deepEqual(r.shadcnPrimitives, ['button', 'card']);
+});
+
+test('resolveComposite lists only registry:ui items as shadcn primitives (no hooks or runtime)', () => {
+  assert.deepEqual(resolveComposite('SideNav', OPTS).shadcnPrimitives, ['button', 'sidebar']);
+});
+
+test('resolveComposite resolves an unpublished composite to itself with no primitives', () => {
+  const r = resolveComposite('NLSearchBar', OPTS);
+  assert.deepEqual(r.transitiveComposites, ['NLSearchBar']);
+  assert.deepEqual(r.shadcnPrimitives, []);
 });
 
 test('invertUsedBy flips PAGES_DATA into componentName -> [pageNames]', () => {
@@ -76,10 +115,11 @@ test('buildOobBindingMap produces the expected shape with OOB + generative entri
       { name: 'Contact', route: '/contact', components: ['ContactForm'] },
     ],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
 
   assert.equal(map.version, BINDING_MAP_VERSION);
   assert.equal(map.framework, 'React');
+  assert.deepEqual(map.catalog, { sha: null, framework: 'react' });
   assert.match(map.generatedAt, /^\d{4}-\d{2}-\d{2}T/);
 
   // OOB-bound component
@@ -110,7 +150,7 @@ test('buildOobBindingMap marks an unknown OOB pick as generative with reason', (
     ],
     PAGES_DATA: [{ name: 'Home', route: '/', components: ['Weird'] }],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
   assert.equal(map.components.Weird.oob, null);
   assert.match(map.components.Weird.generativeReason, /not in catalog/);
 });
@@ -121,8 +161,10 @@ test('buildOobBindingMap skips composite resolution for non-React frameworks', (
     COMPONENTS_DATA: [{ name: 'ContactForm', oob: { name: 'Form' } }],
     PAGES_DATA: [{ name: 'Home', route: '/', components: ['ContactForm'] }],
   };
-  const map = buildOobBindingMap(plan);
+  // Non-React plans need no catalog at all.
+  const map = buildOobBindingMap(plan, { env: {} });
   assert.equal(map.framework, 'Vue');
+  assert.equal(map.catalog, null);
   // Non-React: even with an "oob" hint we don't resolve from the React catalog.
   assert.equal(map.components.ContactForm.oob, null);
 });
@@ -143,7 +185,7 @@ test('buildOobBindingMap recognises wrapsOob (preferred) identically to legacy o
     ],
     PAGES_DATA: [{ name: 'Dashboard', route: '/', components: ['KpiStrip'] }],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
   const entry = map.components.KpiStrip;
   assert.equal(entry.oob, 'FeatureCard');
   assert.equal(entry.wraps, 'FeatureCard');
@@ -162,7 +204,7 @@ test('buildOobBindingMap emits a directOob block from PAGES_DATA[].directOob', (
       { name: 'Contact', route: '/contact', components: [], directOob: ['Form', 'DataTable'] },
     ],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
 
   // Form is used directly by two pages, DataTable by one.
   assert.deepEqual(Object.keys(map.directOob).sort(), ['DataTable', 'Form']);
@@ -184,7 +226,7 @@ test('buildOobBindingMap marks an unknown direct-OOB pick with unknown:true', ()
       { name: 'Home', route: '/', directOob: ['TotallyMadeUp'] },
     ],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
   assert.equal(map.directOob.TotallyMadeUp.unknown, true);
   assert.equal(map.directOob.TotallyMadeUp.import, null);
   assert.deepEqual(map.directOob.TotallyMadeUp.usedByPages, ['Home']);
@@ -196,7 +238,7 @@ test('buildOobBindingMap leaves directOob empty when no page declares one', () =
     COMPONENTS_DATA: [{ name: 'Hero', generativeReason: 'x' }],
     PAGES_DATA: [{ name: 'Home', route: '/', components: ['Hero'] }],
   };
-  const map = buildOobBindingMap(plan);
+  const map = buildOobBindingMap(plan, OPTS);
   assert.deepEqual(map.directOob, {});
   // Per-page directOob defaults to [] for plans that don't use the new field.
   assert.deepEqual(map.pages.Home.directOob, []);

@@ -8,6 +8,9 @@ const path = require('node:path');
 
 const lib = require('../../lib/install-ai-controls');
 
+// Small catalog shaped like a fetched one (see lib/oob-catalog.js).
+const CATALOG = path.join(__dirname, '..', 'fixtures', 'oob-catalog');
+
 // ---------------------------------------------------------------------------
 // Fixtures: a fake built monorepo root + a fake scaffolded project.
 // ---------------------------------------------------------------------------
@@ -157,7 +160,7 @@ test('buildViteConfig contains the full verified recipe and the preserved outDir
 test('placeVendorAndAssets copies the .js tree + useTranslation + stub + .d.ts shims', () => {
   const root = makeFakeRoot();
   const proj = mkdtemp('proj');
-  const written = lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root });
+  const written = lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG });
 
   const must = [
     'src/vendor/sophia/NLSearchBar.js',
@@ -169,12 +172,14 @@ test('placeVendorAndAssets copies the .js tree + useTranslation + stub + .d.ts s
     'src/vendor/ai-theme.ts',
     'src/vendor/sophia/NLSearchBar.d.ts',
     'src/vendor/sophia/SummaryControl.d.ts',
+    'src/components/oob/NLSearchBar.tsx',
+    'src/components/oob/SummaryControl.tsx',
   ].map((p) => p.split('/').join(path.sep));
   for (const rel of must) {
     assert.ok(fs.existsSync(path.join(proj, rel)), `expected ${rel}`);
   }
   // Only .js are vendored from the monorepo — the source .d.ts must NOT be copied verbatim
-  // (we ship our own shim instead). Verify the shim came from the plugin, not the fake root.
+  // (we ship our own shim instead). Verify the shim came from the catalog, not the fake root.
   assert.match(fs.readFileSync(path.join(proj, 'src/vendor/sophia/NLSearchBar.d.ts'.split('/').join(path.sep)), 'utf8'), /Type shim/);
   assert.ok(written.length >= 6);
 });
@@ -182,15 +187,15 @@ test('placeVendorAndAssets copies the .js tree + useTranslation + stub + .d.ts s
 test('placeVendorAndAssets is idempotent (second run writes nothing new)', () => {
   const root = makeFakeRoot();
   const proj = mkdtemp('proj');
-  lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root });
-  const second = lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root });
+  lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG });
+  const second = lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG });
   assert.equal(second.length, 0, 'second run is a no-op');
 });
 
 test('placeVendorAndAssets recolors icon constants and preserves non-themable colors + other files', () => {
   const root = makeFakeRoot();
   const proj = mkdtemp('proj');
-  lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root });
+  lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG });
   const icon = fs.readFileSync(
     path.join(proj, 'src/vendor/sophia/constants/Icon.js'.split('/').join(path.sep)),
     'utf8'
@@ -243,12 +248,12 @@ test('writeProjectConfig merges package.json and replaces vite.config preserving
 test('installAiControls end-to-end (skipNpmInstall) is idempotent', () => {
   const root = makeFakeRoot();
   const proj = makeFakeProject();
-  const first = lib.installAiControls({ projectRoot: proj, nativeControlsRoot: root, skipNpmInstall: true });
+  const first = lib.installAiControls({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG, skipNpmInstall: true });
   assert.ok(first.vendoredCount >= 6);
   assert.equal(first.npmInstall.skipped, true);
   assert.equal(first.config.outDir, 'dist');
 
-  const second = lib.installAiControls({ projectRoot: proj, nativeControlsRoot: root, skipNpmInstall: true });
+  const second = lib.installAiControls({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG, skipNpmInstall: true });
   assert.equal(second.vendoredCount, 0, 'vendor copy is a no-op on re-run');
 
   // package.json stays pinned to React 18 after a second merge
@@ -259,7 +264,33 @@ test('installAiControls end-to-end (skipNpmInstall) is idempotent', () => {
 test('installAiControls throws a clear error when the root is incomplete', () => {
   const proj = makeFakeProject();
   assert.throws(
-    () => lib.installAiControls({ projectRoot: proj, nativeControlsRoot: mkdtemp('empty'), skipNpmInstall: true }),
+    () => lib.installAiControls({ projectRoot: proj, nativeControlsRoot: mkdtemp('empty'), catalogRoot: CATALOG, skipNpmInstall: true }),
     /missing built outputs/
+  );
+});
+
+test('placeVendorAndAssets copies only the picked AI wrapper composites', () => {
+  const root = makeFakeRoot();
+  const proj = mkdtemp('proj');
+  lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG, composites: ['NLSearchBar'] });
+  assert.ok(fs.existsSync(path.join(proj, 'src', 'components', 'oob', 'NLSearchBar.tsx')));
+  assert.equal(fs.existsSync(path.join(proj, 'src', 'components', 'oob', 'SummaryControl.tsx')), false);
+});
+
+test('installAiControls rejects composites that are not AI controls', () => {
+  const root = makeFakeRoot();
+  const proj = makeFakeProject();
+  assert.throws(
+    () => lib.installAiControls({ projectRoot: proj, nativeControlsRoot: root, catalogRoot: CATALOG, composites: ['Form'], skipNpmInstall: true }),
+    /Not an AI composite: Form/
+  );
+});
+
+test('placeVendorAndAssets fails clearly without an OOB catalog', () => {
+  const root = makeFakeRoot();
+  const proj = mkdtemp('proj');
+  assert.throws(
+    () => lib.placeVendorAndAssets({ projectRoot: proj, nativeControlsRoot: root, env: {} }),
+    /--catalog <OOB_CATALOG_ROOT>/
   );
 });

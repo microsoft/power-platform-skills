@@ -3,34 +3,82 @@
 /**
  * Power Pages OOB — binding-map resolver.
  *
- * Thin facade over `install-oob-composites.js` that the OOB-binding tooling
- * (generate-oob-binding-map.js, get-oob-binding.js) consumes. Keeping it in
- * its own module means the installer's public surface and tests are
- * untouched while we add:
+ * Reads a fetched OOB catalog (see lib/oob-catalog.js) and resolves what the
+ * OOB-binding tooling needs, from the same registry items the catalog CLI
+ * (`powerpages-oob.mjs add`) installs — so the map cannot drift from the
+ * install set:
  *
  *   - resolveComposite(name)      → transitive composite + shadcn closure
- *   - detectExportStyle(name)     → 'default' | 'named' (read from the .tsx)
+ *   - detectExportStyle(name)     → 'default' | 'named' (read from the source)
  *   - buildOobBindingMap(plan)    → the JSON shape persisted to disk
+ *
+ * Every catalog-reading function takes `opts.catalog` (a describeCatalog()
+ * result) or `opts.catalogRoot`; POWERPAGES_OOB_CATALOG is the fallback.
  *
  * Consumed by:
  *   - scripts/generate-oob-binding-map.js
- *   - scripts/get-oob-binding.js
  *   - scripts/tests/oob-resolver.test.js
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const {
-  resolveComponentsRoot,
-  listOobNames,
-  resolvePicks,
-} = require('./install-oob-composites');
+const { describeCatalog, resolveCatalogRoot } = require('./oob-catalog');
 
 const BINDING_MAP_VERSION = 1;
+const REGISTRY_SCOPE = '@powerpages/';
+
+function loadCatalog(opts = {}) {
+  if (opts.catalog) return opts.catalog;
+  return describeCatalog(resolveCatalogRoot(opts.catalogRoot, opts.env));
+}
+
+function kebab(name) {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+}
+
+function readRegistryItem(catalog, itemName) {
+  const file = path.join(catalog.registry, `${itemName}.json`);
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/** Composite name of a registry:component item (its title, else the file basename). */
+function compositeName(item) {
+  if (item.title) return item.title;
+  const file = item.files && item.files[0] && item.files[0].path;
+  return file ? path.basename(file, path.extname(file)) : item.name;
+}
+
+/** Composite names the catalog can install or resolve: registry `oob-*` items plus unpublished composites. */
+function listOobNames(opts = {}) {
+  const catalog = loadCatalog(opts);
+  const names = new Set(catalog.unpublished);
+  for (const file of fs.readdirSync(catalog.registry)) {
+    if (!file.startsWith('oob-') || !file.endsWith('.json')) continue;
+    const item = JSON.parse(fs.readFileSync(path.join(catalog.registry, file), 'utf8'));
+    if (item.type === 'registry:component') names.add(compositeName(item));
+  }
+  return [...names].sort();
+}
+
+function compositeSource(name, catalog) {
+  const item = readRegistryItem(catalog, `oob-${kebab(name)}`);
+  if (item && item.files && item.files[0] && typeof item.files[0].content === 'string') {
+    return item.files[0].content;
+  }
+  if (catalog.composites && catalog.unpublished.includes(name)) {
+    const file = path.join(catalog.composites, `${name}.tsx`);
+    if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+  }
+  throw new Error(`OOB composite '${name}' not found in the catalog at ${catalog.root}`);
+}
 
 /**
- * Read a composite source file and decide whether its public export is default
+ * Read a composite's source and decide whether its public export is default
  * or named. Used to build the exact `import` line the agent must include.
  *
  * Rules (in order):
@@ -41,12 +89,7 @@ const BINDING_MAP_VERSION = 1;
  *      convention, but we surface a warning marker for the caller).
  */
 function detectExportStyle(name, opts = {}) {
-  const componentsRoot = opts.componentsRoot || resolveComponentsRoot();
-  const srcPath = path.join(componentsRoot, 'react', 'oob_components', `${name}.tsx`);
-  if (!fs.existsSync(srcPath)) {
-    throw new Error(`OOB composite '${name}' not found at ${srcPath}`);
-  }
-  const src = fs.readFileSync(srcPath, 'utf8');
+  const src = compositeSource(name, loadCatalog(opts));
 
   if (/^\s*export\s+default\s+/m.test(src)) return 'default';
 
@@ -70,8 +113,9 @@ function buildImportLine(name, exportStyle) {
 
 /**
  * Resolve a single OOB composite to its transitive composite closure +
- * shadcn-primitive closure. Re-uses the installer's resolvePicks() so the
- * binding map can NEVER drift from the actual install set.
+ * shadcn-primitive closure by walking registry `registryDependencies`.
+ * Unpublished composites (AI controls) have no registry item and resolve to
+ * themselves with no primitives.
  *
  * @returns {{
  *   composite: string,
@@ -82,18 +126,39 @@ function buildImportLine(name, exportStyle) {
  * }}
  */
 function resolveComposite(name, opts = {}) {
-  const componentsRoot = opts.componentsRoot || resolveComponentsRoot();
-  const { oobInstallSet, shadcnInstallSet } = resolvePicks({
-    picks: [name],
-    componentsRoot,
-  });
-  const exportStyle = detectExportStyle(name, { componentsRoot });
+  const catalog = loadCatalog(opts);
+  const composites = new Set();
+  const primitives = new Set();
+  const root = readRegistryItem(catalog, `oob-${kebab(name)}`);
+
+  if (root) {
+    const seen = new Set();
+    const queue = [root.name];
+    while (queue.length) {
+      const itemName = queue.shift();
+      if (seen.has(itemName)) continue;
+      seen.add(itemName);
+      const item = readRegistryItem(catalog, itemName);
+      if (!item) throw new Error(`Registry item '${itemName}' (needed by ${name}) is missing from ${catalog.registry}`);
+      if (item.type === 'registry:component') composites.add(compositeName(item));
+      else if (item.type === 'registry:ui') primitives.add(item.name);
+      for (const dep of item.registryDependencies || []) {
+        if (dep.startsWith(REGISTRY_SCOPE)) queue.push(dep.slice(REGISTRY_SCOPE.length));
+      }
+    }
+  } else if (catalog.unpublished.includes(name)) {
+    composites.add(name);
+  } else {
+    throw new Error(`OOB composite '${name}' not found in the catalog at ${catalog.root}`);
+  }
+
+  const exportStyle = detectExportStyle(name, { catalog });
   return {
     composite: name,
     exportStyle,
     importLine: buildImportLine(name, exportStyle),
-    transitiveComposites: [...oobInstallSet].sort(),
-    shadcnPrimitives: [...shadcnInstallSet].sort(),
+    transitiveComposites: [...composites].sort(),
+    shadcnPrimitives: [...primitives].sort(),
   };
 }
 
@@ -145,7 +210,8 @@ function invertUsedBy(pagesData) {
  * @param {object} plan - The same JSON object passed to render-createsite-plan.js
  *   (must contain at least FRAMEWORK, COMPONENTS_DATA, PAGES_DATA).
  * @param {object} [opts]
- * @param {string} [opts.componentsRoot] - Catalog root override (tests).
+ * @param {object} [opts.catalog] - describeCatalog() result.
+ * @param {string} [opts.catalogRoot] - Fetched catalog root (else POWERPAGES_OOB_CATALOG).
  * @returns {object} The binding map.
  */
 function buildOobBindingMap(plan, opts = {}) {
@@ -156,17 +222,15 @@ function buildOobBindingMap(plan, opts = {}) {
   const componentsData = Array.isArray(plan.COMPONENTS_DATA) ? plan.COMPONENTS_DATA : [];
   const pagesData = Array.isArray(plan.PAGES_DATA) ? plan.PAGES_DATA : [];
 
-  const componentsRoot = opts.componentsRoot || resolveComponentsRoot();
   const isReact = String(framework).toLowerCase() === 'react';
 
   const usedByMap = invertUsedBy(pagesData);
 
-  // The catalog lookup is React-specific (the flat catalog ships React .tsx).
+  // The catalog lookup is React-specific (the fetched catalog is per framework).
   // For non-React plans we still produce the map (usedBy + generative reasons)
-  // but skip the composite resolution step.
-  const knownComposites = isReact
-    ? new Set(listOobNames(componentsRoot))
-    : new Set();
+  // but skip the composite resolution step — and need no catalog.
+  const catalog = isReact ? loadCatalog(opts) : null;
+  const knownComposites = isReact ? new Set(listOobNames({ catalog })) : new Set();
 
   const components = {};
   for (const entry of componentsData) {
@@ -186,7 +250,7 @@ function buildOobBindingMap(plan, opts = {}) {
       : null;
 
     if (oobName && isReact && knownComposites.has(oobName)) {
-      const resolved = resolveComposite(oobName, { componentsRoot });
+      const resolved = resolveComposite(oobName, { catalog });
       components[name] = {
         oob: oobName,
         wraps: oobName,
@@ -240,7 +304,7 @@ function buildOobBindingMap(plan, opts = {}) {
   for (const [oobName, pageSet] of directOobUsage) {
     const usedByPages = [...pageSet].sort();
     if (isReact && knownComposites.has(oobName)) {
-      const resolved = resolveComposite(oobName, { componentsRoot });
+      const resolved = resolveComposite(oobName, { catalog });
       directOob[oobName] = {
         exportStyle: resolved.exportStyle,
         import: resolved.importLine,
@@ -264,6 +328,7 @@ function buildOobBindingMap(plan, opts = {}) {
     version: BINDING_MAP_VERSION,
     generatedAt: new Date().toISOString(),
     framework,
+    catalog: catalog ? { sha: catalog.sha, framework: catalog.framework } : null,
     components,
     directOob,
     pages,
@@ -272,6 +337,7 @@ function buildOobBindingMap(plan, opts = {}) {
 
 module.exports = {
   BINDING_MAP_VERSION,
+  listOobNames,
   detectExportStyle,
   buildImportLine,
   resolveComposite,

@@ -15,6 +15,9 @@
  *   node get-oob-detail.js <Composite> --full           # whole section (heading + import + props + usage + a11y + note)
  *   node get-oob-detail.js --list                       # print all valid composite names
  *
+ * Every form also takes `--catalog <OOB_CATALOG_ROOT>` (the `root` printed by
+ * fetch-oob-catalog.js); POWERPAGES_OOB_CATALOG is the fallback.
+ *
  * Exit codes:
  *   0  composite found / list rendered
  *   1  unknown composite (lists valid names on stderr)
@@ -27,15 +30,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
-
-const INDEX_PATH = path.join(
-  __dirname,
-  '..',
-  'components',
-  'react',
-  'OOB_INDEX.md'
-);
+const { describeCatalog, resolveCatalogRoot } = require('./lib/oob-catalog');
 
 /**
  * Parse OOB_INDEX.md into a Map of composite name -> { default_export, props, usage, a11y, note, raw }.
@@ -187,7 +182,16 @@ function extractParts(sectionLines) {
   return parts;
 }
 
-function readIndex(indexPath = INDEX_PATH) {
+function resolveIndexPath(catalogRoot, env = process.env) {
+  try {
+    return describeCatalog(resolveCatalogRoot(catalogRoot, env)).index;
+  } catch (err) {
+    err.exitCode = 2;
+    throw err;
+  }
+}
+
+function readIndex(indexPath) {
   let raw;
   try {
     raw = fs.readFileSync(indexPath, 'utf8');
@@ -243,8 +247,8 @@ function formatPart(parts, flag) {
 function printUsage(stream = process.stderr) {
   stream.write(
     [
-      'Usage: node get-oob-detail.js <Composite> [--props|--usage|--variants|--a11y|--full]',
-      '       node get-oob-detail.js --list',
+      'Usage: node get-oob-detail.js <Composite> [--props|--usage|--variants|--a11y|--full] [--catalog <OOB_CATALOG_ROOT>]',
+      '       node get-oob-detail.js --list [--catalog <OOB_CATALOG_ROOT>]',
       '',
       'Default (no flag): emits props + usage + variants + a11y for the named composite.',
       'Use --list to see all valid composite names.',
@@ -257,7 +261,18 @@ function listComposites(composites) {
   return Array.from(composites.keys()).sort();
 }
 
-function main(argv) {
+/** Remove `--catalog <root>` from argv (any position). */
+function takeCatalogArg(argv) {
+  const rest = [...argv];
+  const i = rest.indexOf('--catalog');
+  if (i < 0) return { catalogRoot: undefined, rest };
+  const catalogRoot = rest[i + 1];
+  rest.splice(i, 2);
+  return { catalogRoot, rest };
+}
+
+function main(rawArgv, env = process.env) {
+  const { catalogRoot, rest: argv } = takeCatalogArg(rawArgv);
   if (argv.length === 0) {
     printUsage();
     return 2;
@@ -268,7 +283,7 @@ function main(argv) {
       printUsage(process.stdout);
       return 0;
     }
-    const composites = readIndex();
+    const composites = readIndex(resolveIndexPath(catalogRoot, env));
     process.stdout.write(listComposites(composites).join('\n') + '\n');
     return 0;
   }
@@ -282,7 +297,7 @@ function main(argv) {
     return 2;
   }
 
-  const composites = readIndex();
+  const composites = readIndex(resolveIndexPath(catalogRoot, env));
   if (!composites.has(name)) {
     process.stderr.write(`Unknown composite: ${name}\n`);
     process.stderr.write(`Valid composites:\n  ${listComposites(composites).join('\n  ')}\n`);
@@ -298,11 +313,12 @@ module.exports = {
   parseIndex,
   extractParts,
   readIndex,
+  resolveIndexPath,
+  takeCatalogArg,
   formatDefault,
   formatPart,
   listComposites,
   main,
-  INDEX_PATH,
 };
 
 if (require.main === module) {

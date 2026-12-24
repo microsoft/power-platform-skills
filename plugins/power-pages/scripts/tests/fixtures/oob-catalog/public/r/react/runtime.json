@@ -1,0 +1,12 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "runtime",
+  "type": "registry:item",
+  "files": [
+    {
+      "path": "react/_runtime/lib/utils.ts",
+      "type": "registry:lib",
+      "content": "export const cn = () => \"\";\n"
+    }
+  ]
+}

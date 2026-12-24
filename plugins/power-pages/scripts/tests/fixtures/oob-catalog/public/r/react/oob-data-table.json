@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oob-data-table",
+  "title": "DataTable",
+  "type": "registry:component",
+  "registryDependencies": [
+    "@powerpages/button",
+    "@powerpages/runtime"
+  ],
+  "files": [
+    {
+      "path": "react/oob_components/DataTable.tsx",
+      "type": "registry:component",
+      "target": "~/src/components/oob/DataTable.tsx",
+      "content": "import React from \"react\";\nexport function DataTable() { return null; }\n"
+    }
+  ]
+}
